@@ -314,9 +314,14 @@ export const MachineLogins = memo(function MachineLogins({
       {refreshFault !== undefined ? (
         <ReadFailure fault={refreshFault} noun="the latest machine logins" />
       ) : null}
+      {skeleton ? (
+        <p className="sr-only" role="status">
+          Loading machine logins
+        </p>
+      ) : null}
       {rows !== undefined ? (
         <div className="overflow-clip rounded-lg border border-border bg-card">
-          <Table aria-busy={skeleton} aria-label={skeleton ? "Loading machine logins" : undefined}>
+          <Table aria-busy={skeleton}>
             <TableHeader>
               <TableRow>
                 {HEADINGS.map((heading) => (
