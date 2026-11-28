@@ -155,8 +155,8 @@ export function routeMarks(s: Seeded): Readonly<Record<string, RouteMark>> {
     "/projects/:key/documents": { href: `${project}/documents`, mark: region("Project documents") },
     "/projects/:key/documents/:slug": {
       href: `${project}/documents/${s.document}`,
-      // The document's header draws its name at level 2.
-      mark: heading(s.documentName, 2),
+      // The read view's header draws the document's name as the page's title.
+      mark: heading(s.documentName),
     },
     // Drawn once the person's nodes load.
     "/people/:login": { href: `/people/${s.person}`, mark: region("Person") },

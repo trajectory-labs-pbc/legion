@@ -32,9 +32,9 @@ const trackers = globalThis.__tlDispatchEngineStacks;
 /**
  * Follows the key engine's scope stack and the overlays over the page. While an overlay of ours
  * is open, one dialog scope is on the engine's stack, so the page's keys and the global ones
- * stop under it. Every other push is upstream's, seen by wrapping the engine's `pushScope`,
- * which upstream's hooks call. The wrap happens once per engine: a second call returns the
- * first tracker.
+ * stop under it. Every other push is a page's scope, upstream's or a fork page's context's
+ * (`useRegisterCommands`), seen by wrapping the engine's `pushScope`, which both call through
+ * upstream's hook. The wrap happens once per engine: a second call returns the first tracker.
  */
 export function trackEngineStack(keymap: Keymap, layers: LayerSource): EngineStack {
   const existing = trackers.get(keymap);

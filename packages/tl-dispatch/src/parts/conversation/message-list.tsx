@@ -1,0 +1,78 @@
+import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
+
+import { JumpToLatest } from "./jump-to-latest";
+
+/** How close to the end, in pixels, still counts as reading the newest turn. */
+const AT_END_PX = 48;
+
+/**
+ * The turns of a conversation, in one scroller that follows the newest turn while the reader is
+ * at the end. Once the reader scrolls up it stays where they are, and "Jump to latest" brings
+ * them back.
+ */
+export function MessageList({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}): ReactNode {
+  const scroller = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const following = useRef(true);
+  const [atEnd, setAtEnd] = useState(true);
+
+  const toEnd = useCallback(() => {
+    const element = scroller.current;
+    if (element !== null) element.scrollTop = element.scrollHeight;
+  }, []);
+
+  // A turn that arrives, or grows as its text paints, keeps a following reader at the end.
+  useLayoutEffect(() => {
+    const element = content.current;
+    if (element === null) return;
+    const observer = new ResizeObserver(() => {
+      if (following.current) toEnd();
+    });
+    observer.observe(element);
+    toEnd();
+    return () => observer.disconnect();
+  }, [toEnd]);
+
+  const onScroll = () => {
+    const element = scroller.current;
+    if (element === null) return;
+    const end = element.scrollHeight - element.scrollTop - element.clientHeight < AT_END_PX;
+    following.current = end;
+    setAtEnd(end);
+  };
+
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <div
+        aria-label={label}
+        className="min-h-0 flex-1 overflow-y-auto"
+        onScroll={onScroll}
+        ref={scroller}
+        role="log"
+      >
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-6" ref={content}>
+          {children}
+        </div>
+      </div>
+      {atEnd ? null : (
+        <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
+          <span className="pointer-events-auto">
+            <JumpToLatest
+              onJump={() => {
+                following.current = true;
+                setAtEnd(true);
+                toEnd();
+              }}
+            />
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}

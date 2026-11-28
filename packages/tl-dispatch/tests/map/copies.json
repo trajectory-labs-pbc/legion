@@ -555,5 +555,15 @@
     "sha256": "f24e33200f3bd75aa83448b8711c80b67a71b9e7941ce7d49733fcecda285a7a",
     "outcome": "ported",
     "reason": "The Inbox's empty list says what upstream's does, with the spec's sentence and action for each case, and a field filter also reads as a filter."
+  },
+  {
+    "file": "packages/dispatch/web/src/features/inbox/InboxGroups.tsx",
+    "part": "groupItems",
+    "copy": "src/features/inbox/list.tsx",
+    "also": [
+      "src/data/inbox/list.ts"
+    ],
+    "commit": "0297a21a3b079d12048d560307c5ca9f15628a7f",
+    "sha256": "21f44fce3891f21138db334cd11896283689a3a4d861edc75a187c379807e21d"
   }
 ]

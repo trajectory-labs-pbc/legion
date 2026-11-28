@@ -7,7 +7,8 @@ import { type CommandState, defineActions } from "@/commands/actions";
 import { appCatalog } from "@/commands/app-catalog";
 import { useRegisterCommands } from "@/commands/use-register-commands";
 import { credentialsHoldEmptyList } from "@/data/inbox/empty-list";
-import { foldedAtFirst, type InboxList, useInboxList } from "@/data/inbox/list";
+import { useInboxFolds } from "@/data/inbox/folds";
+import { type InboxList, useInboxList } from "@/data/inbox/list";
 import {
   type CredentialPendingRow,
   credentialRequestsOf,
@@ -48,7 +49,7 @@ export interface UpstreamInboxParts {
 function walkOrder(list: InboxList | undefined, folded: ReadonlySet<string>) {
   const rows = new Map<string, InboxListRow>();
   for (const group of list?.groups ?? []) {
-    if (folded.has(group.key)) continue;
+    if (folded.has(group.key) && group.label !== undefined) continue;
     for (const row of group.rows) rows.set(rowFacts(row).id, row);
   }
   return rows;
@@ -66,7 +67,7 @@ const off = (run: (() => void) | undefined): CommandState => ({
   run: () => run?.(),
 });
 
-const useListActions = defineActions(appCatalog, "inbox", (actions: ListActions) => ({
+const useListActions = defineActions(appCatalog, "inbox-cursor", (actions: ListActions) => ({
   next: { run: () => actions.move(1) },
   previous: { run: () => actions.move(-1) },
   open: off(actions.open),
@@ -96,15 +97,10 @@ export function InboxView({ parts: { BlockedOnYou } }: { parts: UpstreamInboxPar
   const paneBeside = useMediaQuery(READING_PANE_QUERY);
   const [item, openItem] = useInboxItem();
   const [highlighted, setHighlighted] = useState<string>();
-  const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const [folded, toggleFold] = useInboxFolds(address.group);
   const [shown, setShown] = useState<Shown>();
 
   const data = list.state === "ready" ? list.data : undefined;
-  const folded = new Set(
-    (data?.groups ?? [])
-      .map((group) => group.key)
-      .filter((key) => folds.get(key) ?? foldedAtFirst(key))
-  );
   const rows = walkOrder(data, folded);
   const order = [...rows.keys()];
   const openRow = item === undefined ? undefined : rows.get(item);
@@ -129,12 +125,12 @@ export function InboxView({ parts: { BlockedOnYou } }: { parts: UpstreamInboxPar
     onHighlight: setHighlighted,
     onOpen: open,
     folded,
-    onFold: (key, fold) => setFolds((current) => new Map(current).set(key, fold)),
+    onFold: toggleFold,
   };
   const issueKey = paneRow === undefined ? undefined : rowIssueKey(paneRow);
   useRegisterCommands(
     appCatalog,
-    "inbox",
+    "inbox-cursor",
     useListActions({
       move: (step) => {
         const from = order.indexOf(highlighted ?? item ?? "");

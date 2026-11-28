@@ -3,7 +3,14 @@ import { describe, expect, test } from "bun:test";
 import type { InboxRow } from "@/upstream/contract";
 import { INBOX_ASKS, UNREAD_THREAD } from "../../../tests/inbox";
 import { reader } from "../../../tests/writes";
-import { groupShowsUrgency, type InboxListAddress, inboxList, NEEDS_YOU_GROUP_KEY } from "./list";
+import {
+  groupShowsUrgency,
+  type InboxListAddress,
+  inboxList,
+  NEEDS_YOU_GROUP_KEY,
+  nextPageSize,
+  pageOfRows,
+} from "./list";
 
 const NOW = Date.parse("2026-11-25T12:00:00Z");
 const ask = (id: string, overrides: Partial<InboxRow>): InboxRow => ({
@@ -88,5 +95,20 @@ describe("the Inbox's list", () => {
 
   test("narrows by the search text", () => {
     expect(shape({ q: "no row holds this" })).toEqual([]);
+  });
+});
+
+describe("pageOfRows", () => {
+  const rows = Array.from({ length: 121 }, (_, at) => at);
+
+  test("draws 50 rows a page, and holds the rest behind Show more", () => {
+    expect(pageOfRows(rows, 1)).toEqual({ drawn: rows.slice(0, 50), held: 71 });
+    expect(pageOfRows(rows, 2).held).toBe(21);
+    expect(pageOfRows(rows, 3)).toEqual({ drawn: rows, held: 0 });
+  });
+
+  test("Show more draws a page, or the rest when fewer wait", () => {
+    expect(nextPageSize(71)).toBe(50);
+    expect(nextPageSize(21)).toBe(21);
   });
 });

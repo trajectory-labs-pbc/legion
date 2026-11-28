@@ -1,6 +1,7 @@
 // Upstream's server reads, as query options.
 export {
   advancesIssuesQuery,
+  agentMessagesQuery,
   deliveryPipelineQuery,
   deliveryTimelineQuery,
   inboxQuery,

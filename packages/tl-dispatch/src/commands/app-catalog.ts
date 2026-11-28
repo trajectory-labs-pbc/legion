@@ -1,7 +1,9 @@
 import {
   ArrowDownIcon,
   ArrowUpIcon,
+  ArrowUpRightIcon,
   CheckCheckIcon,
+  ChevronsDownIcon,
   CornerDownLeftIcon,
   EyeIcon,
   FileTextIcon,
@@ -12,6 +14,7 @@ import {
   PanelLeftIcon,
   PanelRightIcon,
   PanelRightOpenIcon,
+  PencilIcon,
   PlusIcon,
   SearchIcon,
   SendIcon,
@@ -26,7 +29,7 @@ import { type CommandContext, type CommandIdOf, createCatalog } from "./schema";
  * Every command of the app, declared once. The global context holds every key upstream's shell
  * binds, and the frame's own: `[` for the sidebar and a `G` chord for each page upstream gives
  * none. The keys run as upstream's do, except that an open overlay of this app stops them unless
- * it lets them through. Page contexts join as their pages are rebuilt.
+ * it lets them through. Page contexts join as their pages are rebuilt, each in its page's scope.
  */
 export const APP_CONTEXTS = [
   {
@@ -108,9 +111,24 @@ export const APP_CONTEXTS = [
     ],
   },
   {
-    // The Inbox's list: one highlight for the pointer and the keys (LR3), and the row it opens.
+    // The Inbox's list, which its `List` registers.
     name: "inbox",
     parent: "global",
+    scope: "inbox",
+    commands: [
+      {
+        name: "show-more",
+        label: "Show more rows",
+        keys: ["Shift+ArrowRight"],
+        icon: ChevronsDownIcon,
+        group: COMMAND_GROUPS.list,
+      },
+    ],
+  },
+  {
+    // The Inbox's cursor: one highlight for the pointer and the keys (LR3), and the row it opens.
+    name: "inbox-cursor",
+    parent: "inbox",
     scope: "inbox",
     commands: [
       { name: "next", label: "Next row", keys: ["j", "ArrowDown"], icon: ArrowDownIcon },
@@ -123,7 +141,7 @@ export const APP_CONTEXTS = [
   {
     // The ask open in the reading pane.
     name: "inbox-ask",
-    parent: "inbox",
+    parent: "inbox-cursor",
     scope: "inbox",
     commands: [
       {
@@ -148,6 +166,35 @@ export const APP_CONTEXTS = [
       { name: "peek", label: "Peek row", icon: PanelRightOpenIcon },
       { name: "close-peek", label: "Close peek", keys: ["Escape"], icon: XIcon },
     ],
+  },
+  {
+    // The live conversation with an agent. Registered only by the conversation in front, in the
+    // document scope, where no upstream page binds Enter.
+    name: "conversation",
+    parent: "global",
+    scope: "document",
+    commands: [
+      { name: "send", label: "Send message", keys: ["Enter"], icon: SendIcon, inEditable: true },
+    ],
+  },
+  {
+    // The Agents list. Arrows, not J and K: upstream's Agents page binds those in this scope.
+    name: "agents",
+    parent: "global",
+    scope: "agents",
+    commands: [
+      { name: "next", label: "Next agent", keys: ["ArrowDown"], icon: ArrowDownIcon },
+      { name: "previous", label: "Previous agent", keys: ["ArrowUp"], icon: ArrowUpIcon },
+      { name: "peek", label: "Peek agent", keys: ["p"], icon: PanelRightOpenIcon },
+      { name: "open", label: "Open conversation", keys: ["o"], icon: ArrowUpRightIcon },
+    ],
+  },
+  {
+    // A document's read view.
+    name: "document-read",
+    parent: "global",
+    scope: "document",
+    commands: [{ name: "edit", label: "Edit document", keys: ["e"], icon: PencilIcon }],
   },
 ] as const satisfies readonly CommandContext[];
 

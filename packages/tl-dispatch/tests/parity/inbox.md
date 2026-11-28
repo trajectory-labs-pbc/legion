@@ -146,7 +146,7 @@ Pinned by name: none.
 | INB-57 | Bands, sort and paging | An ask whose turn is a person's sits under Waiting on you; an agent's progress note keeps it under Waiting on agents; no row is drawn twice. | changed | R3: an ask whose turn is a person's and that is not snoozed is in "Needs you", and each other ask is in a group by its urgency. |
 | INB-58 | Bands, sort and paging | Group by None draws one band with no heading. | | |
 | INB-59 | Bands, sort and paging | Under every grouping a snoozed ask goes to the Later band, last; once its moment passes it is an ordinary row again on the next render. | | |
-| INB-60 | Bands, sort and paging | A band heading reads "<name> (<count>)" and is a fold toggle; Later starts folded. | changed | R12 (rule LR7): a group header is 36 px high, on the one-line row token, and sticky, and `t` folds its group. |
+| INB-60 | Bands, sort and paging | A band heading reads "<name> (<count>)" and is a fold toggle; Later starts folded. | changed | R12 (rule LR7): a group header is 36 px high, on the one-line row token, and sticky. A click on the header, or Enter or Space on it, folds its group; no letter key does, because `t` starts the issue page's chords. |
 | INB-61 | Bands, sort and paging | Folds are kept per Group by value in the browser (`dispatch.inbox.folded-groups:<login>`, JSON of band keys per grouping); from the first fold the reader's set replaces the default; a broken value falls back to the default. The page and the drawer share it. | | |
 | INB-62 | Bands, sort and paging | A folded band draws no rows, except a row whose own snooze write is still out, so "Snoozing…" and a refusal stay visible. | | |
 | INB-63 | Bands, sort and paging | Sort (default Newest first) orders by the chosen field with "none" last, ties newest first, then by row id. Newest is the row's last reply, else its creation. Within a band the sort holds. | | |
@@ -654,7 +654,6 @@ One-key commands act on the marked rows, else on the row in hand.
 | `f` | Open the Filter picker | the list | INB-74, INB-79, INB-123; KC1 |
 | `$mod+f` | None: it stays the browser's find | everywhere | KC1 |
 | `j` and `↓`, `k` and `↑` | Next row, previous row (one command each) | the list; the arrows only while the focus is in the list | INB-47, INB-107–INB-109, INB-129, INB-134 |
-| `t` | Fold or open the group of the row in hand | the list | INB-60 |
 | `Shift+→` | Show the next rows of the group in hand (in Dismissed, the next 200) | the list, Answered by you | INB-64, INB-65, INB-292; KC13 |
 | `x` | Mark or unmark the row in hand | the list | INB-97, INB-114 |
 | `Shift+↓`, `Shift+↑` | Extend the marks | the list | INB-97 |

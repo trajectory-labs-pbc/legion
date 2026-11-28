@@ -7,8 +7,8 @@ import {
   ErrorBoundary,
   NO_HOVER_PREVIEW_ATTRIBUTE,
 } from "@/upstream/shell";
-import { MountedLiveViews } from "@/upstream/widgets/live-views";
 
+import { LiveViews } from "./live-views";
 import type { ShellLayout } from "./use-shell-layout";
 
 /** Main: the page outlet, and the live views that outlive the route that opened them. */
@@ -54,7 +54,7 @@ export function MainRegion({ shell }: { shell: ShellLayout }) {
           </Suspense>
         </ForkView>
       </ErrorBoundary>
-      <MountedLiveViews front={liveView ?? null} />
+      <LiveViews front={liveView ?? null} />
     </main>
   );
 }
