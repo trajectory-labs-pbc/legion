@@ -10,7 +10,8 @@ import {
   type InboxList,
   NEEDS_YOU_GROUP_KEY,
 } from "@/data/inbox/list";
-import { rowFacts, rowText } from "@/data/inbox/row";
+import { type InboxRowFacts, rowFacts } from "@/data/inbox/row";
+import { usePlainRowText } from "@/data/inbox/row-words";
 import { NeedsYouMark } from "@/parts/needs-you";
 import { InboxRowView } from "./row";
 
@@ -21,6 +22,34 @@ function InboxGroupHeader({ group, own }: { group: InboxGroup; own: boolean }): 
     return <GroupHeader title={<NeedsYouMark count={group.rows.length} />} />;
   }
   return <GroupHeader count={group.rows.length} title={group.label} />;
+}
+
+/** A row, its stored markdown read as plain words. */
+function PlainInboxRow({
+  row,
+  facts,
+  now,
+  urgencyShown,
+}: {
+  row: InboxGroup["rows"][number];
+  facts: InboxRowFacts;
+  now: Date;
+  urgencyShown: boolean;
+}): ReactNode {
+  const { owner, title, preview, reads } = usePlainRowText(row);
+  return (
+    <>
+      {reads}
+      <InboxRowView
+        facts={facts}
+        now={now}
+        owner={owner}
+        preview={preview}
+        title={title}
+        urgencyShown={urgencyShown}
+      />
+    </>
+  );
 }
 
 /** The list's groups, each under its 36 px sticky header, which folds it; Later starts folded. */
@@ -41,12 +70,12 @@ export function InboxGroups({
           {group.rows.map((row) => {
             const facts = rowFacts(row);
             return (
-              <InboxRowView
+              <PlainInboxRow
                 facts={facts}
                 key={facts.id}
                 now={now}
+                row={row}
                 urgencyShown={urgencyShown}
-                {...rowText(row)}
               />
             );
           })}

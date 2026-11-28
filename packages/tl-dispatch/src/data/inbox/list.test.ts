@@ -24,6 +24,7 @@ const list = (address: Partial<InboxListAddress>) =>
     address: { group: "needs-you", ...address },
     viewer: reader.login,
     now: NOW,
+    nameAgent: (agent) => (typeof agent === "string" ? agent : "the agent"),
   });
 const ids = (rows: readonly { kind: string }[]) =>
   rows.map((row) => ("ask" in row ? (row.ask as InboxRow).id : "thread"));
@@ -67,6 +68,22 @@ describe("the Inbox's list", () => {
     expect(groupShowsUrgency("urgency", "high")).toBe(true);
     expect(groupShowsUrgency("urgency", "later")).toBe(false);
     expect(groupShowsUrgency("priority", "P0")).toBe(false);
+  });
+
+  test("names the agent it is narrowed to, as its asks wrote it, else by its id alone", () => {
+    const author = { ...INBOX_ASKS.withOptions.author, kind: "session" as const, id: "agent-1" };
+    const named = (agent: string) =>
+      inboxList({
+        asks: [ask("by-agent", { author })],
+        threads: [],
+        address: { group: "needs-you", agent },
+        viewer: reader.login,
+        now: NOW,
+        nameAgent: (part) => JSON.stringify(part),
+      }).agentName;
+    expect(named("agent-1")).toBe(JSON.stringify({ actor: author }));
+    expect(named("agent-2")).toBe(JSON.stringify({ sessionId: "agent-2" }));
+    expect(list({}).agentName).toBeUndefined();
   });
 
   test("narrows by the search text", () => {

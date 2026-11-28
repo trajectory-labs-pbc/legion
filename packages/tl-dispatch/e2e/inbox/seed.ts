@@ -145,6 +145,13 @@ export class InboxSeed {
     return this.askOn(issue.key, kind, question, agent);
   }
 
+  /** An open ask of `kind` on an issue titled `title`, for a question whose words the issue's
+   *  title should not repeat: one in markdown, say. */
+  async askTitled(kind: AskKind, title: string, question: string): Promise<Seeded> {
+    const issue = await this.issue(title, { force: true });
+    return this.askOn(issue.key, kind, question);
+  }
+
   /** `count` asks with options on one issue, the first made first. */
   async asks(count: number, question: string): Promise<Seeded[]> {
     const issue = await this.issue(question);

@@ -23,6 +23,8 @@ describe("the Inbox page", () => {
     // Each read of the new list has landed once it says what an empty list says.
     expect(await screen.findByText("Nothing needs you")).toBeDefined();
     expect(screen.getByRole("navigation", { name: "Inbox views" })).toBeDefined();
-    expect(document.querySelector("[data-upstream-view]")).toBeNull();
+    // Upstream's Inbox is gone; its two parts above the list have nothing to draw here.
+    const marks = [...document.querySelectorAll("[data-upstream-view]")];
+    expect(marks.map((mark) => mark.childElementCount)).toEqual([0, 0]);
   });
 });

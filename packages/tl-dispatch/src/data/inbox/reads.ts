@@ -1,4 +1,5 @@
 import type { CredentialPendingResponse, InboxRow, MyRepliesResponse } from "@/upstream/contract";
+import type { CredentialRequests } from "@/upstream/logic/inbox";
 import {
   credentialPendingQuery,
   inboxQuery,
@@ -9,6 +10,9 @@ import { type Read, useRead } from "../read";
 import { isPerson, useSession } from "../session";
 
 // Each read is upstream's query under its key, so upstream's event refresh keeps it fresh.
+
+export type { CredentialPendingRow, InboxRow } from "@/upstream/contract";
+export type { CredentialRequests } from "@/upstream/logic/inbox";
 
 /** Every open ask the reader can see. */
 export function useInboxAsks<T = InboxRow[]>(select?: (asks: InboxRow[]) => T): Read<T> {
@@ -41,4 +45,15 @@ export function useCredentialRequests<T = CredentialPendingResponse | null>(
   select?: (pending: CredentialPendingResponse | null) => T
 ): Read<T> {
   return useRead(credentialPendingQuery(), { select });
+}
+
+/** The credential requests as upstream's section reads them: listed, still loading, or failed
+ *  with no list ever read. A failed refresh keeps the last list, which stays listed. While a
+ *  first failure is read again, it stays failed, where upstream's line goes away for the read. */
+export function credentialRequestsOf(
+  read: Read<CredentialPendingResponse | null>
+): CredentialRequests {
+  if (read.state === "loading") return { requests: [], status: "loading" };
+  if (read.state === "error") return { requests: [], status: "failed" };
+  return { requests: read.data?.pending ?? [], status: "listed" };
 }

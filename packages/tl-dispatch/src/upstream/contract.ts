@@ -8,6 +8,7 @@ export type {
   CredentialPendingRow,
   DecisionResponse,
   DispatchEvent,
+  DisplayTree,
   InboxRow,
   IssuePriority,
   LauncherCredentialResp,

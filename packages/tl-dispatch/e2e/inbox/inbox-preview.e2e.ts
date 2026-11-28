@@ -41,7 +41,8 @@ test("the palette turns the new Inbox on, which stays after a reload, and off ag
   // Older rows first, so the list runs past the fold and the rows named below are its newest.
   await inbox.asks(14, "Which shard replays the ledger");
   const release = await inbox.ask("withOptions", "Which release path for the train?");
-  await inbox.ask("noOptions", "Who reviews the migration notes?");
+  // Its question is markdown, which the new row reads as plain words.
+  await inbox.askTitled("noOptions", "Migration notes", "Who reviews the **migration** notes?");
   const later = await inbox.ask("oneChoice", "Where does the canary run first?");
   await inbox.snooze(later.id);
   await inbox.unreadThread("Is the retry fix in?", ["Looking now.", "Done: the retry is in."]);
@@ -56,6 +57,8 @@ test("the palette turns the new Inbox on, which stays after a reload, and off ag
   await expect(newView(page)).toBeVisible();
   await expect(row(main(page), release)).toHaveCount(0);
   await expect(page.getByText(release.text).first()).toBeVisible();
+  await expect(main(page).getByText(/Who reviews the migration notes\?$/)).toBeVisible();
+  await expect(main(page).getByText(/\*\*migration\*\*/)).toHaveCount(0);
 
   await page.reload();
   await expect(newView(page)).toBeVisible();

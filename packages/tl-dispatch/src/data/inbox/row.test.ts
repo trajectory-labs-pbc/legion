@@ -54,27 +54,31 @@ describe("a row's facts", () => {
 describe("a row's words", () => {
   test("an ask shows its issue on line one and the question's first line on line two", () => {
     const ask = { ...INBOX_ASKS.withOptions, question: "\n  Which release path?\nMore." };
-    expect(rowText({ kind: "ask", ask })).toEqual({
+    expect(rowText({ kind: "ask", ask })).toMatchObject({
       owner: "CORE-1",
       title: "Release train",
       preview: "Which release path?",
+      // The question is stored markdown, which the row reads as plain words on its line.
+      markdown: { line: "preview", markdown: ask.question },
     });
     const { issue: _issue, ...onKeyOnly } = ask;
     // A read without the issue object still names its issue by key, as upstream's rows do.
     expect(rowText({ kind: "ask", ask: onKeyOnly }).owner).toBe("CORE-1");
     const onNothing = { ...onKeyOnly, issue_key: null };
-    expect(rowText({ kind: "ask", ask: onNothing })).toEqual({
+    expect(rowText({ kind: "ask", ask: onNothing })).toMatchObject({
       owner: undefined,
       title: "Which release path?",
       preview: "",
+      markdown: { line: "title" },
     });
   });
 
   test("a thread shows its owner and subject, then the last writer and the newest line", () => {
-    expect(rowText({ kind: "thread", thread: UNREAD_THREAD })).toEqual({
+    expect(rowText({ kind: "thread", thread: UNREAD_THREAD })).toMatchObject({
       owner: "CORE-1",
       title: "Root",
       preview: "Agent: Done.",
+      markdown: { line: "title", markdown: "Root" },
     });
     const person = { ...UNREAD_THREAD.reply, author: { kind: "user", id: "ana@example.com" } };
     expect(rowText({ kind: "thread", thread: { ...UNREAD_THREAD, reply: person } }).preview).toBe(

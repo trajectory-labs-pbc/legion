@@ -2,12 +2,19 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import type { InboxRow, MyReplyRow } from "@/upstream/contract";
+import { useInboxPreview } from "@/stores/inbox-preview";
+import type { CredentialPendingRow, InboxRow, MyReplyRow } from "@/upstream/contract";
 import { renderApp } from "../../../tests/app";
-import { INBOX_ASKS, INBOX_READS, inboxReads, UNREAD_THREAD } from "../../../tests/inbox";
-import { answerReads, waitFor } from "../../../tests/network";
+import {
+  INBOX_ASKS,
+  INBOX_READS,
+  inboxReads,
+  PENDING_CREDENTIAL_REQUEST,
+  UNREAD_THREAD,
+} from "../../../tests/inbox";
+import { answerReads, json, waitFor } from "../../../tests/network";
 import { signedInClient } from "../../../tests/writes";
-import { InboxView } from "./view";
+import { InboxPage } from "./page";
 
 const ask = (id: string, question: string, overrides: Partial<InboxRow> = {}): InboxRow => ({
   ...INBOX_ASKS.withOptions,
@@ -32,13 +39,20 @@ afterEach(() => {
 async function draw(
   path: string,
   asks: InboxRow[] = ASKS,
-  threads: MyReplyRow[] = [UNREAD_THREAD]
+  threads: MyReplyRow[] = [UNREAD_THREAD],
+  requests: CredentialPendingRow[] = []
 ) {
-  answerReads(INBOX_READS, inboxReads({ inbox: () => asks, replies: () => threads }));
+  answerReads(
+    INBOX_READS,
+    inboxReads({ inbox: () => asks, replies: () => threads, credentialRequests: () => requests })
+  );
+  // Upstream's credential section asks whether the machine code page exists.
+  answerReads(["/api/v1/credentials/capabilities"], () => json({ machine_code_page: false }));
   const client = signedInClient();
-  mounted.push(renderApp(<InboxView />, { path, client }));
+  useInboxPreview.getState().turn(true);
+  mounted.push(renderApp(<InboxPage />, { path, client }));
   await screen.findByRole("heading", { name: "Inbox" });
-  // Every read lands inside `act`, the credential requests' too, which draws nothing yet.
+  // Every read lands inside `act`.
   await waitFor(() => client.isFetching() === 0);
 }
 /** The header of the group a row's line sits in. */
@@ -93,6 +107,50 @@ describe("the new Inbox's list", () => {
     expect(screen.queryByText("Ship on Friday?")).toBeNull();
     if (trigger) await userEvent.click(trigger);
     expect(await screen.findByText("Ship on Friday?")).toBeDefined();
+  });
+
+  test("upstream's credential requests and Blocked on you stand above the list", async () => {
+    await draw("/", ASKS, [], [PENDING_CREDENTIAL_REQUEST]);
+    const requests = await screen.findByRole("heading", { name: "Credential requests" });
+    // The reader's own ask and the request: the thread and the others' asks wait on no decision.
+    const blocked = await screen.findByText(/^Blocked on you: 2 items/);
+    const firstGroup = headers()[0];
+    expect(firstGroup).toBeDefined();
+    for (const part of [requests, blocked]) {
+      expect(
+        firstGroup ? part.compareDocumentPosition(firstGroup) & Node.DOCUMENT_POSITION_FOLLOWING : 0
+      ).toBeTruthy();
+    }
+  });
+
+  test("the Dismissed view draws the credential requests and no Blocked on you", async () => {
+    await draw("/?show=dismissed", ASKS, [], [PENDING_CREDENTIAL_REQUEST]);
+    expect(await screen.findByRole("heading", { name: "Credential requests" })).toBeDefined();
+    expect(screen.queryByText(/^Blocked on you/)).toBeNull();
+  });
+
+  test("a list narrowed to an agent draws the credential requests and no Blocked on you", async () => {
+    // The agent's one ask waits on the agent, so the turn narrows it away and the list is empty.
+    const byAgent = ask("by-agent", "Which shard?", {
+      author: { kind: "session", id: "agent-1", origin: { session_title: "Release planner" } },
+      waiting_on: "agent",
+    });
+    await draw(
+      "/?agent=agent-1&section=needs-you",
+      [...ASKS, byAgent],
+      [],
+      [PENDING_CREDENTIAL_REQUEST]
+    );
+    expect(await screen.findByRole("heading", { name: "Credential requests" })).toBeDefined();
+    expect(screen.queryByText(/^Blocked on you/)).toBeNull();
+    // Named as its ask wrote it, not by the address's id.
+    expect(screen.getByText("No open asks from Release planner")).toBeDefined();
+  });
+
+  test("a row reads its stored markdown as plain words", async () => {
+    await draw("/", [ask("marked", "Ship the **train** today?", { issue: undefined })], []);
+    expect(await screen.findByText("Ship the train today?")).toBeDefined();
+    expect(screen.queryByText(/\*\*/)).toBeNull();
   });
 
   test("an empty list says that nothing needs the reader", async () => {
