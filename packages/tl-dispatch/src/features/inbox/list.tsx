@@ -111,7 +111,7 @@ export function InboxGroups({
       end:
         held === 0 ? undefined : (
           <Button
-            className="w-full justify-start rounded-none text-muted-foreground"
+            className="w-full justify-start rounded-none px-3 text-muted-foreground"
             onClick={() => showMore(group.key)}
             size="lg"
             variant="ghost"

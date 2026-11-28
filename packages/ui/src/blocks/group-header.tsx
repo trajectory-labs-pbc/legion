@@ -29,13 +29,13 @@ function GroupHeader({
 }) {
   return (
     <div
-      className={cn("flex h-list-row-1 shrink-0 items-center gap-2 bg-muted px-3", className)}
+      className={cn("flex h-list-row-1 shrink-0 items-center bg-muted", className)}
       data-slot="group-header"
       {...props}
     >
       <button
         aria-expanded={open}
-        className="group/fold flex min-w-0 flex-1 items-center gap-2 self-stretch rounded-sm hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        className="group/fold flex min-w-0 flex-1 items-center gap-2 self-stretch px-3 hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
         onClick={() => onOpenChange(!open)}
         type="button"
       >
@@ -47,7 +47,7 @@ function GroupHeader({
         <span className={cn(textVariants({ weight: "medium" }), "min-w-0 truncate")}>{title}</span>
         {count === undefined ? null : <Count value={count} />}
       </button>
-      {isDrawn(end) ? <div className="ml-auto flex shrink-0 items-center gap-1">{end}</div> : null}
+      {isDrawn(end) ? <div className="flex shrink-0 items-center gap-1 pr-3">{end}</div> : null}
     </div>
   );
 }

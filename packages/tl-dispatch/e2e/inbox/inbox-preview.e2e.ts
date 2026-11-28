@@ -39,7 +39,8 @@ test("the palette turns the new Inbox on, which stays after a reload, and off ag
   page,
 }, testInfo) => {
   // Older rows first, so the list runs past the fold and the rows named below are its newest.
-  await inbox.asks(14, "Which shard replays the ledger");
+  // With the three below, "Needs you" holds 52 rows: one page of 50, and Show more for the rest.
+  await inbox.asks(49, "Which shard replays the ledger");
   const release = await inbox.ask("withOptions", "Which release path for the train?");
   // Its question is markdown, which the new row reads as plain words.
   await inbox.askTitled("noOptions", "Migration notes", "Who reviews the **migration** notes?");
@@ -113,10 +114,12 @@ test("the palette turns the new Inbox on, which stays after a reload, and off ag
       });
     }
   }
-  // Later open, under the pointer: the band's hover and the snoozed row.
+  // Later open, under the pointer: the band's hover, the snoozed row, and above it the end of
+  // "Needs you" with its Show more.
   await page.setViewportSize({ height: 900, width: 1440 });
   await fold.click();
   await main(page).getByText(later.text).first().scrollIntoViewIfNeeded();
+  await expect(main(page).getByRole("button", { name: /^Show 2 more/ })).toBeInViewport();
   await fold.hover();
   for (const colorScheme of SCHEMES) {
     await page.emulateMedia({ colorScheme });
