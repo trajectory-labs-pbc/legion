@@ -244,6 +244,23 @@ describe("the new Inbox's failed list", () => {
     expect(retry.getAttribute("aria-busy")).toBeNull();
   });
 
+  test("Retry shows busy while a read it asks is out, and a second press asks nothing more", async () => {
+    let held = false;
+    const { asked } = await drawAnswered("/", {
+      inbox: () => readRefused(403),
+      replies: () => (held ? undefined : readFailed()),
+    });
+    held = true;
+    const retry = () => within(listFailure()).getByRole("button", { name: "Retry" });
+    const threadAsks = () => asked.filter((url) => pathOf(url) === "/api/v1/me/replies").length;
+    await userEvent.click(retry());
+    await waitFor(() => retry().getAttribute("aria-busy") === "true");
+    const before = threadAsks();
+    await userEvent.click(retry());
+    await settle(async () => {});
+    expect(threadAsks()).toBe(before);
+  });
+
   test("a Retry answered by a refusal hands its focus to the failure's title", async () => {
     let threadsDown = true;
     await drawAnswered("/", {
