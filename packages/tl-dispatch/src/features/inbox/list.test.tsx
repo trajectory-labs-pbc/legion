@@ -75,6 +75,9 @@ const listFailure = () => {
   if (failure === null) throw new Error("the list drew no failure");
   return failure;
 };
+/** How many of the asked requests went to `path`. */
+const requestsTo = (asked: readonly string[], path: string) =>
+  asked.filter((url) => pathOf(url) === path).length;
 /** The header of the group a row's line sits in. */
 const headerOf = (line: string) => {
   const group = screen.getByText(line).closest<HTMLElement>("[data-list-group]")?.dataset.listGroup;
@@ -220,14 +223,13 @@ describe("the new Inbox's failed list", () => {
     });
     const failure = listFailure();
     expect(failure.textContent).toContain("Could not load your inbox.");
-    const requestsTo = (path: string) => asked.filter((url) => pathOf(url) === path).length;
-    const threadsBefore = requestsTo("/api/v1/me/replies");
-    const asksBefore = requestsTo("/api/v1/inbox");
+    const threadsBefore = requestsTo(asked, "/api/v1/me/replies");
+    const asksBefore = requestsTo(asked, "/api/v1/inbox");
     await userEvent.click(within(failure).getByRole("button", { name: "Retry" }));
-    await waitFor(() => requestsTo("/api/v1/me/replies") > threadsBefore);
+    await waitFor(() => requestsTo(asked, "/api/v1/me/replies") > threadsBefore);
     await settle(async () => {});
     // The refused asks read is not asked again.
-    expect(requestsTo("/api/v1/inbox")).toBe(asksBefore);
+    expect(requestsTo(asked, "/api/v1/inbox")).toBe(asksBefore);
   });
 
   test("a refetch of the refused asks read leaves Retry idle, since Retry does not ask it", async () => {
@@ -252,13 +254,12 @@ describe("the new Inbox's failed list", () => {
     });
     held = true;
     const retry = () => within(listFailure()).getByRole("button", { name: "Retry" });
-    const threadAsks = () => asked.filter((url) => pathOf(url) === "/api/v1/me/replies").length;
     await userEvent.click(retry());
     await waitFor(() => retry().getAttribute("aria-busy") === "true");
-    const before = threadAsks();
+    const before = requestsTo(asked, "/api/v1/me/replies");
     await userEvent.click(retry());
     await settle(async () => {});
-    expect(threadAsks()).toBe(before);
+    expect(requestsTo(asked, "/api/v1/me/replies")).toBe(before);
   });
 
   test("a Retry answered by a refusal hands its focus to the failure's title", async () => {
