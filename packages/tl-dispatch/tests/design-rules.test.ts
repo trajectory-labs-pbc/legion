@@ -231,6 +231,18 @@ const PLACED: readonly [string, string, readonly string[]][] = [
   ["src/shell/window-window.tsx", 'globalThis.window.fetch("/x");', [RULES.network]],
   ["src/shell/keyed-fetch.tsx", 'window["fetch"]("/x");', [RULES.network]],
   ["src/data/inbox/fetch.ts", 'fetch("/api/v1/inbox");', []],
+  [
+    "src/features/x/record-link.tsx",
+    "<PageLink page={routes.issue.issue} params={{ key }} />",
+    [RULES.recordLink],
+  ],
+  [
+    "src/shell/agent-link.tsx",
+    "<PageLink page={routes.agents.live} params={{ sessionId }}>Open</PageLink>",
+    [RULES.recordLink],
+  ],
+  ["src/parts/refs/x.tsx", "<PageLink page={routes.document.document} params={p} />", []],
+  ["src/features/x/list-link.tsx", "<PageLink page={routes.priorities.list} />", []],
   ["src/upstream/fetch.ts", "new WebSocket(url);", []],
   [
     "src/shell/own-fetch.tsx",

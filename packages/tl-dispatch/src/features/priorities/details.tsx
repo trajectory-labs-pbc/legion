@@ -14,6 +14,7 @@ import {
 import { IssueRow } from "@/parts/issue-row";
 import { Markdown } from "@/parts/markdown";
 import { ReadView } from "@/parts/read-view";
+import { PersonRef, RecordKey, recordHref } from "@/parts/refs";
 
 /** The three counts a row shows, each with the glyph of the statuses it counts. */
 const COUNTS = [
@@ -61,7 +62,12 @@ export function PriorityProperties({
   const newest = row.work.newest_event_at;
   return (
     <PropertiesPanel stacked={stacked}>
-      <Property label="Owner">{row.owner === "" ? "No owner" : row.owner}</Property>
+      <Property label="ID">
+        <RecordKey href={recordHref.priority(row.id)} id={row.id} />
+      </Property>
+      <Property label="Owner">
+        {row.owner === "" ? "No owner" : <PersonRef login={row.owner} variant="chip" />}
+      </Property>
       <Property label="Place">#{place}</Property>
       {COUNTS.map(({ key, label, shape }) => (
         <Property key={key} label={label}>

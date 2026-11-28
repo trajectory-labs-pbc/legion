@@ -4,9 +4,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@legion/ui/components/t
 import type { ReactNode } from "react";
 
 import { type IssueSummary, issuePriorityOf } from "@/data/issues";
-import { PageLink } from "@/navigation/page-link";
-import { routes } from "@/navigation/routes";
 import { PriorityBars } from "@/parts/priority";
+import { IssueLink, IssueRef } from "@/parts/refs";
 import { StatusGlyph } from "@/parts/status";
 
 /** An issue's priority in words: "P1", or none. */
@@ -58,12 +57,10 @@ export function IssueRow({
         />
       }
       onPointerMove={onHighlight === undefined ? undefined : () => onHighlight(issue.key)}
-      render={<PageLink page={routes.issue.issue} params={{ key: issue.key }} />}
+      render={<IssueLink issueKey={issue.key} />}
       title={
         <span className="flex min-w-0 items-center gap-2">
-          <span className="w-16 shrink-0 truncate text-muted-foreground tabular-nums">
-            {issue.key}
-          </span>
+          <IssueRef className="w-16 shrink-0" issueKey={issue.key} plain />
           {showStatus ? <StatusGlyph status={issue.status} /> : null}
           <span className="min-w-0 truncate">{issue.title}</span>
         </span>

@@ -4,10 +4,11 @@ import { Text } from "@legion/ui/components/text";
 import type { ReactNode } from "react";
 import { CommandButton } from "@/commands/command-button";
 import { type IssueSummary, issuePriorityOf, useIssue, useSpecText } from "@/data/issues";
-import { Assignee, priorityName } from "@/parts/issue-row";
+import { priorityName } from "@/parts/issue-row";
 import { Markdown } from "@/parts/markdown";
 import { PriorityBars } from "@/parts/priority";
 import { Peek } from "@/parts/record-list";
+import { PersonRef, RecordKey, recordHref } from "@/parts/refs";
 import { StatusGlyph, statusLabel } from "@/parts/status";
 
 /** How much of the spec the peek shows: its opening, not the document. */
@@ -53,7 +54,13 @@ export function IssuePeek({ issue }: { issue: IssueSummary }): ReactNode {
       leading={<StatusGlyph className="size-4" status={issue.status} />}
       properties={
         <PropertiesPanel stacked>
-          <Property label="Key">{issue.key}</Property>
+          <Property label="Key">
+            <RecordKey
+              href={recordHref.issue(issue.key)}
+              id={issue.key}
+              reference={{ kind: "issue", key: issue.key }}
+            />
+          </Property>
           <Property label="Status">
             <StatusGlyph status={issue.status} />
             {statusLabel(issue.status)}
@@ -69,10 +76,7 @@ export function IssuePeek({ issue }: { issue: IssueSummary }): ReactNode {
             {issue.assignee === null ? (
               <Text tone="muted">Unassigned</Text>
             ) : (
-              <>
-                <Assignee login={issue.assignee} />
-                {issue.assignee}
-              </>
+              <PersonRef login={issue.assignee} variant="chip" />
             )}
           </Property>
         </PropertiesPanel>

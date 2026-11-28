@@ -8,11 +8,10 @@ import { XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { type AgentRowFacts, useAgentPeek } from "@/data/agents";
-import { PageLink } from "@/navigation/page-link";
-import { routes } from "@/navigation/routes";
 import { Message } from "@/parts/conversation";
 import { Markdown } from "@/parts/markdown";
 import { PEEK_PLACE } from "@/parts/record-list";
+import { AgentLink, RecordKey, recordHref } from "@/parts/refs";
 
 /**
  * A peek at one agent over the list (IV3): what it works on and its last messages with the
@@ -58,13 +57,18 @@ export function AgentPeek({ agent, onClose }: { agent: AgentRowFacts; onClose: (
       context="Agent"
       data-testid="agent-peek"
       foot={
-        <Button
-          render={<PageLink page={routes.agents.live} params={{ sessionId: agent.sessionId }} />}
-          size="sm"
-          variant="outline"
-        >
-          Open conversation
-        </Button>
+        <>
+          <span className="mr-auto min-w-0 flex-1">
+            <RecordKey
+              href={recordHref.agent(agent.sessionId)}
+              id={agent.sessionId}
+              reference={{ kind: "agent-session", session: agent.sessionId }}
+            />
+          </span>
+          <Button render={<AgentLink sessionId={agent.sessionId} />} size="sm" variant="outline">
+            Open conversation
+          </Button>
+        </>
       }
       title={agent.name}
     >

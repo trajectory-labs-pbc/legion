@@ -2,8 +2,8 @@ import { Text } from "@legion/ui/components/text";
 import type { ReactNode } from "react";
 import { opensEditor } from "@/navigation/document-mode";
 import { usePageParams, usePageSearch } from "@/navigation/hooks";
-import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
+import { DocumentLink } from "@/parts/refs";
 import { DocumentPage as UpstreamDocumentPage } from "@/upstream/views/document";
 import { DocumentReadView } from "./read-view";
 
@@ -23,11 +23,11 @@ export function DocumentRoutePage(): ReactNode {
         <Text size="caption" tone="muted">
           Editing
         </Text>
-        <PageLink page={routes.document.document} params={{ key, slug }}>
+        <DocumentLink project={key} slug={slug}>
           <Text size="caption" weight="medium">
             Back to reading
           </Text>
-        </PageLink>
+        </DocumentLink>
       </div>
       <UpstreamDocumentPage />
     </div>

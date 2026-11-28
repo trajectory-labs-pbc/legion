@@ -12,7 +12,7 @@ import { unreadRepliesLabel, usePinnedAgent } from "@/data/agent-pins";
 import { ReadFailure } from "@/data/read-failure";
 import type { AuthenticatedUser } from "@/data/session";
 import { PageLink } from "@/navigation/page-link";
-import { routes } from "@/navigation/routes";
+import { AgentLink, IssueLink, ProjectLink } from "@/parts/refs";
 import { AgentName } from "@/upstream/widgets/agent-name";
 import { FoldSection } from "./fold-section";
 import { PeekButton } from "./peek-button";
@@ -42,14 +42,7 @@ function PinnedAgentRow({
       <NavRow
         aria-current={agent.selected ? "page" : undefined}
         className="min-w-0 flex-1"
-        render={
-          <PageLink
-            onClick={onNavigate}
-            page={routes.agents.live}
-            params={{ sessionId: agent.sessionId }}
-            replace={replace}
-          />
-        }
+        render={<AgentLink onClick={onNavigate} replace={replace} sessionId={agent.sessionId} />}
       >
         <AgentName
           className="min-w-0 flex-1 truncate"
@@ -74,11 +67,11 @@ function PinnedAgentRow({
 function ItemRows({
   items,
   onNavigate,
-  page,
+  kind,
 }: {
   items: readonly SidebarItem[];
   onNavigate: (() => void) | undefined;
-  page: typeof routes.issue.issue | typeof routes.project.overview;
+  kind: "issue" | "project";
 }) {
   return (
     <ul className="flex flex-col gap-0.5">
@@ -86,7 +79,13 @@ function ItemRows({
         <li key={item.key}>
           <NavRow
             aria-current={item.current ? "page" : undefined}
-            render={<PageLink onClick={onNavigate} page={page} params={{ key: item.key }} />}
+            render={
+              kind === "issue" ? (
+                <IssueLink issueKey={item.key} onClick={onNavigate} />
+              ) : (
+                <ProjectLink onClick={onNavigate} project={item.key} />
+              )
+            }
           >
             <span className={textVariants({ className: "shrink-0", weight: "medium" })}>
               {item.key}
@@ -201,12 +200,10 @@ export function SidebarView({
         )}
       </SidebarSection>
       <SidebarSection heading="Pinned" noun="pinned issues" read={data.pinnedIssues}>
-        {(items) => <ItemRows items={items} onNavigate={onNavigate} page={routes.issue.issue} />}
+        {(items) => <ItemRows items={items} onNavigate={onNavigate} kind="issue" />}
       </SidebarSection>
       <SidebarSection heading="Projects" noun="projects" read={data.projects}>
-        {(items) => (
-          <ItemRows items={items} onNavigate={onNavigate} page={routes.project.overview} />
-        )}
+        {(items) => <ItemRows items={items} kind="project" onNavigate={onNavigate} />}
       </SidebarSection>
     </nav>
   );

@@ -2,14 +2,17 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   ArrowUpRightIcon,
+  AtSignIcon,
   CheckCheckIcon,
   ChevronsDownIcon,
   CornerDownLeftIcon,
   EyeIcon,
   FileTextIcon,
   FolderIcon,
+  HashIcon,
   KeyboardIcon,
   KeyRoundIcon,
+  LinkIcon,
   LogOutIcon,
   PanelLeftIcon,
   PanelRightIcon,
@@ -184,6 +187,19 @@ export const APP_CONTEXTS = [
     parent: "global",
     scope: "document",
     commands: [{ name: "edit", label: "Edit document", keys: ["e"], icon: PencilIcon }],
+  },
+  {
+    // The record in view, on its page or in a peek: its key at the top of its properties (IV4).
+    // The engine matches a symbol as typed, so `$mod+Shift+,` is written as the `<` it types.
+    name: "record",
+    parent: "global",
+    scope: "global",
+    commands: [
+      { name: "copy-link", label: "Copy link", keys: ["$mod+<"], icon: LinkIcon },
+      { name: "copy-id", label: "Copy ID", keys: ["$mod+."], icon: HashIcon },
+      // Upstream's copy of the `dispatch://` reference, which agents read.
+      { name: "copy-reference", label: "Copy reference", icon: AtSignIcon },
+    ],
   },
 ] as const satisfies readonly CommandContext[];
 

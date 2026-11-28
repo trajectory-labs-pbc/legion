@@ -16,11 +16,13 @@ import { CommandButton } from "@/commands/command-button";
 import { useCommandShortcut } from "@/commands/use-command";
 import { useRegisterCommands } from "@/commands/use-register-commands";
 import { type AskAnswer, useAskAnswer } from "@/data/inbox/answer";
-import { type InboxListRow, rowFacts } from "@/data/inbox/row";
+import { type InboxListRow, rowFacts, rowOwner } from "@/data/inbox/row";
 import { usePlainRowText } from "@/data/inbox/row-words";
 import { Markdown } from "@/parts/markdown";
 import { PriorityBars } from "@/parts/priority";
-import { AgentName } from "@/upstream/widgets/agent-name";
+import { ActorRef, IssueRef } from "@/parts/refs";
+
+import { OwnerRef } from "./owner-ref";
 
 type AskRow = Extract<InboxListRow, { kind: "ask" }>;
 type ThreadRow = Extract<InboxListRow, { kind: "thread" }>;
@@ -129,7 +131,8 @@ function Options({ answer }: { answer: AskAnswer }): ReactNode {
 /** An open ask: its question, its options, a note, and Send answer, the pane's one primary. */
 function AskPane({ row, onAnswered }: { row: AskRow; onAnswered: (id: string) => void }) {
   const facts = rowFacts(row);
-  const { owner, title, markdown, reads } = usePlainRowText(row);
+  const { title, markdown, reads } = usePlainRowText(row);
+  const owner = rowOwner(row);
   const answer = useAskAnswer(row.ask, onAnswered);
   // The key and the button submit the form, so upstream's submit decides what a typed question is.
   const form = useRef<HTMLFormElement>(null);
@@ -178,12 +181,17 @@ function AskPane({ row, onAnswered }: { row: AskRow; onAnswered: (id: string) =>
         </>
       }
       kind={facts.kindLabel}
-      owner={owner}
+      owner={owner === undefined ? undefined : <OwnerRef owner={owner} />}
       properties={
         <>
           <Property label="From">
-            <AgentName actor={ask.author} kind="static" />
+            <ActorRef actor={ask.author} variant="chip" />
           </Property>
+          {owner?.kind === "issue" ? (
+            <Property label="Issue">
+              <IssueRef issueKey={owner.key} title={ask.issue?.title} variant="chip" />
+            </Property>
+          ) : null}
           {facts.kind === "ask" ? (
             <Property label="Urgency">
               <PriorityBars label={facts.urgency.label} rank={{ urgency: facts.urgency.value }} />
@@ -222,7 +230,8 @@ function AskPane({ row, onAnswered }: { row: AskRow; onAnswered: (id: string) =>
 /** A thread: its subject, the newest reply, and Open issue, the pane's one primary. */
 function ThreadPane({ row }: { row: ThreadRow }) {
   const facts = rowFacts(row);
-  const { owner, title, reads } = usePlainRowText(row);
+  const { title, reads } = usePlainRowText(row);
+  const owner = rowOwner(row);
   const { thread } = row;
   return (
     <PaneFrame
@@ -233,11 +242,11 @@ function ThreadPane({ row }: { row: ThreadRow }) {
         </>
       }
       kind={facts.kindLabel}
-      owner={owner}
+      owner={owner === undefined ? undefined : <OwnerRef owner={owner} />}
       properties={
         <>
           <Property label="From">
-            <AgentName actor={thread.reply.author} kind="static" />
+            <ActorRef actor={thread.reply.author} variant="chip" />
           </Property>
           <Property label="Unread">{thread.unread_count}</Property>
           <Property label="Last reply">

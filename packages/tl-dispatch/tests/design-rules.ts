@@ -57,6 +57,8 @@ export const RULES = {
   globalAlias:
     "name the browser's globals through `window`, `self` or `globalThis`, so the door rules see them",
   stripe: "no coloured left border: a left edge takes the neutral border colour (rule SU2)",
+  recordLink:
+    "a link to a record's page comes from `src/parts/refs`: no `PageLink` to `routes.issue.issue`, `routes.agents.live`, `routes.project.overview`, `routes.priorities.priority` or `routes.document.document` outside it (rule RF2)",
   spacing:
     "spacing off the scale: a padding, margin, gap or space class takes 0, 0.5, 1, 1.5, 2, 3, 4, 6 or 8, or the `gutter`, `inset`, `row-pad` or `px` length (GP1)",
   markdownLiteral:
@@ -999,6 +1001,38 @@ function doorViolations(file: SourceFile, source: ts.SourceFile): DesignViolatio
   return violations;
 }
 
+// ---- Record links: one part writes them ----
+/** The routes of a record's own page, which only `src/parts/refs` links to. */
+const RECORD_ROUTE =
+  /^routes\.(issue\.issue|agents\.live|project\.overview|priorities\.priority|document\.document)$/;
+const REFS_PART = "src/parts/refs/";
+
+/** Each `PageLink` to a record route outside the refs part (rule RF2). */
+function recordLinkViolations(file: SourceFile, source: ts.SourceFile): DesignViolation[] {
+  if (file.path.startsWith(REFS_PART)) return [];
+  const violations: DesignViolation[] = [];
+  const refuse = refuserOf(file, source, violations);
+  const visit = (node: ts.Node) => {
+    if (
+      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+      node.tagName.getText() === "PageLink"
+    ) {
+      for (const attribute of node.attributes.properties) {
+        if (!ts.isJsxAttribute(attribute) || attribute.name.getText() !== "page") continue;
+        const value = attribute.initializer;
+        const expression =
+          value !== undefined && ts.isJsxExpression(value) ? value.expression : undefined;
+        if (expression !== undefined && RECORD_ROUTE.test(expression.getText())) {
+          refuse(attribute, attribute.getText(), RULES.recordLink);
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return violations;
+}
+
 const UPSTREAM_THEME = join(UPSTREAM_WEB, "theme") + sep;
 
 export interface DesignOptions {
@@ -1034,7 +1068,11 @@ export async function designViolations(
         .filter((entry) => entry.file?.startsWith(UPSTREAM_THEME) === true)
         .map((entry) => entry.line);
       const source = parseScript(file.path, file.text);
-      return [...scriptViolations(file, source, lines, stripes), ...doorViolations(file, source)];
+      return [
+        ...scriptViolations(file, source, lines, stripes),
+        ...doorViolations(file, source),
+        ...recordLinkViolations(file, source),
+      ];
     }),
   ];
   const seen = new Set<string>();

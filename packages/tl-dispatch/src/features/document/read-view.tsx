@@ -12,6 +12,7 @@ import { ReadingSkeleton } from "@/loading/page-skeleton";
 import { usePageNavigate } from "@/navigation/hooks";
 import { routes } from "@/navigation/routes";
 import { Markdown } from "@/parts/markdown";
+import { RecordKey, recordHref } from "@/parts/refs";
 import { ViewHeader } from "@/parts/view-header";
 import { AskCard } from "@/upstream/widgets/ask-card";
 
@@ -123,7 +124,16 @@ export function DocumentReadView({ project, slug }: { project: string; slug: str
   return (
     <section className="flex min-h-0 flex-1 flex-col" data-testid="document-read-view">
       <ViewHeader
-        end={<CommandButton commandId="document-read.edit" size="sm" />}
+        end={
+          <>
+            <RecordKey
+              href={recordHref.document(project, slug)}
+              id={slug}
+              reference={{ kind: "document", project, slug }}
+            />
+            <CommandButton commandId="document-read.edit" size="sm" />
+          </>
+        }
         title={read.data.name}
       />
       <div className="flex min-h-0 flex-1 justify-center gap-8 overflow-y-auto px-gutter py-6">

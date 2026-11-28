@@ -9,6 +9,7 @@ import type { ReactElement, ReactNode } from "react";
 import { type AnsweredRow, useAnsweredByYou } from "@/data/inbox/answers";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
+import { AskLink, DocumentLink, DocumentRef, IssueRef } from "@/parts/refs";
 import { ViewHeader } from "@/parts/view-header";
 import { useDocumentTitle } from "@/upstream/shell";
 import { InboxListBoundary } from "./list-states";
@@ -22,20 +23,21 @@ const TABS = [
 function ownerLink({ owner, askId }: AnsweredRow): ReactElement | undefined {
   if (owner === undefined) return undefined;
   if ("issue" in owner) {
-    return (
-      <PageLink page={routes.issue.issue} params={{ key: owner.issue, "*": `asks/${askId}` }} />
-    );
+    return <AskLink askId={askId} issueKey={owner.issue} />;
   }
-  return (
-    <PageLink page={routes.document.document} params={{ key: owner.project, slug: owner.slug }} />
-  );
+  return <DocumentLink project={owner.project} slug={owner.slug} />;
 }
 
 /** One answer or reply: the question, what the reader said, and when; the row opens the ask. */
 function AnsweredRowView({ row, now }: { row: AnsweredRow; now: Date }): ReactNode {
   const Icon = row.kind === "reply" ? ReplyIcon : CircleCheckIcon;
+  // Plain: the row is the link.
   const owner =
-    row.owner === undefined ? undefined : "issue" in row.owner ? row.owner.issue : row.owner.name;
+    row.owner === undefined ? undefined : "issue" in row.owner ? (
+      <IssueRef issueKey={row.owner.issue} plain />
+    ) : (
+      <DocumentRef name={row.owner.name} plain project={row.owner.project} slug={row.owner.slug} />
+    );
   return (
     <ListRow
       description={`${row.kind === "reply" ? "Replied" : "Answered"}: ${row.said}`}
