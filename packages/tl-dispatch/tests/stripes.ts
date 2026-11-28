@@ -1,17 +1,6 @@
 /** SU2's stripe: a left edge that a colour sets apart from the others. */
+import { variantOf } from "./class-words";
 import { type CssDeclaration, varNames } from "./css";
-
-/** A class without its variants and its important mark: `md:!h-10` gives `h-10`. */
-export function utilityOf(word: string): string {
-  let depth = 0;
-  let start = 0;
-  for (let at = 0; at < word.length; at += 1) {
-    if (word[at] === "[" || word[at] === "(") depth += 1;
-    if (word[at] === "]" || word[at] === ")") depth -= 1;
-    if (word[at] === ":" && depth === 0) start = at + 1;
-  }
-  return word.slice(start).replace(/^!|!$/g, "");
-}
 
 /** The colours a left edge may take: the theme's neutral borders, the muted fill that a row
  *  card's edge takes, or none. */
@@ -80,12 +69,6 @@ export function collectStripe(
   if (LEFT_COLOUR.test(property) && !colouredEdge(property, value)) {
     stripes.neutralLefts.add(name);
   }
-}
-
-/** A class's variants: `md:hover:border-l-4` gives `md:hover:`. */
-function variantOf(word: string): string {
-  const at = word.lastIndexOf(utilityOf(word));
-  return at > 0 ? word.slice(0, at).replace(/!$/, "") : "";
 }
 
 /**

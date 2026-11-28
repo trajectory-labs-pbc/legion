@@ -4,6 +4,7 @@ import { compile } from "@tailwindcss/node";
 import { Scanner } from "@tailwindcss/oxide";
 import ts from "typescript";
 
+import { utilityOf } from "./class-words";
 import { CHECK_SIZES, CONTROL_HEIGHTS, TOUCH_MIN_HEIGHT } from "./control-scale";
 import { type CssDeclaration, declarationText, parseCss, unescapeCss, varNames } from "./css";
 import { EXEMPT } from "./design-config";
@@ -23,7 +24,6 @@ import {
   noStripes,
   type StripeParts,
   stylesheetStripes,
-  utilityOf,
 } from "./stripes";
 import {
   DURATION,
