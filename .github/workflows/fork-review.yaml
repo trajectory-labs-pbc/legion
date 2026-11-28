@@ -29,7 +29,13 @@ name: Fork review
 #
 # An edit is not reviewed again. It leaves the head as it was, so its run concludes as this
 # workflow's newest review of the pull request at that head did, with no model call. A retarget,
-# or no review at the head, gets a review, and so does a push.
+# or no review at the head, gets a review, and so does a push. A verdict stands for its head
+# after main's reviewer rules change; a push reviews the head under the new rules.
+#
+# A check run belongs to the head commit, so a run on another pull request at the same head would
+# set this one's check. A run on a closed pull request or for an author with no review reports as
+# `not reviewed` instead, and only a run that reviews, follows a review, or passes the sync writes
+# `review`.
 #
 # No `workflow_call` trigger: the federation rule cannot tell a caller's run from this file's own.
 #
@@ -63,6 +69,7 @@ jobs:
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     outputs:
       decision: ${{ steps.decide.outputs.decision }}
+      check: ${{ steps.gate.outputs.check }}
       reason: ${{ steps.decide.outputs.reason }}
       review: ${{ steps.scan.outputs.review }}
     steps:
@@ -144,6 +151,8 @@ jobs:
         run: .github/scripts/fork-review.sh scan
 
   review:
+    # The check's name: `review`, or `not reviewed` for a run that is no verdict on the head.
+    name: ${{ needs.model.outputs.check || 'review' }}
     needs: model
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04

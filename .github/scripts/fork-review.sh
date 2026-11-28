@@ -31,8 +31,13 @@ permission() {
 # author is the sync App, whose login no person can take, and its head is fork-sync here. A commit a
 # person pushes there is read by the core approval, which main's ruleset requires from someone
 # other than the last pusher.
+#
+# A check run belongs to the head commit, not to the pull request, and anyone can open a pull
+# request at a public head. So a run whose result is not a verdict on the head (a closed pull
+# request, an author with no review) reports as `not reviewed`, and only a member's, a named App's
+# or the sync's run writes the `review` check.
 gate() {
-  local event=${GITHUB_EVENT_NAME:?} payload=${GITHUB_EVENT_PATH:?} decision reason
+  local event=${GITHUB_EVENT_NAME:?} payload=${GITHUB_EVENT_PATH:?} decision reason check="not reviewed"
   local author head_ref head_repo base_repo access bots=${REVIEW_AGENT_BOTS:-}
   [ "$event" = pull_request_target ] || fail "fork-review runs on pull_request_target, not on $event"
   author=$(jq -r '.pull_request.user.login' "$payload")
@@ -46,22 +51,26 @@ gate() {
   elif [ "$author" = 'legion-upstream-sync[bot]' ] && [ "$head_ref" = fork-sync ] && [ "$head_repo" = "$base_repo" ]; then
     decision=pass
     reason="an upstream sync pull request: upstream reviewed its code before it merged"
-  elif [ "$head_repo" = "$base_repo" ] && [[ ,${bots// /}, == *",$author,"* ]]; then
+    check=review
+  elif [ "$head_repo" = "$base_repo" ] && [[ ,${bots//[[:space:]]/}, == *",$author,"* ]]; then
     decision=review
     reason="the author is an agent App this repository names, on a branch of this repository"
+    check=review
   elif ! access=$(permission "$author"); then
     decision=fail
     reason="the access of $author to this repository could not be read (an API error, or no such account), so no review runs"
   elif [[ $access =~ ^(admin|write)$ ]]; then
     decision=review
     reason="the author is a member of the repository ($access access)"
+    check=review
   else
     decision=fail
     reason="the author is not a member of this repository ($access access), so no review runs: a maintainer takes the branch into this repository and opens the pull request from there"
   fi
-  echo "$decision: $reason"
+  echo "$decision: $reason (check: $check)"
   output decision "$decision"
   output reason "$reason"
+  output check "$check"
 }
 
 # REVIEW_DIR is outside the checkout, so nothing of the pull request lands in main's tree, which

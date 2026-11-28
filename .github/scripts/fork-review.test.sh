@@ -74,16 +74,16 @@ echo read > "$work/access-outsider"
 # The event shows a private member of the organization as CONTRIBUTOR.
 payload person CONTRIBUTOR feat/x fork/legion
 run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json"
-check "a member's pull request is reviewed, whatever the event's association" "$(is "$status:$(outvar decision)" 0:review)"
+check "a member's pull request is reviewed, whatever the event's association" "$(is "$status:$(outvar decision):$(outvar check)" 0:review:review)"
 payload writer NONE feat/x fork/legion
 run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json"
 check "an author with write access is reviewed" "$(is "$(outvar decision)" review)"
 payload 'impl[bot]' NONE feat/x fork/legion
-run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json" REVIEW_AGENT_BOTS='other[bot], impl[bot]'
-check "a named agent App's pull request from a branch here is reviewed" "$(is "$(outvar decision)" review)"
+run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json" REVIEW_AGENT_BOTS=$'other[bot],\n impl[bot]'
+check "a named agent App's pull request from a branch here is reviewed" "$(is "$(outvar decision):$(outvar check)" review:review)"
 payload 'impl[bot]' NONE feat/x impl/legion
 run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json" REVIEW_AGENT_BOTS='impl[bot]'
-check "a named agent App's pull request from another repository is refused" "$(is "$(outvar decision)" fail)"
+check "a named agent App's pull request from another repository is refused" "$(is "$(outvar decision):$(outvar check)" "fail:not reviewed")"
 payload 'impl[bot]' NONE feat/x fork/legion
 run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json" REVIEW_AGENT_BOTS='other[bot]'
 check "an App the list does not name is refused" "$(is "$(outvar decision)" fail)"
@@ -92,14 +92,14 @@ run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.js
 check "a login that only matches a listed one as a pattern is refused" "$(is "$(outvar decision)" fail)"
 payload outsider MEMBER feat/x outsider/legion
 run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json"
-check "an outside author's pull request is refused" "$(is "$status:$(outvar decision)" 0:fail)"
+check "an outside author's pull request is refused, under another check" "$(is "$status:$(outvar decision):$(outvar check)" "0:fail:not reviewed")"
 check "the refusal says what to do" "$(contains "$(outvar reason)" 'a maintainer takes the branch')"
 payload ghost MEMBER feat/x fork/legion
 run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json"
-check "an author whose access cannot be read is refused" "$(is "$status:$(outvar decision):$(contains "$(outvar reason)" 'could not be read')" 0:fail:true)"
+check "an author whose access cannot be read is refused, under another check" "$(is "$status:$(outvar decision):$(contains "$(outvar reason)" 'could not be read'):$(outvar check)" "0:fail:true:not reviewed")"
 payload 'legion-upstream-sync[bot]' NONE fork-sync fork/legion
 run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json"
-check "the upstream sync passes" "$(is "$status:$(outvar decision)" 0:pass)"
+check "the upstream sync passes" "$(is "$status:$(outvar decision):$(outvar check)" 0:pass:review)"
 payload person MEMBER fork-sync fork/legion
 run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json"
 check "a member's branch named fork-sync is reviewed" "$(is "$(outvar decision)" review)"
@@ -108,7 +108,7 @@ run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.js
 check "a fork-sync branch from another repository is refused" "$(is "$(outvar decision)" fail)"
 payload person MEMBER feat/x fork/legion closed
 run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json"
-check "a closed pull request passes with no review" "$(is "$(outvar decision)" pass)"
+check "a closed pull request passes with no review, under another check" "$(is "$(outvar decision):$(outvar check):$(wc -c < "$work/gh.log")" "pass:not reviewed:0")"
 run gate GITHUB_EVENT_NAME=pull_request GITHUB_EVENT_PATH="$work/event.json"
 check "another event fails" "$(is "$status" 1)"
 
@@ -203,6 +203,15 @@ check "an edit follows a failed review and says to push" "$(is "$(outvar decisio
 reviews "$bot:abc:APPROVE" "$bot:abc:CHANGES"
 decide
 check "an edit follows the newest review" "$(is "$(outvar decision)" fail)"
+reviews "$bot:abc:APPROVE"
+jq -c '.[0]' "$work/reviews-answer" > "$work/page"
+jq -c '.[0] | .body = "Verdict: CHANGES at abc"' "$work/reviews-answer" | jq -s . | cat "$work/page" - | jq -s 'map(if type == "array" then . else [.] end) | .[]' > "$work/reviews-answer.2"
+mv "$work/reviews-answer.2" "$work/reviews-answer"
+decide
+check "an edit follows the newest review on the last page" "$(is "$(outvar decision)" fail)"
+jq -n --arg bot "$bot" '[{user: {login: $bot}, commit_id: "abc", body: null}, {user: {login: $bot}, commit_id: "abc", body: "A note.\nVerdict: APPROVE at abc"}]' > "$work/reviews-answer"
+decide
+check "a review at the head with no verdict line is not followed" "$(is "$status:$(outvar decision)" 0:review)"
 reviews "$bot:old:APPROVE"
 decide
 check "a review of another head is not followed" "$(is "$(outvar decision)" review)"
@@ -317,6 +326,7 @@ check "an edit waits for the review in flight" "$(contains "$wf" "cancel-in-prog
 check "the model runs only when decide says review" \
   "$(is "$(grep -c "if: steps.decide.outputs.decision == 'review'" "$workflow")" 3)"
 check "no job reads or writes the Actions cache" "$(is "$(contains "$wf" 'actions/cache'):$(contains "$wf" 'cache-mode')" false:false)"
+check "the review job's check name comes from the gate" "$(contains "$wf" "name: .{{ needs.model.outputs.check || 'review' }}")"
 check "the agent App list comes from a repository variable" "$(contains "$wf" 'REVIEW_AGENT_BOTS: .{{ vars.REVIEW_AGENT_BOTS }}')"
 check "the model has no shell, no skill and cannot write" "$(contains "$wf" '--disallowedTools "Bash,Skill,Edit,Write,')"
 check "the model reads only the two directories it is given" \
