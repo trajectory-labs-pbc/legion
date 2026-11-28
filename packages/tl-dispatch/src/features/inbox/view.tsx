@@ -1,4 +1,5 @@
 import { EmptyState } from "@legion/ui/blocks/states";
+import { panelMotion } from "@legion/ui/lib/overlay-styles";
 import { cn } from "cn";
 import { InboxIcon } from "lucide-react";
 import { type ComponentType, type ReactNode, useState } from "react";
@@ -206,10 +207,9 @@ export function InboxView({ parts: { BlockedOnYou } }: { parts: UpstreamInboxPar
         {paneRow === undefined ? null : (
           <div
             className={cn(
-              "flex min-h-0 border-l border-border",
-              paneBeside
-                ? "w-3/5 shrink-0"
-                : "absolute inset-y-0 right-0 z-20 w-120 max-w-full shadow-popover"
+              "flex min-h-0",
+              paneBeside ? "w-3/5 shrink-0" : "absolute inset-y-0 right-0 z-20 w-120 max-w-full",
+              panelMotion
             )}
           >
             <InboxPane onAnswered={onAnswered} row={paneRow} />

@@ -1,12 +1,10 @@
+import { Pane } from "@legion/ui/blocks/pane";
 import { PropertiesPanel, Property } from "@legion/ui/blocks/properties-panel";
 import { Checkbox } from "@legion/ui/components/checkbox";
-import { Heading, HeadingSection } from "@legion/ui/components/heading";
 import { KbdSequence } from "@legion/ui/components/kbd";
 import { RadioGroup, RadioGroupItem } from "@legion/ui/components/radio-group";
 import { Textarea } from "@legion/ui/components/textarea";
 import { Time } from "@legion/ui/components/time";
-import { headerBarClass } from "@legion/ui/lib/header-styles";
-import { panelMotion } from "@legion/ui/lib/overlay-styles";
 import { textVariants } from "@legion/ui/lib/typography";
 import { cn } from "cn";
 import type { ReactNode } from "react";
@@ -58,32 +56,23 @@ function PaneFrame({
   actions: ReactNode;
 }): ReactNode {
   return (
-    <section
+    <Pane
       aria-label="Reading pane"
-      className={cn("flex min-h-0 flex-1 flex-col bg-card", panelMotion)}
-    >
-      <div className={headerBarClass}>
-        <span className={cn(textVariants({ tone: "muted" }), "min-w-0 truncate")}>
+      className="flex-1"
+      close={<CommandButton commandId="inbox-cursor.close" size="icon-sm" />}
+      context={
+        <>
           {owner}
           {owner === undefined ? null : " · "}
           {kind}
-        </span>
-        <CommandButton className="ml-auto" commandId="inbox-cursor.close" size="icon-sm" />
-      </div>
-      {/* Laid out as a peek: the title, the properties from edge to edge, then the body. */}
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="px-gutter pt-6 pb-3">
-          <HeadingSection>
-            <Heading size="page">{title}</Heading>
-          </HeadingSection>
-        </div>
-        <PropertiesPanel stacked>{properties}</PropertiesPanel>
-        <div className="flex max-w-180 flex-col gap-6 px-gutter py-6">{children}</div>
-      </div>
-      <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-gutter py-3">
-        {actions}
-      </div>
-    </section>
+        </>
+      }
+      foot={actions}
+      properties={<PropertiesPanel stacked>{properties}</PropertiesPanel>}
+      title={title}
+    >
+      {children}
+    </Pane>
   );
 }
 
