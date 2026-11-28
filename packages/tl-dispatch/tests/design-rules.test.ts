@@ -222,6 +222,24 @@ const REFUSED: readonly [string, string, string][] = [
     "coloured left border",
   ],
   ["css", ".row { border-inline-start-color: var(--danger); }", "coloured left border"],
+  // An important colour for every edge beats a neutral left colour that is not important.
+  ["tsx", '<p className="border-l-4 border-l-border !border-primary">', "coloured left border"],
+  [
+    "tsx",
+    '<p className="border-l-4 border-l-transparent !border-primary">',
+    "coloured left border",
+  ],
+  [
+    "css",
+    ".row { border-left-width: 4px; border-color: var(--primary) !important; border-left-color: var(--border); }",
+    "coloured left border",
+  ],
+  // An important width is a width.
+  [
+    "css",
+    ".a { border-width: 0 0 0 4px !important; border-color: var(--primary); }",
+    "coloured left border",
+  ],
 ];
 
 const ALLOWED: readonly [string, string][] = [
@@ -268,10 +286,17 @@ const ALLOWED: readonly [string, string][] = [
   ["tsx", '<p className="border-l-2 border-border border-l-transparent">'],
   ["tsx", '<p className="border border-primary">'],
   ["tsx", '<p className="border-l-0 border-primary">'],
-  // The important mark changes no edge: `!border-l-0` has no width, `!border-l-transparent` no colour.
+  // An important declaration beats a normal one for the same edge: `!border-l-0` takes the
+  // width away, `!border-l-transparent` the colour, and `transparent !important` every colour.
   ["tsx", '<p className="border !border-l-0 border-primary">'],
+  ["tsx", '<p className="border-l-4 !border-l-0 border-primary">'],
   ["tsx", '<p className="border-l-4 !border-l-transparent border-primary">'],
   ["css", ".row { border: 1px solid var(--primary); border-left-width: 0 !important; }"],
+  ["css", ".a { border-left-width: 4px; border-color: transparent !important; }"],
+  [
+    "css",
+    ".a { border-width: 0 0 0 4px; border-left-width: 0 !important; border-color: var(--primary); }",
+  ],
   // Dividers between children, a coloured box whose left edge is neutral, a neutral shorthand.
   ["tsx", '<div className="flex divide-x border border-primary">'],
   ["tsx", '<div className="flex divide-y divide-primary border-l-2 border-border">'],
