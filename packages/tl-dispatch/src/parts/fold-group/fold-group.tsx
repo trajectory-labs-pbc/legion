@@ -1,6 +1,6 @@
 import { GroupHeader } from "@legion/ui/blocks/group-header";
 import type { ListViewGroup } from "@legion/ui/blocks/list-view";
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useRef } from "react";
 
 import { useListFolds } from "@/stores/list-folds";
 
@@ -23,17 +23,44 @@ export interface FoldGroups<Row> {
 }
 
 /**
+ * Opens the folded group that holds the row the address names, once for each row, so a link to
+ * a row a fold hides shows it (LR7). The reader may fold the group again while the row stays
+ * named; it then stays folded. `group` is the row's group, unknown until the list is read.
+ */
+export function useUnfoldNamedRow(
+  row: string | undefined,
+  group: string | undefined,
+  folded: boolean,
+  unfold: (group: string) => void
+): void {
+  const shown = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (row === undefined || group === undefined || shown.current === row) return;
+    shown.current = row;
+    if (folded) unfold(group);
+  }, [row, group, folded, unfold]);
+}
+
+/**
  * A list's groups, each under its header, which folds it (LR7). The folds are kept in this
- * browser for `list`, the page and its grouping (LR7); a group starts open. `idOf` names a row.
+ * browser for `list`, the page and its grouping (LR7); a group starts open, and the group of the
+ * row the address names (`named`, such as the peeked row) opens. `idOf` names a row.
  */
 export function useFoldGroups<Row>(
   list: string,
   groups: readonly FoldGroupOf<Row>[],
-  idOf: (row: Row) => string
+  idOf: (row: Row) => string,
+  named?: string
 ): FoldGroups<Row> {
   const folded = useListFolds((state) => state.folded[list]);
   const toggleFold = useListFolds((state) => state.toggleFold);
   const isOpen = (key: string) => folded?.[key] !== true;
+  const namedGroup =
+    named === undefined
+      ? undefined
+      : groups.find((group) => group.rows.some((row) => idOf(row) === named))?.key;
+  const namedFolded = namedGroup !== undefined && !isOpen(namedGroup);
+  useUnfoldNamedRow(named, namedGroup, namedFolded, (key) => toggleFold(list, key));
   return {
     walk: groups.flatMap((group) => (isOpen(group.key) ? group.rows : [])),
     draw: (node) =>

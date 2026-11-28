@@ -20,6 +20,7 @@ import { useSession } from "@/data/session";
 import { useInboxAddress, useInboxItem, usePageNavigate } from "@/navigation/hooks";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
+import { useUnfoldNamedRow } from "@/parts/fold-group";
 import { useRecordList } from "@/parts/record-list";
 import { ViewHeader } from "@/parts/view-header";
 import { READING_PANE_QUERY, useMediaQuery } from "@/upstream/shell";
@@ -79,6 +80,17 @@ export function InboxView({ parts: { BlockedOnYou } }: { parts: UpstreamInboxPar
   const [shown, setShown] = useState<Shown>();
 
   const data = list.state === "ready" ? list.data : undefined;
+  // `?item=` naming a row in a folded band opens that band, as upstream's Inbox does (LR7).
+  const itemGroup =
+    item === undefined
+      ? undefined
+      : data?.groups.find((group) => group.rows.some((row) => rowFacts(row).id === item));
+  useUnfoldNamedRow(
+    item,
+    itemGroup?.key,
+    itemGroup !== undefined && itemGroup.label !== undefined && folded.has(itemGroup.key),
+    toggleFold
+  );
   const rows = walkOrder(data, folded);
   const order = [...rows.keys()];
   const openRow = item === undefined ? undefined : rows.get(item);
