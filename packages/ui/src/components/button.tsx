@@ -35,6 +35,9 @@ const buttonVariants = cva(
         link: "text-foreground underline-offset-4 hover:underline [&>[data-slot=spinner]]:text-foreground",
         // A destructive action beside others: danger text, the danger tint on hover.
         "quiet-danger": "text-danger hover:bg-danger-tint [&>[data-slot=spinner]]:text-danger",
+        // A list's Show more (LR11): muted, the secondary step on hover.
+        "show-more":
+          "text-muted-foreground hover:bg-secondary hover:text-secondary-foreground [&>[data-slot=spinner]]:text-foreground",
       },
       // One height scale for every control: xs 24px, sm 28px, default 32px, lg 36px. An icon
       // marked `data-icon="inline-start"` or `"inline-end"` takes a little of its side's padding.
@@ -47,6 +50,8 @@ const buttonVariants = cva(
         "icon-xs": "size-6 [&_svg:not([class*='size-'])]:size-3 [&>[data-slot=spinner]]:size-3",
         "icon-sm": "size-7",
         "icon-lg": "size-9",
+        // A row of a list: the row's height, inset and padding, its label at the row's start.
+        "list-row": "mx-inset flex h-list-row-1 justify-start px-row-pad",
       },
     },
     // A link draws no box, so its text lines up with the text around it.

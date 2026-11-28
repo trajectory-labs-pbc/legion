@@ -35,7 +35,7 @@ const GROUP_SHAPES: Record<
 function StateMark({ agent }: { agent: AgentRowFacts }): ReactNode {
   if (agent.unresponsive) return <StateGlyph label="Unresponsive" shape={{ kind: "cross" }} />;
   if (agent.group === "needs-you") {
-    return <NeedsYouMark className="h-4 min-w-4 px-0.5" count={agent.needsYou} />;
+    return <NeedsYouMark count={agent.needsYou} size="slot" />;
   }
   const { shape, label } = GROUP_SHAPES[agent.group];
   return <StateGlyph label={label} shape={shape} />;

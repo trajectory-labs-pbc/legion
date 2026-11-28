@@ -25,6 +25,9 @@ const badgeVariants = cva(
         default: "px-1.5 py-0.5",
         // A number alone: a 20 px chip, at least as wide as it is high.
         count: "h-5 min-w-5 px-1 tabular-nums",
+        // A number in a row's 16 px leading slot: 16 px high and no padding, so two digits fit
+        // the slot's width.
+        slot: "h-4 min-w-4 px-0 tabular-nums",
       },
     },
     defaultVariants: {
