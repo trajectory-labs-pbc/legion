@@ -21,7 +21,9 @@ export const useListFolds = create<ListFolds>()(
           const lists = Object.fromEntries(
             Object.entries(folded).filter(([name]) => name !== list)
           );
-          const groups = was ? others : { ...others, [group]: true };
+          const groups: Readonly<Record<string, true>> = was
+            ? others
+            : { ...others, [group]: true };
           // A list with nothing folded keeps no entry.
           return {
             folded: Object.keys(groups).length === 0 ? lists : { ...lists, [list]: groups },
