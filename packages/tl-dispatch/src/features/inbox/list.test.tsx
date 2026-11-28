@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { useInboxPreview } from "@/stores/inbox-preview";
 import type { CredentialPendingRow, InboxRow, MyReplyRow } from "@/upstream/contract";
 import { appKeymap } from "@/upstream/keys";
+import { inboxQuery } from "@/upstream/queries";
 import { renderApp } from "../../../tests/app";
 import {
   INBOX_ASKS,
@@ -53,7 +54,8 @@ async function draw(
   });
 }
 
-/** The new Inbox at `path`, its reads answered by `answers`; gives back the reads it asked. */
+/** The new Inbox at `path`, its reads answered by `answers`; gives back the reads it asked and
+ *  its client. */
 async function drawAnswered(path: string, answers: Parameters<typeof inboxReads>[0]) {
   const { asked } = answerReads(INBOX_READS, inboxReads(answers));
   // Upstream's credential section asks whether the machine code page exists.
@@ -64,7 +66,7 @@ async function drawAnswered(path: string, answers: Parameters<typeof inboxReads>
   await screen.findByRole("heading", { name: "Inbox" });
   // Every read lands inside `act`.
   await waitFor(() => client.isFetching() === 0);
-  return asked;
+  return { asked, client };
 }
 
 /** The list's failed state; throws, as `getBy` does, if it draws none. */
@@ -212,7 +214,10 @@ describe("the new Inbox's list", () => {
 
 describe("the new Inbox's failed list", () => {
   test("an asks read refused beside a failed threads read keeps Retry, which asks the threads again", async () => {
-    const asked = await drawAnswered("/", { inbox: () => readRefused(403), replies: readFailed });
+    const { asked } = await drawAnswered("/", {
+      inbox: () => readRefused(403),
+      replies: readFailed,
+    });
     const failure = listFailure();
     expect(failure.textContent).toContain("Could not load your inbox.");
     const asks = (path: string) => asked.filter((url) => pathOf(url) === path).length;
@@ -223,6 +228,20 @@ describe("the new Inbox's failed list", () => {
     await settle(async () => {});
     // The refused asks read is not asked again.
     expect(asks("/api/v1/inbox")).toBe(asksBefore);
+  });
+
+  test("a refetch of the refused asks read leaves Retry idle, since Retry does not ask it", async () => {
+    let held = false;
+    const { client } = await drawAnswered("/", {
+      inbox: () => (held ? new Promise<Response>(() => {}) : readRefused(403)),
+      replies: readFailed,
+    });
+    held = true;
+    settle(() => void client.refetchQueries({ queryKey: inboxQuery().queryKey }));
+    await waitFor(() => client.isFetching({ queryKey: inboxQuery().queryKey }) > 0);
+    await settle(async () => {});
+    const retry = within(listFailure()).getByRole("button", { name: "Retry" });
+    expect(retry.getAttribute("aria-busy")).toBeNull();
   });
 
   test("a Retry answered by a refusal hands its focus to the failure's title", async () => {
