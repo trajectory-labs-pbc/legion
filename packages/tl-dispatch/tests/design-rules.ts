@@ -57,6 +57,10 @@ export const RULES = {
   globalAlias:
     "name the browser's globals through `window`, `self` or `globalThis`, so the door rules see them",
   stripe: "no coloured left border: a left edge takes the neutral border colour (rule SU2)",
+  spacing:
+    "spacing off the scale: a padding, margin, gap or space class takes 0, 0.5, 1, 1.5, 2, 3, 4, 6 or 8, or the `gutter`, `inset`, `row-pad` or `px` length (GP1)",
+  motionClass:
+    "motion comes from `popupMotion`, `modalPopupMotion` and `panelMotion` of the UI package: no `transition`, `duration`, `ease`, `delay` or `animate` class in the app (MO2)",
 } as const;
 
 // ---- Declarations, from the compiled classes and from the app's own stylesheets ----
@@ -353,6 +357,35 @@ function drawsStripe(words: readonly string[], stripes: StripeParts, bare = fals
   });
 }
 
+// GP1: the spacing scale, the three layout lengths and a hairline; a margin may also be `auto`.
+const SPACING_SCOPE = /^(src\/|\.\.\/ui\/src\/blocks\/)/;
+const SPACING_CLASS =
+  /^-?(gap-x|gap-y|gap|space-x|space-y|p|px|py|pt|pr|pb|pl|ps|pe|m|mx|my|mt|mr|mb|ml|ms|me)-(.+)$/;
+const SPACING_STEPS = new Set(["0", "0.5", "1", "1.5", "2", "3", "4", "6", "8", "px"]);
+const LAYOUT_LENGTHS = new Set(["gutter", "inset", "row-pad"]);
+// MO2: the app's motion comes only from the UI package's constants.
+const MOTION_SCOPE = /^src\//;
+const MOTION_CLASS = /^(transition(-.+)?|duration-.+|ease-.+|delay-.+|animate-.+)$/;
+
+/** Whether a padding, margin, gap or space class is off the scale (GP1). */
+function offScale(utility: string): boolean {
+  const match = SPACING_CLASS.exec(utility);
+  if (match === null) return false;
+  const [, kind = "", value = ""] = match;
+  if (SPACING_STEPS.has(value) || LAYOUT_LENGTHS.has(value)) return false;
+  if (kind.startsWith("m") && value === "auto") return false;
+  return !(kind.startsWith("space") && value === "reverse");
+}
+
+/** The class rules that read a class's name and where it stands, not the CSS it compiles to. */
+function classNameProblems(name: string, file: string): string[] {
+  const utility = utilityOf(name);
+  const problems: string[] = [];
+  if (SPACING_SCOPE.test(file) && offScale(utility)) problems.push(RULES.spacing);
+  if (MOTION_SCOPE.test(file) && MOTION_CLASS.test(utility)) problems.push(RULES.motionClass);
+  return problems;
+}
+
 /** Compiles every class the files hold, with Tailwind and the app's theme, and checks the CSS.
  *  Gives the stripe parts too, which the script rule reads. */
 async function classViolations(
@@ -403,6 +436,13 @@ async function classViolations(
       }
       if (LEFT_COLOUR.test(property) && !colouredEdge(property, value)) {
         stripes.neutralLefts.add(name);
+      }
+    }
+    if (name !== undefined) {
+      for (const { file, line } of classes.get(name) ?? []) {
+        for (const rule of classNameProblems(name, file)) {
+          violations.push({ file, line, text: name, rule });
+        }
       }
     }
     if (problems.length === 0) continue;
