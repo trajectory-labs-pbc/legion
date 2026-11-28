@@ -68,14 +68,16 @@ export function lineOf(fault: ShownFault, noun: string): string {
  * Pass `inset` when the element sits inside a box that hides what overflows it, such as a
  * truncating heading, so the ring is drawn inside the element.
  */
-export function useFailureFocus<T extends HTMLElement>(fault: ReadFault, inset = false) {
+export function useFailureFocus<T extends HTMLElement>(
+  fault: ReadFault,
+  { inset = false }: { inset?: boolean } = {}
+) {
   const box = useRef<T>(null);
   const retry = useFocusHandOff(() => box.current);
+  const offset = inset ? "focus-visible:-outline-offset-2" : "focus-visible:outline-offset-2";
   return {
     box: {
-      className: inset
-        ? "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
-        : "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+      className: `focus-visible:outline-2 ${offset} focus-visible:outline-focus`,
       ref: box,
       tabIndex: fault.refusal === undefined ? undefined : -1,
     },
