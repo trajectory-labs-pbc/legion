@@ -98,7 +98,7 @@ function SecretRequestRow({ request, now }: { request: SecretRequest; now: Date 
   );
 }
 
-/** The requests as a list of one folding group, its fold kept in this browser (LR14). */
+/** The requests as a list of one folding group, its fold kept in this browser (LR7). */
 function SecretRequestList({
   requests,
   now,

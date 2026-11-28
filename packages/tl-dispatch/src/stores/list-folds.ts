@@ -3,7 +3,7 @@ import { persist } from "zustand/middleware";
 
 import { browserStorage, followOtherTabs } from "./browser-kept";
 
-/** The groups a person folded on each list, kept in this browser (LR14). A list is named by its
+/** The groups a person folded on each list, kept in this browser (LR7). A list is named by its
  *  page and its grouping, so a fold under one grouping says nothing of another's groups. */
 interface ListFolds {
   /** For each list, its folded groups' keys. */

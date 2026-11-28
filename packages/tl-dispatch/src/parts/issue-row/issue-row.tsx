@@ -31,7 +31,7 @@ export function Assignee({ login }: { login: string | null }): ReactNode {
 
 /**
  * An issue as one 36 px row (LR1, LR2): its priority bars, its key, its status glyph and its
- * title, with the assignee at the right, which hides below 768 px (LR13). The whole row opens the
+ * title, with the assignee at the right, which hides below 768 px (LR2). The whole row opens the
  * issue's page. A list grouped by status leaves the status out (LR7). `highlighted` is the list's
  * one highlight, where the list keeps one (LR3); `current`, the row its peek shows.
  */

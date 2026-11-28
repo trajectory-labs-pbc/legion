@@ -79,7 +79,7 @@ const useAgentsActions = defineActions(
 );
 
 /** One agent's row: its state, its name, then what it works on (from 768 px) and when it last
- *  acted (LR13). */
+ *  acted (LR2). */
 function AgentRow({
   agent,
   now,
