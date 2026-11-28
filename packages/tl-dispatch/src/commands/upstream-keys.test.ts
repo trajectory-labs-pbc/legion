@@ -13,6 +13,7 @@ import type { CommandContext } from "./schema";
 import { UPSTREAM_LABELS } from "./upstream-labels";
 
 const upstream = upstreamKeyRegistrations();
+const UPSTREAM_INBOX = "features/inbox/Inbox.tsx";
 
 /**
  * Each catalog key that clashes with a key an upstream page binds: one starts the other, which
@@ -56,8 +57,14 @@ describe("upstream's key registrations", () => {
     expect(tree?.scope).toBe("issue");
   });
 
-  test("clash with no key of the catalog", () => {
-    expect(clashesWithUpstream(APP_CONTEXTS)).toEqual([]);
+  test("clash with no key of the catalog, but upstream's Inbox page's, which the fork's replaces", () => {
+    const mounted = upstream.filter((registration) => !registration.file.endsWith(UPSTREAM_INBOX));
+    expect(clashesWithUpstream(APP_CONTEXTS, mounted)).toEqual([]);
+    // Only the fork's Inbox context binds its keys, in the scope upstream's page bound them.
+    const inboxClashes = clashesWithUpstream(APP_CONTEXTS).filter((clash) =>
+      clash.includes(UPSTREAM_INBOX)
+    );
+    expect(inboxClashes.every((clash) => clash.startsWith("inbox."))).toBe(true);
   });
 
   test("an O chord in the catalog clashes with the pages that bind O alone", () => {

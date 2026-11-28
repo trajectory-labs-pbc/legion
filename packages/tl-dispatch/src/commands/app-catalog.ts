@@ -1,4 +1,6 @@
 import {
+  ArrowDownIcon,
+  ArrowUpIcon,
   CheckCheckIcon,
   EyeIcon,
   FileTextIcon,
@@ -8,10 +10,12 @@ import {
   LogOutIcon,
   PanelLeftIcon,
   PanelRightIcon,
+  PanelRightOpenIcon,
   PlusIcon,
   SearchIcon,
-  SparklesIcon,
-  Undo2Icon,
+  SendIcon,
+  SquareArrowOutUpRightIcon,
+  XIcon,
 } from "lucide-react";
 import { navCommandDefinitions } from "./destinations";
 import { COMMAND_GROUPS } from "./groups";
@@ -100,19 +104,33 @@ export const APP_CONTEXTS = [
         group: COMMAND_GROUPS.layout,
       },
       { name: "sign-out", label: "Sign out", icon: LogOutIcon },
-      // Until the Inbox's last pull request: each shows only while it applies (R16). A label
-      // has four words at most, so R16's "Leave the new Inbox preview" drops "new".
+    ],
+  },
+  {
+    // The Inbox's list: one highlight for the pointer and the keys (LR3), and the row it opens.
+    name: "inbox",
+    parent: "global",
+    scope: "inbox",
+    commands: [
+      { name: "next", label: "Next row", keys: ["j", "ArrowDown"], icon: ArrowDownIcon },
+      { name: "previous", label: "Previous row", keys: ["k", "ArrowUp"], icon: ArrowUpIcon },
+      { name: "open", label: "Open row", keys: ["Enter"], icon: PanelRightOpenIcon },
+      { name: "close", label: "Close row", keys: ["Escape"], icon: XIcon },
+      { name: "open-page", label: "Open issue", keys: ["o"], icon: SquareArrowOutUpRightIcon },
+    ],
+  },
+  {
+    // The ask open in the reading pane.
+    name: "inbox-ask",
+    parent: "inbox",
+    scope: "inbox",
+    commands: [
       {
-        name: "preview-inbox",
-        label: "Preview the new Inbox",
-        icon: SparklesIcon,
-        group: COMMAND_GROUPS.layout,
-      },
-      {
-        name: "leave-inbox-preview",
-        label: "Leave the Inbox preview",
-        icon: Undo2Icon,
-        group: COMMAND_GROUPS.layout,
+        name: "answer",
+        label: "Send answer",
+        keys: ["$mod+Enter"],
+        icon: SendIcon,
+        inEditable: true,
       },
     ],
   },

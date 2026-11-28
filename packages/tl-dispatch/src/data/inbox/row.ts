@@ -51,6 +51,13 @@ export type InboxRowFacts = RowBase &
 const actorOf = (author: { kind: string; id: string }): RowActor =>
   author.kind === "user" ? { agent: false, id: author.id } : { agent: true };
 
+export type { InboxListRow } from "@/upstream/logic/inbox";
+
+/** The issue a row belongs to, which its page opens; none for a document's or an agent's row. */
+export function rowIssueKey(row: InboxListRow): string | undefined {
+  return (row.kind === "ask" ? askIssueKey(row.ask) : row.thread.issue?.key) ?? undefined;
+}
+
 export function rowFacts(row: InboxListRow): InboxRowFacts {
   const type = rowType(row);
   const base = {
