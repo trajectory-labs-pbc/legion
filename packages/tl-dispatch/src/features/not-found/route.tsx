@@ -1,9 +1,11 @@
+import { lazyNamed } from "@/loading/lazy-named";
 import { flushLayout } from "@/navigation/page";
 import { pageRoute } from "@/navigation/page-route";
 import { routes } from "@/navigation/routes";
 import type { AppPage } from "@/shell/page-layout";
-// Upstream draws it at first paint, so it loads with the entry (tests/layers.table.ts, EAGER).
-import { NotFoundPage } from "./page";
+
+// Lazy for the entry's budget: until it arrives, the route's skeleton is the first paint (ES4).
+const NotFoundPage = lazyNamed(() => import("./page"), "NotFoundPage");
 
 export const notFound = {
   id: "not-found",

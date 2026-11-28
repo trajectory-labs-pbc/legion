@@ -14,6 +14,9 @@ export function chunksArrive(...loads: (() => Promise<unknown>)[]): Promise<void
 /** The Inbox view's chunk, which a move to `/` loads. */
 export const inboxViewArrives = () => chunksArrive(() => import("@/features/inbox/view"));
 
+/** The not-found page's chunk, which an address no route opens loads. */
+export const notFoundPageArrives = () => chunksArrive(() => import("@/features/not-found/page"));
+
 /** A live conversation's chunk, which the first live view loads. */
 export const liveViewArrives = () => chunksArrive(() => import("@/features/agents"));
 
@@ -24,9 +27,11 @@ export const outlineIssuePageArrives = () =>
     () => import("@/upstream/views/issue-outline")
   );
 
-/** The chunks the shell itself draws lazily: upstream's margin and the account's menu. */
+/** The chunks the shell itself draws lazily, upstream's margin and the account's menu, and the
+ *  not-found page that the tests' neutral address, `/no-such-page`, draws. */
 export const shellChunksArrive = () =>
   chunksArrive(
     () => import("@/upstream/widgets/margin"),
-    () => import("@/shell/account-menu")
+    () => import("@/shell/account-menu"),
+    () => import("@/features/not-found/page")
   );

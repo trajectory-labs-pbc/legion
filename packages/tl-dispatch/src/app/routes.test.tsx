@@ -22,6 +22,7 @@ import {
 import { pageAt, renderApp } from "../../tests/app";
 import { MemoryNavigationProvider } from "../../tests/navigation";
 import { render } from "../../tests/react";
+import { notFoundPageArrives } from "../../tests/shell-chunks";
 import { SRC_DIR } from "../../tests/source";
 import { pages } from "./routes";
 
@@ -63,8 +64,10 @@ describe("the route map", () => {
     expect(pages).toHaveLength(5);
   });
 
-  test("PageRoutes draws the page an address opens", () => {
+  test("PageRoutes draws the page an address opens", async () => {
     mounted.push(renderApp(<PageRoutes />, { path: "/nowhere" }));
+    // The not-found page loads lazily, as every page but the Inbox and machine login.
+    await notFoundPageArrives();
     expect(document.body.textContent).toContain("not found");
   });
 
