@@ -1,7 +1,7 @@
 import { describe, expect, it, jest } from "bun:test";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 
-import { ListRow } from "#registry/legion/blocks/list-row";
+import { ListRow, ListRowDisc } from "#registry/legion/blocks/list-row";
 import { ListRowSkeleton } from "#registry/legion/blocks/list-row-skeleton";
 
 const rowOf = (container: HTMLElement) => {
@@ -184,6 +184,25 @@ describe("ListRow", () => {
       expect(slot(text)).toEqual(expect.arrayContaining(["justify-items-start"]));
       expect(slot(text)).not.toContain("place-items-center");
     }
+  });
+
+  it("draws a two-line row's glyph in a 36 px quiet disc that fills the slot (LR2)", () => {
+    render(
+      <ListRow
+        description="Line two"
+        leading={
+          <ListRowDisc>
+            <svg aria-label="Glyph" />
+          </ListRowDisc>
+        }
+        title="Two lines"
+      />
+    );
+    const disc = screen.getByLabelText("Glyph").parentElement;
+    expect(disc?.dataset.slot).toBe("list-row-disc");
+    expect(disc?.className.split(" ")).toEqual(
+      expect.arrayContaining(["size-9", "rounded-full", "bg-muted"])
+    );
   });
 
   it("renders its content as the element its caller gives", () => {

@@ -38,7 +38,7 @@ export const modalViewportClass = "fixed inset-0 z-50 flex overflow-y-auto overs
 export const dialogPopupClass = `relative m-auto grid w-full gap-4 rounded-xl border bg-popover p-6 text-popover-foreground shadow-dialog outline-hidden sm:max-w-lg ${modalPopupMotion} ${coveredClass}`;
 
 /** A list entry the keyboard or the pointer highlights: the highlight step, with an edge, in the
- *  one highlight shape (GP3). */
+ *  one highlight shape (GP5). */
 export const highlightClass =
   "rounded-md data-highlighted:bg-accent data-highlighted:text-accent-foreground data-highlighted:inset-ring data-highlighted:inset-ring-muted-foreground";
 

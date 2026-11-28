@@ -1,7 +1,15 @@
-import { ListRowSkeleton } from "@legion/ui/blocks/list-row-skeleton";
+import { GroupHeaderSkeleton, ListRowSkeleton } from "@legion/ui/blocks/list-row-skeleton";
 import { RecordHeaderSkeleton } from "@legion/ui/blocks/record-header";
 import { LoadingState } from "@legion/ui/blocks/states";
 import { Skeleton } from "@legion/ui/components/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@legion/ui/components/table";
 import { headerBarClass } from "@legion/ui/lib/header-styles";
 import { type ReactNode, useEffect, useSyncExternalStore } from "react";
 
@@ -67,24 +75,68 @@ export function useSkeletonDue(): boolean {
 }
 
 /** The one skeleton (ES4): still `ListRow` skeleton rows of the list's line count, at the inset
- *  and in the list's 4 px block (GP3), so the rows land where they drew; after the one wait. */
+ *  and in the list's 4 px block (GP3), under a still band when the list is `grouped`, so the rows
+ *  land where they drew; after the one wait. */
 export function SkeletonRows({
   label,
   lines = 1,
   rows = 8,
+  grouped = false,
 }: {
   label: string;
   lines?: 1 | 2;
   rows?: number;
+  /** The list draws its rows under group headers. */
+  grouped?: boolean;
 }): ReactNode {
   if (!useSkeletonDue()) return null;
   return (
     <LoadingState label={label}>
+      {grouped ? <GroupHeaderSkeleton /> : null}
       <div className="py-1">
         {Array.from({ length: rows }, (_, row) => (
           <ListRowSkeleton key={row} lines={lines} />
         ))}
       </div>
+    </LoadingState>
+  );
+}
+
+/** A table's skeleton (ES4): its head and still cells in each row, on the table's own edges, so
+ *  the rows land where they drew; after the one wait. An empty heading is a column with none. */
+export function TableSkeleton({
+  label,
+  headings,
+  rows = 3,
+}: {
+  label: string;
+  headings: readonly string[];
+  rows?: number;
+}): ReactNode {
+  if (!useSkeletonDue()) return null;
+  const columns = headings.map((heading, column) => ({ heading, column }));
+  return (
+    <LoadingState label={label}>
+      <Table aria-hidden="true">
+        <TableHeader>
+          <TableRow>
+            {columns.map(({ heading, column }) => (
+              <TableHead key={column}>{heading}</TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {Array.from({ length: rows }, (_, row) => (
+            <TableRow key={row}>
+              {columns.map(({ heading, column }) => (
+                <TableCell key={column}>
+                  {heading === "" ? null : <Skeleton className="h-3 w-3/5" />}
+                </TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
     </LoadingState>
   );
 }

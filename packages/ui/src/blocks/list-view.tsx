@@ -28,11 +28,11 @@ interface ListViewGroup {
 function ShowMore({ count, within, loading = false, onShowMore }: ListViewMore) {
   return (
     <Button
-      className="mx-inset flex h-list-row-1 justify-start rounded-md px-row-pad text-muted-foreground"
       data-slot="list-show-more"
       loading={loading}
       onClick={onShowMore}
-      variant="ghost"
+      size="list-row"
+      variant="show-more"
     >
       {count === undefined ? "Show more" : `Show ${count} more`}
       {within === undefined ? "" : ` in ${within}`}
