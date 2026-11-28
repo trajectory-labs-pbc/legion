@@ -45,6 +45,7 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-row-selected: var(--row-selected);
   --color-muted: var(--muted);
+  --color-avatar: var(--avatar);
   --color-muted-foreground: var(--muted-foreground);
   --color-faint-foreground: var(--faint-foreground);
   --color-track: var(--track);
@@ -114,11 +115,15 @@
   --popover-foreground: #141414;
   --primary: #141414;
   --primary-foreground: #ffffff;
+  /* On a card: the group band (muted) 1.13:1 < the highlight (secondary) 1.15:1 < an open or
+     selected row (row-selected) 1.25:1 (LR3). */
   --secondary: #f0efec;
   --secondary-foreground: #141414;
-  /* An open or selected row (LR3): about 1.25:1 on a card, a clear step past the highlight. */
   --row-selected: #e7e6e1;
   --muted: #f2f1ee;
+  /* An avatar's and a disc's fill: 1.1:1 or more from a card and each row fill, so it keeps its
+     shape on a highlighted or open row. */
+  --avatar: #dcdbd6;
   --muted-foreground: #5d5c59;
   --faint-foreground: #6f6e6b;
   /* A priority's unfilled bars: far from the filled bars, and visible on each row fill. */
@@ -181,11 +186,14 @@
   --popover-foreground: #f5f4f2;
   --primary: #f5f4f2;
   --primary-foreground: #141311;
-  --secondary: #232220;
+  /* On a card: the group band (muted) 1.12:1 < the highlight (secondary) 1.15:1 < an open or
+     selected row (row-selected) 1.25:1 (LR3). */
+  --secondary: #282622;
   --secondary-foreground: #f5f4f2;
-  /* An open or selected row (LR3): about 1.25:1 on a card, a clear step past the highlight. */
   --row-selected: #2e2c28;
-  --muted: #282622;
+  --muted: #252420;
+  /* An avatar's and a disc's fill: 1.1:1 or more from a card and each row fill. */
+  --avatar: #36342f;
   --muted-foreground: #a6a29a;
   --faint-foreground: #908d86;
   --track: #615f59;
@@ -239,11 +247,14 @@
     --popover-foreground: #f5f4f2;
     --primary: #f5f4f2;
     --primary-foreground: #141311;
-    --secondary: #232220;
+    /* On a card: the group band (muted) 1.12:1 < the highlight (secondary) 1.15:1 < an open or
+       selected row (row-selected) 1.25:1 (LR3). */
+    --secondary: #282622;
     --secondary-foreground: #f5f4f2;
-    /* An open or selected row (LR3): about 1.25:1 on a card, a clear step past the highlight. */
     --row-selected: #2e2c28;
-    --muted: #282622;
+    --muted: #252420;
+    /* An avatar's and a disc's fill: 1.1:1 or more from a card and each row fill. */
+    --avatar: #36342f;
     --muted-foreground: #a6a29a;
     --faint-foreground: #908d86;
     --track: #615f59;

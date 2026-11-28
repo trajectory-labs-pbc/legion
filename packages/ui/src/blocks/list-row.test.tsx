@@ -186,7 +186,7 @@ describe("ListRow", () => {
     }
   });
 
-  it("draws a two-line row's glyph in a 36 px quiet disc that fills the slot (LR2)", () => {
+  it("draws a two-line row's glyph in a 36 px disc with the avatar's fill that fills the slot (LR2)", () => {
     render(
       <ListRow
         description="Line two"
@@ -201,7 +201,7 @@ describe("ListRow", () => {
     const disc = screen.getByLabelText("Glyph").parentElement;
     expect(disc?.dataset.slot).toBe("list-row-disc");
     expect(disc?.className.split(" ")).toEqual(
-      expect.arrayContaining(["size-9", "rounded-full", "bg-muted"])
+      expect.arrayContaining(["size-9", "rounded-full", "bg-avatar"])
     );
   });
 

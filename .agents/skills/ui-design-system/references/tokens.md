@@ -18,9 +18,10 @@ The theme is a shadcn theme on CSS variables. Change a token only in `packages/u
 | `background` | The frame: the window behind the content panel, the sidebar and its header. Also the panel of a sheet. |
 | `sidebar` | The same colour as `background`, in light and in dark: the sidebar is part of the frame (FR2). |
 | `card` | The content panel, where lists, boards and record views draw. |
-| `secondary` | The highlighted row on the content panel, whether the pointer or the keyboard put it there. Also the hover of an outline or a ghost button, a view tab and an ask's option. Never the same fill as `muted`, since a highlighted row sits beside a group header row (1.015:1 or more). |
+| `secondary` | The highlighted row on the content panel, whether the pointer or the keyboard put it there. Also the hover of an outline or a ghost button, a view tab and an ask's option. About 1.15:1 on a card in both schemes, and 1.015:1 or more past `muted`, since a highlighted row sits beside a group header row (LR3's order). |
 | `row-selected` | A list row that is open in a pane or a peek, or selected; the current view tab (FR3) and a picked option (SU3). LR3 gives its fill and contrast. |
-| `muted` | A group header row, and a quiet fill such as a count chip or a code block. |
+| `muted` | A group header row, and a quiet fill such as a count chip or a code block. On a card it is below the highlight in both schemes: card, `muted`, `secondary`, `row-selected` (LR3). |
+| `avatar` | An avatar's fill and a two-line row's disc (`AvatarFallback`, `AvatarGroupCount`, `ListRowDisc`): 1.1:1 or more from `card`, `secondary` and `row-selected` in both schemes, so it keeps its shape on a highlighted or open row; `muted-foreground` on it is 4.5:1 or more. |
 | `accent` | Hover inside a menu or a popover. Do not use it on the content panel. |
 | `sidebar-accent` | The current row in the sidebar. The hovered row is `sidebar-accent/50`, so hover and current differ. The current row keeps its weight, so its label does not change width. |
 | `popover` | A menu, popover, combobox, tooltip, hover card, command menu or toast, and the panel of a dialog, an alert dialog or a drawer (SU5). |
