@@ -63,7 +63,7 @@ function PaneFrame({
           {owner === undefined ? null : " · "}
           {kind}
         </span>
-        <CommandButton className="ml-auto" commandId="inbox.close" size="icon-sm" />
+        <CommandButton className="ml-auto" commandId="inbox-cursor.close" size="icon-sm" />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-180 flex-col gap-5 px-6 py-5">
@@ -207,8 +207,8 @@ function ThreadPane({ row }: { row: ThreadRow }) {
     <PaneFrame
       actions={
         <>
-          <KeyHint commandId="inbox.open-page" />
-          <CommandButton commandId="inbox.open-page" variant="default" />
+          <KeyHint commandId="inbox-cursor.open-page" />
+          <CommandButton commandId="inbox-cursor.open-page" variant="default" />
         </>
       }
       kind={facts.kindLabel}

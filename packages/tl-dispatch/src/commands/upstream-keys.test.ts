@@ -64,7 +64,8 @@ describe("upstream's key registrations", () => {
     const inboxClashes = clashesWithUpstream(APP_CONTEXTS).filter((clash) =>
       clash.includes(UPSTREAM_INBOX)
     );
-    expect(inboxClashes.every((clash) => clash.startsWith("inbox."))).toBe(true);
+    expect(inboxClashes.length).toBeGreaterThan(0);
+    expect(inboxClashes.every((clash) => /^inbox(-cursor)?\./.test(clash))).toBe(true);
   });
 
   test("an O chord in the catalog clashes with the pages that bind O alone", () => {
