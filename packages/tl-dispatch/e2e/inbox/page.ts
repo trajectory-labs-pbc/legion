@@ -1,8 +1,7 @@
 // What the Inbox's browser tests read on the page, each found by its role, its label or its
-// text, never by an upstream class or test ID, so one test reads upstream's view and the fork's.
+// text, never by an upstream class or test ID.
 import type { Locator } from "@playwright/test";
 
-import { expandedState } from "../../../dispatch/e2e/settled";
 import { controlName } from "../../../dispatch/web/src/features/inbox/ask-name";
 import { expect, type Page } from "../test";
 import type { Seeded } from "./seed";
@@ -27,9 +26,9 @@ export async function backToSettings(page: Page): Promise<void> {
 
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** What the mark checkbox of `seeded`'s row is called. An ask's is upstream's control name, with
- *  "ask N of M" after the key when its issue has more than one; a thread's names its whole line,
- *  which a test matches by its first line. */
+/** What the mark checkbox of `seeded`'s row in upstream's drawer is called. An ask's is
+ *  upstream's control name, with "ask N of M" after the key when its issue has more than one; a
+ *  thread's names its whole line, which a test matches by its first line. */
 function markName(seeded: Seeded): RegExp | string {
   if (seeded.kind === "thread") return seeded.text.split("\n", 1)[0];
   const ask = { id: seeded.id, issue_key: seeded.issue, question: seeded.text };
@@ -38,10 +37,19 @@ function markName(seeded: Seeded): RegExp | string {
   return new RegExp(`^Select ${name.replace(key, `${key}(, ask \\d+ of \\d+)?`)}$`);
 }
 
-/** The row of `seeded`, in `scope`: the page's main region or the drawer. */
+/** The row of `seeded`, in `scope`: the page's main region, the fork's list, or the drawer,
+ *  upstream's. The fork's row of an ask shows its question; a thread's issue holds that thread
+ *  alone, so its row is found by the issue's key. */
 export function row(scope: Locator, seeded: Seeded): Locator {
+  const text =
+    seeded.kind === "thread"
+      ? new RegExp(`\\b${literal(seeded.issue)}\\b`)
+      : seeded.text.split("\n", 1)[0];
   const mark = scope.page().getByRole("checkbox", { name: markName(seeded) });
-  return scope.getByRole("listitem").filter({ has: mark });
+  return scope
+    .locator('[data-slot="list-row"]')
+    .filter({ hasText: text })
+    .or(scope.getByRole("listitem").filter({ has: mark }));
 }
 
 /** The page's own list, beside the drawer's. */
@@ -52,38 +60,15 @@ export function expectOpen(page: Page, seeded: Seeded): Promise<void> {
   return expect(row(main(page), seeded)).toHaveAttribute("aria-current", "true");
 }
 
-/** The pane's one scroller. */
-export const questionBody = (page: Page): Locator =>
-  page.getByRole("region", { name: "Question body" });
+/** The pane beside the list, or the peek over it, that shows the open row. */
+export const readingPane = (page: Page): Locator =>
+  page.getByRole("region", { name: "Reading pane" });
 
 export const search = (page: Page): URLSearchParams => new URL(page.url()).searchParams;
 
 /** Takes the focus off whatever holds it, so the Inbox's keys act. */
 export async function focusPage(page: Page): Promise<void> {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-}
-
-const viewButton = (page: Page): Locator => page.getByRole("button", { exact: true, name: "View" });
-
-/** Opens the View menu, unless its button says it is open already, and answers it. */
-export async function openView(page: Page): Promise<Locator> {
-  const menu = page.getByRole("menu", { name: "View" });
-  if ((await expandedState("the View menu", viewButton(page))) === "shut") {
-    await viewButton(page).click();
-  }
-  await expect(menu).toHaveCount(1);
-  return menu;
-}
-
-/** Picks `choice` in the View menu's `section`. */
-export async function chooseView(page: Page, section: string, choice: string): Promise<void> {
-  const menu = await openView(page);
-  await menu.getByRole("group", { name: section }).getByRole("radio", { name: choice }).check();
-}
-
-export async function closeView(page: Page): Promise<void> {
-  await viewButton(page).click();
-  await expect(page.getByRole("menu", { name: "View" })).toHaveCount(0);
 }
 
 /** The top of `locator`'s box, which must be drawn. */
