@@ -5,6 +5,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { textVariants } from "#registry/legion/lib/typography";
 import { isDrawn } from "#registry/legion/lib/utils";
 import { Count } from "#registry/legion/ui/count";
+import { Skeleton } from "#registry/legion/ui/skeleton";
 
 /** The fold mark (LR7): a chevron before the label, turned while its `group/fold` control is
  *  expanded. */
@@ -65,4 +66,19 @@ function GroupHeader({
   );
 }
 
-export { FoldMark, GroupHeader };
+/** A group header's skeleton form (ES4): the same 36 px band, with its name still where the
+ *  name draws, so a grouped list's rows land under it where they draw. */
+function GroupHeaderSkeleton() {
+  return (
+    <div
+      aria-hidden="true"
+      className="flex h-list-row-1 shrink-0 items-center gap-2 bg-muted px-gutter"
+      data-slot="group-header-skeleton"
+    >
+      <span className="w-4 shrink-0" />
+      <Skeleton className="h-3 w-20" />
+    </div>
+  );
+}
+
+export { FoldMark, GroupHeader, GroupHeaderSkeleton };

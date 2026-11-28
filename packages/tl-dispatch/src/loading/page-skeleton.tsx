@@ -1,3 +1,4 @@
+import { GroupHeaderSkeleton } from "@legion/ui/blocks/group-header";
 import { ListRowSkeleton } from "@legion/ui/blocks/list-row-skeleton";
 import { RecordHeaderSkeleton } from "@legion/ui/blocks/record-header";
 import { LoadingState } from "@legion/ui/blocks/states";
@@ -67,19 +68,24 @@ export function useSkeletonDue(): boolean {
 }
 
 /** The one skeleton (ES4): still `ListRow` skeleton rows of the list's line count, at the inset
- *  and in the list's 4 px block (GP3), so the rows land where they drew; after the one wait. */
+ *  and in the list's 4 px block (GP3), under a still band when the list is `grouped`, so the rows
+ *  land where they drew; after the one wait. */
 export function SkeletonRows({
   label,
   lines = 1,
   rows = 8,
+  grouped = false,
 }: {
   label: string;
   lines?: 1 | 2;
   rows?: number;
+  /** The list draws its rows under group headers. */
+  grouped?: boolean;
 }): ReactNode {
   if (!useSkeletonDue()) return null;
   return (
     <LoadingState label={label}>
+      {grouped ? <GroupHeaderSkeleton /> : null}
       <div className="py-1">
         {Array.from({ length: rows }, (_, row) => (
           <ListRowSkeleton key={row} lines={lines} />

@@ -152,6 +152,7 @@ function ProjectIssues({ address }: { address: IssuesAddress }): ReactNode {
             title="No issues yet"
           />
         }
+        grouped
         isEmpty={(rows) => rows.length === 0}
         noun="the issues"
         read={issues}

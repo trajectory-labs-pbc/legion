@@ -116,7 +116,7 @@ export function AgentsListPage(): ReactNode {
 
   let body: ReactNode;
   if (list.state === "loading") {
-    body = <SkeletonRows label="Loading agents" />;
+    body = <SkeletonRows grouped label="Loading agents" />;
   } else if (list.state === "error") {
     // The server's message is no sentence for the reader (ES6).
     body = (
