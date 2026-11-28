@@ -23,6 +23,11 @@ export function upstreamLayout({ pathname, search }: PageAddress) {
   };
 }
 
+/** Upstream's frame for a fork page that meets the panel's edges and pads itself. */
+export function flushLayout(address: PageAddress) {
+  return { ...upstreamLayout(address), flush: true };
+}
+
 /**
  * One page of the app: its routes, which app's code draws it, and the upstream view files it maps.
  * `Layout` is the app's frame options, which navigation carries and reads none of.

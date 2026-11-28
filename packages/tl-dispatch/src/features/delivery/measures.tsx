@@ -1,0 +1,132 @@
+import { EmptyState } from "@legion/ui/blocks/states";
+import { Badge } from "@legion/ui/components/badge";
+import { type BarPoint, BarSeries } from "@legion/ui/components/bar-series";
+import { RocketIcon } from "lucide-react";
+import type { ComponentProps, ReactNode } from "react";
+
+import { isDeliveryNotConfigured } from "@/data/delivery";
+import type { Read } from "@/data/read";
+import { PageLink } from "@/navigation/page-link";
+import { routes } from "@/navigation/routes";
+import { ReadView } from "@/parts/read-view";
+import { ViewHeader } from "@/parts/view-header";
+
+// The parts Delivery and Pipeline share: the header, the read, the figures and the bars.
+
+const NONE = "—";
+
+/** A duration in minutes as a reader says it: "42 min", "3.5 h", "2.1 d". */
+export function minutesText(minutes: number | null): string {
+  if (minutes === null) return NONE;
+  if (minutes < 60) return `${Math.round(minutes)} min`;
+  if (minutes < 24 * 60) return `${(minutes / 60).toFixed(1)} h`;
+  return `${(minutes / (24 * 60)).toFixed(1)} d`;
+}
+
+/** A rate from 0 to 1 as a whole percentage. */
+export function percentText(rate: number | null): string {
+  return rate === null ? NONE : `${Math.round(rate * 100)}%`;
+}
+
+/** The card's verdict on its target: met, missed, or nothing to judge. */
+export function Verdict({ met }: { met: boolean | null | undefined }): ReactNode {
+  if (met === null || met === undefined) return null;
+  return met ? <Badge variant="success">Met</Badge> : <Badge variant="danger">Missed</Badge>;
+}
+
+/** Whether a value meets its target, where `higher` says which side is good. */
+function judged(value: number, target: number | undefined, higher: boolean): BarPoint["kind"] {
+  if (target === undefined) return "neutral";
+  return (higher ? value >= target : value <= target) ? "met" : "missed";
+}
+
+/** One bar a day: its value, judged on the target, faint while the day is still running. */
+export function dayPoints<Day extends { day: string; partial: boolean }>(
+  days: readonly Day[] | null,
+  value: (day: Day) => number | null,
+  text: (value: number) => string,
+  { target, higher }: { target?: number; higher: boolean }
+): BarPoint[] {
+  return (days ?? []).map((day) => {
+    const v = value(day);
+    const label = `${day.day}: ${v === null ? "nothing measured" : text(v)}${day.partial ? " (so far)" : ""}`;
+    return v === null
+      ? { kind: "empty", label, partial: day.partial }
+      : { kind: judged(v, target, higher), label, partial: day.partial, value: v };
+  });
+}
+
+/** A card's day bars, or nothing when there is no day to draw. */
+export function DayBars({
+  points,
+  floor,
+  target,
+  label,
+}: {
+  points: readonly BarPoint[];
+  floor: number;
+  target?: number;
+  label: string;
+}): ReactNode {
+  if (points.length === 0) return null;
+  return <BarSeries floor={floor} label={label} points={points} target={target} />;
+}
+
+/** The header both pages draw, with Delivery and Pipeline as its tabs. */
+export function DeliveryHeader({
+  current,
+  count,
+}: {
+  current: "delivery" | "pipeline";
+  count?: number;
+}): ReactNode {
+  return (
+    <ViewHeader
+      count={count}
+      tabs={[
+        {
+          label: "Delivery",
+          link: <PageLink page={routes.delivery.delivery} />,
+          current: current === "delivery",
+        },
+        {
+          label: "Pipeline",
+          link: <PageLink page={routes.delivery.pipeline} />,
+          current: current === "pipeline",
+        },
+      ]}
+      title={current === "delivery" ? "Delivery" : "Pipeline"}
+    />
+  );
+}
+
+/** A delivery read: an empty state where Dispatch has no delivery settings, else the read. */
+export function DeliveryRead<T>({
+  read,
+  noun,
+  children,
+}: {
+  read: Read<T>;
+  noun: string;
+  children: (data: T) => ReactNode;
+}): ReactNode {
+  if (read.state === "error" && isDeliveryNotConfigured(read.error)) {
+    return (
+      <EmptyState
+        description="Delivery reads the deploy workflow its settings name, and none is set."
+        icon={<RocketIcon />}
+        title="Delivery is not set up"
+      />
+    );
+  }
+  return (
+    <ReadView noun={noun} read={read}>
+      {children}
+    </ReadView>
+  );
+}
+
+/** A link to a page outside Dispatch, such as a pull request or a run, in a new tab. */
+export function ExternalLink(props: Omit<ComponentProps<"a">, "rel" | "target">): ReactNode {
+  return <a {...props} rel="noreferrer" target="_blank" />;
+}

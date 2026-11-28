@@ -2,6 +2,7 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   CheckCheckIcon,
+  CornerDownLeftIcon,
   EyeIcon,
   FileTextIcon,
   FolderIcon,
@@ -132,6 +133,20 @@ export const APP_CONTEXTS = [
         icon: SendIcon,
         inEditable: true,
       },
+    ],
+  },
+  {
+    // A list of records with a highlight and a peek: the project's issues and the priorities.
+    name: "record-list",
+    parent: "global",
+    scope: "global",
+    commands: [
+      { name: "next", label: "Next row", keys: ["j", "ArrowDown"], icon: ArrowDownIcon },
+      { name: "previous", label: "Previous row", keys: ["k", "ArrowUp"], icon: ArrowUpIcon },
+      { name: "open", label: "Open row", keys: ["Enter", "o"], icon: CornerDownLeftIcon },
+      // The key engine reads no Space, so the peek takes the palette until it does.
+      { name: "peek", label: "Peek row", icon: PanelRightOpenIcon },
+      { name: "close-peek", label: "Close peek", keys: ["Escape"], icon: XIcon },
     ],
   },
 ] as const satisfies readonly CommandContext[];

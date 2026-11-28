@@ -1,5 +1,8 @@
 // Upstream's server reads, as query options.
 export {
+  advancesIssuesQuery,
+  deliveryPipelineQuery,
+  deliveryTimelineQuery,
   inboxQuery,
   inboxThreadsQuery,
   issueQuery,
@@ -7,6 +10,8 @@ export {
   nextOffsetPage,
   prioritiesQuery,
   prioritySummaryQuery,
+  projectArchitectureSourcesQuery,
+  projectIssuesQuery,
   projectsQuery,
   userAgentStateQuery,
   whoAmIQuery,

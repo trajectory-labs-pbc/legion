@@ -49,13 +49,15 @@ export const routes = {
     issue: routePath({ path: "/issues/:key/*" }),
   },
   priorities: {
-    list: routePath({ path: "/priorities" }),
+    // `item` names the priority the peek shows.
+    list: routePath({ path: "/priorities", search: ["item"] }),
     priority: routePath({ path: "/priorities/:id" }),
   },
   project: {
-    overview: routePath({ path: "/projects/:key" }),
+    // `item` names the issue the peek shows.
+    overview: routePath({ path: "/projects/:key", search: ["item"] }),
     architecture: routePath({ path: "/projects/:key/architecture" }),
-    issues: routePath({ path: "/projects/:key/issues" }),
+    issues: routePath({ path: "/projects/:key/issues", search: ["item"] }),
     documents: routePath({ path: "/projects/:key/documents" }),
   },
   document: {
@@ -68,8 +70,8 @@ export const routes = {
     settings: routePath({ path: "/settings" }),
   },
   delivery: {
-    delivery: routePath({ path: "/delivery" }),
-    pipeline: routePath({ path: "/pipeline" }),
+    delivery: routePath({ path: "/delivery", search: ["window", "from", "to"] }),
+    pipeline: routePath({ path: "/pipeline", search: ["at"] }),
   },
   "machine-login": {
     machine: routePath({ path: "/credentials/machine" }),
