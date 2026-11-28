@@ -8,6 +8,7 @@ import {
 } from "@/upstream/routes";
 
 import type { PageAddress, PageRoute } from "./page-route";
+import { inboxAddress } from "./routes";
 
 /** Upstream's rules for the frame an address gets: a page upstream draws takes them. */
 export function upstreamLayout({ pathname, search }: PageAddress) {
@@ -35,9 +36,24 @@ export function listLayout(address: PageAddress) {
   return { ...flushLayout(address), skeleton: "list" as const };
 }
 
-/** The frame of a rebuilt list of two-line rows (the Inbox, Answered by you). */
+/** The frame of a rebuilt list whose rows sit under group headers (Agents, a project's issues):
+ *  its skeleton starts with the band its first group's header draws, so the rows do not move. */
+export function groupedListLayout(address: PageAddress) {
+  return { ...flushLayout(address), skeleton: "grouped-list" as const };
+}
+
+/** The frame of a rebuilt list of two-line rows (Answered by you). */
 export function twoLineListLayout(address: PageAddress) {
   return { ...flushLayout(address), skeleton: "two-line-list" as const };
+}
+
+/** The Inbox's frame: two-line rows, under group headers unless the address groups by none. */
+export function inboxLayout(address: PageAddress) {
+  const grouped = inboxAddress(address.search).group !== "none";
+  return {
+    ...flushLayout(address),
+    skeleton: grouped ? ("grouped-two-line-list" as const) : ("two-line-list" as const),
+  };
 }
 
 /** The frame of a rebuilt record page: while its code loads, the record's header bar with a still

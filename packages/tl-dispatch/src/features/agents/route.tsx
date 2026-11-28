@@ -1,6 +1,6 @@
 import { prefetchOf } from "@/data/prefetch";
 import { lazyNamed } from "@/loading/lazy-named";
-import { flushLayout, listLayout } from "@/navigation/page";
+import { flushLayout, groupedListLayout } from "@/navigation/page";
 import { pageRoute } from "@/navigation/page-route";
 import { routes } from "@/navigation/routes";
 import type { AppPage } from "@/shell/page-layout";
@@ -25,7 +25,7 @@ export const agents = {
     list: pageRoute({
       ...routes.agents.list,
       element: <AgentsPage />,
-      layout: listLayout,
+      layout: groupedListLayout,
       prefetch: () => [prefetchOf(userAgentStateQuery())],
     }),
     broadcasts: pageRoute({ ...routes.agents.broadcasts, element: <BroadcastsPage /> }),
