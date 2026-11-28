@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, jest, spyOn, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, jest, spyOn, test } from "bun:test";
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useNotices } from "@/stores/notices";
 import { liveSocketFor } from "@/upstream/live";
@@ -18,6 +18,8 @@ const clearError = () => {};
 
 /** What a test set up beside the corner, undone after it. */
 const cleanups: (() => void)[] = [];
+// A notice another file left behind would show in the corner.
+beforeEach(() => useNotices.setState({ current: undefined }));
 afterEach(() => {
   for (const cleanup of cleanups.splice(0)) cleanup();
 });
