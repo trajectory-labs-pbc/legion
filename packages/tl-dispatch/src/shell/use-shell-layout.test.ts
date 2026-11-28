@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ListPageFallback, PageFallback, TwoLineListPageFallback } from "@/loading/page-skeleton";
+import { PageFallback, pageFallbackFor } from "@/loading/page-skeleton";
 
 import { IssueFrameFallback, IssuePageFallback } from "./page-fallbacks";
 import { pageFallbackOf } from "./use-shell-layout";
@@ -11,9 +11,18 @@ describe("pageFallbackOf", () => {
     expect(pageFallbackOf(false, undefined)).toBe(PageFallback);
   });
 
-  test("a list page loads with skeleton rows of its line count under its header; no other page draws rows", () => {
-    expect(pageFallbackOf(false, undefined, 1)).toBe(ListPageFallback);
-    expect(pageFallbackOf(false, undefined, 2)).toBe(TwoLineListPageFallback);
+  test("a page loads as the skeleton its layout names; a page that names none, its header bar alone", () => {
+    const kinds = ["list", "two-line-list", "record", "dashboard"] as const;
+    for (const kind of kinds)
+      expect(pageFallbackOf(false, undefined, kind)).toBe(pageFallbackFor(kind));
+    // One fallback for each kind, none of them the bare header bar's.
+    const fallbacks = new Set(kinds.map((kind) => pageFallbackOf(false, undefined, kind)));
+    expect(fallbacks.size).toBe(kinds.length);
+    expect(fallbacks.has(PageFallback)).toBe(false);
     expect(pageFallbackOf(false, undefined)).toBe(PageFallback);
+  });
+
+  test("an issue page keeps its tabs whatever skeleton its layout names", () => {
+    expect(pageFallbackOf(false, "AB-1", "record")).toBe(IssuePageFallback);
   });
 });

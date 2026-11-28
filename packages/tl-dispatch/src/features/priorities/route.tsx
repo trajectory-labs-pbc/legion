@@ -1,6 +1,6 @@
 import { prefetchOf } from "@/data/prefetch";
 import { lazyNamed } from "@/loading/lazy-named";
-import { flushLayout, listLayout } from "@/navigation/page";
+import { listLayout, recordLayout } from "@/navigation/page";
 import { pageRoute } from "@/navigation/page-route";
 import { routes } from "@/navigation/routes";
 import type { AppPage } from "@/shell/page-layout";
@@ -22,7 +22,7 @@ export const priorities = {
     priority: pageRoute({
       ...routes.priorities.priority,
       element: <PriorityPage />,
-      layout: flushLayout,
+      layout: recordLayout,
       prefetch: () => [prefetchOf(prioritiesQuery())],
     }),
   },

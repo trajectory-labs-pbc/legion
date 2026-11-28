@@ -6,6 +6,7 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { isDeliveryNotConfigured } from "@/data/delivery";
 import type { Read } from "@/data/read";
+import { DashboardSkeleton } from "@/loading/page-skeleton";
 import { PageLink } from "@/navigation/page-link";
 import { safeExternalHref } from "@/navigation/references";
 import { routes } from "@/navigation/routes";
@@ -95,7 +96,8 @@ export function DeliveryHeader({ current }: { current: "delivery" | "pipeline" }
   );
 }
 
-/** A delivery read: an empty state where Dispatch has no delivery settings, else the read. */
+/** A delivery read: the cards' outlines while it loads, as the route's fallback draws them (ES4),
+ *  an empty state where Dispatch has no delivery settings, else the read. */
 export function DeliveryRead<T>({
   read,
   noun,
@@ -105,6 +107,7 @@ export function DeliveryRead<T>({
   noun: string;
   children: (data: T) => ReactNode;
 }): ReactNode {
+  if (read.state === "loading") return <DashboardSkeleton label={`Loading ${noun}`} />;
   if (read.state === "error" && isDeliveryNotConfigured(read.error)) {
     return (
       <EmptyState

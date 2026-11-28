@@ -1,5 +1,5 @@
 import { type ReactNode, type RefObject, useRef } from "react";
-import { ListPageFallback, PageFallback, TwoLineListPageFallback } from "@/loading/page-skeleton";
+import { type PageSkeletonKind, pageFallbackFor } from "@/loading/page-skeleton";
 import { useAddress } from "@/navigation/hooks";
 import type { MarginDrawer } from "@/upstream/shell";
 import {
@@ -43,18 +43,18 @@ export interface ShellLayout {
 
 /**
  * What main shows while a page's code loads: the issue frame's outline, an issue page's tabs, or,
- * on any other page, a skeleton with no issue tabs, with rows only on a list, of the list's line
- * count. Upstream shows an issue page's tabs on every page that is not the frame.
+ * on any other page, the skeleton its layout names, with no issue tabs: rows only on a list, a
+ * record's header on a record, card outlines on a dashboard. Upstream shows an issue page's tabs
+ * on every page that is not the frame.
  */
 export function pageFallbackOf(
   issueFrame: boolean,
   issue: string | undefined,
-  list?: 1 | 2
+  skeleton?: PageSkeletonKind
 ): () => ReactNode {
   if (issueFrame) return IssueFrameFallback;
   if (issue !== undefined) return IssuePageFallback;
-  if (list === 2) return TwoLineListPageFallback;
-  return list === 1 ? ListPageFallback : PageFallback;
+  return pageFallbackFor(skeleton);
 }
 
 /**
@@ -82,7 +82,7 @@ export function useShellLayout(): ShellLayout {
     compact,
     marginBeside,
     issueFrame,
-    pageFallback: pageFallbackOf(issueFrame, layout.issue, layout.list),
+    pageFallback: pageFallbackOf(issueFrame, layout.issue, layout.skeleton),
     inDrawer: compact || issueFrame,
     fillsViewport,
     flush: layout.flush === true,

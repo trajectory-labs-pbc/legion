@@ -1,3 +1,4 @@
+import type { PageSkeletonKind } from "@/loading/page-skeleton";
 import type { Page } from "@/navigation/page";
 import type { PageRoute, RoutePath } from "@/navigation/page-route";
 import { useCurrentRoute as useRoute } from "@/navigation/route-tree";
@@ -12,9 +13,9 @@ export interface PageLayout {
   readonly fillsViewport?: boolean | "reading-pane";
   /** The page draws to the panel's edges: main has no padding, and the page pads itself. */
   readonly flush?: boolean;
-  /** The page is a list of rows of this many lines: while its code loads, skeleton rows of that
-   *  height show under the header (ES4). */
-  readonly list?: 1 | 2;
+  /** What shows under the header bar while the page's code loads (ES4): a list's rows, a record's
+   *  header or a dashboard's card outlines. Left out, the header bar alone. */
+  readonly skeleton?: PageSkeletonKind;
   /** The page has the margin column. */
   readonly margin?: boolean;
   /**

@@ -1,14 +1,20 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { MetricCard, MetricGrid } from "@legion/ui/blocks/metric-grid";
 import { render } from "../../tests/react";
 import { onFakeClock, tick } from "../../tests/upstream";
 import {
-  ListPageFallback,
+  DashboardSkeleton,
   PageFallback,
   PaneSkeleton,
+  pageFallbackFor,
   RecordSkeleton,
   SkeletonRows,
-  TwoLineListPageFallback,
 } from "./page-skeleton";
+
+const ListPageFallback = pageFallbackFor("list");
+const TwoLineListPageFallback = pageFallbackFor("two-line-list");
+const RecordPageFallback = pageFallbackFor("record");
+const DashboardPageFallback = pageFallbackFor("dashboard");
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
@@ -55,6 +61,53 @@ describe("PageFallback", () => {
       // The bar is the frame's first part, with no padding around the frame to move it.
       expect(frame?.firstElementChild?.className).toContain("h-11");
       expect(frame?.className).not.toMatch(/(^|\s)(p|px|py|pt)-/);
+    });
+  });
+
+  test("a record page loads as RecordSkeleton draws it: the record's header bar, with no rows", async () => {
+    await onFakeClock(async () => {
+      const route = render(<RecordPageFallback />);
+      cleanups.push(() => route.unmount());
+      const read = render(<RecordSkeleton label="Loading the page" />);
+      cleanups.push(() => read.unmount());
+      await tick(250);
+      expect(route.container.querySelector('[data-slot="record-skeleton"]')).not.toBeNull();
+      // The same markup, so nothing moves or changes width when the record's code arrives.
+      expect(route.container.innerHTML).toBe(read.container.innerHTML);
+    });
+  });
+
+  test("a dashboard loads as its header's bar and its cards' outlines, the read's own skeleton, with no rows", async () => {
+    await onFakeClock(async () => {
+      const view = render(<DashboardPageFallback />);
+      cleanups.push(() => view.unmount());
+      await tick(150);
+      expect(view.container.innerHTML).toBe("");
+      await tick(100);
+      const frame = view.container.querySelector('[aria-busy="true"]');
+      expect(frame?.firstElementChild?.className).toContain("h-11");
+      expect(frame?.querySelectorAll('[data-slot="list-row-skeleton"]')).toHaveLength(0);
+      const cards = frame?.querySelectorAll('[data-slot="metric-card-skeleton"]') ?? [];
+      expect(cards.length).toBeGreaterThan(0);
+      // In the columns of the real grid, with the real card's corner and edge.
+      const real = render(
+        <MetricGrid>
+          <MetricCard title="Lead time" />
+        </MetricGrid>
+      );
+      cleanups.push(() => real.unmount());
+      const realCard = real.container.querySelector('[data-slot="metric-card"]');
+      for (const card of cards) {
+        expect(card.parentElement?.className).toBe(realCard?.parentElement?.className);
+        for (const part of ["rounded-lg", "border", "border-border"]) {
+          expect(realCard?.className.split(" ")).toContain(part);
+          expect(card.className.split(" ")).toContain(part);
+        }
+      }
+      // The read draws the same body under the page's real header, so the cards stay put.
+      const read = render(<DashboardSkeleton label="Loading the page" />);
+      cleanups.push(() => read.unmount());
+      expect(frame?.lastElementChild?.outerHTML).toBe(read.container.innerHTML);
     });
   });
 

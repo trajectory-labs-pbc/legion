@@ -1,6 +1,6 @@
 import { lazyNamed } from "@/loading/lazy-named";
 import { opensEditor } from "@/navigation/document-mode";
-import { flushLayout, upstreamLayout } from "@/navigation/page";
+import { recordLayout, upstreamLayout } from "@/navigation/page";
 import { type PageAddress, pageRoute } from "@/navigation/page-route";
 import { routes } from "@/navigation/routes";
 import type { AppPage } from "@/shell/page-layout";
@@ -16,7 +16,7 @@ function documentLayout(address: PageAddress) {
     comment: search.get("comment"),
     version: search.get("version"),
   });
-  return editing ? upstreamLayout(address) : flushLayout(address);
+  return editing ? upstreamLayout(address) : recordLayout(address);
 }
 
 export const projectDocument = {

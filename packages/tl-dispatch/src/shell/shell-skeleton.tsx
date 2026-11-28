@@ -8,10 +8,10 @@ import { useCurrentRoute } from "./page-layout";
 
 const ROWS = [0, 1, 2, 3];
 
-/** The shell's outline, shown while the sign-in check is out: the page's header bar flush where
- *  the real one draws, and skeleton rows under it only on a list (ES4). */
+/** The shell's outline, shown while the sign-in check is out: the page's skeleton, its header bar
+ *  flush where the real one draws (ES4). */
 export function ShellSkeleton(): ReactNode {
-  const lines = useCurrentRoute()?.layout?.list;
+  const kind = useCurrentRoute()?.layout?.skeleton;
   return (
     <div aria-busy="true" className="text-foreground md:flex">
       <NavSurface className="flex h-11 items-center px-2 md:hidden" render={<header />}>
@@ -34,7 +34,7 @@ export function ShellSkeleton(): ReactNode {
         sidebarFolded={false}
       >
         <main className="flex min-w-0 flex-1 flex-col">
-          <PageSkeleton label="Loading Dispatch" lines={lines} />
+          <PageSkeleton kind={kind} label="Loading Dispatch" />
         </main>
       </ContentPanel>
     </div>

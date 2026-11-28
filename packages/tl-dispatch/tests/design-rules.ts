@@ -62,7 +62,7 @@ export const RULES = {
   recordLink:
     "a link to a record's page comes from `src/parts/refs`: no `PageLink` to `routes.issue.issue`, `routes.agents.live`, `routes.project.overview`, `routes.priorities.priority` or `routes.document.document` outside it (rule RF2)",
   recordFrame:
-    "a rebuilt record frames itself: the `pageRoute` of `routes.agents.live`, `routes.priorities.priority` or `routes.document.document` names its `layout` (`flushLayout`) (rules FR4, IV4)",
+    "a rebuilt record frames itself: the `pageRoute` of `routes.agents.live`, `routes.priorities.priority` or `routes.document.document` names its `layout` (`recordLayout`, or `flushLayout`) (rules FR4, IV4)",
   peek: "a peek is built on `Peek` of `src/parts/record-list`: no `Pane` outside it and the Inbox's reading pane (rule IV3)",
   spacing:
     "spacing off the scale: a padding, margin, gap or space class takes 0, 0.5, 1, 1.5, 2, 3, 4, 6 or 8, or the `gutter`, `inset`, `row-pad` or `px` length; only a control of the UI package's components pads itself by 2.5 (GP1)",

@@ -3,6 +3,7 @@ import { RecordHeaderSkeleton } from "@legion/ui/blocks/record-header";
 import { LoadingState } from "@legion/ui/blocks/states";
 import { Skeleton } from "@legion/ui/components/skeleton";
 import { headerBarClass } from "@legion/ui/lib/header-styles";
+import { metricCardOutlineClass, metricColumnsClass } from "@legion/ui/lib/metric-styles";
 import { type ReactNode, useEffect, useSyncExternalStore } from "react";
 
 /** How long a page may take before its skeleton shows, so a quick one draws none. */
@@ -89,20 +90,58 @@ export function SkeletonRows({
   );
 }
 
+/** What a page's skeleton draws while the page loads (ES4): a list's rows of one or two lines, a
+ *  record's header, or a dashboard's card outlines. */
+export type PageSkeletonKind = "list" | "two-line-list" | "record" | "dashboard";
+
 /** A page that is not an issue's while its code loads: the header's bar, flush where the page's
- *  real header draws, and on a list the skeleton rows of its `lines` under it (ES4). */
-export function PageSkeleton({ label, lines }: { label: string; lines?: 1 | 2 }): ReactNode {
+ *  real header draws, and under it what its `kind` draws (ES4). A record is `RecordSkeleton`. */
+export function PageSkeleton({
+  label,
+  kind,
+}: {
+  label: string;
+  kind?: PageSkeletonKind;
+}): ReactNode {
+  if (kind === "record") return <RecordSkeleton label={label} />;
   return (
     <div aria-busy="true" className="flex min-h-0 flex-1 flex-col">
       <div className={headerBarClass}>
         <Skeleton className="h-3 w-24" />
       </div>
-      {lines === undefined ? (
+      {kind === undefined ? (
         <LoadingState label={label} />
+      ) : kind === "dashboard" ? (
+        <DashboardSkeleton label={label} />
       ) : (
-        <SkeletonRows label={label} lines={lines} />
+        <SkeletonRows label={label} lines={kind === "list" ? 1 : 2} />
       )}
     </div>
+  );
+}
+
+const DASHBOARD_CARDS = 6;
+
+/** A dashboard's body while it loads (ES4): its cards' outlines in the metric grid's columns, in
+ *  the body's gutter and block, after the one wait. No rows: a dashboard has none. The grid's
+ *  classes, not `MetricGrid`, whose cards' parts would weigh on the entry. */
+export function DashboardSkeleton({ label }: { label: string }): ReactNode {
+  if (!useSkeletonDue()) return null;
+  return (
+    <LoadingState label={label}>
+      {/* A container query reads the content box, so the padded body is the grid's container. */}
+      <div className="@container px-gutter py-6">
+        <div className={metricColumnsClass}>
+          {Array.from({ length: DASHBOARD_CARDS }, (_, card) => (
+            <div
+              className={`h-28 ${metricCardOutlineClass}`}
+              data-slot="metric-card-skeleton"
+              key={card}
+            />
+          ))}
+        </div>
+      </div>
+    </LoadingState>
   );
 }
 
@@ -135,17 +174,24 @@ export function PaneSkeleton({ label }: { label: string }): ReactNode {
   );
 }
 
-/** What shows while a page that is not an issue's or a list's loads, after the one wait. */
-export function PageFallback(): ReactNode {
-  return useSkeletonDue() ? <PageSkeleton label="Loading the page" /> : null;
+/** What a route shows while its page's code loads: the page's skeleton, after the one wait. */
+function fallbackOf(kind?: PageSkeletonKind): () => ReactNode {
+  return function RouteFallback() {
+    return useSkeletonDue() ? <PageSkeleton kind={kind} label="Loading the page" /> : null;
+  };
 }
 
-/** What shows while a list of one-line rows loads, after the one wait. */
-export function ListPageFallback(): ReactNode {
-  return useSkeletonDue() ? <PageSkeleton label="Loading the page" lines={1} /> : null;
-}
+/** What shows while a page with no skeleton kind loads: the header's bar alone. */
+export const PageFallback = fallbackOf();
 
-/** What shows while a list of two-line rows (the Inbox, Answered) loads, after the one wait. */
-export function TwoLineListPageFallback(): ReactNode {
-  return useSkeletonDue() ? <PageSkeleton label="Loading the page" lines={2} /> : null;
+const KIND_FALLBACKS: Record<PageSkeletonKind, () => ReactNode> = {
+  list: fallbackOf("list"),
+  "two-line-list": fallbackOf("two-line-list"),
+  record: fallbackOf("record"),
+  dashboard: fallbackOf("dashboard"),
+};
+
+/** The route fallback of a page whose layout names this skeleton: one component for each kind. */
+export function pageFallbackFor(kind?: PageSkeletonKind): () => ReactNode {
+  return kind === undefined ? PageFallback : KIND_FALLBACKS[kind];
 }

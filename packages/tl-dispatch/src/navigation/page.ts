@@ -32,12 +32,24 @@ export function flushLayout(address: PageAddress) {
 /** The frame of a rebuilt list page: while its code loads, skeleton rows show under the header
  *  (ES4). */
 export function listLayout(address: PageAddress) {
-  return { ...flushLayout(address), list: 1 as const };
+  return { ...flushLayout(address), skeleton: "list" as const };
 }
 
 /** The frame of a rebuilt list of two-line rows (the Inbox, Answered by you). */
 export function twoLineListLayout(address: PageAddress) {
-  return { ...flushLayout(address), list: 2 as const };
+  return { ...flushLayout(address), skeleton: "two-line-list" as const };
+}
+
+/** The frame of a rebuilt record page: while its code loads, the record's header bar with a still
+ *  breadcrumb and title shows, as `RecordSkeleton` draws it when the record reads (ES4). */
+export function recordLayout(address: PageAddress) {
+  return { ...flushLayout(address), skeleton: "record" as const };
+}
+
+/** The frame of a rebuilt dashboard (Delivery, Pipeline): while its code loads, its cards'
+ *  outlines show under the header (ES4). */
+export function dashboardLayout(address: PageAddress) {
+  return { ...flushLayout(address), skeleton: "dashboard" as const };
 }
 
 /**

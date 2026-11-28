@@ -1,5 +1,5 @@
 import { lazyNamed } from "@/loading/lazy-named";
-import { flushLayout } from "@/navigation/page";
+import { dashboardLayout } from "@/navigation/page";
 import { pageRoute } from "@/navigation/page-route";
 import { routes } from "@/navigation/routes";
 import type { AppPage } from "@/shell/page-layout";
@@ -14,12 +14,12 @@ export const delivery = {
     delivery: pageRoute({
       ...routes.delivery.delivery,
       element: <DeliveryPage />,
-      layout: flushLayout,
+      layout: dashboardLayout,
     }),
     pipeline: pageRoute({
       ...routes.delivery.pipeline,
       element: <PipelinePage />,
-      layout: flushLayout,
+      layout: dashboardLayout,
     }),
   },
   views: ["features/delivery/**"],

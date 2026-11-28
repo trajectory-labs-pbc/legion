@@ -1,6 +1,7 @@
 import { cn } from "cn";
 import { type ComponentProps, type ReactNode, useId } from "react";
 
+import { metricCardOutlineClass, metricColumnsClass } from "#registry/legion/lib/metric-styles";
 import { textVariants } from "#registry/legion/lib/typography";
 import { isDrawn } from "#registry/legion/lib/utils";
 import { Heading } from "#registry/legion/ui/heading";
@@ -25,9 +26,7 @@ function MetricGrid({
       {...(label === undefined ? {} : { "aria-label": label, role: "group" })}
       {...props}
     >
-      <div className="grid grid-cols-1 gap-3 @min-[27.25rem]:grid-cols-2 @min-[41.25rem]:grid-cols-3 @min-[83.25rem]:grid-cols-6">
-        {children}
-      </div>
+      <div className={metricColumnsClass}>{children}</div>
     </div>
   );
 }
@@ -52,10 +51,7 @@ function MetricCard({
   return (
     <section
       aria-labelledby={titleId}
-      className={cn(
-        "flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card p-4",
-        className
-      )}
+      className={cn("flex min-w-0 flex-col gap-2 bg-card p-4", metricCardOutlineClass, className)}
       data-slot="metric-card"
       {...props}
     >
