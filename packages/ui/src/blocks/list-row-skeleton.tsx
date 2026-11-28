@@ -33,4 +33,19 @@ function ListRowSkeleton({ lines = 1 }: { lines?: 1 | 2 }) {
   );
 }
 
-export { ListRowSkeleton };
+/** A group header's skeleton form (ES4): the same 36 px band, with its name still where the
+ *  name draws, so a grouped list's rows land under it where they draw. */
+function GroupHeaderSkeleton() {
+  return (
+    <div
+      aria-hidden="true"
+      className="flex h-list-row-1 shrink-0 items-center gap-2 bg-muted px-gutter"
+      data-slot="group-header-skeleton"
+    >
+      <span className="w-4 shrink-0" />
+      <Skeleton className="h-3 w-20" />
+    </div>
+  );
+}
+
+export { GroupHeaderSkeleton, ListRowSkeleton };

@@ -1,5 +1,4 @@
-import { GroupHeaderSkeleton } from "@legion/ui/blocks/group-header";
-import { ListRowSkeleton } from "@legion/ui/blocks/list-row-skeleton";
+import { GroupHeaderSkeleton, ListRowSkeleton } from "@legion/ui/blocks/list-row-skeleton";
 import { RecordHeaderSkeleton } from "@legion/ui/blocks/record-header";
 import { LoadingState } from "@legion/ui/blocks/states";
 import { Skeleton } from "@legion/ui/components/skeleton";
