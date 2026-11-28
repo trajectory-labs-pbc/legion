@@ -17,17 +17,23 @@ async function leftOf(page: Page, selector: string): Promise<number | undefined>
 }
 
 /**
- * GP2: the view header's visible h1, the first group header's fold mark and the first list row's
- * first glyph or text start at the same x, the gutter. A row's first glyph is its leading part's
- * content: the leading part's own box reaches back over the row's padding, as its selection zone.
+ * GP2: the view header's h1, the first group header's fold mark and the first list row's first
+ * glyph or text start at the same x, the gutter. A title the first tab repeats is for readers
+ * alone and draws no box, so the first tab stands for it, as on the Inbox. A row's first glyph is
+ * its leading part's content: the leading part's own box reaches back over the row's padding, as
+ * its selection zone.
  */
 async function expectGutterAligned(page: Page, where: string) {
   if ((await page.locator("[data-slot=list-row-content]").count()) === 0) return;
   const h1 = page.locator("h1").first();
   if ((await h1.count()) === 0) return;
-  const title = await h1.boundingBox();
-  // A title the first tab repeats is for readers alone, and draws no box to line up with.
-  if (title === null || title.width <= 1) return;
+  const heading = await h1.boundingBox();
+  const title =
+    heading !== null && heading.width > 1
+      ? heading
+      : await page.locator("[data-slot=view-header] [data-slot=nav-row]").first().boundingBox();
+  expect(title, `${where}: the header draws a title or a tab`).not.toBeNull();
+  if (title === null) return;
   const row = page.locator("[data-slot=list-row]").first();
   const leading = row.locator(":scope > span:first-child:not([data-slot]) > span").first();
   const first =
