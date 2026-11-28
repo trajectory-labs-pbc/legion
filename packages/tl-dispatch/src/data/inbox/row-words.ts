@@ -18,7 +18,8 @@ export function usePlainRowText(row: InboxListRow): RowText & { reads: ReactNode
     source: markdown?.source,
   });
   const words = plain.text?.text;
-  if (markdown === undefined || words === undefined || words === "") {
+  // An empty reading (a question that is only an image) stays empty: no syntax shows.
+  if (markdown === undefined || words === undefined) {
     return { ...text, reads: plain.reads };
   }
   return { ...text, [markdown.line]: words, reads: plain.reads };

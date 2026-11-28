@@ -111,16 +111,40 @@ describe("the new Inbox's list", () => {
 
   test("upstream's credential requests and Blocked on you stand above the list", async () => {
     await draw("/", ASKS, [], [PENDING_CREDENTIAL_REQUEST]);
-    expect(await screen.findByRole("heading", { name: "Credential requests" })).toBeDefined();
+    const requests = await screen.findByRole("heading", { name: "Credential requests" });
     // The reader's own ask and the request: the thread and the others' asks wait on no decision.
-    expect(await screen.findByText(/^Blocked on you: 2 items/)).toBeDefined();
+    const blocked = await screen.findByText(/^Blocked on you: 2 items/);
+    const firstGroup = headers()[0];
+    expect(firstGroup).toBeDefined();
+    for (const part of [requests, blocked]) {
+      expect(
+        firstGroup ? part.compareDocumentPosition(firstGroup) & Node.DOCUMENT_POSITION_FOLLOWING : 0
+      ).toBeTruthy();
+    }
+  });
+
+  test("the Dismissed view draws the credential requests and no Blocked on you", async () => {
+    await draw("/?show=dismissed", ASKS, [], [PENDING_CREDENTIAL_REQUEST]);
+    expect(await screen.findByRole("heading", { name: "Credential requests" })).toBeDefined();
+    expect(screen.queryByText(/^Blocked on you/)).toBeNull();
   });
 
   test("a list narrowed to an agent draws the credential requests and no Blocked on you", async () => {
-    await draw("/?agent=agent-1", ASKS, [], [PENDING_CREDENTIAL_REQUEST]);
+    // The agent's one ask waits on the agent, so the turn narrows it away and the list is empty.
+    const byAgent = ask("by-agent", "Which shard?", {
+      author: { kind: "session", id: "agent-1", origin: { session_title: "Release planner" } },
+      waiting_on: "agent",
+    });
+    await draw(
+      "/?agent=agent-1&section=needs-you",
+      [...ASKS, byAgent],
+      [],
+      [PENDING_CREDENTIAL_REQUEST]
+    );
     expect(await screen.findByRole("heading", { name: "Credential requests" })).toBeDefined();
     expect(screen.queryByText(/^Blocked on you/)).toBeNull();
-    expect(screen.getByText(/^No open asks from /)).toBeDefined();
+    // Named as its ask wrote it, not by the address's id.
+    expect(screen.getByText("No open asks from Release planner")).toBeDefined();
   });
 
   test("a row reads its stored markdown as plain words", async () => {
