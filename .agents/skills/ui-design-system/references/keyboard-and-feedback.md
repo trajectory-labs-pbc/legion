@@ -56,7 +56,7 @@ Keys come from the command catalog (`.agents/skills/commands/SKILL.md`); this fi
 
 ## Motion (MO)
 
-**MO1** Row hover and highlight change with no transition, in and out. Linear: the hover with no fade-out. Check: the design-rule tests refuse a transition of anything but opacity.
+**MO1** Row hover and highlight change with no transition, in and out. Linear: the hover with no fade-out. Check: reviewer (a row's hover fades nothing); the design-rule tests refuse a transition of anything but opacity.
 
 **MO2** Motion is a fade of 150 to 200 ms, opacity only: `duration-popup` (150 ms) or `duration-modal` (200 ms), for the parts tokens.md's row for each names. An exit is a fade no longer than the entry. Check: `packages/ui`'s style test holds it for the components. In tl-dispatch, the design-rule test refuses a transition of anything but opacity, `motion-safe:transition-colors` too, and each fade length and declaration that tokens.md's "Layers, fades and the disabled look" lists as refused.
 
