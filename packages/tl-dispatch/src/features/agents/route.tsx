@@ -6,7 +6,7 @@ import type { AppPage } from "@/shell/page-layout";
 import { userAgentStateQuery } from "@/upstream/queries";
 import { LiveViewRoute } from "@/upstream/widgets/live-views";
 
-const AgentsPage = lazyNamed(() => import("@/upstream/views/agents/agents"), "AgentsPage");
+const AgentsPage = lazyNamed(() => import("./page"), "AgentsListPage");
 const BroadcastsPage = lazyNamed(
   () => import("@/upstream/views/agents/broadcasts"),
   "BroadcastsPage"
@@ -24,6 +24,8 @@ export const agents = {
     list: pageRoute({
       ...routes.agents.list,
       element: <AgentsPage />,
+      // The list meets the panel's edges and scrolls inside it, beside its peek.
+      layout: { flush: true, fillsViewport: true },
       prefetch: () => [prefetchOf(userAgentStateQuery())],
     }),
     broadcasts: pageRoute({ ...routes.agents.broadcasts, element: <BroadcastsPage /> }),

@@ -165,7 +165,6 @@ const ADDRESSES = [
   "/credentials/abc",
   "/credentials/machine",
   "/credentials/machine/",
-  "/agents",
   "/agents/s-1/live",
   "/agents/s-1/live/",
   "/agents/broadcasts",
@@ -205,6 +204,14 @@ const ADDRESSES = [
 ];
 
 describe("each page's layout", () => {
+  test("at /agents, the fork's list fills the viewport and meets the panel's edges", () => {
+    expect(declaredLayout("/agents", "")).toEqual({
+      ...upstreamLayout("/agents", ""),
+      fillsViewport: true,
+    });
+    expect(pageAt("/agents", "")?.layout?.flush).toBe(true);
+  });
+
   test.each(ADDRESSES)("SHL-30 at %s, follows upstream's rules for the frame", (address) => {
     const url = new URL(address, "https://dispatch.test");
     expect(declaredLayout(url.pathname, url.search)).toEqual(
