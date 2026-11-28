@@ -10,7 +10,7 @@ interface ListRowProps extends Omit<ComponentProps<"div">, "children" | "title">
   title: ReactNode;
   /** Line two, muted. With it the row has two lines and is 56 px; without it, one line and 36 px. */
   description?: ReactNode;
-  /** The row's glyph or avatar at its left. */
+  /** The row's glyph at its left; on two lines, an avatar or a glyph in `ListRowDisc`. */
   leading?: ReactNode;
   /** The selection box: it takes the leading part's place while the pointer is near the row's left
    *  edge, while the focus is in the row, and while `selecting` (LR6). It sits beside the row's content, not in it, so its click
@@ -145,4 +145,17 @@ function ListRow({
   );
 }
 
-export { ListRow, type ListRowProps, rowFillClass };
+/** A glyph in a quiet disc, a two-line row's leading part when it has no avatar: 36 px, the
+ *  avatar's size and fill, so every leading part of a two-line list is the same (LR2). */
+function ListRowDisc({ children }: { children: ReactNode }) {
+  return (
+    <span
+      className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
+      data-slot="list-row-disc"
+    >
+      {children}
+    </span>
+  );
+}
+
+export { ListRow, ListRowDisc, type ListRowProps, rowFillClass };

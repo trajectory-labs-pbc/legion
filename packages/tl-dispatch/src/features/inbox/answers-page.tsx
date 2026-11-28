@@ -1,4 +1,4 @@
-import { ListRow } from "@legion/ui/blocks/list-row";
+import { ListRow, ListRowDisc } from "@legion/ui/blocks/list-row";
 import { ListView } from "@legion/ui/blocks/list-view";
 import { EmptyState } from "@legion/ui/blocks/states";
 import { Badge } from "@legion/ui/components/badge";
@@ -43,7 +43,11 @@ function AnsweredRowView({ row, now }: { row: AnsweredRow; now: Date }): ReactNo
       description={`${row.kind === "reply" ? "Replied" : "Answered"}: ${row.said}`}
       descriptionEnd={<Time now={now} value={row.at} />}
       end={row.replaced ? <Badge variant="muted">Changed since</Badge> : undefined}
-      leading={<Icon aria-hidden className="size-4 text-muted-foreground" />}
+      leading={
+        <ListRowDisc>
+          <Icon aria-hidden className="size-4" />
+        </ListRowDisc>
+      }
       render={ownerLink(row)}
       title={
         <>
