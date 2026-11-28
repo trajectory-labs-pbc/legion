@@ -1,7 +1,12 @@
+import { useQueryClient } from "@tanstack/react-query";
+
+import { api, apiErrorMessage } from "@/upstream/api";
 import type { CredentialPendingRow } from "@/upstream/contract";
-import { useAgentText } from "@/upstream/data-hooks";
+import { useAgentText, useMachineCodePage } from "@/upstream/data-hooks";
 import { awaitsDecision, brokerPage } from "@/upstream/logic/credentials";
+import { credentialPendingQuery } from "@/upstream/queries";
 import type { Read } from "../read";
+import { type RecordWrite, useWrite } from "../write";
 import { useCredentialRequests } from "./reads";
 
 /** A credential request as the Inbox lists it. */
@@ -17,6 +22,8 @@ export interface SecretRequest {
   expired: boolean;
   /** The broker's page for a secret request, when the broker names one. */
   page: string | null;
+  /** A machine login is entered on the code page, while this Dispatch serves one. */
+  codePage: boolean;
 }
 
 const NO_REQUESTS: readonly CredentialPendingRow[] = [];
@@ -25,6 +32,7 @@ const NO_REQUESTS: readonly CredentialPendingRow[] = [];
 export function useSecretRequests(): Read<readonly SecretRequest[]> {
   const read = useCredentialRequests();
   const agentText = useAgentText();
+  const codePage = useMachineCodePage();
   if (read.state !== "ready") return read;
   const rows = read.data?.pending ?? NO_REQUESTS;
   const data = rows
@@ -39,8 +47,31 @@ export function useSecretRequests(): Read<readonly SecretRequest[]> {
         at: new Date(row.requested_at),
         expired: !awaitsDecision(row),
         page: machine ? null : brokerPage(row.approve_url),
+        codePage: machine && codePage,
       };
     })
     .sort((a, b) => b.at.getTime() - a.at.getTime());
   return { state: "ready", data, refreshError: read.refreshError };
+}
+
+/** One dismissal: the request, and the name the Writes indicator and a Retry show it by. */
+interface Dismissal {
+  readonly id: string;
+  readonly label: string;
+}
+
+/** Dismisses an expired request for good; the list is read again whether it lands or not. */
+export function useDismissSecretRequest(): RecordWrite<Dismissal> {
+  const client = useQueryClient();
+  return useWrite({
+    inline: true,
+    label: (press: Dismissal) => press.label,
+    method: "POST",
+    write: (press, bounds) => api.dismissCredentialRequest(press.id, bounds),
+    onSettled: () => client.invalidateQueries({ queryKey: credentialPendingQuery().queryKey }),
+    text: () => ({
+      what: "the dismissal of this request",
+      refused: (error) => apiErrorMessage(error, "Could not dismiss this request."),
+    }),
+  });
 }

@@ -30,6 +30,7 @@ export {
   type SessionSends,
   useSessionSends,
 } from "@upstream-dispatch/features/conversation/useSessionSends";
+export { useMachineCodePage } from "@upstream-dispatch/features/credentials/capabilities";
 export { useNeedsYouCount } from "@upstream-dispatch/features/inbox/BlockedOnYou";
 export { useFoldedGroups } from "@upstream-dispatch/features/inbox/preferences";
 export { useAgentText } from "@upstream-dispatch/features/refs/AgentName";

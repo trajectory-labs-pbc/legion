@@ -181,9 +181,7 @@ export function InboxView({ parts: { BlockedOnYou } }: { parts: UpstreamInboxPar
               />
             </div>
           ) : null}
-          {secrets.state === "ready" ? (
-            <SecretRequests now={new Date(data?.now ?? Date.now())} requests={secrets.data} />
-          ) : null}
+          <SecretRequests now={new Date(data?.now ?? Date.now())} read={secrets} />
           {address.show === "dismissed" ? null : (
             <InboxListBoundary
               empty={
