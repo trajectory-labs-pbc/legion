@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useLocation, useMatch, useNavigate } from "react-router-dom";
 
 import type { InboxListAddress } from "@/data/inbox/list";
@@ -65,6 +65,24 @@ export function usePageSearch<Search extends string>(
 export function useInboxAddress(): InboxListAddress {
   const { search } = useLocation();
   return useMemo(() => inboxAddress(search), [search]);
+}
+
+/** The Inbox's open row (`?item=`), and the move that opens another or closes it, in place. */
+export function useInboxItem(): readonly [string | undefined, (item: string | undefined) => void] {
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  const item = new URLSearchParams(search).get("item") ?? undefined;
+  const open = useCallback(
+    (next: string | undefined) => {
+      const query = new URLSearchParams(search);
+      if (next === undefined) query.delete("item");
+      else query.set("item", next);
+      const text = query.toString();
+      navigate(text === "" ? pathname : `${pathname}?${text}`, { replace: true });
+    },
+    [navigate, pathname, search]
+  );
+  return [item, open];
 }
 
 /** The address as text, for upstream's helpers that read it. */

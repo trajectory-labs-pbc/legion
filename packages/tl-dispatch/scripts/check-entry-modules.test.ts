@@ -8,7 +8,7 @@ import { eagerPages, missingEager } from "./check-entry-modules";
 
 const src = "packages/tl-dispatch/src";
 const entry = (modules: string[]) => ({ modules });
-const UPSTREAM_INBOX = "packages/dispatch/web/src/features/inbox/Inbox.tsx";
+const UPSTREAM_BLOCKED = "packages/dispatch/web/src/features/inbox/BlockedOnYou.tsx";
 
 describe("the page modules that load before first paint", () => {
   test("are each feature's files but its route file, and each upstream view", () => {
@@ -38,11 +38,11 @@ describe("the page modules that load before first paint", () => {
   });
 
   test("name the seam view whose upstream module loads, once EAGER leaves the view out", () => {
-    const view = "src/upstream/views/inbox/inbox.tsx";
-    expect(eagerPages(entry([UPSTREAM_INBOX]))).toEqual([]);
+    const view = "src/upstream/views/inbox/parts.tsx";
+    expect(eagerPages(entry([UPSTREAM_BLOCKED]))).toEqual([]);
     const { [view]: _, ...eager } = EAGER;
-    expect(eagerPages(entry([UPSTREAM_INBOX]), eager)).toEqual([
-      `${UPSTREAM_INBOX}, the upstream view of ${view}`,
+    expect(eagerPages(entry([UPSTREAM_BLOCKED]), eager)).toEqual([
+      `${UPSTREAM_BLOCKED}, the upstream view of ${view}`,
     ]);
   });
 
@@ -92,6 +92,6 @@ describe("the check", () => {
   });
 
   test("passes when only the modules EAGER names do", () => {
-    expect(run([`${src}/shell/app-shell.tsx`, UPSTREAM_INBOX, ...eager]).exitCode).toBe(0);
+    expect(run([`${src}/shell/app-shell.tsx`, UPSTREAM_BLOCKED, ...eager]).exitCode).toBe(0);
   });
 });

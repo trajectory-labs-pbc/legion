@@ -10,12 +10,12 @@ import { InboxPage } from "./page";
 
 const AnswersPage = lazyNamed(() => import("@/upstream/views/inbox/answers"), "AnswersPage");
 
-/** The Inbox fills the viewport while its reading pane shows, and its list meets the panel's
- *  edges; upstream's page pads itself. */
+/** The Inbox fills the viewport and scrolls its own list, so its pane and peek stay in view; the
+ *  list meets the panel's edges. */
 const INBOX_LAYOUT = {
   inbox: true,
   flush: true,
-  fillsViewport: "reading-pane",
+  fillsViewport: true,
 } as const satisfies PageLayout;
 
 export const inbox = {

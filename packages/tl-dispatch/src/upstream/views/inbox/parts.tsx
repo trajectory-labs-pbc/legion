@@ -1,8 +1,6 @@
-import { CredentialRequestsSection as UpstreamCredentialRequestsSection } from "@upstream-dispatch/features/credentials/CredentialRequestsSection";
 import { BlockedOnYou as UpstreamBlockedOnYou } from "@upstream-dispatch/features/inbox/BlockedOnYou";
 
 import { upstreamView } from "@/upstream/mark";
 
-// Upstream's parts of the Inbox that the new Inbox draws until it rebuilds them.
-export const CredentialRequestsSection = upstreamView(UpstreamCredentialRequestsSection);
+// Upstream's part of the Inbox that the fork's Inbox draws until it rebuilds it.
 export const BlockedOnYou = upstreamView(UpstreamBlockedOnYou);
