@@ -1429,6 +1429,11 @@
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -1771,11 +1776,6 @@
           "path": "packages/ui/src/blocks/view-header.tsx",
           "type": "registry:component",
           "target": "@components/view-header.tsx"
-        },
-        {
-          "path": "packages/ui/src/components/count.tsx",
-          "type": "registry:ui",
-          "target": "@ui/count.tsx"
         },
         {
           "path": "packages/ui/src/components/heading.tsx",
