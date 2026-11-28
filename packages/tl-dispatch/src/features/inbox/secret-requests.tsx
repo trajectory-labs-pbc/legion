@@ -98,7 +98,7 @@ function SecretRequestRow({ request, now }: { request: SecretRequest; now: Date 
   );
 }
 
-/** The requests as a list of one folding group, its fold kept in this browser (LR14). */
+/** The requests as a list of one folding group, its fold kept in this browser (LR7). */
 function SecretRequestList({
   requests,
   now,
@@ -106,18 +106,17 @@ function SecretRequestList({
   requests: readonly SecretRequest[];
   now: Date;
 }): ReactNode {
-  const groups = useFoldGroups("inbox.secret-requests", [
-    {
-      key: "secret-requests",
-      count: requests.length,
-      title: "Secret requests",
-      rows: requests.map((request) => ({
-        key: request.id,
-        node: <SecretRequestRow now={now} request={request} />,
-      })),
-    },
-  ]);
-  return <ListView aria-label="Secret requests" groups={groups} />;
+  const folds = useFoldGroups(
+    "inbox.secret-requests",
+    [{ key: "secret-requests", count: requests.length, title: "Secret requests", rows: requests }],
+    (request) => request.id
+  );
+  return (
+    <ListView
+      aria-label="Secret requests"
+      groups={folds.draw((request) => <SecretRequestRow now={now} request={request} />)}
+    />
+  );
 }
 
 /** The credential requests waiting on the reader, above the list, each a row of the list's kind.

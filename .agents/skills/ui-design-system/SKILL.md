@@ -23,7 +23,7 @@ Each rule in the references has an ID, and a reviewer cites the ID of each rule 
 Read each in its reference before you build what it names.
 
 - **FR2** the inverted-L frame (`references/frame-and-lists.md`).
-- **LR1** list rows of one line or two; **LR3** one highlight for pointer and keys; **LR5** selection and its bar; **LR11** one list scaffold, `ListView` (`references/frame-and-lists.md`).
+- **LR1** list rows of one line or two; **LR3** one highlight for pointer and keys; **LR5** selection and its bar; **LR11** one Show more (`references/frame-and-lists.md`); **GP3** one list scaffold, `ListView` (`references/surfaces-and-type.md`).
 - **IV2** one text box; **IV3** the peek; **IV4** one record frame; **SP1** status and priority glyphs; **IE1** editing a property in place (`references/records-and-status.md`).
 - **SU1, SU2** no shadow at rest and no coloured stripe (`references/surfaces-and-type.md`).
 - **GP1, GP2, GP3** one spacing scale, the `gutter`, `inset` and `row-pad` tokens, and one highlight shape (`references/surfaces-and-type.md`); **MO2** one fade from three constants (`references/keyboard-and-feedback.md`).

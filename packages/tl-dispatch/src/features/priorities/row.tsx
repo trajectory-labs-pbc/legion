@@ -11,7 +11,7 @@ import { WorkCounts } from "./details";
 /**
  * A priority as one 36 px row: its place in the leading slot, its title, then its work's counts,
  * its owner and its newest event. The whole row opens its page; below 768 px the row keeps the
- * place, the title and the newest event (LR13). `current` marks the row its peek shows.
+ * place, the title and the newest event (LR2). `current` marks the row its peek shows.
  */
 export function PriorityListRow({
   row,
@@ -44,7 +44,7 @@ export function PriorityListRow({
       }
       highlighted={highlighted}
       leading={
-        // Right-aligned in the slot, so the places line up by their last digit (LR13).
+        // Right-aligned in the slot, so the places line up by their last digit (LR2).
         <Text className="w-4 text-right tabular-nums" data-slot="priority-place" tone="muted">
           {place}
         </Text>

@@ -10,12 +10,7 @@ import { type ReactNode, useState } from "react";
 import { defineActions } from "@/commands/actions";
 import { appCatalog } from "@/commands/app-catalog";
 import { useRegisterCommands } from "@/commands/use-register-commands";
-import {
-  type AgentGroup,
-  type AgentGroupRows,
-  type AgentRowFacts,
-  useAgentsList,
-} from "@/data/agents";
+import { type AgentGroup, type AgentRowFacts, useAgentsList } from "@/data/agents";
 import { SkeletonRows } from "@/loading/page-skeleton";
 import { usePageNavigate } from "@/navigation/hooks";
 import { routes } from "@/navigation/routes";
@@ -79,7 +74,7 @@ const useAgentsActions = defineActions(
 );
 
 /** One agent's row: its state, its name, then what it works on (from 768 px) and when it last
- *  acted (LR13). */
+ *  acted (LR2). */
 function AgentRow({
   agent,
   now,
@@ -114,42 +109,6 @@ function AgentRow({
   );
 }
 
-/** The agents in upstream's groups, each under its header, which folds it; the folds are kept. */
-function AgentGroups({
-  groups,
-  highlighted,
-  peeked,
-  onHighlight,
-}: {
-  groups: readonly AgentGroupRows[];
-  highlighted: string | undefined;
-  peeked: string | undefined;
-  onHighlight: (sessionId: string) => void;
-}): ReactNode {
-  const now = new Date();
-  const listGroups = useFoldGroups(
-    "agents.state",
-    groups.map((group) => ({
-      key: group.group,
-      count: group.rows.length,
-      title: group.label,
-      rows: group.rows.map((agent) => ({
-        key: agent.sessionId,
-        node: (
-          <AgentRow
-            agent={agent}
-            current={agent.sessionId === peeked}
-            highlighted={agent.sessionId === highlighted}
-            now={now}
-            onHighlight={onHighlight}
-          />
-        ),
-      })),
-    }))
-  );
-  return <ListView aria-label="Agents" groups={listGroups} />;
-}
-
 /**
  * The Agents page: every live agent as a one-line row (its state, its name, what it works on and
  * when it last acted), in upstream's groups. P peeks at the highlighted agent beside the
@@ -160,7 +119,19 @@ export function AgentsListPage(): ReactNode {
   const navigate = usePageNavigate();
   const [highlighted, setHighlighted] = useState<string>();
   const [peeked, setPeeked] = useState<string>();
-  const rows = list.state === "ready" ? list.groups.flatMap((group) => group.rows) : [];
+  const groups = list.state === "ready" ? list.groups : [];
+  const rows = groups.flatMap((group) => group.rows);
+  // The agents in upstream's groups, each under its header, which folds it; the folds are kept.
+  const folds = useFoldGroups(
+    "agents.state",
+    groups.map((group) => ({
+      key: group.group,
+      count: group.rows.length,
+      title: group.label,
+      rows: group.rows,
+    })),
+    (agent) => agent.sessionId
+  );
   const highlight = (sessionId: string) => {
     setHighlighted(sessionId);
     if (peeked !== undefined) setPeeked(sessionId);
@@ -169,7 +140,7 @@ export function AgentsListPage(): ReactNode {
     appCatalog,
     "agents",
     useAgentsActions({
-      rows,
+      rows: folds.walk,
       highlighted,
       highlight,
       togglePeek: () => setPeeked(peeked === undefined ? highlighted : undefined),
@@ -203,12 +174,19 @@ export function AgentsListPage(): ReactNode {
       />
     );
   } else {
+    const now = new Date();
     body = (
-      <AgentGroups
-        groups={list.groups}
-        highlighted={highlighted}
-        onHighlight={highlight}
-        peeked={peeked}
+      <ListView
+        aria-label="Agents"
+        groups={folds.draw((agent) => (
+          <AgentRow
+            agent={agent}
+            current={agent.sessionId === peeked}
+            highlighted={agent.sessionId === highlighted}
+            now={now}
+            onHighlight={highlight}
+          />
+        ))}
       />
     );
   }

@@ -24,7 +24,7 @@ interface ListViewGroup {
   more?: ListViewMore;
 }
 
-/** The one Show more of a list (LR12): a row of the list's shape that draws the next rows. */
+/** The one Show more of a list (LR11): a row of the list's shape that draws the next rows. */
 function ShowMore({ count, within, loading = false, onShowMore }: ListViewMore) {
   return (
     <Button
@@ -41,13 +41,13 @@ function ShowMore({ count, within, loading = false, onShowMore }: ListViewMore) 
 }
 
 /** Where a group's item sits in its group's block of rows: the block is padded 4 px at its top and
- *  its bottom (LR11), so the first and the last items carry that padding. */
+ *  its bottom (GP3), so the first and the last items carry that padding. */
 function blockPadding(at: number, last: number) {
   return cn(at === 0 && "pt-1", at === last && "pb-1");
 }
 
 /**
- * A list's groups as one keyed list (LR11): each header, row and Show more is an item of the same
+ * A list's groups as one keyed list (GP3): each header, row and Show more is an item of the same
  * list, so a row that moves to another group moves there and keeps its state. A group's rows and
  * its Show more are one block, 4 px from its header and from the next one; a list with no groups
  * is one such block. Each header stays at the top of the list's scroller, and the scroller adds no

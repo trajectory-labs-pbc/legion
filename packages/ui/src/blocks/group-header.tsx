@@ -51,7 +51,7 @@ function GroupHeader({
         type="button"
       >
         {/* The rows' 16 px leading slot, so the name starts where a row's second part does. */}
-        <span className="flex w-4 shrink-0 justify-center" data-slot="group-header-fold">
+        <span className="flex w-4 shrink-0" data-slot="group-header-fold">
           <FoldMark />
         </span>
         {isDrawn(glyph) ? <span className="flex shrink-0">{glyph}</span> : null}
