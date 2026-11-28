@@ -89,15 +89,19 @@ export function SkeletonRows({
   );
 }
 
-/** A page that is not an issue's while its code loads: the header's bar, where the page's real
- *  header draws, and the skeleton rows under it. */
-export function PageSkeleton({ label }: { label: string }): ReactNode {
+/** A page that is not an issue's while its code loads: the header's bar, flush where the page's
+ *  real header draws, and on a list the skeleton rows of its `lines` under it (ES4). */
+export function PageSkeleton({ label, lines }: { label: string; lines?: 1 | 2 }): ReactNode {
   return (
     <div aria-busy="true" className="flex min-h-0 flex-1 flex-col">
       <div className={headerBarClass}>
         <Skeleton className="h-3 w-24" />
       </div>
-      <SkeletonRows label={label} />
+      {lines === undefined ? (
+        <LoadingState label={label} />
+      ) : (
+        <SkeletonRows label={label} lines={lines} />
+      )}
     </div>
   );
 }
@@ -131,7 +135,17 @@ export function PaneSkeleton({ label }: { label: string }): ReactNode {
   );
 }
 
-/** What shows while a page that is not an issue's loads, after the one wait. */
+/** What shows while a page that is not an issue's or a list's loads, after the one wait. */
 export function PageFallback(): ReactNode {
   return useSkeletonDue() ? <PageSkeleton label="Loading the page" /> : null;
+}
+
+/** What shows while a list of one-line rows loads, after the one wait. */
+export function ListPageFallback(): ReactNode {
+  return useSkeletonDue() ? <PageSkeleton label="Loading the page" lines={1} /> : null;
+}
+
+/** What shows while a list of two-line rows (the Inbox, Answered) loads, after the one wait. */
+export function TwoLineListPageFallback(): ReactNode {
+  return useSkeletonDue() ? <PageSkeleton label="Loading the page" lines={2} /> : null;
 }

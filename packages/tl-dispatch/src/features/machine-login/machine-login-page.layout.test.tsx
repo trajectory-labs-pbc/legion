@@ -175,14 +175,16 @@ test.each([
 test("the headline names the machine and what it asks, over its durations and its approver", async () => {
   stub();
   renderPage();
-  await lookUp();
+  const headline = await lookUp();
   const lasts = screen.getByText("Login lasts 15 minutes");
   const expires = screen.getByText(
     (_, element) => element?.tagName === "P" && /^Request expires/.test(element.textContent ?? "")
   );
   const approver = screen.getByText("Approver: ada");
   for (const row of [lasts, expires, approver]) expect(row.className).toContain("h-8");
-  expect(screen.queryByText(/Machine login$/)).toBeNull();
+  // The page's header names the page; the record's headline carries no suffix of its own.
+  expect(headline.textContent).not.toMatch(/Machine login$/);
+  expect(screen.getAllByText(/Machine login$/)).toHaveLength(1);
 });
 
 test("the policy text folds behind a marked trigger, and only the question's Revoke is destructive", async () => {

@@ -33,6 +33,7 @@ import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { Fragment, memo, type ReactNode, useRef, useState } from "react";
 import { ReadFailure, readFailureOf, refreshFailureOf } from "@/data/read-failure";
 import { WriteFailure } from "@/data/write-failure";
+import { SkeletonRows } from "@/loading/page-skeleton";
 import type { LauncherCredentialResp } from "@/upstream/contract";
 import { machineName } from "@/upstream/logic/machine-login";
 import { machineLoginsQuery } from "@/upstream/queries";
@@ -258,8 +259,8 @@ export const MachineLogins = memo(function MachineLogins({
   const fault = readFailureOf(logins);
   const refreshFault = refreshFailureOf(logins);
   return (
-    <section aria-labelledby="machine-logins-heading" className="space-y-3" ref={section}>
-      <div className="space-y-1">
+    <section aria-labelledby="machine-logins-heading" className="flex flex-col gap-3" ref={section}>
+      <div className="flex flex-col gap-2">
         <Heading id="machine-logins-heading" size="section">
           Machine logins
         </Heading>
@@ -288,34 +289,33 @@ export const MachineLogins = memo(function MachineLogins({
         <ReadFailure fault={refreshFault} noun="the latest machine logins" />
       ) : null}
       {logins.data !== undefined ? (
-        <div className="overflow-clip rounded-lg border border-border bg-card">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                {HEADINGS.map((heading) => (
-                  <TableHead key={heading} scope="col">
-                    {heading}
-                  </TableHead>
-                ))}
-                <TableHead scope="col">
-                  <span className="sr-only">Actions</span>
+        // A table is no card's content (SU3): it sits on the panel, a line under its header only.
+        <Table>
+          <TableHeader>
+            <TableRow>
+              {HEADINGS.map((heading) => (
+                <TableHead key={heading} scope="col">
+                  {heading}
                 </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              <LoginRows
-                logins={logins.data}
-                newCredential={newCredential}
-                question={question}
-                revoke={revoke}
-              />
-            </TableBody>
-          </Table>
-        </div>
+              ))}
+              <TableHead scope="col">
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <LoginRows
+              logins={logins.data}
+              newCredential={newCredential}
+              question={question}
+              revoke={revoke}
+            />
+          </TableBody>
+        </Table>
       ) : fault !== undefined ? (
         <ReadFailure fault={fault} noun="machine logins" />
       ) : (
-        <p className={MUTED}>Loading machine logins…</p>
+        <SkeletonRows label="Loading machine logins" rows={3} />
       )}
       <RevokeQuestionDialog finalFocus={finalFocus} question={question} revoke={revoke} />
     </section>

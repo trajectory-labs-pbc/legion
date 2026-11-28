@@ -7,6 +7,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { isDeliveryNotConfigured } from "@/data/delivery";
 import type { Read } from "@/data/read";
 import { PageLink } from "@/navigation/page-link";
+import { safeExternalHref } from "@/navigation/references";
 import { routes } from "@/navigation/routes";
 import { ReadView } from "@/parts/read-view";
 import { ViewHeader } from "@/parts/view-header";
@@ -72,17 +73,11 @@ export function DayBars({
   return <BarSeries floor={floor} label={label} points={points} target={target} />;
 }
 
-/** The header both pages draw, with Delivery and Pipeline as its tabs. */
-export function DeliveryHeader({
-  current,
-  count,
-}: {
-  current: "delivery" | "pipeline";
-  count?: number;
-}): ReactNode {
+/** The header both pages draw, with Delivery and Pipeline as its tabs. Both are dashboards, so
+ *  it shows no count (FR3). */
+export function DeliveryHeader({ current }: { current: "delivery" | "pipeline" }): ReactNode {
   return (
     <ViewHeader
-      count={count}
       tabs={[
         {
           label: "Timeline",
@@ -126,7 +121,13 @@ export function DeliveryRead<T>({
   );
 }
 
-/** A link to a page outside Dispatch, such as a pull request or a run, in a new tab. */
-export function ExternalLink(props: Omit<ComponentProps<"a">, "rel" | "target">): ReactNode {
-  return <a {...props} rel="noreferrer" target="_blank" />;
+/** A link to a page outside Dispatch, such as a run, in a new tab. An address that is not http or
+ *  https opens nothing, so it draws a span. */
+export function ExternalLink({
+  href,
+  ...props
+}: Omit<ComponentProps<"a">, "href" | "rel" | "target"> & { href: string }): ReactNode {
+  const safe = safeExternalHref(href);
+  if (safe === null) return <span {...props} />;
+  return <a {...props} href={safe} rel="noreferrer" target="_blank" />;
 }

@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { render } from "../../tests/react";
 import { onFakeClock, tick } from "../../tests/upstream";
-import { PageFallback, PaneSkeleton, RecordSkeleton, SkeletonRows } from "./page-skeleton";
+import {
+  ListPageFallback,
+  PageFallback,
+  PaneSkeleton,
+  RecordSkeleton,
+  SkeletonRows,
+  TwoLineListPageFallback,
+} from "./page-skeleton";
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
@@ -9,9 +16,9 @@ afterEach(() => {
 });
 
 describe("PageFallback", () => {
-  test("SHL-43 draws nothing for 200 ms, then a page-neutral skeleton: the header's bar and ListRow's skeleton rows", async () => {
+  test("SHL-43 draws nothing for 200 ms, then a list's skeleton: the header's bar and ListRow's skeleton rows", async () => {
     await onFakeClock(async () => {
-      const view = render(<PageFallback />);
+      const view = render(<ListPageFallback />);
       cleanups.push(() => view.unmount());
       await tick(150);
       expect(view.container.innerHTML).toBe("");
@@ -20,6 +27,34 @@ describe("PageFallback", () => {
       expect(skeleton?.getAttribute("aria-label")).toBe("Loading the page");
       expect(view.container.querySelector('[aria-busy="true"]')).not.toBeNull();
       expect(skeleton?.querySelectorAll('[data-slot="list-row-skeleton"]')).toHaveLength(8);
+    });
+  });
+
+  test("a list of two-line rows loads as two-line skeleton rows, in the list's 4 px block", async () => {
+    await onFakeClock(async () => {
+      const view = render(<TwoLineListPageFallback />);
+      cleanups.push(() => view.unmount());
+      await tick(250);
+      const rows = view.container.querySelectorAll('[data-slot="list-row-skeleton"]');
+      expect(rows).toHaveLength(8);
+      for (const row of rows) expect(row.className).toContain("h-list-row-2");
+      expect(rows[0]?.parentElement?.className).toBe("py-1");
+    });
+  });
+
+  test("a page that is not a list loads as its header's bar alone, flush, with no rows", async () => {
+    await onFakeClock(async () => {
+      const view = render(<PageFallback />);
+      cleanups.push(() => view.unmount());
+      await tick(250);
+      const frame = view.container.querySelector('[aria-busy="true"]');
+      expect(frame?.querySelector('[role="status"]')?.getAttribute("aria-label")).toBe(
+        "Loading the page"
+      );
+      expect(frame?.querySelectorAll('[data-slot="list-row-skeleton"]')).toHaveLength(0);
+      // The bar is the frame's first part, with no padding around the frame to move it.
+      expect(frame?.firstElementChild?.className).toContain("h-11");
+      expect(frame?.className).not.toMatch(/(^|\s)(p|px|py|pt)-/);
     });
   });
 

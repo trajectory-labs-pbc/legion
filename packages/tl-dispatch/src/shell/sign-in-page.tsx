@@ -10,11 +10,10 @@ export function SignInPage(): ReactNode {
   const leaveToSignIn = useLeaveToSignIn();
   return (
     <MessagePage eyebrow="Dispatch" title="Make the next decision clear.">
-      <p className={textVariants({ className: "mt-3", tone: "muted" })}>
+      <p className={textVariants({ tone: "muted" })}>
         Sign in to review your team&apos;s open decisions.
       </p>
       <Button
-        className="mt-8"
         render={
           // biome-ignore lint/a11y/useAnchorContent: the button gives the link its words
           <a

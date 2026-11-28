@@ -29,6 +29,17 @@ export function flushLayout(address: PageAddress) {
   return { ...upstreamLayout(address), flush: true, fillsViewport: true };
 }
 
+/** The frame of a rebuilt list page: while its code loads, skeleton rows show under the header
+ *  (ES4). */
+export function listLayout(address: PageAddress) {
+  return { ...flushLayout(address), list: 1 as const };
+}
+
+/** The frame of a rebuilt list of two-line rows (the Inbox, Answered by you). */
+export function twoLineListLayout(address: PageAddress) {
+  return { ...flushLayout(address), list: 2 as const };
+}
+
 /**
  * One page of the app: its routes, which app's code draws it, and the upstream view files it maps.
  * `Layout` is the app's frame options, which navigation carries and reads none of.

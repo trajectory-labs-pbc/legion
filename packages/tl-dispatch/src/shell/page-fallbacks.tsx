@@ -14,10 +14,11 @@ function Rows(): ReactNode {
   );
 }
 
-/** What main shows while an issue page's code loads: the tabbed page's outline. */
+/** What main shows while an issue page's code loads: the tabbed page's outline, on the padding
+ *  upstream's issue page keeps. */
 export function IssuePageFallback(): ReactNode {
   return (
-    <div aria-busy="true">
+    <div aria-busy="true" className="px-gutter py-6">
       <header className="mb-6 border-b border-border pb-6">
         <Skeleton className="h-4 w-16" />
         <Skeleton className="mt-3 h-control-sm w-2/3" />
@@ -35,7 +36,7 @@ export function IssuePageFallback(): ReactNode {
 /** The outline issue page's loading frame: boxes with no words in them. */
 export function IssueFrameFallback(): ReactNode {
   return (
-    <div aria-busy="true" className="px-3 pt-2 md:px-6">
+    <div aria-busy="true" className="px-gutter pt-2">
       <Skeleton className="h-4 w-16" />
       <Skeleton className="mt-2 h-control-sm w-2/3" />
       <div className="mt-4 mb-4 flex min-w-0 gap-2 overflow-hidden border-b border-border pb-2">

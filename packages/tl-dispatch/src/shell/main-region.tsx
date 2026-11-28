@@ -49,7 +49,19 @@ export function MainRegion({ shell }: { shell: ShellLayout }) {
     >
       <ErrorBoundary region="this page" resetKey={pathname}>
         <ForkView>
-          <Suspense fallback={<Fallback />}>
+          <Suspense
+            fallback={
+              flush || issueFrame ? (
+                <Fallback />
+              ) : (
+                // A loading frame pads itself: a page's skeleton header is flush, as the rebuilt
+                // pages' headers are (ES4), so it cancels the padding main keeps for upstream's.
+                <div className="-mx-gutter -mt-6 flex min-h-0 flex-1 flex-col">
+                  <Fallback />
+                </div>
+              )
+            }
+          >
             <PageRoutes />
           </Suspense>
         </ForkView>
