@@ -44,7 +44,8 @@ export const namesOne = (value: string, names: ReadonlySet<string>) =>
 export const unnamedLayer = (property: string, value: string, layers: ReadonlySet<string>) =>
   property === "z-index" && !namesOne(value, layers);
 
-/** Whether a transition's length is neither the default nor a fade token. */
+/** Whether a declaration is the `transition` shorthand, or sets a length that is neither the
+ *  default nor a fade token. */
 export const unnamedDuration = (property: string, value: string, durations: ReadonlySet<string>) =>
   property === "transition" ||
   (/^(transition-duration|--tw-duration)$/.test(property) &&
