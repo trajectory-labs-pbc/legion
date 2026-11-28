@@ -148,8 +148,8 @@ export const APP_CONTEXTS = [
         group: COMMAND_GROUPS.document,
       },
       {
-        name: "toggle-folds",
-        label: "Fold or open blocks",
+        name: "toggle-collapse",
+        label: "Collapse or expand all",
         keys: ["z"],
         icon: FoldVerticalIcon,
         group: COMMAND_GROUPS.document,

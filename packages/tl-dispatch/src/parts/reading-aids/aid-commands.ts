@@ -9,7 +9,8 @@ export interface AidActions {
   toggleOnlyChanges?: () => void;
   nextHeading?: () => void;
   previousHeading?: () => void;
-  toggleFolds?: () => void;
+  /** Collapse all or Expand all, as the blocks stand now. */
+  toggleFolds?: { label: string; run: () => void };
 }
 
 const useAidActions = defineActions(appCatalog, "reading-aids", (actions: AidActions) => ({
@@ -18,7 +19,10 @@ const useAidActions = defineActions(appCatalog, "reading-aids", (actions: AidAct
   "toggle-only-changes": whenPresent(actions.toggleOnlyChanges),
   "next-heading": whenPresent(actions.nextHeading),
   "previous-heading": whenPresent(actions.previousHeading),
-  "toggle-folds": whenPresent(actions.toggleFolds),
+  "toggle-collapse": {
+    ...whenPresent(actions.toggleFolds?.run),
+    label: actions.toggleFolds?.label,
+  },
 }));
 
 /** Registers the aids' commands for the one document that shows. */

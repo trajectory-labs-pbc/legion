@@ -6,7 +6,7 @@ import ts from "typescript";
 
 import { CHECK_SIZES, CONTROL_HEIGHTS, TOUCH_MIN_HEIGHT } from "./control-scale";
 import { type CssDeclaration, importedPath, parseCss } from "./css";
-import { EXEMPT } from "./design-config";
+import { CASE_EXCEPTIONS, EXEMPT } from "./design-config";
 import { filesWith, importsOf, ownFiles, resolutionCache } from "./imports";
 import {
   APP_STYLESHEET,
@@ -142,9 +142,11 @@ const fades = (property: string, value: string) =>
         .every((item) => /^(opacity|none)\b/.test(item.trim()));
 /** What a class may not set: type comes from `Heading` and `textVariants`. */
 const TYPE_PROPERTY = new Set(["font-size", "font-weight", "line-height", "letter-spacing"]);
+/** A text case: a class sets none, and a stylesheet's rule only under `CASE_EXCEPTIONS`. */
+export const caseSet = (property: string, value: string) =>
+  property === "text-transform" && /^(uppercase|lowercase)$/.test(value);
 const typeSet = (property: string, value: string) =>
-  TYPE_PROPERTY.has(property) ||
-  (property === "text-transform" && /^(uppercase|lowercase)$/.test(value));
+  TYPE_PROPERTY.has(property) || caseSet(property, value);
 /** A transition that names a scale, alone or inside a transform. */
 const SCALES = /(^|[\s,])(scale|transform)([\s,]|$)/;
 
@@ -183,12 +185,17 @@ function radiusAllowed(
 /**
  * The rules one declaration breaks. `circle` is set for the CSS of `rounded-full` alone, whose
  * size the script rule checks; no other class or stylesheet sets an infinite radius. `fromClass`
- * is set for a class's CSS, which may not set type; a stylesheet may.
+ * is set for a class's CSS, which may not set type; a stylesheet may, but a text case only under
+ * a named exception of its `file`.
  */
 export function declarationProblems(
   declaration: Pick<CssDeclaration, "property" | "value" | "context">,
   tokens: ThemeTokens,
-  { circle = false, fromClass = false }: { circle?: boolean; fromClass?: boolean } = {}
+  {
+    circle = false,
+    file = "",
+    fromClass = false,
+  }: { circle?: boolean; file?: string; fromClass?: boolean } = {}
 ): string[] {
   const { property, value, context } = declaration;
   if (context.some((prelude) => SKIPPED.test(prelude))) return [];
@@ -226,6 +233,13 @@ export function declarationProblems(
   if (!fades(property, value)) problems.push(RULES.fade);
   if (property === "cursor" && /\bpointer\b/.test(value)) problems.push(RULES.cursor);
   if (fromClass && typeSet(property, value)) problems.push(RULES.type);
+  if (
+    !fromClass &&
+    caseSet(property, value) &&
+    CASE_EXCEPTIONS[file]?.[context.at(-1) ?? ""] === undefined
+  ) {
+    problems.push(RULES.type);
+  }
   return problems;
 }
 
@@ -335,7 +349,7 @@ function stylesheetViolations(file: SourceFile, tokens: ThemeTokens): DesignViol
   const parsed = parseCss(file.text);
   const violations: DesignViolation[] = [];
   for (const declaration of parsed.declarations) {
-    for (const rule of declarationProblems(declaration, tokens)) {
+    for (const rule of declarationProblems(declaration, tokens, { file: file.path })) {
       violations.push({
         file: file.path,
         line: declaration.line,

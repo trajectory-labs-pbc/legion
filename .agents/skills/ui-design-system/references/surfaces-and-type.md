@@ -30,7 +30,7 @@ The tokens are in `tokens.md`.
 
 **TY5** Weights: 400 for body text, 500 for a row's title and a label, 600 for a heading and a metric's figure. No 700. Linear: Inter, with Inter Display for headings. Check: reviewer.
 
-**TY6** No uppercase labels and no wide tracking. A section label is sentence case at `Heading size="label"`. Linear: the sidebar's small, muted, sentence-case section titles. Check: the TY4 design-rule test also fails on `uppercase`, `lowercase` and every `tracking-*` class.
+**TY6** No uppercase labels and no wide tracking, except where `CASE_EXCEPTIONS` in `tests/design-config.ts` names a stylesheet rule with its reason. A section label is sentence case at `Heading size="label"`. Linear: the sidebar's small, muted, sentence-case section titles. Its one entry is the block head's kind label, `.reading-aids-fold-kind` in `src/parts/reading-aids/aids.css`: the head line replaces upstream's kind label in a typed block's header, which upstream draws uppercase. Check: the TY4 design-rule test also fails on `uppercase`, `lowercase` and every `tracking-*` class, always, and on a stylesheet rule that sets an uppercase or lowercase case unless `CASE_EXCEPTIONS` names its file and selector; a second test fails when an entry's rule no longer sets a case.
 
 **TY7** Ids, counts, times and numbers in columns use tabular figures (`tabular-nums`). An issue key is in the text face, `muted-foreground`. Geist Mono is for code values only: a commit hash, a branch, a path, a command. Linear: issue ids in the row. Check: reviewer.
 

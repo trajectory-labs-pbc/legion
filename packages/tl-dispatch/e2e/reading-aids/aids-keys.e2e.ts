@@ -1,6 +1,21 @@
-// The decision keys on each host: they wrap, keep the address and leave the focus where keys act.
+// The aids' keys on each host: where they act, and where they do nothing.
+import { createNamedVersion } from "../../../dispatch/e2e/api";
+import { documentEditor, placeCaret } from "../../../dispatch/e2e/editor";
+import { navigateInApp } from "../../../dispatch/e2e/sends";
+import { AGENT } from "../flows";
 import { expect, type Page, test } from "../test";
-import { openHost, PARTS, shownParts } from "./hosts";
+import { REVISE_REQUIREMENT, seedEditedSpec, TYPED_READ } from "./baseline-seed";
+import {
+  countsLine,
+  FIRST,
+  HOST,
+  head,
+  openHost,
+  PARTS,
+  SECOND,
+  seedHost,
+  shownParts,
+} from "./hosts";
 import {
   type Decision,
   decisionBlock,
@@ -10,6 +25,26 @@ import {
   readFirstListed,
   seedDecided,
 } from "./read-first-seed";
+
+/** A document with a requirement and a check, and the text `seedHost` comments on. */
+const TYPED = [
+  FIRST,
+  "",
+  SECOND,
+  "",
+  ":::requirement{#r1}",
+  "The requirement.",
+  ":::",
+  "",
+  ":::check{#c1}",
+  "The check.",
+  ":::",
+  "",
+].join("\n");
+
+/** Whether each block with a head is open, in document order. */
+const opened = (page: Page) =>
+  Promise.all(["r1", "c1"].map((id) => head(page, id).getAttribute("aria-expanded")));
 
 /** Presses `key` and waits until `decision` is in view with the focus on the host. */
 async function pressTo(page: Page, key: string, decision: Decision): Promise<void> {
@@ -85,11 +120,154 @@ test("aids-keys: Next and Previous decision are in the ? sheet and in the palett
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
 
-  await page.keyboard.press("Control+k");
+  await page.keyboard.press("ControlOrMeta+k");
   const palette = page.getByRole("dialog", { name: "Search" });
   await palette.getByRole("combobox", { name: "Search" }).fill("decision");
   await expect(palette.getByRole("option", { name: /Previous decision/ })).toBeVisible();
   await palette.getByRole("option", { name: /Next decision/ }).click();
   await expect(decisionBlock(page, decisions[0].id)).toBeInViewport();
   await expect.poll(() => focusOnHost(page)).toBe(true);
+});
+
+for (const kind of HOST_KINDS) {
+  test(`aids-keys: z on the ${kind} host acts twice in a row from the host element, a part and a head, and types in the text`, async ({
+    page,
+  }) => {
+    const { path } = await seedHost(page, kind, TYPED);
+    await openHost(page, path);
+    await expect.poll(() => opened(page)).toEqual(["true", "true"]);
+    const control = (name: string) => countsLine(page).getByRole("button", { name });
+    await expect(control("Collapse all")).toBeVisible();
+    await expect(countsLine(page).locator("kbd")).toHaveText(/^z$/i);
+
+    await page.locator(HOST).focus();
+    await page.keyboard.press("z");
+    await expect.poll(() => opened(page)).toEqual(["false", "false"]);
+    await expect(control("Expand all")).toBeVisible();
+    await page.keyboard.press("z");
+    await expect.poll(() => opened(page)).toEqual(["true", "true"]);
+    await expect(control("Collapse all")).toBeVisible();
+
+    // The part case: a click on the text of Read first.
+    await focusParts(page);
+    await page.keyboard.press("z");
+    await expect.poll(() => opened(page)).toEqual(["false", "false"]);
+
+    // The head case.
+    await head(page, "c1").focus();
+    await page.keyboard.press("z");
+    await expect.poll(() => opened(page)).toEqual(["true", "true"]);
+    await expect(head(page, "c1")).toBeFocused();
+
+    await placeCaret(page, "after", FIRST);
+    await page.keyboard.press("z");
+    await expect(documentEditor(page)).toContainText(`${FIRST}z`);
+    expect(await opened(page)).toEqual(["true", "true"]);
+  });
+}
+
+test("aids-keys: the changed case: z collapses every block, the changed one too, then expands every block", async ({
+  page,
+}) => {
+  const { path } = await seedEditedSpec(page, TYPED_READ, REVISE_REQUIREMENT);
+  await openHost(page, path);
+  await expect(
+    documentEditor(page).locator('[data-reading-aids-change][data-block-id="r1"]')
+  ).toHaveCount(1);
+  await expect.poll(() => opened(page)).toEqual(["true", "true"]);
+  await page.locator(HOST).focus();
+  await page.keyboard.press("z");
+  await expect.poll(() => opened(page)).toEqual(["false", "false"]);
+  await page.keyboard.press("z");
+  await expect.poll(() => opened(page)).toEqual(["true", "true"]);
+});
+
+test("aids-keys: the mixed case: z with one block collapsed collapses every block, and the click case: the control does what z does", async ({
+  page,
+}) => {
+  const { path } = await seedHost(page, "spec", TYPED);
+  await openHost(page, path);
+  await head(page, "r1").click();
+  await expect.poll(() => opened(page)).toEqual(["false", "true"]);
+  // The focus is on the head, where z acts.
+  await page.keyboard.press("z");
+  await expect.poll(() => opened(page)).toEqual(["false", "false"]);
+  await page.keyboard.press("z");
+  await expect.poll(() => opened(page)).toEqual(["true", "true"]);
+
+  const control = (name: string) => countsLine(page).getByRole("button", { name });
+  await control("Collapse all").click();
+  await expect.poll(() => opened(page)).toEqual(["false", "false"]);
+  await control("Expand all").click();
+  await expect.poll(() => opened(page)).toEqual(["true", "true"]);
+});
+
+test("aids-keys: the control case: a document with no block to collapse shows no control, and a spec whose baseline still loads shows it", async ({
+  page,
+}) => {
+  const plain = await seedHost(page, "document");
+  await openHost(page, plain.path);
+  await expect(countsLine(page)).toBeVisible();
+  await expect(
+    countsLine(page).getByRole("button", { name: /^(Collapse|Expand) all$/ })
+  ).toHaveCount(0);
+
+  const { artifactId, path } = await seedEditedSpec(page, TYPED_READ, REVISE_REQUIREMENT);
+  // The read of the baseline's text never answers, so the line keeps loading.
+  await page.route(`**/api/v1/artifacts/${artifactId}/versions/*`, () => undefined);
+  await openHost(page, path);
+  await expect(countsLine(page)).toContainText("Loading the changes");
+  await expect(countsLine(page).getByRole("button", { name: "Collapse all" })).toBeVisible();
+});
+
+test("aids-keys: the shortcuts sheet lists z, and z acts neither under the sheet nor under ?v=", async ({
+  page,
+}) => {
+  const { artifactId, path } = await seedHost(page, "spec", TYPED);
+  await createNamedVersion(artifactId, "The first version.", AGENT);
+  await openHost(page, path);
+  await page.locator(HOST).focus();
+  await page.keyboard.press("?");
+  const sheet = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await expect(sheet).toContainText("Collapse all");
+  await page.keyboard.press("z");
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  expect(await opened(page)).toEqual(["true", "true"]);
+
+  await page.getByRole("combobox", { name: "Version" }).selectOption("1");
+  await expect(page.getByTestId("version-view")).toContainText(FIRST);
+  await expect.poll(() => shownParts(page)).toBe(0);
+  await page.keyboard.press("z");
+  await navigateInApp(page, path);
+  await expect.poll(() => shownParts(page)).toBe(1);
+  expect(await opened(page)).toEqual(["true", "true"]);
+});
+
+test("aids-keys: z types in a text field and collapses nothing", async ({ page }) => {
+  const { path } = await seedHost(page, "spec", TYPED);
+  await openHost(page, path);
+  const card = page.locator("[data-margin-item]").first();
+  await card.getByRole("button", { expanded: false }).click();
+  const composer = card.getByRole("form", { name: "Comment composer" });
+  const field = composer.getByRole("textbox", { name: "Reply" });
+  await field.click();
+  await page.keyboard.press("z");
+  await expect(field).toHaveValue("z");
+  expect(await opened(page)).toEqual(["true", "true"]);
+});
+
+test("aids-keys: the palette lists Collapse all, and picking it collapses as z does", async ({
+  page,
+}) => {
+  const { path } = await seedHost(page, "spec", TYPED);
+  await openHost(page, path);
+  await page.locator(HOST).focus();
+  await page.keyboard.press("ControlOrMeta+k");
+  const palette = page.getByRole("dialog", { name: "Search" });
+  await palette.getByRole("combobox", { name: "Search" }).fill("Collapse all");
+  const option = palette.getByRole("option", { name: /Collapse all/ });
+  await expect(option).toHaveCount(1);
+  await option.click();
+  await expect.poll(() => opened(page)).toEqual(["false", "false"]);
 });

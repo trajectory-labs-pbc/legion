@@ -1,6 +1,13 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import { EXEMPT } from "./design-config";
-import { type DesignViolation, designViolations, RULES, themeTokens } from "./design-rules";
+import { parseCss } from "./css";
+import { CASE_EXCEPTIONS, EXEMPT } from "./design-config";
+import {
+  caseSet,
+  type DesignViolation,
+  designViolations,
+  RULES,
+  themeTokens,
+} from "./design-rules";
 import { sourceFiles } from "./source";
 
 /** Each control is a file of its own; one compile checks them all, and each test reads its file. */
@@ -99,6 +106,7 @@ const REFUSED: readonly [string, string, string][] = [
   ["css", ".x { outline: 2px solid var(--chart-5); }", "focus"],
   ["css", ".x { animation: spin 1s; }", "motion"],
   ["css", ".x { @apply bg-sky-700; }", "@apply"],
+  ["css", ".x { text-transform: uppercase; }", "raw size, weight"],
 ];
 
 const ALLOWED: readonly [string, string][] = [
@@ -229,6 +237,13 @@ const PLACED: readonly [string, string, readonly string[]][] = [
   ["src/shell/onunload.tsx", "window.onbeforeunload = ask;", [RULES.unload]],
   ["src/shell/bare-onunload.tsx", "onbeforeunload = ask;", [RULES.unload]],
   ["src/shell/frame-onunload.tsx", "frame.contentWindow.onbeforeunload = ask;", [RULES.unload]],
+  // TY6's named exception holds for its own file and class alone.
+  ["src/parts/reading-aids/aids.css", ".reading-aids-fold-kind { text-transform: uppercase; }", []],
+  [
+    "src/parts/reading-aids/other.css",
+    ".reading-aids-fold-kind { text-transform: uppercase; }",
+    [RULES.type],
+  ],
 ];
 
 const controlPath = (index: number, extension: string) =>
@@ -271,6 +286,19 @@ describe("design rules", () => {
         clean.push(path);
     }
     expect(clean).toEqual([]);
+  });
+
+  test("each case exception still sets a case in an app stylesheet, so a dropped rule leaves the list", () => {
+    const files = new Map(sourceFiles().map((file) => [file.path, file]));
+    const stale = Object.entries(CASE_EXCEPTIONS).flatMap(([path, selectors]) => {
+      const cased = parseCss(files.get(path)?.text ?? "")
+        .declarations.filter(({ property, value }) => caseSet(property, value))
+        .map(({ context }) => context.at(-1));
+      return Object.keys(selectors).flatMap((selector) =>
+        cased.includes(selector) ? [] : [`${path} ${selector}`]
+      );
+    });
+    expect(stale).toEqual([]);
   });
 
   test("takes corners from the theme alone: a corner token the app declares is none", () => {
