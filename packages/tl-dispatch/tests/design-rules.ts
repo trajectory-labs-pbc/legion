@@ -407,7 +407,8 @@ async function classViolations(
     const name = sourceClass(declaration.context, classes);
     const circle = name !== undefined && utilityOf(name) === "rounded-full";
     const problems = declarationProblems(declaration, tokens, { circle, fromClass: true });
-    const { property, value, context } = declaration;
+    const { property, context } = declaration;
+    const value = declaration.value.replace(/\s*!important$/, "");
     // What a class sets on its children, as `divide-x` does, is not the element's own edge. A
     // media query's `>` (`md:` is `@media (width >= 48rem)`), an escaped one in a class name and
     // one inside `:has()` name no child.
