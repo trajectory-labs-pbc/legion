@@ -1,4 +1,4 @@
-import { ErrorState, LoadingState } from "@legion/ui/blocks/states";
+import { ErrorState } from "@legion/ui/blocks/states";
 import { Button } from "@legion/ui/components/button";
 import { Text } from "@legion/ui/components/text";
 import { type ReactNode, useRef } from "react";
@@ -8,6 +8,7 @@ import { appCatalog } from "@/commands/app-catalog";
 import { CommandButton } from "@/commands/command-button";
 import { useRegisterCommands } from "@/commands/use-register-commands";
 import { type Ask, useDocumentRead } from "@/data/document-read";
+import { ReadingSkeleton } from "@/loading/page-skeleton";
 import { usePageNavigate } from "@/navigation/hooks";
 import { routes } from "@/navigation/routes";
 import { Markdown } from "@/parts/markdown";
@@ -100,7 +101,7 @@ export function DocumentReadView({ project, slug }: { project: string; slug: str
     )
   );
 
-  if (read.state === "loading") return <LoadingState label="Loading document" />;
+  if (read.state === "loading") return <ReadingSkeleton label="Loading document" />;
   if (read.state === "error") {
     return (
       <ErrorState

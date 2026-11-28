@@ -100,6 +100,31 @@ export function PageSkeleton({ label }: { label: string }): ReactNode {
   );
 }
 
+const READING_LINES = ["w-full", "w-11/12", "w-full", "w-4/5", "w-full", "w-2/3"];
+
+/** A document while it loads (ES4): its frame, the header's bar and the reading column, at once,
+ *  and still text lines in the column after the one wait; never a spinner. */
+export function ReadingSkeleton({ label }: { label: string }): ReactNode {
+  const due = useSkeletonDue();
+  return (
+    <div aria-busy="true" className="flex min-h-0 flex-1 flex-col" data-slot="reading-skeleton">
+      <div className={headerBarClass}>{due ? <Skeleton className="h-3 w-40" /> : null}</div>
+      <div className="flex min-h-0 flex-1 justify-center px-gutter py-6">
+        <LoadingState label={label}>
+          {due ? (
+            <div className="mx-auto flex max-w-180 flex-col gap-3">
+              {READING_LINES.map((width, line) => (
+                // The lines are fixed and never reorder.
+                <Skeleton className={`h-3 ${width}`} key={line} />
+              ))}
+            </div>
+          ) : null}
+        </LoadingState>
+      </div>
+    </div>
+  );
+}
+
 /** What shows while a page that is not an issue's loads, after the one wait. */
 export function PageFallback(): ReactNode {
   return useSkeletonDue() ? <PageSkeleton label="Loading the page" /> : null;
