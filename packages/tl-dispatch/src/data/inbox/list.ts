@@ -169,7 +169,7 @@ export function useInboxList(address: InboxListAddress): Read<InboxList> {
     address,
     viewer: session.data.login,
     now: Date.now(),
-    nameAgent: (agent) => agentText.part(agent),
+    nameAgent: agentText.part,
   });
   return {
     state: "ready",

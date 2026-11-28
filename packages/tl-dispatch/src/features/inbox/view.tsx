@@ -49,9 +49,8 @@ export function InboxView({
 }): ReactNode {
   const address = useInboxAddress();
   const list = useInboxList(address);
-  const credentials = useCredentialRequests();
   const asks = useInboxAsks();
-  const requests = credentialRequestsOf(credentials);
+  const requests = credentialRequestsOf(useCredentialRequests());
   const session = useSession();
   const empty =
     list.state === "ready" && list.data.groups.length === 0
@@ -60,7 +59,7 @@ export function InboxView({
           words: list.data.words,
           viewer: list.data.viewer,
           agentName: list.data.agentName,
-          credentialsHold: credentialsHoldEmptyList(credentials),
+          credentialsHold: credentialsHoldEmptyList(requests),
         })
       : undefined;
   return (

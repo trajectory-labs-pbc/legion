@@ -98,7 +98,7 @@ export interface RowText {
   title: string;
   preview: string;
   /** The line that is stored markdown, which the row draws as plain words (`usePlainRowText`). */
-  markdown?: RowMarkdown;
+  markdown: RowMarkdown;
 }
 
 const firstLine = (text: string) =>

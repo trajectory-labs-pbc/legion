@@ -13,13 +13,13 @@ import { type RowText, rowText } from "./row";
 export function usePlainRowText(row: InboxListRow): RowText & { reads: ReactNode } {
   const text = rowText(row);
   const { markdown } = text;
-  const plain = usePlainHeadline(markdown?.tree, markdown?.markdown, {
+  const plain = usePlainHeadline(markdown.tree, markdown.markdown, {
     firstLine: true,
-    source: markdown?.source,
+    source: markdown.source,
   });
   const words = plain.text?.text;
   // An empty reading (a question that is only an image) stays empty: no syntax shows.
-  if (markdown === undefined || words === undefined) {
+  if (words === undefined) {
     return { ...text, reads: plain.reads };
   }
   return { ...text, [markdown.line]: words, reads: plain.reads };
