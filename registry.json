@@ -1381,12 +1381,27 @@
     {
       "name": "list-view",
       "type": "registry:block",
-      "dependencies": ["cn@0.2.6"],
+      "dependencies": [
+        "@base-ui/react@1.9.0",
+        "class-variance-authority@0.7.1",
+        "cn@0.2.6",
+        "lucide-react@1.70.0"
+      ],
       "files": [
         {
           "path": "packages/ui/src/blocks/list-view.tsx",
           "type": "registry:component",
           "target": "@components/list-view.tsx"
+        },
+        {
+          "path": "packages/ui/src/components/button.tsx",
+          "type": "registry:ui",
+          "target": "@ui/button.tsx"
+        },
+        {
+          "path": "packages/ui/src/components/spinner.tsx",
+          "type": "registry:ui",
+          "target": "@ui/spinner.tsx"
         },
         {
           "path": "packages/ui/src/lib/utils.ts",

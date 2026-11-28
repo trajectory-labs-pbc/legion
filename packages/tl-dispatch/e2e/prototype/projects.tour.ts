@@ -101,7 +101,7 @@ async function cards(page: Page): Promise<void> {
 }
 
 async function seed(): Promise<TourStop[]> {
-  await createProject({ key: PROJECT, name: "Atlas" }, AGENT);
+  await createProject({ default_assignee: "alice", key: PROJECT, name: "Atlas" }, AGENT);
   // One after the other: a priority takes the last place of the one order as it is written.
   const fleet = await createPriority(
     {

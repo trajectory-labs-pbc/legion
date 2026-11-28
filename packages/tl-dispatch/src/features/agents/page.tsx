@@ -1,5 +1,6 @@
 import { ListRow } from "@legion/ui/blocks/list-row";
-import { EmptyState, ErrorState, LoadingState } from "@legion/ui/blocks/states";
+import { ListView } from "@legion/ui/blocks/list-view";
+import { EmptyState, ErrorState } from "@legion/ui/blocks/states";
 import { Button } from "@legion/ui/components/button";
 import { StateGlyph, type StateShape } from "@legion/ui/components/state-glyph";
 import { Text } from "@legion/ui/components/text";
@@ -15,9 +16,10 @@ import {
   type AgentRowFacts,
   useAgentsList,
 } from "@/data/agents";
+import { SkeletonRows } from "@/loading/page-skeleton";
 import { usePageNavigate } from "@/navigation/hooks";
 import { routes } from "@/navigation/routes";
-import { FoldGroup } from "@/parts/fold-group";
+import { useFoldGroups } from "@/parts/fold-group";
 import { NeedsYouMark } from "@/parts/needs-you";
 import { AgentLink } from "@/parts/refs";
 import { ViewHeader } from "@/parts/view-header";
@@ -34,9 +36,13 @@ const GROUP_SHAPES: Record<
   quiet: { shape: { kind: "dashed" }, label: "Quiet" },
 };
 
+/** The agent's state in the row's 16 px leading slot (LR2): what waits on the reader is the
+ *  one mark, at the slot's size. */
 function StateMark({ agent }: { agent: AgentRowFacts }): ReactNode {
   if (agent.unresponsive) return <StateGlyph label="Unresponsive" shape={{ kind: "cross" }} />;
-  if (agent.group === "needs-you") return <NeedsYouMark count={agent.needsYou} />;
+  if (agent.group === "needs-you") {
+    return <NeedsYouMark className="h-4 min-w-4 px-0.5" count={agent.needsYou} />;
+  }
   const { shape, label } = GROUP_SHAPES[agent.group];
   return <StateGlyph label={label} shape={shape} />;
 }
@@ -72,42 +78,76 @@ const useAgentsActions = defineActions(
   }
 );
 
-function AgentGroupSection({
-  group,
+/** One agent's row: its state, its name, then what it works on (from 768 px) and when it last
+ *  acted (LR13). */
+function AgentRow({
+  agent,
+  now,
   highlighted,
+  current,
   onHighlight,
 }: {
-  group: AgentGroupRows;
+  agent: AgentRowFacts;
+  now: Date;
+  highlighted: boolean;
+  current: boolean;
+  onHighlight: (sessionId: string) => void;
+}): ReactNode {
+  return (
+    <ListRow
+      aria-current={current ? "true" : undefined}
+      data-record-id={agent.sessionId}
+      end={
+        <>
+          <Text className="max-w-64 truncate max-md:hidden" size="caption" tone="muted">
+            {agent.workingOn}
+          </Text>
+          <Time now={now} value={agent.lastActivity} />
+        </>
+      }
+      highlighted={highlighted}
+      leading={<StateMark agent={agent} />}
+      onPointerMove={() => onHighlight(agent.sessionId)}
+      render={<AgentLink sessionId={agent.sessionId} />}
+      title={agent.name}
+    />
+  );
+}
+
+/** The agents in upstream's groups, each under its header, which folds it; the folds are kept. */
+function AgentGroups({
+  groups,
+  highlighted,
+  peeked,
+  onHighlight,
+}: {
+  groups: readonly AgentGroupRows[];
   highlighted: string | undefined;
+  peeked: string | undefined;
   onHighlight: (sessionId: string) => void;
 }): ReactNode {
   const now = new Date();
-  return (
-    <FoldGroup count={group.rows.length} title={group.label}>
-      {group.rows.map((agent) => (
-        <ListRow
-          data-highlighted={agent.sessionId === highlighted ? "" : undefined}
-          end={
-            <>
-              <Text className="hidden max-w-64 truncate md:inline" size="caption" tone="muted">
-                {agent.workingOn}
-              </Text>
-              <Time now={now} value={agent.lastActivity} />
-            </>
-          }
-          key={agent.sessionId}
-          leading={
-            <span className="flex size-4 items-center justify-center">
-              <StateMark agent={agent} />
-            </span>
-          }
-          onPointerEnter={() => onHighlight(agent.sessionId)}
-          render={<AgentLink sessionId={agent.sessionId} />}
-          title={agent.name}
-        />
-      ))}
-    </FoldGroup>
+  const listGroups = useFoldGroups(
+    "agents.state",
+    groups.map((group) => ({
+      key: group.group,
+      count: group.rows.length,
+      title: group.label,
+      rows: group.rows.map((agent) => ({
+        key: agent.sessionId,
+        node: (
+          <AgentRow
+            agent={agent}
+            current={agent.sessionId === peeked}
+            highlighted={agent.sessionId === highlighted}
+            now={now}
+            onHighlight={onHighlight}
+          />
+        ),
+      })),
+    }))
   );
+  return <ListView aria-label="Agents" groups={listGroups} />;
 }
 
 /**
@@ -140,19 +180,18 @@ export function AgentsListPage(): ReactNode {
 
   let body: ReactNode;
   if (list.state === "loading") {
-    body = <LoadingState label="Loading agents" />;
+    body = <SkeletonRows label="Loading agents" />;
   } else if (list.state === "error") {
+    // The server's message is no sentence for the reader (ES6).
     body = (
       <ErrorState
-        description={
-          <span className="flex flex-col items-center gap-3">
-            {list.message}
-            <Button onClick={list.retry} size="sm" variant="outline">
-              Retry
-            </Button>
-          </span>
+        action={
+          <Button onClick={list.retry} size="sm" variant="outline">
+            Retry
+          </Button>
         }
-        title="Could not load the agents"
+        description="Dispatch did not send them."
+        title="Could not load the agents."
       />
     );
   } else if (rows.length === 0) {
@@ -164,14 +203,14 @@ export function AgentsListPage(): ReactNode {
       />
     );
   } else {
-    body = list.groups.map((group) => (
-      <AgentGroupSection
-        group={group}
+    body = (
+      <AgentGroups
+        groups={list.groups}
         highlighted={highlighted}
-        key={group.group}
         onHighlight={highlight}
+        peeked={peeked}
       />
-    ));
+    );
   }
 
   return (
