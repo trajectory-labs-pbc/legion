@@ -3,13 +3,12 @@
 // `truncate` hides what overflows it (FO1). The test DOM does no layout, so only a browser shows
 // the ring. It keeps the focused title's screenshots, light and dark (test-results, which CI
 // uploads).
+import { expect, test } from "../test";
 import { main } from "./page";
-import { expect, test } from "./seed";
 
 const SCHEMES = ["light", "dark"] as const;
 
 test("a refusal that answers the list's Retry hands the focus to its title, whose ring shows whole", async ({
-  inbox,
   page,
 }, testInfo) => {
   await page.addInitScript(() =>
@@ -28,7 +27,7 @@ test("a refusal that answers the list's Retry hands the focus to its title, whos
       ? route.fulfill({ json: { code: "INTERNAL", error: "down" }, status: 500 })
       : route.fallback()
   );
-  await inbox.open();
+  await page.goto("/");
 
   const failure = main(page).locator('[data-slot="error-state"]');
   const retry = failure.getByRole("button", { name: "Retry" });
@@ -65,5 +64,4 @@ test("a refusal that answers the list's Retry hands the focus to its title, whos
       path: testInfo.outputPath(`inbox-failed-title-${colorScheme}.png`),
     });
   }
-  await page.emulateMedia({ colorScheme: "light" });
 });
