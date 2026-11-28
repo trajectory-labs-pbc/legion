@@ -4,6 +4,7 @@
 @import "./tokens.css";
 @import "./repaint.css";
 @import "./frame.css";
+@import "./markdown.css";
 
 @source "./";
 @source "../../dispatch/web/src";

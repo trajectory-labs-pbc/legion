@@ -1,0 +1,22 @@
+import { cn } from "cn";
+import type { ComponentProps, ReactNode } from "react";
+
+import { MarkdownBody } from "@/upstream/widgets/markdown-body";
+
+type BodyProps = ComponentProps<typeof MarkdownBody>;
+
+interface MarkdownProps extends Pick<BodyProps, "markdown" | "source" | "tree" | "surface"> {
+  /** `reading` sets a document's measure and type scale; `compact` sits in a card or a chat turn. */
+  size?: "reading" | "compact";
+  className?: string;
+}
+
+/** Markdown drawn by upstream's engine (references, pictures, long text off the main thread), in
+ *  the fork's typography (`src/markdown.css`). */
+export function Markdown({ size = "compact", className, ...body }: MarkdownProps): ReactNode {
+  return (
+    <div className={cn("tl-markdown", className)} data-size={size}>
+      <MarkdownBody {...body} />
+    </div>
+  );
+}
