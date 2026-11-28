@@ -3,7 +3,8 @@ import { Card } from "@legion/ui/components/card";
 import { Heading, HeadingSection } from "@legion/ui/components/heading";
 import { Input } from "@legion/ui/components/input";
 import { Label } from "@legion/ui/components/label";
-import { textVariants } from "@legion/ui/lib/typography";
+import { textBoxClass, textVariants } from "@legion/ui/lib/typography";
+import { cn } from "cn";
 import { type ReactNode, useEffect, useRef } from "react";
 import { WriteFailure } from "@/data/write-failure";
 import { apiErrorMessage } from "@/upstream/api";
@@ -76,8 +77,9 @@ export function MachineLoginPage(): ReactNode {
 
   return (
     <MachineLoginFrame>
-      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-gutter py-6">
-        <section aria-labelledby="machine-code-heading" className="flex max-w-180 flex-col gap-3">
+      {/* The one text box (IV2): the code's section on its measure, the logins' table full width. */}
+      <div className={cn(textBoxClass, "min-h-0 flex-1 overflow-y-auto px-gutter py-6")}>
+        <section aria-labelledby="machine-code-heading" className="flex flex-col gap-3">
           <Heading id="machine-code-heading" size="section">
             Enter machine login code
           </Heading>

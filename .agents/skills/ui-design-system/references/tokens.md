@@ -75,7 +75,7 @@ Use the `*-tint` fill and the `*-border` line together for a whole block of a st
 | --- | --- |
 | Heading `page` | A record's title on its own page. |
 | Heading `section` | 16 px: a section of a settings page or of a record's reading body. |
-| Heading `group` | 14 px: a list's title, a group header, a card's title, and a titled list inside a page or a pane (Merges, Work). |
+| Heading `group` | 14 px: a list's title, a group header, a card's title, and a titled list or table inside a page or a pane (Merges, Work, Machine logins). |
 | Heading `label` | A property's label, a menu section label. |
 | `textVariants` `body` | Rows, body text, controls. |
 | `textVariants` `caption` | Metadata in a row, a hint under a field. |
