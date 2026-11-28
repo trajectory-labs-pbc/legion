@@ -19,14 +19,15 @@ The theme is a shadcn theme on CSS variables. Change a token only in `packages/u
 | `sidebar` | The same colour as `background`, in light and in dark: the sidebar is part of the frame (FR2). |
 | `card` | The content panel, where lists, boards and record views draw. |
 | `secondary` | The highlighted row on the content panel, whether the pointer or the keyboard put it there. Also the hover of an outline or a ghost button. |
-| `muted` | A selected row, a group header row, and a quiet fill such as a count chip or a code block. |
+| `row-selected` | A list row that is open in a pane or a peek, or selected (LR3). About 1.25:1 on a card, and 1.08:1 or more from `secondary`. |
+| `muted` | A group header row, and a quiet fill such as a count chip or a code block. |
 | `accent` | Hover inside a menu or a popover. Do not use it on the content panel. |
 | `sidebar-accent` | The current row in the sidebar. The hovered row is `sidebar-accent/50`, so hover and current differ. The current row keeps its weight, so its label does not change width. |
 | `popover` | A menu, popover, combobox, tooltip, hover card, command menu or toast, and the panel of a dialog, an alert dialog or a drawer (SU5). |
 | `field` | The inside of an input. |
 | `scrim` | The backdrop of a modal overlay (`scrimClass`), and the cover over a modal while a nested modal is open (`coveredClass`); both in `packages/ui/src/lib/overlay-styles.ts`. |
 
-The steps from `card` to `secondary`, `muted` and `background` are small on purpose: a step separates, a border outlines.
+The steps from `card` to `secondary`, `muted`, `row-selected` and `background` are small on purpose: a step separates, a border outlines.
 
 ## Lines
 
@@ -42,7 +43,7 @@ The steps from `card` to `secondary`, `muted` and `background` are small on purp
 | --- | --- |
 | `foreground` | Titles, body text, values. |
 | `muted-foreground` | Metadata: ids, dates, counts, descriptions, placeholder text, a property's label. |
-| `track` | Never text: a glyph's unfilled part, a priority's unfilled bars, a neutral bar's faint second value. It stays 4.5:1 or more from `foreground` and 1.8:1 or more on the page, a card, a popover and each row fill (`secondary`, `muted`, `accent`). |
+| `track` | Never text: a glyph's unfilled part, a priority's unfilled bars, a neutral bar's faint second value. It stays 4.5:1 or more from `foreground` and 1.8:1 or more on the page, a card, a popover and each row fill (`secondary`, `row-selected`, `muted`, `accent`). |
 | `primary-foreground`, `destructive-foreground` | Text on a primary or destructive fill. |
 
 Never lower a text token's opacity: the contrast tests read the token, not the mix.

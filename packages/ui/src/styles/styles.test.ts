@@ -504,6 +504,9 @@ const TEXT_PAIRS: readonly (readonly [string, string])[] = [
   // A hovered table row's cells.
   ["foreground", "secondary"],
   ["muted-foreground", "secondary"],
+  // An open or selected list row's text.
+  ["foreground", "row-selected"],
+  ["muted-foreground", "row-selected"],
   ["destructive-foreground", "destructive"],
   ["destructive-foreground", "destructive/90 background"],
   ["foreground", "danger-tint"],
@@ -627,10 +630,23 @@ describe("the theme's heights", () => {
 });
 
 describe("the theme", () => {
-  it("keeps a highlighted row, an open row and an overlay's highlight three distinct fills", () => {
-    for (const tokens of Object.values(THEMES)) {
-      const fills = ["secondary", "muted", "accent"].map((token) => tokens.get(token));
-      expect(new Set(fills).size).toBe(3);
+  it.each(
+    Object.entries(THEMES)
+  )("keeps a highlighted row, an open row and an overlay's highlight three distinct fills, %s", (_name, tokens) => {
+    const fills = ["secondary", "row-selected", "accent"];
+    expect(new Set(fills.map((token) => tokens.get(token))).size).toBe(3);
+    // An open or selected row reads a clear step past the keyboard's highlight, and the
+    // highlight a clear step past the card; an overlay's highlight sits on a popover, never
+    // beside a list row, so it is only distinct from the open row.
+    for (const [from, to] of [
+      ["card", "secondary"],
+      ["secondary", "row-selected"],
+      ["secondary", "accent"],
+    ] as const) {
+      expect(
+        contrast(colour(tokens, from), colour(tokens, to)),
+        `${to} on ${from}`
+      ).toBeGreaterThanOrEqual(1.08);
     }
   });
 
@@ -672,7 +688,15 @@ describe("the theme", () => {
       contrast(colour(tokens, "foreground"), colour(tokens, "track")),
       "foreground on track"
     ).toBeGreaterThanOrEqual(4.5);
-    for (const ground of ["background", "card", "popover", "secondary", "muted", "accent"]) {
+    for (const ground of [
+      "background",
+      "card",
+      "popover",
+      "secondary",
+      "row-selected",
+      "muted",
+      "accent",
+    ]) {
       expect(
         contrast(colour(tokens, "track"), colour(tokens, ground)),
         `track on ${ground}`
@@ -692,7 +716,15 @@ describe("the theme", () => {
         contrast(colour(tokens, state), colour(tokens, faint)),
         `${state} on ${faint}`
       ).toBeGreaterThanOrEqual(1.8);
-      for (const ground of ["background", "card", "popover", "secondary", "muted", "accent"]) {
+      for (const ground of [
+        "background",
+        "card",
+        "popover",
+        "secondary",
+        "row-selected",
+        "muted",
+        "accent",
+      ]) {
         expect(
           contrast(colour(tokens, faint), colour(tokens, ground)),
           `${faint} on ${ground}`

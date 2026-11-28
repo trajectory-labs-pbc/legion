@@ -43,6 +43,7 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
+  --color-row-selected: var(--row-selected);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-faint-foreground: var(--faint-foreground);
@@ -115,6 +116,8 @@
   --primary-foreground: #ffffff;
   --secondary: #f0efec;
   --secondary-foreground: #141414;
+  /* An open or selected row (LR3): about 1.25:1 on a card, a clear step past the highlight. */
+  --row-selected: #e7e6e1;
   --muted: #f2f1ee;
   --muted-foreground: #5d5c59;
   --faint-foreground: #6f6e6b;
@@ -180,6 +183,8 @@
   --primary-foreground: #141311;
   --secondary: #272622;
   --secondary-foreground: #f5f4f2;
+  /* An open or selected row (LR3): about 1.25:1 on a card, a clear step past the highlight. */
+  --row-selected: #2e2c28;
   --muted: #282622;
   --muted-foreground: #a6a29a;
   --faint-foreground: #908d86;
@@ -236,6 +241,8 @@
     --primary-foreground: #141311;
     --secondary: #272622;
     --secondary-foreground: #f5f4f2;
+    /* An open or selected row (LR3): about 1.25:1 on a card, a clear step past the highlight. */
+    --row-selected: #2e2c28;
     --muted: #282622;
     --muted-foreground: #a6a29a;
     --faint-foreground: #908d86;
