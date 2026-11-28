@@ -16,6 +16,7 @@ import { settle } from "../../../tests/react";
 import { reader, signedInClient } from "../../../tests/writes";
 import type { Read } from "../read";
 import {
+  credentialRequestsOf,
   useCredentialRequests,
   useInboxAsks,
   useInboxThreads,
@@ -121,5 +122,24 @@ describe("the Inbox's reads", () => {
     await waitFor(() => on.read().state === "ready");
     expect(repliesAsked(asked)).toHaveLength(1);
     expect(off.read().state).toBe("loading");
+  });
+
+  test("the credential requests read as upstream's section reads them", () => {
+    expect(credentialRequestsOf({ state: "loading" })).toEqual({ requests: [], status: "loading" });
+    expect(
+      credentialRequestsOf({ state: "error", error: null, retrying: true, retry: () => {} })
+    ).toEqual({ requests: [], status: "failed" });
+    // A Dispatch with no secrets broker lists none.
+    expect(credentialRequestsOf({ state: "ready", data: null, refreshError: undefined })).toEqual({
+      requests: [],
+      status: "listed",
+    });
+    expect(
+      credentialRequestsOf({
+        state: "ready",
+        data: { pending: [PENDING_CREDENTIAL_REQUEST] },
+        refreshError: undefined,
+      })
+    ).toEqual({ requests: [PENDING_CREDENTIAL_REQUEST], status: "listed" });
   });
 });
