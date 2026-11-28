@@ -1,27 +1,40 @@
 import { GroupHeader } from "@legion/ui/blocks/group-header";
-import { Collapsible, CollapsibleContent } from "@legion/ui/components/collapsible";
-import type { ReactNode } from "react";
+import { Button } from "@legion/ui/components/button";
+import { type ReactNode, useState } from "react";
 
+import { useInboxFolds } from "@/data/inbox/folds";
 import {
-  foldedAtFirst,
   groupShowsUrgency,
   type InboxGroup,
   type InboxGrouping,
   type InboxList,
   NEEDS_YOU_GROUP_KEY,
+  nextPageSize,
+  pageOfRows,
 } from "@/data/inbox/list";
 import { type InboxRowFacts, rowFacts } from "@/data/inbox/row";
 import { usePlainRowText } from "@/data/inbox/row-words";
+import { List, type ListGroup } from "@/parts/list";
 import { NeedsYouMark } from "@/parts/needs-you";
 import { InboxRowView } from "./row";
 
 /** A group's header: on the reader's own list, "Needs you" is the mark alone (R3). */
-function InboxGroupHeader({ group, own }: { group: InboxGroup; own: boolean }): ReactNode {
-  if (group.label === undefined) return null;
+function InboxGroupHeader({
+  group,
+  own,
+  open,
+  onOpenChange,
+}: {
+  group: InboxGroup;
+  own: boolean;
+  open: boolean;
+  onOpenChange: () => void;
+}): ReactNode {
+  const fold = { open, onOpenChange };
   if (own && group.key === NEEDS_YOU_GROUP_KEY) {
-    return <GroupHeader title={<NeedsYouMark count={group.rows.length} />} />;
+    return <GroupHeader title={<NeedsYouMark count={group.rows.length} />} {...fold} />;
   }
-  return <GroupHeader count={group.rows.length} title={group.label} />;
+  return <GroupHeader count={group.rows.length} title={group.label} {...fold} />;
 }
 
 /** A row, its stored markdown read as plain words. */
@@ -52,7 +65,10 @@ function PlainInboxRow({
   );
 }
 
-/** The list's groups, each under its 36 px sticky header, which folds it; Later starts folded. */
+/**
+ * The list's groups, each under its 36 px sticky header, which folds it; the folds are kept, and
+ * Later starts folded. A group draws 50 rows, and each Show more 50 more, as upstream's does.
+ */
 export function InboxGroups({
   list,
   grouping,
@@ -61,26 +77,47 @@ export function InboxGroups({
   grouping: InboxGrouping;
 }): ReactNode {
   const now = new Date(list.now);
-  return list.groups.map((group) => {
+  const [folded, toggleFold] = useInboxFolds(grouping);
+  // How many pages each group draws; a group starts on its first.
+  const [pages, setPages] = useState<ReadonlyMap<string, number>>(() => new Map());
+  const showMore = (key: string) =>
+    setPages((current) => new Map(current).set(key, (current.get(key) ?? 1) + 1));
+  const groups = list.groups.map((group): ListGroup => {
+    const open = !folded.has(group.key) || group.label === undefined;
+    const { drawn, held } = pageOfRows(open ? group.rows : [], pages.get(group.key) ?? 1);
     const urgencyShown = !groupShowsUrgency(grouping, group.key);
-    return (
-      <Collapsible defaultOpen={!foldedAtFirst(group.key)} key={group.key}>
-        <InboxGroupHeader group={group} own={list.own} />
-        <CollapsibleContent>
-          {group.rows.map((row) => {
-            const facts = rowFacts(row);
-            return (
-              <PlainInboxRow
-                facts={facts}
-                key={facts.id}
-                now={now}
-                row={row}
-                urgencyShown={urgencyShown}
-              />
-            );
-          })}
-        </CollapsibleContent>
-      </Collapsible>
-    );
+    return {
+      key: group.key,
+      header:
+        group.label === undefined ? undefined : (
+          <InboxGroupHeader
+            group={group}
+            onOpenChange={() => toggleFold(group.key)}
+            open={open}
+            own={list.own}
+          />
+        ),
+      rows: drawn.map((row) => {
+        const facts = rowFacts(row);
+        return {
+          key: facts.id,
+          node: <PlainInboxRow facts={facts} now={now} row={row} urgencyShown={urgencyShown} />,
+        };
+      }),
+      end:
+        held === 0 ? undefined : (
+          <Button
+            className="w-full justify-start rounded-none text-muted-foreground"
+            onClick={() => showMore(group.key)}
+            size="lg"
+            variant="ghost"
+          >
+            Show {nextPageSize(held)} more
+            {group.label === undefined ? "" : ` in ${group.label}`}
+          </Button>
+        ),
+      more: held > 0,
+    };
   });
+  return <List groups={groups} label="Inbox" onShowMore={showMore} />;
 }
