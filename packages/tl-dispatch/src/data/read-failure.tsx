@@ -65,7 +65,8 @@ export function lineOf(fault: ShownFault, noun: string): string {
 /**
  * Where a failure's focus goes: spread `box` on the element that names the failure and give
  * `retry` to its Retry, so a refusal that answers the Retry hands the focus the Retry had to it.
- * An element whose box hides what overflows it draws the ring inside (`-outline-offset-2`).
+ * Inside a box that hides what overflows it, pass `focus-visible:-outline-offset-2`, so the ring
+ * is drawn inside.
  */
 export function useFailureFocus<T extends HTMLElement>(
   fault: ReadFault,
