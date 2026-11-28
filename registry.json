@@ -1358,6 +1358,23 @@
       ]
     },
     {
+      "name": "list-row-skeleton",
+      "type": "registry:block",
+      "dependencies": ["cn@0.2.6"],
+      "files": [
+        {
+          "path": "packages/ui/src/blocks/list-row-skeleton.tsx",
+          "type": "registry:component",
+          "target": "@components/list-row-skeleton.tsx"
+        },
+        {
+          "path": "packages/ui/src/components/skeleton.tsx",
+          "type": "registry:ui",
+          "target": "@ui/skeleton.tsx"
+        }
+      ]
+    },
+    {
       "name": "list-view",
       "type": "registry:block",
       "dependencies": ["cn@0.2.6"],

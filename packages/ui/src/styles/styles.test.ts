@@ -229,6 +229,7 @@ const tokensOf = (path: string): string[] =>
 const ROUND_SLOTS = [
   "avatar",
   "avatar-group-count",
+  "list-row-skeleton",
   "radio-group-indicator",
   "radio-group-item",
   "slider-thumb",

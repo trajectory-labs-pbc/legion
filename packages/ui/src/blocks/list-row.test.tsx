@@ -2,6 +2,7 @@ import { describe, expect, it, jest } from "bun:test";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 
 import { ListRow } from "#registry/legion/blocks/list-row";
+import { ListRowSkeleton } from "#registry/legion/blocks/list-row-skeleton";
 
 const rowOf = (container: HTMLElement) => {
   const row = container.querySelector("[data-slot=list-row]");
@@ -133,5 +134,24 @@ describe("ListRow", () => {
     expect(content.getAttribute("data-slot")).toBe("list-row-content");
     fireEvent.click(screen.getByText("Title"));
     expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it("has a still skeleton form at the row's height, inset and padding, its leading box in the slot", () => {
+    const { container } = render(
+      <>
+        <ListRowSkeleton />
+        <ListRowSkeleton lines={2} />
+      </>
+    );
+    const [one, two] = [...container.querySelectorAll("[data-slot=list-row-skeleton]")];
+    for (const row of [one, two]) {
+      expect(row?.className.split(" ")).toEqual(expect.arrayContaining(["mx-inset", "px-row-pad"]));
+      expect(row?.getAttribute("aria-hidden")).toBe("true");
+    }
+    expect(one?.className).toContain("h-list-row-1");
+    expect(two?.className).toContain("h-list-row-2");
+    expect(one?.querySelector("[data-slot=skeleton]")?.className).toContain("size-4");
+    expect(two?.querySelector("[data-slot=skeleton]")?.className).toContain("size-9");
+    expect(container.innerHTML).not.toContain("animate-");
   });
 });
