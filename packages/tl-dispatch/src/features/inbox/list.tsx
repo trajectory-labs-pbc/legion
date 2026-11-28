@@ -14,6 +14,7 @@ import {
 } from "@/data/inbox/list";
 import { type InboxRowFacts, rowFacts } from "@/data/inbox/row";
 import { usePlainRowText } from "@/data/inbox/row-words";
+import { type DrawnGroup, rowMark } from "@/data/inbox/selection";
 import { List, type ListGroup } from "@/parts/list";
 import { NeedsYouMark } from "@/parts/needs-you";
 import { InboxRowView } from "./row";
@@ -41,27 +42,47 @@ function InboxGroupHeader({
   );
 }
 
-/** A row, its stored markdown read as plain words. */
+/** How the list selects the row the reading pane shows; there is none while no pane shows. */
+export interface RowSelection {
+  selectedId: string | undefined;
+  select: (id: string) => void;
+}
+
+/** A row, its stored markdown read as plain words. Beside the pane, a click selects it. */
 function PlainInboxRow({
   row,
   facts,
   now,
   urgencyShown,
+  selection,
 }: {
   row: InboxGroup["rows"][number];
   facts: InboxRowFacts;
   now: Date;
   urgencyShown: boolean;
+  selection: RowSelection | undefined;
 }): ReactNode {
   const { owner, title, preview, reads } = usePlainRowText(row);
+  const selected = selection !== undefined && selection.selectedId === facts.id;
   return (
     <>
       {reads}
       <InboxRowView
+        {...rowMark(facts.id)}
+        data-selected={selected ? "" : undefined}
         facts={facts}
         now={now}
         owner={owner}
         preview={preview}
+        render={
+          selection === undefined ? undefined : (
+            <button
+              aria-current={selected ? "true" : undefined}
+              onClick={() => selection.select(facts.id)}
+              type="button"
+            />
+          )
+        }
         title={title}
         urgencyShown={urgencyShown}
       />
@@ -69,26 +90,46 @@ function PlainInboxRow({
   );
 }
 
+/** A group as the list draws it, past its fold and its paging. */
+export interface InboxBand extends DrawnGroup {
+  group: InboxGroup;
+  open: boolean;
+  /** The rows Show more holds back. */
+  held: number;
+}
+
 /**
- * The list's groups, each under its 36 px sticky header, which folds it; the folds are kept, and
- * Later starts folded. A group draws 50 rows, and each Show more 50 more, as upstream's does.
+ * The list's groups as drawn: the kept folds, where Later starts folded, and the pages each group
+ * shows, 50 rows a page, as upstream's do.
  */
-export function InboxGroups({
-  list,
-  grouping,
-}: {
-  list: InboxList;
-  grouping: InboxGrouping;
-}): ReactNode {
-  const now = new Date(list.now);
+export function useInboxBands(list: InboxList | undefined, grouping: InboxGrouping) {
   const [folded, toggleFold] = useInboxFolds(grouping);
   // How many pages each group draws; a group starts on its first.
   const [pages, setPages] = useState<ReadonlyMap<string, number>>(() => new Map());
   const showMore = (key: string) =>
     setPages((current) => new Map(current).set(key, (current.get(key) ?? 1) + 1));
-  const groups = list.groups.map((group): ListGroup => {
+  const bands = (list?.groups ?? []).map((group): InboxBand => {
     const open = !folded.has(group.key) || group.label === undefined;
     const { drawn, held } = pageOfRows(open ? group.rows : [], pages.get(group.key) ?? 1);
+    return { key: group.key, rows: group.rows, drawn, group, open, held };
+  });
+  return { bands, folded, toggleFold, showMore };
+}
+
+/** The list's groups, each under its 36 px sticky header, which folds it, and its Show more. */
+export function InboxGroups({
+  list,
+  grouping,
+  bands: { bands, toggleFold, showMore },
+  selection,
+}: {
+  list: InboxList;
+  grouping: InboxGrouping;
+  bands: ReturnType<typeof useInboxBands>;
+  selection: RowSelection | undefined;
+}): ReactNode {
+  const now = new Date(list.now);
+  const groups = bands.map(({ group, open, drawn, held }): ListGroup => {
     const urgencyShown = !groupShowsUrgency(grouping, group.key);
     return {
       key: group.key,
@@ -105,7 +146,15 @@ export function InboxGroups({
         const facts = rowFacts(row);
         return {
           key: facts.id,
-          node: <PlainInboxRow facts={facts} now={now} row={row} urgencyShown={urgencyShown} />,
+          node: (
+            <PlainInboxRow
+              facts={facts}
+              now={now}
+              row={row}
+              selection={selection}
+              urgencyShown={urgencyShown}
+            />
+          ),
         };
       }),
       end:

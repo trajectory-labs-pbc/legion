@@ -16,6 +16,7 @@ import {
 import { press } from "../../../tests/keymap";
 import { answerReads, json, waitFor } from "../../../tests/network";
 import { settle } from "../../../tests/react";
+import { setWidth } from "../../../tests/viewport";
 import { signedInClient } from "../../../tests/writes";
 import { InboxPage } from "./page";
 
@@ -192,5 +193,52 @@ describe("the new Inbox's list", () => {
   test("an empty list says that nothing needs the reader", async () => {
     await draw("/", [], []);
     expect(await screen.findByText("Nothing needs you")).toBeDefined();
+  });
+});
+
+describe("the reading pane", () => {
+  /** A row's own button, by a line of its text. */
+  const rowButton = (line: string) => screen.getAllByText(line)[0]?.closest("button") ?? null;
+  const pane = () => screen.queryByRole("complementary", { name: "Reading pane" });
+
+  test("from 1280 px a row is selected at once, and a click shows another in the pane", async () => {
+    setWidth(1440);
+    await draw("/");
+    await screen.findByText("Which release path?");
+    expect(document.querySelectorAll('[aria-current="true"]')).toHaveLength(1);
+    await userEvent.click(rowButton("Is the retry fixed?") as HTMLElement);
+    expect(rowButton("Is the retry fixed?")?.getAttribute("aria-current")).toBe("true");
+    expect(rowButton("Which release path?")?.getAttribute("aria-current")).toBeNull();
+    expect(
+      within(pane() as HTMLElement).getAllByText("Is the retry fixed?").length
+    ).toBeGreaterThan(0);
+  });
+
+  test("?item= naming a row in folded Later opens Later and shows the row", async () => {
+    setWidth(1440);
+    await draw("/?item=snoozed", [
+      ...ASKS,
+      ask("snoozed", "Ship on Friday?", { snoozed_until: "2099-01-01T00:00:00Z" }),
+    ]);
+    await screen.findByText("Which release path?");
+    await waitFor(() => fold(/^Later/).getAttribute("aria-expanded") === "true");
+    expect(rowButton("Ship on Friday?")?.getAttribute("aria-current")).toBe("true");
+    expect(within(pane() as HTMLElement).getAllByText("Ship on Friday?").length).toBeGreaterThan(0);
+  });
+
+  test("a selection on ?group=priority keeps the Priority bands", async () => {
+    setWidth(1440);
+    await draw("/?group=priority");
+    await userEvent.click(rowButton("Is the retry fixed?") as HTMLElement);
+    expect(headerOf("Which release path?")?.textContent).toContain("No priority");
+    expect(screen.queryByLabelText(/^Needs you/)).toBeNull();
+  });
+
+  test("under 1280 px there is no pane, and a row is no button", async () => {
+    setWidth(1024);
+    await draw("/");
+    await screen.findByText("Which release path?");
+    expect(rowButton("Which release path?")).toBeNull();
+    expect(pane()).toBeNull();
   });
 });
