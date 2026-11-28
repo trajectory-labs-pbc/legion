@@ -74,40 +74,36 @@ export function collectStripe(
 }
 
 /**
- * The word among `words`, the classes of one element, whose left width draws a stripe, if one
- * does. A left width draws one beside a colour for every edge, unless a neutral left colour of its
- * variant, or of none, overrides it. Two cases read the important mark, as CSS does: an important
- * zero left width takes a normal width away, and a normal neutral left colour loses to an
- * important colour for every edge. With `bare`, a left width with no neutral colour draws one too: the edge then takes the text's
- * colour, as nothing in the app gives it the border's (the UI package's parts take it from
- * `data-slot`).
+ * The position among `words`, the classes of one element, of the left width that draws a stripe,
+ * or -1. A left width draws one beside a colour for every edge, unless a neutral left colour of
+ * its variant, or of none, overrides it. Two cases read the important mark, as CSS does: an
+ * important zero left width takes a normal width away, and a normal neutral left colour loses to
+ * an important colour for every edge. With `bare`, a left width with no neutral colour draws one
+ * too: the edge then takes the text's colour, as nothing in the app gives it the border's (the UI
+ * package's parts take it from `data-slot`).
  */
-function stripeWidth(
-  words: readonly string[],
-  stripes: StripeParts,
-  bare: boolean
-): string | undefined {
-  return words.find((width) => {
+function stripeAt(words: readonly string[], stripes: StripeParts, bare: boolean): number {
+  const strong = (word: string) => stripes.important.has(word);
+  const colours = words.filter((word) => stripes.edgeColours.has(word));
+  const strongColour = colours.some(strong);
+  return words.findIndex((width) => {
     if (!stripes.leftWidths.has(width)) return false;
     const variant = variantOf(width);
-    const strong = (word: string) => stripes.important.has(word);
-    const covers = (set: Set<string>, wins = (_word: string) => true) =>
+    const covers = (set: Set<string>, wins: (word: string) => boolean) =>
       words.some((word) => set.has(word) && wins(word) && [variant, ""].includes(variantOf(word)));
-    const colours = words.filter((word) => stripes.edgeColours.has(word));
-    if (!strong(width) && covers(stripes.zeroLefts, strong)) return false;
-    if (covers(stripes.neutralLefts, (word) => strong(word) || !colours.some(strong))) {
-      return false;
-    }
+    const widthTakenAway = !strong(width) && covers(stripes.zeroLefts, strong);
+    const neutralLeftWins = covers(stripes.neutralLefts, (word) => strong(word) || !strongColour);
+    if (widthTakenAway || neutralLeftWins) return false;
     if (colours.length > 0) return true;
-    return bare && !covers(stripes.neutralEdges);
+    return bare && !covers(stripes.neutralEdges, () => true);
   });
 }
 
 export const drawsStripe = (words: readonly string[], stripes: StripeParts, bare = false) =>
-  stripeWidth(words, stripes, bare) !== undefined;
+  stripeAt(words, stripes, bare) !== -1;
 
 /** The declarations of each rule of a stylesheet that draw a stripe: a rule is one element, and
- *  each of its declarations a word of it, decided by `stripeWidth` as a class list is. */
+ *  each of its declarations a word of it, decided by `stripeAt` as a class list is. */
 export function stylesheetStripes(declarations: readonly CssDeclaration[]): CssDeclaration[] {
   const rules = new Map<string, CssDeclaration[]>();
   for (const declaration of declarations) {
@@ -117,12 +113,14 @@ export function stylesheetStripes(declarations: readonly CssDeclaration[]): CssD
     rule.push(declaration);
   }
   return [...rules.values()].flatMap((rule) => {
+    // A declaration's word is its position, which has no variant: every declaration of a rule
+    // applies to the element as an unvarianted class does.
     const stripes = noStripes();
     const words = rule.map((declaration, index) => {
-      collectStripe(stripes, String(index), declaration);
-      return String(index);
+      collectStripe(stripes, `${index}`, declaration);
+      return `${index}`;
     });
-    const width = stripeWidth(words, stripes, false);
-    return rule.filter((_, index) => String(index) === width);
+    const width = rule[stripeAt(words, stripes, false)];
+    return width === undefined ? [] : [width];
   });
 }
