@@ -27,10 +27,6 @@ permission() {
   gh api "repos/${GITHUB_REPOSITORY:?}/collaborators/$1/permission" --jq .permission < /dev/null
 }
 
-# The files on main that decide a review. A change to one makes every diff new again.
-reviewer_paths=(.github/fork-review .github/scripts/fork-review.sh .github/workflows/fork-review.yaml
-  packages/daemon/internal/prompts/roles skills/thermonuclear-deep-review skills/thermonuclear-code-quality)
-
 # The sync pull request carries upstream's merged code, so it passes with no model call. Its
 # author is the sync App, whose login no person can take, and its head is fork-sync here. A commit a
 # person pushes there is read by the core approval, which main's ruleset requires from someone
@@ -50,6 +46,9 @@ gate() {
   elif [ "$author" = 'legion-upstream-sync[bot]' ] && [ "$head_ref" = fork-sync ] && [ "$head_repo" = "$base_repo" ]; then
     decision=pass
     reason="an upstream sync pull request: upstream reviewed its code before it merged"
+  elif [ "$head_repo" = "$base_repo" ] && [[ ,${REVIEW_AGENT_BOTS:-}, == *",$author,"* ]]; then
+    decision=review
+    reason="the author is an agent App this repository names, on a branch of this repository"
   elif ! access=$(permission "$author"); then
     decision=fail
     reason="the access of $author to this repository could not be read (an API error, or no such account), so no review runs"
@@ -84,9 +83,6 @@ prepare() {
   # Unquoted paths, so a non-ASCII file name keeps its hunks for the inline comments.
   git -c core.quotePath=false diff "$base" "$head" > "$dir/diff.patch"
   git log --format='%H %s' "$base..$head" > "$dir/commits.txt"
-  # The verdict of an earlier review of the same diff under the same reviewer files stands. The key
-  # hashes binary files by their full blob ids, which a plain diff abbreviates.
-  output key "fork-review-$pr-$({ git ls-tree -r HEAD -- "${reviewer_paths[@]}"; git diff --binary --full-index "$base" "$head"; } | sha256sum | cut -c1-64)"
   jq -r '"# " + .pull_request.title + "\n\n" + (.pull_request.body // "")' "${GITHUB_EVENT_PATH:?}" > "$dir/pull-request.md"
   trusted "repos/$repository/pulls/$pr/reviews" '{user: .user.login, state, commit_id, body}' > "$dir/reviews.jsonl"
   trusted "repos/$repository/pulls/$pr/comments" '{id, in_reply_to_id, user: .user.login, path, line, body}' > "$dir/review-comments.jsonl"
@@ -95,15 +91,22 @@ prepare() {
   prompt "$dir" "$base" "$head" "$pr"
 }
 
-# The verdict this run reports: the gate's, or the one recorded for the same diff. CACHE_HIT is
-# the cache lookup's answer, which writes the record to fork-review-verdict on a hit.
+# The verdict this run reports. An edit leaves the head as it was, so the run concludes as the
+# newest earlier run of this workflow at the head did, with no model call. A run on this event and
+# path is main's copy of this file, so a pull request's own workflow cannot stand in for one. With
+# no earlier verdict at the head (a pull request retargeted to main), the model reviews.
 decide() {
-  local decision=${GATE_DECISION:?} reason=${GATE_REASON:?}
-  if [ "${CACHE_HIT:-}" = true ]; then
-    case $(< fork-review-verdict) in
-      APPROVE) decision=pass reason="an earlier review passed this same diff" ;;
-      CHANGES) decision=fail reason="an earlier review of this same diff has a High finding; push a change, or delete the cache entry ${KEY:?}, to review it again" ;;
-      *) fail "the cache entry ${KEY:?} holds no verdict this workflow writes" ;;
+  local decision=${GATE_DECISION:?} reason=${GATE_REASON:?} earlier=""
+  if [ "$decision" = review ] && [ "${EVENT_ACTION:?}" = edited ]; then
+    earlier=$(gh api --paginate "repos/${GITHUB_REPOSITORY:?}/actions/runs?head_sha=${HEAD_SHA:?}&event=pull_request_target&status=completed&per_page=100" \
+      | jq -rs --argjson self "${GITHUB_RUN_ID:?}" '[.[].workflow_runs[]
+          | select(.path == ".github/workflows/fork-review.yaml" and .id != $self)]
+        | sort_by(.created_at) | last | .id // empty')
+  fi
+  if [ -n "$earlier" ]; then
+    case $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$earlier/jobs" | jq -r '.jobs[] | select(.name == "review") | .conclusion') in
+      success) decision=pass reason="the review of this head passed in run $earlier" ;;
+      failure) decision=fail reason="the review of this head failed in run $earlier; push a change to review it again" ;;
     esac
   fi
   echo "$decision: $reason"
@@ -236,8 +239,6 @@ post() {
     fail "GitHub refused an inline comment, so its finding is in the review's body with no thread"
   fi
   verdict=$(jq -r .verdict <<< "$review")
-  # The workflow saves this to the cache, so the same diff gets the same verdict with no model call.
-  echo "$verdict" > fork-review-verdict
   [ "$verdict" = APPROVE ] || fail "the review at $head has a High finding (verdict $verdict)"
   echo "APPROVE at $head"
 }

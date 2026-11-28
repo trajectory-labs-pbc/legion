@@ -30,6 +30,14 @@ if [[ $* =~ /collaborators/([^/]+)/permission ]]; then
   cat "$STUB_DIR/access-${BASH_REMATCH[1]}"
   exit 0
 fi
+if [[ $* =~ /actions/runs/([0-9]+)/jobs ]]; then
+  cat "$STUB_DIR/jobs-${BASH_REMATCH[1]}"
+  exit 0
+fi
+if [[ $* =~ /actions/runs\? ]]; then
+  cat "$STUB_DIR/runs-answer"
+  exit 0
+fi
 [ ! -e "$STUB_DIR/gh-answer" ] || cat "$STUB_DIR/gh-answer"
 echo >> "$STUB_LOG"
 if [ -e "$STUB_DIR/refuse-once" ]; then
@@ -74,6 +82,18 @@ check "a member's pull request is reviewed, whatever the event's association" "$
 payload writer NONE feat/x fork/legion
 run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json"
 check "an author with write access is reviewed" "$(is "$(outvar decision)" review)"
+payload 'impl[bot]' NONE feat/x fork/legion
+run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json" REVIEW_AGENT_BOTS='other[bot],impl[bot]'
+check "a named agent App's pull request from a branch here is reviewed" "$(is "$(outvar decision)" review)"
+payload 'impl[bot]' NONE feat/x impl/legion
+run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json" REVIEW_AGENT_BOTS='impl[bot]'
+check "a named agent App's pull request from another repository is refused" "$(is "$(outvar decision)" fail)"
+payload 'impl[bot]' NONE feat/x fork/legion
+run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json" REVIEW_AGENT_BOTS='other[bot]'
+check "an App the list does not name is refused" "$(is "$(outvar decision)" fail)"
+payload 'i[bot]' NONE feat/x fork/legion
+run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json" REVIEW_AGENT_BOTS='impl[bot]'
+check "a login that only matches a listed one as a pattern is refused" "$(is "$(outvar decision)" fail)"
 payload outsider MEMBER feat/x outsider/legion
 run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json"
 check "an outside author's pull request is refused" "$(is "$status:$(outvar decision)" 0:fail)"
@@ -141,8 +161,6 @@ check "the prompt names the head, base, number and directory" \
   "$(is "$(contains "$prompt_text" "#7 of this repository at head \`$pr_head\`, against its merge base \`$base_sha\`"):$(contains "$prompt_text" "\`$work/ws/fork-review\`")" true:true)"
 check "the prompt keeps no placeholder" "$(is "$(contains "$prompt_text" '@[A-Z_]*@')" false)"
 check "the schema is one line of JSON" "$(jq -e .properties.findings <<< "$(outvar schema)" > /dev/null && echo true || echo false)"
-key=$(outvar key)
-check "the key names the pull request and a hash" "$(is "$(grep -cE '^fork-review-7-[0-9a-f]{64}$' <<< "$key")" 1)"
 # prepare_at <head>: run prepare again for pull request 7 at the head.
 prepare_at() {
   rm -rf "$work/ws/fork-review"
@@ -151,66 +169,56 @@ prepare_at() {
   run prepare PR_NUMBER=7 HEAD_SHA="$1" GITHUB_WORKSPACE="$work/ws/legion" GITHUB_EVENT_PATH="$work/event.json"
   cd "$script_dir"
 }
-# key_after <commit message> <path>: the key once main gains a file at the path.
-key_after() {
-  mkdir -p "$(dirname "$work/ws/legion/$2")"
-  echo "$1" > "$work/ws/legion/$2"
-  git -C "$work/ws/legion" add -A
-  git -C "$work/ws/legion" -c user.name=t -c user.email=t@t commit --quiet -m "$1"
-  prepare_at "$pr_head"
-  outvar key
-}
-check "a change to main elsewhere keeps the key" "$(is "$(key_after other docs/other.md)" "$key")"
-# rebase_head: the pull request's commit replayed on main's tip, pushed as pull request 7's head.
-rebase_head() {
-  git -C "$work/ws/legion" worktree add --quiet --detach "$work/rebased" HEAD
-  git -C "$work/rebased" -c user.name=t -c user.email=t@t cherry-pick --quiet "$pr_head" > /dev/null
-  git -C "$work/rebased" push --quiet --force "$work/origin.git" HEAD:refs/pull/7/head
-  git -C "$work/rebased" rev-parse HEAD
-  git -C "$work/ws/legion" worktree remove --force "$work/rebased"
-}
-prepare_at "$(rebase_head)"
-check "a rebase over commits that touch none of its files keeps the key" "$(is "$(outvar key)" "$key")"
-key_after "hello" a.txt > /dev/null
-prepare_at "$(rebase_head)"
-check "a rebase over a change to one of its files makes a new key" "$(is "$([ "$(outvar key)" = "$key" ] && echo same)" "")"
-git -C "$work/main" push --quiet --force "$work/origin.git" "$pr_head:refs/pull/7/head"
-new_key=$(key_after rules packages/daemon/internal/prompts/roles/reviewer.md)
-check "a change to the reviewer rules makes a new key" \
-  "$(is "$(grep -c '^fork-review-7-' <<< "$new_key"):$([ "$new_key" = "$key" ] && echo same)" 1:)"
-check "the key reads a binary file's whole blob id" "$(contains "$(< "$script")" 'git diff --binary --full-index "$base" "$head"')"
 prepare_at "$base_sha"
 check "a head the pull request moved past is not reviewed" "$(is "$status:$(contains "$out" 'moved past')" 1:true)"
-# Every rule file the prompt names is on main, under a path the key reads.
-key_paths=$(sed -n '/^reviewer_paths=(/,/)$/p' "$script" | tr -d '()' | sed 's/^reviewer_paths=//')
 prompt_paths=$(grep -oE '`(packages|skills)/[^`]+`' "$script_dir/../fork-review/prompt.md" | tr -d '`' | sort -u)
-missing=$(for p in $prompt_paths; do
-  [ -e "$script_dir/../../$p" ] || echo "absent:$p"
-  covered=false
-  for k in $key_paths; do case $p in "$k"/* | "$k") covered=true ;; esac; done
-  [ "$covered" = true ] || echo "unkeyed:$p"
-done)
-check "the key reads each rule file the prompt names" "$(is "$(wc -l <<< "$prompt_paths"):$missing" 4:)"
+missing=$(for p in $prompt_paths; do [ -e "$script_dir/../../$p" ] || echo "absent:$p"; done)
+check "each rule file the prompt names is on main" "$(is "$(wc -l <<< "$prompt_paths"):$missing" 4:)"
 
 echo "decide"
 mkdir "$work/cwd"
-cd "$work/cwd"
-run decide GATE_DECISION=fail GATE_REASON='not a member'
-check "with no lookup, the gate's decision stands" "$(is "$status:$(outvar decision)" 0:fail)"
-run decide GATE_DECISION=review GATE_REASON=member CACHE_HIT=false
-check "with no earlier verdict, the model reviews" "$(is "$(outvar decision)" review)"
-echo APPROVE > fork-review-verdict
-run decide GATE_DECISION=review GATE_REASON=member CACHE_HIT=true KEY=k
-check "an earlier APPROVE of the same diff passes" "$(is "$(outvar decision)" pass)"
-echo CHANGES > fork-review-verdict
-run decide GATE_DECISION=review GATE_REASON=member CACHE_HIT=true KEY=k
-check "an earlier CHANGES of the same diff fails and says how to review again" \
-  "$(is "$(outvar decision):$(contains "$(outvar reason)" 'delete the cache entry k')" fail:true)"
-echo pwned > fork-review-verdict
-run decide GATE_DECISION=review GATE_REASON=member CACHE_HIT=true KEY=k
-check "a record that is no verdict fails" "$(is "$status:$(outvar decision)" 1:)"
-rm fork-review-verdict
-cd "$script_dir"
+# runs <id:path>...: the run listing at the head, newest last, as one page.
+runs() {
+  local i=0 item
+  for item in "$@"; do
+    i=$((i + 1))
+    jq -n --argjson id "${item%%:*}" --arg path "${item#*:}" --arg at "2026-01-01T00:00:0${i}Z" '{id: $id, path: $path, created_at: $at}'
+  done | jq -s '{workflow_runs: .}' > "$work/runs-answer"
+}
+# jobs <id> <conclusion>: the run's jobs, its `review` job with the conclusion.
+jobs() { jq -n --arg c "$2" '{jobs: [{name: "model", conclusion: "success"}, {name: "review", conclusion: $c}]}' > "$work/jobs-$1"; }
+wf_path=.github/workflows/fork-review.yaml
+decide() { run decide GITHUB_RUN_ID=9 HEAD_SHA=abc GATE_DECISION="${1:-review}" GATE_REASON=member EVENT_ACTION="${2:-edited}"; }
+decide fail
+check "the gate's refusal stands" "$(is "$status:$(outvar decision):$(wc -c < "$work/gh.log")" 0:fail:0)"
+decide review synchronize
+check "a push is reviewed, with no lookup" "$(is "$(outvar decision):$(wc -c < "$work/gh.log")" review:0)"
+runs
+decide
+check "an edit with no earlier run at the head is reviewed" "$(is "$(outvar decision)" review)"
+runs "5:$wf_path"
+jobs 5 success
+decide
+check "an edit follows an earlier pass at the head" "$(is "$(outvar decision):$(contains "$(outvar reason)" 'run 5')" pass:true)"
+jobs 5 failure
+decide
+check "an edit follows an earlier failure and says to push" "$(is "$(outvar decision):$(contains "$(outvar reason)" 'push a change')" fail:true)"
+runs "4:$wf_path" "5:$wf_path"
+jobs 4 success
+jobs 5 failure
+decide
+check "an edit follows the newest earlier run" "$(is "$(outvar decision)" fail)"
+jobs 5 cancelled
+decide
+check "an edit after a cancelled run is reviewed" "$(is "$(outvar decision)" review)"
+runs "5:.github/workflows/other.yaml"
+jobs 5 success
+decide
+check "a run of another workflow file is not followed" "$(is "$(outvar decision)" review)"
+runs "9:$wf_path"
+jobs 9 success
+decide
+check "the run does not follow itself" "$(is "$(outvar decision)" review)"
 
 echo "scan"
 terms=$'acmecorp\nkey:ACME'
@@ -295,15 +303,13 @@ check "a failed or withheld review posts nothing and fails" "$(is "$status:$(wc 
 run post DECISION=review MODEL_RESULT=success REVIEW="$approve" PR_NUMBER=7 HEAD_SHA=abc
 check "an APPROVE posts one COMMENT review at the head and passes" \
   "$(is "$status:$(grep -c '^gh api -X POST repos/fork/legion/pulls/7/reviews' "$work/gh.log"):$(contains "$(cat "$work/gh.log")" '"commit_id":"abc","event":"COMMENT"')" 0:1:true)"
-check "a posted APPROVE is recorded for the same diff" "$(is "$(cat fork-review-verdict)" APPROVE)"
 run post DECISION=review MODEL_RESULT=success REVIEW="$changes" PR_NUMBER=7 HEAD_SHA=abc
-check "a CHANGES posts its review, is recorded and fails" "$(is "$status:$(grep -c '^gh api' "$work/gh.log"):$(cat fork-review-verdict)" 1:1:CHANGES)"
-rm fork-review-verdict
+check "a CHANGES posts its review and fails" "$(is "$status:$(grep -c '^gh api' "$work/gh.log")" 1:1)"
 medium=$(jq -c '.verdict = "APPROVE"' <<< "$changes")
 touch "$work/refuse-once"
 run post DECISION=review MODEL_RESULT=success REVIEW="$medium" PR_NUMBER=7 HEAD_SHA=abc
-check "a refused inline comment is posted in the body, fails and is not recorded" \
-  "$(is "$status:$(grep -c '^gh api' "$work/gh.log"):$(contains "$(tail -n 2 "$work/gh.log")" '"body":"Verdict: CHANGES at abc folded a.go:3"}'):$([ -e fork-review-verdict ] && echo recorded)" 1:2:true:)"
+check "a refused inline comment is posted in the body and fails" \
+  "$(is "$status:$(grep -c '^gh api' "$work/gh.log"):$(contains "$(tail -n 2 "$work/gh.log")" '"body":"Verdict: CHANGES at abc folded a.go:3"}')" 1:2:true)"
 cd "$script_dir"
 
 echo "workflow"
@@ -316,10 +322,9 @@ check "the review job runs whatever the model job did" "$(contains "$wf" 'if: \$
 check "a pull request retargeted to main is reviewed" "$(contains "$wf" 'types: \[opened, synchronize, reopened, edited\]')"
 check "an edit waits for the review in flight" "$(contains "$wf" "cancel-in-progress: .{{ github.event.action != 'edited' }}")"
 check "the model runs only when decide says review" \
-  "$(is "$(grep -c "if: steps.decide.outputs.decision == 'review'" "$workflow")" 2)"
-check "only the review job may write the cache" \
-  "$(is "$(grep -c '^    cache-mode: read$' "$workflow"):$(grep -c '^    cache-mode: write-only$' "$workflow")" 1:1)"
-check "only a posted review saves its verdict" "$(contains "$wf" "if: .{{ !cancelled() && hashFiles('fork-review-verdict') != '' }}")"
+  "$(is "$(grep -c "if: steps.decide.outputs.decision == 'review'" "$workflow")" 3)"
+check "no job reads or writes the Actions cache" "$(is "$(contains "$wf" 'actions/cache'):$(contains "$wf" 'cache-mode')" false:false)"
+check "the agent App list comes from a repository variable" "$(contains "$wf" 'REVIEW_AGENT_BOTS: .{{ vars.REVIEW_AGENT_BOTS }}')"
 check "the model has no shell, no skill and cannot write" "$(contains "$wf" '--disallowedTools "Bash,Skill,Edit,Write,')"
 check "the model reads only the two directories it is given" \
   "$(is "$(contains "$wf" 'allowedTools "Agent,Read(/[$][{][{] github.workspace [}][}]/[*][*]),Read(/[$][{][{] steps.prepare.outputs.dir [}][}]/[*][*])"'):$(contains "$wf" 'Read,Grep')" true:false)"
