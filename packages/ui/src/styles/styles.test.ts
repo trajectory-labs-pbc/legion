@@ -374,7 +374,7 @@ describe("the design-rule check fails", () => {
 // Each part an edge marks, with its state: a list's highlighted item, an open submenu, an active
 // tab and a pressed toggle.
 const MARKED: readonly (readonly [string, string])[] = [
-  ["lib/overlay-styles.ts", "data-highlighted:"],
+  ["lib/overlay-parts.ts", "data-highlighted:"],
   ["components/dropdown-menu.tsx", "data-popup-open:"],
   ["components/tabs.tsx", "group-data-[variant=default]/tabs-list:data-active:"],
   ["components/toggle.tsx", "data-pressed:"],

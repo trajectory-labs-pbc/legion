@@ -26,7 +26,7 @@ The theme is a shadcn theme on CSS variables. Change a token only in `packages/u
 | `sidebar-accent` | The current row in the sidebar. The hovered row is `sidebar-accent/50`, so hover and current differ. The current row keeps its weight, so its label does not change width. |
 | `popover` | A menu, popover, combobox, tooltip, hover card, command menu or toast, and the panel of a dialog, an alert dialog or a drawer (SU5). |
 | `field` | The inside of an input. |
-| `scrim` | The backdrop of a modal overlay (`scrimClass`), and the cover over a modal while a nested modal is open (`coveredClass`); both in `packages/ui/src/lib/overlay-styles.ts`. |
+| `scrim` | The backdrop of a modal overlay (`scrimClass`), and the cover over a modal while a nested modal is open (`coveredClass`); both in `packages/ui/src/lib/overlay-parts.ts`. |
 
 The steps from `card` to `secondary`, `muted`, `row-selected` and `background` are small on purpose: a step separates, a border outlines.
 

@@ -1,7 +1,8 @@
 import { Drawer as DrawerPrimitive } from "@base-ui/react/drawer";
 import { cn } from "cn";
 import type { ComponentProps } from "react";
-import { coveredClass, modalPopupMotion, scrimClass } from "#registry/legion/lib/overlay-styles";
+import { coveredClass, scrimClass } from "#registry/legion/lib/overlay-parts";
+import { modalPopupMotion } from "#registry/legion/lib/overlay-styles";
 import { headingVariants, textVariants } from "#registry/legion/lib/typography";
 import { OverlayOutline, SurfaceTitleElement } from "#registry/legion/ui/heading";
 import { ModalSurfaceProvider } from "#registry/legion/ui/modal-surface-context";
