@@ -93,6 +93,11 @@ export function useAgentsList(): AgentsList {
   return { state: "ready", groups };
 }
 
+/** An agent's name as the registry knows it, else its short session id. */
+export function useAgentName(sessionId: string): string {
+  return useAgentText().sessionText(sessionId, undefined);
+}
+
 /** One message of a peek: who wrote it, when, and its text. */
 export interface PeekMessage {
   readonly key: string;
