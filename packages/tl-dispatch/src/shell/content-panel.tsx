@@ -1,3 +1,4 @@
+import { HeaderStartContext } from "@legion/ui/lib/header-start";
 import { cn } from "@legion/ui/lib/utils";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { CommandButton } from "@/commands/command-button";
@@ -33,7 +34,11 @@ function useStuck(
 /** The inverted L's content panel: a card with the theme's large corner, inset 8 px from the window.
  *  Its content is clipped to the corner; the sticky row above it is not. At rest the row has the
  *  panel's top corners; stuck, it is square, and its strip hides the page in the inset and draws
- *  the panel's top edge across the side edges. The outline issue page frames itself. */
+ *  the panel's top edge across the side edges. The outline issue page frames itself.
+ *
+ *  With the sidebar folded, Show sidebar starts a rebuilt page's own header bar
+ *  (`HeaderStartContext`), so the panel draws one bar; only a page upstream draws gets the row
+ *  above it (FR5). */
 export function ContentPanel({
   children,
   fillsViewport,
@@ -41,6 +46,7 @@ export function ContentPanel({
   marginRail,
   openerRef,
   sidebarFolded,
+  flush,
 }: {
   children: ReactNode;
   fillsViewport: boolean;
@@ -48,12 +54,25 @@ export function ContentPanel({
   /** The margin is folded to its rail at the right edge. */
   marginRail: boolean;
   openerRef?: RefObject<HTMLButtonElement | null>;
-  /** The sidebar is folded away, so the panel fills the window and its top row shows the sidebar again. */
+  /** The sidebar is folded away, so the panel fills the window and shows Show sidebar at its top. */
   sidebarFolded: boolean;
+  /** The page is rebuilt and draws its own header bar, which takes Show sidebar (FR4). */
+  flush: boolean;
 }) {
   const mark = useRef<HTMLDivElement>(null);
   const row = useRef<HTMLDivElement>(null);
-  const stuck = useStuck(mark, row, sidebarFolded && !issueFrame);
+  const folded = sidebarFolded && !issueFrame;
+  const hasRow = folded && !flush;
+  const stuck = useStuck(mark, row, hasRow);
+  const showSidebar = folded ? (
+    <CommandButton
+      commandId="global.toggle-sidebar"
+      label="Show sidebar"
+      ref={openerRef}
+      size="icon-sm"
+      tooltipSide="bottom"
+    />
+  ) : null;
   return (
     <div
       // The issue frame keeps both boxes, drawn as their contents, so main and the margin stay
@@ -66,14 +85,15 @@ export function ContentPanel({
               // (frame.css). From 768 px the inset is the `inset` length, 8 px, as the margins say.
               "flex min-w-0 flex-1 flex-col border-border bg-card [--panel-inset:--spacing(2)] max-md:border-t md:order-2 md:my-inset md:mr-inset md:rounded-lg md:border",
               fillsViewport ? "min-h-0" : "md:min-h-[calc(100dvh-2*var(--panel-inset))]",
-              sidebarFolded ? "md:ml-inset [--panel-row:--spacing(11)]" : null
+              sidebarFolded ? "md:ml-inset" : null,
+              hasRow ? "[--panel-row:--spacing(11)]" : null
             )
       }
       // The folded margin's rail beside it is upstream's; frame.css keeps the panel clear of it.
       data-margin-rail={!issueFrame && marginRail ? "" : undefined}
       data-testid={issueFrame ? undefined : "content-panel"}
     >
-      {sidebarFolded && !issueFrame ? (
+      {hasRow ? (
         <>
           <div aria-hidden ref={mark} />
           {/* A sticky row for Show sidebar. Its strip is drawn only while it is stuck. */}
@@ -83,13 +103,7 @@ export function ContentPanel({
             data-testid="panel-header"
             ref={row}
           >
-            <CommandButton
-              commandId="global.toggle-sidebar"
-              label="Show sidebar"
-              ref={openerRef}
-              size="icon-sm"
-              tooltipSide="bottom"
-            />
+            {showSidebar}
           </div>
         </>
       ) : null}
@@ -99,12 +113,12 @@ export function ContentPanel({
             ? "contents"
             : cn(
                 "flex-1 md:overflow-clip md:rounded-b-lg",
-                sidebarFolded ? null : "md:rounded-t-lg",
+                hasRow ? null : "md:rounded-t-lg",
                 fillsViewport ? "flex min-h-0 flex-col xl:flex-row" : "xl:flex"
               )
         }
       >
-        {children}
+        <HeaderStartContext value={hasRow ? null : showSidebar}>{children}</HeaderStartContext>
       </div>
     </div>
   );

@@ -2,6 +2,7 @@ import { GroupHeaderSkeleton, ListRowSkeleton } from "@legion/ui/blocks/list-row
 import { RecordHeaderSkeleton } from "@legion/ui/blocks/record-header";
 import { LoadingState } from "@legion/ui/blocks/states";
 import { Skeleton } from "@legion/ui/components/skeleton";
+import { useHeaderStart } from "@legion/ui/lib/header-start";
 import { headerBarClass } from "@legion/ui/lib/header-styles";
 import { metricCardOutlineClass, metricColumnsClass } from "@legion/ui/lib/metric-styles";
 import { type ReactNode, useEffect, useSyncExternalStore } from "react";
@@ -99,6 +100,17 @@ export function SkeletonRows({
  *  record's header, or a dashboard's card outlines. */
 export type PageSkeletonKind = "list" | "two-line-list" | "record" | "dashboard";
 
+/** A header's bar while its page loads: the frame's control, as the real header draws it (FR5),
+ *  and a still title. */
+function SkeletonBar(): ReactNode {
+  return (
+    <div className={headerBarClass}>
+      {useHeaderStart()}
+      <Skeleton className="h-3 w-24" />
+    </div>
+  );
+}
+
 /** A page that is not an issue's while its code loads: the header's bar, flush where the page's
  *  real header draws, and under it what its `kind` draws (ES4). A record is `RecordSkeleton`. */
 export function PageSkeleton({
@@ -111,9 +123,7 @@ export function PageSkeleton({
   if (kind === "record") return <RecordSkeleton label={label} />;
   return (
     <div aria-busy="true" className="flex min-h-0 flex-1 flex-col">
-      <div className={headerBarClass}>
-        <Skeleton className="h-3 w-24" />
-      </div>
+      <SkeletonBar />
       {kind === undefined ? (
         <LoadingState label={label} />
       ) : kind === "dashboard" ? (

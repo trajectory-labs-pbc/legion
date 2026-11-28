@@ -72,6 +72,7 @@ export function AppShell({ user }: { user: AuthenticatedUser }) {
           issueFrame={shell.issueFrame}
           marginRail={shell.hasMargin && preferences.marginHidden}
           openerRef={overlays.openerRef}
+          flush={shell.flush}
           sidebarFolded={preferences.sidebarHidden && !shell.inDrawer}
         >
           <MainRegion shell={shell} />

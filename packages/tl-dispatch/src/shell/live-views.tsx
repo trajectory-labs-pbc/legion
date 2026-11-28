@@ -1,3 +1,4 @@
+import { HeaderStartContext, useHeaderStart } from "@legion/ui/lib/header-start";
 import { type ReactNode, Suspense, useLayoutEffect } from "react";
 
 import { useMountedConversations } from "@/data/live-views";
@@ -13,6 +14,7 @@ const AgentConversation = lazyNamed(() => import("@/features/agents"), "AgentCon
  */
 export function LiveViews({ front }: { front: string | null }): ReactNode {
   const { mounted, show } = useMountedConversations();
+  const start = useHeaderStart();
   // Before paint, so the view the address names mounts in the commit the address changed in.
   useLayoutEffect(() => show(front), [front, show]);
   return mounted.map((sessionId) => {
@@ -28,7 +30,10 @@ export function LiveViews({ front }: { front: string | null }): ReactNode {
       >
         <ErrorBoundary region="this live view" resetKey={sessionId}>
           <Suspense fallback={null}>
-            <AgentConversation front={inFront} sessionId={sessionId} />
+            {/* A view behind the page draws no Show sidebar: the page in front has the one. */}
+            <HeaderStartContext value={inFront ? start : null}>
+              <AgentConversation front={inFront} sessionId={sessionId} />
+            </HeaderStartContext>
           </Suspense>
         </ErrorBoundary>
       </div>

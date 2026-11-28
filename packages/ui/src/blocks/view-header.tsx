@@ -1,19 +1,20 @@
 import { useRender } from "@base-ui/react/use-render";
 import { cn } from "cn";
 import type { ReactNode } from "react";
+import { useHeaderStart } from "#registry/legion/lib/header-start";
 import { headerBarClass, headerEndClass } from "#registry/legion/lib/header-styles";
 import { textVariants } from "#registry/legion/lib/typography";
 import { isDrawn } from "#registry/legion/lib/utils";
 import { SurfaceTitle } from "#registry/legion/ui/heading";
 
-/** A view's one header row, 44 px with a line under it (FR3): at the left the frame's control, the
- *  title, its count and the view's tabs; at the right the view's controls. The title always
- *  shows, and no tab repeats it. When the row is too narrow, the title truncates first, then the
- *  tabs scroll sideways in their box; nothing is clipped, and the end never shrinks. */
+/** A view's one header row, 44 px with a line under it (FR3): at the left the frame's control
+ *  (`HeaderStartContext`), the title, its count and the view's tabs; at the right the view's
+ *  controls. The title always shows, and no tab repeats it. When the row is too narrow, the title
+ *  truncates first, then the tabs scroll sideways in their box; nothing is clipped, and the end
+ *  never shrinks. */
 function ViewHeader({
   title,
   count,
-  start,
   tabs,
   end,
 }: {
@@ -22,15 +23,13 @@ function ViewHeader({
   /** The number of rows the view lists, once its read is ready, zero included; a dashboard and a
    *  record pass none. */
   count?: number;
-  /** The frame's control before the title, such as Show sidebar. */
-  start?: ReactNode;
   /** The views, each a `HeaderTab`. */
   tabs?: ReactNode;
   end?: ReactNode;
 }) {
   return (
     <header className={headerBarClass} data-slot="view-header">
-      {start}
+      {useHeaderStart()}
       {/* It gives up its width a hundred times faster than the tabs, so it truncates first. */}
       <SurfaceTitle className="min-w-0 shrink-100 truncate" size="group">
         {title}

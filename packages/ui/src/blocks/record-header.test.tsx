@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { render, screen } from "@testing-library/react";
 
 import { RecordHeader, RecordHeaderSkeleton } from "#registry/legion/blocks/record-header";
+import { HeaderStartContext } from "#registry/legion/lib/header-start";
 
 const breadcrumb = (
   <nav aria-label="Breadcrumb">
@@ -70,8 +71,28 @@ describe("RecordHeader", () => {
   it("while the record loads, draws the bar and the title's place as still blocks, hidden from readers", () => {
     const { container } = render(<RecordHeaderSkeleton />);
     const skeleton = container.querySelector("[data-slot=record-header-skeleton]");
-    expect(skeleton?.getAttribute("aria-hidden")).toBe("true");
-    expect(skeleton?.querySelectorAll("[data-slot=skeleton]")).toHaveLength(2);
+    const blocks = skeleton?.querySelectorAll("[data-slot=skeleton]") ?? [];
+    expect(blocks).toHaveLength(2);
+    for (const block of blocks) expect(block.getAttribute("aria-hidden")).toBe("true");
+    expect(skeleton?.textContent).toBe("");
     expect(classes(skeleton?.firstElementChild)).toEqual(expect.arrayContaining(["h-11"]));
+  });
+
+  it("starts its bar with the frame's control, loaded or loading, and keeps it readable", () => {
+    const start = <button type="button">Show sidebar</button>;
+    const { container } = render(
+      <HeaderStartContext value={start}>
+        <RecordHeader breadcrumb={breadcrumb} title="build-07" />
+        <RecordHeaderSkeleton />
+      </HeaderStartContext>
+    );
+    const bars = [
+      container.querySelector("[data-slot=record-header]")?.firstElementChild,
+      container.querySelector("[data-slot=record-header-skeleton]")?.firstElementChild,
+    ];
+    for (const bar of bars) {
+      expect(bar?.firstElementChild?.textContent).toBe("Show sidebar");
+    }
+    expect(screen.getAllByRole("button", { name: "Show sidebar" })).toHaveLength(2);
   });
 });

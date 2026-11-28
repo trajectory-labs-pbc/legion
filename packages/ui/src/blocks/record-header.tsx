@@ -1,6 +1,7 @@
 import { cn } from "cn";
 import type { ReactNode } from "react";
 
+import { useHeaderStart } from "#registry/legion/lib/header-start";
 import { headerBarClass, headerEndClass } from "#registry/legion/lib/header-styles";
 import { headingVariants } from "#registry/legion/lib/typography";
 import { isDrawn } from "#registry/legion/lib/utils";
@@ -11,8 +12,8 @@ import { Skeleton } from "#registry/legion/ui/skeleton";
 const TITLE_BOX = "px-gutter pt-6 pb-3";
 const TITLE_MEASURE = "mx-auto w-full max-w-180";
 
-/** A record page's header (IV4, IV5): a 44 px bar with the breadcrumb, the way back, at the left
- *  and `end` at the right, then the title under it, on the body's measure. The title is the
+/** A record page's header (IV4, IV5): a 44 px bar with the frame's control
+ *  (`HeaderStartContext`) and the breadcrumb, the way back, at the left and `end` at the right, then the title under it, on the body's measure. The title is the
  *  surface's title at 20 px and wraps, never truncating. A page whose record did not load draws
  *  the bar alone, with no title. Facts go in the properties panel, not in more rows here. */
 function RecordHeader({
@@ -30,6 +31,7 @@ function RecordHeader({
   /** The record's actions and its menu, at the right of the bar. */
   end?: ReactNode;
 }) {
+  const start = useHeaderStart();
   const heading = (
     <div className="flex min-w-0 items-start gap-2">
       {isDrawn(leading) ? (
@@ -46,6 +48,7 @@ function RecordHeader({
   return (
     <header className="flex shrink-0 flex-col" data-slot="record-header">
       <div className={headerBarClass}>
+        {start}
         <div className="min-w-0">{breadcrumb}</div>
         {isDrawn(end) ? <div className={headerEndClass}>{end}</div> : null}
       </div>
@@ -58,12 +61,13 @@ function RecordHeader({
   );
 }
 
-/** A record's header while the record loads (ES4): the bar with a still breadcrumb, and a still
- *  title where the title draws. No rows: the body is not known yet. */
+/** A record's header while the record loads (ES4): the bar with the frame's control and a still
+ *  breadcrumb, and a still title where the title draws. No rows: the body is not known yet. */
 function RecordHeaderSkeleton() {
   return (
-    <div aria-hidden className="flex shrink-0 flex-col" data-slot="record-header-skeleton">
+    <div className="flex shrink-0 flex-col" data-slot="record-header-skeleton">
       <div className={headerBarClass}>
+        {useHeaderStart()}
         <Skeleton className="h-3 w-40" />
       </div>
       <div className={TITLE_BOX}>

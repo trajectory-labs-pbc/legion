@@ -2,17 +2,20 @@ import { describe, expect, it } from "bun:test";
 import { render, screen } from "@testing-library/react";
 
 import { HeaderTab, ViewHeader } from "#registry/legion/blocks/view-header";
+import { HeaderStartContext } from "#registry/legion/lib/header-start";
 
 describe("ViewHeader", () => {
   it("is one 44 px row with a line under it: the control, the h1, the count, the tabs, then the end", () => {
     const { container } = render(
-      <ViewHeader
-        count={12}
-        end={<button type="button">Display</button>}
-        start={<button type="button">Show sidebar</button>}
-        tabs={<a href="/answers">Answered by you</a>}
-        title="Inbox"
-      />
+      // The frame's control comes from the frame, not from the page.
+      <HeaderStartContext value={<button type="button">Show sidebar</button>}>
+        <ViewHeader
+          count={12}
+          end={<button type="button">Display</button>}
+          tabs={<a href="/answers">Answered by you</a>}
+          title="Inbox"
+        />
+      </HeaderStartContext>
     );
     const header = container.querySelector("header");
     expect(header?.className).toContain("h-11");

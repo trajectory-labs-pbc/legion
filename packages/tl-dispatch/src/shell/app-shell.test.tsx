@@ -157,7 +157,7 @@ describe("AppShell", () => {
 
   test.each(
     foldKeys
-  )("%s folds the sidebar away: the panel fills the window under a row that shows it again", async (_key, init) => {
+  )("%s folds the sidebar away: the panel fills the window, and the page's header bar shows it again", async (_key, init) => {
     const { part, button } = await foldable();
     expect(part("main-content")?.getAttribute("data-shell-layout")).toBe("standard");
     expect(part("panel-header")).toBeNull();
@@ -166,27 +166,22 @@ describe("AppShell", () => {
     press(init);
     expect(part("main-content")?.getAttribute("data-shell-layout")).toBe("full-width");
     expect(part("sidebar")).toBeNull();
-    // Inset 8 px on all four sides, with a 44 px row on top that holds only Show sidebar and
-    // stays in view while the page scrolls, over a strip that hides the page in the inset.
-    expect(part("content-panel")?.className.split(" ")).toEqual(
-      expect.arrayContaining(["md:ml-inset", "[--panel-row:--spacing(11)]"])
-    );
-    const row = part("panel-header");
-    expect(row?.parentElement).toBe(part("content-panel"));
-    expect(row?.className.split(" ")).toEqual(
-      expect.arrayContaining([
-        "h-(--panel-row)",
-        "border-b",
-        "sticky",
-        "top-(--panel-inset)",
-        "bg-card",
-        "before:h-(--panel-inset)",
-        "before:bg-background",
-      ])
-    );
+    // Inset 8 px on all four sides. A rebuilt page draws one bar: Show sidebar starts its
+    // header's bar, and the panel adds no row of its own above it (FR5).
+    const panel = part("content-panel")?.className.split(" ");
+    expect(panel).toContain("md:ml-inset");
+    expect(panel).not.toContain("[--panel-row:--spacing(11)]");
+    expect(part("panel-header")).toBeNull();
+    const bar = part("main-content")?.querySelector('[data-slot="view-header"]');
+    const show = button("Show sidebar");
+    expect(show !== null && bar?.contains(show) === true).toBe(true);
+    const title = bar?.querySelector("h1");
     expect(
-      [...(row?.querySelectorAll("button") ?? [])].map((b) => b.getAttribute("aria-label"))
-    ).toEqual(["Show sidebar"]);
+      title && show ? show.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING : 0
+    ).toBeTruthy();
+    expect(
+      part("content-panel")?.querySelectorAll('button[aria-label="Show sidebar"]')
+    ).toHaveLength(1);
     press(init);
     expect(part("main-content")?.getAttribute("data-shell-layout")).toBe("standard");
     expect(part("panel-header")).toBeNull();
@@ -277,6 +272,29 @@ describe("AppShell", () => {
     moveTo("/agents/s-1/live");
     expect(live()).toBe(opened);
     expect(opened?.dataset.front).toBe("true");
+  });
+
+  test("with the sidebar folded, a live view behind the page draws no Show sidebar: the page in front has the one", async () => {
+    holdReads("/api/v1/agents/s-1/*");
+    setWidth(768);
+    const { view, moveTo } = await mountMovable("/agents/s-1/live");
+    await liveViewArrives();
+    const fold = { key: "S", shiftKey: true };
+    press(fold);
+    const shows = () => [
+      ...view.container.querySelectorAll(
+        '[data-testid="content-panel"] button[aria-label="Show sidebar"]'
+      ),
+    ];
+    const live = () => view.container.querySelector('main [data-testid="agent-live-view"]');
+    // In front, the conversation's header starts with it.
+    expect(shows()).toHaveLength(1);
+    expect(live()?.contains(shows()[0] ?? null)).toBe(true);
+    moveTo("/no-such-page");
+    expect(live()?.getAttribute("data-front")).toBe("false");
+    expect(shows()).toHaveLength(1);
+    expect(live()?.contains(shows()[0] ?? null)).toBe(false);
+    press(fold);
   });
 
   test("SHL-28 from 1280 px the margin is a column beside the page", async () => {

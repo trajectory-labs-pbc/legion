@@ -29,6 +29,7 @@ export function ShellSkeleton(): ReactNode {
       </NavSurface>
       <ContentPanel
         fillsViewport={false}
+        flush={false}
         issueFrame={false}
         marginRail={false}
         sidebarFolded={false}
