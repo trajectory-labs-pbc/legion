@@ -1,4 +1,5 @@
 import { PropertiesPanel, Property } from "@legion/ui/blocks/properties-panel";
+import { Button } from "@legion/ui/components/button";
 import { Checkbox } from "@legion/ui/components/checkbox";
 import { Heading, HeadingSection } from "@legion/ui/components/heading";
 import { KbdSequence } from "@legion/ui/components/kbd";
@@ -7,7 +8,7 @@ import { Textarea } from "@legion/ui/components/textarea";
 import { Time } from "@legion/ui/components/time";
 import { textVariants } from "@legion/ui/lib/typography";
 import { cn } from "@legion/ui/lib/utils";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 
 import { type CommandState, defineActions } from "@/commands/actions";
 import { appCatalog, type CommandId } from "@/commands/app-catalog";
@@ -27,8 +28,8 @@ type ThreadRow = Extract<InboxListRow, { kind: "thread" }>;
 const useAskActions = defineActions(
   appCatalog,
   "inbox-ask",
-  (answer: AskAnswer): { answer: CommandState } => ({
-    answer: { enabled: answer.ready, run: answer.send },
+  ({ ready, submit }: { ready: boolean; submit: () => void }): { answer: CommandState } => ({
+    answer: { enabled: ready, run: submit },
   })
 );
 
@@ -135,7 +136,13 @@ function AskPane({ row, onAnswered }: { row: AskRow; onAnswered: (id: string) =>
   const facts = rowFacts(row);
   const { owner, title, markdown, reads } = usePlainRowText(row);
   const answer = useAskAnswer(row.ask, onAnswered);
-  useRegisterCommands(appCatalog, "inbox-ask", useAskActions(answer));
+  // The key and the button submit the form, so upstream's submit decides what a typed question is.
+  const form = useRef<HTMLFormElement>(null);
+  useRegisterCommands(
+    appCatalog,
+    "inbox-ask",
+    useAskActions({ ready: answer.ready, submit: () => form.current?.requestSubmit() })
+  );
   const { ask } = row;
   return (
     <PaneFrame
@@ -149,13 +156,30 @@ function AskPane({ row, onAnswered }: { row: AskRow; onAnswered: (id: string) =>
               {answer.failure}
             </p>
           )}
-          <KeyHint commandId="inbox-ask.answer" />
-          <CommandButton
-            commandId="inbox-ask.answer"
-            loading={answer.sending}
-            showIfDisabled
-            variant="default"
-          />
+          {answer.questionChoice ? (
+            <>
+              <Button disabled={answer.sending} onClick={answer.sendAsAnswer} variant="outline">
+                Send as answer
+              </Button>
+              <Button
+                disabled={answer.sending}
+                loading={answer.askingBack}
+                onClick={answer.askBack}
+              >
+                Ask back
+              </Button>
+            </>
+          ) : (
+            <>
+              <KeyHint commandId="inbox-ask.answer" />
+              <CommandButton
+                commandId="inbox-ask.answer"
+                loading={answer.sending}
+                showIfDisabled
+                variant="default"
+              />
+            </>
+          )}
         </>
       }
       kind={facts.kindLabel}
@@ -186,14 +210,16 @@ function AskPane({ row, onAnswered }: { row: AskRow; onAnswered: (id: string) =>
         source={markdown.source}
         tree={markdown.tree}
       />
-      <Options answer={answer} />
-      <Textarea
-        aria-label="Note"
-        onChange={(event) => answer.setNote(event.target.value)}
-        placeholder={answer.notePlaceholder}
-        rows={3}
-        value={answer.note}
-      />
+      <form className="contents" onSubmit={answer.submit} ref={form}>
+        <Options answer={answer} />
+        <Textarea
+          aria-label="Note"
+          onChange={(event) => answer.setNote(event.target.value)}
+          placeholder={answer.notePlaceholder}
+          rows={3}
+          value={answer.note}
+        />
+      </form>
     </PaneFrame>
   );
 }

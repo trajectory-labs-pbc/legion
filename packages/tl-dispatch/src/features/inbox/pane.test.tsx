@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http } from "msw";
 
 import type { InboxRow } from "@/upstream/contract";
 import { KeymapProvider } from "@/upstream/shell";
 import { renderApp } from "../../../tests/app";
 import { INBOX_ASKS, INBOX_READS, inboxReads } from "../../../tests/inbox";
 import { answerReads, waitFor } from "../../../tests/network";
+import { answerRequests } from "../../../tests/upstream";
 import { setWidth } from "../../../tests/viewport";
 import { signedInClient } from "../../../tests/writes";
 import { InboxPage } from "./page";
@@ -66,5 +68,24 @@ describe("the Inbox's reading pane", () => {
     expect(within(pane() ?? document.body).queryByRole("radio")).toBeNull();
     await userEvent.keyboard("{Escape}");
     expect(pane()).toBeNull();
+  });
+
+  test("a question typed with no option picked is not sent as the answer", async () => {
+    const answered: string[] = [];
+    answerRequests(
+      http.post("/api/v1/asks/:id/answer", ({ request }) => {
+        answered.push(request.url);
+        return new Promise<Response>(() => {});
+      })
+    );
+    await draw(`/?item=${ASKS[0]?.id}`);
+    const shown = pane();
+    if (shown === null) throw new Error("no reading pane");
+    await userEvent.type(within(shown).getByRole("textbox", { name: "Note" }), "Should we wait?");
+    await userEvent.click(within(shown).getByRole("button", { name: "Send answer" }));
+    expect(answered).toEqual([]);
+    expect(within(shown).getByRole("button", { name: "Ask back" })).toBeDefined();
+    expect(within(shown).getByRole("button", { name: "Send as answer" })).toBeDefined();
+    expect(within(shown).queryByRole("button", { name: "Send answer" })).toBeNull();
   });
 });
