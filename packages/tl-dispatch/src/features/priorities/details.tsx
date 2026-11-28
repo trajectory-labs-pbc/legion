@@ -1,3 +1,4 @@
+import { ListView } from "@legion/ui/blocks/list-view";
 import { PropertiesPanel, Property } from "@legion/ui/blocks/properties-panel";
 import { Heading } from "@legion/ui/components/heading";
 import { StateGlyph, type StateShape } from "@legion/ui/components/state-glyph";
@@ -88,7 +89,7 @@ export function PriorityProperties({
 
 /**
  * A priority's description on the text box's measure, then the issues that advance it, a titled
- * list at the full width (IV2, TY10). Its blocks are the text box's own, so the record page and
+ * `ListView` at the column's full width (IV2). Its blocks are the text box's own, so the record page and
  * the peek each place them. `kind` says where it draws, for the list's loading and failure.
  */
 export function PriorityBody({
@@ -124,11 +125,15 @@ export function PriorityBody({
           read={issues}
         >
           {(rows) => (
-            <div className="py-1">
-              {rows.map((issue) => (
-                <IssueRow issue={issue} key={issue.key} />
-              ))}
-            </div>
+            <ListView
+              aria-label="Issues"
+              groups={[
+                {
+                  key: "work",
+                  rows: rows.map((issue) => ({ key: issue.key, node: <IssueRow issue={issue} /> })),
+                },
+              ]}
+            />
           )}
         </ReadView>
       </section>
@@ -136,7 +141,7 @@ export function PriorityBody({
   );
 }
 
-/** The priority in a peek over the list (IV9): its kind in the bar, Open priority at the foot. */
+/** The priority in a peek over the list (IV3): its kind in the bar, Open priority at the foot. */
 export function PriorityPeek({ row, place }: { row: PriorityRow; place: number }): ReactNode {
   return (
     <Peek

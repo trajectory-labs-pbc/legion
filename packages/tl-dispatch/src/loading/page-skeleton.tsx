@@ -102,7 +102,7 @@ export function PageSkeleton({ label }: { label: string }): ReactNode {
   );
 }
 
-/** A record's page while it loads (ES6): its frame at once, and after the one wait its header's
+/** A record's page while it loads (ES4): its frame at once, and after the one wait its header's
  *  bar with a still breadcrumb and a still title. No rows and no lines: its body is not known. */
 export function RecordSkeleton({ label }: { label: string }): ReactNode {
   const due = useSkeletonDue();
@@ -115,7 +115,7 @@ export function RecordSkeleton({ label }: { label: string }): ReactNode {
 
 const PANE_LINES = ["w-4/5", "w-3/5", "w-2/3"];
 
-/** A pane's body while it loads (ES6): three still lines after the one wait, never a sentence. */
+/** A pane's body while it loads (ES4): three still lines after the one wait, never a sentence. */
 export function PaneSkeleton({ label }: { label: string }): ReactNode {
   const due = useSkeletonDue();
   return (

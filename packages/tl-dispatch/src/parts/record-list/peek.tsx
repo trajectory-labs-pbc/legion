@@ -18,7 +18,7 @@ export function KeyHint({ commandId }: { commandId: CommandId }): ReactNode {
 }
 
 /**
- * The peek (IV3, IV9): the record's `Pane` over the list, under the view header. It fades in
+ * The peek (IV3): the record's `Pane` over the list, under the view header. It fades in
  * (MO2). Its bar holds what the record is (its key, else its kind) and Close; its foot holds one
  * outline button, "Open <record>", with its key. A list on `useRecordList` takes the default
  * commands; a list with its own names its own.

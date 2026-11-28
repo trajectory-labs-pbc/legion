@@ -41,7 +41,7 @@ The sidebar has its own gutter of 16 px: `p-inset` on its surface and `px-2` in 
 
 **GP4** The vertical rhythm has three steps: 24 px (`gap-6`) between the sections of a page or a pane, 12 px (`gap-3`) between a section's heading and its body, and 8 px (`gap-2`) between the items of a stack. A record's main column and a pane take `py-6`. A card's padding is 16 px (`p-4`). Pages: all. Check: reviewer.
 
-## Type (TY4 to TY10)
+## Type (TY4 to TY9)
 
 **TY4** Type comes only from `SurfaceTitle`, `Heading` and `textVariants`; `tokens.md` lists the recipes. No raw `text-*`, `font-*`, `leading-*` or `tracking-*` class in a page. Body and rows are 14 px; metadata is 12 px; a metric's figure is 16 px; a record's title is 20 px. Linear publishes no app text size (its site uses 13 and 15 px); this app keeps the 14/12 scale. Check: a design-rule test fails on a raw size, weight, `leading-*` or `tracking-*` class outside `packages/ui`, an arbitrary size or weight (`text-[13px]`, `font-[550]`) included. `font-mono` is the code face (`tokens.md`), not a size, so the test allows it.
 
@@ -55,4 +55,3 @@ The sidebar has its own gutter of 16 px: `p-inset` on its surface and `px-2` in 
 
 **TY9** Reading text is the `reading` recipe of `packages/ui/src/lib/typography.ts` (`Markdown size="reading"`): a 16 px body, headings at 20, 16 and 14 px, so no heading in a body is larger than its record's title. Reading text is what a person reads as a document: a spec and a spec's opening in a peek, a description, a document, and an ask's question. A chat's turns, in the conversation and in a peek, and a message in a list or a pane are `compact`, the 14 px of the text around them. The measure is `max-w-180`, set once by the text box (IV2), never by the text's own stylesheet. A code block is `bg-muted`. `src/markdown.css` names tokens only. Check: reviewer; the design-rule tests for the stylesheet's literals.
 
-**TY10** A heading inside a page has two sizes. A section of a record or of settings (Description, Activity, Notifications) is `Heading size="section"`, 16 px. A titled list (Merges, Work, a group of rows under one name) is `Heading size="group"`, 14 px, and it moves with its list to the full width (IV2). Neither is larger than the record's title (20 px), and a label over a field or a property is `size="label"`. Linear: the issue view's section titles and its sub-issues list. Pages: issue, priority, delivery, settings. Check: reviewer.

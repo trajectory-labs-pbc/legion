@@ -11,7 +11,7 @@ import { Skeleton } from "#registry/legion/ui/skeleton";
 const TITLE_BOX = "px-gutter pt-6 pb-3";
 const TITLE_MEASURE = "mx-auto w-full max-w-180";
 
-/** A record's header (IV4, IV5, IV10). With a breadcrumb: a 44 px bar with the breadcrumb, the
+/** A record's header (IV4, IV5). With a breadcrumb: a 44 px bar with the breadcrumb, the
  *  way back, at the left and `end` at the right, then the title under it, on the body's measure.
  *  Without one, as in a peek: the title in the bar, with `end` beside it. The title is the
  *  surface's title at 20 px and wraps, never truncating. A page whose record did not load draws
@@ -72,7 +72,7 @@ function RecordHeader({
   );
 }
 
-/** A record's header while the record loads (ES6): the bar with a still breadcrumb, and a still
+/** A record's header while the record loads (ES4): the bar with a still breadcrumb, and a still
  *  title where the title draws. No rows: the body is not known yet. */
 function RecordHeaderSkeleton() {
   return (

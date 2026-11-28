@@ -19,7 +19,7 @@ interface Crumb {
   link?: ReactElement;
 }
 
-/** A record page's way back to its list (IV10): each step a link, the last the page itself. */
+/** A record page's way back to its list (IV4): each step a link, the last the page itself. */
 function RecordBreadcrumb({ trail }: { trail: readonly Crumb[] }): ReactNode {
   return (
     <Breadcrumb>

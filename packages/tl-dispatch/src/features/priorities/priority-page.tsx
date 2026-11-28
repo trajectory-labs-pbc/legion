@@ -14,8 +14,8 @@ import { useDocumentTitle } from "@/upstream/shell";
 import { PriorityBody, PriorityProperties } from "./details";
 
 /** `/priorities/:id`: one priority as a record, its properties in the panel at the right. While
- *  it loads, its header's skeleton (ES6); when it fails or is gone, the state under the header's
- *  bar, with the way back (ES7). */
+ *  it loads, its header's skeleton (ES4); when it fails or is gone, the state under the header's
+ *  bar, with the way back (ES6). */
 export function PriorityPage(): ReactNode {
   const { id } = usePageParams(routes.priorities.priority);
   const read = usePriorities();

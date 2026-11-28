@@ -44,7 +44,7 @@ function PeekMessages({ agent }: { agent: AgentRowFacts }): ReactNode {
 }
 
 /**
- * A peek at one agent over the list (IV3, IV9): what it works on and its last messages with the
+ * A peek at one agent over the list (IV3): what it works on and its last messages with the
  * reader, with the way into its conversation. The list keeps its keys while it shows.
  */
 export function AgentPeek({ agent, onClose }: { agent: AgentRowFacts; onClose: () => void }) {

@@ -24,7 +24,7 @@ function EditingBreadcrumb({ project, slug }: { project: string; slug: string })
  * A project document. It opens in the read view; `?mode=edit` opens upstream's live editor on the
  * same address, and so do the addresses that name what only the editor shows: a comment
  * (`?comment=`) and an earlier version (`?version=`). Over the editor, the breadcrumb is the way
- * back: its document step opens the read view (IV10).
+ * back: its document step opens the read view (IV4).
  */
 export function DocumentRoutePage(): ReactNode {
   const { key, slug } = usePageParams(routes.document.document);
