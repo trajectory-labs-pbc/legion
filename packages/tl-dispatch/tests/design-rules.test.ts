@@ -242,6 +242,13 @@ const PLACED: readonly [string, string, readonly string[]][] = [
     [RULES.recordLink],
   ],
   ["src/parts/refs/x.tsx", "<PageLink page={routes.document.document} params={p} />", []],
+  [
+    "src/shell/me.tsx",
+    "<PageLink page={routes.people.person} params={{ login }} />",
+    [RULES.recordLink],
+  ],
+  ["src/features/x/failed.tsx", "<ErrorState title={t} />", [RULES.pageFailure]],
+  ["src/parts/read-view/x.tsx", "<ErrorState title={t} />", []],
   ["src/features/x/list-link.tsx", "<PageLink page={routes.priorities.list} />", []],
   [
     "src/features/x/route.tsx",

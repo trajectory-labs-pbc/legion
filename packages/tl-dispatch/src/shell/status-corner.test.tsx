@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, jest, spyOn, test } from "bun:test";
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useNotices } from "@/stores/notices";
 import { liveSocketFor } from "@/upstream/live";
 import { mount } from "../../tests/mount";
 import { settle } from "../../tests/react";
@@ -114,6 +115,30 @@ describe("StatusCorner", () => {
       expect([cleared, started]).toEqual([1, 0]);
     });
     view.unmount();
+  });
+
+  test("a copy's notice is a status line for 5 s, held under the pointer; a failed one is an alert", async () => {
+    await onFakeClock(async () => {
+      const view = corner();
+      const status = () => view.container.querySelector('[role="status"] [data-testid="notice"]');
+      settle(() => useNotices.getState().say("Copied link"));
+      expect(status()?.textContent).toBe("Copied link");
+      expect(view.container.querySelector('[role="alert"]')).toBeNull();
+      settle(() => status()?.dispatchEvent(new PointerEvent("pointerover", { bubbles: true })));
+      settle(() => jest.advanceTimersByTime(20_000));
+      expect(status()?.textContent).toBe("Copied link");
+      settle(() => status()?.dispatchEvent(new PointerEvent("pointerout", { bubbles: true })));
+      settle(() => jest.advanceTimersByTime(4_999));
+      expect(status()).not.toBeNull();
+      settle(() => jest.advanceTimersByTime(1));
+      expect(status()).toBeNull();
+      settle(() => useNotices.getState().say("Could not copy.", true));
+      expect(view.container.querySelector('[role="alert"]')?.textContent).toBe("Could not copy.");
+      expect(status()).toBeNull();
+      settle(() => jest.advanceTimersByTime(5_000));
+      expect(view.container.querySelector('[role="alert"]')).toBeNull();
+      view.unmount();
+    });
   });
 
   test("control: a refused sign-out stays while its retry is out", async () => {

@@ -10,7 +10,7 @@ export {
   PullRequestLink,
   recordHref,
 } from "./links";
-export { RecordKey } from "./record-key";
+export { type Copies, RecordCopies } from "./record-copies";
 export type { RefProps, RefVariant } from "./ref-shape";
 export {
   ActorRef,

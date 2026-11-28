@@ -1,7 +1,6 @@
 import { ListRow } from "@legion/ui/blocks/list-row";
 import { ListView } from "@legion/ui/blocks/list-view";
-import { EmptyState, ErrorState } from "@legion/ui/blocks/states";
-import { Button } from "@legion/ui/components/button";
+import { EmptyState } from "@legion/ui/blocks/states";
 import { StateGlyph, type StateShape } from "@legion/ui/components/state-glyph";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
@@ -9,11 +8,11 @@ import { BotIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { type AgentGroup, type AgentRowFacts, useAgentsList } from "@/data/agents";
-import { SkeletonRows } from "@/loading/page-skeleton";
 import { usePageNavigate, usePageSearch } from "@/navigation/hooks";
 import { routes } from "@/navigation/routes";
 import { useFoldGroups } from "@/parts/fold-group";
 import { NeedsYouMark } from "@/parts/needs-you";
+import { ReadView } from "@/parts/read-view";
 import { useRecordList } from "@/parts/record-list";
 import { AgentLink } from "@/parts/refs";
 import { ViewHeader } from "@/parts/view-header";
@@ -87,7 +86,7 @@ export function AgentsListPage(): ReactNode {
   const list = useAgentsList();
   const navigate = usePageNavigate();
   const { item } = usePageSearch(routes.agents.list);
-  const groups = list.state === "ready" ? list.groups : [];
+  const groups = list.state === "ready" ? list.data : [];
   const rows = groups.flatMap((group) => group.rows);
   const peekedRow = rows.find((row) => row.sessionId === item);
   // The agents in upstream's groups, each under its header, which folds it; the folds are kept.
@@ -114,47 +113,36 @@ export function AgentsListPage(): ReactNode {
       }),
   });
 
-  let body: ReactNode;
-  if (list.state === "loading") {
-    body = <SkeletonRows label="Loading agents" />;
-  } else if (list.state === "error") {
-    // The server's message is no sentence for the reader (ES6).
-    body = (
-      <ErrorState
-        action={
-          <Button onClick={list.retry} size="sm" variant="outline">
-            Retry
-          </Button>
-        }
-        description="Dispatch did not send them."
-        title="Could not load the agents."
-      />
-    );
-  } else if (rows.length === 0) {
-    body = (
-      <EmptyState
-        description="An agent shows here once its session is running."
-        icon={<BotIcon />}
-        title="No live agents"
-      />
-    );
-  } else {
-    const now = new Date();
-    body = (
-      <ListView
-        aria-label="Agents"
-        groups={folds.draw((agent) => (
-          <AgentRow
-            agent={agent}
-            current={agent.sessionId === peeked}
-            highlighted={agent.sessionId === highlighted}
-            now={now}
-            onHighlight={highlight}
-          />
-        ))}
-      />
-    );
-  }
+  const now = new Date();
+  const body = (
+    <ReadView
+      empty={
+        <EmptyState
+          description="An agent shows here once its session is running."
+          icon={<BotIcon />}
+          title="No live agents"
+        />
+      }
+      isEmpty={() => rows.length === 0}
+      noun="the agents"
+      read={list}
+    >
+      {() => (
+        <ListView
+          aria-label="Agents"
+          groups={folds.draw((agent) => (
+            <AgentRow
+              agent={agent}
+              current={agent.sessionId === peeked}
+              highlighted={agent.sessionId === highlighted}
+              now={now}
+              onHighlight={highlight}
+            />
+          ))}
+        />
+      )}
+    </ReadView>
+  );
 
   return (
     <section className="flex min-h-0 flex-1 flex-col">

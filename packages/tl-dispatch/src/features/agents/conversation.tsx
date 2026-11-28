@@ -1,4 +1,5 @@
 import { RecordHeader } from "@legion/ui/blocks/record-header";
+import { RecordTitle } from "@legion/ui/blocks/record-view";
 import { EmptyState } from "@legion/ui/blocks/states";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
@@ -16,7 +17,7 @@ import {
 } from "@/data/agent-conversation";
 import { Message, MessageBox, MessageList, ToolCallLine } from "@/parts/conversation";
 import { Markdown } from "@/parts/markdown";
-import { AgentBreadcrumb } from "@/parts/refs";
+import { AgentBreadcrumb, RecordCopies } from "@/parts/refs";
 
 const STATUS_WORDS: Record<AgentStreamStatus, string> = {
   connecting: "Connecting",
@@ -105,29 +106,30 @@ export function AgentConversation({
         <ConversationCommands canSend={conversation.draft.trim() !== ""} send={conversation.send} />
       ) : null}
       <RecordHeader
-        breadcrumb={<AgentBreadcrumb name={conversation.agentName} />}
+        breadcrumb={<AgentBreadcrumb />}
         end={
-          <Text size="caption" tone="muted">
-            {status}
-          </Text>
+          <>
+            <Text size="caption" tone="muted">
+              {status}
+            </Text>
+            <RecordCopies id={sessionId} title={conversation.agentName} />
+          </>
         }
-        title={conversation.agentName}
       />
-      {conversation.turns.length === 0 ? (
-        <div className="flex min-h-0 flex-1 flex-col">
+      <MessageList
+        label={`Conversation with ${conversation.agentName}`}
+        title={<RecordTitle>{conversation.agentName}</RecordTitle>}
+      >
+        {conversation.turns.length === 0 ? (
           <EmptyState
             description="This agent's next turn appears here as it happens."
             icon={<MessagesSquareIcon />}
             title="Nothing yet"
           />
-        </div>
-      ) : (
-        <MessageList label={`Conversation with ${conversation.agentName}`}>
-          {conversation.turns.map((turn) => (
-            <TurnView key={turn.key} now={now} turn={turn} />
-          ))}
-        </MessageList>
-      )}
+        ) : (
+          conversation.turns.map((turn) => <TurnView key={turn.key} now={now} turn={turn} />)
+        )}
+      </MessageList>
       <MessageBox
         label={`Message ${conversation.agentName}`}
         onChange={conversation.setDraft}

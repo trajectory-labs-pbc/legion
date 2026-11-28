@@ -62,31 +62,54 @@ describe("RecordView", () => {
     );
   });
 
-  it("holds the body in the one text box: each block 720 px at most and centred, and a full-measure block at the column's width", () => {
+  it("holds the body in the one text box, each block 720 px at most and centred, the title its first block", () => {
     const { container } = render(
-      <RecordView aside={<nav aria-label="Outline" />} header={null}>
+      <RecordView aside={<nav aria-label="Outline" />} header={null} title="Ship the release">
         <p>Text</p>
-        <section data-measure="full">List</section>
       </RecordView>
     );
     const text = container.querySelector("[data-slot=record-view-text]");
-    expect(classes(text)).toEqual(
-      expect.arrayContaining([
-        "*:max-w-180",
-        "*:mx-auto",
-        "[&>[data-measure=full]]:-mx-gutter",
-        "[&>[data-measure=full]]:max-w-none",
-      ])
-    );
+    expect(classes(text)).toEqual(expect.arrayContaining(["*:max-w-180", "*:mx-auto"]));
+    const title = screen.getByRole("heading", { level: 1 });
+    expect(title.textContent).toBe("Ship the release");
+    expect(text?.firstElementChild?.contains(title)).toBe(true);
     expect(text?.children).toHaveLength(2);
     expect(text?.nextElementSibling).toBe(screen.getByRole("navigation", { name: "Outline" }));
   });
 
-  it("draws no panel column while the page hides the panel, and no gap above the body", () => {
+  it("scrolls the title with the text, under the bar that alone stays", () => {
+    const { container } = render(
+      <RecordView header={<header>Bar</header>} title="Ship the release">
+        <p>Text</p>
+      </RecordView>
+    );
+    const body = container.querySelector("[data-slot=record-view-body]");
+    expect(body?.contains(screen.getByRole("heading", { level: 1 }))).toBe(true);
+    expect(classes(body)).toContain("overflow-y-auto");
+  });
+
+  it("wraps a long title at 20 px and draws the glyph before it, outside its name", () => {
+    render(
+      <RecordView
+        header={null}
+        leading={<svg aria-label="Running" role="img" />}
+        title="A name long enough to need a second line"
+      >
+        <p>Text</p>
+      </RecordView>
+    );
+    const title = screen.getByRole("heading", { level: 1 });
+    expect(classes(title)).toEqual(expect.arrayContaining(["text-xl", "wrap-anywhere", "min-w-0"]));
+    expect(classes(title)).not.toContain("truncate");
+    const glyph = screen.getByRole("img", { name: "Running" });
+    expect(title.contains(glyph)).toBe(false);
+    expect(glyph.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("draws no panel column while the page hides the panel", () => {
     const { container } = view(false);
     expect(container.querySelector("[data-slot=record-view-panel]")).toBeNull();
     const body = container.querySelector("[data-slot=record-view-body]");
     expect(body?.contains(screen.getByRole("link", { name: "Body link" }))).toBe(true);
-    expect(classes(body).filter((name) => /(^|:)pt-/.test(name))).toEqual([]);
   });
 });

@@ -1,11 +1,10 @@
-import { ErrorState } from "@legion/ui/blocks/states";
-import { Button } from "@legion/ui/components/button";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect } from "react";
 import { readFailureOf } from "@/data/read-failure";
 import { NotFound } from "@/features/not-found";
 import { lazyNamed } from "@/loading/lazy-named";
 import { PageFallback } from "@/loading/page-skeleton";
+import { PageFailure } from "@/parts/read-view";
 import { credentialCapabilitiesQuery, machineLoginsQuery } from "@/upstream/queries";
 import { MachineLoginFrame } from "./frame";
 
@@ -26,15 +25,7 @@ export function MachineLoginRoute(): ReactNode {
   if (fault !== undefined) {
     return (
       <MachineLoginFrame>
-        <ErrorState
-          action={
-            <Button loading={fault.retrying} onClick={fault.retry} size="sm" variant="outline">
-              Retry
-            </Button>
-          }
-          description="Dispatch did not say whether it serves it."
-          title="Could not load the machine login page."
-        />
+        <PageFailure fault={fault} noun="the machine login page" one />
       </MachineLoginFrame>
     );
   }

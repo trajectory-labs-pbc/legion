@@ -1,1 +1,1 @@
-export { ReadView } from "./read-view";
+export { PageFailure, ReadView } from "./read-view";

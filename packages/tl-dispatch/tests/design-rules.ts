@@ -60,7 +60,9 @@ export const RULES = {
   leftWidth:
     "no wide left edge: only a column divider draws `border-l`, 1 px; a quote is muted text with `pl-4` and no line (rule SU2)",
   recordLink:
-    "a link to a record's page comes from `src/parts/refs`: no `PageLink` to `routes.issue.issue`, `routes.agents.live`, `routes.project.overview`, `routes.priorities.priority` or `routes.document.document` outside it (rule RF2)",
+    "a link to a record's page comes from `src/parts/refs`: no `PageLink` to `routes.issue.issue`, `routes.agents.live`, `routes.project.overview`, `routes.priorities.priority`, `routes.document.document` or `routes.people.person` outside it (rule RF2)",
+  pageFailure:
+    "a failed read is drawn in one place: `ReadView` or `PageFailure` of `src/parts/read-view`, no `ErrorState` outside it (rule ES6)",
   recordFrame:
     "a rebuilt record frames itself: the `pageRoute` of `routes.agents.live`, `routes.priorities.priority` or `routes.document.document` names its `layout` (`flushLayout`) (rules FR4, IV4)",
   peek: "a peek is built on `Peek` of `src/parts/record-list`: no `Pane` outside it and the Inbox's reading pane (rule IV3)",
@@ -1081,7 +1083,7 @@ function doorViolations(file: SourceFile, source: ts.SourceFile): DesignViolatio
 // ---- Record links: one part writes them ----
 /** The routes of a record's own page, which only `src/parts/refs` links to. */
 const RECORD_ROUTE =
-  /^routes\.(issue\.issue|agents\.live|project\.overview|priorities\.priority|document\.document)$/;
+  /^routes\.(issue\.issue|agents\.live|project\.overview|priorities\.priority|document\.document|people\.person)$/;
 const REFS_PART = "src/parts/refs/";
 
 /** Each `PageLink` to a record route outside the refs part (rule RF2). */
@@ -1103,6 +1105,27 @@ function recordLinkViolations(file: SourceFile, source: ts.SourceFile): DesignVi
           refuse(attribute, attribute.getText(), RULES.recordLink);
         }
       }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return violations;
+}
+
+// ---- One failure ----
+const READ_VIEW_PART = "src/parts/read-view/";
+
+/** Each `ErrorState` drawn outside the read-view part (rule ES6). */
+function failureViolations(file: SourceFile, source: ts.SourceFile): DesignViolation[] {
+  if (file.path.startsWith(READ_VIEW_PART)) return [];
+  const violations: DesignViolation[] = [];
+  const refuse = refuserOf(file, source, violations);
+  const visit = (node: ts.Node) => {
+    if (
+      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+      node.tagName.getText() === "ErrorState"
+    ) {
+      refuse(node, "<ErrorState>", RULES.pageFailure);
     }
     ts.forEachChild(node, visit);
   };
@@ -1192,6 +1215,7 @@ export async function designViolations(
         ...scriptViolations(file, source, lines, stripes),
         ...doorViolations(file, source),
         ...recordLinkViolations(file, source),
+        ...failureViolations(file, source),
         ...recordFrameViolations(file, source),
         ...listViolations(file, source),
       ];

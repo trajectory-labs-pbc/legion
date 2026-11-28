@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import type { Agent } from "@/upstream/contract";
-import { useAgents, useAgentText, usePinnedAgents } from "@/upstream/data-hooks";
+import { useAgentText, usePinnedAgents, useRegistryPolling } from "@/upstream/data-hooks";
 import {
   AGENT_GROUP_LABELS,
   AGENT_GROUPS,
@@ -12,7 +12,12 @@ import {
   tallyBySession,
   waitingOnYou,
 } from "@/upstream/logic/agents";
-import { agentMessagesQuery, inboxQuery, userAgentStateQuery } from "@/upstream/queries";
+import {
+  agentMessagesQuery,
+  agentsQuery,
+  inboxQuery,
+  userAgentStateQuery,
+} from "@/upstream/queries";
 
 import { type Read, useRead } from "./read";
 import { useSession } from "./session";
@@ -39,11 +44,6 @@ export interface AgentGroupRows {
   readonly rows: readonly AgentRowFacts[];
 }
 
-export type AgentsList =
-  | { readonly state: "loading" }
-  | { readonly state: "error"; readonly message: string; readonly retry: () => void }
-  | { readonly state: "ready"; readonly groups: readonly AgentGroupRows[] };
-
 function workingOn(agent: Agent): string {
   const roles = agent.roles ?? [];
   return roles.length > 0 ? roles.join(", ") : agent.dir;
@@ -51,24 +51,21 @@ function workingOn(agent: Agent): string {
 
 /**
  * The live agents in upstream's four groups (Needs you, Active, Idle, Quiet), each in upstream's
- * order: pinned first, then what waits on the reader. An empty group is left out.
+ * order: pinned first, then what waits on the reader. An empty group is left out. The registry is
+ * read through `useRead`, so a refusal has no Retry, and kept fresh by upstream's one poller.
  */
-export function useAgentsList(): AgentsList {
-  const { agents, current, error, isPending, refetch } = useAgents(true, true);
+export function useAgentsList(): Read<readonly AgentGroupRows[]> {
+  useRegistryPolling(true);
+  // The poller refreshes the list, so a mount asks for no second read inside its 15 s.
+  const read = useRead({ ...agentsQuery(), refetchOnMount: false });
   const inbox = useQuery(inboxQuery());
   const states = useQuery(userAgentStateQuery()).data ?? {};
   const session = useSession();
   const viewer = session.state === "ready" ? session.data.login : undefined;
   const pinned = usePinnedAgents();
   const names = useAgentText();
-  if (isPending) return { state: "loading" };
-  if (!current && agents.length === 0) {
-    return {
-      state: "error",
-      message: error ?? "Could not read the live agents.",
-      retry: () => void refetch(),
-    };
-  }
+  if (read.state !== "ready") return read;
+  const agents = read.data;
   const needsYou = tallyBySession(waitingOnYou(inbox.data ?? [], viewer));
   const now = Date.now();
   const grouped = new Map<AgentGroup, Agent[]>(AGENT_GROUPS.map((group) => [group, []]));
@@ -91,7 +88,7 @@ export function useAgentsList(): AgentsList {
     );
     return rows.length === 0 ? [] : [{ group, label: AGENT_GROUP_LABELS[group], rows }];
   });
-  return { state: "ready", groups };
+  return { state: "ready", data: groups, refreshError: read.refreshError };
 }
 
 /** An agent's name as the registry knows it, else its short session id. */

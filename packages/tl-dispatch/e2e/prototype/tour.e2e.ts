@@ -14,18 +14,17 @@ async function leftOf(page: Page, selector: string): Promise<number | undefined>
   return (await part.boundingBox())?.x;
 }
 
-/** Where the header's first visible label starts: a view header's title, or its first tab when
- *  the title is for readers alone; a record header's breadcrumb, which sits on the gutter while
- *  its title takes the reading measure (IV2). A label's box can start before its text (a tab's
+/** Where the page's first visible label starts: a view header's title, or its first tab when
+ *  the title is for readers alone; on a record, its title, the first block of the text box,
+ *  whose list keeps to the same measure (IV2). A label's box can start before its text (a tab's
  *  padding), so the text is what is measured. */
 async function headerLabelX(page: Page): Promise<number | undefined> {
   return page.evaluate(() => {
     const view = document.querySelector("[data-slot=view-header]");
-    const record = document.querySelector("[data-slot=record-header]");
-    const header = view ?? record;
-    if (header === null) return undefined;
-    const labels = view === null ? "[data-slot=breadcrumb], h1" : "h1, [data-slot=header-tab]";
-    for (const label of header.querySelectorAll(labels)) {
+    const scope = view ?? document.querySelector("[data-slot=record-title]");
+    if (scope === null) return undefined;
+    const labels = view === null ? "h1" : "h1, [data-slot=header-tab]";
+    for (const label of scope.querySelectorAll(labels)) {
       const box = label.getBoundingClientRect();
       if (box.width <= 1 || box.height <= 1) continue;
       const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
@@ -43,15 +42,15 @@ async function headerLabelX(page: Page): Promise<number | undefined> {
 
 /**
  * GP2: the view header's first visible label, the first group header's fold mark and the first
- * list row's first glyph or text start at the same x, the gutter. The label is the title's text,
- * or the first tab's where the title is for readers alone. A row's first glyph is its leading
- * part's content: the leading part's own box reaches back over the row's padding, as its
- * selection zone.
+ * list row's first glyph or text start at the same x: the gutter, or on a record the title's x
+ * (IV2). The label is the title's text, or the first tab's where the title is for readers alone.
+ * A row's first glyph is its leading part's content: the leading part's own box reaches back over
+ * the row's padding, as its selection zone.
  */
 async function expectGutterAligned(page: Page, where: string) {
   if ((await page.locator("[data-slot=list-row-content]").count()) === 0) return;
   const labelX = await headerLabelX(page);
-  expect(labelX, `${where}: the header draws a title, a tab or a breadcrumb`).not.toBeUndefined();
+  expect(labelX, `${where}: the page draws a title or a tab`).not.toBeUndefined();
   if (labelX === undefined) return;
   const row = page.locator("[data-slot=list-row]").first();
   const leading = row.locator(":scope > span:first-child:not([data-slot]) > span").first();

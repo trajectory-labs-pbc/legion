@@ -24,13 +24,12 @@ function trail(element: ReactNode) {
 }
 
 describe("the record breadcrumbs", () => {
-  test("lead back to each record's list, the page itself last and unlinked", () => {
-    expect(trail(<AgentBreadcrumb name="planner" />)).toEqual(["Agents -> /agents", "planner"]);
-    expect(trail(<PriorityBreadcrumb place={3} />)).toEqual(["Priorities -> /priorities", "#3"]);
+  test("end at each record's list, every step a link, with no step for the record itself", () => {
+    expect(trail(<AgentBreadcrumb />)).toEqual(["Agents -> /agents"]);
+    expect(trail(<PriorityBreadcrumb />)).toEqual(["Priorities -> /priorities"]);
     expect(trail(<DocumentBreadcrumb name="Release plan" project="ACME" slug="plan" />)).toEqual([
       "ACME -> /projects/ACME",
       "Documents -> /projects/ACME/documents",
-      "Release plan",
     ]);
   });
 

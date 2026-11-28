@@ -19,7 +19,8 @@ interface Crumb {
   link?: ReactElement;
 }
 
-/** A record page's way back to its list (IV4): each step a link, the last the page itself. */
+/** A record page's way back (IV4): each step a link, ending at the record's list. The record's own
+ *  name is never a step: the title shows it once, in the text box. */
 function RecordBreadcrumb({ trail }: { trail: readonly Crumb[] }): ReactNode {
   return (
     <Breadcrumb>
@@ -43,35 +44,29 @@ function RecordBreadcrumb({ trail }: { trail: readonly Crumb[] }): ReactNode {
   );
 }
 
-/** "Agents › name", the conversation's way back. */
-export function AgentBreadcrumb({ name }: { name: string }): ReactNode {
+/** "Agents", the conversation's way back. */
+export function AgentBreadcrumb(): ReactNode {
   return (
     <RecordBreadcrumb
-      trail={[
-        { key: "list", label: "Agents", link: <PageLink page={routes.agents.list} /> },
-        { key: "agent", label: name },
-      ]}
+      trail={[{ key: "list", label: "Agents", link: <PageLink page={routes.agents.list} /> }]}
     />
   );
 }
 
-/** "Priorities › #N", the priority's way back. */
-export function PriorityBreadcrumb({ place }: { place?: number }): ReactNode {
+/** "Priorities", the priority's way back. */
+export function PriorityBreadcrumb(): ReactNode {
   return (
     <RecordBreadcrumb
       trail={[
         { key: "list", label: "Priorities", link: <PageLink page={routes.priorities.list} /> },
-        ...(place === undefined
-          ? []
-          : [{ key: "priority", label: <span className="tabular-nums">#{place}</span> }]),
       ]}
     />
   );
 }
 
 /**
- * "Project › Documents › name", a document's way back. While the editor is open, the name links
- * back to the read view.
+ * "Project › Documents", a document's way back. Over the editor, which is a page of the document,
+ * the trail goes on to the document, a link back to its read view, then "Editing".
  */
 export function DocumentBreadcrumb({
   project,
@@ -81,11 +76,10 @@ export function DocumentBreadcrumb({
 }: {
   project: string;
   slug: string;
-  /** None until the document loads. */
+  /** The document's name for the editor's trail; none until it loads. */
   name?: string;
   editing?: boolean;
 }): ReactNode {
-  const documentName = name ?? slug;
   return (
     <RecordBreadcrumb
       trail={[
@@ -95,14 +89,16 @@ export function DocumentBreadcrumb({
           label: "Documents",
           link: <PageLink page={routes.project.documents} params={{ key: project }} />,
         },
-        editing
-          ? {
-              key: "document",
-              label: documentName,
-              link: <DocumentLink project={project} slug={slug} />,
-            }
-          : { key: "document", label: documentName },
-        ...(editing ? [{ key: "editing", label: "Editing" }] : []),
+        ...(editing
+          ? [
+              {
+                key: "document",
+                label: name ?? slug,
+                link: <DocumentLink project={project} slug={slug} />,
+              },
+              { key: "editing", label: "Editing" },
+            ]
+          : []),
       ]}
     />
   );

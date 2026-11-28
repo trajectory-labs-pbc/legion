@@ -48,11 +48,14 @@ export const textVariants = cva("", {
 export type TextVariantProps = VariantProps<typeof textVariants>;
 
 /** The one text box (IV2): its blocks at most 720 px wide (`max-w-180`) and 24 px apart, from its
- *  left edge, as in a pane; a record's main column adds `textBoxCentred`. A block marked
- *  `data-measure="full"`, such as a list, takes the whole width and cancels the column's gutter,
- *  so its rows keep their inset and their text stays on the gutter (GP2). */
-export const textBoxClass =
-  "flex min-w-0 flex-col gap-6 *:w-full *:max-w-180 [&>[data-measure=full]]:-mx-gutter [&>[data-measure=full]]:w-auto [&>[data-measure=full]]:max-w-none";
+ *  left edge, as in a pane; a record's main column adds `textBoxCentred`. A list inside a block
+ *  takes `listOutset`. */
+export const textBoxClass = "flex min-w-0 flex-col gap-6 *:w-full *:max-w-180";
+
+/** A list inside the text box (IV2): pulled out by the gutter on each side, so its rows' fill
+ *  starts `row-pad` before the text's edge and its glyphs sit on that edge. In a pane, narrower
+ *  than the measure, that is the pane's full width. */
+export const listOutset = "-mx-gutter";
 
 /** A record's main column centres each block of its text box. */
 export const textBoxCentred = "*:mx-auto";
