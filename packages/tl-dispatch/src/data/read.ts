@@ -83,23 +83,25 @@ type FailedRead<E> = Extract<Read<unknown, E>, { state: "error" }>;
 
 /**
  * What `reads` show together when any of them failed, ranked by `failureOf`. A Retry asks each
- * failed read that a second try can clear again.
+ * failed read that a second try can clear again, and is busy only while one of those is out.
  */
 export function failedTogether<E>(reads: readonly Read<unknown, E>[]): FailedRead<E> | undefined {
   const failed = reads.filter((read): read is FailedRead<E> => read.state === "error");
   if (failed.length === 0) return undefined;
   const kinds = failed.map((read) => read.refusal ?? "retryable");
   const failure = failureOf(kinds);
-  const base = {
-    state: "error",
-    error: failed[kinds.indexOf(failure)].error,
-    retrying: failed.some((read) => read.retrying),
-  } as const;
-  if (failure !== "retryable") return { ...base, refusal: failure };
+  const base = { state: "error", error: failed[kinds.indexOf(failure)].error } as const;
+  if (failure !== "retryable") {
+    return { ...base, retrying: failed.some((read) => read.retrying), refusal: failure };
+  }
+  const asked = failed.filter(
+    (read): read is FailedRead<E> & RetryableFault => read.refusal === undefined
+  );
   return {
     ...base,
+    retrying: asked.some((read) => read.retrying),
     retry: () => {
-      for (const read of failed) read.retry?.();
+      for (const read of asked) read.retry();
     },
   };
 }
