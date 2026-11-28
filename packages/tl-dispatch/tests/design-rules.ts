@@ -16,6 +16,14 @@ import {
   UI_STYLESHEET,
   UPSTREAM_WEB,
 } from "./source";
+import {
+  DURATION,
+  LAYER,
+  namesOne,
+  setsThemeOnly,
+  unnamedDuration,
+  unnamedLayer,
+} from "./theme-tokens";
 import { literal, parseScript } from "./typescript";
 
 export interface DesignViolation {
@@ -90,8 +98,8 @@ export function themeTokens(theme: string, ...own: string[]): ThemeTokens {
   const durations = new Set<string>();
   for (const css of [theme, ...own]) {
     for (const { property, value, context } of parseCss(css).declarations) {
-      if (/^--(layer|duration)-/.test(property)) {
-        if (css === theme) (property.startsWith("--layer-") ? layers : durations).add(property);
+      if (property.startsWith(LAYER) || property.startsWith(DURATION)) {
+        if (css === theme) (property.startsWith(LAYER) ? layers : durations).add(property);
       } else if (/^--radius(-|$)/.test(property)) {
         if (css === theme) {
           radii.add(property);
@@ -161,32 +169,6 @@ const TYPE_PROPERTY = new Set(["font-size", "font-weight", "line-height", "lette
 const typeSet = (property: string, value: string) =>
   TYPE_PROPERTY.has(property) ||
   (property === "text-transform" && /^(uppercase|lowercase)$/.test(value));
-/** What a `transition-*` class compiles its length to: the `duration-*` class's, or the default. */
-const DEFAULT_DURATION = /^var\(--tw-duration, var\(--default-transition-duration(, 150ms)?\)\)$/;
-/** The variables the theme alone declares, and the theme keys their classes resolve through: a
- *  name ending in `-` is a namespace, any other one name. */
-const THEME_ONLY = [
-  "--layer-",
-  "--duration-",
-  "--z-index-",
-  "--transition-duration-",
-  "--disabled-opacity",
-  "--default-transition-duration",
-  "--opacity-disabled",
-];
-/** Whether `name` is the theme's alone, or is a reset (`--z-*: initial`) that clears one: Tailwind
- *  clears every key that starts with the reset's stem. */
-function isThemeOnly(name: string): boolean {
-  const reset = name.endsWith("-*") ? name.slice(0, -2) : undefined;
-  return THEME_ONLY.some(
-    (key) =>
-      (key.endsWith("-") ? name.startsWith(key) : name === key) ||
-      (reset !== undefined && key.startsWith(reset))
-  );
-}
-/** Whether `value` is `var(...)` of one of `names`, with no fallback and nothing around it. */
-const namesOne = (value: string, names: ReadonlySet<string>) =>
-  names.has(/^var\(\s*(--[\w-]+)\s*\)$/.exec(value)?.[1] ?? "");
 /** A transition that names a scale, alone or inside a transform. */
 const SCALES = /(^|[\s,])(scale|transform)([\s,]|$)/;
 
@@ -245,11 +227,25 @@ function radiusAllowed(
   return namesOne(value, radii);
 }
 
+/** Whether the rules skip a declaration: in `@keyframes`, `@property` or, of compiled CSS,
+ *  Tailwind's own `@layer properties` block, not a class under `[@layer_properties]:`. */
+function skipped(
+  { property, context }: Pick<CssDeclaration, "property" | "context">,
+  fromClass: boolean
+): boolean {
+  return (
+    context.some((prelude) => SKIPPED.test(prelude)) ||
+    (fromClass &&
+      context[0] === "@layer properties" &&
+      context.at(-1) === "*, ::before, ::after, ::backdrop" &&
+      property.startsWith("--tw-"))
+  );
+}
+
 /**
  * The rules one declaration breaks. `circle` is set for the CSS of `rounded-full` alone, whose
  * size the script rule checks; no other class or stylesheet sets an infinite radius. `fromClass`
- * is set for compiled CSS: a class may not set type, and Tailwind's own `@layer properties` block
- * (the `--tw-*` initial values on `*, ::before, ::after, ::backdrop`) is skipped.
+ * is set for compiled CSS: a class may not set type, and `skipped` reads it.
  */
 export function declarationProblems(
   declaration: Pick<CssDeclaration, "property" | "value" | "context">,
@@ -259,20 +255,9 @@ export function declarationProblems(
   const { property, context } = declaration;
   // The important mark changes no rule: `!z-overlay` is `z-overlay`.
   const value = declaration.value.replace(/\s*!important$/, "");
-  // `@property` gives a variable its initial value, so a theme token's is the theme's alone, and
-  // a skipped block declares one no more freely than any other.
-  const themeOnly =
-    isThemeOnly(property) ||
-    context.some((prelude) => isThemeOnly(/^@property (.+)$/.exec(prelude)?.[1] ?? ""));
-  // A class under `[@layer_properties]:` lands in the same layer, so only Tailwind's block skips.
-  const tailwindInitial =
-    fromClass &&
-    context[0] === "@layer properties" &&
-    context.at(-1) === "*, ::before, ::after, ::backdrop" &&
-    property.startsWith("--tw-");
-  if (tailwindInitial || context.some((prelude) => SKIPPED.test(prelude))) {
-    return themeOnly ? [RULES.themeOnly] : [];
-  }
+  // A skipped block declares a theme token no more freely than any other.
+  const themeOnly = setsThemeOnly(property, context);
+  if (skipped(declaration, fromClass)) return themeOnly ? [RULES.themeOnly] : [];
   const problems: string[] = [];
   if (rawColour(property, value)) problems.push(RULES.raw);
   if (LEFT_EDGE.test(property) && colouredEdge(property, value)) problems.push(RULES.stripe);
@@ -307,15 +292,8 @@ export function declarationProblems(
   }
   if (!fades(property, value)) problems.push(RULES.fade);
   if (property === "cursor" && /\bpointer\b/.test(value)) problems.push(RULES.cursor);
-  if (property === "z-index" && !namesOne(value, tokens.layers)) problems.push(RULES.layer);
-  if (
-    property === "transition" ||
-    (/^(transition-duration|--tw-duration)$/.test(property) &&
-      !DEFAULT_DURATION.test(value) &&
-      !namesOne(value, tokens.durations))
-  ) {
-    problems.push(RULES.duration);
-  }
+  if (unnamedLayer(property, value, tokens.layers)) problems.push(RULES.layer);
+  if (unnamedDuration(property, value, tokens.durations)) problems.push(RULES.duration);
   if (themeOnly) problems.push(RULES.themeOnly);
   if (fromClass && typeSet(property, value)) problems.push(RULES.type);
   return problems;
