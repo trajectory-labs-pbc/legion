@@ -34,10 +34,11 @@ function InboxLoading(): ReactNode {
 
 /**
  * The list's failed read, announced, with its Retry when another read can help (INB-29). A refusal
- * that answers the Retry hands the focus the Retry had to the title.
+ * that answers the Retry hands the focus the Retry had to the title, whose truncating heading
+ * would clip a ring drawn outside it.
  */
 function InboxFailed({ fault }: { fault: ReadFault }): ReactNode {
-  const { box, retry } = useFailureFocus<HTMLSpanElement>(fault);
+  const { box, retry } = useFailureFocus<HTMLSpanElement>(fault, "focus-visible:-outline-offset-2");
   return (
     <ErrorState
       action={
