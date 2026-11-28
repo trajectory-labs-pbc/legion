@@ -76,8 +76,7 @@ export function InboxView({
     listRef,
     paneShown,
     snoozing,
-    folded: bands.folded,
-    toggleFold: bands.toggleFold,
+    openFoldedBand: bands.openFoldedBand,
   });
   const viewer = session.state === "ready" ? session.data.login : undefined;
   const empty =

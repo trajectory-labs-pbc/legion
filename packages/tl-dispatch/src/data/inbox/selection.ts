@@ -64,8 +64,7 @@ export function useReadingPaneSelection({
   listRef,
   paneShown,
   snoozing,
-  folded,
-  toggleFold,
+  openFoldedBand,
 }: {
   address: InboxListAddress;
   /** Every row the list could hold before the address narrows it, as upstream passes it. */
@@ -76,8 +75,8 @@ export function useReadingPaneSelection({
   listRef: RefObject<HTMLElement | null>;
   paneShown: boolean;
   snoozing: ReadonlySet<string>;
-  folded: ReadonlySet<string>;
-  toggleFold: (key: string) => void;
+  /** Opens a folded group, for an `?item=` naming one of its rows. */
+  openFoldedBand: (key: string) => void;
 }): ReadingPaneSelection {
   const placed = (key: string, row: InboxListRow): PlacedRow => ({
     group: key,
@@ -91,15 +90,13 @@ export function useReadingPaneSelection({
   presented.current = groups.flatMap(({ group, drawn }) =>
     drawn.map((row) => placed(group.key, row))
   );
-  const later = folded.has(LATER_GROUP_KEY);
   const selection = usePaneSelection({
     bulkSnoozing: 0,
     candidates,
     filter: { ...address, group: address.group === "needs-you" ? undefined : address.group },
     listRef,
-    openFoldedBand: useCallback(() => {
-      if (later) toggleFold(LATER_GROUP_KEY);
-    }, [later, toggleFold]),
+    // As upstream's Inbox does: an `?item=` in a folded group opens Later.
+    openFoldedBand: () => openFoldedBand(LATER_GROUP_KEY),
     paneShown,
     presented,
     snoozing,

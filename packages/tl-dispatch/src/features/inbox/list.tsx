@@ -14,7 +14,7 @@ import {
 } from "@/data/inbox/list";
 import { type InboxRowFacts, rowFacts } from "@/data/inbox/row";
 import { usePlainRowText } from "@/data/inbox/row-words";
-import { type DrawnGroup, rowMark } from "@/data/inbox/selection";
+import { type DrawnGroup, type ReadingPaneSelection, rowMark } from "@/data/inbox/selection";
 import { List, type ListGroup } from "@/parts/list";
 import { NeedsYouMark } from "@/parts/needs-you";
 import { InboxRowView } from "./row";
@@ -43,10 +43,7 @@ function InboxGroupHeader({
 }
 
 /** How the list selects the row the reading pane shows; there is none while no pane shows. */
-export interface RowSelection {
-  selectedId: string | undefined;
-  select: (id: string) => void;
-}
+type RowSelection = Pick<ReadingPaneSelection, "selectedId" | "select">;
 
 /** What inside a row is a control of its own, and the row's content, which selects it. */
 const ROW_CONTROLS = "a, button, input, label, select, textarea";
@@ -102,7 +99,7 @@ function PlainInboxRow({
 }
 
 /** A group as the list draws it, past its fold and its paging. */
-export interface InboxBand extends DrawnGroup {
+interface InboxBand extends DrawnGroup {
   group: InboxGroup;
   /** Whether the group's rows show; a folded group still draws a row whose snooze is out. */
   open: boolean;
@@ -135,7 +132,11 @@ export function useInboxBands(
         };
     return { group, open, drawn, held };
   });
-  return { bands, folded, toggleFold, showMore };
+  /** Opens a group the reader folded, for a link into it. */
+  const openFoldedBand = (key: string) => {
+    if (folded.has(key)) toggleFold(key);
+  };
+  return { bands, toggleFold, showMore, openFoldedBand };
 }
 
 /** The list's groups, each under its 36 px sticky header, which folds it, and its Show more. */
