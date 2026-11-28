@@ -33,7 +33,7 @@ interface ListRowProps extends Omit<ComponentProps<"div">, "children" | "title">
 
 const TITLE = cn(textVariants({ weight: "medium" }), "min-w-0 truncate");
 
-/** The row's current fill (LR3), for a part drawn over it, such as an avatar's badge (GP3):
+/** The row's current fill (LR3), for a part drawn over it, such as an avatar's badge (GP5):
  *  `bg-card` at rest, `bg-secondary` highlighted (or hovered, on a row that fills under the
  *  pointer itself), `bg-row-selected` open or selected. */
 const rowFillClass =
@@ -52,10 +52,10 @@ function Line({ className, text, end }: { className: string; text: ReactNode; en
   );
 }
 
-/** A list's row: one line at 36 px, or two at 56 px, and no edge or card around it (LR1, R2). It
+/** A list's row: one line at 36 px, or two at 56 px, and no edge or card around it (LR1, SU3). It
  *  holds itself the inset in from its column's edges and pads its ends by the row padding, so its
  *  first glyph or text sits at the gutter, and its marks are fills with 6 px corners inside the
- *  inset (GP2, GP3). Its leading part is a slot of one width, 16 px on one line and 36 px on two,
+ *  inset (GP2, GP5). Its leading part is a slot of one width, 16 px on one line and 36 px on two,
  *  its content at the slot's start, so a glyph starts at the gutter on either (LR2). The caller marks it (LR3): `highlighted` is `bg-secondary`; open in a pane or a peek
  *  (`aria-current`) and selected (`data-selected`) are `bg-row-selected`, which a highlight or the
  *  pointer keeps. With `render` and no `highlighted`, the row also fills under the pointer.

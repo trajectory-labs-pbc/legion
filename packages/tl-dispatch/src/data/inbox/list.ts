@@ -25,7 +25,7 @@ import { useInboxAsks, useInboxThreads } from "./reads";
 
 export type { InboxGroup } from "@/upstream/logic/inbox";
 
-/** How the new Inbox groups its list: one of upstream's groupings, or "Needs you" (R3). */
+/** How the new Inbox groups its list: one of upstream's groupings, or "Needs you" (INB-56, INB-57). */
 export type InboxGrouping = InboxGroupBy | "needs-you";
 
 /** The fields of the Inbox's address that decide which rows the list holds, and how. */

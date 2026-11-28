@@ -19,7 +19,7 @@ const KIND_ICONS: Record<InboxRowFacts["type"], LucideIcon> = {
 };
 
 /** The writer's face, or the agent glyph, with the row's kind as a badge on its corner. The badge
- *  takes the row's current fill, so it reads as cut out of the avatar in every mark (GP3). */
+ *  takes the row's current fill, so it reads as cut out of the avatar in every mark (GP5). */
 function RowAvatar({ facts }: { facts: InboxRowFacts }): ReactNode {
   const Kind = KIND_ICONS[facts.type];
   const { actor } = facts;
