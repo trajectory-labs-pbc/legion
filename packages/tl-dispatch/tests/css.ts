@@ -50,6 +50,10 @@ export function unescapeCss(name: string): string {
     .replace(/\\(.)/g, "$1");
 }
 
+/** A declaration's value without its important mark, which changes no design rule:
+ *  `!z-overlay` is `z-overlay`. */
+export const plainValue = (value: string) => value.replace(/\s*!important$/, "");
+
 /** Reads a stylesheet into its declarations and its at-rule statements, nesting included. */
 export function parseCss(text: string): ParsedCss {
   const root = postcss.parse(text);

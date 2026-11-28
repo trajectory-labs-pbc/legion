@@ -268,9 +268,10 @@ const ALLOWED: readonly [string, string][] = [
   ["tsx", '<p className="border-l-2 border-border border-l-transparent">'],
   ["tsx", '<p className="border border-primary">'],
   ["tsx", '<p className="border-l-0 border-primary">'],
-  // The important mark changes no edge: `!border-l-0` has no width, `!border-l-border` is neutral.
+  // The important mark changes no edge: `!border-l-0` has no width, `!border-l-transparent` no colour.
   ["tsx", '<p className="border !border-l-0 border-primary">'],
-  ["tsx", '<p className="border-l-4 !border-l-border border-primary">'],
+  ["tsx", '<p className="border-l-4 !border-l-transparent border-primary">'],
+  ["css", ".row { border: 1px solid var(--primary); border-left-width: 0 !important; }"],
   // Dividers between children, a coloured box whose left edge is neutral, a neutral shorthand.
   ["tsx", '<div className="flex divide-x border border-primary">'],
   ["tsx", '<div className="flex divide-y divide-primary border-l-2 border-border">'],

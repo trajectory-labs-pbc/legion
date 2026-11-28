@@ -5,7 +5,7 @@ import { Scanner } from "@tailwindcss/oxide";
 import ts from "typescript";
 
 import { CHECK_SIZES, CONTROL_HEIGHTS, TOUCH_MIN_HEIGHT } from "./control-scale";
-import { type CssDeclaration, parseCss, unescapeCss } from "./css";
+import { type CssDeclaration, parseCss, plainValue, unescapeCss } from "./css";
 import { EXEMPT } from "./design-config";
 import { filesWith, importsOf, ownFiles, resolutionCache } from "./imports";
 import { openingOf } from "./map/source";
@@ -253,8 +253,7 @@ export function declarationProblems(
   { circle = false, fromClass = false }: { circle?: boolean; fromClass?: boolean } = {}
 ): string[] {
   const { property, context } = declaration;
-  // The important mark changes no rule: `!z-overlay` is `z-overlay`.
-  const value = declaration.value.replace(/\s*!important$/, "");
+  const value = plainValue(declaration.value);
   // A skipped block declares a theme token no more freely than any other.
   const themeOnly = setsThemeOnly(property, context);
   if (skipped(declaration, fromClass)) return themeOnly ? [RULES.themeOnly] : [];
@@ -408,7 +407,7 @@ async function classViolations(
     const circle = name !== undefined && utilityOf(name) === "rounded-full";
     const problems = declarationProblems(declaration, tokens, { circle, fromClass: true });
     const { property, context } = declaration;
-    const value = declaration.value.replace(/\s*!important$/, "");
+    const value = plainValue(declaration.value);
     // What a class sets on its children, as `divide-x` does, is not the element's own edge. A
     // media query's `>` (`md:` is `@media (width >= 48rem)`), an escaped one in a class name and
     // one inside `:has()` name no child.
@@ -455,7 +454,7 @@ function stylesheetStripes(declarations: readonly CssDeclaration[]): CssDeclarat
     const key = declaration.context.join("\n");
     const rule = rules.get(key) ?? [];
     if (rule.length === 0) rules.set(key, rule);
-    rule.push(declaration);
+    rule.push({ ...declaration, value: plainValue(declaration.value) });
   }
   return [...rules.values()].flatMap((rule) => {
     const width = rule.find(
