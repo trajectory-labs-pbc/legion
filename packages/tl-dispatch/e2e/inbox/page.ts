@@ -43,7 +43,7 @@ function markName(seeded: Seeded): RegExp | string {
 export function row(scope: Locator, seeded: Seeded): Locator {
   const text =
     seeded.kind === "thread"
-      ? new RegExp(`\\b${literal(seeded.issue)}\\b`)
+      ? new RegExp(`\\b${literal(seeded.issue)}(?!\\d)`)
       : seeded.text.split("\n", 1)[0];
   const mark = scope.page().getByRole("checkbox", { name: markName(seeded) });
   return scope
