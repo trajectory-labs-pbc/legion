@@ -66,6 +66,9 @@ export function ContentPanel({
   const stuck = useStuck(mark, row, hasRow);
   const showSidebar = folded ? (
     <CommandButton
+      // In a page's header bar it starts the line, so it is pulled left by its 6 px padding and
+      // its icon is on the gutter (GP2).
+      className={hasRow ? undefined : "-ml-1.5"}
       commandId="global.toggle-sidebar"
       label="Show sidebar"
       ref={openerRef}

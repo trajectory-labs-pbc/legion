@@ -73,11 +73,16 @@ function drawPanel(flush = false) {
     ].length;
   const panelClasses = () =>
     view.container.querySelector('[data-testid="content-panel"]')?.className.split(" ") ?? [];
+  const showSidebarClasses = (part: string) =>
+    view.container
+      .querySelector(`[data-testid="${part}"] button[aria-label="Show sidebar"]`)
+      ?.className.split(" ") ?? [];
   return {
     at,
     row,
     shows,
     panelClasses,
+    showSidebarClasses,
     fold: (folded: boolean) => view.rerender(panel(folded)),
   };
 }
@@ -110,18 +115,22 @@ test("folded again, the row starts at rest, not stuck as it was when the sidebar
 });
 
 test("folded, a page upstream draws gets the row with Show sidebar, and its own header none", () => {
-  const { row, shows, panelClasses } = drawPanel(false);
+  const { row, shows, panelClasses, showSidebarClasses } = drawPanel(false);
   expect(row()).not.toBeNull();
   expect(shows("panel-header")).toBe(1);
   expect(shows("page-header")).toBe(0);
   expect(panelClasses()).toContain("[--panel-row:--spacing(11)]");
+  // The row is not on the gutter: it keeps the button where its own padding puts it.
+  expect(showSidebarClasses("panel-header")).not.toContain("-ml-1.5");
 });
 
 test("folded, a rebuilt page draws one bar: its header starts with Show sidebar, and no row", () => {
-  const { row, shows, panelClasses, fold } = drawPanel(true);
+  const { row, shows, panelClasses, showSidebarClasses, fold } = drawPanel(true);
   expect(row()).toBeNull();
   expect(shows("page-header")).toBe(1);
   expect(panelClasses()).not.toContain("[--panel-row:--spacing(11)]");
+  // The bar's first padded control is pulled by its padding, so its icon is on the gutter (GP2).
+  expect(showSidebarClasses("page-header")).toContain("-ml-1.5");
   // The page's own top corners stay the panel's.
   const inner = document.querySelector('[data-testid="page-header"]')?.parentElement;
   expect(inner?.className.split(" ")).toContain("md:rounded-t-lg");
