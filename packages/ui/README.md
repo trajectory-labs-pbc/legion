@@ -65,9 +65,9 @@ installs from the default branch, not from the ref you asked for.
   checks the CSS it generates: no shadow but the theme's two and the 1px inset edge, opacity fades
   of 150 to 200 ms only, no pointer cursor, no arbitrary properties, one set of dark values, and
   corners from the theme. `--radius` is one length, each step is `--radius` times 0.5 to 1.5, and
-  the only other radius is `rounded-full`, which a source check allows on seven parts only: the
+  the only other radius is `rounded-full`, which a source check allows on nine parts only: the
   radio item and its dot, the switch and its thumb, the slider thumb, the avatar and the avatar
-  group's count. A list row draws its focus outline inside itself, as a scroll container does, so
+  group's count, a list row's disc, which takes an avatar's place, and its skeleton's glyph. A list row draws its focus outline inside itself, as a scroll container does, so
   its list does not clip it; every other part draws it 2 px outside. It also checks the contrast of
   each text colour on each surface the components draw it on, of the focus outline and the field
   and state edges, of a priority's track against its filled bars and each row fill, of a bar's faint

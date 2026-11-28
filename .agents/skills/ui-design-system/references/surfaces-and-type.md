@@ -14,7 +14,7 @@ The tokens are in `tokens.md`.
 
 **SU5** A floating surface (menu, popover, combobox, tooltip, hover card, command menu, toast) is `bg-popover` with a 1 px `border-border` edge. A modal (dialog, alert dialog, drawer) is `bg-popover` with `bg-scrim/50` behind it. Check: the components' tests in `packages/ui`; reviewer.
 
-**SU6** Corners are steps of one `--radius` (8 px): `rounded-sm` 4, `rounded-md` 6, `rounded-lg` 8 and `rounded-xl` 12 px, and `rounded-badge` for a badge. One edit of `--radius` changes every corner. Only a dot or an avatar is round. `packages/ui/README.md` lists the parts that are round in the components. Linear: round corners at small radii. Check: the design-rule radius tests.
+**SU6** Corners are steps of one `--radius` (8 px): `rounded-sm` 4, `rounded-md` 6, `rounded-lg` 8 and `rounded-xl` 12 px, and `rounded-badge` for a badge. One edit of `--radius` changes every corner. Only a dot or an avatar is round, and a two-line row's disc (`ListRowDisc`, LR2), which takes an avatar's place and shape. `packages/ui/README.md` lists the parts that are round in the components. Linear: round corners at small radii. Check: the design-rule radius tests.
 
 ## Density (TY1 to TY3)
 
