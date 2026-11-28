@@ -42,7 +42,9 @@ Keys come from the command catalog (`.agents/skills/commands/SKILL.md`); this fi
 
 **ES3** An empty Inbox says the person is done ("You have no open asks") with no action. Check: reviewer.
 
-**ES4** While data loads, a list shows still skeleton rows at the row height, with no shimmer, and a record shows its frame; never a spinner in the middle of the panel. Show the skeleton only after about 200 ms. There is one skeleton: `ListRow`'s own skeleton form, at the row's inset, under the page's real header. The route's fallback and the read's loading state draw the same thing, after one 200 ms wait counted from the navigation. Check: reviewer.
+**ES4** While data loads, a list shows still skeleton rows at the row height, with no shimmer, and a record shows its frame; never a spinner in the middle of the panel. Show the skeleton only after about 200 ms. There is one skeleton: `ListRow`'s own skeleton form, at the row's inset, under the page's real header. The route's fallback and the read's loading state draw the same thing, after one 200 ms wait counted from the navigation. The skeleton rows take the list's line count (two lines on the Inbox and Answered) and sit in the list's 4 px block (LR11), so nothing moves when the rows land; a list never shows an empty panel while it loads. Check: the page-skeleton test; reviewer.
+
+**ES6** A failed read of a page's list or record shows `ErrorState` under the page's real header: the title "Could not load <noun>.", naming what the page holds ("the agents", "your answers"), one sentence ("Dispatch did not send them."), and Retry as its action (`size="sm"`, `variant="outline"`) when another read can help. Never the server's raw message, and never Retry inside the sentence. Pages: every list. Check: `ReadView` and the Inbox's list states; reviewer.
 
 **ES5** An empty section inside a page is one `Text tone="muted"` line on the gutter, with no icon. A figure with no value reads "No data", never a dash. Check: reviewer.
 
