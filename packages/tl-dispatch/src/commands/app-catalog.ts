@@ -1,4 +1,7 @@
 import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ArrowUpRightIcon,
   CheckCheckIcon,
   EyeIcon,
   FileTextIcon,
@@ -8,8 +11,11 @@ import {
   LogOutIcon,
   PanelLeftIcon,
   PanelRightIcon,
+  PanelRightOpenIcon,
+  PencilIcon,
   PlusIcon,
   SearchIcon,
+  SendIcon,
   SparklesIcon,
   Undo2Icon,
 } from "lucide-react";
@@ -115,6 +121,35 @@ export const APP_CONTEXTS = [
         group: COMMAND_GROUPS.layout,
       },
     ],
+  },
+  {
+    // The live conversation with an agent. Registered only by the conversation in front, in the
+    // document scope, where no upstream page binds Enter.
+    name: "conversation",
+    parent: "global",
+    scope: "document",
+    commands: [
+      { name: "send", label: "Send message", keys: ["Enter"], icon: SendIcon, inEditable: true },
+    ],
+  },
+  {
+    // The Agents list. Arrows, not J and K: upstream's Agents page binds those in this scope.
+    name: "agents",
+    parent: "global",
+    scope: "agents",
+    commands: [
+      { name: "next", label: "Next agent", keys: ["ArrowDown"], icon: ArrowDownIcon },
+      { name: "previous", label: "Previous agent", keys: ["ArrowUp"], icon: ArrowUpIcon },
+      { name: "peek", label: "Peek agent", keys: ["Space"], icon: PanelRightOpenIcon },
+      { name: "open", label: "Open conversation", keys: ["o"], icon: ArrowUpRightIcon },
+    ],
+  },
+  {
+    // A document's read view.
+    name: "document-read",
+    parent: "global",
+    scope: "document",
+    commands: [{ name: "edit", label: "Edit document", keys: ["e"], icon: PencilIcon }],
   },
 ] as const satisfies readonly CommandContext[];
 

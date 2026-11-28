@@ -1,0 +1,146 @@
+import { EmptyState } from "@legion/ui/blocks/states";
+import { Text } from "@legion/ui/components/text";
+import { Time } from "@legion/ui/components/time";
+import { MessagesSquareIcon } from "lucide-react";
+import type { ReactNode } from "react";
+
+import { defineActions } from "@/commands/actions";
+import { appCatalog } from "@/commands/app-catalog";
+import { useRegisterCommands } from "@/commands/use-register-commands";
+import {
+  type AgentStreamStatus,
+  type Turn,
+  type TurnState,
+  useAgentConversation,
+} from "@/data/agent-conversation";
+import { PageLink } from "@/navigation/page-link";
+import { routes } from "@/navigation/routes";
+import { Message, MessageBox, MessageList, ToolCallLine } from "@/parts/conversation";
+import { Markdown } from "@/parts/markdown";
+import { ViewHeader } from "@/parts/view-header";
+
+const STATUS_WORDS: Record<AgentStreamStatus, string> = {
+  connecting: "Connecting",
+  live: "Live",
+  "not-answering": "Not answering",
+  reconnecting: "Reconnecting",
+  unavailable: "Conversation unavailable",
+};
+
+const STATE_WORDS: Record<TurnState, string> = {
+  queued: "Queued",
+  sending: "Sending",
+  late: "Still sending",
+  "not-sent": "Not sent",
+};
+
+const useConversationActions = defineActions(
+  appCatalog,
+  "conversation",
+  ({ send, canSend }: { send: () => void; canSend: boolean }) => ({
+    send: { run: send, enabled: canSend },
+  })
+);
+
+/** The conversation's commands, registered only by the view in front. */
+function ConversationCommands(props: { send: () => void; canSend: boolean }): null {
+  useRegisterCommands(appCatalog, "conversation", useConversationActions(props));
+  return null;
+}
+
+function TurnView({ turn, now }: { turn: Turn; now: Date }): ReactNode {
+  return (
+    <Message
+      from={turn.from}
+      name={turn.author}
+      state={
+        turn.state === undefined ? undefined : (
+          <Text
+            className={turn.state === "not-sent" ? "text-danger" : undefined}
+            size="caption"
+            tone={turn.state === "not-sent" ? undefined : "muted"}
+          >
+            {STATE_WORDS[turn.state]}
+          </Text>
+        )
+      }
+      time={<Time now={now} value={turn.at} />}
+    >
+      {turn.parts.map((part) =>
+        part.kind === "text" ? (
+          <Markdown key={part.key} markdown={part.text} />
+        ) : (
+          <ToolCallLine
+            input={part.input}
+            key={part.key}
+            name={part.name}
+            output={part.output}
+            state={part.state}
+            summary={part.summary}
+          />
+        )
+      )}
+    </Message>
+  );
+}
+
+/**
+ * The live conversation with one agent: its turns as the session streams them beside what
+ * Dispatch keeps, and the message box at the foot. The shell keeps the view mounted while it
+ * lingers behind another page (`front` is false then), so only the view in front registers its
+ * keys.
+ */
+export function AgentConversation({
+  sessionId,
+  front,
+}: {
+  sessionId: string;
+  front: boolean;
+}): ReactNode {
+  const conversation = useAgentConversation(sessionId, front);
+  const now = new Date();
+  const status = conversation.working ? "Working" : STATUS_WORDS[conversation.status];
+  return (
+    <section className="flex min-h-0 flex-1 flex-col" data-testid="fork-agent-conversation">
+      {front ? (
+        <ConversationCommands canSend={conversation.draft.trim() !== ""} send={conversation.send} />
+      ) : null}
+      <ViewHeader
+        end={
+          <span className="flex items-center gap-3">
+            <Text size="caption" tone="muted">
+              {status}
+            </Text>
+            <PageLink page={routes.agents.list}>
+              <Text size="caption" tone="muted">
+                All agents
+              </Text>
+            </PageLink>
+          </span>
+        }
+        title={conversation.agentName}
+      />
+      {conversation.turns.length === 0 ? (
+        <div className="flex min-h-0 flex-1 items-center justify-center p-6">
+          <EmptyState
+            description="This agent's next turn appears here as it happens."
+            icon={<MessagesSquareIcon />}
+            title="Nothing yet"
+          />
+        </div>
+      ) : (
+        <MessageList label={`Conversation with ${conversation.agentName}`}>
+          {conversation.turns.map((turn) => (
+            <TurnView key={turn.key} now={now} turn={turn} />
+          ))}
+        </MessageList>
+      )}
+      <MessageBox
+        label={`Message ${conversation.agentName}`}
+        onChange={conversation.setDraft}
+        placeholder={`Message ${conversation.agentName}…`}
+        value={conversation.draft}
+      />
+    </section>
+  );
+}

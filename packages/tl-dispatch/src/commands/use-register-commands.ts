@@ -1,5 +1,11 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
-import { appKeymap, DIALOG_SCOPE, type KeyBinding, type KeymapScope } from "@/upstream/keys";
+import {
+  appKeymap,
+  DIALOG_SCOPE,
+  type KeyBinding,
+  type KeymapScope,
+  useKeymapScope,
+} from "@/upstream/keys";
 
 import { contextBindings } from "./bindings";
 import { type CommandStore, commandStore } from "./command-store";
@@ -57,6 +63,8 @@ function useStoredSpecs(store: CommandStore, specs: CommandSpecs): void {
 export function useRegisterCommands(catalog: Catalog, context: string, specs: CommandSpecs): void {
   const { scope, own, underOverlays } = contextBindings(catalog, context, specs, appStack);
   const passes = useSyncExternalStore(appStack.subscribe, () => passing(appStack));
+  // A page's context puts its scope on the engine's stack while mounted, so its keys are read.
+  useKeymapScope(scope === "global" ? null : scope);
   useEngineBindings(scope, own);
   // Registered only while it can fire, so its chords never swallow a key under another dialog.
   useEngineBindings(

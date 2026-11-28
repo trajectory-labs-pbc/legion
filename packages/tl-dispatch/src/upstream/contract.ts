@@ -1,6 +1,13 @@
 // The types of upstream's server contract that the fork reads.
 export type {
+  AgentStreamMessage,
+  AgentStreamToolResult,
+  MessageDeliveryMode,
+} from "@legion/contracts";
+export type {
+  Agent,
   ApproverGrantResp,
+  Ask,
   AskAnswerWithTrees,
   AskUrgency,
   AuthenticatedUser,
@@ -12,6 +19,8 @@ export type {
   InboxRow,
   IssuePriority,
   LauncherCredentialResp,
+  Message,
+  MessageRead,
   MyAnswerRow,
   MyRepliesResponse,
   MyReplyRow,
