@@ -90,7 +90,7 @@ function SecretRequestRow({ request, now }: { request: SecretRequest; now: Date 
         title={request.name}
       />
       {dismiss.failure === undefined ? null : (
-        <p className={cn(textVariants({ size: "caption" }), "px-3 text-danger")} role="alert">
+        <p className={cn(textVariants({ size: "caption" }), "px-gutter text-danger")} role="alert">
           {dismiss.failure.text}
         </p>
       )}
@@ -130,7 +130,7 @@ export function SecretRequests({
 }): ReactNode {
   if (read.state === "error") {
     return read.retry === undefined ? null : (
-      <div className="p-3">
+      <div className="px-gutter py-3">
         <ReadFailure fault={read} noun="the secret requests" />
       </div>
     );

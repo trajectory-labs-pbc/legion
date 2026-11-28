@@ -142,9 +142,14 @@ export function InboxView({ parts: { BlockedOnYou } }: { parts: UpstreamInboxPar
           credentialsHold: credentialsHoldEmptyList(requests),
         })
       : undefined;
+  // The rows the list holds, once it is read; the dismissed view lists none here (FR3).
+  const count =
+    data === undefined || address.show === "dismissed"
+      ? undefined
+      : data.groups.reduce((sum, group) => sum + group.rows.length, 0);
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      <ViewHeader tabs={TABS} title="Inbox" />
+      <ViewHeader count={count} tabs={TABS} title="Inbox" />
       <div className="relative flex min-h-0 flex-1">
         <div className="flex min-h-0 min-w-75 flex-1 flex-col overflow-y-auto">
           {/* Hidden while it draws nothing, so no empty gutter sits above the list. */}

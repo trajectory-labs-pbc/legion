@@ -193,7 +193,7 @@ export function AgentsListPage(): ReactNode {
 
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      <ViewHeader count={rows.length} title="Agents" />
+      <ViewHeader count={list.state === "ready" ? rows.length : undefined} title="Agents" />
       <div className="relative flex min-h-0 flex-1">
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{body}</div>
         {peekedRow === undefined ? null : (

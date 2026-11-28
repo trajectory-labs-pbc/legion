@@ -63,7 +63,11 @@ export function AnswersPage(): ReactNode {
   const now = new Date();
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      <ViewHeader tabs={TABS} title="Inbox" />
+      <ViewHeader
+        count={answered.state === "ready" ? answered.data.rows.length : undefined}
+        tabs={TABS}
+        title="Inbox"
+      />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <ReadView
           empty={
