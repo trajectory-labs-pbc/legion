@@ -66,7 +66,7 @@ export function useSkeletonDue(): boolean {
 }
 
 /** The one skeleton (ES4): still `ListRow` skeleton rows of the list's line count, at the inset
- *  and in the list's 4 px block (LR11), so the rows land where they drew; after the one wait. */
+ *  and in the list's 4 px block (GP3), so the rows land where they drew; after the one wait. */
 export function SkeletonRows({
   label,
   lines = 1,

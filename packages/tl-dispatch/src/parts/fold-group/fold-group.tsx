@@ -15,7 +15,7 @@ export interface FoldGroupOf extends HeaderProps {
 
 /**
  * A list's groups for `ListView`, each under its header, which folds it (LR7). The folds are kept
- * in this browser for `list`, the page and its grouping (LR14); a group starts open.
+ * in this browser for `list`, the page and its grouping (LR7); a group starts open.
  */
 export function useFoldGroups(list: string, groups: readonly FoldGroupOf[]): ListViewGroup[] {
   const folded = useListFolds((state) => state.folded[list]);

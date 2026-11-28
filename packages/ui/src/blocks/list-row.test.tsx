@@ -168,7 +168,7 @@ describe("ListRow", () => {
     expect(rows.map((row) => row.hasAttribute("data-highlighted"))).toEqual([false, true]);
   });
 
-  it("gives its leading part one slot width: 16 px on one line, 36 px on two", () => {
+  it("gives its leading part one slot width, 16 px on one line and 36 px on two, its glyph at the start", () => {
     render(
       <>
         <ListRow leading={<span>one</span>} title="One line" />
@@ -179,6 +179,11 @@ describe("ListRow", () => {
       screen.getByText(text).parentElement?.parentElement?.className.split(" ") ?? [];
     expect(slot("one")).toEqual(expect.arrayContaining(["box-content", "w-4"]));
     expect(slot("two")).toEqual(expect.arrayContaining(["box-content", "w-9"]));
+    // A 16 px glyph in the 36 px slot starts at the gutter, as the header's label does (GP2).
+    for (const text of ["one", "two"]) {
+      expect(slot(text)).toEqual(expect.arrayContaining(["justify-items-start"]));
+      expect(slot(text)).not.toContain("place-items-center");
+    }
   });
 
   it("renders its content as the element its caller gives", () => {

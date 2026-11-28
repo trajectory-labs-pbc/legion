@@ -55,7 +55,7 @@ describe("ListView", () => {
     expect(screen.getByRole("list", { name: "Rows" }).children).toHaveLength(5);
   });
 
-  it("pads each group's block of rows, its Show more included, 4 px at its top and bottom (LR11)", () => {
+  it("pads each group's block of rows, its Show more included, 4 px at its top and bottom (GP3)", () => {
     render(
       <ListView
         groups={[

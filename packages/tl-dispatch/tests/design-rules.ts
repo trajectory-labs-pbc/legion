@@ -66,7 +66,7 @@ export const RULES = {
   motionClass:
     "motion comes from `popupMotion`, `modalPopupMotion` and `panelMotion` of the UI package: no `transition`, `duration`, `ease`, `delay` or `animate` class in the app (MO2)",
   scrollerPadding:
-    "a list's scroller adds no vertical padding: `ListView` pads each group's rows 4 px, and the first group header sits under the view header's line (LR11)",
+    "a list's scroller adds no vertical padding: `ListView` pads each group's rows 4 px, and the first group header sits under the view header's line (GP3)",
   rowHighlight:
     "a row takes its list's highlight through `ListRow`'s `highlighted`, which fills from the highlight alone: no `data-highlighted` in the app (LR3)",
 } as const;
@@ -881,7 +881,7 @@ function scriptViolations(
   return violations;
 }
 
-// ---- Lists: one scaffold (LR11) and one highlight (LR3) ----
+// ---- Lists: one scaffold (GP3) and one highlight (LR3) ----
 
 const SCROLLER = /^overflow(-y)?-(auto|scroll)$/;
 const VERTICAL_PADDING = /^(p|py|pt|pb)-/;
