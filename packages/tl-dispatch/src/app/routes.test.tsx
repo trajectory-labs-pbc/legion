@@ -215,7 +215,7 @@ describe("each page's layout", () => {
     expect(pageAt("/agents", "")?.layout?.flush).toBe(true);
   });
 
-  test.each([
+  test.each<[string, PageLayout["skeleton"]]>([
     ["/agents", "grouped-list"],
     ["/projects/ACME/issues", "grouped-list"],
     ["/projects/ACME", "grouped-list"],
