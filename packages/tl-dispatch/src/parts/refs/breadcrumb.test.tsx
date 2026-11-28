@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { RecordTitleOutContext } from "@legion/ui/lib/record-frame";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
@@ -23,21 +24,44 @@ function trail(element: ReactNode) {
   });
 }
 
+/** The trail while the record's title shows in its scroller. */
+function titleShown(element: ReactNode) {
+  return trail(<RecordTitleOutContext value={false}>{element}</RecordTitleOutContext>);
+}
+
 describe("the record breadcrumbs", () => {
-  test("end at each record's list, every step a link, with no step for the record itself", () => {
-    expect(trail(<AgentBreadcrumb />)).toEqual(["Agents -> /agents"]);
-    expect(trail(<PriorityBreadcrumb />)).toEqual(["Priorities -> /priorities"]);
+  test("while the title shows, end at each record's list, every step a link, with no step for the record", () => {
+    expect(titleShown(<AgentBreadcrumb name="Planner" />)).toEqual(["Agents -> /agents"]);
+    expect(titleShown(<PriorityBreadcrumb name="Faster builds" />)).toEqual([
+      "Priorities -> /priorities",
+    ]);
+    expect(
+      titleShown(<DocumentBreadcrumb name="Release plan" project="ACME" slug="plan" />)
+    ).toEqual(["ACME -> /projects/ACME", "Documents -> /projects/ACME/documents"]);
+  });
+
+  test("once the title is out of view, the record's name is the last step, with no link", () => {
+    expect(trail(<AgentBreadcrumb name="Planner" />)).toEqual(["Agents -> /agents", "Planner"]);
+    expect(trail(<PriorityBreadcrumb name="Faster builds" />)).toEqual([
+      "Priorities -> /priorities",
+      "Faster builds",
+    ]);
     expect(trail(<DocumentBreadcrumb name="Release plan" project="ACME" slug="plan" />)).toEqual([
       "ACME -> /projects/ACME",
       "Documents -> /projects/ACME/documents",
+      "Release plan",
     ]);
+    // Before the record loads there is no name to show.
+    expect(trail(<AgentBreadcrumb />)).toEqual(["Agents -> /agents"]);
   });
 
   test("over the editor, the document's step links back to its read view", () => {
-    expect(trail(<DocumentBreadcrumb editing project="ACME" slug="plan" />)).toEqual([
+    expect(
+      trail(<DocumentBreadcrumb editing name="Release plan" project="ACME" slug="plan" />)
+    ).toEqual([
       "ACME -> /projects/ACME",
       "Documents -> /projects/ACME/documents",
-      "plan -> /projects/ACME/documents/plan",
+      "Release plan -> /projects/ACME/documents/plan",
       "Editing",
     ]);
   });

@@ -158,4 +158,21 @@ describe("PropertiesPanel", () => {
     expect(screen.getAllByRole("term").map((term) => term.textContent)).toEqual(["Place"]);
     expect(screen.queryByText(/^Add /)).toBeNull();
   });
+
+  it("draws nothing, no block and no line, when no property draws", () => {
+    const { container } = render(
+      <PropertiesPanel stacked>
+        <Property label="Working on">{null}</Property>
+        {[<Property key="owner" label="Owner" />]}
+        {false}
+      </PropertiesPanel>
+    );
+    expect(container.innerHTML).toBe("");
+    render(
+      <PropertiesPanel stacked>
+        <Property editable label="Owner" />
+      </PropertiesPanel>
+    );
+    expect(screen.getByRole("region", { name: "Properties" }).textContent).toContain("Add owner");
+  });
 });

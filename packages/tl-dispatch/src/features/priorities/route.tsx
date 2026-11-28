@@ -22,7 +22,7 @@ export const priorities = {
     priority: pageRoute({
       ...routes.priorities.priority,
       element: <PriorityPage />,
-      layout: recordLayout,
+      layout: recordLayout({ side: "panel" }),
       prefetch: () => [prefetchOf(prioritiesQuery())],
     }),
   },

@@ -1,8 +1,23 @@
-import { describe, expect, it } from "bun:test";
-import { render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "bun:test";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { RecordView } from "#registry/legion/blocks/record-view";
+import {
+  recordBodyClass,
+  recordPanelColumnClass,
+  useRecordTitleOut,
+} from "#registry/legion/lib/record-frame";
+
+const browser = (window as unknown as { happyDOM: { setViewport(size: { width: number }): void } })
+  .happyDOM;
+const startWidth = window.innerWidth;
+afterEach(() => browser.setViewport({ width: startWidth }));
+
+/** A breadcrumb that names the record once its title is out of view, as the app's do. */
+function Crumbs() {
+  return <nav aria-label="Breadcrumb">Priorities{useRecordTitleOut() ? " › Ship" : ""}</nav>;
+}
 
 const classes = (element: Element | null | undefined) => element?.className.split(" ") ?? [];
 
@@ -29,30 +44,34 @@ describe("RecordView", () => {
   });
 
   it("from 1024 px, runs the panel 280 px wide at the right from the header's top to the bottom", () => {
+    browser.setViewport({ width: 1440 });
     const { container } = view(true);
-    expect(classes(container.querySelector("[data-slot=record-view-panel]"))).toEqual(
-      expect.arrayContaining([
-        "lg:col-start-2",
-        "lg:row-start-1",
-        "lg:row-span-2",
-        "lg:w-70",
-        "lg:border-l",
-        "lg:overflow-y-auto",
-      ])
-    );
+    const panel = container.querySelector("[data-slot=record-view-panel]");
+    expect(classes(panel)).toEqual(expect.arrayContaining(recordPanelColumnClass.split(" ")));
+    expect(panel?.parentElement?.getAttribute("data-slot")).toBe("record-view");
     expect(classes(container.querySelector("[data-slot=record-view-body]"))).toEqual(
-      expect.arrayContaining(["lg:col-start-1", "lg:row-start-2"])
+      expect.arrayContaining(recordBodyClass.split(" "))
     );
   });
 
-  it("below 1024 px, puts the panel between the header and the body, with a line and a 12 px gap under it", () => {
-    const { container } = view(true);
-    expect(classes(container.querySelector("[data-slot=record-view-panel]"))).toEqual(
-      expect.arrayContaining(["row-start-2", "max-lg:border-b", "max-lg:mb-3"])
+  it("below 1024 px, makes the panel the text box's second block, a row of chips under the title", () => {
+    browser.setViewport({ width: 800 });
+    const { container } = render(
+      <RecordView
+        header={null}
+        panel={<button type="button">Owner</button>}
+        title="Ship the release"
+      >
+        <p>Text</p>
+      </RecordView>
     );
-    expect(classes(container.querySelector("[data-slot=record-view-body]"))).toContain(
-      "row-start-3"
-    );
+    const text = container.querySelector("[data-slot=record-view-text]");
+    expect([...(text?.children ?? [])].map((block) => block.getAttribute("data-slot"))).toEqual([
+      "record-title",
+      "record-view-panel",
+      null,
+    ]);
+    expect(container.querySelectorAll("[data-slot=record-view-panel]")).toHaveLength(1);
   });
 
   it("scrolls the body on its own", () => {
@@ -104,6 +123,51 @@ describe("RecordView", () => {
     const glyph = screen.getByRole("img", { name: "Running" });
     expect(title.contains(glyph)).toBe(false);
     expect(glyph.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("names the record in the header once the title has left the body, and not before", () => {
+    const seen: { root: Element | null; target?: Element; tell?: (out: boolean) => void } = {
+      root: null,
+    };
+    const real = window.IntersectionObserver;
+    class Watch {
+      constructor(
+        tell: (entries: { isIntersecting: boolean }[]) => void,
+        options: { root: Element | null }
+      ) {
+        seen.root = options.root;
+        seen.tell = (out) => tell([{ isIntersecting: !out }]);
+      }
+      observe(target: Element) {
+        seen.target = target;
+      }
+      disconnect() {}
+    }
+    Object.assign(window, { IntersectionObserver: Watch });
+    try {
+      const { container } = render(
+        <RecordView header={<Crumbs />} title="Ship the release">
+          <p>Text</p>
+        </RecordView>
+      );
+      const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+      expect(crumbs.textContent).toBe("Priorities");
+      expect(seen.root).toBe(container.querySelector("[data-slot=record-view-body]"));
+      expect(seen.target?.getAttribute("data-slot")).toBe("record-title");
+      act(() => seen.tell?.(true));
+      expect(crumbs.textContent).toBe("Priorities › Ship");
+      act(() => seen.tell?.(false));
+      expect(crumbs.textContent).toBe("Priorities");
+    } finally {
+      Object.assign(window, { IntersectionObserver: real });
+    }
+  });
+
+  it("names the record in the header from the start outside a record view, as a conversation does", () => {
+    render(<Crumbs />);
+    expect(screen.getByRole("navigation", { name: "Breadcrumb" }).textContent).toBe(
+      "Priorities › Ship"
+    );
   });
 
   it("draws no panel column while the page hides the panel", () => {

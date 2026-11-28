@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { Children, createContext, type ReactNode, useContext } from "react";
+import { Children, createContext, isValidElement, type ReactNode, useContext } from "react";
 
 import { headingVariants, textVariants } from "#registry/legion/lib/typography";
 import { isDrawn } from "#registry/legion/lib/utils";
@@ -14,9 +14,16 @@ function textOf(children: ReactNode): string | null {
   return parts.length > 0 && isText ? parts.join("") : null;
 }
 
-/** A record's properties, a description list (IV1, IV6): rows from 1024 px, and a row of chips
- *  below 1024 px. `RecordView` places it. With `stacked`, as in a peek, it is rows at every
- *  width. A page that hides the panel does not draw it. */
+/** Whether a child draws nothing: a `Property` with no value that a person cannot set (IV6). */
+function drawsNothing(child: ReactNode): boolean {
+  if (!isValidElement<{ editable?: boolean; children?: ReactNode }>(child)) return !isDrawn(child);
+  return child.type === Property && child.props.editable !== true && !isDrawn(child.props.children);
+}
+
+/** A record's properties, a description list (IV1, IV6): rows from 1024 px, and below 1024 px a
+ *  row of chips, the text box's second block. `RecordView` places it. With `stacked`, as in a
+ *  peek, it is rows at every width. With no property to draw it draws nothing, not an empty
+ *  block. A page that hides the panel does not draw it. */
 function PropertiesPanel({
   stacked = false,
   children,
@@ -24,10 +31,11 @@ function PropertiesPanel({
   stacked?: boolean;
   children: ReactNode;
 }) {
+  if (Children.toArray(children).every(drawsNothing)) return null;
   return (
     <section
       aria-label="Properties"
-      className={stacked ? "border-b border-border py-2" : "py-2 max-lg:px-gutter"}
+      className={stacked ? "border-b border-border py-2" : "lg:py-2"}
       data-slot="properties-panel"
     >
       <dl className={stacked ? undefined : "max-lg:flex max-lg:flex-wrap max-lg:gap-2"}>

@@ -13,7 +13,6 @@ import {
 
 const ListPageFallback = pageFallbackFor("list");
 const TwoLineListPageFallback = pageFallbackFor("two-line-list");
-const RecordPageFallback = pageFallbackFor("record");
 const DashboardPageFallback = pageFallbackFor("dashboard");
 
 const cleanups: (() => void)[] = [];
@@ -89,14 +88,19 @@ describe("PageFallback", () => {
     });
   });
 
-  test("a record page loads as RecordSkeleton draws it: the record's header bar, with no rows", async () => {
+  test.each([
+    [undefined, "record"],
+    ["panel", "record-panel"],
+    ["outline", "record-outline"],
+  ] as const)("a record page with side %p loads as RecordSkeleton draws it, with no rows", async (side, kind) => {
     await onFakeClock(async () => {
-      const route = render(<RecordPageFallback />);
+      const Fallback = pageFallbackFor(kind);
+      const route = render(<Fallback />);
       cleanups.push(() => route.unmount());
-      const read = render(<RecordSkeleton label="Loading the page" />);
+      const read = render(<RecordSkeleton label="Loading the page" side={side} />);
       cleanups.push(() => read.unmount());
       await tick(250);
-      expect(route.container.querySelector('[data-slot="record-skeleton"]')).not.toBeNull();
+      expect(route.container.querySelector('[data-slot="record-frame-skeleton"]')).not.toBeNull();
       // The same markup, so nothing moves or changes width when the record's code arrives.
       expect(route.container.innerHTML).toBe(read.container.innerHTML);
     });

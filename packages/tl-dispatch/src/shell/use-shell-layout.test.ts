@@ -18,6 +18,8 @@ describe("pageFallbackOf", () => {
       "grouped-list",
       "grouped-two-line-list",
       "record",
+      "record-panel",
+      "record-outline",
       "dashboard",
     ] as const;
     for (const kind of kinds)

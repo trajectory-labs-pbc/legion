@@ -15,7 +15,13 @@ import {
   type TurnState,
   useAgentConversation,
 } from "@/data/agent-conversation";
-import { Message, MessageBox, MessageList, ToolCallLine } from "@/parts/conversation";
+import {
+  Message,
+  MessageBox,
+  MessageList,
+  ToolCallLine,
+  TurnsSkeleton,
+} from "@/parts/conversation";
 import { Markdown } from "@/parts/markdown";
 import { AgentBreadcrumb, RecordCopies } from "@/parts/refs";
 
@@ -88,7 +94,8 @@ function TurnView({ turn, now }: { turn: Turn; now: Date }): ReactNode {
  * The live conversation with one agent: its turns as the session streams them beside what
  * Dispatch keeps, and the message box at the foot. The shell keeps the view mounted while it
  * lingers behind another page (`front` is false then), so only the view in front registers its
- * keys.
+ * keys, its copy buttons' among them (RF4). It opens at its newest turn, so its bar names the agent
+ * from the start (IV4), and while it connects it shows still turns (ES4).
  */
 export function AgentConversation({
   sessionId,
@@ -106,13 +113,13 @@ export function AgentConversation({
         <ConversationCommands canSend={conversation.draft.trim() !== ""} send={conversation.send} />
       ) : null}
       <RecordHeader
-        breadcrumb={<AgentBreadcrumb />}
+        breadcrumb={<AgentBreadcrumb name={conversation.agentName} />}
         end={
           <>
             <Text size="caption" tone="muted">
               {status}
             </Text>
-            <RecordCopies id={sessionId} title={conversation.agentName} />
+            {front ? <RecordCopies id={sessionId} title={conversation.agentName} /> : null}
           </>
         }
       />
@@ -120,7 +127,9 @@ export function AgentConversation({
         label={`Conversation with ${conversation.agentName}`}
         title={<RecordTitle>{conversation.agentName}</RecordTitle>}
       >
-        {conversation.turns.length === 0 ? (
+        {conversation.turns.length === 0 && conversation.status === "connecting" ? (
+          <TurnsSkeleton label={`Loading the conversation with ${conversation.agentName}`} />
+        ) : conversation.turns.length === 0 ? (
           <EmptyState
             description="This agent's next turn appears here as it happens."
             icon={<MessagesSquareIcon />}
