@@ -5,7 +5,11 @@ import { compile } from "@tailwindcss/node";
 import { Scanner } from "@tailwindcss/oxide";
 import { Glob } from "bun";
 import postcss, { AtRule, type Node, type Root, Rule } from "postcss";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
+import { ListRowDisc } from "#registry/legion/blocks/list-row";
+import { Avatar, AvatarFallback, AvatarGroupCount } from "#registry/legion/ui/avatar";
 
 // The design rules, checked on the CSS Tailwind generates from the stylesheet and the sources.
 
@@ -522,6 +526,8 @@ const TEXT_PAIRS: readonly (readonly [string, string])[] = [
   // An open or selected list row's text.
   ["foreground", "row-selected"],
   ["muted-foreground", "row-selected"],
+  // An avatar's initial and a disc's glyph.
+  ["muted-foreground", "avatar"],
   ["destructive-foreground", "destructive"],
   ["destructive-foreground", "destructive/90 background"],
   ["foreground", "danger-tint"],
@@ -667,11 +673,51 @@ describe("the theme", () => {
 
   it.each(
     Object.entries(THEMES)
-  )("keeps a highlighted row a visible step from a group header row, %s", (_name, tokens) => {
-    // The two sit next to each other in a grouped list; dark had them one colour (1.003:1).
-    expect(contrast(colour(tokens, "secondary"), colour(tokens, "muted"))).toBeGreaterThanOrEqual(
-      1.015
+  )("orders a list's fills away from the card: group band, highlight, open row, %s", (_name, tokens) => {
+    // LR3: card < band (muted) < highlight (secondary) < open row (row-selected), each a visible
+    // step from the next; dark had the band past the highlight, and both one colour before that.
+    const card = colour(tokens, "card");
+    const order = ["muted", "secondary", "row-selected"].map((fill) => colour(tokens, fill));
+    const steps = order.map((fill) => contrast(card, fill));
+    expect(steps).toEqual([...steps].sort((a, b) => a - b));
+    for (const [near, far] of [
+      ["muted", "secondary"],
+      ["secondary", "row-selected"],
+    ] as const) {
+      expect(
+        contrast(colour(tokens, near), colour(tokens, far)),
+        `${far} from ${near}`
+      ).toBeGreaterThanOrEqual(1.015);
+    }
+    // The highlight is as strong in both schemes: about 1.15:1 on a card.
+    expect(Math.abs((steps[1] ?? 0) - 1.15), "secondary on card").toBeLessThanOrEqual(0.02);
+  });
+
+  it.each(
+    Object.entries(THEMES)
+  )("fills an avatar and a disc 1.1:1 or more from a card and each row fill, %s", (_name, tokens) => {
+    // The fill the components draw, so a part that goes back to `bg-muted` fails here.
+    const markup = renderToStaticMarkup(
+      createElement(
+        "div",
+        null,
+        createElement(Avatar, null, createElement(AvatarFallback, null, "A")),
+        createElement(AvatarGroupCount, null, "+2"),
+        createElement(ListRowDisc, null, "B")
+      )
     );
+    const fills = [...markup.matchAll(/class="[^"]*\bbg-([\w-]+)/g)]
+      .map((match) => match[1] ?? "")
+      .filter((fill) => tokens.has(fill));
+    expect(fills).toHaveLength(3);
+    for (const fill of fills) {
+      for (const ground of ["card", "secondary", "row-selected"]) {
+        expect(
+          contrast(colour(tokens, fill), colour(tokens, ground)),
+          `${fill} on ${ground}`
+        ).toBeGreaterThanOrEqual(1.1);
+      }
+    }
   });
 
   it("has a pair for every text colour the components use", () => {
