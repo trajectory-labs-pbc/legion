@@ -90,15 +90,9 @@ export function PriorityProperties({
 /**
  * A priority's description on the text box's measure, then the issues that advance it, a titled
  * `ListView` at the column's full width (IV2). Its blocks are the text box's own, so the record page and
- * the peek each place them. `kind` says where it draws, for the list's loading and failure.
+ * the peek each place them. The list loads and fails on the gutter, as a section (ES4, ES6).
  */
-export function PriorityBody({
-  row,
-  kind = "list",
-}: {
-  row: PriorityRow;
-  kind?: "list" | "pane";
-}): ReactNode {
+export function PriorityBody({ row }: { row: PriorityRow }): ReactNode {
   const issues = usePriorityIssues(row.id);
   return (
     <>
@@ -120,7 +114,7 @@ export function PriorityBody({
             </Text>
           }
           isEmpty={(rows) => rows.length === 0}
-          kind={kind}
+          kind="section"
           noun="the work"
           read={issues}
         >
@@ -150,7 +144,7 @@ export function PriorityPeek({ row, place }: { row: PriorityRow; place: number }
       properties={<PriorityProperties place={place} row={row} stacked />}
       title={row.title}
     >
-      <PriorityBody kind="pane" row={row} />
+      <PriorityBody row={row} />
     </Peek>
   );
 }
