@@ -1,78 +1,63 @@
 import { RecordHeader } from "@legion/ui/blocks/record-header";
 import { RecordView } from "@legion/ui/blocks/record-view";
-import { EmptyState } from "@legion/ui/blocks/states";
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@legion/ui/components/breadcrumb";
+import { EmptyState, ErrorState } from "@legion/ui/blocks/states";
+import { Button } from "@legion/ui/components/button";
 import { TargetIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { usePriorities } from "@/data/priority";
+import { RecordSkeleton } from "@/loading/page-skeleton";
 import { usePageParams } from "@/navigation/hooks";
-import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
-import { ReadView } from "@/parts/read-view";
+import { PriorityBreadcrumb } from "@/parts/refs";
 import { useDocumentTitle } from "@/upstream/shell";
 import { PriorityBody, PriorityProperties } from "./details";
 
-/** "Priorities › #N", the way back to the list (IV4). */
-function PriorityBreadcrumb({ place }: { place: number }): ReactNode {
-  return (
-    <Breadcrumb>
-      <BreadcrumbList>
-        <BreadcrumbItem>
-          <BreadcrumbLink render={<PageLink page={routes.priorities.list} />}>
-            Priorities
-          </BreadcrumbLink>
-        </BreadcrumbItem>
-        <BreadcrumbSeparator />
-        <BreadcrumbItem>
-          <BreadcrumbPage className="tabular-nums">#{place}</BreadcrumbPage>
-        </BreadcrumbItem>
-      </BreadcrumbList>
-    </Breadcrumb>
-  );
-}
-
-/** `/priorities/:id`: one priority as a record, its properties in the panel at the right. */
+/** `/priorities/:id`: one priority as a record, its properties in the panel at the right. While
+ *  it loads, its header's skeleton (ES4); when it fails or is gone, the state under the header's
+ *  bar, with the way back (ES6). */
 export function PriorityPage(): ReactNode {
   const { id } = usePageParams(routes.priorities.priority);
   const read = usePriorities();
   const found = read.state === "ready" ? read.data.find((row) => row.id === id) : undefined;
   useDocumentTitle(`${found?.title ?? "Priority"} · Dispatch`);
-  return (
-    <ReadView
-      empty={
+  if (read.state === "loading") return <RecordSkeleton label="Loading the priority" />;
+  if (read.state === "error") {
+    return (
+      <RecordView header={<RecordHeader breadcrumb={<PriorityBreadcrumb />} />}>
+        <ErrorState
+          action={
+            read.retry === undefined ? undefined : (
+              <Button loading={read.retrying} onClick={read.retry} size="sm" variant="outline">
+                Retry
+              </Button>
+            )
+          }
+          description="Dispatch did not send it."
+          title="Could not load the priority."
+        />
+      </RecordView>
+    );
+  }
+  const place = read.data.findIndex((row) => row.id === id) + 1;
+  const row = read.data[place - 1];
+  if (row === undefined) {
+    return (
+      <RecordView header={<RecordHeader breadcrumb={<PriorityBreadcrumb />} />}>
         <EmptyState
           description="It was ended, or its link is wrong."
           icon={<TargetIcon />}
           title="No such priority"
         />
-      }
-      isEmpty={(rows) => !rows.some((row) => row.id === id)}
-      noun="the priority"
-      read={read}
+      </RecordView>
+    );
+  }
+  return (
+    <RecordView
+      header={<RecordHeader breadcrumb={<PriorityBreadcrumb place={place} />} title={row.title} />}
+      panel={<PriorityProperties place={place} row={row} />}
     >
-      {(rows) => {
-        const place = rows.findIndex((row) => row.id === id) + 1;
-        const row = rows[place - 1];
-        if (row === undefined) return null;
-        return (
-          <RecordView
-            header={
-              <RecordHeader breadcrumb={<PriorityBreadcrumb place={place} />} title={row.title} />
-            }
-            panel={<PriorityProperties place={place} row={row} />}
-          >
-            <PriorityBody row={row} />
-          </RecordView>
-        );
-      }}
-    </ReadView>
+      <PriorityBody row={row} />
+    </RecordView>
   );
 }

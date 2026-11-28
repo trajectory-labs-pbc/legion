@@ -1,3 +1,5 @@
+import { textBoxCentred, textBoxClass } from "@legion/ui/lib/typography";
+import { cn } from "@legion/ui/lib/utils";
 import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import { JumpToLatest } from "./jump-to-latest";
@@ -8,7 +10,7 @@ const AT_END_PX = 48;
 /**
  * The turns of a conversation, in one scroller that follows the newest turn while the reader is
  * at the end. Once the reader scrolls up it stays where they are, and "Jump to latest" brings
- * them back.
+ * them back. The turns sit in the one text box, centred as a record's body is (IV2).
  */
 export function MessageList({
   label,
@@ -56,7 +58,7 @@ export function MessageList({
         ref={scroller}
         role="log"
       >
-        <div className="mx-auto flex w-full max-w-180 flex-col gap-6 px-gutter py-6" ref={content}>
+        <div className={cn(textBoxClass, textBoxCentred, "px-gutter py-6")} ref={content}>
           {children}
         </div>
       </div>

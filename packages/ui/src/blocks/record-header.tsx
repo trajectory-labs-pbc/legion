@@ -5,11 +5,17 @@ import { headerBarClass, headerEndClass } from "#registry/legion/lib/header-styl
 import { headingVariants } from "#registry/legion/lib/typography";
 import { isDrawn } from "#registry/legion/lib/utils";
 import { SurfaceTitle } from "#registry/legion/ui/heading";
+import { Skeleton } from "#registry/legion/ui/skeleton";
 
-/** A record's header (IV4, IV5). With a breadcrumb: a 44 px bar with the breadcrumb at the left and
- *  `end` at the right, then the title under it. Without one, as in a peek: the title in the bar,
- *  with `end` beside it. The title is the surface's title at 20 px and wraps, never truncating.
- *  Facts go in the properties panel, not in more rows here. */
+/** Where the title sits under the bar: on the text box's measure, centred as the body is (IV2). */
+const TITLE_BOX = "px-gutter pt-6 pb-3";
+const TITLE_MEASURE = "mx-auto w-full max-w-180";
+
+/** A record's header (IV4, IV5). With a breadcrumb: a 44 px bar with the breadcrumb, the
+ *  way back, at the left and `end` at the right, then the title under it, on the body's measure.
+ *  Without one, as in a peek: the title in the bar, with `end` beside it. The title is the
+ *  surface's title at 20 px and wraps, never truncating. A page whose record did not load draws
+ *  the bar alone, with no title. Facts go in the properties panel, not in more rows here. */
 function RecordHeader({
   breadcrumb,
   title,
@@ -18,8 +24,8 @@ function RecordHeader({
 }: {
   /** The way back to the list, a `Breadcrumb`. */
   breadcrumb?: ReactNode;
-  /** The record's name: the page's h1, or a peek's h2. */
-  title: ReactNode;
+  /** The record's name: the page's h1, or a peek's h2. None while the record failed to load. */
+  title?: ReactNode;
   /** The record's glyph before the title, outside its name. */
   leading?: ReactNode;
   /** The record's actions and its menu, at the right of the bar. */
@@ -57,9 +63,30 @@ function RecordHeader({
         <div className="min-w-0">{breadcrumb}</div>
         {endPart}
       </div>
-      <div className="px-gutter pt-6 pb-3">{heading}</div>
+      {isDrawn(title) ? (
+        <div className={TITLE_BOX}>
+          <div className={TITLE_MEASURE}>{heading}</div>
+        </div>
+      ) : null}
     </header>
   );
 }
 
-export { RecordHeader };
+/** A record's header while the record loads (ES4): the bar with a still breadcrumb, and a still
+ *  title where the title draws. No rows: the body is not known yet. */
+function RecordHeaderSkeleton() {
+  return (
+    <div aria-hidden className="flex shrink-0 flex-col" data-slot="record-header-skeleton">
+      <div className={headerBarClass}>
+        <Skeleton className="h-3 w-40" />
+      </div>
+      <div className={TITLE_BOX}>
+        <div className={TITLE_MEASURE}>
+          <Skeleton className="h-5 w-2/3" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export { RecordHeader, RecordHeaderSkeleton };

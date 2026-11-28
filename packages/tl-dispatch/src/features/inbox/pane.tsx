@@ -2,7 +2,6 @@ import { Pane } from "@legion/ui/blocks/pane";
 import { PropertiesPanel, Property } from "@legion/ui/blocks/properties-panel";
 import { Button } from "@legion/ui/components/button";
 import { Checkbox } from "@legion/ui/components/checkbox";
-import { KbdSequence } from "@legion/ui/components/kbd";
 import { RadioGroup, RadioGroupItem } from "@legion/ui/components/radio-group";
 import { Textarea } from "@legion/ui/components/textarea";
 import { Time } from "@legion/ui/components/time";
@@ -11,15 +10,15 @@ import { cn } from "@legion/ui/lib/utils";
 import { type ReactNode, useRef } from "react";
 
 import { type CommandState, defineActions } from "@/commands/actions";
-import { appCatalog, type CommandId } from "@/commands/app-catalog";
+import { appCatalog } from "@/commands/app-catalog";
 import { CommandButton } from "@/commands/command-button";
-import { useCommandShortcut } from "@/commands/use-command";
 import { useRegisterCommands } from "@/commands/use-register-commands";
 import { type AskAnswer, useAskAnswer } from "@/data/inbox/answer";
 import { type InboxListRow, rowFacts, rowOwner } from "@/data/inbox/row";
 import { usePlainRowText } from "@/data/inbox/row-words";
 import { Markdown } from "@/parts/markdown";
 import { PriorityBars } from "@/parts/priority";
+import { KeyHint } from "@/parts/record-list";
 import { ActorRef, IssueRef } from "@/parts/refs";
 
 import { OwnerRef } from "./owner-ref";
@@ -34,12 +33,6 @@ const useAskActions = defineActions(
     answer: { enabled: ready, run: submit },
   })
 );
-
-/** A command's first key beside its button, so the primary action shows it at rest. */
-function KeyHint({ commandId }: { commandId: CommandId }): ReactNode {
-  const steps = useCommandShortcut(commandId);
-  return steps === null ? null : <KbdSequence steps={steps} />;
-}
 
 /** The pane's frame: the owner and the close in a 44 px bar, the record's title, its properties,
  *  its body, and its actions at the foot. */
@@ -227,7 +220,7 @@ function AskPane({ row, onAnswered }: { row: AskRow; onAnswered: (id: string) =>
   );
 }
 
-/** A thread: its subject, the newest reply, and Open issue, the pane's one primary. */
+/** A thread: its subject, the newest reply as a quiet block (SU3), and Open issue at the foot. */
 function ThreadPane({ row }: { row: ThreadRow }) {
   const facts = rowFacts(row);
   const { title, reads } = usePlainRowText(row);
@@ -238,7 +231,12 @@ function ThreadPane({ row }: { row: ThreadRow }) {
       actions={
         <>
           <KeyHint commandId="record-list.open-page" />
-          <CommandButton commandId="record-list.open-page" label="Open issue" variant="default" />
+          <CommandButton
+            commandId="record-list.open-page"
+            label="Open issue"
+            size="sm"
+            variant="outline"
+          />
         </>
       }
       kind={facts.kindLabel}
@@ -257,7 +255,7 @@ function ThreadPane({ row }: { row: ThreadRow }) {
       title={title}
     >
       {reads}
-      <div className="flex flex-col gap-1 rounded-lg bg-muted p-4">
+      <div className="flex flex-col gap-1 rounded-md bg-muted p-3">
         <span className={textVariants({ size: "caption", tone: "muted" })}>Newest reply</span>
         <p className={textVariants()}>{thread.reply.first_line}</p>
       </div>

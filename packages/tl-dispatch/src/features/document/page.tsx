@@ -1,16 +1,30 @@
-import { Text } from "@legion/ui/components/text";
 import type { ReactNode } from "react";
+import { useDocumentRead } from "@/data/document-read";
 import { opensEditor } from "@/navigation/document-mode";
 import { usePageParams, usePageSearch } from "@/navigation/hooks";
 import { routes } from "@/navigation/routes";
-import { DocumentLink } from "@/parts/refs";
+import { DocumentBreadcrumb } from "@/parts/refs";
 import { DocumentPage as UpstreamDocumentPage } from "@/upstream/views/document";
 import { DocumentReadView } from "./read-view";
+
+/** The editor's way back, named from the read the editor shares. */
+function EditingBreadcrumb({ project, slug }: { project: string; slug: string }): ReactNode {
+  const read = useDocumentRead(project, slug);
+  return (
+    <DocumentBreadcrumb
+      editing
+      name={read.state === "ready" ? read.data.name : undefined}
+      project={project}
+      slug={slug}
+    />
+  );
+}
 
 /**
  * A project document. It opens in the read view; `?mode=edit` opens upstream's live editor on the
  * same address, and so do the addresses that name what only the editor shows: a comment
- * (`?comment=`) and an earlier version (`?version=`).
+ * (`?comment=`) and an earlier version (`?version=`). Over the editor, the breadcrumb is the way
+ * back: its document step opens the read view (IV4).
  */
 export function DocumentRoutePage(): ReactNode {
   const { key, slug } = usePageParams(routes.document.document);
@@ -19,16 +33,7 @@ export function DocumentRoutePage(): ReactNode {
   if (!editing) return <DocumentReadView key={`${key}/${slug}`} project={key} slug={slug} />;
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-end gap-2">
-        <Text size="caption" tone="muted">
-          Editing
-        </Text>
-        <DocumentLink project={key} slug={slug}>
-          <Text size="caption" weight="medium">
-            Back to reading
-          </Text>
-        </DocumentLink>
-      </div>
+      <EditingBreadcrumb project={key} slug={slug} />
       <UpstreamDocumentPage />
     </div>
   );
