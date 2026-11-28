@@ -36,19 +36,19 @@ function PropertiesPanel({
   );
 }
 
-/** One property: a 32 px row with its label at the left and its value at the right, or a chip of
- *  the two below 1024 px. A value of strings and numbers is one line of text, cut with its full
- *  text in a tooltip (LR1); a value that is a part of its own, such as a link or a picker, keeps to
- *  one line itself. */
+/** One property: a 32 px row placed as a list row (GP2), with its label at the left and its value
+ *  at the right, or a chip of the two below 1024 px. A value of strings and numbers is one line of
+ *  text, cut with its full text in a tooltip (LR1); a value that is a part of its own, such as a
+ *  link or a picker, keeps to one line itself. */
 function Property({ label, children }: { label: string; children: ReactNode }) {
   const stacked = useContext(StackedContext);
   const text = textOf(children);
   return (
     <div
       className={cn(
-        "flex h-row min-w-0 items-center gap-2 px-gutter",
+        "mx-inset flex h-row min-w-0 items-center gap-2 px-row-pad",
         !stacked &&
-          "max-lg:h-control-sm max-lg:gap-1.5 max-lg:rounded-badge max-lg:border max-lg:border-border max-lg:px-2"
+          "max-lg:mx-0 max-lg:h-control-sm max-lg:gap-1.5 max-lg:rounded-badge max-lg:border max-lg:border-border max-lg:px-2"
       )}
       data-slot="property"
     >
