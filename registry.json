@@ -123,7 +123,9 @@
           "shadow-tint": "rgb(20 19 17 / 0.14)",
           "radius": "8px",
           "border-width": "1px",
-          "icon-stroke": "1.75"
+          "icon-stroke": "1.75",
+          "duration-popup": "150ms",
+          "duration-modal": "200ms"
         },
         "dark": {
           "background": "#141311",
@@ -1543,6 +1545,11 @@
           "path": "packages/ui/src/blocks/selection-bar.tsx",
           "type": "registry:component",
           "target": "@components/selection-bar.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/overlay-styles.ts",
+          "type": "registry:lib",
+          "target": "@lib/overlay-styles.ts"
         },
         {
           "path": "packages/ui/src/lib/typography.ts",
