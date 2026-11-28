@@ -9,7 +9,6 @@ export type ChartToken =
   | "--chart-5"
   | "--success"
   | "--danger"
-  | "--warning"
   | "--muted-foreground"
   | "--border"
   | "--card";
