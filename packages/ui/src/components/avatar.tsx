@@ -35,7 +35,7 @@ function AvatarFallback({ className, ...props }: AvatarPrimitive.Fallback.Props)
     <AvatarPrimitive.Fallback
       data-slot="avatar-fallback"
       className={cn(
-        "flex size-full items-center justify-center bg-muted text-sm text-muted-foreground group-data-[size=sm]/avatar:text-xs group-data-[size=xs]/avatar:text-xs",
+        "flex size-full items-center justify-center bg-avatar text-sm text-muted-foreground group-data-[size=sm]/avatar:text-xs group-data-[size=xs]/avatar:text-xs",
         className
       )}
       {...props}
@@ -61,7 +61,7 @@ function AvatarGroupCount({ className, ...props }: ComponentProps<"div">) {
     <div
       data-slot="avatar-group-count"
       className={cn(
-        "relative flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-sm text-muted-foreground border-2 border-background",
+        "relative flex size-8 shrink-0 items-center justify-center rounded-full bg-avatar text-sm text-muted-foreground border-2 border-background",
         className
       )}
       {...props}
