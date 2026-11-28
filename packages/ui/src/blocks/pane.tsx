@@ -13,6 +13,7 @@ import { OverlayOutline, SurfaceTitle } from "#registry/legion/ui/heading";
  *  line above it. The caller places the column, and fades it in on the part that mounts with it. */
 function Pane({
   context,
+  end,
   close,
   title,
   leading,
@@ -24,6 +25,8 @@ function Pane({
 }: Omit<ComponentProps<"section">, "title"> & {
   /** What the record is, muted in the bar: its owner, its kind, its key. */
   context?: ReactNode;
+  /** The record's actions, before `close`. */
+  end?: ReactNode;
   /** The close button, at the bar's right. */
   close: ReactNode;
   /** The record's name. */
@@ -46,7 +49,10 @@ function Pane({
         {isDrawn(context) ? (
           <span className={cn(textVariants({ tone: "muted" }), "min-w-0 truncate")}>{context}</span>
         ) : null}
-        <div className={headerEndClass}>{close}</div>
+        <div className={headerEndClass}>
+          {end}
+          {close}
+        </div>
       </div>
       <OverlayOutline>
         <div
