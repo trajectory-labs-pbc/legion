@@ -23,7 +23,7 @@ afterEach(() => {
 const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
 function mount(client = newClient()) {
-  // An address whose page has no chunk, so none arrives while a test waits or after it.
+  // An address no route opens: its page's chunk arrives with the shell's (`shellChunksArrive`).
   const view = renderApp(<AuthGate />, { path: "/no-such-page", client });
   cleanups.push(() => view.unmount());
   return view.container;

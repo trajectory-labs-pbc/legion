@@ -38,7 +38,7 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-// An address whose page has no chunk, so none arrives while a test waits or after it.
+// An address no route opens: its page's chunk arrives with the shell's (`shellChunksArrive`).
 async function mount(path = "/no-such-page", client = signedInClient(), move?: Move) {
   const view = renderApp(
     <SignedInParts>

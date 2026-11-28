@@ -136,8 +136,10 @@ A route file imports no other route file.
 
 A page's `page.tsx` is imported only by its own `route.tsx`, and only with `import()`, so no page goes into the entry chunk except those `EAGER` names; a test may import it directly.
 A type-only import loads nothing, so the rule does not count it.
-The exceptions are in `EAGER`, each with its reason: the Inbox is the home page, so its route imports its `page.tsx` statically and it draws at first paint with no loading fallback; upstream draws the machine login and not-found pages at first paint, and a lazy page would show the skeleton first.
-Each entry names a file that exists, with a reason: a page its own route imports statically, or a feature's other file or an upstream view that an eager page imports statically (the not-found view, which the machine login page draws too, and upstream's Inbox).
+The exceptions are in `EAGER`, each with its reason: the Inbox is the home page, so its route imports its `page.tsx` statically and it draws at first paint with no loading fallback; upstream draws the machine login page at first paint, and a lazy page would show the skeleton first.
+The not-found page is not eager: it keeps the entry under its budget, and until its chunk arrives its route draws the header-bar skeleton, the first paint of every lazy route (ES4).
+The machine login page draws the not-found view lazily too.
+Each entry names a file that exists, with a reason: a page its own route imports statically, or a feature's other file or an upstream view that an eager page imports statically (upstream's Inbox).
 `scripts/check-entry-modules.ts` reads `EAGER` from `tests/layers.table.ts`: after a build, `bun run check:entry-modules` fails when a feature's file other than its route file, a seam view or the upstream module a seam view gives is in the entry chunk and `EAGER` does not name it, and when an entry is not in the entry chunk.
 A route file loads each upstream view with `import()` for the same reason; the page's `page.tsx` may import its upstream view directly, since the page itself loads lazily.
 

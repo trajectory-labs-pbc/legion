@@ -1,7 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect } from "react";
 import { readFailureOf } from "@/data/read-failure";
-import { NotFound } from "@/features/not-found";
 import { lazyNamed } from "@/loading/lazy-named";
 import { PageFallback } from "@/loading/page-skeleton";
 import { credentialCapabilitiesQuery, machineLoginsQuery } from "@/upstream/queries";
@@ -9,6 +8,7 @@ import { credentialCapabilitiesQuery, machineLoginsQuery } from "@/upstream/quer
 const loadPage = () => import("./machine-login-page");
 const MachineLoginPage = lazyNamed(loadPage, "MachineLoginPage");
 const MachineLoginFault = lazyNamed(loadPage, "MachineLoginFault");
+const NotFound = lazyNamed(() => import("@/features/not-found"), "NotFound");
 
 /** Served only while the broker still serves the device grant; a skeleton while that answer is out. */
 export function MachineLoginRoute(): ReactNode {
