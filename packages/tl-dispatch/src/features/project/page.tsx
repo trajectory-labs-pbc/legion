@@ -3,7 +3,7 @@ import { EmptyState } from "@legion/ui/blocks/states";
 import { Text } from "@legion/ui/components/text";
 import { ListTodoIcon } from "lucide-react";
 import type { ReactNode } from "react";
-
+import { CommandButton } from "@/commands/command-button";
 import {
   byStatus,
   type IssueSummary,
@@ -72,6 +72,11 @@ function IssueGroups({
       key: group.status,
       count: group.issues.length,
       glyph: <StatusGlyph status={group.status} />,
+      // A new issue starts in Triage, so only that group creates one (LR7).
+      end:
+        group.status === "triage" ? (
+          <CommandButton commandId="global.create" label="New issue" size="icon-xs" />
+        ) : undefined,
       title: statusLabel(group.status),
       rows: group.issues,
     })),

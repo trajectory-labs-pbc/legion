@@ -9,6 +9,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import { ListRowDisc } from "#registry/legion/blocks/list-row";
+import { GroupHeaderSkeleton } from "#registry/legion/blocks/list-row-skeleton";
 import { Avatar, AvatarFallback, AvatarGroupCount } from "#registry/legion/ui/avatar";
 
 // The design rules, checked on the CSS Tailwind generates from the stylesheet and the sources.
@@ -718,6 +719,25 @@ describe("the theme", () => {
         ).toBeGreaterThanOrEqual(1.1);
       }
     }
+  });
+
+  it.each(
+    Object.entries(THEMES)
+  )("shows a grouped skeleton's still name on its band, %s", (_name, tokens) => {
+    // ES4: the band and the name on it, each with the one fill it renders.
+    const markup = renderToStaticMarkup(createElement(GroupHeaderSkeleton));
+    const fills = [...markup.matchAll(/<div[^>]*>/g)].map((tag) =>
+      [...(tag[0].match(/class="([^"]*)"/)?.[1] ?? "").matchAll(/\bbg-([\w-]+)/g)].map(
+        (match) => match[1] ?? ""
+      )
+    );
+    expect(fills.map((fill) => fill.length)).toEqual([1, 1]);
+    const [band, name] = fills.map((fill) => fill[0] ?? "");
+    expect(band).toBe("muted");
+    expect(
+      contrast(colour(tokens, band ?? ""), colour(tokens, name ?? "")),
+      `${name} on ${band}`
+    ).toBeGreaterThanOrEqual(1.1);
   });
 
   it("has a pair for every text colour the components use", () => {
