@@ -150,8 +150,8 @@ function ListRow({
 function ListRowDisc({ children }: { children: ReactNode }) {
   return (
     <span
-      className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
       data-slot="list-row-disc"
+      className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
     >
       {children}
     </span>
