@@ -1,0 +1,19 @@
+// The surfaces the prototype's tour photographs, in the order the pull request shows them.
+import { expect } from "../test";
+import type { TourSurface } from "./tour-stop";
+
+/** The frame around an empty Inbox: what a person sees before any record exists. */
+const frame: TourSurface = {
+  name: "frame",
+  seed: async () => [
+    {
+      name: "empty-inbox",
+      path: "/",
+      ready: async (page) => {
+        await expect(page.getByRole("heading", { level: 1, name: "Inbox" })).toBeVisible();
+      },
+    },
+  ],
+};
+
+export const SURFACES: readonly TourSurface[] = [frame];
