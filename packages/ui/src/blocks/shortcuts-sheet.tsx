@@ -86,12 +86,12 @@ function ShortcutsList({ sections }: { sections: readonly ShortcutSection[] }) {
         tabIndex={0}
       >
         {shown.length === 0 ? (
-          <p className={cn(textVariants({ tone: "muted" }), "py-10 text-center")}>
+          <p className={cn(textVariants({ tone: "muted" }), "py-8 text-center")}>
             {query.trim() === "" ? "No key works here." : `No shortcut matches “${query.trim()}”.`}
           </p>
         ) : (
           shown.map((section) => (
-            <section className="mb-5 last:mb-0" key={section.id}>
+            <section className="mb-6 last:mb-0" key={section.id}>
               <Heading className="mb-1" size="label" tone="muted">
                 {section.label}
               </Heading>

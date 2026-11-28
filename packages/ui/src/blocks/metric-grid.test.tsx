@@ -53,7 +53,7 @@ describe("MetricCard", () => {
     const card = screen.getByRole("region", { name: "PR CI" });
     expect(card.tagName).toBe("SECTION");
     expect(card.getAttribute("data-metric")).toBe("pr-ci");
-    for (const part of ["rounded-lg", "border", "border-border", "bg-card", "p-3"])
+    for (const part of ["rounded-lg", "border", "border-border", "bg-card", "p-4"])
       expect(card.className.split(" ")).toContain(part);
     expect(within(card).getByRole("heading", { level: 2 }).textContent).toBe("PR CI");
     const detail = within(card).getByText("From the first job's start to the last job's end");

@@ -42,9 +42,11 @@ function Line({ className, text, end }: { className: string; text: ReactNode; en
   );
 }
 
-/** A list's row: one line at 36 px, or two at 56 px, and no edge or card around it (LR1, R2). The
- *  caller marks it with `data-highlighted` and `data-selected`, and with `aria-selected` where the
- *  row is an option. */
+/** A list's row: one line at 36 px, or two at 56 px, and no edge or card around it (LR1, R2). It
+ *  holds itself the inset in from its column's edges and pads its ends by the row padding, so its
+ *  first glyph or text sits at the gutter, and its highlight is a fill with 6 px corners inside
+ *  the inset (GP2, GP3). The caller marks it with `data-highlighted` and `data-selected`, and with
+ *  `aria-selected` where the row is an option. */
 function ListRow({
   title,
   description,
@@ -65,7 +67,7 @@ function ListRow({
       "data-slot": "list-row-content",
       // Its click area and its focus outline cover the row; the outline is inside it (FO2).
       className:
-        "flex min-w-0 flex-1 flex-col justify-center text-left outline-none before:absolute before:inset-0 focus-visible:before:outline-2 focus-visible:before:-outline-offset-2 focus-visible:before:outline-focus",
+        "flex min-w-0 flex-1 flex-col justify-center text-left outline-none before:absolute before:inset-0 before:rounded-md focus-visible:before:outline-2 focus-visible:before:-outline-offset-2 focus-visible:before:outline-focus",
       children: (
         <>
           <Line className={TITLE} end={end} text={title} />
@@ -82,7 +84,7 @@ function ListRow({
     // Its own layer, so its left edge's lift stays under a sticky group header.
     <div
       className={cn(
-        "group/list-row relative isolate flex w-full min-w-0 shrink-0 items-stretch gap-2 px-3",
+        "group/list-row relative isolate mx-inset flex min-w-0 shrink-0 items-stretch gap-2 rounded-md px-row-pad",
         twoLines ? "h-list-row-2" : "h-list-row-1",
         "data-highlighted:bg-secondary data-selected:bg-muted data-selected:data-highlighted:bg-accent",
         className
@@ -93,7 +95,7 @@ function ListRow({
     >
       {hasLeading || hasSelect ? (
         // The row's left edge, padding included: the pointer on it shows the box.
-        <span className="group/list-row-start relative z-10 -ml-3 grid shrink-0 place-items-center pl-3 *:col-start-1 *:row-start-1">
+        <span className="group/list-row-start relative z-10 -ml-row-pad grid shrink-0 place-items-center pl-row-pad *:col-start-1 *:row-start-1">
           {hasLeading ? (
             <span
               className={cn(

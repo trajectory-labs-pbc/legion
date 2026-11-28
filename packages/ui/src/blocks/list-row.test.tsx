@@ -16,6 +16,20 @@ describe("ListRow", () => {
     expect(rowOf(container).textContent).toBe("One line3h");
   });
 
+  it("sits the inset in from its column, pads its ends to the gutter and highlights in the one shape", () => {
+    const { container } = render(<ListRow leading={<span>o</span>} title="Row" />);
+    const classes = rowOf(container).className.split(" ");
+    for (const name of ["mx-inset", "px-row-pad", "rounded-md", "data-highlighted:bg-secondary"]) {
+      expect(classes).toContain(name);
+    }
+    // A full width beside the inset would push the row past its column's right edge.
+    expect(classes).not.toContain("w-full");
+    // The leading part's left edge reaches back over the row's padding, so the pointer there
+    // still shows the selection box.
+    const start = screen.getByText("o").parentElement?.parentElement?.className.split(" ") ?? [];
+    expect(start).toEqual(expect.arrayContaining(["-ml-row-pad", "pl-row-pad"]));
+  });
+
   it("is two 56 px lines, each with its own end", () => {
     const { container } = render(
       <ListRow

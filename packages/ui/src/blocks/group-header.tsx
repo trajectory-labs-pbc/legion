@@ -9,7 +9,8 @@ import { Count } from "#registry/legion/ui/count";
 
 /** A group's header in a list: one 36 px line, sticky at the list's top, that folds its group
  *  (LR7). It shows the fold mark, the group's glyph, its name and its count, and `end` at the
- *  right. The whole band but `end` folds it. It sits in the group's `Collapsible`, which holds
+ *  right. Its band reaches its column's edges, and its fold mark starts at the gutter (GP2). The
+ *  whole band but `end` folds it. It sits in the group's `Collapsible`, which holds
  *  whether the group is open. */
 function GroupHeader({
   title,
@@ -27,7 +28,7 @@ function GroupHeader({
   return (
     <div
       className={cn(
-        "sticky top-0 z-10 flex h-list-row-1 shrink-0 items-center gap-2 bg-muted px-3",
+        "sticky top-0 z-10 flex h-list-row-1 shrink-0 items-center gap-2 bg-muted px-gutter",
         className
       )}
       data-slot="group-header"
