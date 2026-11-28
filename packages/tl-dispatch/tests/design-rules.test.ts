@@ -350,6 +350,23 @@ const PLACED: readonly [string, string, readonly string[]][] = [
     '<ListRow className="h-list-row-2" title="t" />;\n<GroupHeader className="h-list-row-1" />;',
     [],
   ],
+  // A list's scroller adds no vertical padding; another scroller may (GP3).
+  [
+    "src/features/x/padded-list.tsx",
+    '<div className="min-h-0 overflow-y-auto py-1">\n  <ListView groups={groups} />\n</div>;',
+    [RULES.scrollerPadding],
+  ],
+  [
+    "src/features/x/list-scroller.tsx",
+    '<div className="min-h-0 overflow-y-auto">\n  <ListView groups={groups} />\n</div>;\n<div className="overflow-y-auto py-6">\n  <article />\n</div>;',
+    [],
+  ],
+  // A row takes its highlight through `highlighted` (LR3).
+  [
+    "src/features/x/highlight.tsx",
+    '<ListRow data-highlighted="" title="t" />;\n<ListRow highlighted title="t" />;',
+    [RULES.rowHighlight],
+  ],
   // The stripe rule reads the UI package's files too.
   [
     "../ui/src/components/stripe.tsx",

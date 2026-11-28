@@ -12,8 +12,9 @@ export interface PageLayout {
   readonly fillsViewport?: boolean | "reading-pane";
   /** The page draws to the panel's edges: main has no padding, and the page pads itself. */
   readonly flush?: boolean;
-  /** The page is a list: while its code loads, skeleton rows show under the header (ES4). */
-  readonly list?: boolean;
+  /** The page is a list of rows of this many lines: while its code loads, skeleton rows of that
+   *  height show under the header (ES4). */
+  readonly list?: 1 | 2;
   /** The page has the margin column. */
   readonly margin?: boolean;
   /**

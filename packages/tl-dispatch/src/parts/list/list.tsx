@@ -5,7 +5,7 @@ import { defineActions } from "@/commands/actions";
 import { appCatalog } from "@/commands/app-catalog";
 import { useRegisterCommands } from "@/commands/use-register-commands";
 
-/** A group of a `List`: its `end` is its Show more, there while rows wait behind it. */
+/** A group of a `List`: its `more` is its Show more, there while rows wait behind it. */
 export type ListGroup = ListViewGroup;
 
 interface ListActions {
@@ -47,7 +47,7 @@ export function List({
   const leave = (event: FocusEvent<HTMLUListElement>) => {
     if (!event.currentTarget.contains(event.relatedTarget)) setInHand(undefined);
   };
-  const more = groups.find((group) => group.key === inHand && group.end !== undefined)?.key;
+  const more = groups.find((group) => group.key === inHand && group.more !== undefined)?.key;
   useRegisterCommands(appCatalog, "inbox", useListActions({ more, onShowMore }));
   return (
     <ListView

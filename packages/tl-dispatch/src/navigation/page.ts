@@ -32,7 +32,12 @@ export function flushLayout(address: PageAddress) {
 /** The frame of a rebuilt list page: while its code loads, skeleton rows show under the header
  *  (ES4). */
 export function listLayout(address: PageAddress) {
-  return { ...flushLayout(address), list: true };
+  return { ...flushLayout(address), list: 1 as const };
+}
+
+/** The frame of a rebuilt list of two-line rows (the Inbox, Answered by you). */
+export function twoLineListLayout(address: PageAddress) {
+  return { ...flushLayout(address), list: 2 as const };
 }
 
 /**

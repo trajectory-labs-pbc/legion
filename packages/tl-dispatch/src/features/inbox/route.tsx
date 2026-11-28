@@ -1,6 +1,6 @@
 import { prefetchOf } from "@/data/prefetch";
 import { lazyNamed } from "@/loading/lazy-named";
-import { listLayout } from "@/navigation/page";
+import { twoLineListLayout } from "@/navigation/page";
 import { Redirect } from "@/navigation/page-link";
 import { pageRoute } from "@/navigation/page-route";
 import { routes } from "@/navigation/routes";
@@ -18,13 +18,13 @@ export const inbox = {
     home: pageRoute({
       ...routes.inbox.home,
       element: <InboxPage />,
-      layout: listLayout,
+      layout: twoLineListLayout,
       prefetch: () => [prefetchOf(inboxQuery())],
     }),
     answers: pageRoute({
       ...routes.inbox.answers,
       element: <AnswersPage />,
-      layout: listLayout,
+      layout: twoLineListLayout,
     }),
     // The old Replies page is the Inbox's reply rows.
     replies: pageRoute({
@@ -34,7 +34,7 @@ export const inbox = {
     credentials: pageRoute({
       ...routes.inbox.credentials,
       element: <InboxPage />,
-      layout: listLayout,
+      layout: twoLineListLayout,
     }),
   },
   // The credentials folder holds the files no other page names: the machine login page and

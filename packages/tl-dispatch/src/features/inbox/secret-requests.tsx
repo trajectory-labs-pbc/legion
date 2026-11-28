@@ -1,4 +1,5 @@
 import { ListRow } from "@legion/ui/blocks/list-row";
+import { ListView } from "@legion/ui/blocks/list-view";
 import { Badge } from "@legion/ui/components/badge";
 import { Button } from "@legion/ui/components/button";
 import { Time } from "@legion/ui/components/time";
@@ -12,7 +13,7 @@ import type { Read } from "@/data/read";
 import { ReadFailure } from "@/data/read-failure";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
-import { FoldGroup } from "@/parts/fold-group";
+import { useFoldGroups } from "@/parts/fold-group";
 
 /** Where a request is decided: the broker's page in a new tab, or the machine login page. An
  *  expired one is decided nowhere, so Dismiss is all that is left. */
@@ -97,6 +98,27 @@ function SecretRequestRow({ request, now }: { request: SecretRequest; now: Date 
   );
 }
 
+/** The requests as a list of one folding group, its fold kept in this browser (LR7). */
+function SecretRequestList({
+  requests,
+  now,
+}: {
+  requests: readonly SecretRequest[];
+  now: Date;
+}): ReactNode {
+  const folds = useFoldGroups(
+    "inbox.secret-requests",
+    [{ key: "secret-requests", count: requests.length, title: "Secret requests", rows: requests }],
+    (request) => request.id
+  );
+  return (
+    <ListView
+      aria-label="Secret requests"
+      groups={folds.draw((request) => <SecretRequestRow now={now} request={request} />)}
+    />
+  );
+}
+
 /** The credential requests waiting on the reader, above the list, each a row of the list's kind.
  *  A failed read shows itself with its Retry, since the list holds its empty state for it. */
 export function SecretRequests({
@@ -114,11 +136,5 @@ export function SecretRequests({
     );
   }
   if (read.state !== "ready" || read.data.length === 0) return null;
-  return (
-    <FoldGroup count={read.data.length} title="Secret requests">
-      {read.data.map((request) => (
-        <SecretRequestRow key={request.id} now={now} request={request} />
-      ))}
-    </FoldGroup>
-  );
+  return <SecretRequestList now={now} requests={read.data} />;
 }

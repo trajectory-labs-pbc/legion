@@ -50,7 +50,10 @@ function GroupHeader({
         onClick={() => onOpenChange(!open)}
         type="button"
       >
-        <FoldMark />
+        {/* The rows' 16 px leading slot, so the name starts where a row's second part does. */}
+        <span className="flex w-4 shrink-0" data-slot="group-header-fold">
+          <FoldMark />
+        </span>
         {isDrawn(glyph) ? <span className="flex shrink-0">{glyph}</span> : null}
         <span className={cn(textVariants({ weight: "medium" }), "min-w-0 truncate")}>{title}</span>
         {count === undefined ? null : <Count value={count} />}

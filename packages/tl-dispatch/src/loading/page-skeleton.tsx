@@ -65,7 +65,8 @@ export function useSkeletonDue(): boolean {
   );
 }
 
-/** The one skeleton (ES4): still `ListRow` skeleton rows at the inset, after the one wait. */
+/** The one skeleton (ES4): still `ListRow` skeleton rows of the list's line count, at the inset
+ *  and in the list's 4 px block (GP3), so the rows land where they drew; after the one wait. */
 export function SkeletonRows({
   label,
   lines = 1,
@@ -78,27 +79,27 @@ export function SkeletonRows({
   if (!useSkeletonDue()) return null;
   return (
     <LoadingState label={label}>
-      {Array.from({ length: rows }, (_, row) => (
-        <ListRowSkeleton key={row} lines={lines} />
-      ))}
+      <div className="py-1">
+        {Array.from({ length: rows }, (_, row) => (
+          <ListRowSkeleton key={row} lines={lines} />
+        ))}
+      </div>
     </LoadingState>
   );
 }
 
 /** A page that is not an issue's while its code loads: the header's bar, flush where the page's
- *  real header draws, and on a list the skeleton rows under it (ES4). */
-export function PageSkeleton({ label, rows }: { label: string; rows: boolean }): ReactNode {
+ *  real header draws, and on a list the skeleton rows of its `lines` under it (ES4). */
+export function PageSkeleton({ label, lines }: { label: string; lines?: 1 | 2 }): ReactNode {
   return (
     <div aria-busy="true" className="flex min-h-0 flex-1 flex-col">
       <div className={headerBarClass}>
         <Skeleton className="h-3 w-24" />
       </div>
-      {rows ? (
-        <div className="py-1">
-          <SkeletonRows label={label} />
-        </div>
-      ) : (
+      {lines === undefined ? (
         <LoadingState label={label} />
+      ) : (
+        <SkeletonRows label={label} lines={lines} />
       )}
     </div>
   );
@@ -131,10 +132,15 @@ export function ReadingSkeleton({ label }: { label: string }): ReactNode {
 
 /** What shows while a page that is not an issue's or a list's loads, after the one wait. */
 export function PageFallback(): ReactNode {
-  return useSkeletonDue() ? <PageSkeleton label="Loading the page" rows={false} /> : null;
+  return useSkeletonDue() ? <PageSkeleton label="Loading the page" /> : null;
 }
 
-/** What shows while a list page loads, after the one wait. */
+/** What shows while a list of one-line rows loads, after the one wait. */
 export function ListPageFallback(): ReactNode {
-  return useSkeletonDue() ? <PageSkeleton label="Loading the page" rows /> : null;
+  return useSkeletonDue() ? <PageSkeleton label="Loading the page" lines={1} /> : null;
+}
+
+/** What shows while a list of two-line rows (the Inbox, Answered) loads, after the one wait. */
+export function TwoLineListPageFallback(): ReactNode {
+  return useSkeletonDue() ? <PageSkeleton label="Loading the page" lines={2} /> : null;
 }

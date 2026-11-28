@@ -128,7 +128,8 @@ describe("ListRow", () => {
   });
 
   it("marks highlighted with bg-secondary, open and selected with bg-row-selected, and never with accent", () => {
-    const { container } = render(<ListRow aria-current="true" data-highlighted="" title="Open" />);
+    const { container } = render(<ListRow aria-current="true" highlighted title="Open" />);
+    expect(rowOf(container).hasAttribute("data-highlighted")).toBe(true);
     const classes = rowOf(container).className.split(" ");
     expect(classes).toEqual(
       expect.arrayContaining([
@@ -149,9 +150,25 @@ describe("ListRow", () => {
     expect(rowOf(container).className.split(" ")).toContain(
       "hover:not-aria-[current]:not-data-selected:bg-secondary"
     );
+    expect(rowOf(container).hasAttribute("data-pointer-fill")).toBe(true);
   });
 
-  it("gives its leading part one slot width: 16 px on one line, 36 px on two", () => {
+  it("fills from its list's highlight alone when the list passes one, so one row is filled (LR3)", () => {
+    const { container } = render(
+      <>
+        <ListRow highlighted={false} render={<button type="button" />} title="Not it" />
+        <ListRow highlighted render={<button type="button" />} title="It" />
+      </>
+    );
+    const rows = [...container.querySelectorAll("[data-slot=list-row]")];
+    for (const row of rows) {
+      expect(row.className.split(" ").filter((name) => name.startsWith("hover:"))).toEqual([]);
+      expect(row.hasAttribute("data-pointer-fill")).toBe(false);
+    }
+    expect(rows.map((row) => row.hasAttribute("data-highlighted"))).toEqual([false, true]);
+  });
+
+  it("gives its leading part one slot width, 16 px on one line and 36 px on two, its glyph at the start", () => {
     render(
       <>
         <ListRow leading={<span>one</span>} title="One line" />
@@ -162,6 +179,11 @@ describe("ListRow", () => {
       screen.getByText(text).parentElement?.parentElement?.className.split(" ") ?? [];
     expect(slot("one")).toEqual(expect.arrayContaining(["box-content", "w-4"]));
     expect(slot("two")).toEqual(expect.arrayContaining(["box-content", "w-9"]));
+    // A 16 px glyph in the 36 px slot starts at the gutter, as the header's label does (GP2).
+    for (const text of ["one", "two"]) {
+      expect(slot(text)).toEqual(expect.arrayContaining(["justify-items-start"]));
+      expect(slot(text)).not.toContain("place-items-center");
+    }
   });
 
   it("renders its content as the element its caller gives", () => {
