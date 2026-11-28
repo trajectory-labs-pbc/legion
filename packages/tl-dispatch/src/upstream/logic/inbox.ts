@@ -40,7 +40,6 @@ export type {
 } from "@upstream-dispatch/features/inbox/grouping";
 export {
   ALL_GROUP_KEY,
-  DEFAULT_FOLDED_GROUPS,
   DIMENSION_LABELS,
   dimensionValue,
   dimensionValueLabel,

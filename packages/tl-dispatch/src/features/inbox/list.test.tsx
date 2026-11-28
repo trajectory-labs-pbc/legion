@@ -59,13 +59,12 @@ async function draw(
   await waitFor(() => client.isFetching() === 0);
 }
 /** The header of the group a row's line sits in. */
-const headerOf = (line: string) =>
-  document.querySelector<HTMLElement>(
-    `[data-list-group="${groupOf(line)}"] [data-slot="group-header"]`
+const headerOf = (line: string) => {
+  const group = screen.getByText(line).closest<HTMLElement>("[data-list-group]")?.dataset.listGroup;
+  return document.querySelector<HTMLElement>(
+    `[data-list-group="${group}"] [data-slot="group-header"]`
   );
-/** The group a row's line is drawn in. */
-const groupOf = (line: string) =>
-  screen.getByText(line).closest<HTMLElement>("[data-list-group]")?.dataset.listGroup;
+};
 /** Shift+→, as the shell's window listener hands it to the key engine. */
 const showMoreKey = () => press(appKeymap, "ArrowRight", { shiftKey: true });
 /** A group's fold, by the words of its header. */
