@@ -31,7 +31,8 @@ interface IssuesAddress {
   peek: (key: string | undefined) => void;
 }
 
-/** How much of the project is done: "8 of 17 done" over a bar of the same share. */
+/** How much of the project is done: "8 of 17 done" beside a bar of the same share. Both show at
+ *  every width; below 640 px the bar is half as wide, so the header keeps room for its tabs. */
 function Progress({ issues }: { issues: readonly IssueSummary[] }): ReactNode {
   const done = issues.filter((issue) => issue.status === "done").length;
   const total = issues.length;
@@ -43,7 +44,7 @@ function Progress({ issues }: { issues: readonly IssueSummary[] }): ReactNode {
         aria-valuemax={total}
         aria-valuemin={0}
         aria-valuenow={done}
-        className="flex h-1.5 w-24 overflow-hidden bg-track max-sm:hidden"
+        className="flex h-1.5 w-24 overflow-hidden bg-track max-sm:w-12"
         role="progressbar"
       >
         <span className="block bg-foreground" style={{ width: `${share}%` }} />
