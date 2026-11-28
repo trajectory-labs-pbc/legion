@@ -1525,6 +1525,11 @@
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -1556,6 +1561,11 @@
           "target": "@ui/heading.tsx"
         },
         {
+          "path": "packages/ui/src/components/skeleton.tsx",
+          "type": "registry:ui",
+          "target": "@ui/skeleton.tsx"
+        },
+        {
           "path": "packages/ui/src/lib/header-styles.ts",
           "type": "registry:lib",
           "target": "@lib/header-styles.ts"
@@ -1575,12 +1585,17 @@
     {
       "name": "record-view",
       "type": "registry:block",
-      "dependencies": ["cn@0.2.6"],
+      "dependencies": ["class-variance-authority@0.7.1", "cn@0.2.6"],
       "files": [
         {
           "path": "packages/ui/src/blocks/record-view.tsx",
           "type": "registry:component",
           "target": "@components/record-view.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/typography.ts",
+          "type": "registry:lib",
+          "target": "@lib/typography.ts"
         },
         {
           "path": "packages/ui/src/lib/utils.ts",

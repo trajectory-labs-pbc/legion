@@ -6,20 +6,11 @@ import { type PriorityRow, usePriorities } from "@/data/priority";
 import { usePageNavigate, usePageSearch } from "@/navigation/hooks";
 import { routes } from "@/navigation/routes";
 import { ReadView } from "@/parts/read-view";
-import { Peek, useRecordList } from "@/parts/record-list";
+import { useRecordList } from "@/parts/record-list";
 import { ViewHeader } from "@/parts/view-header";
 import { useDocumentTitle } from "@/upstream/shell";
-import { PriorityBody, PriorityProperties } from "./details";
+import { PriorityPeek } from "./details";
 import { PriorityListRow } from "./row";
-
-/** The priority the peek shows, with its place. */
-function PriorityPeek({ row, place }: { row: PriorityRow; place: number }): ReactNode {
-  return (
-    <Peek properties={<PriorityProperties place={place} row={row} stacked />} title={row.title}>
-      <PriorityBody row={row} />
-    </Peek>
-  );
-}
 
 /** The ranked list of rows, with one highlight for the pointer and the keys. */
 function PriorityList({ rows, item }: { rows: PriorityRow[]; item: string | undefined }) {

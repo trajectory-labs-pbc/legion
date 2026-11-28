@@ -46,6 +46,10 @@ Keys come from the command catalog (`.agents/skills/commands/SKILL.md`); this fi
 
 **ES5** An empty section inside a page is one `Text tone="muted"` line on the gutter, with no icon. A figure with no value reads "No data", never a dash. Check: reviewer.
 
+**ES6** A record and a pane load in their own forms, after the same 200 ms wait (ES4). A record's page draws its header's bar with a still breadcrumb and a still title, and no rows, because its body is not known yet (`RecordSkeleton`). A pane's body, or a part of it, draws three still lines (`PaneSkeleton`). Never a sentence ("Loading messages…") and never an empty panel. A list inside a record keeps its rows' skeleton (ES4). Pages: priority, document, every peek and pane. Check: `src/loading/page-skeleton.test.tsx`; reviewer.
+
+**ES7** A record's page that fails shows `ErrorState` under its real header's bar, breadcrumb included, so the way back stays; its Retry is the state's action, never its description. A pane's body, or a part of it, that fails shows `ReadFailure`: one announced line with its Retry, never a muted sentence and never a whole-panel state. A read Dispatch refused for good (403, 404) has no Retry (IE5). Pages: priority, document, every peek and pane. Check: reviewer.
+
 ## Toasts (TO)
 
 **TO1** A toast is one line in the bottom-right corner (the shell's status corner): an icon, the text, and at most one action. A reversible write offers Undo. A toast about a moved or created record links to it. Linear: toasts with Undo and links. Pages: all. Check: the status-corner tests.

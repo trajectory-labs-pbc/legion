@@ -1,3 +1,4 @@
+import { FoldMark } from "@legion/ui/blocks/group-header";
 import {
   Collapsible,
   CollapsibleContent,
@@ -5,7 +6,7 @@ import {
 } from "@legion/ui/components/collapsible";
 import { Spinner } from "@legion/ui/components/spinner";
 import { Text } from "@legion/ui/components/text";
-import { CheckIcon, ChevronDownIcon, ChevronRightIcon, XIcon } from "lucide-react";
+import { CheckIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 export type ToolCallState = "running" | "done" | "failed";
@@ -36,8 +37,8 @@ function Block({ label, text }: { label: string; text: string }): ReactNode {
 }
 
 /**
- * A tool call as one quiet line: its state, its name and a short summary of its arguments. It
- * opens to show what went in and what came out.
+ * A tool call as one quiet line on the message's left edge: the fold mark (LR7), its state, its
+ * name and a short summary of its arguments. It opens to show what went in and what came out.
  */
 export function ToolCallLine({
   name,
@@ -55,7 +56,8 @@ export function ToolCallLine({
 }): ReactNode {
   return (
     <Collapsible className="min-w-0" data-tool-state={state}>
-      <CollapsibleTrigger className="group/tool flex w-full min-w-0 items-center gap-2 rounded-md px-1 py-0.5 text-left text-muted-foreground hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+      <CollapsibleTrigger className="group/fold flex w-full min-w-0 items-center gap-2 rounded-sm py-0.5 text-left text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+        <FoldMark />
         <StateMark state={state} />
         <span className="sr-only">{STATE_WORDS[state]}: </span>
         <Text className="shrink-0 font-mono text-foreground" size="caption" weight="medium">
@@ -64,14 +66,6 @@ export function ToolCallLine({
         <Text className="min-w-0 truncate" size="caption" tone="muted">
           {summary}
         </Text>
-        <ChevronRightIcon
-          aria-hidden
-          className="ml-auto size-3.5 shrink-0 group-data-panel-open/tool:hidden"
-        />
-        <ChevronDownIcon
-          aria-hidden
-          className="ml-auto hidden size-3.5 shrink-0 group-data-panel-open/tool:block"
-        />
       </CollapsibleTrigger>
       <CollapsibleContent className="flex flex-col gap-2 pt-2 pl-6">
         <Block label="Input" text={input} />

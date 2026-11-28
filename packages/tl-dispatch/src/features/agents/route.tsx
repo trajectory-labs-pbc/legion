@@ -30,8 +30,9 @@ export const agents = {
     }),
     broadcasts: pageRoute({ ...routes.agents.broadcasts, element: <BroadcastsPage /> }),
     broadcast: pageRoute({ ...routes.agents.broadcast, element: <BroadcastPage /> }),
-    // Draws nothing: the shell mounts live views outside the routes.
-    live: pageRoute({ ...routes.agents.live, element: <LiveViewRoute /> }),
+    // Draws nothing: the shell mounts live views outside the routes. The conversation is a
+    // rebuilt record and frames itself (FR4).
+    live: pageRoute({ ...routes.agents.live, element: <LiveViewRoute />, layout: flushLayout }),
     artifact: pageRoute({ ...routes.agents.artifact, element: <AgentArtifactPage /> }),
   },
   views: ["features/agents/**"],

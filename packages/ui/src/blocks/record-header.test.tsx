@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { render, screen } from "@testing-library/react";
 
-import { RecordHeader } from "#registry/legion/blocks/record-header";
+import { RecordHeader, RecordHeaderSkeleton } from "#registry/legion/blocks/record-header";
 import { OverlayOutline } from "#registry/legion/ui/heading";
 
 const breadcrumb = (
@@ -63,6 +63,25 @@ describe("RecordHeader", () => {
     expect(title.textContent).toBe("planner");
     expect(title.contains(glyph)).toBe(false);
     expect(glyph.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("puts the title on the body's measure, and with no title draws the bar alone", () => {
+    const { container, rerender } = render(
+      <RecordHeader breadcrumb={breadcrumb} title="build-07" />
+    );
+    const measure = screen.getByRole("heading", { level: 1 }).parentElement?.parentElement;
+    expect(classes(measure)).toEqual(expect.arrayContaining(["mx-auto", "max-w-180"]));
+    rerender(<RecordHeader breadcrumb={breadcrumb} />);
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(container.querySelector("header")?.children).toHaveLength(1);
+  });
+
+  it("while the record loads, draws the bar and the title's place as still blocks, hidden from readers", () => {
+    const { container } = render(<RecordHeaderSkeleton />);
+    const skeleton = container.querySelector("[data-slot=record-header-skeleton]");
+    expect(skeleton?.getAttribute("aria-hidden")).toBe("true");
+    expect(skeleton?.querySelectorAll("[data-slot=skeleton]")).toHaveLength(2);
+    expect(classes(skeleton?.firstElementChild)).toEqual(expect.arrayContaining(["h-11"]));
   });
 
   it("is a peek's h2 inside an overlay", () => {

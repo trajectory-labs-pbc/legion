@@ -46,3 +46,13 @@ export const textVariants = cva("", {
 });
 
 export type TextVariantProps = VariantProps<typeof textVariants>;
+
+/** The one text box (IV2): its blocks at most 720 px wide (`max-w-180`) and 24 px apart, from its
+ *  left edge, as in a pane; a record's main column adds `textBoxCentred`. A block marked
+ *  `data-measure="full"`, such as a list, takes the whole width and cancels the column's gutter,
+ *  so its rows keep their inset and their text stays on the gutter (GP2). */
+export const textBoxClass =
+  "flex min-w-0 flex-col gap-6 *:w-full *:max-w-180 [&>[data-measure=full]]:-mx-gutter [&>[data-measure=full]]:w-auto [&>[data-measure=full]]:max-w-none";
+
+/** A record's main column centres each block of its text box. */
+export const textBoxCentred = "*:mx-auto";
