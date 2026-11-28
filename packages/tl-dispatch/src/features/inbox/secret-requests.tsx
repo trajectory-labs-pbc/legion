@@ -1,4 +1,4 @@
-import { ListRow } from "@legion/ui/blocks/list-row";
+import { ListRow, ListRowDisc } from "@legion/ui/blocks/list-row";
 import { ListView } from "@legion/ui/blocks/list-view";
 import { Badge } from "@legion/ui/components/badge";
 import { Button } from "@legion/ui/components/button";
@@ -86,7 +86,11 @@ function SecretRequestRow({ request, now }: { request: SecretRequest; now: Date 
             />
           </span>
         }
-        leading={<Icon aria-hidden className="size-4 text-muted-foreground" />}
+        leading={
+          <ListRowDisc>
+            <Icon aria-hidden className="size-4" />
+          </ListRowDisc>
+        }
         title={request.name}
       />
       {dismiss.failure === undefined ? null : (

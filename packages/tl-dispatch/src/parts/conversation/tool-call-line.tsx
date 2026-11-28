@@ -38,7 +38,8 @@ function Block({ label, text }: { label: string; text: string }): ReactNode {
 
 /**
  * A tool call as one quiet line on the message's left edge: the fold mark (LR7), its state, its
- * name and a short summary of its arguments. It opens to show what went in and what came out.
+ * name and a short summary of its arguments, filled on hover. It opens to show what went in and
+ * what came out.
  */
 export function ToolCallLine({
   name,
@@ -56,7 +57,10 @@ export function ToolCallLine({
 }): ReactNode {
   return (
     <Collapsible className="min-w-0" data-tool-state={state}>
-      <CollapsibleTrigger className="group/fold flex w-full min-w-0 items-center gap-2 rounded-sm py-0.5 text-left text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+      {/* Its hover is a fill in the highlight's shape (GP5), pulled out by its padding so the
+          text keeps the message's edge: each part sets its own colour, so a colour on the line
+          would change nothing a person sees. */}
+      <CollapsibleTrigger className="group/fold -mx-1.5 flex w-[calc(100%+--spacing(3))] min-w-0 items-center gap-2 rounded-md px-1.5 py-0.5 text-left text-muted-foreground hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
         <FoldMark />
         <StateMark state={state} />
         <span className="sr-only">{STATE_WORDS[state]}: </span>

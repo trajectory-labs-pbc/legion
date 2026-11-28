@@ -13,7 +13,7 @@ export type { RoutePath } from "./page-route";
 
 /**
  * The Inbox's address as the new Inbox reads it: upstream's reading, except that no `?group=` is
- * the "Needs you" grouping and `?group=priority` is upstream's Priority bands (R3).
+ * the "Needs you" grouping and `?group=priority` is upstream's Priority bands (INB-16, INB-55).
  */
 export function inboxAddress(search: string): InboxListAddress {
   const { group, ...route } = parseInboxSearch(search);

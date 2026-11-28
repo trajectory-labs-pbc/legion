@@ -1,3 +1,4 @@
+import { FoldMark } from "@legion/ui/blocks/group-header";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,13 +28,12 @@ import {
   TableRow,
 } from "@legion/ui/components/table";
 import { TruncatedText } from "@legion/ui/components/truncated-text";
-import { textVariants } from "@legion/ui/lib/typography";
+import { textBoxClass, textVariants } from "@legion/ui/lib/typography";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { Fragment, memo, type ReactNode, useRef, useState } from "react";
 import { ReadFailure, readFailureOf, refreshFailureOf } from "@/data/read-failure";
 import { WriteFailure } from "@/data/write-failure";
-import { SkeletonRows } from "@/loading/page-skeleton";
+import { TableSkeleton } from "@/loading/page-skeleton";
 import type { LauncherCredentialResp } from "@/upstream/contract";
 import { machineName } from "@/upstream/logic/machine-login";
 import { machineLoginsQuery } from "@/upstream/queries";
@@ -241,7 +241,6 @@ export const MachineLogins = memo(function MachineLogins({
   // The refusal follows the rows shown, which come from the same query.
   const revoke = useRevoke(logins.data);
   const [question] = useState(createAlertDialogHandle<LauncherCredentialResp>);
-  const [howOpen, setHowOpen] = useState(false);
   const section = useRef<HTMLElement>(null);
   const howTrigger = useRef<HTMLButtonElement>(null);
   const fallbacks: readonly FocusFallback[] = [
@@ -259,21 +258,27 @@ export const MachineLogins = memo(function MachineLogins({
   const fault = readFailureOf(logins);
   const refreshFault = refreshFailureOf(logins);
   return (
-    <section aria-labelledby="machine-logins-heading" className="flex flex-col gap-3" ref={section}>
+    // A table takes the full width (IV2); its text stays on the gutter.
+    <section
+      aria-labelledby="machine-logins-heading"
+      className="flex flex-col gap-3 px-gutter"
+      data-measure="full"
+      ref={section}
+    >
       <div className="flex flex-col gap-2">
-        <Heading id="machine-logins-heading" size="section">
+        <Heading id="machine-logins-heading" size="group">
           Machine logins
         </Heading>
-        <Collapsible onOpenChange={setHowOpen} open={howOpen}>
-          <CollapsibleTrigger ref={howTrigger} render={<Button size="sm" variant="link" />}>
+        <Collapsible>
+          {/* The fold mark before the label, turned while open (LR7). */}
+          <CollapsibleTrigger
+            ref={howTrigger}
+            render={<Button className="group/fold" size="sm" variant="link" />}
+          >
+            <FoldMark />
             How machine logins work
-            {howOpen ? (
-              <ChevronDownIcon aria-hidden data-icon="inline-end" />
-            ) : (
-              <ChevronRightIcon aria-hidden data-icon="inline-end" />
-            )}
           </CollapsibleTrigger>
-          <CollapsibleContent>
+          <CollapsibleContent className={textBoxClass}>
             <p className={textVariants({ className: "text-pretty", tone: "muted" })}>
               Every machine and every pod logged in as you, and every service's login. A pod logs in
               as you when the broker's BROKER_POD_OPERATORS maps the pod's Kubernetes account to
@@ -315,7 +320,7 @@ export const MachineLogins = memo(function MachineLogins({
       ) : fault !== undefined ? (
         <ReadFailure fault={fault} noun="machine logins" />
       ) : (
-        <SkeletonRows label="Loading machine logins" rows={3} />
+        <TableSkeleton headings={[...HEADINGS, ""]} label="Loading machine logins" />
       )}
       <RevokeQuestionDialog finalFocus={finalFocus} question={question} revoke={revoke} />
     </section>

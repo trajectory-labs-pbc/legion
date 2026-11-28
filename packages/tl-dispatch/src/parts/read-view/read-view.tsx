@@ -66,6 +66,7 @@ export function ReadView<T>({
   isEmpty = () => false,
   empty = null,
   lines = 1,
+  grouped = false,
   children,
 }: {
   read: Read<T>;
@@ -77,6 +78,8 @@ export function ReadView<T>({
   empty?: ReactNode;
   /** The lines of the list's rows, which its skeleton rows take (ES4). */
   lines?: 1 | 2;
+  /** The list draws its rows under group headers, so its skeleton starts with a band (ES4). */
+  grouped?: boolean;
   children: (data: T) => ReactNode;
 }): ReactNode {
   const state =
@@ -106,10 +109,15 @@ export function ReadView<T>({
           <PaneSkeleton label={`Loading ${noun}`} />
         ) : kind === "section" ? (
           <div className={listOutset}>
-            <SkeletonRows label={`Loading ${noun}`} lines={lines} rows={SECTION_ROWS} />
+            <SkeletonRows
+              grouped={grouped}
+              label={`Loading ${noun}`}
+              lines={lines}
+              rows={SECTION_ROWS}
+            />
           </div>
         ) : (
-          <SkeletonRows label={`Loading ${noun}`} lines={lines} />
+          <SkeletonRows grouped={grouped} label={`Loading ${noun}`} lines={lines} />
         )
       }
       state={state}

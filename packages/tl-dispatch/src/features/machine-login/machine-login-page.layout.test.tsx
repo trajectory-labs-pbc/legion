@@ -1,4 +1,5 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
+import { textBoxClass } from "@legion/ui/lib/typography";
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError, api } from "@/upstream/api";
@@ -42,10 +43,17 @@ async function lookUp(headline = "worker-7.example.com asks to start agent sessi
   return screen.findByRole("heading", { name: headline });
 }
 
-test("one 720 px column with one primary action: Look up, then Approve once a request shows", async () => {
+test("the one text box with one primary action: Look up, then Approve once a request shows", async () => {
   stub();
   const view = renderPage();
-  expect(view.container.querySelector("section")?.className).toContain("max-w-180");
+  // The code's section takes the text box's 720 px measure, set by the box and not by the page;
+  // the logins' table takes the full width (IV2).
+  const code = view.container.querySelector("section");
+  expect(code?.className).not.toContain("max-w-");
+  expect(code?.parentElement?.className).toContain(textBoxClass);
+  expect(
+    (await screen.findByRole("region", { name: "Machine logins" })).getAttribute("data-measure")
+  ).toBe("full");
   expect(primaries()).toEqual(["Look up"]);
   await lookUp();
   expect(primaries()).toEqual(["Approve"]);
@@ -197,10 +205,16 @@ test("the policy text folds behind a marked trigger, and only the question's Rev
   });
   expect(revoke.getAttribute("data-variant")).toBe("outline");
   const how = section.getByRole("button", { name: "How machine logins work" });
-  expect(how.querySelector('svg[data-icon="inline-end"]')).not.toBeNull();
+  // One fold mark before the label, which turns and is never swapped (LR7).
+  const mark = how.firstElementChild;
+  expect(mark?.tagName.toLowerCase()).toBe("svg");
+  expect(how.querySelectorAll("svg")).toHaveLength(1);
+  expect(how.getAttribute("aria-expanded")).toBe("false");
   expect(section.queryByText(/^Every machine and every pod/)).toBeNull();
   await user.click(how);
   expect(section.getByText(/^Every machine and every pod/)).toBeDefined();
+  expect(how.getAttribute("aria-expanded")).toBe("true");
+  expect(how.firstElementChild).toBe(mark);
   await user.click(revoke);
   const question = await screen.findByRole("alertdialog");
   const confirm = within(question).getByRole("button", { name: "Revoke" });

@@ -106,14 +106,13 @@ export const READERS: Readonly<Record<string, readonly Reader[]>> = {
  * its route imports its `page.tsx` statically, and a feature's other file or an upstream view
  * because an eager page imports it. Every other page and upstream view loads with `import()`.
  * `scripts/check-entry-modules.ts` reads this table too. A new entry is refused in review.
+ * The not-found page left it for the entry's budget: until its chunk arrives, its route draws the
+ * header-bar skeleton, the first paint of every lazy route (ES4).
  */
 export const EAGER: Readonly<Record<string, string>> = {
   "src/features/inbox/page.tsx": "the home page draws at first paint, with no loading fallback",
   "src/features/machine-login/page.tsx":
     "upstream draws it at first paint; a lazy page would show the skeleton first",
-  "src/features/not-found/page.tsx":
-    "upstream draws it at first paint; a lazy page would show the skeleton first",
-  "src/features/not-found/not-found.tsx": "the not-found and machine login pages draw it",
   "src/upstream/views/inbox/parts.tsx": "the home page hands Blocked on you to its lazy view",
 };
 

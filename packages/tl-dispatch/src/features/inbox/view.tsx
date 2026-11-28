@@ -193,6 +193,7 @@ export function InboxView({ parts: { BlockedOnYou } }: { parts: UpstreamInboxPar
                   />
                 )
               }
+              grouped={address.group !== "none"}
               read={list}
             >
               {data === undefined ? null : (

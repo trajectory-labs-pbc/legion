@@ -1,15 +1,14 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect } from "react";
 import { readFailureOf } from "@/data/read-failure";
-import { NotFound } from "@/features/not-found";
 import { lazyNamed } from "@/loading/lazy-named";
 import { PageFallback } from "@/loading/page-skeleton";
-import { PageFailure } from "@/parts/read-view";
 import { credentialCapabilitiesQuery, machineLoginsQuery } from "@/upstream/queries";
-import { MachineLoginFrame } from "./frame";
 
 const loadPage = () => import("./machine-login-page");
 const MachineLoginPage = lazyNamed(loadPage, "MachineLoginPage");
+const MachineLoginFault = lazyNamed(loadPage, "MachineLoginFault");
+const NotFound = lazyNamed(() => import("@/features/not-found"), "NotFound");
 
 /** Served only while the broker still serves the device grant; a skeleton while that answer is out. */
 export function MachineLoginRoute(): ReactNode {
@@ -22,13 +21,7 @@ export function MachineLoginRoute(): ReactNode {
     void queryClient.prefetchQuery(machineLoginsQuery());
   }, [queryClient]);
   const fault = readFailureOf(capabilities);
-  if (fault !== undefined) {
-    return (
-      <MachineLoginFrame>
-        <PageFailure fault={fault} noun="the machine login page" one />
-      </MachineLoginFrame>
-    );
-  }
+  if (fault !== undefined) return <MachineLoginFault fault={fault} />;
   if (capabilities.data === undefined) return <PageFallback />;
   return capabilities.data.machine_code_page === true ? <MachineLoginPage /> : <NotFound />;
 }
