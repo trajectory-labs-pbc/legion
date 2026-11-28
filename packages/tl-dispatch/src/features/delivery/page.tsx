@@ -137,7 +137,7 @@ function MergeRow({ pr, dot, now }: { pr: DeliveryPR; dot: string; now: Date }):
   return (
     <ListRow
       end={
-        <span className="flex items-center gap-3">
+        <span className="flex items-center gap-2">
           <Text size="caption" tone="muted">
             {deployed}
           </Text>

@@ -20,7 +20,7 @@ describe("ListRow", () => {
   it("sits the inset in from its column, pads its ends to the gutter and highlights in the one shape", () => {
     const { container } = render(<ListRow leading={<span>o</span>} title="Row" />);
     const classes = rowOf(container).className.split(" ");
-    for (const name of ["mx-inset", "px-row-pad", "rounded-md", "data-highlighted:bg-secondary"]) {
+    for (const name of ["mx-inset", "px-row-pad", "rounded-md"]) {
       expect(classes).toContain(name);
     }
     // A full width beside the inset would push the row past its column's right edge.
@@ -125,6 +125,40 @@ describe("ListRow", () => {
     expect(onLink).not.toHaveBeenCalled();
     expect(window.location.hash).not.toBe("#x");
     expect(box.closest("[data-slot=list-row-select]")).not.toBeNull();
+  });
+
+  it("marks highlighted with bg-secondary, open and selected with bg-muted, and never with accent", () => {
+    const { container } = render(<ListRow aria-current="true" data-highlighted="" title="Open" />);
+    const classes = rowOf(container).className.split(" ");
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        // An open row the keys also highlight keeps bg-muted.
+        "data-highlighted:not-aria-[current]:bg-secondary",
+        "aria-[current]:bg-muted",
+        "data-selected:bg-muted",
+      ])
+    );
+    expect(classes.filter((name) => name.includes("accent"))).toEqual([]);
+    // Without content that opens, the pointer does not highlight it.
+    expect(classes).not.toContain("hover:bg-secondary");
+  });
+
+  it("highlights under the pointer when its content is a link or a button", () => {
+    const { container } = render(<ListRow render={<button type="button" />} title="Opens" />);
+    expect(rowOf(container).className.split(" ")).toContain("hover:bg-secondary");
+  });
+
+  it("gives its leading part one slot width: 16 px on one line, 36 px on two", () => {
+    render(
+      <>
+        <ListRow leading={<span>one</span>} title="One line" />
+        <ListRow description="Line two" leading={<span>two</span>} title="Two lines" />
+      </>
+    );
+    const slot = (text: string) =>
+      screen.getByText(text).parentElement?.parentElement?.className.split(" ") ?? [];
+    expect(slot("one")).toEqual(expect.arrayContaining(["box-content", "w-4"]));
+    expect(slot("two")).toEqual(expect.arrayContaining(["box-content", "w-9"]));
   });
 
   it("renders its content as the element its caller gives", () => {

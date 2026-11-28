@@ -28,6 +28,11 @@ interface ListRowProps extends Omit<ComponentProps<"div">, "children" | "title">
 }
 
 const TITLE = cn(textVariants({ weight: "medium" }), "min-w-0 truncate");
+
+/** The row's current fill (LR3), for a part drawn over it, such as an avatar's badge (GP3):
+ *  `bg-card` at rest, `bg-secondary` highlighted, `bg-muted` open or selected. */
+const rowFillClass =
+  "bg-card group-hover/list-row:bg-secondary group-data-highlighted/list-row:not-group-aria-[current]/list-row:bg-secondary group-aria-[current]/list-row:bg-muted group-data-selected/list-row:bg-muted";
 const DESCRIPTION = cn(textVariants({ size: "caption", tone: "muted" }), "min-w-0 truncate");
 
 /** One line of a row: its text, which truncates, and what sits at its right. */
@@ -44,9 +49,12 @@ function Line({ className, text, end }: { className: string; text: ReactNode; en
 
 /** A list's row: one line at 36 px, or two at 56 px, and no edge or card around it (LR1, R2). It
  *  holds itself the inset in from its column's edges and pads its ends by the row padding, so its
- *  first glyph or text sits at the gutter, and its highlight is a fill with 6 px corners inside
- *  the inset (GP2, GP3). The caller marks it with `data-highlighted` and `data-selected`, and with
- *  `aria-selected` where the row is an option. */
+ *  first glyph or text sits at the gutter, and its marks are fills with 6 px corners inside the
+ *  inset (GP2, GP3). Its leading part is a slot of one width, 16 px on one line and 36 px on two
+ *  (LR2). The caller marks it (LR3): `data-highlighted` is `bg-secondary`; open in a pane or a peek
+ *  (`aria-current`) and selected (`data-selected`) are `bg-muted`, which a second mark keeps. With
+ *  `render`, the row also highlights under the pointer. `aria-selected` marks a row that is an
+ *  option. */
 function ListRow({
   title,
   description,
@@ -86,7 +94,8 @@ function ListRow({
       className={cn(
         "group/list-row relative isolate mx-inset flex min-w-0 shrink-0 items-stretch gap-2 rounded-md px-row-pad",
         twoLines ? "h-list-row-2" : "h-list-row-1",
-        "data-highlighted:bg-secondary data-selected:bg-muted data-selected:data-highlighted:bg-accent",
+        "data-highlighted:not-aria-[current]:bg-secondary aria-[current]:bg-muted data-selected:bg-muted",
+        render !== undefined && "hover:bg-secondary",
         className
       )}
       data-selecting={selecting ? "" : undefined}
@@ -95,7 +104,12 @@ function ListRow({
     >
       {hasLeading || hasSelect ? (
         // The row's left edge, padding included: the pointer on it shows the box.
-        <span className="group/list-row-start relative z-10 -ml-row-pad grid shrink-0 place-items-center pl-row-pad *:col-start-1 *:row-start-1">
+        <span
+          className={cn(
+            "group/list-row-start relative z-10 -ml-row-pad box-content grid shrink-0 place-items-center pl-row-pad *:col-start-1 *:row-start-1",
+            twoLines ? "w-9" : "w-4"
+          )}
+        >
           {hasLeading ? (
             <span
               className={cn(
@@ -122,4 +136,4 @@ function ListRow({
   );
 }
 
-export { ListRow, type ListRowProps };
+export { ListRow, type ListRowProps, rowFillClass };

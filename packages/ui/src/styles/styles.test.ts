@@ -627,8 +627,7 @@ describe("the theme's heights", () => {
 });
 
 describe("the theme", () => {
-  it("fills a row both selected and highlighted with a step unlike either alone", () => {
-    expect(generated.toString()).toContain(".data-selected\\:data-highlighted\\:bg-accent");
+  it("keeps a highlighted row, an open row and an overlay's highlight three distinct fills", () => {
     for (const tokens of Object.values(THEMES)) {
       const fills = ["secondary", "muted", "accent"].map((token) => tokens.get(token));
       expect(new Set(fills).size).toBe(3);

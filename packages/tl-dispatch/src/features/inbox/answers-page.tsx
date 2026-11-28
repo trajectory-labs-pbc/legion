@@ -45,7 +45,7 @@ function AnsweredRowView({ row, now }: { row: AnsweredRow; now: Date }): ReactNo
       render={ownerLink(row)}
       title={
         <>
-          {owner === undefined ? null : <span className="mr-1 text-muted-foreground">{owner}</span>}
+          {owner === undefined ? null : <span className="mr-2 text-muted-foreground">{owner}</span>}
           <span>{row.question}</span>
         </>
       }
