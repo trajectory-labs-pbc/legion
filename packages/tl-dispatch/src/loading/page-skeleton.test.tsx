@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { render } from "../../tests/react";
 import { onFakeClock, tick } from "../../tests/upstream";
-import { PageFallback, SkeletonRows } from "./page-skeleton";
+import { PageFallback, ReadingSkeleton, SkeletonRows } from "./page-skeleton";
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
@@ -33,6 +33,25 @@ describe("PageFallback", () => {
       expect(view.container.querySelector('[role="status"]')?.getAttribute("aria-label")).toBe(
         "Loading agents"
       );
+    });
+  });
+});
+
+describe("ReadingSkeleton", () => {
+  test("draws a document's frame at once, and its still text lines after the one wait", async () => {
+    await onFakeClock(async () => {
+      const view = render(<ReadingSkeleton label="Loading document" />);
+      cleanups.push(() => view.unmount());
+      const frame = view.container.querySelector('[data-slot="reading-skeleton"]');
+      const lines = () => view.container.querySelectorAll('[data-slot="skeleton"]');
+      expect(frame?.getAttribute("aria-busy")).toBe("true");
+      expect(frame?.querySelector('[role="status"]')?.getAttribute("aria-label")).toBe(
+        "Loading document"
+      );
+      expect(lines()).toHaveLength(0);
+      await tick(250);
+      // The title's bar and six lines of text.
+      expect(lines()).toHaveLength(7);
     });
   });
 });

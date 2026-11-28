@@ -59,12 +59,14 @@ describe("PropertiesPanel", () => {
     }
   });
 
-  it("draws each property as one 32 px row with its label at the left", () => {
+  it("draws each property as one 32 px row with its label at the left, placed as a list row (GP2)", () => {
     const { container } = panel();
     const properties = container.querySelectorAll("[data-slot=property]");
     expect(properties).toHaveLength(2);
     for (const property of properties) {
-      expect(classes(property)).toEqual(expect.arrayContaining(["flex", "h-row"]));
+      expect(classes(property)).toEqual(
+        expect.arrayContaining(["flex", "h-row", "mx-inset", "px-row-pad"])
+      );
       expect(property.firstElementChild?.tagName).toBe("DT");
       expect(classes(property.firstElementChild)).toContain("text-muted-foreground");
     }

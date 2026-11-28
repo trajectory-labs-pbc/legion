@@ -3,7 +3,7 @@ import { panelMotion, toastClass } from "@legion/ui/lib/overlay-styles";
 import { textVariants } from "@legion/ui/lib/typography";
 import { cn } from "@legion/ui/lib/utils";
 import { CircleAlertIcon } from "lucide-react";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useLiveSocketPill } from "@/data/live";
 import { useFootInset } from "@/upstream/shell";
 import { DraftsNotKept, PendingWritesIndicator } from "@/upstream/widgets/status";
@@ -21,6 +21,8 @@ function CornerLine({
   danger?: boolean;
   "data-testid"?: string;
   role?: "alert";
+  onPointerEnter?: () => void;
+  onPointerLeave?: () => void;
 }): ReactNode {
   return (
     <div className={cn(toastClass, panelMotion)} {...props}>
@@ -28,6 +30,42 @@ function CornerLine({
       <span className={cn(textVariants(), "min-w-0 flex-1 truncate")}>{children}</span>
       {action}
     </div>
+  );
+}
+
+/** How long a toast with an action stays while the pointer is off it (TO2). */
+export const TOAST_WITH_ACTION_MS = 8000;
+
+/** A refused sign-out: Retry is its one action (TO1). It goes after 8 s, held while the pointer
+ *  is on it or a retry is out (TO2); the session stays. */
+function RefusedSignOut({
+  signOut,
+}: {
+  signOut: Pick<SignOut, "start" | "pending" | "error" | "clearError">;
+}): ReactNode {
+  const [pointed, setPointed] = useState(false);
+  const clear = useRef(signOut.clearError);
+  clear.current = signOut.clearError;
+  const held = pointed || signOut.pending;
+  useEffect(() => {
+    if (held) return;
+    const timer = setTimeout(() => clear.current(), TOAST_WITH_ACTION_MS);
+    return () => clearTimeout(timer);
+  }, [held]);
+  return (
+    <CornerLine
+      action={
+        <Button loading={signOut.pending} onClick={signOut.start} size="xs" variant="ghost">
+          Retry
+        </Button>
+      }
+      danger
+      onPointerEnter={() => setPointed(true)}
+      onPointerLeave={() => setPointed(false)}
+      role="alert"
+    >
+      {signOut.error}
+    </CornerLine>
   );
 }
 
@@ -53,29 +91,7 @@ export function StatusCorner({
     >
       <PendingWritesIndicator />
       <DraftsNotKept />
-      {signOut?.error === undefined ? null : (
-        <CornerLine
-          action={
-            <span className="flex shrink-0 items-center gap-1">
-              <Button loading={signOut.pending} onClick={signOut.start} size="xs" variant="ghost">
-                Retry
-              </Button>
-              <Button
-                disabled={signOut.pending}
-                onClick={signOut.clearError}
-                size="xs"
-                variant="ghost"
-              >
-                Dismiss
-              </Button>
-            </span>
-          }
-          danger
-          role="alert"
-        >
-          {signOut.error}
-        </CornerLine>
-      )}
+      {signOut?.error === undefined ? null : <RefusedSignOut signOut={signOut} />}
       {/* Never hidden, so a screen reader announces a line when it appears; empty, it takes no room. */}
       <div
         className="flex flex-col items-end gap-2 empty:-mt-2"
