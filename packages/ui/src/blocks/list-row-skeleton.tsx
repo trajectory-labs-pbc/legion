@@ -43,7 +43,8 @@ function GroupHeaderSkeleton() {
       data-slot="group-header-skeleton"
     >
       <span className="w-4 shrink-0" />
-      <Skeleton className="h-3 w-20" />
+      {/* A skeleton's own fill is the band's, so the name takes the avatar fill to show on it. */}
+      <Skeleton className="h-3 w-20 bg-avatar" />
     </div>
   );
 }
