@@ -35,10 +35,16 @@ async function write(from: string, to: string, replace = true): Promise<URL> {
 }
 
 describe("KeepInboxGroup", () => {
-  test("an Inbox address replaced without a group keeps ?group=priority", async () => {
-    const { searchParams } = await write("/?group=priority", "/?item=ask-1");
+  test("a replace that moves only ?item= keeps ?group=priority", async () => {
+    const { searchParams } = await write("/?group=priority&q=ledger", "/?q=ledger&item=ask-1");
     expect(searchParams.get("group")).toBe("priority");
     expect(searchParams.get("item")).toBe("ask-1");
+    expect(searchParams.get("q")).toBe("ledger");
+  });
+
+  test("a replace that changes another key goes where it says", async () => {
+    const { searchParams } = await write("/?group=priority&q=ledger", "/?q=shard");
+    expect(searchParams.get("group")).toBeNull();
   });
 
   test("a group the write names stands", async () => {

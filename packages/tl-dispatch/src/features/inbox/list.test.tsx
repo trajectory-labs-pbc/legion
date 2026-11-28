@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http } from "msw";
 
 import { useInboxPreview } from "@/stores/inbox-preview";
 import type { CredentialPendingRow, InboxRow, MyReplyRow } from "@/upstream/contract";
@@ -14,8 +15,9 @@ import {
   UNREAD_THREAD,
 } from "../../../tests/inbox";
 import { press } from "../../../tests/keymap";
-import { answerReads, holdReads, json, waitFor } from "../../../tests/network";
+import { answerReads, json, waitFor } from "../../../tests/network";
 import { settle } from "../../../tests/react";
+import { answerRequests } from "../../../tests/upstream";
 import { setWidth } from "../../../tests/viewport";
 import { signedInClient } from "../../../tests/writes";
 import { InboxPage } from "./page";
@@ -200,13 +202,13 @@ describe("the reading pane", () => {
   /** A row's own button, by a line of its text. */
   const rowButton = (line: string) => screen.getAllByText(line)[0]?.closest("button") ?? null;
   const pane = () => screen.queryByRole("complementary", { name: "Reading pane" });
-  /** The pane at 1440 px; its head's subscribers read stays pending, as it draws without it. */
+  /** The pane at 1440 px; its head reads the issue's subscribers, and there are none. */
   const wide = () => {
     setWidth(1440);
-    holdReads("/api/v1/issues/:key/subscribers");
+    answerReads(["/api/v1/issues/:key/subscribers"], () => json([]));
   };
 
-  test("from 1280 px a row is selected at once, and a click shows another in the pane", async () => {
+  test("INB-6 INB-48 from 1280 px a row is selected at once, and a click shows another in the pane", async () => {
     wide();
     await draw("/");
     // The row and, where it is the one selected at once, the pane.
@@ -220,7 +222,7 @@ describe("the reading pane", () => {
     ).toBeGreaterThan(0);
   });
 
-  test("?item= naming a row in folded Later opens Later and shows the row", async () => {
+  test("INB-7 ?item= naming a row in folded Later opens Later and shows the row", async () => {
     wide();
     await draw("/?item=snoozed", [
       ...ASKS,
@@ -232,7 +234,33 @@ describe("the reading pane", () => {
     expect(within(pane() as HTMLElement).getAllByText("Ship on Friday?").length).toBeGreaterThan(0);
   });
 
-  test("a selection on ?group=priority keeps the Priority bands", async () => {
+  test("INB-47 a click on a row's avatar selects the row", async () => {
+    wide();
+    await draw("/");
+    await screen.findAllByText("Which release path?");
+    const row = screen
+      .getAllByText("Is the retry fixed?")[0]
+      ?.closest<HTMLElement>('[data-slot="list-row"]');
+    await userEvent.click(within(row as HTMLElement).getAllByRole("img")[0] as HTMLElement);
+    expect(rowButton("Is the retry fixed?")?.getAttribute("aria-current")).toBe("true");
+  });
+
+  test("INB-62 a snooze from the pane keeps its row selected in folded Later while it is out", async () => {
+    wide();
+    // The write stays out for the rest of the test.
+    answerRequests(http.put("/api/v1/me/asks/:id/snooze", () => new Promise<Response>(() => {})));
+    await draw("/?item=mine");
+    await screen.findAllByText("Which release path?");
+    const snooze = within(pane() as HTMLElement).getByRole("combobox", { name: /^Snooze/ });
+    await userEvent.selectOptions(snooze, "tomorrow");
+    expect(fold(/^Later/).getAttribute("aria-expanded")).toBe("false");
+    expect(rowButton("Which release path?")?.getAttribute("aria-current")).toBe("true");
+    expect(
+      within(pane() as HTMLElement).getAllByText("Which release path?").length
+    ).toBeGreaterThan(0);
+  });
+
+  test("INB-16 a selection on ?group=priority keeps the Priority bands", async () => {
     wide();
     await draw("/?group=priority");
     await userEvent.click(rowButton("Is the retry fixed?") as HTMLElement);
@@ -240,7 +268,7 @@ describe("the reading pane", () => {
     expect(screen.queryByLabelText(/^Needs you/)).toBeNull();
   });
 
-  test("under 1280 px there is no pane, and a row is no button", async () => {
+  test("INB-23 under 1280 px there is no pane, and a row is no button", async () => {
     setWidth(1024);
     await draw("/");
     await screen.findByText("Which release path?");

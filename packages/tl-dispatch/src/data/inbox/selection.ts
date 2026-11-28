@@ -17,9 +17,27 @@ export const rowMark = (id: string): Record<string, string> => ({ [ROW_ATTRIBUTE
 
 /** A group as the list draws it: every row it holds, and the rows its fold and paging show. */
 export interface DrawnGroup {
-  key: string;
-  rows: readonly InboxListRow[];
+  group: { key: string; rows: readonly InboxListRow[] };
   drawn: readonly InboxListRow[];
+}
+
+/**
+ * The asks whose own snooze write is out, and the pane's report of one. A folded group still
+ * draws such a row and the selection stays on it, so "Snoozing…" and a refusal stay in view
+ * (INB-62).
+ */
+export function useSnoozing(): [ReadonlySet<string>, (askId: string, live: boolean) => void] {
+  const [snoozing, setSnoozing] = useState<ReadonlySet<string>>(() => new Set());
+  const onSnoozeLive = useCallback((askId: string, live: boolean) => {
+    setSnoozing((current) => {
+      if (current.has(askId) === live) return current;
+      const next = new Set(current);
+      if (live) next.add(askId);
+      else next.delete(askId);
+      return next;
+    });
+  }, []);
+  return [snoozing, onSnoozeLive];
 }
 
 /** What the reading pane shows and how the list selects it. */
@@ -31,8 +49,6 @@ export interface ReadingPaneSelection {
   subject: InboxListRow | undefined;
   /** For the pane: the reader's answer was recorded, so the selection moves on. */
   onAnswered: (askId: string) => void;
-  /** For the pane: whether an ask's snooze write is out. */
-  onSnoozeLive: (askId: string, live: boolean) => void;
 }
 
 /**
@@ -42,45 +58,43 @@ export interface ReadingPaneSelection {
  */
 export function useReadingPaneSelection({
   address,
+  candidates,
   groups,
   now,
   listRef,
   paneShown,
+  snoozing,
   folded,
   toggleFold,
 }: {
   address: InboxListAddress;
+  /** Every row the list could hold before the address narrows it, as upstream passes it. */
+  candidates: readonly InboxListRow[];
   groups: readonly DrawnGroup[];
   /** The instant the list was grouped at. */
   now: number;
   listRef: RefObject<HTMLElement | null>;
   paneShown: boolean;
+  snoozing: ReadonlySet<string>;
   folded: ReadonlySet<string>;
   toggleFold: (key: string) => void;
 }): ReadingPaneSelection {
-  const [snoozing, setSnoozing] = useState<ReadonlySet<string>>(() => new Set());
-  const onSnoozeLive = useCallback((askId: string, live: boolean) => {
-    setSnoozing((current) => {
-      if (current.has(askId) === live) return current;
-      const next = new Set(current);
-      if (live) next.add(askId);
-      else next.delete(askId);
-      return next;
-    });
-  }, []);
   const placed = (key: string, row: InboxListRow): PlacedRow => ({
     group: key,
     row,
     section: sectionOf(row, now) ?? "human",
   });
-  const listed = groups.flatMap(({ key, rows }) => rows.map((row) => placed(key, row)));
-  // Written on each render, as upstream's list writes it: the rows the reader sees, in order.
+  const listed = groups.flatMap(({ group }) => group.rows.map((row) => placed(group.key, row)));
+  // Upstream's selection reads this ref inside `showing()`, during this render, so it is written
+  // here, as upstream's list writes it: the rows the reader sees, in order.
   const presented = useRef<readonly PlacedRow[]>([]);
-  presented.current = groups.flatMap(({ key, drawn }) => drawn.map((row) => placed(key, row)));
+  presented.current = groups.flatMap(({ group, drawn }) =>
+    drawn.map((row) => placed(group.key, row))
+  );
   const later = folded.has(LATER_GROUP_KEY);
   const selection = usePaneSelection({
     bulkSnoozing: 0,
-    candidates: listed.map(({ row }) => row),
+    candidates,
     filter: { ...address, group: address.group === "needs-you" ? undefined : address.group },
     listRef,
     openFoldedBand: useCallback(() => {
@@ -90,16 +104,14 @@ export function useReadingPaneSelection({
     presented,
     snoozing,
   });
-  const subject = selection.showing(listed);
   return {
     selectedId: selection.id,
     select: selection.select,
-    subject,
+    subject: selection.showing(listed),
     onAnswered: (askId) => {
       if (paneShown && selection.selectedNow.current === askId) {
         selection.select(selection.nextAfterSelected());
       }
     },
-    onSnoozeLive,
   };
 }

@@ -1,6 +1,6 @@
 import { GroupHeader } from "@legion/ui/blocks/group-header";
 import { Button } from "@legion/ui/components/button";
-import { type ReactNode, useState } from "react";
+import { type MouseEvent, type ReactNode, useState } from "react";
 
 import { useInboxFolds } from "@/data/inbox/folds";
 import {
@@ -48,6 +48,10 @@ export interface RowSelection {
   select: (id: string) => void;
 }
 
+/** What inside a row is a control of its own, and the row's content, which selects it. */
+const ROW_CONTROLS = "a, button, input, label, select, textarea";
+const ROW_CONTENT = '[data-slot="list-row-content"]';
+
 /** A row, its stored markdown read as plain words. Beside the pane, a click selects it. */
 function PlainInboxRow({
   row,
@@ -70,17 +74,24 @@ function PlainInboxRow({
       <InboxRowView
         {...rowMark(facts.id)}
         data-selected={selected ? "" : undefined}
+        // The whole row selects, its avatar and bars too; a control inside it keeps its click
+        // (INB-47). The row's own button is how the keyboard reaches it.
+        onClick={
+          selection === undefined
+            ? undefined
+            : (event: MouseEvent) => {
+                const control =
+                  event.target instanceof Element ? event.target.closest(ROW_CONTROLS) : null;
+                if (control === null || control.matches(ROW_CONTENT)) selection.select(facts.id);
+              }
+        }
         facts={facts}
         now={now}
         owner={owner}
         preview={preview}
         render={
           selection === undefined ? undefined : (
-            <button
-              aria-current={selected ? "true" : undefined}
-              onClick={() => selection.select(facts.id)}
-              type="button"
-            />
+            <button aria-current={selected ? "true" : undefined} type="button" />
           )
         }
         title={title}
@@ -93,6 +104,7 @@ function PlainInboxRow({
 /** A group as the list draws it, past its fold and its paging. */
 export interface InboxBand extends DrawnGroup {
   group: InboxGroup;
+  /** Whether the group's rows show; a folded group still draws a row whose snooze is out. */
   open: boolean;
   /** The rows Show more holds back. */
   held: number;
@@ -100,9 +112,14 @@ export interface InboxBand extends DrawnGroup {
 
 /**
  * The list's groups as drawn: the kept folds, where Later starts folded, and the pages each group
- * shows, 50 rows a page, as upstream's do.
+ * shows, 50 rows a page, as upstream's do. A folded group draws only its asks whose snooze write
+ * is out (INB-62).
  */
-export function useInboxBands(list: InboxList | undefined, grouping: InboxGrouping) {
+export function useInboxBands(
+  list: InboxList | undefined,
+  grouping: InboxGrouping,
+  snoozing: ReadonlySet<string>
+) {
   const [folded, toggleFold] = useInboxFolds(grouping);
   // How many pages each group draws; a group starts on its first.
   const [pages, setPages] = useState<ReadonlyMap<string, number>>(() => new Map());
@@ -110,8 +127,13 @@ export function useInboxBands(list: InboxList | undefined, grouping: InboxGroupi
     setPages((current) => new Map(current).set(key, (current.get(key) ?? 1) + 1));
   const bands = (list?.groups ?? []).map((group): InboxBand => {
     const open = !folded.has(group.key) || group.label === undefined;
-    const { drawn, held } = pageOfRows(open ? group.rows : [], pages.get(group.key) ?? 1);
-    return { key: group.key, rows: group.rows, drawn, group, open, held };
+    const { drawn, held } = open
+      ? pageOfRows(group.rows, pages.get(group.key) ?? 1)
+      : {
+          drawn: group.rows.filter((row) => row.kind === "ask" && snoozing.has(row.ask.id)),
+          held: 0,
+        };
+    return { group, open, drawn, held };
   });
   return { bands, folded, toggleFold, showMore };
 }

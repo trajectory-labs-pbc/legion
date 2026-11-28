@@ -149,6 +149,8 @@ A move to another router (TanStack Router, say) changes these files of this pack
   Each route's `element` becomes the new router's component there.
 - `src/navigation/page-link.tsx`: `PageLink`, `Redirect` and the prefetch on intent.
 - `src/navigation/hooks.ts`: `usePageNavigate`, `usePageParams`, `usePageSearch` and `useAddress`.
+- `src/navigation/keep-inbox-group.tsx`: `KeepInboxGroup`, which wraps react-router's navigator
+  (`UNSAFE_NavigationContext`).
 - `package.json` and the lockfile: the dependency.
 - `vite.config.ts`: its `dedupe` list names `react-router-dom`.
 - The tests under `src/navigation` that call the router (`hooks.test.tsx` reads

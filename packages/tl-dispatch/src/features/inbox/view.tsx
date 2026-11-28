@@ -1,4 +1,5 @@
 import { EmptyState } from "@legion/ui/blocks/states";
+import { cn } from "@legion/ui/lib/utils";
 import { InboxIcon } from "lucide-react";
 import { type ComponentType, type ReactNode, useRef } from "react";
 
@@ -12,7 +13,7 @@ import {
   useCredentialRequests,
   useInboxAsks,
 } from "@/data/inbox/reads";
-import { type InboxListRow, useReadingPaneSelection } from "@/data/inbox/selection";
+import { type InboxListRow, useReadingPaneSelection, useSnoozing } from "@/data/inbox/selection";
 import { useSession } from "@/data/session";
 import { useInboxAddress } from "@/navigation/hooks";
 import { PageLink } from "@/navigation/page-link";
@@ -48,7 +49,9 @@ export interface UpstreamInboxParts {
 /**
  * The new Inbox, which the preview draws: the header, upstream's credential requests and its
  * Blocked on you, the list of the address with its groups, and from 1280 px upstream's reading
- * pane beside the list, on the row a click selects. The Dismissed view comes next.
+ * pane beside the list, on the row a click selects. The Dismissed view comes next. The pane has
+ * no Dismiss on a thread and registers no hand-on with the list yet: the page gives upstream's
+ * `RowDismissContext` and `AskHandOnLiveContext` with the parts that need them.
  */
 export function InboxView({
   parts: { CredentialRequestsSection, BlockedOnYou, ReadingPane },
@@ -61,15 +64,18 @@ export function InboxView({
   const requests = credentialRequestsOf(useCredentialRequests());
   const session = useSession();
   const ready = list.state === "ready" && address.show !== "dismissed" ? list.data : undefined;
-  const bands = useInboxBands(ready, address.group);
+  const [snoozing, onSnoozeLive] = useSnoozing();
+  const bands = useInboxBands(ready, address.group, snoozing);
   const listRef = useRef<HTMLDivElement>(null);
   const paneShown = useMediaQuery(READING_PANE_QUERY);
   const pane = useReadingPaneSelection({
     address,
+    candidates: ready?.candidates ?? [],
     groups: bands.bands,
     now: ready?.now ?? 0,
     listRef,
     paneShown,
+    snoozing,
     folded: bands.folded,
     toggleFold: bands.toggleFold,
   });
@@ -86,7 +92,7 @@ export function InboxView({
       : undefined;
   const listColumn = (
     // From 1280 px the page owns its scroller (route.tsx): the list scrolls, the header stays.
-    <div className="min-h-0 flex-1 xl:overflow-y-auto" ref={listRef}>
+    <div className="min-h-0 xl:overflow-y-auto" ref={listRef}>
       {/* Hidden while neither part draws anything, so no empty gutter sits above the list. The
             gap spaces them, not their own margins: their marks are `display: contents`. */}
       <div className="flex flex-col gap-3 p-3 [&:not(:has(>[data-upstream-view]>*))]:hidden [&>[data-upstream-view]>*]:m-0">
@@ -123,26 +129,31 @@ export function InboxView({
   return (
     <section className="flex min-h-0 flex-1 flex-col">
       <ViewHeader tabs={TABS} title="Inbox" />
-      {pane.subject === undefined ? (
-        listColumn
-      ) : (
-        // The pane holds 60 % of the width, upstream's first share; its divider comes with the
-        // split view.
-        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-          {listColumn}
+      {/* One grid whether the pane shows or not, so the list column is never drawn anew. The pane
+          holds 60 % of the width, upstream's first share; its divider comes with the split view. */}
+      <div
+        className={cn(
+          "grid min-h-0 flex-1 xl:grid-rows-[minmax(0,1fr)]",
+          pane.subject === undefined
+            ? "grid-cols-[minmax(0,1fr)]"
+            : "grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+        )}
+      >
+        {listColumn}
+        {pane.subject === undefined ? null : (
           <aside
             aria-label="Reading pane"
             className="min-h-0 min-w-0 overflow-y-auto border-l border-border"
           >
             <ReadingPane
               onAnswered={pane.onAnswered}
-              onSnoozeLive={pane.onSnoozeLive}
+              onSnoozeLive={onSnoozeLive}
               row={pane.subject}
               viewer={viewer}
             />
           </aside>
-        </div>
-      )}
+        )}
+      </div>
     </section>
   );
 }
