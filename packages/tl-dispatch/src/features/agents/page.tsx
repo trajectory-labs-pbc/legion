@@ -1,14 +1,11 @@
-import { GroupHeader } from "@legion/ui/blocks/group-header";
 import { ListRow } from "@legion/ui/blocks/list-row";
 import { EmptyState, ErrorState, LoadingState } from "@legion/ui/blocks/states";
 import { Button } from "@legion/ui/components/button";
-import { Collapsible, CollapsibleContent } from "@legion/ui/components/collapsible";
 import { StateGlyph, type StateShape } from "@legion/ui/components/state-glyph";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
 import { BotIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
-
 import { defineActions } from "@/commands/actions";
 import { appCatalog } from "@/commands/app-catalog";
 import { useRegisterCommands } from "@/commands/use-register-commands";
@@ -21,6 +18,7 @@ import {
 import { usePageNavigate } from "@/navigation/hooks";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
+import { FoldGroup } from "@/parts/fold-group";
 import { NeedsYouMark } from "@/parts/needs-you";
 import { ViewHeader } from "@/parts/view-header";
 
@@ -85,33 +83,30 @@ function AgentGroupSection({
 }): ReactNode {
   const now = new Date();
   return (
-    <Collapsible defaultOpen>
-      <GroupHeader count={group.rows.length} title={group.label} />
-      <CollapsibleContent>
-        {group.rows.map((agent) => (
-          <ListRow
-            data-highlighted={agent.sessionId === highlighted ? "" : undefined}
-            end={
-              <>
-                <Text className="hidden max-w-64 truncate md:inline" size="caption" tone="muted">
-                  {agent.workingOn}
-                </Text>
-                <Time now={now} value={agent.lastActivity} />
-              </>
-            }
-            key={agent.sessionId}
-            leading={
-              <span className="flex size-4 items-center justify-center">
-                <StateMark agent={agent} />
-              </span>
-            }
-            onPointerEnter={() => onHighlight(agent.sessionId)}
-            render={<PageLink page={routes.agents.live} params={{ sessionId: agent.sessionId }} />}
-            title={agent.name}
-          />
-        ))}
-      </CollapsibleContent>
-    </Collapsible>
+    <FoldGroup count={group.rows.length} title={group.label}>
+      {group.rows.map((agent) => (
+        <ListRow
+          data-highlighted={agent.sessionId === highlighted ? "" : undefined}
+          end={
+            <>
+              <Text className="hidden max-w-64 truncate md:inline" size="caption" tone="muted">
+                {agent.workingOn}
+              </Text>
+              <Time now={now} value={agent.lastActivity} />
+            </>
+          }
+          key={agent.sessionId}
+          leading={
+            <span className="flex size-4 items-center justify-center">
+              <StateMark agent={agent} />
+            </span>
+          }
+          onPointerEnter={() => onHighlight(agent.sessionId)}
+          render={<PageLink page={routes.agents.live} params={{ sessionId: agent.sessionId }} />}
+          title={agent.name}
+        />
+      ))}
+    </FoldGroup>
   );
 }
 

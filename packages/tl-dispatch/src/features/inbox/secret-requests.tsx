@@ -1,8 +1,6 @@
-import { GroupHeader } from "@legion/ui/blocks/group-header";
 import { ListRow } from "@legion/ui/blocks/list-row";
 import { Badge } from "@legion/ui/components/badge";
 import { Button } from "@legion/ui/components/button";
-import { Collapsible, CollapsibleContent } from "@legion/ui/components/collapsible";
 import { Time } from "@legion/ui/components/time";
 import { textVariants } from "@legion/ui/lib/typography";
 import { cn } from "@legion/ui/lib/utils";
@@ -14,6 +12,7 @@ import type { Read } from "@/data/read";
 import { ReadFailure } from "@/data/read-failure";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
+import { FoldGroup } from "@/parts/fold-group";
 
 /** Where a request is decided: the broker's page in a new tab, or the machine login page. An
  *  expired one is decided nowhere, so Dismiss is all that is left. */
@@ -116,13 +115,10 @@ export function SecretRequests({
   }
   if (read.state !== "ready" || read.data.length === 0) return null;
   return (
-    <Collapsible defaultOpen>
-      <GroupHeader count={read.data.length} title="Secret requests" />
-      <CollapsibleContent>
-        {read.data.map((request) => (
-          <SecretRequestRow key={request.id} now={now} request={request} />
-        ))}
-      </CollapsibleContent>
-    </Collapsible>
+    <FoldGroup count={read.data.length} title="Secret requests">
+      {read.data.map((request) => (
+        <SecretRequestRow key={request.id} now={now} request={request} />
+      ))}
+    </FoldGroup>
   );
 }

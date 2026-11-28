@@ -1,6 +1,4 @@
-import { GroupHeader } from "@legion/ui/blocks/group-header";
 import { EmptyState } from "@legion/ui/blocks/states";
-import { Collapsible, CollapsibleContent } from "@legion/ui/components/collapsible";
 import { Text } from "@legion/ui/components/text";
 import { ListTodoIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -15,6 +13,7 @@ import {
 import { usePageNavigate, usePageParams, usePageSearch } from "@/navigation/hooks";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
+import { FoldGroup } from "@/parts/fold-group";
 import { IssueRow } from "@/parts/issue-row";
 import { ReadView } from "@/parts/read-view";
 import { useRecordList } from "@/parts/record-list";
@@ -77,24 +76,22 @@ function IssueGroups({
     <div className="relative flex min-h-0 flex-1">
       <div className="min-w-0 flex-1">
         {groups.map((group) => (
-          <Collapsible defaultOpen key={group.status}>
-            <GroupHeader
-              count={group.issues.length}
-              glyph={<StatusGlyph status={group.status} />}
-              title={statusLabel(group.status)}
-            />
-            <CollapsibleContent>
-              {group.issues.map((issue) => (
-                <IssueRow
-                  highlighted={issue.key === highlighted}
-                  issue={issue}
-                  key={issue.key}
-                  onHighlight={highlight}
-                  showStatus={false}
-                />
-              ))}
-            </CollapsibleContent>
-          </Collapsible>
+          <FoldGroup
+            key={group.status}
+            count={group.issues.length}
+            glyph={<StatusGlyph status={group.status} />}
+            title={statusLabel(group.status)}
+          >
+            {group.issues.map((issue) => (
+              <IssueRow
+                highlighted={issue.key === highlighted}
+                issue={issue}
+                key={issue.key}
+                onHighlight={highlight}
+                showStatus={false}
+              />
+            ))}
+          </FoldGroup>
         ))}
       </div>
       {peekIssue === undefined ? null : <IssuePeek issue={peekIssue} />}

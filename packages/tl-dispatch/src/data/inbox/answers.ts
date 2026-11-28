@@ -74,7 +74,8 @@ export function useAnsweredByYou(): Read<AnsweredList> {
     queryKey: ["me", "answers"],
   });
   if (answers.isPending) return { state: "loading" };
-  if (answers.isError) {
+  // A failed refresh keeps the rows shown and reports itself as refreshError.
+  if (answers.isLoadingError) {
     return {
       state: "error",
       error: answers.error,
