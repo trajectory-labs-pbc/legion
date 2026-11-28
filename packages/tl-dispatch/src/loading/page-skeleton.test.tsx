@@ -54,12 +54,13 @@ describe("PageFallback", () => {
       cleanups.push(() => view.unmount());
       await tick(250);
       const frame = view.container.querySelector('[aria-busy="true"]');
-      expect(frame?.querySelector('[role="status"]')?.getAttribute("aria-label")).toBe(
-        "Loading the page"
-      );
+      const status = frame?.querySelector('[role="status"]');
+      expect(status?.getAttribute("aria-label")).toBe("Loading the page");
       expect(frame?.querySelectorAll('[data-slot="list-row-skeleton"]')).toHaveLength(0);
-      // The bar is the frame's first part, with no padding around the frame to move it.
-      expect(frame?.firstElementChild?.className).toContain("h-11");
+      // The bar is the frame's first part, with no padding around the frame to move it, and is
+      // inside the status, which an empty status would not size: readers would find it hidden.
+      expect(frame?.firstElementChild).toBe(status);
+      expect(status?.firstElementChild?.className).toContain("h-11");
       expect(frame?.className).not.toMatch(/(^|\s)(p|px|py|pt)-/);
     });
   });

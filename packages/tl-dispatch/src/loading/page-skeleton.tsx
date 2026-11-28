@@ -121,12 +121,21 @@ export function PageSkeleton({
   kind?: PageSkeletonKind;
 }): ReactNode {
   if (kind === "record") return <RecordSkeleton label={label} />;
+  // With no kind the bar is all that draws, so it is the status's own part: an empty status has
+  // no size, and readers and checks would find it hidden.
+  if (kind === undefined) {
+    return (
+      <div aria-busy="true" className="flex min-h-0 flex-1 flex-col">
+        <LoadingState label={label}>
+          <SkeletonBar />
+        </LoadingState>
+      </div>
+    );
+  }
   return (
     <div aria-busy="true" className="flex min-h-0 flex-1 flex-col">
       <SkeletonBar />
-      {kind === undefined ? (
-        <LoadingState label={label} />
-      ) : kind === "dashboard" ? (
+      {kind === "dashboard" ? (
         <DashboardSkeleton label={label} />
       ) : (
         <SkeletonRows label={label} lines={kind === "list" ? 1 : 2} />
