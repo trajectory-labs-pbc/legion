@@ -65,6 +65,10 @@ export const RULES = {
     "the Markdown stylesheet names tokens only: a size, weight, leading, tracking, measure or space is `var(--…)` or `calc(var(--spacing) * N)` (TY9)",
   motionClass:
     "motion comes from `popupMotion`, `modalPopupMotion` and `panelMotion` of the UI package: no `transition`, `duration`, `ease`, `delay` or `animate` class in the app (MO2)",
+  scrollerPadding:
+    "a list's scroller adds no vertical padding: `ListView` pads each group's rows 4 px, and the first group header sits under the view header's line (LR11)",
+  rowHighlight:
+    "a row takes its list's highlight through `ListRow`'s `highlighted`, which fills from the highlight alone: no `data-highlighted` in the app (LR3)",
 } as const;
 
 // ---- Declarations, from the compiled classes and from the app's own stylesheets ----
@@ -877,6 +881,62 @@ function scriptViolations(
   return violations;
 }
 
+// ---- Lists: one scaffold (LR11) and one highlight (LR3) ----
+
+const SCROLLER = /^overflow(-y)?-(auto|scroll)$/;
+const VERTICAL_PADDING = /^(p|py|pt|pb)-/;
+const LIST_TAGS = new Set(["ListView", "List"]);
+
+/** Whether `node` draws a list of the scaffold among its descendants. */
+function holdsList(node: ts.Node): boolean {
+  let found = false;
+  const visit = (child: ts.Node) => {
+    if (found) return;
+    if (
+      (ts.isJsxOpeningElement(child) || ts.isJsxSelfClosingElement(child)) &&
+      LIST_TAGS.has(child.tagName.getText())
+    ) {
+      found = true;
+      return;
+    }
+    ts.forEachChild(child, visit);
+  };
+  ts.forEachChild(node, visit);
+  return found;
+}
+
+/** A scroller that holds a list and pads it, and a row given `data-highlighted` by hand. */
+function listViolations(file: SourceFile, source: ts.SourceFile): DesignViolation[] {
+  const violations: DesignViolation[] = [];
+  if (!file.path.startsWith("src/")) return violations;
+  const refuse = refuserOf(file, source, violations);
+  const visit = (node: ts.Node) => {
+    if (ts.isJsxAttribute(node) && node.name.getText() === "data-highlighted") {
+      refuse(node, node.getText(), RULES.rowHighlight);
+    }
+    if (ts.isJsxElement(node)) {
+      const className = node.openingElement.attributes.properties.find(
+        (attribute): attribute is ts.JsxAttribute =>
+          ts.isJsxAttribute(attribute) && attribute.name.getText() === "className"
+      );
+      const words =
+        className?.initializer === undefined
+          ? []
+          : classWords(className.initializer).map(({ word }) => utilityOf(word));
+      if (
+        words.some((word) => SCROLLER.test(word)) &&
+        words.some((word) => VERTICAL_PADDING.test(word)) &&
+        holdsList(node)
+      ) {
+        refuse(node.openingElement, className?.getText() ?? "", RULES.scrollerPadding);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return violations;
+}
+
 // ---- The browser's doors: the network, storage, the unload prompt, native dialogs, the session ----
 const NETWORK = new Set(["fetch", "WebSocket", "EventSource"]);
 const STORAGE = new Set(["localStorage", "sessionStorage", "indexedDB"]);
@@ -1072,6 +1132,7 @@ export async function designViolations(
         ...scriptViolations(file, source, lines, stripes),
         ...doorViolations(file, source),
         ...recordLinkViolations(file, source),
+        ...listViolations(file, source),
       ];
     }),
   ];

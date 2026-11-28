@@ -1,3 +1,4 @@
+import { ListView } from "@legion/ui/blocks/list-view";
 import { EmptyState } from "@legion/ui/blocks/states";
 import { TargetIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -40,17 +41,28 @@ function PriorityList({ rows, item }: { rows: PriorityRow[]; item: string | unde
   });
   return (
     <div className="relative flex min-h-0 flex-1">
-      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto py-1">
-        {rows.map((row, index) => (
-          <PriorityListRow
-            highlighted={row.id === highlighted}
-            key={row.id}
-            now={now}
-            onHighlight={highlight}
-            place={index + 1}
-            row={row}
-          />
-        ))}
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+        <ListView
+          aria-label="Priorities"
+          groups={[
+            {
+              key: "priorities",
+              rows: rows.map((row, index) => ({
+                key: row.id,
+                node: (
+                  <PriorityListRow
+                    current={row.id === peeked}
+                    highlighted={row.id === highlighted}
+                    now={now}
+                    onHighlight={highlight}
+                    place={index + 1}
+                    row={row}
+                  />
+                ),
+              })),
+            },
+          ]}
+        />
       </div>
       {peekRow === undefined ? null : <PriorityPeek place={shown + 1} row={peekRow} />}
     </div>

@@ -1,1 +1,1 @@
-export { FoldGroup } from "./fold-group";
+export { type FoldGroupOf, useFoldGroups } from "./fold-group";

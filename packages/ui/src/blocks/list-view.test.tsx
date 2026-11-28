@@ -18,9 +18,14 @@ function Counter({ name }: { name: string }) {
 const row = (key: string) => ({ key, node: <Counter name={key} /> });
 
 describe("ListView", () => {
-  it("draws each header, row and end as an item of one list, each naming its group", () => {
+  it("draws each header, row and Show more as an item of one list, each naming its group", () => {
     const groups: ListViewGroup[] = [
-      { key: "high", header: "High", rows: [row("a"), row("b")], end: "Show more" },
+      {
+        key: "high",
+        header: "High",
+        rows: [row("a"), row("b")],
+        more: { count: 50, within: "High", onShowMore: () => {} },
+      },
       { key: "low", rows: [row("c")] },
     ];
     render(<ListView aria-label="Rows" groups={groups} />);
@@ -29,7 +34,7 @@ describe("ListView", () => {
       "High",
       "a 0",
       "b 0",
-      "Show more",
+      "Show 50 more in High",
       "c 0",
     ]);
     expect(items.map((item) => item.dataset.listGroup)).toEqual([
@@ -48,6 +53,52 @@ describe("ListView", () => {
       false,
     ]);
     expect(screen.getByRole("list", { name: "Rows" }).children).toHaveLength(5);
+  });
+
+  it("pads each group's block of rows, its Show more included, 4 px at its top and bottom (LR11)", () => {
+    render(
+      <ListView
+        groups={[
+          {
+            key: "high",
+            header: "High",
+            rows: [row("a"), row("b")],
+            more: { onShowMore: () => {} },
+          },
+          { key: "folded", header: "Folded", rows: [] },
+          { key: "low", header: "Low", rows: [row("c")] },
+        ]}
+      />
+    );
+    const padding = screen.getAllByRole("listitem").map((item) =>
+      item.className
+        .split(" ")
+        .filter((name) => /^p[tby]-/.test(name))
+        .join(" ")
+    );
+    // High, a, b, Show more, Folded, Low, c.
+    expect(padding).toEqual(["", "pt-1", "", "pb-1", "", "", "pt-1 pb-1"]);
+  });
+
+  it("draws one Show more of a row's shape, which draws the next rows", async () => {
+    let pressed = 0;
+    render(
+      <ListView
+        groups={[{ key: "all", rows: [row("a")], more: { onShowMore: () => (pressed += 1) } }]}
+      />
+    );
+    const more = screen.getByRole("button", { name: "Show more" });
+    expect(more.className.split(" ")).toEqual(
+      expect.arrayContaining([
+        "h-list-row-1",
+        "mx-inset",
+        "px-row-pad",
+        "rounded-md",
+        "text-muted-foreground",
+      ])
+    );
+    await userEvent.click(more);
+    expect(pressed).toBe(1);
   });
 
   it("moves a row that changes group, and keeps its state", async () => {

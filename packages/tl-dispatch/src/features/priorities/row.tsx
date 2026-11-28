@@ -9,44 +9,49 @@ import { PriorityLink } from "@/parts/refs";
 import { WorkCounts } from "./details";
 
 /**
- * A priority as one 36 px row: its place, its title, then its work's counts, its owner and its
- * newest event. The whole row opens its page; below 768 px the row keeps the place and the title.
+ * A priority as one 36 px row: its place in the leading slot, its title, then its work's counts,
+ * its owner and its newest event. The whole row opens its page; below 768 px the row keeps the
+ * place, the title and the newest event (LR13). `current` marks the row its peek shows.
  */
 export function PriorityListRow({
   row,
   place,
   now,
   highlighted,
+  current = false,
   onHighlight,
 }: {
   row: PriorityRow;
   place: number;
   now: Date;
   highlighted: boolean;
+  current?: boolean;
   onHighlight: (id: string) => void;
 }): ReactNode {
   const newest = row.work.newest_event_at;
   return (
     <ListRow
-      data-highlighted={highlighted ? "" : undefined}
+      aria-current={current ? "true" : undefined}
       data-record-id={row.id}
       end={
-        <span className="flex items-center gap-2 max-md:hidden">
-          <WorkCounts row={row} />
-          <Assignee login={row.owner === "" ? null : row.owner} />
+        <>
+          <span className="flex items-center gap-2 max-md:hidden">
+            <WorkCounts row={row} />
+            <Assignee login={row.owner === "" ? null : row.owner} />
+          </span>
           {newest === null ? null : <Time now={now} value={new Date(newest)} />}
-        </span>
+        </>
+      }
+      highlighted={highlighted}
+      leading={
+        // Right-aligned in the slot, so the places line up by their last digit (LR13).
+        <Text className="w-4 text-right tabular-nums" data-slot="priority-place" tone="muted">
+          {place}
+        </Text>
       }
       onPointerMove={() => onHighlight(row.id)}
       render={<PriorityLink id={row.id} />}
-      title={
-        <span className="flex min-w-0 items-center gap-2">
-          <Text className="shrink-0 tabular-nums" tone="muted">
-            {place}
-          </Text>
-          <span className="min-w-0 truncate">{row.title}</span>
-        </span>
-      }
+      title={row.title}
     />
   );
 }

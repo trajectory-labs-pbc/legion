@@ -31,25 +31,35 @@ export function Assignee({ login }: { login: string | null }): ReactNode {
 
 /**
  * An issue as one 36 px row (LR1, LR2): its priority bars, its key, its status glyph and its
- * title, with the assignee at the right. The whole row opens the issue's page. A list grouped by
- * status leaves the status out (LR7).
+ * title, with the assignee at the right, which hides below 768 px (LR13). The whole row opens the
+ * issue's page. A list grouped by status leaves the status out (LR7). `highlighted` is the list's
+ * one highlight, where the list keeps one (LR3); `current`, the row its peek shows.
  */
 export function IssueRow({
   issue,
-  highlighted = false,
+  highlighted,
+  current = false,
   showStatus = true,
   onHighlight,
 }: {
   issue: IssueSummary;
   highlighted?: boolean;
+  current?: boolean;
   showStatus?: boolean;
   onHighlight?: (key: string) => void;
 }): ReactNode {
   return (
     <ListRow
-      data-highlighted={highlighted ? "" : undefined}
+      aria-current={current ? "true" : undefined}
       data-record-id={issue.key}
-      end={<Assignee login={issue.assignee} />}
+      end={
+        issue.assignee === null ? undefined : (
+          <span className="flex max-md:hidden">
+            <Assignee login={issue.assignee} />
+          </span>
+        )
+      }
+      highlighted={highlighted}
       leading={
         <PriorityBars
           label={`Priority: ${priorityName(issue.priority)}`}

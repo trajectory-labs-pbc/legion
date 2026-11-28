@@ -1,5 +1,4 @@
 import { GroupHeader } from "@legion/ui/blocks/group-header";
-import { Button } from "@legion/ui/components/button";
 import { type ReactNode, useState } from "react";
 
 import {
@@ -83,7 +82,7 @@ function PlainInboxRow({
       {reads}
       <InboxRowView
         aria-current={open ? "true" : undefined}
-        data-highlighted={cursor.highlighted === facts.id ? "" : undefined}
+        highlighted={cursor.highlighted === facts.id}
         data-inbox-row={facts.id}
         data-record-id={facts.id}
         facts={facts}
@@ -150,18 +149,14 @@ export function InboxGroups({
           ),
         };
       }),
-      end:
-        held === 0 ? undefined : (
-          <Button
-            className="w-full justify-start rounded-none px-3 text-muted-foreground"
-            onClick={() => showMore(group.key)}
-            size="lg"
-            variant="ghost"
-          >
-            Show {nextPageSize(held)} more
-            {group.label === undefined ? "" : ` in ${group.label}`}
-          </Button>
-        ),
+      more:
+        held === 0
+          ? undefined
+          : {
+              count: nextPageSize(held),
+              within: group.label,
+              onShowMore: () => showMore(group.key),
+            },
     };
   });
   return <List groups={groups} label="Inbox" onShowMore={showMore} />;
