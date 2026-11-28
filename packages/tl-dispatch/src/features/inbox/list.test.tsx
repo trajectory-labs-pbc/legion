@@ -11,6 +11,7 @@ import {
   INBOX_READS,
   inboxReads,
   PENDING_CREDENTIAL_REQUEST,
+  pathOf,
   UNREAD_THREAD,
 } from "../../../tests/inbox";
 import { press } from "../../../tests/keymap";
@@ -66,8 +67,12 @@ async function drawAnswered(path: string, answers: Parameters<typeof inboxReads>
   return asked;
 }
 
-/** The list's failed state, if it draws one. */
-const listFailure = () => document.querySelector<HTMLElement>('[data-slot="error-state"]');
+/** The list's failed state; throws, as `getBy` does, if it draws none. */
+const listFailure = () => {
+  const failure = document.querySelector<HTMLElement>('[data-slot="error-state"]');
+  if (failure === null) throw new Error("the list drew no failure");
+  return failure;
+};
 /** The header of the group a row's line sits in. */
 const headerOf = (line: string) => {
   const group = screen.getByText(line).closest<HTMLElement>("[data-list-group]")?.dataset.listGroup;
@@ -209,12 +214,15 @@ describe("the new Inbox's failed list", () => {
   test("an asks read refused beside a failed threads read keeps Retry, which asks the threads again", async () => {
     const asked = await drawAnswered("/", { inbox: () => readRefused(403), replies: readFailed });
     const failure = listFailure();
-    expect(failure?.textContent).toContain("Could not load your inbox.");
-    const threadAsks = () => asked.filter((url) => url.includes("/api/v1/me/replies")).length;
-    const before = threadAsks();
-    if (failure === null) throw new Error("the list drew no failure");
+    expect(failure.textContent).toContain("Could not load your inbox.");
+    const asks = (path: string) => asked.filter((url) => pathOf(url) === path).length;
+    const threadsBefore = asks("/api/v1/me/replies");
+    const asksBefore = asks("/api/v1/inbox");
     await userEvent.click(within(failure).getByRole("button", { name: "Retry" }));
-    await waitFor(() => threadAsks() > before);
+    await waitFor(() => asks("/api/v1/me/replies") > threadsBefore);
+    await settle(async () => {});
+    // The refused asks read is not asked again.
+    expect(asks("/api/v1/inbox")).toBe(asksBefore);
   });
 
   test("a Retry answered by a refusal hands its focus to the failure's title", async () => {
@@ -223,19 +231,19 @@ describe("the new Inbox's failed list", () => {
       inbox: () => readRefused(403),
       replies: () => (threadsDown ? readFailed() : [UNREAD_THREAD]),
     });
-    const retry = within(listFailure() ?? document.body).getByRole("button", { name: "Retry" });
+    const retry = within(listFailure()).getByRole("button", { name: "Retry" });
     threadsDown = false;
     await userEvent.click(retry);
-    await waitFor(() => listFailure()?.querySelector("button") === null);
+    await waitFor(() => listFailure().querySelector("button") === null);
     await settle(async () => {});
     expect(document.activeElement?.textContent).toBe("You cannot see your inbox.");
-    expect(listFailure()?.contains(document.activeElement)).toBe(true);
+    expect(listFailure().contains(document.activeElement)).toBe(true);
   });
 
   test("an asks read refused alone says the reader cannot see the Inbox, with no Retry", async () => {
     await drawAnswered("/", { inbox: () => readRefused(403) });
     const failure = listFailure();
-    expect(failure?.textContent).toContain("You cannot see your inbox.");
-    expect(failure?.querySelector("button")).toBeNull();
+    expect(failure.textContent).toContain("You cannot see your inbox.");
+    expect(failure.querySelector("button")).toBeNull();
   });
 });
