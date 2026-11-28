@@ -49,8 +49,11 @@ export type TextVariantProps = VariantProps<typeof textVariants>;
 
 /** The one text box (IV2): its blocks at most 720 px wide (`max-w-180`) and 24 px apart, from its
  *  left edge, as in a pane; a record's main column adds `textBoxCentred`. A list inside a block
- *  takes `listOutset`. */
-export const textBoxClass = "flex min-w-0 flex-col gap-6 *:w-full *:max-w-180";
+ *  takes `listOutset`. Where the box starts on the gutter (a pane, the machine login page), a
+ *  table or a list marked `data-measure="full"` takes the whole width, pulled out by the gutter
+ *  the same way; never in a record's main column. */
+export const textBoxClass =
+  "flex min-w-0 flex-col gap-6 *:w-full *:max-w-180 [&>[data-measure=full]]:-mx-gutter [&>[data-measure=full]]:w-auto [&>[data-measure=full]]:max-w-none";
 
 /** A list inside the text box (IV2): pulled out by the gutter on each side, so its rows' fill
  *  starts `row-pad` before the text's edge and its glyphs sit on that edge. In a pane, narrower

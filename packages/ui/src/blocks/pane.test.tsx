@@ -34,7 +34,7 @@ describe("Pane", () => {
     expect(pane.querySelector("[data-slot=pane-foot]")).toBeNull();
   });
 
-  it("holds its body in the one text box on the gutter, not centred", () => {
+  it("holds its body in the one text box on the gutter, not centred, with room for a full-measure list", () => {
     render(
       <Pane close={null} title="Ship the release">
         <p>Spec</p>
@@ -43,7 +43,9 @@ describe("Pane", () => {
     const text = screen.getByText("Spec").parentElement;
     expect(text?.getAttribute("data-slot")).toBe("pane-text");
     const names = text?.className.split(" ") ?? [];
-    expect(names).toEqual(expect.arrayContaining(["px-gutter", "*:max-w-180"]));
+    expect(names).toEqual(
+      expect.arrayContaining(["px-gutter", "*:max-w-180", "[&>[data-measure=full]]:-mx-gutter"])
+    );
     expect(names).not.toContain("*:mx-auto");
   });
 

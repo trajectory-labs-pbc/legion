@@ -12,7 +12,7 @@ import {
   priorityCounts,
   usePriorityIssues,
 } from "@/data/priority";
-import { IssueRow } from "@/parts/issue-row";
+import { IssueRow, useKeyColumn } from "@/parts/issue-row";
 import { Markdown } from "@/parts/markdown";
 import { ReadView } from "@/parts/read-view";
 import { Peek } from "@/parts/record-list";
@@ -91,6 +91,10 @@ export function PriorityProperties({
  */
 export function PriorityBody({ row }: { row: PriorityRow }): ReactNode {
   const issues = usePriorityIssues(row.id);
+  // One key column, as wide as the longest key, so the titles line up (LR2).
+  const { listRef, keyWidth } = useKeyColumn(
+    issues.state === "ready" ? issues.data.map((issue) => issue.key) : []
+  );
   return (
     <>
       {row.description.trim() === "" ? (
@@ -114,15 +118,20 @@ export function PriorityBody({ row }: { row: PriorityRow }): ReactNode {
           read={issues}
         >
           {(rows) => (
-            <ListView
-              aria-label="Issues"
-              groups={[
-                {
-                  key: "work",
-                  rows: rows.map((issue) => ({ key: issue.key, node: <IssueRow issue={issue} /> })),
-                },
-              ]}
-            />
+            <div ref={listRef}>
+              <ListView
+                aria-label="Issues"
+                groups={[
+                  {
+                    key: "work",
+                    rows: rows.map((issue) => ({
+                      key: issue.key,
+                      node: <IssueRow issue={issue} keyWidth={keyWidth} />,
+                    })),
+                  },
+                ]}
+              />
+            </div>
           )}
         </ReadView>
       </section>
