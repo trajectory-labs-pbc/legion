@@ -3,6 +3,7 @@
 
 export { awaitsDecision } from "@legion/contracts";
 export { searchWords } from "@upstream-dispatch/features/agents/agent-search";
+export type { CredentialRequests } from "@upstream-dispatch/features/credentials/pending";
 export { answerAskInput } from "@upstream-dispatch/features/inbox/answer-ask";
 export {
   answerDraft,
@@ -172,4 +173,9 @@ export {
 } from "@upstream-dispatch/features/inbox/write-scope";
 export type { InboxGroupBy, InboxRoute } from "@upstream-dispatch/features/refs/routes";
 export { INBOX_FILTER_FIELDS } from "@upstream-dispatch/features/refs/routes";
+export type { TextSource } from "@upstream-dispatch/features/refs/text-references";
+export {
+  textSourceKind,
+  textSourceOf,
+} from "@upstream-dispatch/features/refs/text-references";
 export { capSearchQuery } from "@upstream-dispatch/lib/query-param";

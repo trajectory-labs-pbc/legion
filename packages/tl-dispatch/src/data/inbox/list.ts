@@ -1,4 +1,5 @@
 import type { InboxRow, MyReplyRow } from "@/upstream/contract";
+import { useAgentText } from "@/upstream/data-hooks";
 import {
   DEFAULT_FOLDED_GROUPS,
   type GroupingContext,
@@ -43,7 +44,12 @@ export interface InboxList {
   words: readonly string[];
   /** The instant the list was grouped at, which its rows' ages read too. */
   now: number;
+  /** The agent the list is narrowed to, by name; none without `?agent=`. */
+  agentName: string | undefined;
 }
+
+/** Names an agent, as upstream's agent names do (`useAgentText().part`). */
+type NameAgent = ReturnType<typeof useAgentText>["part"];
 
 /** Whether a group starts folded: Later, until the reader opens it. */
 export const foldedAtFirst = (key: string) => DEFAULT_FOLDED_GROUPS.includes(key);
@@ -88,6 +94,7 @@ export function inboxList({
   address,
   viewer,
   now,
+  nameAgent,
 }: {
   asks: readonly InboxRow[];
   threads: readonly MyReplyRow[];
@@ -95,12 +102,15 @@ export function inboxList({
   /** The signed-in person's login. */
   viewer: string;
   now: number;
+  nameAgent: NameAgent;
 }): InboxList {
   const { agent, section } = address;
-  const askRows: InboxListRow[] = asks
-    .filter(
-      (ask) => agent === undefined || (ask.author.kind === "session" && ask.author.id === agent)
-    )
+  const fromAgent = asks.filter(
+    (ask) => agent === undefined || (ask.author.kind === "session" && ask.author.id === agent)
+  );
+  // The agent as its asks wrote it (its stamped title), or its id alone when none is listed.
+  const agentAuthor = fromAgent[0]?.author;
+  const askRows: InboxListRow[] = fromAgent
     .map((ask) => ({ kind: "ask" as const, ask }))
     .filter((row) => section !== "needs-you" || sectionOf(row, now) === "human");
   const threadRows: InboxListRow[] = asksOnly(address)
@@ -127,6 +137,14 @@ export function inboxList({
     viewer,
     words,
     now,
+    agentName:
+      agent === undefined
+        ? undefined
+        : nameAgent(
+            agentAuthor === undefined
+              ? { sessionId: agent, storedTitle: undefined }
+              : { actor: agentAuthor }
+          ),
   };
 }
 
@@ -137,6 +155,7 @@ export function inboxList({
 export function useInboxList(address: InboxListAddress): Read<InboxList> {
   const session = useSession();
   const asks = useInboxAsks();
+  const agentText = useAgentText();
   const threadsShown = isPerson(session) && address.show !== "dismissed" && !asksOnly(address);
   const threads = useInboxThreads({ enabled: threadsShown });
   const reads = threadsShown ? [session, asks, threads] : [session, asks];
@@ -150,6 +169,7 @@ export function useInboxList(address: InboxListAddress): Read<InboxList> {
     address,
     viewer: session.data.login,
     now: Date.now(),
+    nameAgent: (agent) => agentText.part(agent),
   });
   return {
     state: "ready",

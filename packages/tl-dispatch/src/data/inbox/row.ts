@@ -1,4 +1,4 @@
-import type { AskUrgency, IssuePriority } from "@/upstream/contract";
+import type { AskUrgency, DisplayTree, IssuePriority } from "@/upstream/contract";
 import {
   askIssueKey,
   askUrgency,
@@ -10,7 +10,10 @@ import {
   rowLastActivityAt,
   rowPriority,
   rowType,
+  type TextSource,
   TYPE_LABELS,
+  textSourceKind,
+  textSourceOf,
   URGENCY_LABELS,
 } from "@/upstream/logic/inbox";
 
@@ -78,12 +81,24 @@ export function rowFacts(row: InboxListRow): InboxRowFacts {
   };
 }
 
+/** A line of a row that is stored markdown: an ask's question, or a thread's subject. */
+export interface RowMarkdown {
+  line: "title" | "preview";
+  markdown: string;
+  /** The reading the server made of the text, which its plain words are read from. */
+  tree: DisplayTree | undefined;
+  /** The record the text is, which names a `#id` in it. */
+  source: TextSource | undefined;
+}
+
 /** A row's words: its owner and title on line one, and its preview on line two (INB-39). */
 export interface RowText {
   /** The issue's key, the document's project, or an Agent row's session. */
   owner: string | undefined;
   title: string;
   preview: string;
+  /** The line that is stored markdown, which the row draws as plain words (`usePlainRowText`). */
+  markdown?: RowMarkdown;
 }
 
 const firstLine = (text: string) =>
@@ -98,20 +113,32 @@ const firstLine = (text: string) =>
  */
 export function rowText(row: InboxListRow): RowText {
   if (row.kind === "ask") {
-    const { issue, document, question } = row.ask;
+    const { id, issue, issue_key, document, question, question_tree } = row.ask;
     const line = firstLine(question);
     const title = issue?.title ?? document?.name;
     return {
       owner: askIssueKey(row.ask) ?? document?.project,
       title: title ?? line,
       preview: title === undefined ? "" : line,
+      markdown: {
+        line: title === undefined ? "title" : "preview",
+        markdown: question,
+        tree: question_tree,
+        source: textSourceOf("ask", id, issue_key),
+      },
     };
   }
-  const { issue, document, session, subject, reply } = row.thread;
+  const { issue, document, session, subject, subject_tree, reply, kind, thread_id } = row.thread;
   const writer = reply.author.kind === "user" ? reply.author.id : (session?.name ?? "Agent");
   return {
     owner: issue?.key ?? document?.project ?? session?.name,
     title: subject,
     preview: `${writer}: ${reply.first_line}`,
+    markdown: {
+      line: "title",
+      markdown: subject,
+      tree: subject_tree,
+      source: textSourceOf(textSourceKind(kind), thread_id, issue?.key),
+    },
   };
 }

@@ -10,6 +10,13 @@ import { Inbox } from "@/upstream/views/inbox/inbox";
 
 // Only a reader who turned the preview on loads the new Inbox's code.
 const InboxView = lazyNamed(() => import("./view"), "InboxView");
+const UPSTREAM_PARTS = {
+  BlockedOnYou: lazyNamed(() => import("@/upstream/views/inbox/parts"), "BlockedOnYou"),
+  CredentialRequestsSection: lazyNamed(
+    () => import("@/upstream/views/inbox/parts"),
+    "CredentialRequestsSection"
+  ),
+};
 
 /** Upstream's whole Inbox under today's header, for each person who has not turned on the preview. */
 function UpstreamInboxPage(): ReactNode {
@@ -31,5 +38,9 @@ function UpstreamInboxPage(): ReactNode {
 /** The Inbox: the new one while this browser's preview is on, else upstream's (R16). */
 export function InboxPage(): ReactNode {
   useDocumentTitle("Inbox · Dispatch");
-  return useInboxPreview((preview) => preview.on) ? <InboxView /> : <UpstreamInboxPage />;
+  return useInboxPreview((preview) => preview.on) ? (
+    <InboxView parts={UPSTREAM_PARTS} />
+  ) : (
+    <UpstreamInboxPage />
+  );
 }
