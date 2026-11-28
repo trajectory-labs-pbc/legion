@@ -1,12 +1,15 @@
 import { afterEach, beforeAll, expect, test } from "bun:test";
 import { NodeSelection, TextSelection } from "@milkdown/kit/prose/state";
+import { QueryClient } from "@tanstack/react-query";
 import { cleanup, render, waitFor } from "@testing-library/react";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { createElement } from "react";
 import * as Y from "yjs";
 
 import { appCatalog } from "@/commands/app-catalog";
+import { watchReadMarks } from "@/data/read-marks";
 import type { EditorHandle } from "@/upstream/editor/frame";
+import { writesOf } from "@/upstream/writes";
 import { against, inProcessEditorIn } from "../../../tests/reading-aids/comparer-fixtures";
 import {
   destroyEditors,
@@ -14,6 +17,7 @@ import {
   foldedIdsOf,
   linkedDocs,
   newDocumentRef,
+  positionIn,
   positionOf,
   rootIn,
 } from "../../../tests/reading-aids/editor-fixtures";
@@ -24,6 +28,7 @@ import { FOLD_HEAD_ATTRIBUTE, HEADED_CLASS } from "./fold-head";
 import { redrawFolds, revealBlock, setFoldQuery } from "./folds";
 import { CHANGE_ATTRIBUTE } from "./mark-drawing";
 import { setMarksBaseline } from "./marks-plugin";
+import { visitReadMarks } from "./visit";
 
 beforeAll(async () => {
   await warmMarkdownRenderer();
@@ -77,17 +82,6 @@ const expanded = (handle: EditorHandle, blockId: string) =>
   handle.view.dom
     .querySelector(`[${FOLD_HEAD_ATTRIBUTE}="${blockId}"] button`)
     ?.getAttribute("aria-expanded");
-
-/** The position inside the paragraph that reads `text`. */
-function positionIn(handle: EditorHandle, text: string): number {
-  let found: number | undefined;
-  handle.view.state.doc.descendants((node, pos) => {
-    if (found === undefined && node.isTextblock && node.textContent === text) found = pos + 1;
-    return found === undefined;
-  });
-  if (found === undefined) throw new Error(`no paragraph reads ${text}`);
-  return found;
-}
 
 test("each requirement, check and plan task starts open under its head line, and nothing else has one", async () => {
   const handle = await editor();
@@ -337,6 +331,26 @@ test("the visit keeps each collapsed block for a new editor of the same document
   other.setMarkdown(SPEC);
   blockFoldsOf(other.view).attach({ collapsed: new Set() });
   expect(folded(other)).toEqual([]);
+});
+
+test("a sign-out ends the reader's collapse choices in a live editor, and a new editor keeps none of them", async () => {
+  const documentRef = newDocumentRef();
+  const first = await editor(new Y.Doc(), documentRef);
+  first.setMarkdown(SPEC);
+  blockFoldsOf(first.view).attach({ collapsed: new Set() });
+  blockFoldsOf(first.view).toggle("t1");
+  expect(folded(first)).toEqual(["t1"]);
+  const queryClient = new QueryClient();
+  const stop = watchReadMarks(queryClient, visitReadMarks);
+  try {
+    writesOf(queryClient).signedOut("ada");
+    expect(folded(first)).toEqual([]);
+    const second = await editor(new Y.Doc(), documentRef);
+    second.setMarkdown(SPEC);
+    expect(folded(second)).toEqual([]);
+  } finally {
+    stop();
+  }
 });
 
 /** Whether the caret, or the block a node selection holds, is inside a folded block. */

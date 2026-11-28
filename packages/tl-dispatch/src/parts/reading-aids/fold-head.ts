@@ -67,6 +67,39 @@ function span(className: string, text: string): HTMLSpanElement {
   return element;
 }
 
+/** A row outside the text that collapses or expands: one ghost button the width of the column. */
+export function foldRow(
+  tag: "div" | "li",
+  {
+    attribute,
+    blockId,
+    buttonClass,
+    className,
+    expanded,
+  }: {
+    attribute: string;
+    blockId: string;
+    buttonClass: string;
+    className: string;
+    expanded: boolean;
+  }
+): { button: HTMLButtonElement; row: HTMLElement } {
+  const row = document.createElement(tag);
+  row.className = className;
+  row.setAttribute(attribute, blockId);
+  row.setAttribute("contenteditable", "false");
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = cn(
+    buttonVariants({ size: "sm", variant: "ghost" }),
+    "w-full justify-start",
+    buttonClass
+  );
+  button.setAttribute("aria-expanded", String(expanded));
+  row.append(button);
+  return { button, row };
+}
+
 /** The head's row: one button with the kind and number, and the text's start when collapsed. */
 export function foldHead(
   node: Node,
@@ -74,17 +107,13 @@ export function foldHead(
   folded: boolean,
   toggle: (blockId: string) => void
 ) {
-  const row = document.createElement("div");
-  row.className = "reading-aids-fold-head";
-  row.setAttribute(FOLD_HEAD_ATTRIBUTE, blockId);
-  row.setAttribute("contenteditable", "false");
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = cn(
-    buttonVariants({ size: "sm", variant: "ghost" }),
-    "group w-full justify-start"
-  );
-  button.setAttribute("aria-expanded", String(!folded));
+  const { button, row } = foldRow("div", {
+    attribute: FOLD_HEAD_ATTRIBUTE,
+    blockId,
+    buttonClass: "group",
+    className: "reading-aids-fold-head",
+    expanded: !folded,
+  });
   button.append(
     // Lucide's chevrons: right while collapsed, down while open.
     lucideIcon("chevron-right", "m9 18 6-6-6-6", "group-aria-expanded:hidden"),
@@ -104,7 +133,6 @@ export function foldHead(
   start.setAttribute(START_ATTRIBUTE, "");
   button.append(start);
   button.addEventListener("click", () => toggle(blockId));
-  row.append(button);
   return row;
 }
 

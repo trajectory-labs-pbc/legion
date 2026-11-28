@@ -27,7 +27,13 @@ export interface DrawnChanges extends Against {
   readonly summary: ChangeSummary;
 }
 
-interface MarksState {
+/** The top-level blocks of the last draw with their verdicts, and each removed block's anchor. */
+export interface Marked {
+  readonly blocks: readonly MarkedBlock[];
+  readonly removedAfter: readonly (string | undefined)[];
+}
+
+interface MarksState extends Marked {
   readonly against: Against | undefined;
   readonly compared: Compared | undefined;
   readonly decorations: DecorationSet;
@@ -47,10 +53,12 @@ const marksKey = new PluginKey<MarksState>("reading-aids-marks");
 const EMPTY: MarksState = {
   against: undefined,
   attempt: 0,
+  blocks: [],
   compared: undefined,
   decorations: DecorationSet.empty,
   drawn: undefined,
   failed: undefined,
+  removedAfter: [],
 };
 
 function reduce(state: MarksState, meta: MarksMeta): MarksState {
@@ -133,7 +141,13 @@ function draw(
 ): MarksState {
   const { compared } = state;
   if (compared === undefined)
-    return { ...state, decorations: DecorationSet.empty, drawn: undefined };
+    return {
+      ...state,
+      blocks: [],
+      decorations: DecorationSet.empty,
+      drawn: undefined,
+      removedAfter: [],
+    };
   const decorations: Decoration[] = [];
   const blocks: MarkedBlock[] = [];
   const present = new Set<string>();
@@ -163,10 +177,8 @@ function draw(
     const at = after === undefined ? 0 : (ends.get(after) ?? 0);
     decorations.push(removedPiece(0, key, text, "div", opened)(at));
   }
-  const summary = summarize(
-    blocks,
-    removed.map(({ after }) => after)
-  );
+  const removedAfter = removed.map(({ after }) => after);
+  const summary = summarize(blocks, removedAfter);
   const { baseline, choice } = compared;
   const last = state.drawn;
   const kept =
@@ -175,8 +187,10 @@ function draw(
     sameSummary(last.summary, summary);
   return {
     ...state,
+    blocks,
     decorations: DecorationSet.create(doc, decorations),
     drawn: kept ? last : { baseline, choice, summary },
+    removedAfter,
   };
 }
 
@@ -213,6 +227,12 @@ export function setMarksBaseline(view: EditorView, against: Against | undefined)
 /** The counts of the marks drawn and their baseline: the last one's while a new one compares. */
 export const drawnChanges = (view: EditorView): DrawnChanges | undefined =>
   marksKey.getState(view.state)?.drawn;
+
+/** The blocks of the last draw and their verdicts; none while no comparison drew. */
+export function markedBlocks(view: EditorView): Marked | undefined {
+  const state = marksKey.getState(view.state);
+  return state?.compared === undefined ? undefined : state;
+}
 
 /** Why the comparison against `baseline` drew no marks, if it failed. */
 export function comparisonFailure(
