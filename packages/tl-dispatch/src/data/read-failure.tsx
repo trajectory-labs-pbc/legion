@@ -63,6 +63,24 @@ export function lineOf(fault: ShownFault, noun: string): string {
 }
 
 /**
+ * Where a failure's focus goes: spread `box` on the element that names the failure and give
+ * `retry` to its Retry, so a refusal that answers the Retry hands the focus the Retry had to it.
+ */
+export function useFailureFocus<T extends HTMLElement>(fault: ReadFault) {
+  const box = useRef<T>(null);
+  const retry = useFocusHandOff(() => box.current);
+  return {
+    box: {
+      className:
+        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+      ref: box,
+      tabIndex: fault.refusal === undefined ? undefined : -1,
+    },
+    retry,
+  };
+}
+
+/**
  * A failed read, announced: Retry, which keeps the focus while it runs, or no Retry for a refusal.
  * A refusal that answers a Retry takes the focus the Retry had.
  */
@@ -76,17 +94,10 @@ export function ReadFailure({
   /** `default` where the failure stands for a whole page. */
   size?: "default" | "compact";
 }) {
-  const box = useRef<HTMLDivElement>(null);
-  const retry = useFocusHandOff(() => box.current);
+  const { box, retry } = useFailureFocus<HTMLDivElement>(fault);
   const refused = fault.refusal !== undefined;
   return (
-    <Alert
-      className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-      ref={box}
-      size={size}
-      tabIndex={refused ? -1 : undefined}
-      variant="danger"
-    >
+    <Alert {...box} size={size} variant="danger">
       <AlertTitle>{lineOf(fault, noun)}</AlertTitle>
       {refused ? null : (
         <AlertAction>
