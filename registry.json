@@ -1568,17 +1568,12 @@
     {
       "name": "record-header",
       "type": "registry:block",
-      "dependencies": ["class-variance-authority@0.7.1", "cn@0.2.6"],
+      "dependencies": ["cn@0.2.6"],
       "files": [
         {
           "path": "packages/ui/src/blocks/record-header.tsx",
           "type": "registry:component",
           "target": "@components/record-header.tsx"
-        },
-        {
-          "path": "packages/ui/src/components/heading.tsx",
-          "type": "registry:ui",
-          "target": "@ui/heading.tsx"
         },
         {
           "path": "packages/ui/src/components/skeleton.tsx",
@@ -1589,11 +1584,6 @@
           "path": "packages/ui/src/lib/header-styles.ts",
           "type": "registry:lib",
           "target": "@lib/header-styles.ts"
-        },
-        {
-          "path": "packages/ui/src/lib/typography.ts",
-          "type": "registry:lib",
-          "target": "@lib/typography.ts"
         },
         {
           "path": "packages/ui/src/lib/utils.ts",
@@ -1611,6 +1601,11 @@
           "path": "packages/ui/src/blocks/record-view.tsx",
           "type": "registry:component",
           "target": "@components/record-view.tsx"
+        },
+        {
+          "path": "packages/ui/src/components/heading.tsx",
+          "type": "registry:ui",
+          "target": "@ui/heading.tsx"
         },
         {
           "path": "packages/ui/src/lib/typography.ts",

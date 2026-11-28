@@ -14,7 +14,7 @@ import {
   useCredentialRequests,
   useInboxAsks,
 } from "@/data/inbox/reads";
-import { type InboxListRow, rowFacts, rowIssueKey } from "@/data/inbox/row";
+import { type InboxListRow, type RowOwner, rowFacts, rowOwner } from "@/data/inbox/row";
 import { useSecretRequests } from "@/data/inbox/secret-requests";
 import { useSession } from "@/data/session";
 import { useInboxAddress, useInboxItem, usePageNavigate } from "@/navigation/hooks";
@@ -108,20 +108,27 @@ export function InboxView({ parts: { BlockedOnYou } }: { parts: UpstreamInboxPar
   // The pane keeps an answered row after it leaves the list, so its issue is still found.
   const rowOf = (id: string) =>
     rows.get(id) ?? (paneRow !== undefined && rowFacts(paneRow).id === id ? paneRow : undefined);
-  const issueOf = (id: string) => {
+  const ownerOf = (id: string): RowOwner | undefined => {
     const row = rowOf(id);
-    return row === undefined ? undefined : rowIssueKey(row);
+    return row === undefined ? undefined : rowOwner(row);
   };
-  // Enter opens the row in the pane; `o` opens its issue.
+  // Enter opens the row in the pane; `o` opens what it belongs to: its issue, its document or its
+  // agent's conversation, as upstream's `o` does.
   const { highlighted, highlight } = useRecordList({
     ids: order,
     peeked: item,
     enterPeeks: true,
     onPeek: openItem,
-    hasPage: (id) => issueOf(id) !== undefined,
+    hasPage: (id) => ownerOf(id) !== undefined,
     onOpen: (id) => {
-      const key = issueOf(id);
-      if (key !== undefined) navigate(routes.issue.issue, { params: { key } });
+      const owner = ownerOf(id);
+      if (owner?.kind === "issue") navigate(routes.issue.issue, { params: { key: owner.key } });
+      if (owner?.kind === "document") {
+        navigate(routes.document.document, { params: { key: owner.project, slug: owner.slug } });
+      }
+      if (owner?.kind === "agent") {
+        navigate(routes.agents.live, { params: { sessionId: owner.sessionId } });
+      }
     },
   });
   const open = (id: string) => {

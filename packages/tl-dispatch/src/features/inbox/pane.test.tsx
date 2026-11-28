@@ -3,12 +3,12 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 
-import type { InboxRow } from "@/upstream/contract";
+import type { InboxRow, MyReplyRow } from "@/upstream/contract";
 import { KeymapProvider } from "@/upstream/shell";
 import { renderApp } from "../../../tests/app";
 import { INBOX_ASKS, INBOX_READS, inboxReads } from "../../../tests/inbox";
 import { answerReads, waitFor } from "../../../tests/network";
-import { answerRequests } from "../../../tests/upstream";
+import { answerRequests, replyRow } from "../../../tests/upstream";
 import { setWidth } from "../../../tests/viewport";
 import { signedInClient } from "../../../tests/writes";
 import { InboxPage } from "./page";
@@ -23,8 +23,26 @@ afterEach(() => {
   for (const view of mounted.splice(0)) view.unmount();
 });
 
-async function draw(path = "/") {
-  answerReads(INBOX_READS, inboxReads({ inbox: () => ASKS, replies: () => [] }));
+/** A thread with no issue: on a document, sent to an agent, or on nothing at all. */
+function looseThread(id: string, subject: string, owner: Partial<MyReplyRow>): MyReplyRow {
+  const { issue: _issue, ...thread } = replyRow(id, { subject });
+  return { ...thread, ...owner };
+}
+
+const THREADS: MyReplyRow[] = [
+  looseThread("0b7d5a52-6f10-4c39-9d7e-3a2f1c0000d1", "Notes thread", {
+    document: { name: "Design notes", project: "CORE", slug: "notes" },
+  }),
+  looseThread("0b7d5a52-6f10-4c39-9d7e-3a2f1c0000d2", "Planner thread", {
+    kind: "agent",
+    session: { id: "s1", name: "Planner" },
+    unread_reply_ids: ["0b7d5a52-6f10-4c39-9d7e-3a2f1c0000d2-reply"],
+  }),
+  looseThread("0b7d5a52-6f10-4c39-9d7e-3a2f1c0000d3", "Loose thread", {}),
+];
+
+async function draw(path = "/", replies: MyReplyRow[] = []) {
+  answerReads(INBOX_READS, inboxReads({ inbox: () => ASKS, replies: () => replies }));
   const client = signedInClient();
   // The shell's key listener, which the app mounts around every page.
   mounted.push(
@@ -68,6 +86,25 @@ describe("the Inbox's reading pane", () => {
     expect(within(pane() ?? document.body).queryByRole("radio")).toBeNull();
     await userEvent.keyboard("{Escape}");
     expect(pane()).toBeNull();
+  });
+
+  test("a thread's foot opens what it belongs to, and a thread on nothing has no foot", async () => {
+    setWidth(1440);
+    await draw("/", THREADS);
+    const footOf = async (subject: string) => {
+      const row = (await screen.findByText(subject)).closest("button");
+      if (row === null) throw new Error(`no row for ${subject}`);
+      await userEvent.click(row);
+      const shown = pane();
+      if (shown === null) throw new Error("no reading pane");
+      return within(shown)
+        .queryAllByRole("button")
+        .map((button) => button.textContent ?? "")
+        .filter((name) => name.startsWith("Open"));
+    };
+    expect(await footOf("Notes thread")).toEqual(["Open document"]);
+    expect(await footOf("Planner thread")).toEqual(["Open conversation"]);
+    expect(await footOf("Loose thread")).toEqual([]);
   });
 
   test("a question typed with no option picked is not sent as the answer", async () => {

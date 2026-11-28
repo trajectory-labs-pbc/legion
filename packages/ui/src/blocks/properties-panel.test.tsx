@@ -133,16 +133,29 @@ describe("PropertiesPanel", () => {
     }
   });
 
-  it('reads an empty value as "Add <property>", muted, never a dash or "None"', () => {
+  it('reads an empty property a person can set as "Add <property>", muted, never a dash or "None"', () => {
     render(
       <PropertiesPanel>
-        <Property label="Owner" />
-        <Property label="Assignee">{null}</Property>
+        <Property editable label="Owner" />
+        <Property editable label="Assignee">
+          {null}
+        </Property>
       </PropertiesPanel>
     );
     const [owner, assignee] = screen.getAllByRole("definition");
     expect(owner?.textContent).toBe("Add owner");
     expect(assignee?.textContent).toBe("Add assignee");
     expect(classes(owner?.firstElementChild)).toContain("text-muted-foreground");
+  });
+
+  it("draws no row for a fact with no value", () => {
+    render(
+      <PropertiesPanel>
+        <Property label="Working on">{null}</Property>
+        <Property label="Place">3</Property>
+      </PropertiesPanel>
+    );
+    expect(screen.getAllByRole("term").map((term) => term.textContent)).toEqual(["Place"]);
+    expect(screen.queryByText(/^Add /)).toBeNull();
   });
 });

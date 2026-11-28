@@ -1,1 +1,1 @@
-export { Assignee, IssueRow, priorityName } from "./issue-row";
+export { IssueRow, priorityName } from "./issue-row";
