@@ -33,7 +33,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Fragment, memo, type ReactNode, useRef, useState } from "react";
 import { ReadFailure, readFailureOf, refreshFailureOf } from "@/data/read-failure";
 import { WriteFailure } from "@/data/write-failure";
-import { TableSkeleton } from "@/loading/page-skeleton";
+import { TableSkeleton } from "@/loading/table-skeleton";
 import type { LauncherCredentialResp } from "@/upstream/contract";
 import { machineName } from "@/upstream/logic/machine-login";
 import { machineLoginsQuery } from "@/upstream/queries";

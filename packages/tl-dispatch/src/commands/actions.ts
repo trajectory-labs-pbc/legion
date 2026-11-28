@@ -18,8 +18,10 @@ type CommandNamesIn<
 /**
  * Declares a feature's actions hook for one context, `useXActions(record)`. `build` returns
  * a state for every command of the context, by name: the type check refuses a missing or an
- * unknown name, and the first call checks again for a catalog the type check cannot see.
+ * unknown name, and the first call checks again for a catalog the type check cannot see. It has no
+ * side effect, so a module that only declares its hook stays out of a chunk that does not call it.
  */
+/* @__NO_SIDE_EFFECTS__ */
 export function defineActions<Id extends string, const Context extends string, Record_>(
   catalog: Catalog<Id>,
   context: Context,
