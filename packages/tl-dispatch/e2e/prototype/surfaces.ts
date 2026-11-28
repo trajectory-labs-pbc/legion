@@ -1,5 +1,6 @@
 // The surfaces the prototype's tour photographs, in the order the pull request shows them.
 import { expect } from "../test";
+import { tour as conversation } from "./conversation.tour";
 import { tour as inbox } from "./inbox.tour";
 import { tour as projects } from "./projects.tour";
 import type { TourSurface } from "./tour-stop";
@@ -18,4 +19,4 @@ const frame: TourSurface = {
   ],
 };
 
-export const SURFACES: readonly TourSurface[] = [frame, inbox, projects];
+export const SURFACES: readonly TourSurface[] = [frame, inbox, projects, conversation];
