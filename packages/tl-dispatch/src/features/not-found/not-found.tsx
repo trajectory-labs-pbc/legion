@@ -1,9 +1,10 @@
+// The header row alone: the tabs' code (`@/parts/view-header`) stays out of the entry, which draws this.
+import { ViewHeader } from "@legion/ui/blocks/view-header";
 import { Button } from "@legion/ui/components/button";
 import { Text } from "@legion/ui/components/text";
 import type { ReactNode } from "react";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
-import { ViewHeader } from "@/parts/view-header";
 import { useDocumentTitle } from "@/upstream/shell";
 
 /** Shown at an address that opens no page, and at a page this Dispatch does not serve: the frame

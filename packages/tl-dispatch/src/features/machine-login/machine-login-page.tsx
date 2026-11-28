@@ -1,3 +1,4 @@
+import { ErrorState } from "@legion/ui/blocks/states";
 import { Button } from "@legion/ui/components/button";
 import { Card } from "@legion/ui/components/card";
 import { Heading, HeadingSection } from "@legion/ui/components/heading";
@@ -5,6 +6,7 @@ import { Input } from "@legion/ui/components/input";
 import { Label } from "@legion/ui/components/label";
 import { textVariants } from "@legion/ui/lib/typography";
 import { type ReactNode, useEffect, useRef } from "react";
+import type { RetryableFault } from "@/data/read";
 import { WriteFailure } from "@/data/write-failure";
 import { apiErrorMessage } from "@/upstream/api";
 import { machineName } from "@/upstream/logic/machine-login";
@@ -51,6 +53,24 @@ function Decision({
 }
 
 /** The person types the code a machine printed, then approves or denies that machine's login. */
+/** The page when Dispatch did not say whether it serves it: the frame, and a Retry. Its code is
+ *  the page's, which loads beside that read, so the entry carries none of it. */
+export function MachineLoginFault({ fault }: { fault: RetryableFault }): ReactNode {
+  return (
+    <MachineLoginFrame>
+      <ErrorState
+        action={
+          <Button loading={fault.retrying} onClick={fault.retry} size="sm" variant="outline">
+            Retry
+          </Button>
+        }
+        description="Dispatch did not say whether it serves it."
+        title="Could not load the machine login page."
+      />
+    </MachineLoginFrame>
+  );
+}
+
 export function MachineLoginPage(): ReactNode {
   const { code, typeCode, lookUp, lookup, approve, deny, submitGuard, view } = useMachineLogin();
   useDocumentTitle("Machine login · Dispatch");
