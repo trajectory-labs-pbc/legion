@@ -1,0 +1,153 @@
+import { ErrorState, LoadingState } from "@legion/ui/blocks/states";
+import { Button } from "@legion/ui/components/button";
+import { Text } from "@legion/ui/components/text";
+import { type ReactNode, useRef } from "react";
+
+import { defineActions } from "@/commands/actions";
+import { appCatalog } from "@/commands/app-catalog";
+import { CommandButton } from "@/commands/command-button";
+import { useRegisterCommands } from "@/commands/use-register-commands";
+import { type Ask, useDocumentRead } from "@/data/document-read";
+import { usePageNavigate } from "@/navigation/hooks";
+import { routes } from "@/navigation/routes";
+import { Markdown } from "@/parts/markdown";
+import { ViewHeader } from "@/parts/view-header";
+import { AskCard } from "@/upstream/widgets/ask-card";
+
+import { type DocumentSection, documentSections, sectionOf } from "./sections";
+
+const useReadActions = defineActions(appCatalog, "document-read", (edit: () => void) => ({
+  edit: { run: edit },
+}));
+
+function OpenAsks({
+  asks,
+  project,
+  slug,
+}: {
+  asks: readonly Ask[];
+  project: string;
+  slug: string;
+}): ReactNode {
+  if (asks.length === 0) return null;
+  return (
+    <div className="my-4 flex flex-col gap-3">
+      {asks.map((ask) => (
+        <AskCard
+          ask={ask}
+          documentLink={false}
+          key={ask.id}
+          owner={{ project, slug }}
+          variant="compact"
+        />
+      ))}
+    </div>
+  );
+}
+
+/** The document's headings at its right from 1280 px; a click scrolls to the section. */
+function Outline({
+  sections,
+  onPick,
+}: {
+  sections: readonly DocumentSection[];
+  onPick: (index: number) => void;
+}): ReactNode {
+  const headed = sections.flatMap((section, index) =>
+    section.heading === undefined ? [] : [{ heading: section.heading, index }]
+  );
+  if (headed.length === 0) return null;
+  return (
+    <nav
+      aria-label="Outline"
+      className="sticky top-6 hidden w-56 shrink-0 flex-col gap-1 self-start xl:flex"
+    >
+      <Text className="px-2 pb-1" size="caption" tone="muted" weight="medium">
+        On this page
+      </Text>
+      {headed.map(({ heading, index }) => (
+        <Button
+          className="justify-start truncate"
+          key={index}
+          onClick={() => onPick(index)}
+          size="sm"
+          variant="ghost"
+        >
+          {heading}
+        </Button>
+      ))}
+    </nav>
+  );
+}
+
+/**
+ * A project document's read view: its Markdown at the reading size, each open ask after the
+ * section it quotes (or at the top when it quotes none), and an outline of its sections at the
+ * right from 1280 px. Edit opens upstream's live editor on the same address.
+ */
+export function DocumentReadView({ project, slug }: { project: string; slug: string }) {
+  const read = useDocumentRead(project, slug);
+  const navigate = usePageNavigate();
+  const sectionElements = useRef(new Map<number, HTMLElement>());
+  useRegisterCommands(
+    appCatalog,
+    "document-read",
+    useReadActions(() =>
+      navigate(routes.document.document, {
+        params: { key: project, slug },
+        search: { mode: "edit" },
+      })
+    )
+  );
+
+  if (read.state === "loading") return <LoadingState label="Loading document" />;
+  if (read.state === "error") {
+    return (
+      <ErrorState
+        description={
+          <Button onClick={read.retry} size="sm" variant="outline">
+            Retry
+          </Button>
+        }
+        title="Could not load this document"
+      />
+    );
+  }
+
+  const sections = documentSections(read.data.markdown);
+  const placed = read.data.asks.map((ask) => ({ ask, at: sectionOf(sections, ask.anchor?.quote) }));
+  const asksAt = (index: number) =>
+    placed.filter((entry) => entry.at === index).map((entry) => entry.ask);
+
+  return (
+    <section className="flex flex-col gap-6" data-testid="document-read-view">
+      <ViewHeader
+        end={<CommandButton commandId="document-read.edit" size="sm" />}
+        title={read.data.name}
+      />
+      <div className="flex justify-center gap-12 px-4">
+        <article className="min-w-0 flex-1 xl:max-w-[72ch]">
+          <OpenAsks asks={asksAt(-1)} project={project} slug={slug} />
+          {sections.map((section, index) => (
+            <div
+              className="scroll-mt-6"
+              // The sections come from the text, in its order, and have no other identity.
+              key={index}
+              ref={(element) => {
+                if (element === null) sectionElements.current.delete(index);
+                else sectionElements.current.set(index, element);
+              }}
+            >
+              <Markdown markdown={section.markdown} size="reading" />
+              <OpenAsks asks={asksAt(index)} project={project} slug={slug} />
+            </div>
+          ))}
+        </article>
+        <Outline
+          onPick={(index) => sectionElements.current.get(index)?.scrollIntoView({ block: "start" })}
+          sections={sections}
+        />
+      </div>
+    </section>
+  );
+}

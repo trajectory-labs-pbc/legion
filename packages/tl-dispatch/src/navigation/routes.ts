@@ -59,7 +59,11 @@ export const routes = {
     documents: routePath({ path: "/projects/:key/documents" }),
   },
   document: {
-    document: routePath({ path: "/projects/:key/documents/:slug" }),
+    // `mode=edit` opens the live editor; a comment or an earlier version opens it too.
+    document: routePath({
+      path: "/projects/:key/documents/:slug",
+      search: ["mode", "comment", "version"],
+    }),
   },
   people: {
     person: routePath({ path: PERSON_PATH }),
