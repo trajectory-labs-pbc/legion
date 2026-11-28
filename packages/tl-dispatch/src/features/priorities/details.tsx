@@ -92,9 +92,7 @@ export function PriorityBody({ row }: { row: PriorityRow }): ReactNode {
         <Markdown markdown={row.description} size="reading" />
       )}
       <section aria-label="Work" className="flex flex-col gap-3">
-        <Heading size="group">
-          Work
-        </Heading>
+        <Heading size="group">Work</Heading>
         <div className="-mx-gutter">
           <ReadView
             empty={

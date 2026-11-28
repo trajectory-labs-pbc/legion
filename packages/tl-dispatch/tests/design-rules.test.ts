@@ -187,7 +187,10 @@ const ALLOWED: readonly [string, string][] = [
   ],
   // GP1: the spacing scale, a hairline, the three layout lengths, and a margin's `auto`.
   ["tsx", '<p className="p-0 px-0.5 py-1 gap-1.5 m-2 mt-3 mb-4 gap-x-6 space-y-8 px-px">'],
-  ["tsx", '<p className="px-gutter mx-inset px-row-pad -ml-row-pad ml-auto mx-auto -mt-1 md:py-6">'],
+  [
+    "tsx",
+    '<p className="px-gutter mx-inset px-row-pad -ml-row-pad ml-auto mx-auto -mt-1 md:py-6">',
+  ],
   ["css", "@media (prefers-reduced-motion: no-preference) { .x { transition: opacity 150ms; } }"],
   [
     "css",

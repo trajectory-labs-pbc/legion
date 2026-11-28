@@ -3,11 +3,46 @@
 // (fork-checks.yaml), and the pull request's body shows them.
 import { existsSync } from "node:fs";
 
-import { deployed, expect, test } from "../test";
+import { deployed, expect, type Page, test } from "../test";
 import { SURFACES } from "./surfaces";
 
 const WIDTHS = [1440, 390] as const;
 const SCHEMES = ["light", "dark"] as const;
+
+/** The left x of a part's box, or undefined when the page draws none. */
+async function leftOf(page: Page, selector: string): Promise<number | undefined> {
+  const part = page.locator(selector).first();
+  if ((await part.count()) === 0) return undefined;
+  return (await part.boundingBox())?.x;
+}
+
+/**
+ * GP2: the view header's visible h1, the first group header's fold mark and the first list row's
+ * first glyph or text start at the same x, the gutter. A row's first glyph is its leading part's
+ * content: the leading part's own box reaches back over the row's padding, as its selection zone.
+ */
+async function expectGutterAligned(page: Page, where: string) {
+  if ((await page.locator("[data-slot=list-row-content]").count()) === 0) return;
+  const h1 = page.locator("h1").first();
+  if ((await h1.count()) === 0) return;
+  const title = await h1.boundingBox();
+  // A title the first tab repeats is for readers alone, and draws no box to line up with.
+  if (title === null || title.width <= 1) return;
+  const row = page.locator("[data-slot=list-row]").first();
+  const leading = row.locator(":scope > span:first-child:not([data-slot]) > span").first();
+  const first =
+    (await leading.count()) > 0
+      ? await leading.boundingBox()
+      : await row.locator("[data-slot=list-row-content]").boundingBox();
+  expect(first, `${where}: the first row draws`).not.toBeNull();
+  const rowOff = Math.abs((first?.x ?? 0) - title.x);
+  expect(rowOff, `${where}: the first row's start`).toBeLessThanOrEqual(1);
+  const fold = await leftOf(page, "[data-slot=group-header] svg");
+  if (fold !== undefined) {
+    const foldOff = Math.abs(fold - title.x);
+    expect(foldOff, `${where}: the first group header's start`).toBeLessThanOrEqual(1);
+  }
+}
 
 for (const surface of SURFACES) {
   test(`the prototype's ${surface.name}`, async ({ page }, testInfo) => {
@@ -19,6 +54,7 @@ for (const surface of SURFACES) {
         await page.setViewportSize({ height: 900, width });
         await page.goto(stop.path);
         await stop.ready(page);
+        await expectGutterAligned(page, `${surface.name} ${stop.name} at ${width} px`);
         await stop.open?.(page);
         // At rest: no focus ring in the picture.
         await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
