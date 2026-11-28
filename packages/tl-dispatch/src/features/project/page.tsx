@@ -75,7 +75,7 @@ function IssueGroups({
   });
   return (
     <div className="relative flex min-h-0 flex-1">
-      <div className="min-w-0 flex-1">
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto py-1">
         {groups.map((group) => (
           <FoldGroup
             key={group.status}

@@ -215,10 +215,11 @@ describe("each page's layout", () => {
   test.each(ADDRESSES)("SHL-30 at %s, follows upstream's rules for the frame", (address) => {
     const url = new URL(address, "https://dispatch.test");
     const upstream = upstreamLayout(url.pathname, url.search);
-    // The fork's Inbox scrolls its own list at every width, so its peek stays in view.
-    const forkInbox = pageAt(url.pathname, url.search)?.layout?.inbox === true;
+    // A rebuilt page is flush and fills the viewport, so each of its columns scrolls on its own
+    // (FR4); a page upstream draws keeps upstream's frame.
+    const rebuilt = pageAt(url.pathname, url.search)?.layout?.flush === true;
     expect(declaredLayout(url.pathname, url.search)).toEqual(
-      forkInbox ? { ...upstream, fillsViewport: true } : upstream
+      rebuilt ? { ...upstream, fillsViewport: true } : upstream
     );
   });
 });
