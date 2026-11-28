@@ -86,7 +86,7 @@ type FailedRead<E> = Extract<Read<unknown, E>, { state: "error" }>;
  * failed read that a second try can clear again, and is busy only while one of those is out.
  */
 export function failedTogether<E>(reads: readonly Read<unknown, E>[]): FailedRead<E> | undefined {
-  const failed = reads.filter((read): read is FailedRead<E> => read.state === "error");
+  const failed = reads.filter((read) => read.state === "error");
   if (failed.length === 0) return undefined;
   const kinds = failed.map((read) => read.refusal ?? "retryable");
   const failure = failureOf(kinds);
@@ -94,14 +94,11 @@ export function failedTogether<E>(reads: readonly Read<unknown, E>[]): FailedRea
   if (failure !== "retryable") {
     return { ...base, retrying: failed.some((read) => read.retrying), refusal: failure };
   }
-  const asked = failed.filter(
-    (read): read is FailedRead<E> & RetryableFault => read.refusal === undefined
-  );
   return {
     ...base,
-    retrying: asked.some((read) => read.retrying),
+    retrying: failed.some((read) => read.retry !== undefined && read.retrying),
     retry: () => {
-      for (const read of asked) read.retry();
+      for (const read of failed) read.retry?.();
     },
   };
 }
