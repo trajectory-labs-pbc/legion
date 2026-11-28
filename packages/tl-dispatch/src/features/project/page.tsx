@@ -1,3 +1,4 @@
+import { ListView } from "@legion/ui/blocks/list-view";
 import { EmptyState } from "@legion/ui/blocks/states";
 import { Text } from "@legion/ui/components/text";
 import { ListTodoIcon } from "lucide-react";
@@ -13,7 +14,7 @@ import {
 import { usePageNavigate, usePageParams, usePageSearch } from "@/navigation/hooks";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
-import { FoldGroup } from "@/parts/fold-group";
+import { useFoldGroups } from "@/parts/fold-group";
 import { IssueRow } from "@/parts/issue-row";
 import { ReadView } from "@/parts/read-view";
 import { useRecordList } from "@/parts/record-list";
@@ -72,27 +73,31 @@ function IssueGroups({
     onOpen: (key) => navigate(routes.issue.issue, { params: { key } }),
     onPeek: peek,
   });
+  const listGroups = useFoldGroups(
+    "project-issues.status",
+    groups.map((group) => ({
+      key: group.status,
+      count: group.issues.length,
+      glyph: <StatusGlyph status={group.status} />,
+      title: statusLabel(group.status),
+      rows: group.issues.map((issue) => ({
+        key: issue.key,
+        node: (
+          <IssueRow
+            current={issue.key === peekIssue?.key}
+            highlighted={issue.key === highlighted}
+            issue={issue}
+            onHighlight={highlight}
+            showStatus={false}
+          />
+        ),
+      })),
+    }))
+  );
   return (
     <div className="relative flex min-h-0 flex-1">
-      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto py-1">
-        {groups.map((group) => (
-          <FoldGroup
-            key={group.status}
-            count={group.issues.length}
-            glyph={<StatusGlyph status={group.status} />}
-            title={statusLabel(group.status)}
-          >
-            {group.issues.map((issue) => (
-              <IssueRow
-                highlighted={issue.key === highlighted}
-                issue={issue}
-                key={issue.key}
-                onHighlight={highlight}
-                showStatus={false}
-              />
-            ))}
-          </FoldGroup>
-        ))}
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+        <ListView aria-label="Issues" groups={listGroups} />
       </div>
       {peekIssue === undefined ? null : <IssuePeek issue={peekIssue} />}
     </div>

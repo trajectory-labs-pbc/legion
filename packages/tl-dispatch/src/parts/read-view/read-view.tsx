@@ -7,14 +7,16 @@ import type { Read } from "@/data/read";
 import { SkeletonRows } from "@/loading/page-skeleton";
 
 /**
- * A view's read: still rows while it loads, its failure with Retry where another read can help, the
- * `empty` part when `isEmpty` says so, else `children` with the data.
+ * A list's read: still rows of its line count while it loads (ES4), its failure as "Could not load
+ * `noun`." with Retry where another read can help (ES6), the `empty` part when `isEmpty` says so,
+ * else `children` with the data. The page draws it under its real header.
  */
 export function ReadView<T>({
   read,
   noun,
   isEmpty = () => false,
   empty = null,
+  lines = 1,
   children,
 }: {
   read: Read<T>;
@@ -22,6 +24,8 @@ export function ReadView<T>({
   noun: string;
   isEmpty?: (data: T) => boolean;
   empty?: ReactNode;
+  /** The lines of the list's rows, which its skeleton rows take (ES4). */
+  lines?: 1 | 2;
   children: (data: T) => ReactNode;
 }): ReactNode {
   const state =
@@ -50,7 +54,7 @@ export function ReadView<T>({
           />
         ) : null
       }
-      loading={<SkeletonRows label={`Loading ${noun}`} />}
+      loading={<SkeletonRows label={`Loading ${noun}`} lines={lines} />}
       state={state}
     >
       {read.state === "ready" ? children(read.data) : null}

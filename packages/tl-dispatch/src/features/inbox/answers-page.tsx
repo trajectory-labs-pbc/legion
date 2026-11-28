@@ -1,7 +1,7 @@
 import { ListRow } from "@legion/ui/blocks/list-row";
+import { ListView } from "@legion/ui/blocks/list-view";
 import { EmptyState } from "@legion/ui/blocks/states";
 import { Badge } from "@legion/ui/components/badge";
-import { Button } from "@legion/ui/components/button";
 import { Time } from "@legion/ui/components/time";
 import { CheckCheckIcon, CircleCheckIcon, ReplyIcon } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
@@ -9,10 +9,10 @@ import type { ReactElement, ReactNode } from "react";
 import { type AnsweredRow, useAnsweredByYou } from "@/data/inbox/answers";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
+import { ReadView } from "@/parts/read-view";
 import { AskLink, DocumentLink, DocumentRef, IssueRef } from "@/parts/refs";
 import { ViewHeader } from "@/parts/view-header";
 import { useDocumentTitle } from "@/upstream/shell";
-import { InboxListBoundary } from "./list-states";
 
 const TABS = [
   { label: "Open", link: <PageLink page={routes.inbox.home} />, current: false },
@@ -61,39 +61,41 @@ export function AnswersPage(): ReactNode {
   useDocumentTitle("Answered by you · Dispatch");
   const answered = useAnsweredByYou();
   const now = new Date();
-  const empty =
-    answered.state === "ready" && answered.data.rows.length === 0 ? (
-      <EmptyState
-        description="Each answer you give and each reply you write on an ask shows here."
-        icon={<CheckCheckIcon />}
-        title="Nothing answered yet"
-      />
-    ) : null;
   return (
     <section className="flex min-h-0 flex-1 flex-col">
       <ViewHeader tabs={TABS} title="Inbox" />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-        <InboxListBoundary empty={empty} read={answered}>
-          {answered.state === "ready" ? (
-            <>
-              {answered.data.rows.map((row) => (
-                <AnsweredRowView key={row.id} now={now} row={row} />
-              ))}
-              {answered.data.more === undefined ? null : (
-                <div className="flex justify-center p-3">
-                  <Button
-                    loading={answered.data.fetchingMore}
-                    onClick={answered.data.more}
-                    size="sm"
-                    variant="outline"
-                  >
-                    Show more
-                  </Button>
-                </div>
-              )}
-            </>
-          ) : null}
-        </InboxListBoundary>
+        <ReadView
+          empty={
+            <EmptyState
+              description="Each answer you give and each reply you write on an ask shows here."
+              icon={<CheckCheckIcon />}
+              title="Nothing answered yet"
+            />
+          }
+          isEmpty={(data) => data.rows.length === 0}
+          lines={2}
+          noun="your answers"
+          read={answered}
+        >
+          {({ rows, more, fetchingMore }) => (
+            <ListView
+              aria-label="Answered by you"
+              groups={[
+                {
+                  key: "answers",
+                  rows: rows.map((row) => ({
+                    key: row.id,
+                    node: <AnsweredRowView now={now} row={row} />,
+                  })),
+                  // The server does not say how many are left: a page reads up to 50.
+                  more:
+                    more === undefined ? undefined : { loading: fetchingMore, onShowMore: more },
+                },
+              ]}
+            />
+          )}
+        </ReadView>
       </div>
     </section>
   );

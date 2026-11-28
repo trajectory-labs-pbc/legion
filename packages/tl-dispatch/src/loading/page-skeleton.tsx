@@ -65,7 +65,8 @@ export function useSkeletonDue(): boolean {
   );
 }
 
-/** The one skeleton (ES4): still `ListRow` skeleton rows at the inset, after the one wait. */
+/** The one skeleton (ES4): still `ListRow` skeleton rows of the list's line count, at the inset
+ *  and in the list's 4 px block (LR11), so the rows land where they drew; after the one wait. */
 export function SkeletonRows({
   label,
   lines = 1,
@@ -78,9 +79,11 @@ export function SkeletonRows({
   if (!useSkeletonDue()) return null;
   return (
     <LoadingState label={label}>
-      {Array.from({ length: rows }, (_, row) => (
-        <ListRowSkeleton key={row} lines={lines} />
-      ))}
+      <div className="py-1">
+        {Array.from({ length: rows }, (_, row) => (
+          <ListRowSkeleton key={row} lines={lines} />
+        ))}
+      </div>
     </LoadingState>
   );
 }
@@ -93,9 +96,7 @@ export function PageSkeleton({ label }: { label: string }): ReactNode {
       <div className={headerBarClass}>
         <Skeleton className="h-3 w-24" />
       </div>
-      <div className="py-1">
-        <SkeletonRows label={label} />
-      </div>
+      <SkeletonRows label={label} />
     </div>
   );
 }
