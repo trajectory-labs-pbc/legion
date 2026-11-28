@@ -20,7 +20,8 @@ describe("css reader", () => {
     expect(declarations).toEqual([
       {
         property: "color",
-        value: "red !important",
+        value: "red",
+        important: true,
         context: ["@media (prefers-reduced-motion: no-preference)", ".a, .b"],
         line: 5,
       },

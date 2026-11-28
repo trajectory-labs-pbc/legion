@@ -3,7 +3,9 @@ import postcss, { AtRule, type Node, Rule } from "postcss";
 /** A declaration, with the preludes of the blocks around it, outermost first. */
 export interface CssDeclaration {
   property: string;
+  /** The value without its important mark, which `important` holds. */
   value: string;
+  important: boolean;
   context: readonly string[];
   line: number;
 }
@@ -50,9 +52,9 @@ export function unescapeCss(name: string): string {
     .replace(/\\(.)/g, "$1");
 }
 
-/** A declaration's value without its important mark, which changes no design rule:
- *  `!z-overlay` is `z-overlay`. */
-export const plainValue = (value: string) => value.replace(/\s*!important$/, "");
+/** A declaration as its stylesheet writes it, the important mark included. */
+export const declarationText = ({ property, value, important }: CssDeclaration) =>
+  `${property}: ${value}${important ? " !important" : ""}`;
 
 /** Reads a stylesheet into its declarations and its at-rule statements, nesting included. */
 export function parseCss(text: string): ParsedCss {
@@ -62,7 +64,8 @@ export function parseCss(text: string): ParsedCss {
   root.walkDecls((decl) => {
     declarations.push({
       property: unescapeCss(decl.prop).toLowerCase(),
-      value: decl.important ? `${decl.value} !important` : decl.value,
+      value: decl.value,
+      important: decl.important === true,
       context: contextOf(decl),
       line: decl.source?.start?.line ?? 0,
     });

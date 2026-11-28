@@ -5,7 +5,7 @@ import { Scanner } from "@tailwindcss/oxide";
 import ts from "typescript";
 
 import { CHECK_SIZES, CONTROL_HEIGHTS, TOUCH_MIN_HEIGHT } from "./control-scale";
-import { type CssDeclaration, parseCss, plainValue, unescapeCss } from "./css";
+import { type CssDeclaration, declarationText, parseCss, unescapeCss } from "./css";
 import { EXEMPT } from "./design-config";
 import { filesWith, importsOf, ownFiles, resolutionCache } from "./imports";
 import { openingOf } from "./map/source";
@@ -252,8 +252,7 @@ export function declarationProblems(
   tokens: ThemeTokens,
   { circle = false, fromClass = false }: { circle?: boolean; fromClass?: boolean } = {}
 ): string[] {
-  const { property, context } = declaration;
-  const value = plainValue(declaration.value);
+  const { property, value, context } = declaration;
   // A skipped block declares a theme token no more freely than any other.
   const themeOnly = setsThemeOnly(property, context);
   if (skipped(declaration, fromClass)) return themeOnly ? [RULES.themeOnly] : [];
@@ -406,8 +405,7 @@ async function classViolations(
     const name = sourceClass(declaration.context, classes);
     const circle = name !== undefined && utilityOf(name) === "rounded-full";
     const problems = declarationProblems(declaration, tokens, { circle, fromClass: true });
-    const { property, context } = declaration;
-    const value = plainValue(declaration.value);
+    const { property, value, context } = declaration;
     // What a class sets on its children, as `divide-x` does, is not the element's own edge. A
     // media query's `>` (`md:` is `@media (width >= 48rem)`), an escaped one in a class name and
     // one inside `:has()` name no child.
@@ -436,7 +434,7 @@ async function classViolations(
         violations.push({
           file,
           line,
-          text: name ?? `${declaration.property}: ${declaration.value}`,
+          text: name ?? declarationText(declaration),
           rule,
         });
       }
@@ -454,7 +452,7 @@ function stylesheetStripes(declarations: readonly CssDeclaration[]): CssDeclarat
     const key = declaration.context.join("\n");
     const rule = rules.get(key) ?? [];
     if (rule.length === 0) rules.set(key, rule);
-    rule.push({ ...declaration, value: plainValue(declaration.value) });
+    rule.push(declaration);
   }
   return [...rules.values()].flatMap((rule) => {
     const width = rule.find(
@@ -476,10 +474,10 @@ function stylesheetStripes(declarations: readonly CssDeclaration[]): CssDeclarat
 function stylesheetViolations(file: SourceFile, tokens: ThemeTokens): DesignViolation[] {
   const parsed = parseCss(file.text);
   const violations: DesignViolation[] = stylesheetStripes(parsed.declarations).map(
-    ({ property, value, line }) => ({
+    (declaration) => ({
       file: file.path,
-      line,
-      text: `${property}: ${value}`,
+      line: declaration.line,
+      text: declarationText(declaration),
       rule: RULES.stripe,
     })
   );
@@ -488,7 +486,7 @@ function stylesheetViolations(file: SourceFile, tokens: ThemeTokens): DesignViol
       violations.push({
         file: file.path,
         line: declaration.line,
-        text: `${declaration.property}: ${declaration.value}`,
+        text: declarationText(declaration),
         rule,
       });
     }
