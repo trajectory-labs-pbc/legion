@@ -217,6 +217,21 @@ describe("the new Inbox's failed list", () => {
     await waitFor(() => threadAsks() > before);
   });
 
+  test("a Retry answered by a refusal hands its focus to the failure's title", async () => {
+    let threadsDown = true;
+    await drawAnswered("/", {
+      inbox: () => readRefused(403),
+      replies: () => (threadsDown ? readFailed() : [UNREAD_THREAD]),
+    });
+    const retry = within(listFailure() ?? document.body).getByRole("button", { name: "Retry" });
+    threadsDown = false;
+    await userEvent.click(retry);
+    await waitFor(() => listFailure()?.querySelector("button") === null);
+    await settle(async () => {});
+    expect(document.activeElement?.textContent).toBe("You cannot see your inbox.");
+    expect(listFailure()?.contains(document.activeElement)).toBe(true);
+  });
+
   test("an asks read refused alone says the reader cannot see the Inbox, with no Retry", async () => {
     await drawAnswered("/", { inbox: () => readRefused(403) });
     const failure = listFailure();
