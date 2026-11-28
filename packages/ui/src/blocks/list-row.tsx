@@ -55,8 +55,8 @@ function Line({ className, text, end }: { className: string; text: ReactNode; en
 /** A list's row: one line at 36 px, or two at 56 px, and no edge or card around it (LR1, R2). It
  *  holds itself the inset in from its column's edges and pads its ends by the row padding, so its
  *  first glyph or text sits at the gutter, and its marks are fills with 6 px corners inside the
- *  inset (GP2, GP3). Its leading part is a slot of one width, 16 px on one line and 36 px on two
- *  (LR2). The caller marks it (LR3): `highlighted` is `bg-secondary`; open in a pane or a peek
+ *  inset (GP2, GP3). Its leading part is a slot of one width, 16 px on one line and 36 px on two,
+ *  its content at the slot's start, so a glyph starts at the gutter on either (LR2). The caller marks it (LR3): `highlighted` is `bg-secondary`; open in a pane or a peek
  *  (`aria-current`) and selected (`data-selected`) are `bg-row-selected`, which a highlight or the
  *  pointer keeps. With `render` and no `highlighted`, the row also fills under the pointer.
  *  `aria-selected` marks a row that is an option. */
@@ -115,7 +115,7 @@ function ListRow({
         // The row's left edge, padding included: the pointer on it shows the box.
         <span
           className={cn(
-            "group/list-row-start relative z-10 -ml-row-pad box-content grid shrink-0 place-items-center pl-row-pad *:col-start-1 *:row-start-1",
+            "group/list-row-start relative z-10 -ml-row-pad box-content grid shrink-0 items-center justify-items-start pl-row-pad *:col-start-1 *:row-start-1",
             twoLines ? "w-9" : "w-4"
           )}
         >
