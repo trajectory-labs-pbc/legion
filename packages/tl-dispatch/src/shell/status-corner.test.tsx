@@ -89,7 +89,7 @@ describe("StatusCorner", () => {
     busy.unmount();
   });
 
-  test("a refused sign-out's Dismiss puts it away, and keeps the session", () => {
+  test("a refused sign-out has one action, and goes after 8 s unless the pointer holds it", async () => {
     let cleared = 0;
     let started = 0;
     const view = corner({
@@ -100,12 +100,37 @@ describe("StatusCorner", () => {
         start: () => (started += 1),
       },
     });
-    const dismiss = [
-      ...view.container.querySelectorAll<HTMLButtonElement>('[role="alert"] button'),
-    ].find((button) => button.textContent === "Dismiss");
-    settle(() => dismiss?.click());
-    expect([cleared, started]).toEqual([1, 0]);
+    const alert = () => view.container.querySelector<HTMLElement>('[role="alert"]');
+    const actions = [...(alert()?.querySelectorAll("button") ?? [])];
+    expect(actions.map((button) => button.textContent)).toEqual(["Retry"]);
+    await onFakeClock(async () => {
+      settle(() => alert()?.dispatchEvent(new PointerEvent("pointerover", { bubbles: true })));
+      settle(() => jest.advanceTimersByTime(20_000));
+      expect(cleared).toBe(0);
+      settle(() => alert()?.dispatchEvent(new PointerEvent("pointerout", { bubbles: true })));
+      settle(() => jest.advanceTimersByTime(7_999));
+      expect(cleared).toBe(0);
+      settle(() => jest.advanceTimersByTime(1));
+      expect([cleared, started]).toEqual([1, 0]);
+    });
     view.unmount();
+  });
+
+  test("control: a refused sign-out stays while its retry is out", async () => {
+    let cleared = 0;
+    await onFakeClock(async () => {
+      const view = corner({
+        signOut: {
+          clearError: () => (cleared += 1),
+          error: "The sign-out did not go through.",
+          pending: true,
+          start: () => {},
+        },
+      });
+      settle(() => jest.advanceTimersByTime(20_000));
+      expect(cleared).toBe(0);
+      view.unmount();
+    });
   });
 
   test("says a sign-out is under way, where it stays in view after a drawer closes", () => {
