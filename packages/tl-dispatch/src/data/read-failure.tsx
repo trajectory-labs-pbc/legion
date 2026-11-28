@@ -3,14 +3,11 @@ import { Button } from "@legion/ui/components/button";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useRef } from "react";
 
-import { type ReadFault, type Refusal, refusalOf, useKeptFailures } from "@/data/read";
+import { type Failure, failureOf, type ReadFault, refusalOf, useKeptFailures } from "@/data/read";
 import { useFocusHandOff } from "@/upstream/data-hooks";
 
 /** A failed read as a part shows it; `refresh` when it failed under the rows it still shows. */
 type ShownFault = ReadFault & { readonly refresh?: true };
-
-/** How a read with nothing to show last failed, as the component reading it saw. */
-type Failure = Refusal | "retryable";
 
 /**
  * The reads that failed with nothing to show, if any; the failure stays while their Retry runs,
@@ -27,16 +24,13 @@ export function useReadFailure(
       return { failure, out: read.fetchStatus !== "idle" };
     })
   );
-  if (failures.every((failure) => failure === undefined)) return undefined;
+  const failed = failures.filter((failure) => failure !== undefined);
+  if (failed.length === 0) return undefined;
   const retrying = reads.some(
     (read, index) => failures[index] !== undefined && read?.fetchStatus !== "idle"
   );
-  if (!failures.includes("retryable")) {
-    // A 403 wins, then a 404.
-    const refusal = (["forbidden", "not-found"] as const).find((kind) => failures.includes(kind));
-    return { refusal: refusal ?? "invalid", retrying };
-  }
-  // A failure that trying again can clear wins, so its Retry shows.
+  const failure = failureOf(failed);
+  if (failure !== "retryable") return { refusal: failure, retrying };
   return {
     retrying,
     // Every read is asked again, so what they make together comes from one round.

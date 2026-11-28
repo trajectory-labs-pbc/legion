@@ -6,6 +6,7 @@ import { isDrawn } from "@legion/ui/lib/utils";
 import type { ReactNode } from "react";
 
 import type { Read, ReadFault } from "@/data/read";
+import { lineOf } from "@/data/read-failure";
 import { useSkeletonDue } from "@/loading/page-skeleton";
 
 const ROWS = [0, 1, 2, 3, 4, 5];
@@ -43,7 +44,7 @@ function InboxFailed({ fault }: { fault: ReadFault }): ReactNode {
         )
       }
       description="Dispatch did not send the list."
-      title="Could not load your inbox."
+      title={lineOf(fault, "your inbox")}
     />
   );
 }

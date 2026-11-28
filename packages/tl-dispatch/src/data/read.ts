@@ -66,6 +66,44 @@ export function refusalOf(error: unknown): Refusal | undefined {
   return error.status === 404 ? "not-found" : undefined;
 }
 
+/** How a read with nothing to show failed: refused, or able to work on a second try. */
+export type Failure = Refusal | "retryable";
+
+/**
+ * How failed reads fail together: one that a second try can clear wins, so its Retry shows;
+ * otherwise a 403 wins, then a 404, then a 400.
+ */
+export function failureOf(failures: readonly Failure[]): Failure {
+  if (failures.includes("retryable")) return "retryable";
+  return (["forbidden", "not-found"] as const).find((kind) => failures.includes(kind)) ?? "invalid";
+}
+
+/** A read that failed, as a view draws it. */
+type FailedRead<E> = Extract<Read<unknown, E>, { state: "error" }>;
+
+/**
+ * What `reads` show together when any of them failed, ranked by `failureOf`. A Retry asks each
+ * failed read that a second try can clear again.
+ */
+export function failedTogether<E>(reads: readonly Read<unknown, E>[]): FailedRead<E> | undefined {
+  const failed = reads.filter((read): read is FailedRead<E> => read.state === "error");
+  if (failed.length === 0) return undefined;
+  const failure = failureOf(failed.map((read) => read.refusal ?? "retryable"));
+  const retrying = failed.some((read) => read.retrying);
+  const shown = failed.find((read) => (read.refusal ?? "retryable") === failure);
+  if (failure !== "retryable") {
+    return { state: "error", error: shown?.error ?? null, retrying, refusal: failure };
+  }
+  return {
+    state: "error",
+    error: shown?.error ?? null,
+    retrying,
+    retry: () => {
+      for (const read of failed) read.retry?.();
+    },
+  };
+}
+
 /** Every read's retry policy: upstream's, except that it never asks a refused read again by itself. */
 export function readRetry(failureCount: number, error: unknown): boolean {
   return refusalOf(error) === undefined && queryRetry(failureCount, error);
