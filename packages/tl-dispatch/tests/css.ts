@@ -56,6 +56,11 @@ export function unescapeCss(name: string): string {
 export const declarationText = ({ property, value, important }: CssDeclaration) =>
   `${property}: ${value}${important ? " !important" : ""}`;
 
+/** The custom properties a value reads: `var(--a, var(--b))` gives `--a` and `--b`. */
+export function varNames(value: string): string[] {
+  return [...value.matchAll(/var\(\s*(--[\w-]+)/g)].map((match) => match[1] as string);
+}
+
 /** Reads a stylesheet into its declarations and its at-rule statements, nesting included. */
 export function parseCss(text: string): ParsedCss {
   const root = postcss.parse(text);

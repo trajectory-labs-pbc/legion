@@ -5,7 +5,7 @@ import { Scanner } from "@tailwindcss/oxide";
 import ts from "typescript";
 
 import { CHECK_SIZES, CONTROL_HEIGHTS, TOUCH_MIN_HEIGHT } from "./control-scale";
-import { type CssDeclaration, declarationText, parseCss, unescapeCss } from "./css";
+import { type CssDeclaration, declarationText, parseCss, unescapeCss, varNames } from "./css";
 import { EXEMPT } from "./design-config";
 import { filesWith, importsOf, ownFiles, resolutionCache } from "./imports";
 import { openingOf } from "./map/source";
@@ -16,6 +16,15 @@ import {
   UI_STYLESHEET,
   UPSTREAM_WEB,
 } from "./source";
+import {
+  collectStripe,
+  colouredLeft,
+  drawsStripe,
+  noStripes,
+  type StripeParts,
+  stylesheetStripes,
+  utilityOf,
+} from "./stripes";
 import {
   DURATION,
   LAYER,
@@ -186,34 +195,6 @@ function rawColour(property: string, value: string): boolean {
   );
 }
 
-function varNames(value: string): string[] {
-  return [...value.matchAll(/var\(\s*(--[\w-]+)/g)].map((match) => match[1] as string);
-}
-
-/** The colours a left edge may take: the theme's neutral borders, the muted fill that a row
- *  card's edge takes, or none. */
-const NEUTRAL_EDGE = new Set(["--border", "--sidebar-border", "--input", "--muted"]);
-const LEFT_EDGE = /^border-(left|inline-start|inline)(-color)?$/;
-const LEFT_COLOUR = /^border-(left|inline-start|inline)-color$/;
-const LEFT_WIDTH = /^border-(left|inline-start|inline)-width$/;
-
-/** Whether an edge's colour, or a border shorthand's, is other than a neutral border or none. A
- *  shorthand's `*-width` token is its width, as `var(--border-width)` is. */
-function colouredEdge(property: string, value: string): boolean {
-  if (value === "transparent") return false;
-  const names = varNames(value).filter((name) => !/^--tw-|-width$/.test(name));
-  if (names.length === 0) return property.endsWith("-color") || /currentcolor/i.test(value);
-  return names.some((name) => !NEUTRAL_EDGE.has(name));
-}
-
-/** Whether a `border-width` value gives the left edge a width the right edge lacks. */
-function leftWidthOf(value: string): boolean {
-  const sides = value.trim().split(/\s+/);
-  const left = sides[sides.length === 1 ? 0 : sides.length === 4 ? 3 : 1];
-  const right = sides[sides.length === 1 ? 0 : 1];
-  return left !== undefined && left !== right && !/^0(px)?$/.test(left);
-}
-
 function radiusAllowed(
   value: string,
   { radii, radiusValues }: ThemeTokens,
@@ -258,7 +239,7 @@ export function declarationProblems(
   if (skipped(declaration, fromClass)) return themeOnly ? [RULES.themeOnly] : [];
   const problems: string[] = [];
   if (rawColour(property, value)) problems.push(RULES.raw);
-  if (LEFT_EDGE.test(property) && colouredEdge(property, value)) problems.push(RULES.stripe);
+  if (colouredLeft(property, value)) problems.push(RULES.stripe);
   if (COLOUR_PROPERTY.test(property) || TEXT_PROPERTY.has(property)) {
     const names = varNames(value);
     if (names.some((name) => !name.startsWith("--tw-") && !tokens.colours.has(name))) {
@@ -340,52 +321,13 @@ function lineIndex(text: string): (position: number) => number {
   };
 }
 
-/** The classes that draw a left edge, those that colour every edge, those that give the left
- *  edge a neutral colour and those that give every edge one. */
-interface StripeParts {
-  leftWidths: Set<string>;
-  edgeColours: Set<string>;
-  neutralLefts: Set<string>;
-  neutralEdges: Set<string>;
-}
-
-/** A class's variants: `md:hover:border-l-4` gives `md:hover:`. */
-function variantOf(word: string): string {
-  const at = word.lastIndexOf(utilityOf(word));
-  return at > 0 ? word.slice(0, at).replace(/!$/, "") : "";
-}
-
-/**
- * Whether `words`, the classes of one element, draw a stripe. A left width draws one beside a
- * colour for every edge, unless a neutral left colour of its variant, or of none, overrides it.
- * With `bare`, a left width with no neutral colour draws one too: the edge then takes the text's
- * colour, as nothing in the app gives it the border's (the UI package's parts take it from
- * `data-slot`).
- */
-function drawsStripe(words: readonly string[], stripes: StripeParts, bare = false): boolean {
-  return words.some((width) => {
-    if (!stripes.leftWidths.has(width)) return false;
-    const variant = variantOf(width);
-    const covers = (set: Set<string>) =>
-      words.some((word) => set.has(word) && [variant, ""].includes(variantOf(word)));
-    if (covers(stripes.neutralLefts)) return false;
-    if (words.some((word) => stripes.edgeColours.has(word))) return true;
-    return bare && !covers(stripes.neutralEdges);
-  });
-}
-
 /** Compiles every class the files hold, with Tailwind and the app's theme, and checks the CSS.
  *  Gives the stripe parts too, which the script rule reads. */
 async function classViolations(
   files: readonly SourceFile[],
   tokens: ThemeTokens
 ): Promise<{ violations: DesignViolation[]; stripes: StripeParts }> {
-  const stripes: StripeParts = {
-    leftWidths: new Set(),
-    edgeColours: new Set(),
-    neutralLefts: new Set(),
-    neutralEdges: new Set(),
-  };
+  const stripes = noStripes();
   const scanner = new Scanner({ sources: [] });
   const classes = new Map<string, Where[]>();
   for (const file of files) {
@@ -405,11 +347,10 @@ async function classViolations(
     const name = sourceClass(declaration.context, classes);
     const circle = name !== undefined && utilityOf(name) === "rounded-full";
     const problems = declarationProblems(declaration, tokens, { circle, fromClass: true });
-    const { property, value, context } = declaration;
     // What a class sets on its children, as `divide-x` does, is not the element's own edge. A
     // media query's `>` (`md:` is `@media (width >= 48rem)`), an escaped one in a class name and
     // one inside `:has()` name no child.
-    const onChildren = context.some(
+    const onChildren = declaration.context.some(
       (prelude) =>
         !prelude.startsWith("@") &&
         prelude
@@ -417,15 +358,7 @@ async function classViolations(
           .replace(/:has\([^)]*\)/g, "")
           .includes(">")
     );
-    if (name !== undefined && !onChildren) {
-      if (LEFT_WIDTH.test(property) && !/^0(px)?$/.test(value)) stripes.leftWidths.add(name);
-      if (property === "border-color") {
-        (colouredEdge(property, value) ? stripes.edgeColours : stripes.neutralEdges).add(name);
-      }
-      if (LEFT_COLOUR.test(property) && !colouredEdge(property, value)) {
-        stripes.neutralLefts.add(name);
-      }
-    }
+    if (name !== undefined && !onChildren) collectStripe(stripes, name, declaration);
     if (problems.length === 0) continue;
     const where =
       name === undefined ? [{ file: "(compiled CSS)", line: 0 }] : (classes.get(name) ?? []);
@@ -441,34 +374,6 @@ async function classViolations(
     }
   }
   return { violations, stripes };
-}
-
-/** The declarations of each rule of a stylesheet that give a left edge a width and every edge a
- *  colour, with no neutral left colour: the stripe `border-left-width: 4px; border-color: …`
- *  draws. */
-function stylesheetStripes(declarations: readonly CssDeclaration[]): CssDeclaration[] {
-  const rules = new Map<string, CssDeclaration[]>();
-  for (const declaration of declarations) {
-    const key = declaration.context.join("\n");
-    const rule = rules.get(key) ?? [];
-    if (rule.length === 0) rules.set(key, rule);
-    rule.push(declaration);
-  }
-  return [...rules.values()].flatMap((rule) => {
-    const width = rule.find(
-      ({ property, value }) =>
-        (LEFT_WIDTH.test(property) && !/^0(px)?$/.test(value)) ||
-        (property === "border-width" && leftWidthOf(value))
-    );
-    const coloured = rule.some(
-      ({ property, value }) =>
-        (property === "border-color" || property === "border") && colouredEdge(property, value)
-    );
-    const neutral = rule.some(
-      ({ property, value }) => LEFT_COLOUR.test(property) && !colouredEdge(property, value)
-    );
-    return width !== undefined && coloured && !neutral ? [width] : [];
-  });
 }
 
 function stylesheetViolations(file: SourceFile, tokens: ThemeTokens): DesignViolation[] {
@@ -639,18 +544,6 @@ function expressionWords(node: ts.Node, constants: ReadonlyMap<string, string>):
   };
   visit(node);
   return words;
-}
-
-/** A class without its variants and its important mark: `md:!h-10` gives `h-10`. */
-function utilityOf(word: string): string {
-  let depth = 0;
-  let start = 0;
-  for (let at = 0; at < word.length; at += 1) {
-    if (word[at] === "[" || word[at] === "(") depth += 1;
-    if (word[at] === "]" || word[at] === ")") depth -= 1;
-    if (word[at] === ":" && depth === 0) start = at + 1;
-  }
-  return word.slice(start).replace(/^!|!$/g, "");
 }
 
 const HEIGHT = /^(min-h|h|size)-(.+)$/;
