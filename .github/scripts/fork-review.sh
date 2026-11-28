@@ -33,7 +33,7 @@ permission() {
 # other than the last pusher.
 gate() {
   local event=${GITHUB_EVENT_NAME:?} payload=${GITHUB_EVENT_PATH:?} decision reason
-  local author head_ref head_repo base_repo access
+  local author head_ref head_repo base_repo access bots=${REVIEW_AGENT_BOTS:-}
   [ "$event" = pull_request_target ] || fail "fork-review runs on pull_request_target, not on $event"
   author=$(jq -r '.pull_request.user.login' "$payload")
   head_ref=$(jq -r '.pull_request.head.ref' "$payload")
@@ -46,7 +46,7 @@ gate() {
   elif [ "$author" = 'legion-upstream-sync[bot]' ] && [ "$head_ref" = fork-sync ] && [ "$head_repo" = "$base_repo" ]; then
     decision=pass
     reason="an upstream sync pull request: upstream reviewed its code before it merged"
-  elif [ "$head_repo" = "$base_repo" ] && [[ ,${REVIEW_AGENT_BOTS:-}, == *",$author,"* ]]; then
+  elif [ "$head_repo" = "$base_repo" ] && [[ ,${bots// /}, == *",$author,"* ]]; then
     decision=review
     reason="the author is an agent App this repository names, on a branch of this repository"
   elif ! access=$(permission "$author"); then
@@ -91,24 +91,22 @@ prepare() {
   prompt "$dir" "$base" "$head" "$pr"
 }
 
-# The verdict this run reports. An edit leaves the head as it was, so the run concludes as the
-# newest earlier run of this workflow at the head did, with no model call. A run on this event and
-# path is main's copy of this file, so a pull request's own workflow cannot stand in for one. With
-# no earlier verdict at the head (a pull request retargeted to main), the model reviews.
+# The verdict this run reports. An edit leaves the head as it was, so the run concludes as this
+# workflow's newest review of this pull request at that head did, with no model call. The review is
+# read from this pull request alone and from github-actions[bot], which an outside author cannot
+# post as, so another pull request at the same head cannot stand in for it. A retarget, or no
+# review at the head, sends the head to the model.
 decide() {
-  local decision=${GATE_DECISION:?} reason=${GATE_REASON:?} earlier=""
-  if [ "$decision" = review ] && [ "${EVENT_ACTION:?}" = edited ]; then
-    earlier=$(gh api --paginate "repos/${GITHUB_REPOSITORY:?}/actions/runs?head_sha=${HEAD_SHA:?}&event=pull_request_target&status=completed&per_page=100" \
-      | jq -rs --argjson self "${GITHUB_RUN_ID:?}" '[.[].workflow_runs[]
-          | select(.path == ".github/workflows/fork-review.yaml" and .id != $self)]
-        | sort_by(.created_at) | last | .id // empty')
+  local decision=${GATE_DECISION:?} reason=${GATE_REASON:?} verdict=""
+  if [ "$decision" = review ] && [ "${EVENT_ACTION:?}" = edited ] && ! jq -e .changes.base "${GITHUB_EVENT_PATH:?}" > /dev/null; then
+    verdict=$(gh api --paginate "repos/${GITHUB_REPOSITORY:?}/pulls/${PR_NUMBER:?}/reviews?per_page=100" \
+      | jq -rs --arg head "${HEAD_SHA:?}" '[.[][] | select(.user.login == "github-actions[bot]" and .commit_id == $head)]
+        | last | (.body // "") | capture("^Verdict: (?<v>APPROVE|CHANGES) ").v')
   fi
-  if [ -n "$earlier" ]; then
-    case $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$earlier/jobs" | jq -r '.jobs[] | select(.name == "review") | .conclusion') in
-      success) decision=pass reason="the review of this head passed in run $earlier" ;;
-      failure) decision=fail reason="the review of this head failed in run $earlier; push a change to review it again" ;;
-    esac
-  fi
+  case $verdict in
+    APPROVE) decision=pass reason="this workflow's review of $HEAD_SHA on this pull request has no High finding" ;;
+    CHANGES) decision=fail reason="this workflow's review of $HEAD_SHA on this pull request failed; push a change to review it again" ;;
+  esac
   echo "$decision: $reason"
   output decision "$decision"
   output reason "$reason"
@@ -233,7 +231,8 @@ post() {
     # GitHub refuses the whole review with an HTTP 422 when, for one, a comment's file is not in the
     # diff, so the findings go into the body instead, which the scan read whole.
     grep -q 'HTTP 422' "$err" || { cat "$err" >&2; fail "GitHub refused the review"; }
-    jq -c --arg head "$head" '{commit_id: $head, event: "COMMENT", body: .folded}' <<< "$review" \
+    # The check fails, so the posted verdict is CHANGES, which a later edit follows.
+    jq -c --arg head "$head" '{commit_id: $head, event: "COMMENT", body: (.folded | sub("^Verdict: APPROVE"; "Verdict: CHANGES"))}' <<< "$review" \
       | gh api -X POST "repos/$repository/pulls/$pr/reviews" --input - > /dev/null
     # A Medium finding then has no thread to hold the merge, so a person reads the body instead.
     fail "GitHub refused an inline comment, so its finding is in the review's body with no thread"

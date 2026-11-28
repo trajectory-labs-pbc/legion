@@ -30,12 +30,8 @@ if [[ $* =~ /collaborators/([^/]+)/permission ]]; then
   cat "$STUB_DIR/access-${BASH_REMATCH[1]}"
   exit 0
 fi
-if [[ $* =~ /actions/runs/([0-9]+)/jobs ]]; then
-  cat "$STUB_DIR/jobs-${BASH_REMATCH[1]}"
-  exit 0
-fi
-if [[ $* =~ /actions/runs\? ]]; then
-  cat "$STUB_DIR/runs-answer"
+if [[ $* =~ /reviews\?per_page ]]; then
+  cat "$STUB_DIR/reviews-answer"
   exit 0
 fi
 [ ! -e "$STUB_DIR/gh-answer" ] || cat "$STUB_DIR/gh-answer"
@@ -83,7 +79,7 @@ payload writer NONE feat/x fork/legion
 run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json"
 check "an author with write access is reviewed" "$(is "$(outvar decision)" review)"
 payload 'impl[bot]' NONE feat/x fork/legion
-run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json" REVIEW_AGENT_BOTS='other[bot],impl[bot]'
+run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json" REVIEW_AGENT_BOTS='other[bot], impl[bot]'
 check "a named agent App's pull request from a branch here is reviewed" "$(is "$(outvar decision)" review)"
 payload 'impl[bot]' NONE feat/x impl/legion
 run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json" REVIEW_AGENT_BOTS='impl[bot]'
@@ -177,48 +173,45 @@ check "each rule file the prompt names is on main" "$(is "$(wc -l <<< "$prompt_p
 
 echo "decide"
 mkdir "$work/cwd"
-# runs <id:path>...: the run listing at the head, newest last, as one page.
-runs() {
-  local i=0 item
+# reviews <login:commit:verdict>...: the pull request's reviews, oldest first, as one page.
+reviews() {
+  local item login commit verdict
   for item in "$@"; do
-    i=$((i + 1))
-    jq -n --argjson id "${item%%:*}" --arg path "${item#*:}" --arg at "2026-01-01T00:00:0${i}Z" '{id: $id, path: $path, created_at: $at}'
-  done | jq -s '{workflow_runs: .}' > "$work/runs-answer"
+    IFS=: read -r login commit verdict <<< "$item"
+    jq -n --arg l "$login" --arg c "$commit" --arg v "$verdict" '{user: {login: $l}, commit_id: $c, body: "Verdict: \($v) at \($c)\n\nSummary."}'
+  done | jq -s . > "$work/reviews-answer"
 }
-# jobs <id> <conclusion>: the run's jobs, its `review` job with the conclusion.
-jobs() { jq -n --arg c "$2" '{jobs: [{name: "model", conclusion: "success"}, {name: "review", conclusion: $c}]}' > "$work/jobs-$1"; }
-wf_path=.github/workflows/fork-review.yaml
-decide() { run decide GITHUB_RUN_ID=9 HEAD_SHA=abc GATE_DECISION="${1:-review}" GATE_REASON=member EVENT_ACTION="${2:-edited}"; }
+echo '{"action": "edited", "changes": {"title": {"from": "x"}}}' > "$work/edit.json"
+echo '{"action": "edited", "changes": {"base": {"ref": {"from": "other"}}}}' > "$work/retarget.json"
+decide() {
+  run decide PR_NUMBER=7 HEAD_SHA=abc GATE_DECISION="${1:-review}" GATE_REASON=member EVENT_ACTION="${2:-edited}" GITHUB_EVENT_PATH="$work/${3:-edit}.json"
+}
+bot='github-actions[bot]'
 decide fail
 check "the gate's refusal stands" "$(is "$status:$(outvar decision):$(wc -c < "$work/gh.log")" 0:fail:0)"
 decide review synchronize
 check "a push is reviewed, with no lookup" "$(is "$(outvar decision):$(wc -c < "$work/gh.log")" review:0)"
-runs
+reviews
 decide
-check "an edit with no earlier run at the head is reviewed" "$(is "$(outvar decision)" review)"
-runs "5:$wf_path"
-jobs 5 success
+check "an edit with no review at the head is reviewed" "$(is "$status:$(outvar decision)" 0:review)"
+reviews "$bot:abc:APPROVE"
 decide
-check "an edit follows an earlier pass at the head" "$(is "$(outvar decision):$(contains "$(outvar reason)" 'run 5')" pass:true)"
-jobs 5 failure
+check "an edit follows an approving review at the head" "$(is "$(outvar decision):$(grep -c '^gh api --paginate repos/fork/legion/pulls/7/reviews' "$work/gh.log")" pass:1)"
+reviews "$bot:abc:CHANGES"
 decide
-check "an edit follows an earlier failure and says to push" "$(is "$(outvar decision):$(contains "$(outvar reason)" 'push a change')" fail:true)"
-runs "4:$wf_path" "5:$wf_path"
-jobs 4 success
-jobs 5 failure
+check "an edit follows a failed review and says to push" "$(is "$(outvar decision):$(contains "$(outvar reason)" 'push a change')" fail:true)"
+reviews "$bot:abc:APPROVE" "$bot:abc:CHANGES"
 decide
-check "an edit follows the newest earlier run" "$(is "$(outvar decision)" fail)"
-jobs 5 cancelled
+check "an edit follows the newest review" "$(is "$(outvar decision)" fail)"
+reviews "$bot:old:APPROVE"
 decide
-check "an edit after a cancelled run is reviewed" "$(is "$(outvar decision)" review)"
-runs "5:.github/workflows/other.yaml"
-jobs 5 success
+check "a review of another head is not followed" "$(is "$(outvar decision)" review)"
+reviews "mallory:abc:APPROVE"
 decide
-check "a run of another workflow file is not followed" "$(is "$(outvar decision)" review)"
-runs "9:$wf_path"
-jobs 9 success
-decide
-check "the run does not follow itself" "$(is "$(outvar decision)" review)"
+check "a review by anyone but this workflow is not followed" "$(is "$(outvar decision)" review)"
+reviews "$bot:abc:APPROVE"
+decide review edited retarget
+check "a retarget is reviewed, with no lookup" "$(is "$(outvar decision):$(wc -c < "$work/gh.log")" review:0)"
 
 echo "scan"
 terms=$'acmecorp\nkey:ACME'
@@ -305,10 +298,10 @@ check "an APPROVE posts one COMMENT review at the head and passes" \
   "$(is "$status:$(grep -c '^gh api -X POST repos/fork/legion/pulls/7/reviews' "$work/gh.log"):$(contains "$(cat "$work/gh.log")" '"commit_id":"abc","event":"COMMENT"')" 0:1:true)"
 run post DECISION=review MODEL_RESULT=success REVIEW="$changes" PR_NUMBER=7 HEAD_SHA=abc
 check "a CHANGES posts its review and fails" "$(is "$status:$(grep -c '^gh api' "$work/gh.log")" 1:1)"
-medium=$(jq -c '.verdict = "APPROVE"' <<< "$changes")
+medium=$(jq -c '.verdict = "APPROVE" | .folded |= sub("CHANGES"; "APPROVE")' <<< "$changes")
 touch "$work/refuse-once"
 run post DECISION=review MODEL_RESULT=success REVIEW="$medium" PR_NUMBER=7 HEAD_SHA=abc
-check "a refused inline comment is posted in the body and fails" \
+check "a refused inline comment is posted in the body as CHANGES and fails" \
   "$(is "$status:$(grep -c '^gh api' "$work/gh.log"):$(contains "$(tail -n 2 "$work/gh.log")" '"body":"Verdict: CHANGES at abc folded a.go:3"}')" 1:2:true)"
 cd "$script_dir"
 

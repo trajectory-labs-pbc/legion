@@ -27,9 +27,9 @@ name: Fork review
 # nothing; drafts are reviewed too. Main has no merge queue; adding one needs a `merge_group`
 # trigger here.
 #
-# An edit is not reviewed again. It leaves the head as it was, so its run concludes as the newest
-# earlier run of this file at that head did, with no model call; with none (a retarget), it
-# reviews. A push gets a new review.
+# An edit is not reviewed again. It leaves the head as it was, so its run concludes as this
+# workflow's newest review of the pull request at that head did, with no model call. A retarget,
+# or no review at the head, gets a review, and so does a push.
 #
 # No `workflow_call` trigger: the federation rule cannot tell a caller's run from this file's own.
 #
@@ -57,7 +57,6 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-      actions: read # the earlier runs at the head, which an edit follows
       id-token: write
     env:
       PR_NUMBER: ${{ github.event.pull_request.number }}
