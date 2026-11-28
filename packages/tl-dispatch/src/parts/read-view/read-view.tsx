@@ -6,7 +6,8 @@ import type { ReactNode } from "react";
 
 import type { Read, ReadFault } from "@/data/read";
 import { ReadFailure } from "@/data/read-failure";
-import { PaneSkeleton, SkeletonRows } from "@/loading/page-skeleton";
+import { SkeletonRows } from "@/loading/page-skeleton";
+import { PaneSkeleton } from "@/loading/pane-skeleton";
 
 /** A titled list's skeleton is short: it sits among a record's other parts. */
 const SECTION_ROWS = 3;

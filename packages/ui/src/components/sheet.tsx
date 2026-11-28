@@ -2,12 +2,8 @@ import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
 import { cn } from "cn";
 import { XIcon } from "lucide-react";
 import type { ComponentProps } from "react";
-import {
-  closeButtonClass,
-  coveredClass,
-  modalPopupMotion,
-  scrimClass,
-} from "#registry/legion/lib/overlay-styles";
+import { closeButtonClass, coveredClass, scrimClass } from "#registry/legion/lib/overlay-parts";
+import { modalPopupMotion } from "#registry/legion/lib/overlay-styles";
 import { headingVariants, textVariants } from "#registry/legion/lib/typography";
 import { OverlayOutline, SurfaceTitleElement } from "#registry/legion/ui/heading";
 import { ModalSurfaceProvider } from "#registry/legion/ui/modal-surface-context";

@@ -194,24 +194,6 @@ export function RecordSkeleton({ label, side }: { label: string; side?: RecordSi
   );
 }
 
-const PANE_LINES = ["w-4/5", "w-3/5", "w-2/3"];
-
-/** A pane's body while it loads (ES4): three still lines after the one wait, never a sentence. */
-export function PaneSkeleton({ label }: { label: string }): ReactNode {
-  const due = useSkeletonDue();
-  return (
-    <LoadingState label={label}>
-      {due ? (
-        <div className="flex flex-col gap-2">
-          {PANE_LINES.map((width) => (
-            <Skeleton className={`h-3 ${width}`} key={width} />
-          ))}
-        </div>
-      ) : null}
-    </LoadingState>
-  );
-}
-
 /** What a route shows while its page's code loads: the page's skeleton, after the one wait. */
 function fallbackOf(kind?: PageSkeletonKind): () => ReactNode {
   return function RouteFallback() {
