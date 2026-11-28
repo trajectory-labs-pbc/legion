@@ -220,20 +220,20 @@ describe("the new Inbox's failed list", () => {
     });
     const failure = listFailure();
     expect(failure.textContent).toContain("Could not load your inbox.");
-    const asks = (path: string) => asked.filter((url) => pathOf(url) === path).length;
-    const threadsBefore = asks("/api/v1/me/replies");
-    const asksBefore = asks("/api/v1/inbox");
+    const requestsTo = (path: string) => asked.filter((url) => pathOf(url) === path).length;
+    const threadsBefore = requestsTo("/api/v1/me/replies");
+    const asksBefore = requestsTo("/api/v1/inbox");
     await userEvent.click(within(failure).getByRole("button", { name: "Retry" }));
-    await waitFor(() => asks("/api/v1/me/replies") > threadsBefore);
+    await waitFor(() => requestsTo("/api/v1/me/replies") > threadsBefore);
     await settle(async () => {});
     // The refused asks read is not asked again.
-    expect(asks("/api/v1/inbox")).toBe(asksBefore);
+    expect(requestsTo("/api/v1/inbox")).toBe(asksBefore);
   });
 
   test("a refetch of the refused asks read leaves Retry idle, since Retry does not ask it", async () => {
     let held = false;
     const { client } = await drawAnswered("/", {
-      inbox: () => (held ? new Promise<Response>(() => {}) : readRefused(403)),
+      inbox: () => (held ? undefined : readRefused(403)),
       replies: readFailed,
     });
     held = true;
