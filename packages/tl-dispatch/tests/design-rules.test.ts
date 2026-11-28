@@ -234,6 +234,8 @@ const REFUSED: readonly [string, string, string][] = [
     ".row { border-left-width: 4px; border-color: var(--primary) !important; border-left-color: var(--border); }",
     "coloured left border",
   ],
+  // A class that sets every edge's width can give the left one a width the right one lacks.
+  ["tsx", '<p className="[border-width:0_0_0_4px] border-primary">', "coloured left border"],
   // An important width is a width.
   [
     "css",

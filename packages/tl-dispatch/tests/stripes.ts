@@ -53,7 +53,8 @@ export const noStripes = (): StripeParts => ({
   important: new Set(),
 });
 
-/** Records what the class `name` gives the element's own edges, from one of its declarations. */
+/** Records what `name`, a class or a stylesheet declaration, gives the element's own edges, from
+ *  one of its declarations. */
 export function collectStripe(
   stripes: StripeParts,
   name: string,
@@ -63,7 +64,8 @@ export function collectStripe(
   if (LEFT_WIDTH.test(property)) {
     (ZERO.test(value) ? stripes.zeroLefts : stripes.leftWidths).add(name);
   }
-  if (property === "border-color") {
+  if (property === "border-width" && leftWidthOf(value)) stripes.leftWidths.add(name);
+  if (property === "border-color" || property === "border") {
     (colouredEdge(property, value) ? stripes.edgeColours : stripes.neutralEdges).add(name);
   }
   if (LEFT_COLOUR.test(property) && !colouredEdge(property, value)) {
@@ -72,16 +74,20 @@ export function collectStripe(
 }
 
 /**
- * Whether `words`, the classes of one element, draw a stripe. A left width draws one beside a
- * colour for every edge, unless a neutral left colour of its variant, or of none, overrides it.
- * An important declaration beats a normal one for the same edge: an important zero width takes
- * a normal width away, and a normal neutral left colour loses to an important colour.
- * With `bare`, a left width with no neutral colour draws one too: the edge then takes the text's
+ * The word among `words`, the classes of one element, whose left width draws a stripe, if one
+ * does. A left width draws one beside a colour for every edge, unless a neutral left colour of its
+ * variant, or of none, overrides it. Two cases read the important mark, as CSS does: an important
+ * zero left width takes a normal width away, and a normal neutral left colour loses to an
+ * important colour for every edge. With `bare`, a left width with no neutral colour draws one too: the edge then takes the text's
  * colour, as nothing in the app gives it the border's (the UI package's parts take it from
  * `data-slot`).
  */
-export function drawsStripe(words: readonly string[], stripes: StripeParts, bare = false): boolean {
-  return words.some((width) => {
+function stripeWidth(
+  words: readonly string[],
+  stripes: StripeParts,
+  bare: boolean
+): string | undefined {
+  return words.find((width) => {
     if (!stripes.leftWidths.has(width)) return false;
     const variant = variantOf(width);
     const strong = (word: string) => stripes.important.has(word);
@@ -97,9 +103,11 @@ export function drawsStripe(words: readonly string[], stripes: StripeParts, bare
   });
 }
 
-/** The declarations of each rule of a stylesheet that give a left edge a width and every edge a
- *  colour, with no neutral left colour: the stripe `border-left-width: 4px; border-color: …`
- *  draws. As in `drawsStripe`, an important declaration beats a normal one for the same edge. */
+export const drawsStripe = (words: readonly string[], stripes: StripeParts, bare = false) =>
+  stripeWidth(words, stripes, bare) !== undefined;
+
+/** The declarations of each rule of a stylesheet that draw a stripe: a rule is one element, and
+ *  each of its declarations a word of it, decided by `stripeWidth` as a class list is. */
 export function stylesheetStripes(declarations: readonly CssDeclaration[]): CssDeclaration[] {
   const rules = new Map<string, CssDeclaration[]>();
   for (const declaration of declarations) {
@@ -109,25 +117,12 @@ export function stylesheetStripes(declarations: readonly CssDeclaration[]): CssD
     rule.push(declaration);
   }
   return [...rules.values()].flatMap((rule) => {
-    const zeroed = rule.some(
-      ({ property, value, important }) => important && LEFT_WIDTH.test(property) && ZERO.test(value)
-    );
-    const width = rule.find(
-      ({ property, value, important }) =>
-        (important || !zeroed) &&
-        ((LEFT_WIDTH.test(property) && !ZERO.test(value)) ||
-          (property === "border-width" && leftWidthOf(value)))
-    );
-    const colours = rule.filter(
-      ({ property, value }) =>
-        (property === "border-color" || property === "border") && colouredEdge(property, value)
-    );
-    const neutral = rule.some(
-      ({ property, value, important }) =>
-        LEFT_COLOUR.test(property) &&
-        !colouredEdge(property, value) &&
-        (important || !colours.some((colour) => colour.important))
-    );
-    return width !== undefined && colours.length > 0 && !neutral ? [width] : [];
+    const stripes = noStripes();
+    const words = rule.map((declaration, index) => {
+      collectStripe(stripes, String(index), declaration);
+      return String(index);
+    });
+    const width = stripeWidth(words, stripes, false);
+    return rule.filter((_, index) => String(index) === width);
   });
 }
