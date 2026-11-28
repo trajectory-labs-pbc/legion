@@ -7,16 +7,12 @@ import { routes } from "@/navigation/routes";
 import { useInboxPreview } from "@/stores/inbox-preview";
 import { READING_PANE_QUERY, useDocumentTitle, useMediaQuery } from "@/upstream/shell";
 import { Inbox } from "@/upstream/views/inbox/inbox";
+import { BlockedOnYou, CredentialRequestsSection } from "@/upstream/views/inbox/parts";
 
 // Only a reader who turned the preview on loads the new Inbox's code.
 const InboxView = lazyNamed(() => import("./view"), "InboxView");
-const UPSTREAM_PARTS = {
-  BlockedOnYou: lazyNamed(() => import("@/upstream/views/inbox/parts"), "BlockedOnYou"),
-  CredentialRequestsSection: lazyNamed(
-    () => import("@/upstream/views/inbox/parts"),
-    "CredentialRequestsSection"
-  ),
-};
+// Upstream's Inbox loads these before first paint already, so they cost the new one nothing.
+const UPSTREAM_PARTS = { BlockedOnYou, CredentialRequestsSection };
 
 /** Upstream's whole Inbox under today's header, for each person who has not turned on the preview. */
 function UpstreamInboxPage(): ReactNode {

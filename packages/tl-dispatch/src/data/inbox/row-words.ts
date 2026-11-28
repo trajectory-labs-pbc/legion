@@ -7,8 +7,8 @@ import { type RowText, rowText } from "./row";
 /**
  * A row's words, with its stored markdown read as plain words, as upstream reads a line that can
  * hold no markup: no syntax stays, and each reference reads as its target's name. Until the
- * reading answers, the line keeps its first line as written. `reads` draws nothing; the row
- * mounts it beside its line.
+ * reading answers, the line keeps its words as `rowText` gives them. `reads` draws nothing; the
+ * row mounts it beside its line.
  */
 export function usePlainRowText(row: InboxListRow): RowText & { reads: ReactNode } {
   const text = rowText(row);

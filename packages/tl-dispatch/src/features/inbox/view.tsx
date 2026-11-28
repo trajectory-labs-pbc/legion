@@ -1,6 +1,6 @@
 import { EmptyState } from "@legion/ui/blocks/states";
 import { InboxIcon } from "lucide-react";
-import { type ComponentType, type ReactNode, Suspense } from "react";
+import type { ComponentType, ReactNode } from "react";
 
 import { credentialsHoldEmptyList } from "@/data/inbox/empty-list";
 import { useInboxList } from "@/data/inbox/list";
@@ -12,6 +12,7 @@ import {
   useCredentialRequests,
   useInboxAsks,
 } from "@/data/inbox/reads";
+import { useSession } from "@/data/session";
 import { useInboxAddress } from "@/navigation/hooks";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
@@ -51,6 +52,7 @@ export function InboxView({
   const credentials = useCredentialRequests();
   const asks = useInboxAsks();
   const requests = credentialRequestsOf(credentials);
+  const session = useSession();
   const empty =
     list.state === "ready" && list.data.groups.length === 0
       ? emptyList({
@@ -66,19 +68,17 @@ export function InboxView({
       <ViewHeader tabs={TABS} title="Inbox" />
       {/* From 1280 px the page owns its scroller (route.tsx): the list scrolls, the header stays. */}
       <div className="min-h-0 flex-1 xl:overflow-y-auto">
-        {/* Hidden while neither part draws anything, so no empty gutter sits above the list. */}
-        <div className="space-y-3 px-3 pt-3 [&:not(:has(>[data-upstream-view]>*))]:hidden">
-          {/* The parts' chunk is small and loads after the view's; the list does not wait for it. */}
-          <Suspense fallback={null}>
-            <CredentialRequestsSection credentials={requests} />
-            {address.agent === undefined && address.show !== "dismissed" ? (
-              <BlockedOnYou
-                asks={asks.state === "ready" ? asks.data : []}
-                credentialRequests={requests.requests}
-                viewer={list.state === "ready" ? list.data.viewer : undefined}
-              />
-            ) : null}
-          </Suspense>
+        {/* Hidden while neither part draws anything, so no empty gutter sits above the list. The
+            gap, not a margin, spaces them: their marks are `display: contents`. */}
+        <div className="flex flex-col gap-3 p-3 [&:not(:has(>[data-upstream-view]>*))]:hidden">
+          <CredentialRequestsSection credentials={requests} />
+          {address.agent === undefined && address.show !== "dismissed" ? (
+            <BlockedOnYou
+              asks={asks.state === "ready" ? asks.data : []}
+              credentialRequests={requests.requests}
+              viewer={session.state === "ready" ? session.data.login : undefined}
+            />
+          ) : null}
         </div>
         {address.show === "dismissed" ? null : (
           <InboxListBoundary

@@ -115,6 +115,8 @@ export const EAGER: Readonly<Record<string, string>> = {
     "upstream draws it at first paint; a lazy page would show the skeleton first",
   "src/features/not-found/not-found.tsx": "the not-found and machine login pages draw it",
   "src/upstream/views/inbox/inbox.tsx": "the home page draws it at first paint",
+  "src/upstream/views/inbox/parts.tsx":
+    "the home page hands them to the new Inbox, and upstream's Inbox loads them at first paint",
 };
 
 /**

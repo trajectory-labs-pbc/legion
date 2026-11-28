@@ -48,7 +48,8 @@ export function useCredentialRequests<T = CredentialPendingResponse | null>(
 }
 
 /** The credential requests as upstream's section reads them: listed, still loading, or failed
- *  with no list ever read. A failed refresh keeps the last list, which stays listed. */
+ *  with no list ever read. A failed refresh keeps the last list, which stays listed. While a
+ *  first failure is read again, it stays failed, where upstream's line goes away for the read. */
 export function credentialRequestsOf(
   read: Read<CredentialPendingResponse | null>
 ): CredentialRequests {
