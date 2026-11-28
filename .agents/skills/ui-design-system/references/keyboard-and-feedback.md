@@ -36,13 +36,15 @@ Keys come from the command catalog (`.agents/skills/commands/SKILL.md`); this fi
 
 ## Empty and loading states (ES)
 
-**ES1** An empty view shows, centred in the panel: a 32 px muted icon, a one-line title, one sentence that says why it is empty, and at most one action with its key. No illustration. Linear: empty views offer the create action (Linear draws an illustration; this theme uses an icon). Pages: every list. Check: (new) a test renders each list with no rows.
+**ES1** An empty view shows, centred on both axes in the list's column: a 32 px muted icon, a one-line title, one sentence that says why it is empty, and at most one action with its key. No illustration. Linear: empty views offer the create action (Linear draws an illustration; this theme uses an icon). Pages: every list. Check: (new) a test renders each list with no rows.
 
 **ES2** A view whose filters match nothing says so ("No issues match these filters") and offers Clear filters. Linear: the filtered Inbox's empty state. Check: (new) a test.
 
 **ES3** An empty Inbox says the person is done ("You have no open asks") with no action. Check: reviewer.
 
-**ES4** While data loads, a list shows still skeleton rows at the row height, with no shimmer, and a record shows its frame; never a spinner in the middle of the panel. Show the skeleton only after about 200 ms. Check: reviewer.
+**ES4** While data loads, a list shows still skeleton rows at the row height, with no shimmer, and a record shows its frame; never a spinner in the middle of the panel. Show the skeleton only after about 200 ms. There is one skeleton: `ListRow`'s own skeleton form, at the row's inset, under the page's real header. The route's fallback and the read's loading state draw the same thing, after one 200 ms wait counted from the navigation. Check: reviewer.
+
+**ES5** An empty section inside a page is one `Text tone="muted"` line on the gutter, with no icon. A figure with no value reads "No data", never a dash. Check: reviewer.
 
 ## Toasts (TO)
 
@@ -58,7 +60,7 @@ Keys come from the command catalog (`.agents/skills/commands/SKILL.md`); this fi
 
 **MO1** Row hover and highlight change with no transition, in and out. Linear: the hover with no fade-out. Check: reviewer; (new) the MO2 test.
 
-**MO2** Motion is one opacity fade, in and out, from three class constants of `packages/ui/src/lib/overlay-styles.ts`. `popupMotion` (`--duration-popup`, 150 ms) is for a popover, menu, select, combobox, tooltip, hover card or toast. `modalPopupMotion` (`--duration-modal`, 200 ms) is for a dialog, alert dialog, sheet, drawer and their scrim. `panelMotion` (`--duration-modal`, through `@starting-style`) is for a part the app shows in the page: a peek, a reading pane, a selection bar, an inline alert. It fades in, and the part leaves at once, as Linear's peek does. Every part that appears or leaves takes one of the three. Check: `packages/ui`'s style test holds the components to them; the design-rule tests refuse any `transition*`, `duration-*`, `ease-*`, `delay-*` or `animate-*` class in tl-dispatch, so a page can only use the constants.
+**MO2** Motion is one opacity fade, in and out, from three class constants of `packages/ui/src/lib/overlay-styles.ts`. `popupMotion` (`--duration-popup`, 150 ms) is for a popover, menu, select, combobox, tooltip, hover card or toast. `modalPopupMotion` (`--duration-modal`, 200 ms) is for a dialog, alert dialog, sheet, drawer and their scrim. `panelMotion` (`--duration-modal`, through `@starting-style`) is for a part the app shows in the page: a peek, a reading pane, a selection bar, an inline alert. It fades in, and the part leaves at once, as Linear's peek does. `panelMotion` runs only when the part mounts: content that changes inside a part already shown (the pane following the highlight) changes at once. A fold opens and closes at once, and its chevron turns at once; a fold mark is one chevron before the label, turned, in the sidebar and in a group header alike. The one motion that is not a fade is `Spinner`'s turn inside a control that waits. Every part that appears or leaves takes one of the three. Check: `packages/ui`'s style test holds the components to them; the design-rule tests refuse any `transition*`, `duration-*`, `ease-*`, `delay-*` or `animate-*` class in tl-dispatch, so a page can only use the constants.
 
 **MO3** No stagger on lists, no blur, no move or scale when an overlay opens, no scale on press, no bounce, no pulse or shimmer. Linear: removed its pulsing animation. Check: reviewer.
 

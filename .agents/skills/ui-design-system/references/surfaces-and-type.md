@@ -6,9 +6,9 @@ The tokens are in `tokens.md`.
 
 **SU1** A surface at rest has no shadow: a control, a row, a card, a panel, a toast. A floating layer (menu, popover, select, combobox, tooltip, hover card) takes `shadow-popover`, and a dialog, an alert dialog or a drawer takes `shadow-dialog`: two tokens of `packages/ui/src/styles/theme.css`, in the scheme's `--shadow-tint`. Surfaces at rest separate by a background step or a 1 px border. A modal overlay adds the scrim. Linear: surfaces that step in lightness, with a soft shadow under floating layers. Pages: all. Check: the design-rule tests refuse a Tailwind shadow class (`shadow-sm`) and any shadow but a theme token; `packages/ui`'s style test refuses any shadow but the theme's two and the 1 px inset edge in the components; reviewer for a shadow on a surface at rest.
 
-**SU2** No coloured stripe on the left of a card, a row or a block (`border-l-2`, `border-l-4` with a colour). A state shows by its glyph and its word. Upstream draws such stripes; a rebuilt page draws none. Pages: all. Check: (new) a design-rule test fails on a `border-l-*` width.
+**SU2** No coloured stripe on the left of a card, a row or a block (`border-l-2`, `border-l-4` with a colour). A state shows by its glyph and its word. Only a column divider draws `border-l`; a quote in reading text is `muted-foreground` text with `pl-4` and no line. Upstream draws such stripes; a rebuilt page draws none. Pages: all. Check: (new) a design-rule test fails on a `border-l-*` width.
 
-**SU3** A list item is a row, never a card. A card (a `border-border` box on `bg-card`) holds only a group of settings, a summary block or a board card. Never a card in a card. Linear: lists, settings. Pages: agents, priorities, settings. Check: reviewer.
+**SU3** A list item is a row, never a card. A card (a `border-border` box on `bg-card`) holds only a group of settings, a summary block or a board card. Never a card in a card. The app has three block forms and no other: a card is `rounded-lg border p-4`; a quiet block (a quoted reply) is `bg-muted rounded-md p-3`, no border; a choice list (an ask's options) is rows in a `p-1` box with no dividers, each option highlighting in the shape of GP3. Linear: lists, settings. Pages: agents, priorities, settings. Check: reviewer.
 
 **SU4** No divider between rows of a list or a table. A 1 px `border-border` line separates the header from the content, the properties panel from the main column, and one section from the next. Linear: the 2026 refresh's fewer separators. Check: reviewer.
 
@@ -22,6 +22,8 @@ The tokens are in `tokens.md`.
 
 **TY2** Spacing inside a row is 8 px between parts (`gap-2`). A row's ends take `px-row-pad`, and `ListRow` holds itself `mx-inset` in from its column's edges, so a group header's band between rows can still reach them (GP2). Check: reviewer.
 
+**TY3** Show the most work per screen: a list shows its rows from the top of the panel, with no hero block, summary cards or tall empty bodies above them. Delivery and Pipeline are dashboards, not list pages: metric cards first, then lists; this rule applies to list pages. Linear: the issue list. Pages: agents, priorities. Check: reviewer.
+
 ## Spacing (GP)
 
 **GP1** Spacing comes from one scale: the steps `0`, `0.5`, `1`, `1.5`, `2`, `3`, `4`, `6` and `8` (0, 2, 4, 6, 8, 12, 16, 24 and 32 px), and the layout tokens of GP2. No other step (`2.5`, `5`, `10`, `12`, `32`) and no arbitrary value. Pages: all. Check: the design-rule tests refuse a padding, margin, gap or space class off the scale in tl-dispatch and in `packages/ui/src/blocks`.
@@ -30,15 +32,16 @@ The tokens are in `tokens.md`.
 `gutter` is the distance from the content panel's edge to the first text or glyph of a line: 24 px, and 16 px below 768 px.
 `inset` holds a list's rows, the sidebar's rows and a pane's rows in from the edge of their column: 8 px, and 4 px below 768 px.
 `row-pad` is a row's own padding at each end: `gutter` minus `inset`, 16 px and 12 px.
-So a view header (`px-gutter`), a filter row, a group header's label, a list row's text (`mx-inset` and `px-row-pad`, both inside `ListRow`), a record's main column, a peek and a reading pane all start their text at the same x. Pages: all. Check: `packages/ui`'s style test holds `row-pad` to `gutter` minus `inset`; the prototype tour's browser test measures the x of the `h1`, the first group header's label and the first row's text at 1440 and 390 px.
+So a view header (`px-gutter`), a filter row, a group header's label, a list row's text (`mx-inset` and `px-row-pad`, both inside `ListRow`), a record's main column, a peek and a reading pane all start their text at the same x. Pages: all. Check: `packages/ui`'s style test holds `row-pad` to `gutter` minus `inset`; the prototype tour's browser test measures the x of the header's first visible label, the first group header's label and the first row's text at 1440 and 390 px.
+A line that starts with a padded control (a tab, a breadcrumb link, a ghost button) pulls the control left by its own padding (`-ml-2`), so its label, not its fill, is on the gutter.
+A list inside a padded column (a record's body, a peek, a pane) cancels the padding (`-mx-gutter`), so its rows keep `mx-inset` and their text stays on the gutter. `PropertiesPanel` is such a list: a `Property` takes `mx-inset px-row-pad`, and the panel has no side padding.
+The sidebar has its own gutter of 16 px: `p-inset` on its surface and `px-2` in a row. Its rows are 2 px apart, its sections 16 px apart, and a section's heading sits 4 px above its rows.
 
-**GP3** Every highlight has one shape: a row the pointer or the keys highlight, a selected row, the current sidebar row, a menu entry and a palette option are each a `rounded-md` (6 px) fill inside their column's inset, never a fill from edge to edge. A group header's band (LR7) and a table's row are not highlights and reach the edges. Linear: the Inbox and the sidebar. Pages: all. Check: `ListRow`'s test; reviewer.
+**GP3** Every highlight has one shape: a row the pointer or the keys highlight, a selected row, the current sidebar row, a menu entry and a palette option are each a `rounded-md` (6 px) fill inside their column's inset, never a fill from edge to edge. A group header's band (LR7) and a table's row are not highlights and reach the edges. The fill is the row's full height, with no ring and no border. The rows of a group, and of a list with no groups, sit in one block with `py-1`, so a fill never touches a band, the header's line or the panel's foot. In an overlay the highlight is `accent` with the 1 px inset ring of `highlightClass`; on the page it is the fill alone; both are `rounded-md`. Inside a row, a part drawn over the row's fill (an avatar's badge ring) takes the row's current fill, never a fixed colour. Linear: the Inbox and the sidebar. Pages: all. Check: `ListRow`'s test; reviewer.
 
 **GP4** The vertical rhythm has three steps: 24 px (`gap-6`) between the sections of a page or a pane, 12 px (`gap-3`) between a section's heading and its body, and 8 px (`gap-2`) between the items of a stack. A record's main column and a pane take `py-6`. A card's padding is 16 px (`p-4`). Pages: all. Check: reviewer.
 
-**TY3** Show the most work per screen: a list shows its rows from the top of the panel, with no hero block, summary cards or tall empty bodies above them. Linear: the issue list. Pages: agents, priorities, delivery. Check: reviewer.
-
-## Type (TY4 to TY8)
+## Type (TY4 to TY9)
 
 **TY4** Type comes only from `SurfaceTitle`, `Heading` and `textVariants`; `tokens.md` lists the recipes. No raw `text-*`, `font-*`, `leading-*` or `tracking-*` class in a page. Body and rows are 14 px; metadata is 12 px; a metric's figure is 16 px; a record's title is 20 px. Linear publishes no app text size (its site uses 13 and 15 px); this app keeps the 14/12 scale. Check: a design-rule test fails on a raw size, weight, `leading-*` or `tracking-*` class outside `packages/ui`, an arbitrary size or weight (`text-[13px]`, `font-[550]`) included. `font-mono` is the code face (`tokens.md`), not a size, so the test allows it.
 
@@ -49,3 +52,5 @@ So a view header (`px-gutter`), a filter row, a group header's label, a list row
 **TY7** Ids, counts, times and numbers in columns use tabular figures (`tabular-nums`). An issue key is in the text face, `muted-foreground`. Geist Mono is for code values only: a commit hash, a branch, a path, a command. Linear: issue ids in the row. Check: reviewer.
 
 **TY8** A label is a noun or a verb with its object, in sentence case: "Create issue", "Status", "Copy link". No full sentence in a sidebar row, a menu row, a button or a palette row. Check: reviewer.
+
+**TY9** Reading text (a description, a spec, a document, a message body) is the `reading` recipe of `packages/ui/src/lib/typography.ts`: a 16 px body, headings at 20, 16 and 14 px, so no heading in a body is larger than its record's title. The measure is `max-w-180`, set once by the column (IV2), never by the text's own stylesheet. A code block is `bg-muted`. `src/markdown.css` names tokens only. Check: reviewer; the design-rule tests for the stylesheet's literals.
