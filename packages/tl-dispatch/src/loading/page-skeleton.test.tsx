@@ -48,6 +48,30 @@ describe("PageFallback", () => {
     });
   });
 
+  test("a grouped list's fallback starts with the band, as the read's grouped skeleton does", async () => {
+    await onFakeClock(async () => {
+      for (const [kind, lines] of [
+        ["grouped-list", 1],
+        ["grouped-two-line-list", 2],
+      ] as const) {
+        const Fallback = pageFallbackFor(kind);
+        const route = render(<Fallback />);
+        cleanups.push(() => route.unmount());
+        const read = render(<SkeletonRows grouped label="Loading the page" lines={lines} />);
+        cleanups.push(() => read.unmount());
+        await tick(250);
+        const status = route.container.querySelector('[role="status"]');
+        expect(status?.firstElementChild?.getAttribute("data-slot")).toBe("group-header-skeleton");
+        // The same markup under the bar, so nothing moves 36 px when the page's code arrives.
+        expect(status?.outerHTML).toBe(
+          read.container.querySelector('[role="status"]')?.outerHTML ?? ""
+        );
+        route.unmount();
+        read.unmount();
+      }
+    });
+  });
+
   test("a page that is not a list loads as its header's bar alone, flush, with no rows", async () => {
     await onFakeClock(async () => {
       const view = render(<PageFallback />);

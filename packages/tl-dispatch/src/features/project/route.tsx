@@ -1,5 +1,5 @@
 import { lazyNamed } from "@/loading/lazy-named";
-import { listLayout } from "@/navigation/page";
+import { groupedListLayout } from "@/navigation/page";
 import { pageRoute } from "@/navigation/page-route";
 import { routes } from "@/navigation/routes";
 import type { AppPage } from "@/shell/page-layout";
@@ -15,13 +15,13 @@ export const project = {
     overview: pageRoute({
       ...routes.project.overview,
       element: <ProjectIssuesPage page={routes.project.overview} />,
-      layout: listLayout,
+      layout: groupedListLayout,
     }),
     architecture: pageRoute({ ...routes.project.architecture, element: <ProjectPage /> }),
     issues: pageRoute({
       ...routes.project.issues,
       element: <ProjectIssuesPage page={routes.project.issues} />,
-      layout: listLayout,
+      layout: groupedListLayout,
     }),
     documents: pageRoute({ ...routes.project.documents, element: <ProjectPage /> }),
   },

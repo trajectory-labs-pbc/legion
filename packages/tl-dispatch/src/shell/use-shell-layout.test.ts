@@ -12,7 +12,14 @@ describe("pageFallbackOf", () => {
   });
 
   test("a page loads as the skeleton its layout names; a page that names none, its header bar alone", () => {
-    const kinds = ["list", "two-line-list", "record", "dashboard"] as const;
+    const kinds = [
+      "list",
+      "two-line-list",
+      "grouped-list",
+      "grouped-two-line-list",
+      "record",
+      "dashboard",
+    ] as const;
     for (const kind of kinds)
       expect(pageFallbackOf(false, undefined, kind)).toBe(pageFallbackFor(kind));
     // One fallback for each kind, none of them the bare header bar's.

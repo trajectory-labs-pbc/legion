@@ -96,9 +96,9 @@ export function SkeletonRows({
   );
 }
 
-/** What a page's skeleton draws while the page loads (ES4): a list's rows of one or two lines, a
- *  record's header, or a dashboard's card outlines. */
-export type PageSkeletonKind = "list" | "two-line-list" | "record" | "dashboard";
+/** What a page's skeleton draws while the page loads (ES4): a list's rows of one or two lines,
+ *  under a band when the list is grouped, a record's header, or a dashboard's card outlines. */
+export type PageSkeletonKind = `${"" | "grouped-"}${"" | "two-line-"}list` | "record" | "dashboard";
 
 /** A header's bar while its page loads: the frame's control, as the real header draws it (FR5),
  *  and a still title. */
@@ -121,24 +121,27 @@ export function PageSkeleton({
   kind?: PageSkeletonKind;
 }): ReactNode {
   if (kind === "record") return <RecordSkeleton label={label} />;
-  // With no kind the bar is all that draws, so it is the status's own part: an empty status has
-  // no size, and readers and checks would find it hidden.
-  if (kind === undefined) {
-    return (
-      <div aria-busy="true" className="flex min-h-0 flex-1 flex-col">
+  return (
+    <div aria-busy="true" className="flex min-h-0 flex-1 flex-col">
+      {kind === undefined ? (
+        // The bar is all that draws, so it is the status's own part: an empty status has no
+        // size, and readers and checks would find it hidden.
         <LoadingState label={label}>
           <SkeletonBar />
         </LoadingState>
-      </div>
-    );
-  }
-  return (
-    <div aria-busy="true" className="flex min-h-0 flex-1 flex-col">
-      <SkeletonBar />
-      {kind === "dashboard" ? (
-        <DashboardSkeleton label={label} />
       ) : (
-        <SkeletonRows label={label} lines={kind === "list" ? 1 : 2} />
+        <>
+          <SkeletonBar />
+          {kind === "dashboard" ? (
+            <DashboardSkeleton label={label} />
+          ) : (
+            <SkeletonRows
+              grouped={kind.startsWith("grouped-")}
+              label={label}
+              lines={kind.endsWith("two-line-list") ? 2 : 1}
+            />
+          )}
+        </>
       )}
     </div>
   );
@@ -208,14 +211,17 @@ function fallbackOf(kind?: PageSkeletonKind): () => ReactNode {
 /** What shows while a page with no skeleton kind loads: the header's bar alone. */
 export const PageFallback = fallbackOf();
 
-const KIND_FALLBACKS: Record<PageSkeletonKind, () => ReactNode> = {
-  list: fallbackOf("list"),
-  "two-line-list": fallbackOf("two-line-list"),
-  record: fallbackOf("record"),
-  dashboard: fallbackOf("dashboard"),
-};
+const kindFallbacks = new Map<PageSkeletonKind | undefined, () => ReactNode>([
+  [undefined, PageFallback],
+]);
 
-/** The route fallback of a page whose layout names this skeleton: one component for each kind. */
+/** The route fallback of a page whose layout names this skeleton: one component for each kind,
+ *  made the first time a route asks, so a page's fallback stays the same component. */
 export function pageFallbackFor(kind?: PageSkeletonKind): () => ReactNode {
-  return kind === undefined ? PageFallback : KIND_FALLBACKS[kind];
+  let fallback = kindFallbacks.get(kind);
+  if (fallback === undefined) {
+    fallback = fallbackOf(kind);
+    kindFallbacks.set(kind, fallback);
+  }
+  return fallback;
 }

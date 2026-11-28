@@ -215,6 +215,21 @@ describe("each page's layout", () => {
     expect(pageAt("/agents", "")?.layout?.flush).toBe(true);
   });
 
+  test.each([
+    ["/agents", "grouped-list"],
+    ["/projects/ACME/issues", "grouped-list"],
+    ["/projects/ACME", "grouped-list"],
+    ["/", "grouped-two-line-list"],
+    ["/?group=priority", "grouped-two-line-list"],
+    ["/?group=none", "two-line-list"],
+    ["/credentials/request", "grouped-two-line-list"],
+    ["/answers", "two-line-list"],
+    ["/priorities", "list"],
+  ])("a grouped list's route names a grouped skeleton, so its fallback starts with the band: %s", (address, kind) => {
+    const url = new URL(address, "https://dispatch.test");
+    expect(pageAt(url.pathname, url.search)?.layout?.skeleton).toBe(kind);
+  });
+
   test.each(ADDRESSES)("SHL-30 at %s, follows upstream's rules for the frame", (address) => {
     const url = new URL(address, "https://dispatch.test");
     const upstream = upstreamLayout(url.pathname, url.search);
