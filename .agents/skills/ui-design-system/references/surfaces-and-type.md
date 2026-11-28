@@ -20,7 +20,21 @@ The tokens are in `tokens.md`.
 
 **TY1** Heights: a list row 36 px (`h-list-row-1`), and 56 px with two lines on the Inbox and Answered by you (`h-list-row-2`), a sidebar row 28 px, a property row 32 px, the view header 44 px, a header control 28 px (`size="sm"`), a form control 32 px (the default). On a coarse pointer every control reaches 44 px. Linear: list and sidebar density. Check: the control-height test; reviewer for rows.
 
-**TY2** Spacing inside a row is 8 px between parts and 12 px at each end. A page's padding is 0 for a list (rows reach the panel's edges) and 24 px for a record's main column. Linear: the issue list. Check: reviewer.
+**TY2** Spacing inside a row is 8 px between parts (`gap-2`). A row's ends take `px-row-pad`, and `ListRow` holds itself `mx-inset` in from its column's edges, so a group header's band between rows can still reach them (GP2). Check: reviewer.
+
+## Spacing (GP)
+
+**GP1** Spacing comes from one scale: the steps `0`, `0.5`, `1`, `1.5`, `2`, `3`, `4`, `6` and `8` (0, 2, 4, 6, 8, 12, 16, 24 and 32 px), and the layout tokens of GP2. No other step (`2.5`, `5`, `10`, `12`, `32`) and no arbitrary value. Pages: all. Check: the design-rule tests refuse a padding, margin, gap or space class off the scale in tl-dispatch and in `packages/ui/src/blocks`.
+
+**GP2** Three tokens place every part of a page, and each is a `--spacing-*` token of `packages/ui/src/styles/theme.css`.
+`gutter` is the distance from the content panel's edge to the first text or glyph of a line: 24 px, and 16 px below 768 px.
+`inset` holds a list's rows, the sidebar's rows and a pane's rows in from the edge of their column: 8 px, and 4 px below 768 px.
+`row-pad` is a row's own padding at each end: `gutter` minus `inset`, 16 px and 12 px.
+So a view header (`px-gutter`), a filter row, a group header's label, a list row's text (`mx-inset` and `px-row-pad`, both inside `ListRow`), a record's main column, a peek and a reading pane all start their text at the same x. Pages: all. Check: `packages/ui`'s style test holds `row-pad` to `gutter` minus `inset`; the prototype tour's browser test measures the x of the `h1`, the first group header's label and the first row's text at 1440 and 390 px.
+
+**GP3** Every highlight has one shape: a row the pointer or the keys highlight, a selected row, the current sidebar row, a menu entry and a palette option are each a `rounded-md` (6 px) fill inside their column's inset, never a fill from edge to edge. A group header's band (LR7) and a table's row are not highlights and reach the edges. Linear: the Inbox and the sidebar. Pages: all. Check: `ListRow`'s test; reviewer.
+
+**GP4** The vertical rhythm has three steps: 24 px (`gap-6`) between the sections of a page or a pane, 12 px (`gap-3`) between a section's heading and its body, and 8 px (`gap-2`) between the items of a stack. A record's main column and a pane take `py-6`. A card's padding is 16 px (`p-4`). Pages: all. Check: reviewer.
 
 **TY3** Show the most work per screen: a list shows its rows from the top of the panel, with no hero block, summary cards or tall empty bodies above them. Linear: the issue list. Pages: agents, priorities, delivery. Check: reviewer.
 

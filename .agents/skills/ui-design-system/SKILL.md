@@ -13,7 +13,7 @@ Each rule in the references has an ID, and a reviewer cites the ID of each rule 
 
 - `references/tokens.md` before you choose a colour, a surface, a size or a type style.
 - `references/frame-and-lists.md` when you build the frame, a list, a board or a group header (FR, LR).
-- `references/surfaces-and-type.md` when you choose a surface, a border, a height, a spacing or a type style (SU, TY).
+- `references/surfaces-and-type.md` when you choose a surface, a border, a height, a spacing or a type style (SU, TY, GP).
 - `references/records-and-status.md` when you build a record's page, a peek, a property, a status or a priority (IV, SP, IE).
 - `references/keyboard-and-feedback.md` when you add a key, a menu, a cursor, an empty state, a toast, motion or focus (KB, CX, PT, ES, TO, MO, FO).
 - `.agents/skills/commands/SKILL.md` for how keys, buttons and menu rows read the command catalog.
@@ -26,6 +26,7 @@ Read each in its reference before you build what it names.
 - **LR1** list rows of one line or two; **LR3** one highlight for pointer and keys; **LR5** selection and its bar (`references/frame-and-lists.md`).
 - **IV3** the peek; **SP1** status and priority glyphs; **IE1** editing a property in place (`references/records-and-status.md`).
 - **SU1, SU2** no shadow at rest and no coloured stripe (`references/surfaces-and-type.md`).
+- **GP1, GP2, GP3** one spacing scale, the `gutter`, `inset` and `row-pad` tokens, and one highlight shape (`references/surfaces-and-type.md`); **MO2** one fade from three constants (`references/keyboard-and-feedback.md`).
 - **KB2, KB3** one command per action, and one-key commands on the subject; **CX1** the context menu; **ES1** empty views; **TO1** toasts (`references/keyboard-and-feedback.md`).
 
 ## Components: use, change or add

@@ -58,7 +58,7 @@ Keys come from the command catalog (`.agents/skills/commands/SKILL.md`); this fi
 
 **MO1** Row hover and highlight change with no transition, in and out. Linear: the hover with no fade-out. Check: reviewer; (new) the MO2 test.
 
-**MO2** Motion is a fade of 150 to 200 ms, opacity only: about 150 ms for a popover, menu or tooltip, about 200 ms for a dialog, sheet or peek. An exit is a fade no longer than the entry. Check: `packages/ui`'s style test holds it for the components. In tl-dispatch, (new) a design-rule test for durations and animated properties; it must refuse `motion-safe:transition-colors`, which the design-rule test accepts today.
+**MO2** Motion is one opacity fade, in and out, from three class constants of `packages/ui/src/lib/overlay-styles.ts`. `popupMotion` (`--duration-popup`, 150 ms) is for a popover, menu, select, combobox, tooltip, hover card or toast. `modalPopupMotion` (`--duration-modal`, 200 ms) is for a dialog, alert dialog, sheet, drawer and their scrim. `panelMotion` (`--duration-modal`, through `@starting-style`) is for a part the app shows in the page: a peek, a reading pane, a selection bar, an inline alert. It fades in, and the part leaves at once, as Linear's peek does. Every part that appears or leaves takes one of the three. Check: `packages/ui`'s style test holds the components to them; the design-rule tests refuse any `transition*`, `duration-*`, `ease-*`, `delay-*` or `animate-*` class in tl-dispatch, so a page can only use the constants.
 
 **MO3** No stagger on lists, no blur, no move or scale when an overlay opens, no scale on press, no bounce, no pulse or shimmer. Linear: removed its pulsing animation. Check: reviewer.
 
