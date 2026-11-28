@@ -20,6 +20,7 @@ import { useSession } from "@/data/session";
 import { useInboxAddress, useInboxItem, usePageNavigate } from "@/navigation/hooks";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
+import { useUnfoldNamedRow } from "@/parts/fold-group";
 import { useRecordList } from "@/parts/record-list";
 import { ViewHeader } from "@/parts/view-header";
 import { READING_PANE_QUERY, useMediaQuery } from "@/upstream/shell";
@@ -79,6 +80,17 @@ export function InboxView({ parts: { BlockedOnYou } }: { parts: UpstreamInboxPar
   const [shown, setShown] = useState<Shown>();
 
   const data = list.state === "ready" ? list.data : undefined;
+  // `?item=` naming a row in a folded band opens that band, as upstream's Inbox does (LR7).
+  const itemGroup =
+    item === undefined
+      ? undefined
+      : data?.groups.find((group) => group.rows.some((row) => rowFacts(row).id === item));
+  useUnfoldNamedRow(
+    item,
+    itemGroup?.key,
+    itemGroup !== undefined && itemGroup.label !== undefined && folded.has(itemGroup.key),
+    toggleFold
+  );
   const rows = walkOrder(data, folded);
   const order = [...rows.keys()];
   const openRow = item === undefined ? undefined : rows.get(item);
@@ -142,9 +154,14 @@ export function InboxView({ parts: { BlockedOnYou } }: { parts: UpstreamInboxPar
           credentialsHold: credentialsHoldEmptyList(requests),
         })
       : undefined;
+  // The rows the list holds, once it is read; the dismissed view lists none here (FR3).
+  const count =
+    data === undefined || address.show === "dismissed"
+      ? undefined
+      : data.groups.reduce((sum, group) => sum + group.rows.length, 0);
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      <ViewHeader tabs={TABS} title="Inbox" />
+      <ViewHeader count={count} tabs={TABS} title="Inbox" />
       <div className="relative flex min-h-0 flex-1">
         <div className="flex min-h-0 min-w-75 flex-1 flex-col overflow-y-auto">
           {/* Hidden while it draws nothing, so no empty gutter sits above the list. */}

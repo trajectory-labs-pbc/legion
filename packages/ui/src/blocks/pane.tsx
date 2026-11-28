@@ -2,14 +2,14 @@ import { cn } from "cn";
 import type { ComponentProps, ReactNode } from "react";
 
 import { headerBarClass, headerEndClass } from "#registry/legion/lib/header-styles";
-import { headingVariants, textVariants } from "#registry/legion/lib/typography";
+import { headingVariants, textBoxClass, textVariants } from "#registry/legion/lib/typography";
 import { isDrawn } from "#registry/legion/lib/utils";
 import { OverlayOutline, SurfaceTitle } from "#registry/legion/ui/heading";
 
 /** A record's pane (IV3), the peek and the Inbox's reading pane alike: a column at the content
  *  panel's right, `bg-card` with a line at its left and no shadow. A 44 px bar with `context` at
  *  the left and `close` at the right; a body that scrolls, with the title (an h2), the properties
- *  from edge to edge and then `children` on the gutter; and, with `foot`, a 44 px foot bar with a
+ *  from edge to edge and then `children` in the text box on the gutter (IV2); and, with `foot`, a 44 px foot bar with a
  *  line above it. The caller places the column, and fades it in on the part that mounts with it. */
 function Pane({
   context,
@@ -74,7 +74,9 @@ function Pane({
           </div>
           {properties}
           {isDrawn(children) ? (
-            <div className="flex max-w-180 flex-col gap-6 px-gutter">{children}</div>
+            <div className={cn(textBoxClass, "px-gutter")} data-slot="pane-text">
+              {children}
+            </div>
           ) : null}
         </div>
       </OverlayOutline>

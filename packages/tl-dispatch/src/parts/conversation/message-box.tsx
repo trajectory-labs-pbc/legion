@@ -20,17 +20,20 @@ export function MessageBox({
   placeholder: string;
 }): ReactNode {
   return (
-    <div className="mx-auto flex w-full max-w-180 items-end gap-2 px-gutter pb-6">
-      <Textarea
-        aria-label={label}
-        className="max-h-48 flex-1 resize-none overflow-y-auto"
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={placeholder}
-        rows={1}
-        value={value}
-      />
-      {/* Greyed while the box is empty, as a chat's Send is, rather than gone. */}
-      <CommandButton commandId="conversation.send" showIfDisabled variant="default" />
+    // On the turns' measure: the box's edges line up with the text above it (IV2).
+    <div className="px-gutter pb-6">
+      <div className="mx-auto flex w-full max-w-180 items-end gap-2">
+        <Textarea
+          aria-label={label}
+          className="max-h-48 flex-1 resize-none overflow-y-auto"
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={placeholder}
+          rows={1}
+          value={value}
+        />
+        {/* Greyed while the box is empty, as a chat's Send is, rather than gone. */}
+        <CommandButton commandId="conversation.send" showIfDisabled variant="default" />
+      </div>
     </div>
   );
 }

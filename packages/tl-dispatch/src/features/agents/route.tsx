@@ -1,6 +1,6 @@
 import { prefetchOf } from "@/data/prefetch";
 import { lazyNamed } from "@/loading/lazy-named";
-import { listLayout } from "@/navigation/page";
+import { flushLayout, listLayout } from "@/navigation/page";
 import { pageRoute } from "@/navigation/page-route";
 import { routes } from "@/navigation/routes";
 import type { AppPage } from "@/shell/page-layout";
@@ -30,8 +30,9 @@ export const agents = {
     }),
     broadcasts: pageRoute({ ...routes.agents.broadcasts, element: <BroadcastsPage /> }),
     broadcast: pageRoute({ ...routes.agents.broadcast, element: <BroadcastPage /> }),
-    // Draws nothing: the shell mounts live views outside the routes.
-    live: pageRoute({ ...routes.agents.live, element: <LiveViewRoute /> }),
+    // Draws nothing: the shell mounts live views outside the routes. The conversation is a
+    // rebuilt record and frames itself (FR4).
+    live: pageRoute({ ...routes.agents.live, element: <LiveViewRoute />, layout: flushLayout }),
     artifact: pageRoute({ ...routes.agents.artifact, element: <AgentArtifactPage /> }),
   },
   views: ["features/agents/**"],

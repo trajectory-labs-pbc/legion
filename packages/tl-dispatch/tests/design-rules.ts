@@ -61,6 +61,9 @@ export const RULES = {
     "no wide left edge: only a column divider draws `border-l`, 1 px; a quote is muted text with `pl-4` and no line (rule SU2)",
   recordLink:
     "a link to a record's page comes from `src/parts/refs`: no `PageLink` to `routes.issue.issue`, `routes.agents.live`, `routes.project.overview`, `routes.priorities.priority` or `routes.document.document` outside it (rule RF2)",
+  recordFrame:
+    "a rebuilt record frames itself: the `pageRoute` of `routes.agents.live`, `routes.priorities.priority` or `routes.document.document` names its `layout` (`flushLayout`) (rules FR4, IV4)",
+  peek: "a peek is built on `Peek` of `src/parts/record-list`: no `Pane` outside it and the Inbox's reading pane (rule IV3)",
   spacing:
     "spacing off the scale: a padding, margin, gap or space class takes 0, 0.5, 1, 1.5, 2, 3, 4, 6 or 8, or the `gutter`, `inset`, `row-pad` or `px` length; only a control of the UI package's components pads itself by 2.5 (GP1)",
   markdownLiteral:
@@ -1107,6 +1110,49 @@ function recordLinkViolations(file: SourceFile, source: ts.SourceFile): DesignVi
   return violations;
 }
 
+// ---- One record frame and one peek ----
+/** The routes of the records the app rebuilt, which frame themselves. */
+const REBUILT_RECORD_ROUTE = /^routes\.(agents\.live|priorities\.priority|document\.document)$/;
+/** The files that may draw a `Pane`: the peek, and the Inbox's reading pane beside its list. */
+const PANE_FILES = new Set(["src/parts/record-list/peek.tsx", "src/features/inbox/pane.tsx"]);
+
+/** Each `pageRoute` of a rebuilt record that names no layout, and each `Pane` drawn outside the
+ *  peek and the Inbox's pane (rules IV3 and IV4). */
+function recordFrameViolations(file: SourceFile, source: ts.SourceFile): DesignViolation[] {
+  const violations: DesignViolation[] = [];
+  const refuse = refuserOf(file, source, violations);
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isCallExpression(node) &&
+      node.expression.getText() === "pageRoute" &&
+      node.arguments[0] !== undefined &&
+      ts.isObjectLiteralExpression(node.arguments[0])
+    ) {
+      const fields = node.arguments[0].properties;
+      const record = fields.some(
+        (field) =>
+          ts.isSpreadAssignment(field) && REBUILT_RECORD_ROUTE.test(field.expression.getText())
+      );
+      const framed = fields.some(
+        (field) =>
+          (ts.isPropertyAssignment(field) || ts.isShorthandPropertyAssignment(field)) &&
+          field.name.getText() === "layout"
+      );
+      if (record && !framed) refuse(node, node.getText(), RULES.recordFrame);
+    }
+    if (
+      !PANE_FILES.has(file.path) &&
+      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+      node.tagName.getText() === "Pane"
+    ) {
+      refuse(node, "<Pane>", RULES.peek);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return violations;
+}
+
 const UPSTREAM_THEME = join(UPSTREAM_WEB, "theme") + sep;
 
 export interface DesignOptions {
@@ -1146,6 +1192,7 @@ export async function designViolations(
         ...scriptViolations(file, source, lines, stripes),
         ...doorViolations(file, source),
         ...recordLinkViolations(file, source),
+        ...recordFrameViolations(file, source),
         ...listViolations(file, source),
       ];
     }),

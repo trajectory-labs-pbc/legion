@@ -243,6 +243,18 @@ const PLACED: readonly [string, string, readonly string[]][] = [
   ],
   ["src/parts/refs/x.tsx", "<PageLink page={routes.document.document} params={p} />", []],
   ["src/features/x/list-link.tsx", "<PageLink page={routes.priorities.list} />", []],
+  [
+    "src/features/x/route.tsx",
+    "pageRoute({ ...routes.priorities.priority, element: <P /> });",
+    [RULES.recordFrame],
+  ],
+  [
+    "src/features/y/route.tsx",
+    "pageRoute({ ...routes.document.document, element: <D />, layout: flushLayout });\npageRoute({ ...routes.priorities.list, element: <L /> });",
+    [],
+  ],
+  ["src/features/x/peek.tsx", "<Pane close={null} title={t} />", [RULES.peek]],
+  ["src/parts/record-list/peek.tsx", "<Pane close={null} title={t} />", []],
   ["src/upstream/fetch.ts", "new WebSocket(url);", []],
   [
     "src/shell/own-fetch.tsx",

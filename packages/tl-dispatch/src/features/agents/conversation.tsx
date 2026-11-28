@@ -1,3 +1,4 @@
+import { RecordHeader } from "@legion/ui/blocks/record-header";
 import { EmptyState } from "@legion/ui/blocks/states";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
@@ -13,11 +14,9 @@ import {
   type TurnState,
   useAgentConversation,
 } from "@/data/agent-conversation";
-import { PageLink } from "@/navigation/page-link";
-import { routes } from "@/navigation/routes";
 import { Message, MessageBox, MessageList, ToolCallLine } from "@/parts/conversation";
 import { Markdown } from "@/parts/markdown";
-import { ViewHeader } from "@/parts/view-header";
+import { AgentBreadcrumb } from "@/parts/refs";
 
 const STATUS_WORDS: Record<AgentStreamStatus, string> = {
   connecting: "Connecting",
@@ -105,18 +104,12 @@ export function AgentConversation({
       {front ? (
         <ConversationCommands canSend={conversation.draft.trim() !== ""} send={conversation.send} />
       ) : null}
-      <ViewHeader
+      <RecordHeader
+        breadcrumb={<AgentBreadcrumb name={conversation.agentName} />}
         end={
-          <span className="flex items-center gap-2">
-            <Text size="caption" tone="muted">
-              {status}
-            </Text>
-            <PageLink page={routes.agents.list}>
-              <Text size="caption" tone="muted">
-                All agents
-              </Text>
-            </PageLink>
-          </span>
+          <Text size="caption" tone="muted">
+            {status}
+          </Text>
         }
         title={conversation.agentName}
       />

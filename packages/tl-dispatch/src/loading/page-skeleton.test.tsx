@@ -4,7 +4,8 @@ import { onFakeClock, tick } from "../../tests/upstream";
 import {
   ListPageFallback,
   PageFallback,
-  ReadingSkeleton,
+  PaneSkeleton,
+  RecordSkeleton,
   SkeletonRows,
   TwoLineListPageFallback,
 } from "./page-skeleton";
@@ -71,12 +72,12 @@ describe("PageFallback", () => {
   });
 });
 
-describe("ReadingSkeleton", () => {
-  test("draws a document's frame at once, and its still text lines after the one wait", async () => {
+describe("RecordSkeleton", () => {
+  test("draws a record's frame at once, and its header's still breadcrumb and title after the one wait, with no rows", async () => {
     await onFakeClock(async () => {
-      const view = render(<ReadingSkeleton label="Loading document" />);
+      const view = render(<RecordSkeleton label="Loading document" />);
       cleanups.push(() => view.unmount());
-      const frame = view.container.querySelector('[data-slot="reading-skeleton"]');
+      const frame = view.container.querySelector('[data-slot="record-skeleton"]');
       const lines = () => view.container.querySelectorAll('[data-slot="skeleton"]');
       expect(frame?.getAttribute("aria-busy")).toBe("true");
       expect(frame?.querySelector('[role="status"]')?.getAttribute("aria-label")).toBe(
@@ -84,8 +85,23 @@ describe("ReadingSkeleton", () => {
       );
       expect(lines()).toHaveLength(0);
       await tick(250);
-      // The title's bar and six lines of text.
-      expect(lines()).toHaveLength(7);
+      // The breadcrumb and the title, and nothing of the body.
+      expect(lines()).toHaveLength(2);
+      expect(view.container.querySelector('[data-slot="list-row-skeleton"]')).toBeNull();
+    });
+  });
+});
+
+describe("PaneSkeleton", () => {
+  test("draws three still lines after the one wait, and no sentence", async () => {
+    await onFakeClock(async () => {
+      const view = render(<PaneSkeleton label="Loading messages" />);
+      cleanups.push(() => view.unmount());
+      const lines = () => view.container.querySelectorAll('[data-slot="skeleton"]');
+      expect(lines()).toHaveLength(0);
+      await tick(250);
+      expect(lines()).toHaveLength(3);
+      expect(view.container.textContent).toBe("");
     });
   });
 });

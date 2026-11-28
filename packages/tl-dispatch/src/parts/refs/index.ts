@@ -1,3 +1,4 @@
+export { AgentBreadcrumb, DocumentBreadcrumb, PriorityBreadcrumb } from "./breadcrumb";
 export {
   AgentLink,
   AskLink,

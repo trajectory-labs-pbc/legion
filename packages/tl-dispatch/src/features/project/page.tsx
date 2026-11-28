@@ -74,7 +74,8 @@ function IssueGroups({
       title: statusLabel(group.status),
       rows: group.issues,
     })),
-    (issue) => issue.key
+    (issue) => issue.key,
+    item
   );
   const { highlighted, highlight } = useRecordList({
     ids: folds.walk.map((issue) => issue.key),
@@ -135,6 +136,7 @@ function ProjectIssues({ address }: { address: IssuesAddress }): ReactNode {
   return (
     <section className="flex min-h-0 flex-1 flex-col">
       <ViewHeader
+        count={issues.state === "ready" ? issues.data.length : undefined}
         end={issues.state === "ready" ? <Progress issues={issues.data} /> : undefined}
         tabs={tabs}
         title={name}

@@ -18,7 +18,16 @@ export const useListFolds = create<ListFolds>()(
       toggleFold: (list, group) =>
         set(({ folded }) => {
           const { [group]: was, ...others } = folded[list] ?? {};
-          return { folded: { ...folded, [list]: was ? others : { ...others, [group]: true } } };
+          const lists = Object.fromEntries(
+            Object.entries(folded).filter(([name]) => name !== list)
+          );
+          const groups: Readonly<Record<string, true>> = was
+            ? others
+            : { ...others, [group]: true };
+          // A list with nothing folded keeps no entry.
+          return {
+            folded: Object.keys(groups).length === 0 ? lists : { ...lists, [list]: groups },
+          };
         }),
     }),
     { name: "tl-dispatch.list-folds", version: 1, storage: browserStorage() }

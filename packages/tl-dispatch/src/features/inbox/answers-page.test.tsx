@@ -19,6 +19,8 @@ describe("Answered by you", () => {
     const row = await screen.findByRole("link", { name: /Which release path\?/ });
     expect(row.getAttribute("href")).toBe(`/issues/CORE-1/asks/${ANSWERED_ASK.ask_id}`);
     expect(row.textContent).toContain("Answered: Ship · Go now.");
+    // The header counts the rows the view lists, once they are read (FR3).
+    expect(document.querySelector('[data-slot="count"]')?.textContent).toBe("1");
     expect(screen.getByRole("link", { name: "Answered" }).getAttribute("aria-current")).toBe(
       "page"
     );
