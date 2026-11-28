@@ -64,10 +64,23 @@ export function pageOfRows<Row>(
 /** How many rows the next Show more draws: a page, or the rest. */
 export const nextPageSize = (held: number) => Math.min(held, GROUP_PAGE);
 
+/** The field every row of a group shares, which its header shows as its glyph (LR7): an
+ *  urgency, a priority or a kind. None for Later and Needs you, whose rows are mixed, nor for a
+ *  grouping whose field has no glyph. */
+export function groupGlyphField(
+  grouping: InboxGrouping,
+  key: string
+): "urgency" | "priority" | "type" | undefined {
+  if (key === LATER_GROUP_KEY || key === NEEDS_YOU_GROUP_KEY) return undefined;
+  if (grouping === "needs-you") return "urgency";
+  return grouping === "urgency" || grouping === "priority" || grouping === "type"
+    ? grouping
+    : undefined;
+}
+
 /** Whether a group's rows are all of one urgency, which its header then shows (LR7). */
 export const groupShowsUrgency = (grouping: InboxGrouping, key: string) =>
-  key !== LATER_GROUP_KEY &&
-  (grouping === "urgency" || (grouping === "needs-you" && key !== NEEDS_YOU_GROUP_KEY));
+  groupGlyphField(grouping, key) === "urgency";
 
 // An agent filter and `?section=needs-you` narrow the list to asks, as upstream's do.
 const asksOnly = ({ agent, section }: InboxListAddress) =>

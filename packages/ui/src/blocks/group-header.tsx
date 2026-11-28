@@ -54,7 +54,12 @@ function GroupHeader({
         <span className="flex w-4 shrink-0" data-slot="group-header-fold">
           <FoldMark />
         </span>
-        {isDrawn(glyph) ? <span className="flex shrink-0">{glyph}</span> : null}
+        {/* The name says what the glyph shows, so a reader hears it once. */}
+        {isDrawn(glyph) ? (
+          <span aria-hidden="true" className="flex shrink-0">
+            {glyph}
+          </span>
+        ) : null}
         <span className={cn(textVariants({ weight: "medium" }), "min-w-0 truncate")}>{title}</span>
         {count === undefined ? null : <Count value={count} />}
       </button>

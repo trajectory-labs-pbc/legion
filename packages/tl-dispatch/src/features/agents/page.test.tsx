@@ -76,6 +76,16 @@ describe("the Agents page", () => {
     expect(where()).toBe(`/agents/${AGENTS[0]?.session_id}/live`);
   });
 
+  test("a group's header shows its state as its rows draw it", async () => {
+    await draw("/agents");
+    const header = document.querySelector("[data-slot=group-header]");
+    const row = document.querySelector("[data-slot=list-row]");
+    const label = (root: Element | null) =>
+      root?.querySelector('svg[role="img"]')?.getAttribute("aria-label");
+    expect(label(header)).toBe("Active");
+    expect(label(header)).toBe(label(row));
+  });
+
   test("the peek is in the address, its row is current, and Escape closes it", async () => {
     await draw(`/agents?item=${AGENTS[1]?.session_id}`);
     expect(screen.getByTestId("agent-peek")).toBeDefined();

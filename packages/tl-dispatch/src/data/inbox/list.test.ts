@@ -4,6 +4,7 @@ import type { InboxRow } from "@/upstream/contract";
 import { INBOX_ASKS, UNREAD_THREAD } from "../../../tests/inbox";
 import { reader } from "../../../tests/writes";
 import {
+  groupGlyphField,
   groupShowsUrgency,
   type InboxListAddress,
   inboxList,
@@ -75,6 +76,17 @@ describe("the Inbox's list", () => {
     expect(groupShowsUrgency("urgency", "high")).toBe(true);
     expect(groupShowsUrgency("urgency", "later")).toBe(false);
     expect(groupShowsUrgency("priority", "P0")).toBe(false);
+  });
+
+  test("a group's glyph is the field its rows share; none for Later, Needs you and other fields", () => {
+    expect(groupGlyphField("urgency", "high")).toBe("urgency");
+    expect(groupGlyphField("needs-you", "blocking")).toBe("urgency");
+    expect(groupGlyphField("priority", "0")).toBe("priority");
+    expect(groupGlyphField("type", "question")).toBe("type");
+    expect(groupGlyphField("priority", "later")).toBeUndefined();
+    expect(groupGlyphField("needs-you", NEEDS_YOU_GROUP_KEY)).toBeUndefined();
+    expect(groupGlyphField("project", "CORE")).toBeUndefined();
+    expect(groupGlyphField("waiting-on", "human")).toBeUndefined();
   });
 
   test("names the agent it is narrowed to, as its asks wrote it, else by its id alone", () => {

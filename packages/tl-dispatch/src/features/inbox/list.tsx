@@ -2,6 +2,7 @@ import { GroupHeader } from "@legion/ui/blocks/group-header";
 import { type ReactNode, useState } from "react";
 
 import {
+  groupGlyphField,
   groupShowsUrgency,
   type InboxGroup,
   type InboxGrouping,
@@ -14,8 +15,9 @@ import { type InboxRowFacts, rowFacts, rowOwner } from "@/data/inbox/row";
 import { usePlainRowText } from "@/data/inbox/row-words";
 import { List, type ListGroup } from "@/parts/list";
 import { NeedsYouMark } from "@/parts/needs-you";
+import { PriorityBars } from "@/parts/priority";
 import { OwnerRef } from "./owner-ref";
-import { InboxRowView } from "./row";
+import { InboxRowView, KindGlyph } from "./row";
 
 /** Where the list's pointer and keys stand: the highlighted row, the open one, and the folds. */
 export interface ListCursor {
@@ -27,15 +29,41 @@ export interface ListCursor {
   onFold: (key: string) => void;
 }
 
-/** A group's header: on the reader's own list, "Needs you" names itself and carries the mark
- *  in place of the count (INB-56). */
+/** The glyph a group's rows share, as its rows would draw it (LR7): an urgency's or a
+ *  priority's bars, or a kind's icon. */
+function groupGlyph(grouping: InboxGrouping, group: InboxGroup): ReactNode {
+  const first = group.rows[0];
+  const field = groupGlyphField(grouping, group.key);
+  if (first === undefined || field === undefined) return undefined;
+  const facts = rowFacts(first);
+  if (field === "type") return <KindGlyph facts={facts} />;
+  if (field === "priority") {
+    return (
+      <PriorityBars
+        label={`Priority: ${facts.priority.label}`}
+        rank={{ priority: facts.priority.value }}
+      />
+    );
+  }
+  return facts.kind === "ask" ? (
+    <PriorityBars
+      label={`Urgency: ${facts.urgency.label}`}
+      rank={{ urgency: facts.urgency.value }}
+    />
+  ) : undefined;
+}
+
+/** A group's header with its glyph (LR7): on the reader's own list, "Needs you" names itself
+ *  and carries the mark in place of the count (INB-56). */
 function InboxGroupHeader({
   group,
+  grouping,
   own,
   open,
   onOpenChange,
 }: {
   group: InboxGroup;
+  grouping: InboxGrouping;
   own: boolean;
   open: boolean;
   onOpenChange: () => void;
@@ -44,6 +72,7 @@ function InboxGroupHeader({
   return (
     <GroupHeader
       count={mark ? undefined : group.rows.length}
+      glyph={groupGlyph(grouping, group)}
       onOpenChange={onOpenChange}
       open={open}
       title={
@@ -129,6 +158,7 @@ export function InboxGroups({
         group.label === undefined ? undefined : (
           <InboxGroupHeader
             group={group}
+            grouping={grouping}
             onOpenChange={() => cursor.onFold(group.key)}
             open={open}
             own={list.own}

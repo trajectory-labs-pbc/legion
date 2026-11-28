@@ -88,6 +88,11 @@ describe("the new Inbox's list", () => {
     // The thread is in Needs you; the ask whose turn is an agent's is under its urgency.
     expect(headerOf("Agent: Done.")).toBe(first ?? null);
     expect(headerOf("Is the retry fixed?")?.textContent).toContain("Blocking");
+    // Each urgency group shows its urgency as the rows' bars; Needs you shows its mark alone.
+    expect(
+      headerOf("Is the retry fixed?")?.querySelector('[aria-label="Urgency: Blocking"]')
+    ).not.toBeNull();
+    expect(first?.querySelector('[data-slot="bars-glyph"]')).toBeNull();
     // A row in an urgency group shows no urgency bars; one in Needs you does.
     expect(bars("Is the retry fixed?")).toBeNull();
     expect(bars("Which release path?")).not.toBeNull();
@@ -105,6 +110,18 @@ describe("the new Inbox's list", () => {
     await screen.findByText("Which release path?");
     expect(screen.queryByLabelText(/^Needs you/)).toBeNull();
     expect(headerOf("Which release path?")?.textContent).toContain("No priority");
+    expect(
+      headerOf("Which release path?")?.querySelector('[aria-label="Priority: No priority"]')
+    ).not.toBeNull();
+  });
+
+  test("?group=type gives each group its kind's icon, as the rows' badge draws it", async () => {
+    await draw("/?group=type");
+    await screen.findByText("Which release path?");
+    const glyph = headerOf("Which release path?")?.querySelector('svg[role="img"]');
+    expect(glyph?.getAttribute("aria-label")).toBe(
+      document.querySelector('[data-slot="list-row"] span[role="img"]')?.getAttribute("aria-label")
+    );
   });
 
   test("a snoozed ask waits in Later, which starts folded and opens on a click", async () => {
