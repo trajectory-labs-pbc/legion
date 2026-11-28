@@ -64,40 +64,39 @@ function IssueGroups({
   address: IssuesAddress;
 }): ReactNode {
   const navigate = usePageNavigate();
-  const groups = byStatus(issues);
-  const ordered = groups.flatMap((group) => group.issues);
-  const peekIssue = ordered.find((issue) => issue.key === item);
-  const { highlighted, highlight } = useRecordList({
-    ids: ordered.map((issue) => issue.key),
-    peeked: peekIssue?.key,
-    onOpen: (key) => navigate(routes.issue.issue, { params: { key } }),
-    onPeek: peek,
-  });
-  const listGroups = useFoldGroups(
+  const peekIssue = issues.find((issue) => issue.key === item);
+  const folds = useFoldGroups(
     "project-issues.status",
-    groups.map((group) => ({
+    byStatus(issues).map((group) => ({
       key: group.status,
       count: group.issues.length,
       glyph: <StatusGlyph status={group.status} />,
       title: statusLabel(group.status),
-      rows: group.issues.map((issue) => ({
-        key: issue.key,
-        node: (
-          <IssueRow
-            current={issue.key === peekIssue?.key}
-            highlighted={issue.key === highlighted}
-            issue={issue}
-            onHighlight={highlight}
-            showStatus={false}
-          />
-        ),
-      })),
-    }))
+      rows: group.issues,
+    })),
+    (issue) => issue.key
   );
+  const { highlighted, highlight } = useRecordList({
+    ids: folds.walk.map((issue) => issue.key),
+    peeked: peekIssue?.key,
+    onOpen: (key) => navigate(routes.issue.issue, { params: { key } }),
+    onPeek: peek,
+  });
   return (
     <div className="relative flex min-h-0 flex-1">
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
-        <ListView aria-label="Issues" groups={listGroups} />
+        <ListView
+          aria-label="Issues"
+          groups={folds.draw((issue) => (
+            <IssueRow
+              current={issue.key === peekIssue?.key}
+              highlighted={issue.key === highlighted}
+              issue={issue}
+              onHighlight={highlight}
+              showStatus={false}
+            />
+          ))}
+        />
       </div>
       {peekIssue === undefined ? null : <IssuePeek issue={peekIssue} />}
     </div>
