@@ -70,8 +70,8 @@ export const routes = {
     settings: routePath({ path: "/settings" }),
   },
   delivery: {
-    delivery: routePath({ path: "/delivery" }),
-    pipeline: routePath({ path: "/pipeline" }),
+    delivery: routePath({ path: "/delivery", search: ["window", "from", "to"] }),
+    pipeline: routePath({ path: "/pipeline", search: ["at"] }),
   },
   "machine-login": {
     machine: routePath({ path: "/credentials/machine" }),

@@ -5,6 +5,7 @@ export {
   ApiError,
   api,
   apiErrorMessage,
+  isDeliveryNotConfigured,
   isNoIdentity,
   isUnauthorized,
   NetworkError,

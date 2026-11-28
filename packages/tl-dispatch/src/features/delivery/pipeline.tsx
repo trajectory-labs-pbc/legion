@@ -1,0 +1,167 @@
+import { ListRow } from "@legion/ui/blocks/list-row";
+import { MetricCard, MetricFigure, MetricGrid } from "@legion/ui/blocks/metric-grid";
+import { Heading } from "@legion/ui/components/heading";
+import { Text } from "@legion/ui/components/text";
+import { Time } from "@legion/ui/components/time";
+import { type ReactNode, useId } from "react";
+
+import {
+  type DeliveryLeadTimeTiming,
+  type DeliveryPipelineResponse,
+  type DeliveryTiming,
+  usePipeline,
+} from "@/data/delivery";
+import { usePageSearch } from "@/navigation/hooks";
+import { routes } from "@/navigation/routes";
+import { useDocumentTitle } from "@/upstream/shell";
+import {
+  DayBars,
+  DeliveryHeader,
+  DeliveryRead,
+  dayPoints,
+  ExternalLink,
+  minutesText,
+  percentText,
+} from "./measures";
+
+/** A lead time's card: the median of the week on its target, a bar for each day's median. */
+function LeadTimeCard({
+  title,
+  timing,
+  target,
+}: {
+  title: string;
+  timing: DeliveryLeadTimeTiming;
+  target: number;
+}): ReactNode {
+  const median = timing.total.median_minutes;
+  return (
+    <MetricCard detail={`Target ${minutesText(target)}`} title={title}>
+      <MetricFigure
+        secondary={`${timing.total.n} pull requests, p90 ${minutesText(timing.total.p90_minutes)}`}
+        unit="median"
+        value={minutesText(median)}
+      />
+      <DayBars
+        floor={target}
+        label={`${title}, median each day`}
+        points={dayPoints(timing.days, (day) => day.median_minutes, minutesText, {
+          higher: false,
+          target,
+        })}
+        target={target}
+      />
+    </MetricCard>
+  );
+}
+
+/** A workflow's or a job's card: its median duration, how many runs passed, a bar a day. */
+function TimingCard({ title, timing }: { title: string; timing: DeliveryTiming }): ReactNode {
+  const { total } = timing;
+  return (
+    <MetricCard
+      detail={`${percentText(total.success_rate)} of ${total.n} runs passed`}
+      title={title}
+    >
+      <MetricFigure
+        secondary={`p90 ${minutesText(total.p90_minutes)}`}
+        unit="median"
+        value={minutesText(total.median_minutes)}
+      />
+      <DayBars
+        floor={total.p90_minutes ?? 1}
+        label={`${title}, median each day`}
+        points={dayPoints(timing.days, (day) => day.median_minutes, minutesText, { higher: false })}
+      />
+    </MetricCard>
+  );
+}
+
+/** A titled list of rows, or nothing when it has none. */
+function RowSection({ title, children }: { title: string; children: ReactNode[] }): ReactNode {
+  const id = useId();
+  if (children.length === 0) return null;
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-2">
+      <Heading id={id} size="group">
+        {title}
+      </Heading>
+      <div>{children}</div>
+    </section>
+  );
+}
+
+/** The week's lead times, its workflows' durations, and its failing and slowest jobs. */
+function PipelineBody({ data }: { data: DeliveryPipelineResponse }): ReactNode {
+  const now = new Date(data.computed_at);
+  const { targets } = data;
+  return (
+    <div className="flex flex-col gap-6 overflow-y-auto px-6 py-4">
+      <MetricGrid label="Pipeline measures">
+        <LeadTimeCard
+          target={targets.opened_to_merge_median_minutes}
+          timing={data.opened_to_merge}
+          title="Opened to merge"
+        />
+        <LeadTimeCard
+          target={targets.merge_to_production_minutes}
+          timing={data.merge_to_production}
+          title="Merge to production"
+        />
+        <TimingCard timing={data.pr_checks.run} title="PR checks" />
+        <TimingCard timing={data.production_apply} title="Production apply" />
+        {data.staging_apply === null ? null : (
+          <TimingCard timing={data.staging_apply} title="Staging apply" />
+        )}
+        {data.staging_e2e === null ? null : (
+          <TimingCard timing={data.staging_e2e} title="Staging end-to-end" />
+        )}
+      </MetricGrid>
+      <RowSection title="Failing jobs">
+        {(data.pr_checks.failing_jobs ?? []).map((job) => (
+          <ListRow
+            end={<Time now={now} value={new Date(job.last_failed_at)} />}
+            key={job.name}
+            render={<ExternalLink href={job.last_run_url} />}
+            title={
+              <span className="flex min-w-0 items-baseline gap-2">
+                <span className="truncate">{job.name}</span>
+                <Text className="shrink-0 tabular-nums" tone="muted">
+                  {job.failures} of {job.results} failed
+                </Text>
+              </span>
+            }
+          />
+        ))}
+      </RowSection>
+      <RowSection title="Slowest jobs">
+        {(data.pr_checks.slowest_jobs ?? []).map((job) => (
+          <ListRow
+            end={
+              <Text className="tabular-nums" size="caption" tone="muted">
+                {minutesText(job.total.median_minutes)} median · {job.total.n} runs
+              </Text>
+            }
+            key={job.name}
+            title={job.name}
+          />
+        ))}
+      </RowSection>
+    </div>
+  );
+}
+
+/** `/pipeline`: the seven days to now, or to the day `?at=` pins, as cards and job rows. */
+export function PipelinePage(): ReactNode {
+  useDocumentTitle("Pipeline · Dispatch");
+  const { at } = usePageSearch(routes.delivery.pipeline);
+  const read = usePipeline(at);
+  return (
+    <section className="flex min-h-0 flex-1 flex-col">
+      <DeliveryHeader current="pipeline" />
+      <DeliveryRead noun="the pipeline" read={read}>
+        {(data) => <PipelineBody data={data} />}
+      </DeliveryRead>
+    </section>
+  );
+}
