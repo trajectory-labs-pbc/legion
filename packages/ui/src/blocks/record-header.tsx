@@ -11,9 +11,8 @@ import { Skeleton } from "#registry/legion/ui/skeleton";
 const TITLE_BOX = "px-gutter pt-6 pb-3";
 const TITLE_MEASURE = "mx-auto w-full max-w-180";
 
-/** A record's header (IV4, IV5). With a breadcrumb: a 44 px bar with the breadcrumb, the
- *  way back, at the left and `end` at the right, then the title under it, on the body's measure.
- *  Without one, as in a peek: the title in the bar, with `end` beside it. The title is the
+/** A record page's header (IV4, IV5): a 44 px bar with the breadcrumb, the way back, at the left
+ *  and `end` at the right, then the title under it, on the body's measure. The title is the
  *  surface's title at 20 px and wraps, never truncating. A page whose record did not load draws
  *  the bar alone, with no title. Facts go in the properties panel, not in more rows here. */
 function RecordHeader({
@@ -23,8 +22,8 @@ function RecordHeader({
   end,
 }: {
   /** The way back to the list, a `Breadcrumb`. */
-  breadcrumb?: ReactNode;
-  /** The record's name: the page's h1, or a peek's h2. None while the record failed to load. */
+  breadcrumb: ReactNode;
+  /** The record's name, the page's h1. None while the record failed to load. */
   title?: ReactNode;
   /** The record's glyph before the title, outside its name. */
   leading?: ReactNode;
@@ -44,24 +43,11 @@ function RecordHeader({
       </SurfaceTitle>
     </div>
   );
-  const endPart = isDrawn(end) ? <div className={headerEndClass}>{end}</div> : null;
-  if (!isDrawn(breadcrumb)) {
-    return (
-      // The bar grows with a title that wraps; its controls stay on the first line.
-      <header
-        className={cn(headerBarClass, "h-auto min-h-11 items-start py-2")}
-        data-slot="record-header"
-      >
-        {heading}
-        {endPart}
-      </header>
-    );
-  }
   return (
     <header className="flex shrink-0 flex-col" data-slot="record-header">
       <div className={headerBarClass}>
         <div className="min-w-0">{breadcrumb}</div>
-        {endPart}
+        {isDrawn(end) ? <div className={headerEndClass}>{end}</div> : null}
       </div>
       {isDrawn(title) ? (
         <div className={TITLE_BOX}>
