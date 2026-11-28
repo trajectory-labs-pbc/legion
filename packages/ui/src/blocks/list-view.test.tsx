@@ -88,15 +88,13 @@ describe("ListView", () => {
       />
     );
     const more = screen.getByRole("button", { name: "Show more" });
-    expect(more.className.split(" ")).toEqual(
-      expect.arrayContaining([
-        "h-list-row-1",
-        "mx-inset",
-        "px-row-pad",
-        "rounded-md",
-        "text-muted-foreground",
-      ])
+    const classes = more.className.split(" ");
+    expect(classes).toEqual(
+      expect.arrayContaining(["mx-inset", "rounded-md", "text-muted-foreground"])
     );
+    // One height and one side padding, the row's: no control height under them for the
+    // stylesheet's order to pick (`cn` does not merge the row tokens with the scale).
+    expect(classes.filter((name) => /^(h|px)-/.test(name))).toEqual(["h-list-row-1", "px-row-pad"]);
     await userEvent.click(more);
     expect(pressed).toBe(1);
   });

@@ -15,7 +15,7 @@ import { usePageNavigate, usePageParams, usePageSearch } from "@/navigation/hook
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
 import { useFoldGroups } from "@/parts/fold-group";
-import { IssueRow } from "@/parts/issue-row";
+import { IssueRow, useKeyColumn } from "@/parts/issue-row";
 import { ReadView } from "@/parts/read-view";
 import { useRecordList } from "@/parts/record-list";
 import { StatusGlyph, statusLabel } from "@/parts/status";
@@ -77,15 +77,17 @@ function IssueGroups({
     (issue) => issue.key,
     item
   );
+  const keys = folds.walk.map((issue) => issue.key);
+  const { listRef, keyWidth } = useKeyColumn(keys);
   const { highlighted, highlight } = useRecordList({
-    ids: folds.walk.map((issue) => issue.key),
+    ids: keys,
     peeked: peekIssue?.key,
     onOpen: (key) => navigate(routes.issue.issue, { params: { key } }),
     onPeek: peek,
   });
   return (
     <div className="relative flex min-h-0 flex-1">
-      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto" ref={listRef}>
         <ListView
           aria-label="Issues"
           groups={folds.draw((issue) => (
@@ -93,6 +95,7 @@ function IssueGroups({
               current={issue.key === peekIssue?.key}
               highlighted={issue.key === highlighted}
               issue={issue}
+              keyWidth={keyWidth}
               onHighlight={highlight}
               showStatus={false}
             />
@@ -149,6 +152,7 @@ function ProjectIssues({ address }: { address: IssuesAddress }): ReactNode {
             title="No issues yet"
           />
         }
+        grouped
         isEmpty={(rows) => rows.length === 0}
         noun="the issues"
         read={issues}

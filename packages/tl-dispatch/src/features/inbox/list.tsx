@@ -28,7 +28,7 @@ export interface ListCursor {
 }
 
 /** A group's header: on the reader's own list, "Needs you" names itself and carries the mark
- *  in place of the count (R3). */
+ *  in place of the count (INB-56). */
 function InboxGroupHeader({
   group,
   own,

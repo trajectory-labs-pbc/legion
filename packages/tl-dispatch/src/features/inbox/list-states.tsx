@@ -31,10 +31,13 @@ function InboxFailed({ fault }: { fault: ReadFault }): ReactNode {
 export function InboxListBoundary({
   read,
   empty,
+  grouped,
   children,
 }: {
   read: Read<unknown>;
   empty?: ReactNode;
+  /** The list draws group headers: every grouping but None. */
+  grouped: boolean;
   children: ReactNode;
 }): ReactNode {
   const state =
@@ -49,8 +52,8 @@ export function InboxListBoundary({
     <ReadBoundary
       empty={empty}
       failed={read.state === "error" ? <InboxFailed fault={read} /> : null}
-      // Still two-line rows while it loads (INB-28).
-      loading={<SkeletonRows label="Loading your inbox" lines={2} rows={6} />}
+      // Still two-line rows while it loads (INB-28), as many as the route's fallback draws.
+      loading={<SkeletonRows grouped={grouped} label="Loading your inbox" lines={2} />}
       state={state}
     >
       {children}

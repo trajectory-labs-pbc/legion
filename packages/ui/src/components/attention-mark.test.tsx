@@ -21,6 +21,16 @@ describe("AttentionMark", () => {
     expect(mark.className).not.toContain("border-warning-border");
   });
 
+  it("in a row's leading slot it is 16 px high with no padding, so two digits fit the slot", () => {
+    render(<AttentionMark count={12} label="Waiting: 12" size="slot" />);
+    const classes = screen.getByRole("img").className.split(" ");
+    expect(classes.filter((name) => /^(h|min-w|px)-/.test(name))).toEqual([
+      "h-4",
+      "min-w-4",
+      "px-0",
+    ]);
+  });
+
   it("draws no native title unless its caller gives one", () => {
     render(<AttentionMark count={7} label="Waiting: 7" />);
     expect(screen.getByRole("img").hasAttribute("title")).toBe(false);
