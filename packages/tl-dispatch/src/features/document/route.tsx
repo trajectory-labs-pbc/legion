@@ -1,22 +1,21 @@
 import { lazyNamed } from "@/loading/lazy-named";
 import { opensEditor } from "@/navigation/document-mode";
-import { recordLayout, upstreamLayout } from "@/navigation/page";
+import { recordLayout } from "@/navigation/page";
 import { type PageAddress, pageRoute } from "@/navigation/page-route";
 import { routes } from "@/navigation/routes";
 import type { AppPage } from "@/shell/page-layout";
 
 const DocumentPage = lazyNamed(() => import("./page"), "DocumentRoutePage");
 
-/** The read view is rebuilt and frames itself (FR4); the editor is upstream's, in upstream's
- *  frame. */
-function documentLayout(address: PageAddress) {
+/** Whether the address opens upstream's editor, which keeps upstream's frame; the read view is
+ *  rebuilt and frames itself (FR4). */
+function editsDocument(address: PageAddress): boolean {
   const search = new URLSearchParams(address.search);
-  const editing = opensEditor({
+  return opensEditor({
     mode: search.get("mode"),
     comment: search.get("comment"),
     version: search.get("version"),
   });
-  return editing ? upstreamLayout(address) : recordLayout(address);
 }
 
 export const projectDocument = {
@@ -26,7 +25,7 @@ export const projectDocument = {
     document: pageRoute({
       ...routes.document.document,
       element: <DocumentPage />,
-      layout: documentLayout,
+      layout: recordLayout({ side: "outline", upstream: editsDocument }),
     }),
   },
   views: ["features/document/**"],

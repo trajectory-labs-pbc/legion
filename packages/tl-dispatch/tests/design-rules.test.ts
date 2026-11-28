@@ -256,8 +256,13 @@ const PLACED: readonly [string, string, readonly string[]][] = [
     [RULES.recordFrame],
   ],
   [
+    "src/features/z/route.tsx",
+    "pageRoute({ ...routes.agents.live, element: <A />, layout: flushLayout });\npageRoute({ ...routes.priorities.priority, element: <P />, layout: recordLayout });\npageRoute({ ...routes.document.document, element: <D />, layout: listLayout() });",
+    [RULES.recordFrame, RULES.recordFrame, RULES.recordFrame],
+  ],
+  [
     "src/features/y/route.tsx",
-    "pageRoute({ ...routes.document.document, element: <D />, layout: flushLayout });\npageRoute({ ...routes.priorities.list, element: <L /> });",
+    'pageRoute({ ...routes.document.document, element: <D />, layout: recordLayout({ side: "outline" }) });\npageRoute({ ...routes.priorities.list, element: <L /> });',
     [],
   ],
   ["src/features/x/peek.tsx", "<Pane close={null} title={t} />", [RULES.peek]],

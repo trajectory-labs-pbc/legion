@@ -1573,7 +1573,7 @@
     {
       "name": "record-header",
       "type": "registry:block",
-      "dependencies": ["cn@0.2.6"],
+      "dependencies": ["class-variance-authority@0.7.1", "cn@0.2.6"],
       "files": [
         {
           "path": "packages/ui/src/blocks/record-header.tsx",
@@ -1596,6 +1596,16 @@
           "target": "@lib/header-styles.ts"
         },
         {
+          "path": "packages/ui/src/lib/record-frame.ts",
+          "type": "registry:lib",
+          "target": "@lib/record-frame.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/typography.ts",
+          "type": "registry:lib",
+          "target": "@lib/typography.ts"
+        },
+        {
           "path": "packages/ui/src/lib/utils.ts",
           "type": "registry:lib",
           "target": "@lib/utils.ts"
@@ -1616,6 +1626,11 @@
           "path": "packages/ui/src/components/heading.tsx",
           "type": "registry:ui",
           "target": "@ui/heading.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/record-frame.ts",
+          "type": "registry:lib",
+          "target": "@lib/record-frame.ts"
         },
         {
           "path": "packages/ui/src/lib/typography.ts",

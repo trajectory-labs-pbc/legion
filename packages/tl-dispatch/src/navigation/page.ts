@@ -56,10 +56,22 @@ export function inboxLayout(address: PageAddress) {
   };
 }
 
-/** The frame of a rebuilt record page: while its code loads, the record's header bar with a still
- *  breadcrumb and title shows, as `RecordSkeleton` draws it when the record reads (ES4). */
-export function recordLayout(address: PageAddress) {
-  return { ...flushLayout(address), skeleton: "record" as const };
+/** The frame of a rebuilt record page (IV4), the one layout a record's route takes: while its code
+ *  loads, the record's frame with a still breadcrumb and title, as `RecordSkeleton` draws it when
+ *  the record reads, with the panel's column or the outline's width beside the title (`side`), so
+ *  nothing moves (ES4). An address `upstream` names (the document's editor) takes upstream's
+ *  frame instead. */
+export function recordLayout({
+  side,
+  upstream,
+}: {
+  /** What stands beside the text: the properties panel, or the outline. */
+  side?: "panel" | "outline";
+  upstream?: (address: PageAddress) => boolean;
+} = {}) {
+  const skeleton = side === undefined ? ("record" as const) : (`record-${side}` as const);
+  return (address: PageAddress) =>
+    upstream?.(address) === true ? upstreamLayout(address) : { ...flushLayout(address), skeleton };
 }
 
 /** The frame of a rebuilt dashboard (Delivery, Pipeline): while its code loads, its cards'

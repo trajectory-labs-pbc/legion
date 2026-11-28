@@ -2,6 +2,8 @@ import { RecordHeader } from "@legion/ui/blocks/record-header";
 import { RecordView } from "@legion/ui/blocks/record-view";
 import { Button } from "@legion/ui/components/button";
 import { Text } from "@legion/ui/components/text";
+import { recordOutlineClass } from "@legion/ui/lib/record-frame";
+import { cn } from "@legion/ui/lib/utils";
 import { type ReactNode, useRef } from "react";
 
 import { defineActions } from "@/commands/actions";
@@ -63,7 +65,7 @@ function Outline({
   return (
     <nav
       aria-label="Outline"
-      className="sticky top-6 hidden w-56 shrink-0 flex-col gap-1 self-start xl:flex"
+      className={cn(recordOutlineClass, "sticky top-6 hidden flex-col gap-1 self-start xl:flex")}
     >
       <Text className="px-2 pb-1" size="caption" tone="muted" weight="medium">
         On this page
@@ -103,8 +105,14 @@ export function DocumentReadView({ project, slug }: { project: string; slug: str
     )
   );
 
-  if (read.state === "loading") return <RecordSkeleton label="Loading document" />;
-  const breadcrumb = <DocumentBreadcrumb project={project} slug={slug} />;
+  if (read.state === "loading") return <RecordSkeleton label="Loading document" side="outline" />;
+  const breadcrumb = (
+    <DocumentBreadcrumb
+      name={read.state === "ready" ? read.data.name : undefined}
+      project={project}
+      slug={slug}
+    />
+  );
   if (read.state === "error") {
     return (
       <RecordView header={<RecordHeader breadcrumb={breadcrumb} />}>

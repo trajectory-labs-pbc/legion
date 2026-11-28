@@ -21,8 +21,8 @@ export function PriorityPage(): ReactNode {
   const read = usePriorities();
   const found = read.state === "ready" ? read.data.find((row) => row.id === id) : undefined;
   useDocumentTitle(`${found?.title ?? "Priority"} · Dispatch`);
-  if (read.state === "loading") return <RecordSkeleton label="Loading the priority" />;
-  const header = <RecordHeader breadcrumb={<PriorityBreadcrumb />} />;
+  if (read.state === "loading") return <RecordSkeleton label="Loading the priority" side="panel" />;
+  const header = <RecordHeader breadcrumb={<PriorityBreadcrumb name={found?.title} />} />;
   if (read.state === "error") {
     return (
       <RecordView header={header}>

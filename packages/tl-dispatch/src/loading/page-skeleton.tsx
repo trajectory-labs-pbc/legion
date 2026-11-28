@@ -1,5 +1,5 @@
 import { GroupHeaderSkeleton, ListRowSkeleton } from "@legion/ui/blocks/list-row-skeleton";
-import { RecordHeaderSkeleton } from "@legion/ui/blocks/record-header";
+import { RecordFrameSkeleton } from "@legion/ui/blocks/record-header";
 import { LoadingState } from "@legion/ui/blocks/states";
 import { Skeleton } from "@legion/ui/components/skeleton";
 import { useHeaderStart } from "@legion/ui/lib/header-start";
@@ -98,7 +98,14 @@ export function SkeletonRows({
 
 /** What a page's skeleton draws while the page loads (ES4): a list's rows of one or two lines,
  *  under a band when the list is grouped, a record's header, or a dashboard's card outlines. */
-export type PageSkeletonKind = `${"" | "grouped-"}${"" | "two-line-"}list` | "record" | "dashboard";
+export type PageSkeletonKind =
+  | `${"" | "grouped-"}${"" | "two-line-"}list`
+  | "record"
+  | `record-${RecordSide}`
+  | "dashboard";
+
+/** What stands beside a record's text: its properties panel, or its outline. */
+export type RecordSide = "panel" | "outline";
 
 /** A header's bar while its page loads: the frame's control, as the real header draws it (FR5),
  *  and a still title. */
@@ -121,6 +128,8 @@ export function PageSkeleton({
   kind?: PageSkeletonKind;
 }): ReactNode {
   if (kind === "record") return <RecordSkeleton label={label} />;
+  if (kind === "record-panel") return <RecordSkeleton label={label} side="panel" />;
+  if (kind === "record-outline") return <RecordSkeleton label={label} side="outline" />;
   return (
     <div aria-busy="true" className="flex min-h-0 flex-1 flex-col">
       {kind === undefined ? (
@@ -172,13 +181,15 @@ export function DashboardSkeleton({ label }: { label: string }): ReactNode {
   );
 }
 
-/** A record's page while it loads (ES4): its frame at once, and after the one wait its header's
- *  bar with a still breadcrumb and a still title. No rows and no lines: its body is not known. */
-export function RecordSkeleton({ label }: { label: string }): ReactNode {
+/** A record's page while it loads (ES4): after the one wait, `RecordView`'s frame with a still
+ *  breadcrumb and a still title on the real measure, beside the panel's column or the outline's
+ *  width (`side`), so the title does not move when the record lands. No rows and no lines: its
+ *  body is not known. */
+export function RecordSkeleton({ label, side }: { label: string; side?: RecordSide }): ReactNode {
   const due = useSkeletonDue();
   return (
     <div aria-busy="true" className="flex min-h-0 flex-1 flex-col" data-slot="record-skeleton">
-      <LoadingState label={label}>{due ? <RecordHeaderSkeleton /> : null}</LoadingState>
+      <LoadingState label={label}>{due ? <RecordFrameSkeleton side={side} /> : null}</LoadingState>
     </div>
   );
 }

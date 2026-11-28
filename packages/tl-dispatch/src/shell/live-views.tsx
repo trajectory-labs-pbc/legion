@@ -3,6 +3,7 @@ import { type ReactNode, Suspense, useLayoutEffect } from "react";
 
 import { useMountedConversations } from "@/data/live-views";
 import { lazyNamed } from "@/loading/lazy-named";
+import { RecordSkeleton } from "@/loading/page-skeleton";
 import { ErrorBoundary } from "@/upstream/shell";
 
 const AgentConversation = lazyNamed(() => import("@/features/agents"), "AgentConversation");
@@ -29,7 +30,8 @@ export function LiveViews({ front }: { front: string | null }): ReactNode {
         key={sessionId}
       >
         <ErrorBoundary region="this live view" resetKey={sessionId}>
-          <Suspense fallback={null}>
+          {/* While its code loads, the record's frame (ES4); a view behind the page draws none. */}
+          <Suspense fallback={inFront ? <RecordSkeleton label="Loading the conversation" /> : null}>
             {/* A view behind the page draws no Show sidebar: the page in front has the one. */}
             <HeaderStartContext value={inFront ? start : null}>
               <AgentConversation front={inFront} sessionId={sessionId} />
