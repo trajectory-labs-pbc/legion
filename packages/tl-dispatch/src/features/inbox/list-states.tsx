@@ -38,7 +38,7 @@ function InboxLoading(): ReactNode {
  * would clip a ring drawn outside it.
  */
 function InboxFailed({ fault }: { fault: ReadFault }): ReactNode {
-  const { box, retry } = useFailureFocus<HTMLSpanElement>(fault, "focus-visible:-outline-offset-2");
+  const { box, retry } = useFailureFocus<HTMLSpanElement>(fault, true);
   return (
     <ErrorState
       action={
