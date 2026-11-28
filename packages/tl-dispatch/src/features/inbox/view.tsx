@@ -3,9 +3,6 @@ import { cn } from "@legion/ui/lib/utils";
 import { InboxIcon } from "lucide-react";
 import { type ComponentType, type ReactNode, useState } from "react";
 
-import { type CommandState, defineActions } from "@/commands/actions";
-import { appCatalog } from "@/commands/app-catalog";
-import { useRegisterCommands } from "@/commands/use-register-commands";
 import { credentialsHoldEmptyList } from "@/data/inbox/empty-list";
 import { useInboxFolds } from "@/data/inbox/folds";
 import { type InboxList, useInboxList } from "@/data/inbox/list";
@@ -22,6 +19,7 @@ import { useSession } from "@/data/session";
 import { useInboxAddress, useInboxItem, usePageNavigate } from "@/navigation/hooks";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
+import { useRecordList } from "@/parts/record-list";
 import { ViewHeader } from "@/parts/view-header";
 import { READING_PANE_QUERY, useMediaQuery } from "@/upstream/shell";
 import { emptyList } from "./empty-list";
@@ -55,26 +53,6 @@ function walkOrder(list: InboxList | undefined, folded: ReadonlySet<string>) {
   return rows;
 }
 
-interface ListActions {
-  move: (step: 1 | -1) => void;
-  open: (() => void) | undefined;
-  close: (() => void) | undefined;
-  openPage: (() => void) | undefined;
-}
-
-const off = (run: (() => void) | undefined): CommandState => ({
-  enabled: run !== undefined,
-  run: () => run?.(),
-});
-
-const useListActions = defineActions(appCatalog, "inbox-cursor", (actions: ListActions) => ({
-  next: { run: () => actions.move(1) },
-  previous: { run: () => actions.move(-1) },
-  open: off(actions.open),
-  close: off(actions.close),
-  "open-page": off(actions.openPage),
-}));
-
 /** The row the pane shows, kept while an answer takes it out of the list, with where it stood. */
 interface Shown {
   row: InboxListRow;
@@ -96,7 +74,6 @@ export function InboxView({ parts: { BlockedOnYou } }: { parts: UpstreamInboxPar
   const navigate = usePageNavigate();
   const paneBeside = useMediaQuery(READING_PANE_QUERY);
   const [item, openItem] = useInboxItem();
-  const [highlighted, setHighlighted] = useState<string>();
   const [folded, toggleFold] = useInboxFolds(address.group);
   const [shown, setShown] = useState<Shown>();
 
@@ -115,39 +92,37 @@ export function InboxView({ parts: { BlockedOnYou } }: { parts: UpstreamInboxPar
   const paneRow =
     openRow ?? (shown !== undefined && rowFacts(shown.row).id === item ? shown.row : undefined);
 
+  // The pane keeps an answered row after it leaves the list, so its issue is still found.
+  const rowOf = (id: string) =>
+    rows.get(id) ?? (paneRow !== undefined && rowFacts(paneRow).id === id ? paneRow : undefined);
+  const issueOf = (id: string) => {
+    const row = rowOf(id);
+    return row === undefined ? undefined : rowIssueKey(row);
+  };
+  // Enter opens the row in the pane; `o` opens its issue.
+  const { highlighted, highlight } = useRecordList({
+    ids: order,
+    peeked: item,
+    enterPeeks: true,
+    onPeek: openItem,
+    hasPage: (id) => issueOf(id) !== undefined,
+    onOpen: (id) => {
+      const key = issueOf(id);
+      if (key !== undefined) navigate(routes.issue.issue, { params: { key } });
+    },
+  });
   const open = (id: string) => {
-    setHighlighted(id);
+    highlight(id);
     openItem(id);
   };
   const cursor: ListCursor = {
     highlighted,
     open: item,
-    onHighlight: setHighlighted,
+    onHighlight: highlight,
     onOpen: open,
     folded,
     onFold: toggleFold,
   };
-  const issueKey = paneRow === undefined ? undefined : rowIssueKey(paneRow);
-  useRegisterCommands(
-    appCatalog,
-    "inbox-cursor",
-    useListActions({
-      move: (step) => {
-        const from = order.indexOf(highlighted ?? item ?? "");
-        const next = order[from === -1 ? (step === 1 ? 0 : order.length - 1) : from + step];
-        if (next === undefined) return;
-        setHighlighted(next);
-        // The open pane follows the highlight.
-        if (item !== undefined) openItem(next);
-      },
-      open: highlighted === undefined ? undefined : () => open(highlighted),
-      close: item === undefined ? undefined : () => openItem(undefined),
-      openPage:
-        issueKey === undefined
-          ? undefined
-          : () => navigate(routes.issue.issue, { params: { key: issueKey } }),
-    })
-  );
   // Once the answer lands, the row below takes the answered row's place, else the row above.
   const onAnswered = () => {
     const at = shown?.index ?? 0;

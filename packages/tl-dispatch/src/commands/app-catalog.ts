@@ -126,22 +126,9 @@ export const APP_CONTEXTS = [
     ],
   },
   {
-    // The Inbox's cursor: one highlight for the pointer and the keys (LR3), and the row it opens.
-    name: "inbox-cursor",
-    parent: "inbox",
-    scope: "inbox",
-    commands: [
-      { name: "next", label: "Next row", keys: ["j", "ArrowDown"], icon: ArrowDownIcon },
-      { name: "previous", label: "Previous row", keys: ["k", "ArrowUp"], icon: ArrowUpIcon },
-      { name: "open", label: "Open row", keys: ["Enter"], icon: PanelRightOpenIcon },
-      { name: "close", label: "Close row", keys: ["Escape"], icon: XIcon },
-      { name: "open-page", label: "Open issue", keys: ["o"], icon: SquareArrowOutUpRightIcon },
-    ],
-  },
-  {
     // The ask open in the reading pane.
     name: "inbox-ask",
-    parent: "inbox-cursor",
+    parent: "inbox",
     scope: "inbox",
     commands: [
       {
@@ -154,14 +141,16 @@ export const APP_CONTEXTS = [
     ],
   },
   {
-    // A list of records with a highlight and a peek: the project's issues and the priorities.
+    // A list of records with a highlight and a peek: the Inbox, the project's issues and the
+    // priorities. Enter opens the row: its page, or the Inbox's reading pane.
     name: "record-list",
     parent: "global",
     scope: "global",
     commands: [
       { name: "next", label: "Next row", keys: ["j", "ArrowDown"], icon: ArrowDownIcon },
       { name: "previous", label: "Previous row", keys: ["k", "ArrowUp"], icon: ArrowUpIcon },
-      { name: "open", label: "Open row", keys: ["Enter", "o"], icon: CornerDownLeftIcon },
+      { name: "open", label: "Open row", keys: ["Enter"], icon: CornerDownLeftIcon },
+      { name: "open-page", label: "Open page", keys: ["o"], icon: SquareArrowOutUpRightIcon },
       // The key engine reads no Space, so the peek takes the palette until it does.
       { name: "peek", label: "Peek row", icon: PanelRightOpenIcon },
       { name: "close-peek", label: "Close peek", keys: ["Escape"], icon: XIcon },
