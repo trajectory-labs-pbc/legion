@@ -34,6 +34,7 @@ The tokens are in `tokens.md`.
 `row-pad` is a row's own padding at each end: `gutter` minus `inset`, 16 px and 12 px.
 So a view header (`px-gutter`), a filter row, a group header's label, a list row's text (`mx-inset` and `px-row-pad`, both inside `ListRow`), a record's main column, a peek and a reading pane all start their text at the same x. Pages: all. Check: `packages/ui`'s style test holds `row-pad` to `gutter` minus `inset`; the prototype tour's browser test measures the x of the header's first visible label, the first group header's label and the first row's text at 1440 and 390 px.
 A line that starts with a padded control (a tab, a breadcrumb link, a ghost button) pulls the control left by its own padding (`-ml-2`), so its label, not its fill, is on the gutter.
+A table's text starts and ends on its column's padding like a row's: in `packages/ui/src/components/table.tsx` the first cell of each row has no left padding and the last no right padding, and the cells between keep their control padding (`px-2.5`). Check: `packages/ui`'s table test.
 A list inside a padded column (a record's body, a peek, a pane) cancels the padding (`-mx-gutter`), so its rows keep `mx-inset` and their text stays on the gutter. `PropertiesPanel` is such a list: a `Property` takes `mx-inset px-row-pad`, and the panel has no side padding.
 The sidebar has its own gutter of 16 px: `p-inset` on its surface and `px-2` in a row. Its rows are 2 px apart, its sections 16 px apart, and a section's heading sits 4 px above its rows.
 

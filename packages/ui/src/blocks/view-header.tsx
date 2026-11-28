@@ -45,7 +45,9 @@ function ViewHeader({
       )}
       {isDrawn(tabs) ? (
         // The box keeps room for a tab's focus outline, which a scrolling box would cut.
-        <div className="-m-1 flex min-w-0 items-center gap-1 overflow-x-auto p-1">{tabs}</div>
+        <div className="scrollbar-none -m-1 flex min-w-0 items-center gap-1 overflow-x-auto p-1">
+          {tabs}
+        </div>
       ) : null}
       {isDrawn(end) ? <div className={headerEndClass}>{end}</div> : null}
     </header>

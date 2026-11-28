@@ -47,7 +47,7 @@ describe("ViewHeader", () => {
     const title = screen.getByRole("heading", { level: 1 }).className.split(" ");
     expect(title).toEqual(expect.arrayContaining(["truncate", "min-w-0", "shrink-100"]));
     const tabs = screen.getByRole("link", { name: "Tab" }).parentElement?.className.split(" ");
-    expect(tabs).toEqual(expect.arrayContaining(["overflow-x-auto", "min-w-0"]));
+    expect(tabs).toEqual(expect.arrayContaining(["overflow-x-auto", "scrollbar-none", "min-w-0"]));
     expect(tabs).not.toContain("overflow-hidden");
     expect(screen.getByRole("button", { name: "Display" }).parentElement?.className).toContain(
       "shrink-0"

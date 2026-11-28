@@ -106,6 +106,37 @@ describe("Table", () => {
     expect(hovers(headerRow?.parentElement ?? null)).toEqual([]);
   });
 
+  it("starts a row's text at the table's left edge and ends it at the right, like a list row's", () => {
+    render(
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Name</TableHead>
+            <TableHead>State</TableHead>
+            <TableHead numeric>Size</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow>
+            <TableCell>build</TableCell>
+            <TableCell>done</TableCell>
+            <TableCell numeric>1,204</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+    );
+    // The cells between keep the control padding; the first has none on its left and the last
+    // none on its right, so the text meets the gutter.
+    for (const element of [
+      ...screen.getAllByRole("columnheader"),
+      ...screen.getAllByRole("cell"),
+    ]) {
+      expect(classes(element)).toEqual(
+        expect.arrayContaining(["px-2.5", "first:pl-0", "last:pr-0"])
+      );
+    }
+  });
+
   it("right-aligns a numeric head and its cells in tabular figures, and no other", () => {
     render(
       <Table>
