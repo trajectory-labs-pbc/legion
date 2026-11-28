@@ -50,7 +50,8 @@ function OpenAsks({
   );
 }
 
-/** The document's headings at its right from 1280 px; a click scrolls to the section. */
+/** The document's headings at its right from 1280 px; a click scrolls to the section. A document
+ *  with no headings keeps the column, empty, so its title stays where the skeleton drew it (IV2). */
 function Outline({
   sections,
   onPick,
@@ -61,7 +62,9 @@ function Outline({
   const headed = sections.flatMap((section, index) =>
     section.heading === undefined ? [] : [{ heading: section.heading, index }]
   );
-  if (headed.length === 0) return null;
+  if (headed.length === 0) {
+    return <div aria-hidden className={cn(recordOutlineClass, "hidden xl:block")} />;
+  }
   return (
     <nav
       aria-label="Outline"
