@@ -5,8 +5,10 @@ import { type ComponentType, type ReactNode, Suspense } from "react";
 import { credentialsHoldEmptyList } from "@/data/inbox/empty-list";
 import { useInboxList } from "@/data/inbox/list";
 import {
+  type CredentialPendingRow,
   type CredentialRequests,
   credentialRequestsOf,
+  type InboxRow,
   useCredentialRequests,
   useInboxAsks,
 } from "@/data/inbox/reads";
@@ -14,7 +16,6 @@ import { useInboxAddress } from "@/navigation/hooks";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
 import { ViewHeader } from "@/parts/view-header";
-import type { CredentialPendingRow, InboxRow } from "@/upstream/contract";
 import { emptyList } from "./empty-list";
 import { InboxGroups } from "./list";
 import { InboxListBoundary } from "./list-states";

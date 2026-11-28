@@ -12,7 +12,7 @@ import {
   PENDING_CREDENTIAL_REQUEST,
   UNREAD_THREAD,
 } from "../../../tests/inbox";
-import { answerReads, waitFor } from "../../../tests/network";
+import { answerReads, json, waitFor } from "../../../tests/network";
 import { signedInClient } from "../../../tests/writes";
 import { InboxPage } from "./page";
 
@@ -46,6 +46,8 @@ async function draw(
     INBOX_READS,
     inboxReads({ inbox: () => asks, replies: () => threads, credentialRequests: () => requests })
   );
+  // Upstream's credential section asks whether the machine code page exists.
+  answerReads(["/api/v1/credentials/capabilities"], () => json({ machine_code_page: false }));
   const client = signedInClient();
   useInboxPreview.getState().turn(true);
   mounted.push(renderApp(<InboxPage />, { path, client }));

@@ -11,6 +11,7 @@ import { isPerson, useSession } from "../session";
 
 // Each read is upstream's query under its key, so upstream's event refresh keeps it fresh.
 
+export type { CredentialPendingRow, InboxRow } from "@/upstream/contract";
 export type { CredentialRequests } from "@/upstream/logic/inbox";
 
 /** Every open ask the reader can see. */
