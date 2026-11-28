@@ -33,9 +33,11 @@ name: Fork review
 # after main's reviewer rules change; a push reviews the head under the new rules.
 #
 # A check run belongs to the head commit, so a run on another pull request at the same head would
-# set this one's check. A run on a closed pull request or for an author with no review reports as
-# `not reviewed` instead, and only a run that reviews, follows a review, or passes the sync writes
-# `review`.
+# set this one's check. Only a run whose gate reviews, or passes the sync, writes `review`. Any
+# other run reports as `not reviewed`: a closed pull request, an author the gate does not review,
+# and a run cancelled or failed before the gate. Such a run can show on a member's pull request at
+# the same head, but it is not the required check. A member's pull request left with no `review`
+# check (its run failed before the gate, or its access could not be read) needs "Re-run all jobs".
 #
 # No `workflow_call` trigger: the federation rule cannot tell a caller's run from this file's own.
 #
@@ -151,8 +153,8 @@ jobs:
         run: .github/scripts/fork-review.sh scan
 
   review:
-    # The check's name: `review`, or `not reviewed` for a run that is no verdict on the head.
-    name: ${{ needs.model.outputs.check || 'review' }}
+    # The check's name: `review` only when the gate said so, else `not reviewed`.
+    name: ${{ needs.model.outputs.check || 'not reviewed' }}
     needs: model
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04

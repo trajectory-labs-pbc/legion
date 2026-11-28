@@ -33,9 +33,9 @@ permission() {
 # other than the last pusher.
 #
 # A check run belongs to the head commit, not to the pull request, and anyone can open a pull
-# request at a public head. So a run whose result is not a verdict on the head (a closed pull
-# request, an author with no review) reports as `not reviewed`, and only a member's, a named App's
-# or the sync's run writes the `review` check.
+# request at a public head. So only a member's, a named App's or the sync's run writes the
+# `review` check. Any other run (a closed pull request, an author the gate does not review) reports
+# as `not reviewed`, as the workflow does for a run with no gate output.
 gate() {
   local event=${GITHUB_EVENT_NAME:?} payload=${GITHUB_EVENT_PATH:?} decision reason check="not reviewed"
   local author head_ref head_repo base_repo access bots=${REVIEW_AGENT_BOTS:-}
@@ -58,7 +58,7 @@ gate() {
     check=review
   elif ! access=$(permission "$author"); then
     decision=fail
-    reason="the access of $author to this repository could not be read (an API error, or no such account), so no review runs"
+    reason="the access of $author to this repository could not be read (an API error, or no such account), so no review runs; re-run all jobs to read it again"
   elif [[ $access =~ ^(admin|write)$ ]]; then
     decision=review
     reason="the author is a member of the repository ($access access)"

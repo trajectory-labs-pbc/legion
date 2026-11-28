@@ -326,7 +326,8 @@ check "an edit waits for the review in flight" "$(contains "$wf" "cancel-in-prog
 check "the model runs only when decide says review" \
   "$(is "$(grep -c "if: steps.decide.outputs.decision == 'review'" "$workflow")" 3)"
 check "no job reads or writes the Actions cache" "$(is "$(contains "$wf" 'actions/cache'):$(contains "$wf" 'cache-mode')" false:false)"
-check "the review job's check name comes from the gate" "$(contains "$wf" "name: .{{ needs.model.outputs.check || 'review' }}")"
+check "the review job's check name comes from the gate, and is not review without it" \
+  "$(is "$(contains "$wf" "name: .{{ needs.model.outputs.check || 'not reviewed' }}"):$(contains "$wf" "check: .{{ steps.gate.outputs.check }}")" true:true)"
 check "the agent App list comes from a repository variable" "$(contains "$wf" 'REVIEW_AGENT_BOTS: .{{ vars.REVIEW_AGENT_BOTS }}')"
 check "the model has no shell, no skill and cannot write" "$(contains "$wf" '--disallowedTools "Bash,Skill,Edit,Write,')"
 check "the model reads only the two directories it is given" \
