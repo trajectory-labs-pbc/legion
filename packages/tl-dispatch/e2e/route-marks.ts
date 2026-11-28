@@ -151,7 +151,10 @@ export function routeMarks(s: Seeded): Readonly<Record<string, RouteMark>> {
       mark: s.local ? { role: "tabpanel", name: "Architecture" } : NOT_FOUND,
       reads: `/api/v1${project}/architecture-sources`,
     },
-    "/projects/:key/issues": { href: `${project}/issues`, mark: region("Project issues") },
+    "/projects/:key/issues": {
+      href: `${project}/issues`,
+      mark: { role: "list", name: "Issues" },
+    },
     "/projects/:key/documents": { href: `${project}/documents`, mark: region("Project documents") },
     "/projects/:key/documents/:slug": {
       href: `${project}/documents/${s.document}`,

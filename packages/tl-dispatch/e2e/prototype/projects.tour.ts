@@ -123,6 +123,7 @@ async function seed(): Promise<TourStop[]> {
   for (const issue of ISSUES) {
     const created = await createIssue(
       {
+        force: true,
         project: PROJECT,
         title: issue.title,
         priority: issue.priority,
