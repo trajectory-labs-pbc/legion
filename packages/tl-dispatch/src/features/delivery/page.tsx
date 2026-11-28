@@ -166,8 +166,11 @@ function MergeRow({
       }
       leading={<span aria-hidden className={cn("size-2 shrink-0 rounded-full", dot)} />}
       render={<PullRequestLink url={pr.url} />}
-      // Plain: the row is the link.
-      title={<PullRequestRef number={pr.number} plain title={pr.title} url={pr.url} />}
+      // Plain: the row is the link. No glyph: every row here is a pull request, and the dot is
+      // the row's one mark.
+      title={
+        <PullRequestRef glyph={false} number={pr.number} plain title={pr.title} url={pr.url} />
+      }
     />
   );
 }

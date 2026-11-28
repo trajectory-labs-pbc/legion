@@ -1,5 +1,5 @@
-import { textVariants } from "@legion/ui/lib/typography";
-import { cn } from "@legion/ui/lib/utils";
+import { Avatar, AvatarFallback } from "@legion/ui/components/avatar";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@legion/ui/components/tooltip";
 import {
   BotIcon,
   CircleHelpIcon,
@@ -28,18 +28,12 @@ import { RefKey, type RefProps, RefShape, RefWords } from "./ref-shape";
 
 const GLYPH = "size-3.5 shrink-0 text-muted-foreground";
 
-/** A 16 px round face: a person's initial, or the agent glyph. */
+/** A 16 px face, the one avatar at the size of text: a person's initial, or the agent glyph. */
 function Face({ children }: { children: ReactNode }): ReactNode {
   return (
-    <span
-      aria-hidden
-      className={cn(
-        textVariants({ size: "caption" }),
-        "grid size-4 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"
-      )}
-    >
-      {children}
-    </span>
+    <Avatar aria-hidden size="xs">
+      <AvatarFallback>{children}</AvatarFallback>
+    </Avatar>
   );
 }
 
@@ -123,13 +117,47 @@ export function AgentRef({
   );
 }
 
-/** A person: their initial and their login; it opens their page. */
-export function PersonRef({ login, ...shape }: RefProps & { login: string }): ReactNode {
+/**
+ * A person: their face and their login; it opens their page. `avatar` is the one form of a person
+ * at a row's end (RF1): their 24 px face alone, named in its tooltip, a link above the row's click
+ * area (RF3).
+ */
+export function PersonRef({
+  login,
+  variant,
+  ...shape
+}: Omit<RefProps, "variant"> & {
+  login: string;
+  variant?: RefProps["variant"] | "avatar";
+}): ReactNode {
+  const initial = login.charAt(0).toUpperCase();
+  if (variant === "avatar") {
+    return (
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <PersonLink
+              aria-label={login}
+              className="relative flex size-6 rounded-full outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              data-ref="person"
+              login={login}
+            />
+          }
+        >
+          <Avatar size="sm">
+            <AvatarFallback>{initial}</AvatarFallback>
+          </Avatar>
+        </TooltipTrigger>
+        <TooltipContent>{login}</TooltipContent>
+      </Tooltip>
+    );
+  }
   return (
     <RefShape
       {...shape}
       kind="person"
-      leading={<Face>{login.charAt(0).toUpperCase()}</Face>}
+      leading={<Face>{initial}</Face>}
+      variant={variant}
       link={(anchor) => <PersonLink {...anchor} login={login} />}
     >
       <RefWords>{login}</RefWords>
@@ -212,18 +240,20 @@ export function DocumentRef({
 }
 
 /** A pull request outside Dispatch: its glyph, `#number` and title, in a new tab
- *  (`PullRequestLink`). */
+ *  (`PullRequestLink`). A list whose every row is a pull request draws it with no glyph
+ *  (`glyph={false}`): the mark would say nothing the list does not. */
 export function PullRequestRef({
   url,
   number,
   title,
+  glyph = true,
   ...shape
-}: RefProps & { url: string; number?: number; title?: string }): ReactNode {
+}: RefProps & { url: string; number?: number; title?: string; glyph?: boolean }): ReactNode {
   return (
     <RefShape
       {...shape}
       kind="pull-request"
-      leading={<GitPullRequestIcon aria-hidden className={GLYPH} />}
+      leading={glyph ? <GitPullRequestIcon aria-hidden className={GLYPH} /> : undefined}
       link={(anchor) => <PullRequestLink {...anchor} url={url} />}
     >
       {number === undefined ? null : <RefKey>#{number}</RefKey>}

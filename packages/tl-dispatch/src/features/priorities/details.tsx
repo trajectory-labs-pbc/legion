@@ -12,11 +12,11 @@ import {
   priorityCounts,
   usePriorityIssues,
 } from "@/data/priority";
-import { IssueRow } from "@/parts/issue-row";
+import { IssueRow, useKeyColumn } from "@/parts/issue-row";
 import { Markdown } from "@/parts/markdown";
 import { ReadView } from "@/parts/read-view";
 import { Peek } from "@/parts/record-list";
-import { PersonRef, RecordKey, recordHref } from "@/parts/refs";
+import { PersonRef } from "@/parts/refs";
 
 /** The three counts a row shows, each with the glyph of the statuses it counts. */
 const COUNTS = [
@@ -64,9 +64,6 @@ export function PriorityProperties({
   const newest = row.work.newest_event_at;
   return (
     <PropertiesPanel stacked={stacked}>
-      <Property label="ID">
-        <RecordKey href={recordHref.priority(row.id)} id={row.id} />
-      </Property>
       <Property label="Owner">
         {row.owner === "" ? null : <PersonRef login={row.owner} variant="chip" />}
       </Property>
@@ -88,12 +85,16 @@ export function PriorityProperties({
 }
 
 /**
- * A priority's description on the text box's measure, then the issues that advance it, a titled
- * `ListView` at the column's full width (IV2). Its blocks are the text box's own, so the record page and
- * the peek each place them. The list loads and fails on the gutter, as a section (ES4, ES6).
+ * A priority's description, then the issues that advance it, a titled `ListView` on the same
+ * measure, its rows pulled out by the gutter (IV2). Its blocks are the text box's own, so the
+ * record page and the peek each place them; the list reads as a section (ES4, ES6).
  */
 export function PriorityBody({ row }: { row: PriorityRow }): ReactNode {
   const issues = usePriorityIssues(row.id);
+  // One key column, as wide as the longest key, so the titles line up (LR2).
+  const { listRef, keyWidth } = useKeyColumn(
+    issues.state === "ready" ? issues.data.map((issue) => issue.key) : []
+  );
   return (
     <>
       {row.description.trim() === "" ? (
@@ -103,13 +104,11 @@ export function PriorityBody({ row }: { row: PriorityRow }): ReactNode {
       ) : (
         <Markdown markdown={row.description} size="reading" />
       )}
-      <section aria-label="Work" className="flex flex-col gap-3" data-measure="full">
-        <Heading className="px-gutter" size="group">
-          Work
-        </Heading>
+      <section aria-label="Work" className="flex flex-col gap-3">
+        <Heading size="group">Work</Heading>
         <ReadView
           empty={
-            <Text className="px-gutter" render={<p />} tone="muted">
+            <Text render={<p />} tone="muted">
               No issue advances this priority.
             </Text>
           }
@@ -119,15 +118,20 @@ export function PriorityBody({ row }: { row: PriorityRow }): ReactNode {
           read={issues}
         >
           {(rows) => (
-            <ListView
-              aria-label="Issues"
-              groups={[
-                {
-                  key: "work",
-                  rows: rows.map((issue) => ({ key: issue.key, node: <IssueRow issue={issue} /> })),
-                },
-              ]}
-            />
+            <div ref={listRef}>
+              <ListView
+                aria-label="Issues"
+                groups={[
+                  {
+                    key: "work",
+                    rows: rows.map((issue) => ({
+                      key: issue.key,
+                      node: <IssueRow issue={issue} keyWidth={keyWidth} />,
+                    })),
+                  },
+                ]}
+              />
+            </div>
           )}
         </ReadView>
       </section>

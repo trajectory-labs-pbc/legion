@@ -10,9 +10,8 @@ import {
 } from "@legion/ui/components/table";
 import type { ReactNode } from "react";
 
+// Its own module, out of the entry: only a lazy page draws a table.
 import { useSkeletonDue } from "./page-skeleton";
-
-// Apart from the page skeletons, so the table's code stays out of the entry.
 
 /** A table's skeleton (ES4): its head and still cells in each row, on the table's own edges, so
  *  the rows land where they drew; after the one wait. An empty heading is a column with none. */

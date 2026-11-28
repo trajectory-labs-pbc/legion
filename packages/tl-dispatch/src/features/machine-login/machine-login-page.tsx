@@ -1,4 +1,3 @@
-import { ErrorState } from "@legion/ui/blocks/states";
 import { Button } from "@legion/ui/components/button";
 import { Card } from "@legion/ui/components/card";
 import { Heading, HeadingSection } from "@legion/ui/components/heading";
@@ -9,6 +8,7 @@ import { cn } from "cn";
 import { type ReactNode, useEffect, useRef } from "react";
 import type { RetryableFault } from "@/data/read";
 import { WriteFailure } from "@/data/write-failure";
+import { PageFailure } from "@/parts/read-view";
 import { apiErrorMessage } from "@/upstream/api";
 import { machineName } from "@/upstream/logic/machine-login";
 import { useDocumentTitle } from "@/upstream/shell";
@@ -53,25 +53,17 @@ function Decision({
   );
 }
 
-/** The person types the code a machine printed, then approves or denies that machine's login. */
-/** The page when Dispatch did not say whether it serves it: the frame, and a Retry. Its code is
- *  the page's, which loads beside that read, so the entry carries none of it. */
+/** The page when Dispatch did not say whether it serves it: the frame, and the page failure
+ *  (ES6). Its code is the page's, which loads beside that read, so the entry carries none of it. */
 export function MachineLoginFault({ fault }: { fault: RetryableFault }): ReactNode {
   return (
     <MachineLoginFrame>
-      <ErrorState
-        action={
-          <Button loading={fault.retrying} onClick={fault.retry} size="sm" variant="outline">
-            Retry
-          </Button>
-        }
-        description="Dispatch did not say whether it serves it."
-        title="Could not load the machine login page."
-      />
+      <PageFailure fault={fault} noun="the machine login page" one />
     </MachineLoginFrame>
   );
 }
 
+/** The person types the code a machine printed, then approves or denies that machine's login. */
 export function MachineLoginPage(): ReactNode {
   const { code, typeCode, lookUp, lookup, approve, deny, submitGuard, view } = useMachineLogin();
   useDocumentTitle("Machine login · Dispatch");
@@ -97,7 +89,7 @@ export function MachineLoginPage(): ReactNode {
 
   return (
     <MachineLoginFrame>
-      {/* The one text box (IV2): the code's section on its measure, the logins' table full width. */}
+      {/* The one text box (IV2): the code's section and the logins' table, each on its measure. */}
       <div className={cn(textBoxClass, "min-h-0 flex-1 overflow-y-auto px-gutter py-6")}>
         <section aria-labelledby="machine-code-heading" className="flex flex-col gap-3">
           <Heading id="machine-code-heading" size="section">

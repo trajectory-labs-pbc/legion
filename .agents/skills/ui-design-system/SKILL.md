@@ -43,7 +43,7 @@ The components live in `packages/ui` (`@legion/ui`): shadcn components on Base U
 
 ## Checks
 
-- `bun run test` in `packages/tl-dispatch`: the design-rule tests refuse a raw colour, a colour outside the tokens, focus drawn in another colour, text at lower opacity, a radius outside the theme, a round element that is not a dot or an avatar, motion outside `motion-safe:`, a scale, a pointer cursor, and a control height outside the scale. Each rule's name is its key in `RULES` of `tests/design-rules.ts`; among them `stripe` and `leftWidth` (SU2), `recordLink` (RF2), `recordFrame` (FR4, IV4), `peek` (IV3), `spacing` (GP1), `markdownLiteral` (TY9), `motionClass` (MO2), `scrollerPadding` (GP3) and `rowHighlight` (LR3).
+- `bun run test` in `packages/tl-dispatch`: the design-rule tests refuse a raw colour, a colour outside the tokens, focus drawn in another colour, text at lower opacity, a radius outside the theme, a round element that is not a dot or an avatar, motion outside `motion-safe:`, a scale, a pointer cursor, and a control height outside the scale. Each rule's name is its key in `RULES` of `tests/design-rules.ts`; among them `stripe` and `leftWidth` (SU2), `recordLink` (RF2), `recordFrame` (FR4, IV4), `peek` (IV3), `pageFailure` (ES6), `spacing` (GP1), `markdownLiteral` (TY9), `motionClass` (MO2), `scrollerPadding` (GP3) and `rowHighlight` (LR3).
 - `bun run test` in `packages/ui`: `packages/ui/src/styles/styles.test.ts`, whose checks `packages/ui/README.md` lists. Run it after a token change.
 - A reviewer checks each rule in the references that no test holds. Each rule there says how it is checked.
 - A change to a visible surface comes with a light and a dark screenshot of each page it changes.

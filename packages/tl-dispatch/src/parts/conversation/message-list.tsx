@@ -10,13 +10,17 @@ const AT_END_PX = 48;
 /**
  * The turns of a conversation, in one scroller that follows the newest turn while the reader is
  * at the end. Once the reader scrolls up it stays where they are, and "Jump to latest" brings
- * them back. The turns sit in the one text box, centred as a record's body is (IV2).
+ * them back. The turns sit in the one text box, centred as a record's body is, after the
+ * conversation's title, which scrolls with them (IV2).
  */
 export function MessageList({
   label,
+  title,
   children,
 }: {
   label: string;
+  /** The conversation's `RecordTitle`, the text box's first block. */
+  title: ReactNode;
   children: ReactNode;
 }): ReactNode {
   const scroller = useRef<HTMLDivElement>(null);
@@ -51,15 +55,12 @@ export function MessageList({
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <div
-        aria-label={label}
-        className="min-h-0 flex-1 overflow-y-auto"
-        onScroll={onScroll}
-        ref={scroller}
-        role="log"
-      >
+      <div className="min-h-0 flex-1 overflow-y-auto" onScroll={onScroll} ref={scroller}>
         <div className={cn(textBoxClass, textBoxCentred, "px-gutter py-6")} ref={content}>
-          {children}
+          {title}
+          <div aria-label={label} className="flex flex-col gap-6" role="log">
+            {children}
+          </div>
         </div>
       </div>
       {atEnd ? null : (

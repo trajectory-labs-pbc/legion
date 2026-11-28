@@ -4,8 +4,7 @@ import { Time } from "@legion/ui/components/time";
 import type { ReactNode } from "react";
 
 import type { PriorityRow } from "@/data/priority";
-import { Assignee } from "@/parts/issue-row";
-import { PriorityLink } from "@/parts/refs";
+import { PersonRef, PriorityLink } from "@/parts/refs";
 import { WorkCounts } from "./details";
 
 /**
@@ -37,7 +36,7 @@ export function PriorityListRow({
         <>
           <span className="flex items-center gap-2 max-md:hidden">
             <WorkCounts row={row} />
-            <Assignee login={row.owner === "" ? null : row.owner} />
+            {row.owner === "" ? null : <PersonRef login={row.owner} variant="avatar" />}
           </span>
           {newest === null ? null : <Time now={now} value={new Date(newest)} />}
         </>

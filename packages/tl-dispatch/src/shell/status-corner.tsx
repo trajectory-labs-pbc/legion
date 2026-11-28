@@ -5,6 +5,7 @@ import { cn } from "@legion/ui/lib/utils";
 import { CircleAlertIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useLiveSocketPill } from "@/data/live";
+import { useNotices } from "@/stores/notices";
 import { useFootInset } from "@/upstream/shell";
 import { DraftsNotKept, PendingWritesIndicator } from "@/upstream/widgets/status";
 import type { SignOut } from "./use-sign-out";
@@ -82,6 +83,36 @@ function RefusedSignOut({
   );
 }
 
+/** How long a toast with no action stays while the pointer is off it (TO2). */
+export const TOAST_MS = 5000;
+
+/** The newest notice, such as a copy's confirmation (KB5): drawn in the status region, or as an
+ *  alert when it says what failed (TO3). It goes after 5 s, held while the pointer is on it (TO2). */
+function NoticeLine({ failed }: { failed: boolean }): ReactNode {
+  const current = useNotices((state) => state.current);
+  const notice = current?.failed === failed ? current : undefined;
+  const dismiss = useNotices((state) => state.dismiss);
+  const [pointed, setPointed] = useState(false);
+  useEffect(() => {
+    if (notice === undefined || pointed) return;
+    const timer = setTimeout(() => dismiss(notice.id), TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [notice, pointed, dismiss]);
+  if (notice === undefined) return null;
+  return (
+    <CornerLine
+      danger={failed}
+      data-testid="notice"
+      key={notice.id}
+      onPointerEnter={() => setPointed(true)}
+      onPointerLeave={() => setPointed(false)}
+      role={failed ? "alert" : undefined}
+    >
+      {notice.text}
+    </CornerLine>
+  );
+}
+
 /**
  * The corner that reports writes on their way, a sign-out under way or refused, and a live feed
  * that stopped: the one float of the foot's status layer, above the banner layer and never under
@@ -105,12 +136,14 @@ export function StatusCorner({
       <PendingWritesIndicator />
       <DraftsNotKept />
       {signOut?.error === undefined ? null : <RefusedSignOut signOut={signOut} />}
+      <NoticeLine failed />
       {/* Never hidden, so a screen reader announces a line when it appears; empty, it takes no room. */}
       <div
         className="flex flex-col items-end gap-2 empty:-mt-2"
         data-testid="connection-status"
         role="status"
       >
+        <NoticeLine failed={false} />
         {signOut?.pending === true && signOut.error === undefined ? (
           <CornerLine data-testid="signing-out">Signing out…</CornerLine>
         ) : null}

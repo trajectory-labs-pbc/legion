@@ -14,7 +14,7 @@ import { appCatalog } from "@/commands/app-catalog";
 import { CommandButton } from "@/commands/command-button";
 import { useRegisterCommands } from "@/commands/use-register-commands";
 import { type AskAnswer, useAskAnswer } from "@/data/inbox/answer";
-import { type InboxListRow, rowFacts, rowOwner } from "@/data/inbox/row";
+import { type InboxListRow, type RowOwner, rowFacts, rowOwner } from "@/data/inbox/row";
 import { usePlainRowText } from "@/data/inbox/row-words";
 import { Markdown } from "@/parts/markdown";
 import { PriorityBars } from "@/parts/priority";
@@ -49,7 +49,8 @@ function PaneFrame({
   title: ReactNode;
   properties: ReactNode;
   children: ReactNode;
-  actions: ReactNode;
+  /** The foot's buttons; none draws no foot. */
+  actions?: ReactNode;
 }): ReactNode {
   return (
     <Pane
@@ -149,13 +150,19 @@ function AskPane({ row, onAnswered }: { row: AskRow; onAnswered: (id: string) =>
           )}
           {answer.questionChoice ? (
             <>
-              <Button disabled={answer.sending} onClick={answer.sendAsAnswer} variant="outline">
+              <Button
+                disabled={answer.sending}
+                onClick={answer.sendAsAnswer}
+                size="sm"
+                variant="outline"
+              >
                 Send as answer
               </Button>
               <Button
                 disabled={answer.sending}
                 loading={answer.askingBack}
                 onClick={answer.askBack}
+                size="sm"
               >
                 Ask back
               </Button>
@@ -167,6 +174,7 @@ function AskPane({ row, onAnswered }: { row: AskRow; onAnswered: (id: string) =>
                 commandId="inbox-ask.answer"
                 loading={answer.sending}
                 showIfDisabled
+                size="sm"
                 variant="default"
               />
             </>
@@ -220,7 +228,15 @@ function AskPane({ row, onAnswered }: { row: AskRow; onAnswered: (id: string) =>
   );
 }
 
-/** A thread: its subject, the newest reply as a quiet block (SU3), and Open issue at the foot. */
+/** The foot's one button for what a thread belongs to (IV3). */
+const OPEN_OWNER: Record<RowOwner["kind"], string> = {
+  issue: "Open issue",
+  document: "Open document",
+  agent: "Open conversation",
+};
+
+/** A thread: its subject, the newest reply as a quiet block (SU3), and at the foot the way to
+ *  what it belongs to; a thread that belongs to nothing has no foot. */
 function ThreadPane({ row }: { row: ThreadRow }) {
   const facts = rowFacts(row);
   const { title, reads } = usePlainRowText(row);
@@ -229,15 +245,17 @@ function ThreadPane({ row }: { row: ThreadRow }) {
   return (
     <PaneFrame
       actions={
-        <>
-          <KeyHint commandId="record-list.open-page" />
-          <CommandButton
-            commandId="record-list.open-page"
-            label="Open issue"
-            size="sm"
-            variant="outline"
-          />
-        </>
+        owner === undefined ? undefined : (
+          <>
+            <KeyHint commandId="record-list.open-page" />
+            <CommandButton
+              commandId="record-list.open-page"
+              label={OPEN_OWNER[owner.kind]}
+              size="sm"
+              variant="outline"
+            />
+          </>
+        )
       }
       kind={facts.kindLabel}
       owner={owner === undefined ? undefined : <OwnerRef owner={owner} />}

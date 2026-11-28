@@ -1,11 +1,9 @@
 import { ListRow } from "@legion/ui/blocks/list-row";
-import { Avatar, AvatarFallback } from "@legion/ui/components/avatar";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@legion/ui/components/tooltip";
 import type { ReactNode } from "react";
 
 import { type IssueSummary, issuePriorityOf } from "@/data/issues";
 import { PriorityBars } from "@/parts/priority";
-import { IssueLink, IssueRef } from "@/parts/refs";
+import { IssueLink, IssueRef, PersonRef } from "@/parts/refs";
 import { StatusGlyph } from "@/parts/status";
 import { KEY_SLOT } from "./key-column";
 
@@ -13,21 +11,6 @@ import { KEY_SLOT } from "./key-column";
 export function priorityName(value: number | null): string {
   const priority = issuePriorityOf(value);
   return priority === null ? "No priority" : `P${priority}`;
-}
-
-/** The person an issue is with, as a 20 px avatar, named in its tooltip. */
-export function Assignee({ login }: { login: string | null }): ReactNode {
-  if (login === null) return null;
-  return (
-    <Tooltip>
-      <TooltipTrigger render={<span className="relative flex" />}>
-        <Avatar aria-label={`Assignee: ${login}`} role="img" size="sm">
-          <AvatarFallback>{login.charAt(0).toUpperCase()}</AvatarFallback>
-        </Avatar>
-      </TooltipTrigger>
-      <TooltipContent>{login}</TooltipContent>
-    </Tooltip>
-  );
 }
 
 /**
@@ -59,7 +42,7 @@ export function IssueRow({
       end={
         issue.assignee === null ? undefined : (
           <span className="flex max-md:hidden">
-            <Assignee login={issue.assignee} />
+            {issue.assignee === null ? null : <PersonRef login={issue.assignee} variant="avatar" />}
           </span>
         )
       }

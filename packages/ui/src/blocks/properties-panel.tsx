@@ -40,11 +40,23 @@ function PropertiesPanel({
 /** One property: a 32 px row placed as a list row (GP2), with its label at the left and its value
  *  at the right, or a chip of the two below 1024 px. A value of strings and numbers is one line of
  *  text, cut with its full text in a tooltip (LR1); a value that is a part of its own, such as a
- *  link or a picker, keeps to one line itself. A property with no value reads "Add <property>"
- *  in the muted tone, the one empty form (IV6). */
-function Property({ label, children }: { label: string; children?: ReactNode }) {
+ *  link or a picker, keeps to one line itself. A chip that starts the value is pulled left by
+ *  its own padding, so its face sits where text would (GP2). A property a person can set
+ *  (`editable`) reads "Add <property>" when empty, muted, and opens its picker; a fact with no value
+ *  is not drawn (IV6). */
+function Property({
+  label,
+  editable = false,
+  children,
+}: {
+  label: string;
+  /** A person can set it here, so an empty value offers to add one. */
+  editable?: boolean;
+  children?: ReactNode;
+}) {
   const stacked = useContext(StackedContext);
   const empty = !isDrawn(children);
+  if (empty && !editable) return null;
   const text = empty ? null : textOf(children);
   return (
     <div

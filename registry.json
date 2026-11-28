@@ -138,7 +138,7 @@
           "popover-foreground": "#f5f4f2",
           "primary": "#f5f4f2",
           "primary-foreground": "#141311",
-          "secondary": "#272622",
+          "secondary": "#232220",
           "secondary-foreground": "#f5f4f2",
           "row-selected": "#2e2c28",
           "muted": "#282622",
@@ -210,7 +210,7 @@
             "--popover-foreground": "#f5f4f2",
             "--primary": "#f5f4f2",
             "--primary-foreground": "#141311",
-            "--secondary": "#272622",
+            "--secondary": "#232220",
             "--secondary-foreground": "#f5f4f2",
             "--row-selected": "#2e2c28",
             "--muted": "#282622",
@@ -1468,6 +1468,11 @@
           "target": "@ui/truncated-text.tsx"
         },
         {
+          "path": "packages/ui/src/lib/metric-styles.ts",
+          "type": "registry:lib",
+          "target": "@lib/metric-styles.ts"
+        },
+        {
           "path": "packages/ui/src/lib/overlay-styles.ts",
           "type": "registry:lib",
           "target": "@lib/overlay-styles.ts"
@@ -1568,7 +1573,7 @@
     {
       "name": "record-header",
       "type": "registry:block",
-      "dependencies": ["class-variance-authority@0.7.1", "cn@0.2.6"],
+      "dependencies": ["cn@0.2.6"],
       "files": [
         {
           "path": "packages/ui/src/blocks/record-header.tsx",
@@ -1576,24 +1581,19 @@
           "target": "@components/record-header.tsx"
         },
         {
-          "path": "packages/ui/src/components/heading.tsx",
-          "type": "registry:ui",
-          "target": "@ui/heading.tsx"
-        },
-        {
           "path": "packages/ui/src/components/skeleton.tsx",
           "type": "registry:ui",
           "target": "@ui/skeleton.tsx"
         },
         {
+          "path": "packages/ui/src/lib/header-start.ts",
+          "type": "registry:lib",
+          "target": "@lib/header-start.ts"
+        },
+        {
           "path": "packages/ui/src/lib/header-styles.ts",
           "type": "registry:lib",
           "target": "@lib/header-styles.ts"
-        },
-        {
-          "path": "packages/ui/src/lib/typography.ts",
-          "type": "registry:lib",
-          "target": "@lib/typography.ts"
         },
         {
           "path": "packages/ui/src/lib/utils.ts",
@@ -1611,6 +1611,11 @@
           "path": "packages/ui/src/blocks/record-view.tsx",
           "type": "registry:component",
           "target": "@components/record-view.tsx"
+        },
+        {
+          "path": "packages/ui/src/components/heading.tsx",
+          "type": "registry:ui",
+          "target": "@ui/heading.tsx"
         },
         {
           "path": "packages/ui/src/lib/typography.ts",
@@ -1781,6 +1786,11 @@
           "path": "packages/ui/src/components/heading.tsx",
           "type": "registry:ui",
           "target": "@ui/heading.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/header-start.ts",
+          "type": "registry:lib",
+          "target": "@lib/header-start.ts"
         },
         {
           "path": "packages/ui/src/lib/header-styles.ts",

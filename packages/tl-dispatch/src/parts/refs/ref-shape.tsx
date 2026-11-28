@@ -25,7 +25,8 @@ export interface RefAnchor {
 
 const SHAPE: Record<RefVariant, string> = {
   inline: "inline-flex max-w-full min-w-0 items-center gap-1.5 align-bottom",
-  chip: "inline-flex h-6 max-w-full min-w-0 items-center gap-1.5 rounded-md px-1.5",
+  // A chip that starts a value pulls left by its padding, so its face sits on the text's edge.
+  chip: "inline-flex h-6 max-w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 first:-ml-1.5",
 };
 
 const HOVER: Record<RefVariant, string> = {

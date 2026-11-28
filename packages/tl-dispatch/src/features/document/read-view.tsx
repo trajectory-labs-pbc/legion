@@ -1,6 +1,5 @@
 import { RecordHeader } from "@legion/ui/blocks/record-header";
 import { RecordView } from "@legion/ui/blocks/record-view";
-import { ErrorState } from "@legion/ui/blocks/states";
 import { Button } from "@legion/ui/components/button";
 import { Text } from "@legion/ui/components/text";
 import { type ReactNode, useRef } from "react";
@@ -14,7 +13,8 @@ import { RecordSkeleton } from "@/loading/page-skeleton";
 import { usePageNavigate } from "@/navigation/hooks";
 import { routes } from "@/navigation/routes";
 import { Markdown } from "@/parts/markdown";
-import { DocumentBreadcrumb, RecordKey, recordHref } from "@/parts/refs";
+import { PageFailure } from "@/parts/read-view";
+import { DocumentBreadcrumb, RecordCopies, recordHref } from "@/parts/refs";
 import { AskCard } from "@/upstream/widgets/ask-card";
 
 import { type DocumentSection, documentSections, sectionOf } from "./sections";
@@ -104,25 +104,11 @@ export function DocumentReadView({ project, slug }: { project: string; slug: str
   );
 
   if (read.state === "loading") return <RecordSkeleton label="Loading document" />;
-  const breadcrumb = (
-    <DocumentBreadcrumb
-      name={read.state === "ready" ? read.data.name : undefined}
-      project={project}
-      slug={slug}
-    />
-  );
+  const breadcrumb = <DocumentBreadcrumb project={project} slug={slug} />;
   if (read.state === "error") {
     return (
       <RecordView header={<RecordHeader breadcrumb={breadcrumb} />}>
-        <ErrorState
-          action={
-            <Button onClick={read.retry} size="sm" variant="outline">
-              Retry
-            </Button>
-          }
-          description="Dispatch did not send it."
-          title="Could not load this document."
-        />
+        <PageFailure fault={read} noun="this document" one />
       </RecordView>
     );
   }
@@ -148,17 +134,16 @@ export function DocumentReadView({ project, slug }: { project: string; slug: str
             breadcrumb={breadcrumb}
             end={
               <>
-                <RecordKey
-                  href={recordHref.document(project, slug)}
-                  id={slug}
+                <RecordCopies
+                  link={recordHref.document(project, slug)}
                   reference={{ kind: "document", project, slug }}
                 />
                 <CommandButton commandId="document-read.edit" size="sm" />
               </>
             }
-            title={read.data.name}
           />
         }
+        title={read.data.name}
       >
         <article>
           <OpenAsks asks={asksAt(-1)} project={project} slug={slug} />

@@ -46,14 +46,14 @@ async function lookUp(headline = "worker-7.example.com asks to start agent sessi
 test("the one text box with one primary action: Look up, then Approve once a request shows", async () => {
   stub();
   const view = renderPage();
-  // The code's section takes the text box's 720 px measure, set by the box and not by the page;
-  // the logins' table takes the full width (IV2).
+  // The code's section and the logins' table each take the text box's 720 px measure, set by the
+  // box and not by the page; only a pane's list takes the full width (IV2).
   const code = view.container.querySelector("section");
-  expect(code?.className).not.toContain("max-w-");
-  expect(code?.parentElement?.className).toContain(textBoxClass);
-  expect(
-    (await screen.findByRole("region", { name: "Machine logins" })).getAttribute("data-measure")
-  ).toBe("full");
+  const logins = await screen.findByRole("region", { name: "Machine logins" });
+  for (const block of [code, logins]) {
+    expect(block?.parentElement?.className).toContain(textBoxClass);
+    expect(block?.className).not.toMatch(/max-w-|-mx-|px-gutter/);
+  }
   expect(primaries()).toEqual(["Look up"]);
   await lookUp();
   expect(primaries()).toEqual(["Approve"]);

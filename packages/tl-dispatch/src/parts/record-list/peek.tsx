@@ -19,13 +19,14 @@ export function KeyHint({ commandId }: { commandId: CommandId }): ReactNode {
 
 /**
  * The peek (IV3): the record's `Pane` over the list, under the view header. It fades in
- * (MO2). Its bar holds what the record is (its key, else its kind) and Close; its foot holds one
- * outline button, "Open <record>", with its key. A list on `useRecordList` takes the default
- * commands; a list with its own names its own.
+ * (MO2). Its bar holds what the record is (its key, else its kind), the copy set of its kind
+ * (`RecordCopies`, RF4) and Close; its foot holds one outline button, "Open <record>", with its
+ * key. A list on `useRecordList` takes the default commands; a list with its own names its own.
  */
 export function Peek({
   title,
   context,
+  copies,
   leading,
   properties,
   open,
@@ -37,6 +38,8 @@ export function Peek({
   title: ReactNode;
   /** The record's key, or its kind when it has no key a reader types. */
   context: ReactNode;
+  /** The record's `RecordCopies`, before Close. */
+  copies?: ReactNode;
   leading?: ReactNode;
   properties?: ReactNode;
   /** The foot's one action: the command that opens the record's page, and its words. */
@@ -57,6 +60,7 @@ export function Peek({
       close={<CommandButton commandId={close} size="icon-sm" />}
       context={context}
       data-testid={testId}
+      end={copies}
       foot={
         <>
           <KeyHint commandId={openCommand} />

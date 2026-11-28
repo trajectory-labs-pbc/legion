@@ -2,57 +2,61 @@ import { PropertiesPanel, Property } from "@legion/ui/blocks/properties-panel";
 import { Text } from "@legion/ui/components/text";
 import type { ReactNode } from "react";
 import { type IssueSummary, issuePriorityOf, useIssue, useSpecText } from "@/data/issues";
-import { ReadFailure } from "@/data/read-failure";
-import { PaneSkeleton } from "@/loading/page-skeleton";
 import { priorityName } from "@/parts/issue-row";
 import { Markdown } from "@/parts/markdown";
 import { PriorityBars } from "@/parts/priority";
+import { ReadView } from "@/parts/read-view";
 import { Peek } from "@/parts/record-list";
-import { PersonRef, RecordKey, recordHref } from "@/parts/refs";
+import { PersonRef, RecordCopies } from "@/parts/refs";
 import { StatusGlyph, statusLabel } from "@/parts/status";
 
 /** How much of the spec the peek shows: its opening, not the document. */
 const SPEC_LINES = 14;
 
-/** The opening lines of the issue's spec, at the reading size (TY9), or a line that says it has
- *  none; three still lines while it loads, and its failure with Retry. */
-function SpecOpening({ issueKey }: { issueKey: string }): ReactNode {
-  const issue = useIssue(issueKey);
-  const specId = issue.state === "ready" ? issue.data.primary_artifact_id : undefined;
+/** The opening lines of a spec at the reading size (TY9). */
+function SpecText({ specId }: { specId: string }): ReactNode {
   const spec = useSpecText(specId);
-  if (issue.state === "error") return <ReadFailure fault={issue} noun="the issue" />;
-  if (issue.state === "ready" && (specId === undefined || specId === "")) {
-    return (
-      <Text render={<p />} tone="muted">
-        No spec yet.
-      </Text>
-    );
-  }
-  if (spec.state === "error") return <ReadFailure fault={spec} noun="the spec" />;
-  if (spec.state === "ready") {
-    return (
-      <Markdown markdown={spec.data.split("\n").slice(0, SPEC_LINES).join("\n")} size="reading" />
-    );
-  }
-  return <PaneSkeleton label="Loading the spec" />;
+  return (
+    <ReadView kind="pane" noun="the spec" read={spec}>
+      {(text) => (
+        <Markdown markdown={text.split("\n").slice(0, SPEC_LINES).join("\n")} size="reading" />
+      )}
+    </ReadView>
+  );
 }
 
-/** An issue in the peek: its properties, then the opening of its spec. `o` opens its page. */
+/** The opening of the issue's spec, or a line that says it has none; each read loads and fails
+ *  as a pane's part (ES4, ES6). */
+function SpecOpening({ issueKey }: { issueKey: string }): ReactNode {
+  const issue = useIssue(issueKey);
+  return (
+    <ReadView
+      empty={
+        <Text render={<p />} tone="muted">
+          No spec yet.
+        </Text>
+      }
+      isEmpty={(data) => data.primary_artifact_id === undefined || data.primary_artifact_id === ""}
+      kind="pane"
+      noun="the issue"
+      read={issue}
+    >
+      {(data) => <SpecText specId={data.primary_artifact_id ?? ""} />}
+    </ReadView>
+  );
+}
+
+/** An issue in the peek: its key and upstream's copies of an issue (its key and its reference) in
+ *  the bar, its properties, then the opening of its spec. `o` opens its page. */
 export function IssuePeek({ issue }: { issue: IssueSummary }): ReactNode {
   return (
     <Peek
       context={issue.key}
+      copies={<RecordCopies id={issue.key} reference={{ kind: "issue", key: issue.key }} />}
       leading={<StatusGlyph className="size-4" status={issue.status} />}
       open={{ label: "Open issue" }}
       properties={
         <PropertiesPanel stacked>
-          <Property label="Key">
-            <RecordKey
-              href={recordHref.issue(issue.key)}
-              id={issue.key}
-              reference={{ kind: "issue", key: issue.key }}
-            />
-          </Property>
           <Property label="Status">
             <StatusGlyph status={issue.status} />
             {statusLabel(issue.status)}
