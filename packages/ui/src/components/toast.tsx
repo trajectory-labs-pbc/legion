@@ -2,7 +2,7 @@ import { Toast as ToastPrimitive } from "@base-ui/react/toast";
 import { cn } from "cn";
 import type { ReactNode } from "react";
 
-import { popupMotion } from "#registry/legion/lib/overlay-styles";
+import { popupMotion, toastClass } from "#registry/legion/lib/overlay-styles";
 import { textVariants } from "#registry/legion/lib/typography";
 import { isDrawn } from "#registry/legion/lib/utils";
 import { Button } from "#registry/legion/ui/button";
@@ -26,7 +26,8 @@ function Toast({ toast }: { toast: ToastObject }) {
   return (
     <ToastPrimitive.Root
       className={cn(
-        "group/toast flex min-w-0 max-w-sm items-center gap-2 rounded-lg border border-border bg-popover py-1.5 pr-1.5 pl-3 text-popover-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus data-limited:hidden",
+        "group/toast focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus data-limited:hidden",
+        toastClass,
         popupMotion
       )}
       data-slot="toast"

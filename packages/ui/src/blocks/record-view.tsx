@@ -35,7 +35,7 @@ function RecordView({
         </div>
       ) : null}
       <div
-        className="row-start-3 min-h-0 min-w-0 overflow-y-auto px-6 pb-6 lg:col-start-1 lg:row-start-2"
+        className="row-start-3 min-h-0 min-w-0 overflow-y-auto px-gutter pb-6 lg:col-start-1 lg:row-start-2"
         data-slot="record-view-body"
       >
         {children}

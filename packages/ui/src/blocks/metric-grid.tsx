@@ -53,7 +53,7 @@ function MetricCard({
     <section
       aria-labelledby={titleId}
       className={cn(
-        "flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card p-3",
+        "flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card p-4",
         className
       )}
       data-slot="metric-card"

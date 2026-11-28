@@ -130,14 +130,28 @@ function Measures({ data }: { data: DeliveryTimelineWithMeasures }): ReactNode {
   );
 }
 
-/** A merged pull request as one row: its repository's colour, its number and title, whether it
- *  reached production, and when it merged. The row opens the pull request. */
-function MergeRow({ pr, dot, now }: { pr: DeliveryPR; dot: string; now: Date }): ReactNode {
+/** A merged pull request as one row: its repository's colour, its number and title, then its
+ *  repository by name, whether it reached production, and when it merged. The row opens the pull
+ *  request. */
+function MergeRow({
+  pr,
+  repo,
+  dot,
+  now,
+}: {
+  pr: DeliveryPR;
+  repo: string;
+  dot: string;
+  now: Date;
+}): ReactNode {
   const deployed = pr.deployed_status.replace("_", " ");
   return (
     <ListRow
       end={
-        <span className="flex items-center gap-3">
+        <span className="flex items-center gap-2">
+          <Text size="caption" tone="muted">
+            {repo}
+          </Text>
           <Text size="caption" tone="muted">
             {deployed}
           </Text>
@@ -178,7 +192,7 @@ function DeliveryBody({ data }: { data: DeliveryTimelineWithMeasures }): ReactNo
     if (url !== undefined) window.open(url, "_blank", "noreferrer");
   };
   return (
-    <div className="flex flex-col gap-6 overflow-y-auto px-6 py-4">
+    <div className="flex flex-col gap-6 overflow-y-auto px-gutter py-6">
       <Measures data={data} />
       <div className="flex h-120 min-w-0 flex-col rounded-lg border border-border bg-card">
         <DeliveryTimeline
@@ -190,7 +204,7 @@ function DeliveryBody({ data }: { data: DeliveryTimelineWithMeasures }): ReactNo
           onSelect={open}
         />
       </div>
-      <section aria-labelledby="delivery-merges" className="flex flex-col gap-2">
+      <section aria-labelledby="delivery-merges" className="flex flex-col gap-3">
         <Heading id="delivery-merges" size="group">
           Merges
         </Heading>
@@ -199,13 +213,14 @@ function DeliveryBody({ data }: { data: DeliveryTimelineWithMeasures }): ReactNo
             Nothing merged in this window.
           </Text>
         ) : (
-          <div>
+          <div className="-mx-gutter">
             {merges.map((pr) => (
               <MergeRow
                 dot={SERIES_DOTS[slot(mergeRepo(pr))] ?? "bg-chart-1"}
                 key={pr.id}
                 now={now}
                 pr={pr}
+                repo={mergeRepo(pr)}
               />
             ))}
           </div>

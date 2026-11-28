@@ -25,7 +25,7 @@ function StateMessage({
 }: StateMessageProps & { slot: string; role?: "alert" }) {
   return (
     <div
-      className="flex w-full flex-1 flex-col items-center justify-center gap-2 px-6 py-12 text-center"
+      className="flex w-full flex-1 flex-col items-center justify-center gap-2 px-gutter py-8 text-center"
       data-slot={slot}
       role={role}
     >

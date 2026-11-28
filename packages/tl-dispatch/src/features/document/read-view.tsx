@@ -120,13 +120,13 @@ export function DocumentReadView({ project, slug }: { project: string; slug: str
     placed.filter((entry) => entry.at === index).map((entry) => entry.ask);
 
   return (
-    <section className="flex flex-col gap-6" data-testid="document-read-view">
+    <section className="flex min-h-0 flex-1 flex-col" data-testid="document-read-view">
       <ViewHeader
         end={<CommandButton commandId="document-read.edit" size="sm" />}
         title={read.data.name}
       />
-      <div className="flex justify-center gap-8 px-6">
-        <article className="min-w-0 flex-1 xl:max-w-[72ch]">
+      <div className="flex min-h-0 flex-1 justify-center gap-8 overflow-y-auto px-gutter py-6">
+        <article className="min-w-0 max-w-180 flex-1">
           <OpenAsks asks={asksAt(-1)} project={project} slug={slug} />
           {sections.map((section, index) => (
             <div

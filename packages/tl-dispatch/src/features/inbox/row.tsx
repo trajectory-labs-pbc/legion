@@ -1,9 +1,9 @@
-import { ListRow } from "@legion/ui/blocks/list-row";
+import { ListRow, rowFillClass } from "@legion/ui/blocks/list-row";
 import { Avatar, AvatarFallback } from "@legion/ui/components/avatar";
 import { Checkbox } from "@legion/ui/components/checkbox";
 import { Time } from "@legion/ui/components/time";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@legion/ui/components/tooltip";
-import { isDrawn } from "@legion/ui/lib/utils";
+import { cn, isDrawn } from "@legion/ui/lib/utils";
 import { Bot, Check, CircleHelp, Diamond, type LucideIcon, Reply, Sparkles } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
@@ -18,7 +18,8 @@ const KIND_ICONS: Record<InboxRowFacts["type"], LucideIcon> = {
   reply: Reply,
 };
 
-/** The writer's face, or the agent glyph, with the row's kind as a badge on its corner. */
+/** The writer's face, or the agent glyph, with the row's kind as a badge on its corner. The badge
+ *  takes the row's current fill, so it reads as cut out of the avatar in every mark (GP3). */
 function RowAvatar({ facts }: { facts: InboxRowFacts }): ReactNode {
   const Kind = KIND_ICONS[facts.type];
   const { actor } = facts;
@@ -31,7 +32,10 @@ function RowAvatar({ facts }: { facts: InboxRowFacts }): ReactNode {
       </Avatar>
       <span
         aria-label={facts.kindLabel}
-        className="absolute -right-1 -bottom-1 grid size-5 place-items-center rounded-full border-2 border-card bg-card text-foreground"
+        className={cn(
+          "absolute -right-1 -bottom-1 grid size-5 place-items-center rounded-full text-foreground",
+          rowFillClass
+        )}
         role="img"
       >
         <Kind aria-hidden className="size-3" />
@@ -70,8 +74,8 @@ export function RowSelectBox({
 }
 
 /**
- * A row of the Inbox, in two lines: the unread dot before a thread's title, the owner and the
- * title, an ask's urgency bars at the right, and the preview over the time. An ask has no dot.
+ * A row of the Inbox, in two lines: the owner and the title 8 px apart, at the right an ask's
+ * urgency bars or a thread's unread dot (LR2), and the preview over the time. An ask has no dot.
  * A row in an urgency group shows no bars, because its group shows the urgency (LR7).
  */
 export function InboxRowView({
@@ -106,19 +110,14 @@ export function InboxRowView({
       end={
         facts.kind === "ask" && urgencyShown ? (
           <UrgencyBars priority={facts.priority} urgency={facts.urgency} />
+        ) : unread ? (
+          <span aria-label="Unread" className="size-2 rounded-full bg-foreground" role="img" />
         ) : undefined
       }
       leading={<RowAvatar facts={facts} />}
       title={
         <>
-          {unread ? (
-            <span
-              aria-label="Unread"
-              className="mr-1.5 inline-block size-2 rounded-full bg-foreground align-middle"
-              role="img"
-            />
-          ) : null}
-          {isDrawn(owner) ? <span className="mr-1 text-muted-foreground">{owner}</span> : null}
+          {isDrawn(owner) ? <span className="mr-2 text-muted-foreground">{owner}</span> : null}
           <span>{title}</span>
         </>
       }

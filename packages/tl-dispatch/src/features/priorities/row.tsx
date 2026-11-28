@@ -32,20 +32,22 @@ export function PriorityListRow({
       data-highlighted={highlighted ? "" : undefined}
       data-record-id={row.id}
       end={
-        <span className="flex items-center gap-3 max-md:hidden">
+        <span className="flex items-center gap-2 max-md:hidden">
           <WorkCounts row={row} />
           <Assignee login={row.owner === "" ? null : row.owner} />
           {newest === null ? null : <Time now={now} value={new Date(newest)} />}
         </span>
       }
-      leading={
-        <Text className="w-6 tabular-nums" size="caption" tone="muted">
-          {place}
-        </Text>
-      }
       onPointerMove={() => onHighlight(row.id)}
       render={<PageLink page={routes.priorities.priority} params={{ id: row.id }} />}
-      title={row.title}
+      title={
+        <span className="flex min-w-0 items-center gap-2">
+          <Text className="shrink-0 tabular-nums" tone="muted">
+            {place}
+          </Text>
+          <span className="min-w-0 truncate">{row.title}</span>
+        </span>
+      }
     />
   );
 }

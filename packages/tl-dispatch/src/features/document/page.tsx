@@ -1,11 +1,10 @@
 import { Text } from "@legion/ui/components/text";
 import type { ReactNode } from "react";
-
+import { opensEditor } from "@/navigation/document-mode";
 import { usePageParams, usePageSearch } from "@/navigation/hooks";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
 import { DocumentPage as UpstreamDocumentPage } from "@/upstream/views/document";
-
 import { DocumentReadView } from "./read-view";
 
 /**
@@ -16,12 +15,11 @@ import { DocumentReadView } from "./read-view";
 export function DocumentRoutePage(): ReactNode {
   const { key, slug } = usePageParams(routes.document.document);
   const search = usePageSearch(routes.document.document);
-  const editing =
-    search.mode === "edit" || search.comment !== undefined || search.version !== undefined;
+  const editing = opensEditor(search);
   if (!editing) return <DocumentReadView key={`${key}/${slug}`} project={key} slug={slug} />;
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-end gap-3">
+      <div className="flex items-center justify-end gap-2">
         <Text size="caption" tone="muted">
           Editing
         </Text>

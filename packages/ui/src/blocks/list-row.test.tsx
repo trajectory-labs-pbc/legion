@@ -2,6 +2,7 @@ import { describe, expect, it, jest } from "bun:test";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 
 import { ListRow } from "#registry/legion/blocks/list-row";
+import { ListRowSkeleton } from "#registry/legion/blocks/list-row-skeleton";
 
 const rowOf = (container: HTMLElement) => {
   const row = container.querySelector("[data-slot=list-row]");
@@ -14,6 +15,20 @@ describe("ListRow", () => {
     const { container } = render(<ListRow end={<span>3h</span>} title="One line" />);
     expect(rowOf(container).className).toContain("h-list-row-1");
     expect(rowOf(container).textContent).toBe("One line3h");
+  });
+
+  it("sits the inset in from its column, pads its ends to the gutter and highlights in the one shape", () => {
+    const { container } = render(<ListRow leading={<span>o</span>} title="Row" />);
+    const classes = rowOf(container).className.split(" ");
+    for (const name of ["mx-inset", "px-row-pad", "rounded-md"]) {
+      expect(classes).toContain(name);
+    }
+    // A full width beside the inset would push the row past its column's right edge.
+    expect(classes).not.toContain("w-full");
+    // The leading part's left edge reaches back over the row's padding, so the pointer there
+    // still shows the selection box.
+    const start = screen.getByText("o").parentElement?.parentElement?.className.split(" ") ?? [];
+    expect(start).toEqual(expect.arrayContaining(["-ml-row-pad", "pl-row-pad"]));
   });
 
   it("is two 56 px lines, each with its own end", () => {
@@ -112,6 +127,40 @@ describe("ListRow", () => {
     expect(box.closest("[data-slot=list-row-select]")).not.toBeNull();
   });
 
+  it("marks highlighted with bg-secondary, open and selected with bg-muted, and never with accent", () => {
+    const { container } = render(<ListRow aria-current="true" data-highlighted="" title="Open" />);
+    const classes = rowOf(container).className.split(" ");
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        // An open row the keys also highlight keeps bg-muted.
+        "data-highlighted:not-aria-[current]:bg-secondary",
+        "aria-[current]:bg-muted",
+        "data-selected:bg-muted",
+      ])
+    );
+    expect(classes.filter((name) => name.includes("accent"))).toEqual([]);
+    // Without content that opens, the pointer does not highlight it.
+    expect(classes).not.toContain("hover:bg-secondary");
+  });
+
+  it("highlights under the pointer when its content is a link or a button", () => {
+    const { container } = render(<ListRow render={<button type="button" />} title="Opens" />);
+    expect(rowOf(container).className.split(" ")).toContain("hover:bg-secondary");
+  });
+
+  it("gives its leading part one slot width: 16 px on one line, 36 px on two", () => {
+    render(
+      <>
+        <ListRow leading={<span>one</span>} title="One line" />
+        <ListRow description="Line two" leading={<span>two</span>} title="Two lines" />
+      </>
+    );
+    const slot = (text: string) =>
+      screen.getByText(text).parentElement?.parentElement?.className.split(" ") ?? [];
+    expect(slot("one")).toEqual(expect.arrayContaining(["box-content", "w-4"]));
+    expect(slot("two")).toEqual(expect.arrayContaining(["box-content", "w-9"]));
+  });
+
   it("renders its content as the element its caller gives", () => {
     const onOpen = jest.fn();
     render(<ListRow render={<button onClick={onOpen} type="button" />} title="Title" />);
@@ -119,5 +168,24 @@ describe("ListRow", () => {
     expect(content.getAttribute("data-slot")).toBe("list-row-content");
     fireEvent.click(screen.getByText("Title"));
     expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it("has a still skeleton form at the row's height, inset and padding, its leading box in the slot", () => {
+    const { container } = render(
+      <>
+        <ListRowSkeleton />
+        <ListRowSkeleton lines={2} />
+      </>
+    );
+    const [one, two] = [...container.querySelectorAll("[data-slot=list-row-skeleton]")];
+    for (const row of [one, two]) {
+      expect(row?.className.split(" ")).toEqual(expect.arrayContaining(["mx-inset", "px-row-pad"]));
+      expect(row?.getAttribute("aria-hidden")).toBe("true");
+    }
+    expect(one?.className).toContain("h-list-row-1");
+    expect(two?.className).toContain("h-list-row-2");
+    expect(one?.querySelector("[data-slot=skeleton]")?.className).toContain("size-4");
+    expect(two?.querySelector("[data-slot=skeleton]")?.className).toContain("size-9");
+    expect(container.innerHTML).not.toContain("animate-");
   });
 });

@@ -96,7 +96,7 @@ export function routeMarks(s: Seeded): Readonly<Record<string, RouteMark>> {
   const project = `/projects/${s.project}`;
   return {
     "/": { href: "/", mark: heading("Inbox") },
-    "/answers": { href: "/answers", mark: heading("Answered by you") },
+    "/answers": { href: "/answers", mark: heading("Inbox") },
     // Redirects to the Inbox's reply rows.
     "/replies": {
       href: "/replies",
@@ -161,8 +161,8 @@ export function routeMarks(s: Seeded): Readonly<Record<string, RouteMark>> {
     // Drawn once the person's nodes load.
     "/people/:login": { href: `/people/${s.person}`, mark: region("Person") },
     "/settings": { href: "/settings", mark: heading("Settings") },
-    "/delivery": { href: "/delivery", mark: heading("Delivery timeline") },
-    "/pipeline": { href: "/pipeline", mark: heading("Pipeline") },
+    "/delivery": { href: "/delivery", mark: heading("Delivery") },
+    "/pipeline": { href: "/pipeline", mark: heading("Delivery") },
     "/*": { href: s.missingPage, mark: NOT_FOUND },
   };
 }

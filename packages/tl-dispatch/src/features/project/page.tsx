@@ -42,7 +42,7 @@ function Progress({ issues }: { issues: readonly IssueSummary[] }): ReactNode {
         aria-valuemax={total}
         aria-valuemin={0}
         aria-valuenow={done}
-        className="flex h-1.5 w-24 overflow-hidden rounded-sm bg-accent max-sm:hidden"
+        className="flex h-1.5 w-24 overflow-hidden bg-track max-sm:hidden"
         role="progressbar"
       >
         <span className="block bg-foreground" style={{ width: `${share}%` }} />
@@ -74,7 +74,7 @@ function IssueGroups({
   });
   return (
     <div className="relative flex min-h-0 flex-1">
-      <div className="min-w-0 flex-1">
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto py-1">
         {groups.map((group) => (
           <FoldGroup
             key={group.status}

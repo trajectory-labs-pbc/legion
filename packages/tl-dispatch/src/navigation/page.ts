@@ -23,9 +23,10 @@ export function upstreamLayout({ pathname, search }: PageAddress) {
   };
 }
 
-/** Upstream's frame for a fork page that meets the panel's edges and pads itself. */
+/** The frame of every rebuilt page (FR4): it meets the panel's edges and pads itself, and it fills
+ *  the viewport, so each of its columns scrolls on its own under the header. */
 export function flushLayout(address: PageAddress) {
-  return { ...upstreamLayout(address), flush: true };
+  return { ...upstreamLayout(address), flush: true, fillsViewport: true };
 }
 
 /**

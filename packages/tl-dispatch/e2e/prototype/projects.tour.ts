@@ -1,6 +1,6 @@
 // Surface B of the prototype's tour: the priorities, a project's issues, Delivery and Pipeline.
 // Each `ready` waits for what only the fork draws: its one-line rows (`data-record-id`), its
-// peek (`data-slot="peek"`), its progress bar, or its metric cards.
+// peek (the "Peek" region), its progress bar, or its metric cards.
 import { expect, type Page } from "@playwright/test";
 
 import { createIssue, createPriority, createProject, patchIssue } from "../../../dispatch/e2e/api";
@@ -91,7 +91,7 @@ function rowOf(id: string) {
 function peekOf(id: string) {
   return async (page: Page) => {
     await rowOf(id)(page);
-    await expect(page.locator('[data-slot="peek"]')).toBeVisible();
+    await expect(page.getByRole("region", { name: "Peek" })).toBeVisible();
   };
 }
 

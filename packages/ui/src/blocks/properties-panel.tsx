@@ -26,7 +26,7 @@ function PropertiesPanel({
   return (
     <section
       aria-label="Properties"
-      className={stacked ? "border-b border-border py-2" : "py-2 max-lg:px-6"}
+      className={stacked ? "border-b border-border py-2" : "py-2 max-lg:px-gutter"}
       data-slot="properties-panel"
     >
       <dl className={stacked ? undefined : "max-lg:flex max-lg:flex-wrap max-lg:gap-2"}>
@@ -46,7 +46,7 @@ function Property({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div
       className={cn(
-        "flex h-row min-w-0 items-center gap-2 px-3",
+        "flex h-row min-w-0 items-center gap-2 px-gutter",
         !stacked &&
           "max-lg:h-control-sm max-lg:gap-1.5 max-lg:rounded-badge max-lg:border max-lg:border-border max-lg:px-2"
       )}

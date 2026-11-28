@@ -83,6 +83,26 @@
   --color-scrim: var(--scrim);
 }
 
+/* The three lengths that place a page's parts (GP2). Not inline, so the utilities read the
+   variables and the narrow block below changes every place that names them. */
+@theme {
+  /* From the content panel's edge to a line's first text or glyph: `px-gutter`. */
+  --spacing-gutter: calc(var(--spacing) * 6);
+  /* A list's, the sidebar's and a pane's rows, held in from their column's edges: `mx-inset`. */
+  --spacing-inset: calc(var(--spacing) * 2);
+  /* A row's own padding at each end, the gutter less the inset: `px-row-pad`. */
+  --spacing-row-pad: calc(var(--spacing) * 4);
+}
+
+/* Below 768 px the page is narrower, and so are its edges. */
+@media (width < 48rem) {
+  :root {
+    --spacing-gutter: calc(var(--spacing) * 4);
+    --spacing-inset: calc(var(--spacing) * 1);
+    --spacing-row-pad: calc(var(--spacing) * 3);
+  }
+}
+
 :root {
   color-scheme: light;
   --background: #f4f3f0;
@@ -141,6 +161,11 @@
   --radius: 8px;
   --border-width: 1px;
   --icon-stroke: 1.75;
+  /* The fade of a popover, a menu, a select, a tooltip or a toast: `popupMotion` (MO2). */
+  --duration-popup: 150ms;
+  /* The fade of a dialog, a sheet, a drawer and their scrim, and of a part the page shows, such as
+     a peek: `modalPopupMotion` and `panelMotion` (MO2). */
+  --duration-modal: 200ms;
 }
 
 .dark {

@@ -1,4 +1,5 @@
 import { EmptyState } from "@legion/ui/blocks/states";
+import { panelMotion } from "@legion/ui/lib/overlay-styles";
 import { cn } from "@legion/ui/lib/utils";
 import { InboxIcon } from "lucide-react";
 import { type ComponentType, type ReactNode, useState } from "react";
@@ -29,8 +30,8 @@ import { InboxPane } from "./pane";
 import { SecretRequests } from "./secret-requests";
 
 const TABS = [
-  { label: "Inbox", link: <PageLink page={routes.inbox.home} />, current: true },
-  { label: "Answered by you", link: <PageLink page={routes.inbox.answers} />, current: false },
+  { label: "Open", link: <PageLink page={routes.inbox.home} />, current: true },
+  { label: "Answered", link: <PageLink page={routes.inbox.answers} />, current: false },
 ];
 
 /** Upstream's parts that the Inbox draws until it rebuilds them. The page hands them over, since
@@ -145,10 +146,10 @@ export function InboxView({ parts: { BlockedOnYou } }: { parts: UpstreamInboxPar
     <section className="flex min-h-0 flex-1 flex-col">
       <ViewHeader tabs={TABS} title="Inbox" />
       <div className="relative flex min-h-0 flex-1">
-        <div className="min-h-0 min-w-75 flex-1 overflow-y-auto">
+        <div className="flex min-h-0 min-w-75 flex-1 flex-col overflow-y-auto">
           {/* Hidden while it draws nothing, so no empty gutter sits above the list. */}
           {address.agent === undefined && address.show !== "dismissed" ? (
-            <div className="p-3 [&:not(:has(>[data-upstream-view]>*))]:hidden [&>[data-upstream-view]>*]:m-0">
+            <div className="px-gutter py-3 [&:not(:has(>[data-upstream-view]>*))]:hidden [&>[data-upstream-view]>*]:m-0">
               <BlockedOnYou
                 asks={asks.state === "ready" ? asks.data : []}
                 credentialRequests={requests.requests}
@@ -179,10 +180,9 @@ export function InboxView({ parts: { BlockedOnYou } }: { parts: UpstreamInboxPar
         {paneRow === undefined ? null : (
           <div
             className={cn(
-              "flex min-h-0 border-l border-border",
-              paneBeside
-                ? "w-3/5 shrink-0"
-                : "absolute inset-y-0 right-0 z-20 w-120 max-w-full shadow-popover"
+              "flex min-h-0",
+              paneBeside ? "w-3/5 shrink-0" : "absolute inset-y-0 right-0 z-20 w-120 max-w-full",
+              panelMotion
             )}
           >
             <InboxPane onAnswered={onAnswered} row={paneRow} />

@@ -1,7 +1,7 @@
+import { Pane } from "@legion/ui/blocks/pane";
 import { PropertiesPanel, Property } from "@legion/ui/blocks/properties-panel";
 import { Button } from "@legion/ui/components/button";
 import { Checkbox } from "@legion/ui/components/checkbox";
-import { Heading, HeadingSection } from "@legion/ui/components/heading";
 import { KbdSequence } from "@legion/ui/components/kbd";
 import { RadioGroup, RadioGroupItem } from "@legion/ui/components/radio-group";
 import { Textarea } from "@legion/ui/components/textarea";
@@ -57,28 +57,23 @@ function PaneFrame({
   actions: ReactNode;
 }): ReactNode {
   return (
-    <section aria-label="Reading pane" className="flex min-h-0 flex-1 flex-col bg-card">
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4">
-        <span className={cn(textVariants({ tone: "muted" }), "min-w-0 truncate")}>
+    <Pane
+      aria-label="Reading pane"
+      className="flex-1"
+      close={<CommandButton commandId="record-list.close-peek" size="icon-sm" />}
+      context={
+        <>
           {owner}
           {owner === undefined ? null : " · "}
           {kind}
-        </span>
-        <CommandButton className="ml-auto" commandId="record-list.close-peek" size="icon-sm" />
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex max-w-180 flex-col gap-5 px-6 py-5">
-          <HeadingSection>
-            <Heading size="page">{title}</Heading>
-          </HeadingSection>
-          <PropertiesPanel stacked>{properties}</PropertiesPanel>
-          {children}
-        </div>
-      </div>
-      <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-4 py-3">
-        {actions}
-      </div>
-    </section>
+        </>
+      }
+      foot={actions}
+      properties={<PropertiesPanel stacked>{properties}</PropertiesPanel>}
+      title={title}
+    >
+      {children}
+    </Pane>
   );
 }
 
@@ -90,7 +85,7 @@ function Options({ answer }: { answer: AskAnswer }): ReactNode {
     return (
       // biome-ignore lint/a11y/noLabelWithoutControl: the option's radio or box sits inside the label
       <label
-        className="flex items-start gap-3 px-3 py-2.5 hover:bg-secondary data-picked:bg-muted"
+        className="flex items-start gap-3 rounded-md px-3 py-2 hover:bg-secondary data-picked:bg-muted"
         data-picked={picked ? "" : undefined}
         key={option.label}
       >
@@ -112,7 +107,7 @@ function Options({ answer }: { answer: AskAnswer }): ReactNode {
       </label>
     );
   });
-  const list = "divide-y divide-border overflow-clip rounded-lg border border-border";
+  const list = "flex flex-col rounded-lg border border-border p-1";
   return answer.multiple ? (
     <fieldset aria-label="Options" className={list}>
       {rows}
@@ -253,7 +248,7 @@ function ThreadPane({ row }: { row: ThreadRow }) {
       title={title}
     >
       {reads}
-      <div className="flex flex-col gap-1 rounded-lg bg-muted px-4 py-3">
+      <div className="flex flex-col gap-1 rounded-lg bg-muted p-4">
         <span className={textVariants({ size: "caption", tone: "muted" })}>Newest reply</span>
         <p className={textVariants()}>{thread.reply.first_line}</p>
       </div>

@@ -62,13 +62,15 @@ export function ContentPanel({
         issueFrame
           ? "contents"
           : cn(
-              // The inset and the top row are variables, so the margin sheet keeps clear of both (frame.css).
-              "flex min-w-0 flex-1 flex-col border-border bg-card [--panel-inset:--spacing(2)] max-md:border-t md:order-2 md:my-(--panel-inset) md:mr-(--panel-inset) md:rounded-lg md:border",
+              // The inset and the top row are variables, so the margin sheet keeps clear of both
+              // (frame.css). From 768 px the inset is the `inset` length, 8 px, as the margins say.
+              "flex min-w-0 flex-1 flex-col border-border bg-card [--panel-inset:--spacing(2)] max-md:border-t md:order-2 md:my-inset md:mr-inset md:rounded-lg md:border",
               fillsViewport ? "min-h-0" : "md:min-h-[calc(100dvh-2*var(--panel-inset))]",
-              sidebarFolded ? "md:ml-(--panel-inset) [--panel-row:--spacing(11)]" : null,
-              marginRail ? "xl:mr-16" : null
+              sidebarFolded ? "md:ml-inset [--panel-row:--spacing(11)]" : null
             )
       }
+      // The folded margin's rail beside it is upstream's; frame.css keeps the panel clear of it.
+      data-margin-rail={!issueFrame && marginRail ? "" : undefined}
       data-testid={issueFrame ? undefined : "content-panel"}
     >
       {sidebarFolded && !issueFrame ? (

@@ -50,7 +50,7 @@ function FilterChip({
 function FilterChips({ children, end }: { children?: ReactNode; end?: ReactNode }) {
   return (
     <div
-      className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-2"
+      className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-border px-gutter py-2"
       data-slot="filter-chips"
     >
       {children}

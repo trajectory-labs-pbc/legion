@@ -1,22 +1,15 @@
 import { prefetchOf } from "@/data/prefetch";
 import { lazyNamed } from "@/loading/lazy-named";
+import { flushLayout } from "@/navigation/page";
 import { Redirect } from "@/navigation/page-link";
 import { pageRoute } from "@/navigation/page-route";
 import { routes } from "@/navigation/routes";
-import type { AppPage, PageLayout } from "@/shell/page-layout";
+import type { AppPage } from "@/shell/page-layout";
 import { inboxQuery } from "@/upstream/queries";
 // The home page draws at first paint (tests/layers.table.ts, EAGER).
 import { InboxPage } from "./page";
 
 const AnswersPage = lazyNamed(() => import("./answers-page"), "AnswersPage");
-
-/** The Inbox fills the viewport and scrolls its own list, so its pane and peek stay in view; the
- *  list meets the panel's edges. */
-const INBOX_LAYOUT = {
-  inbox: true,
-  flush: true,
-  fillsViewport: true,
-} as const satisfies PageLayout;
 
 export const inbox = {
   id: "inbox",
@@ -25,14 +18,13 @@ export const inbox = {
     home: pageRoute({
       ...routes.inbox.home,
       element: <InboxPage />,
-      layout: INBOX_LAYOUT,
+      layout: flushLayout,
       prefetch: () => [prefetchOf(inboxQuery())],
     }),
-    // Its rows meet the panel's edges, as the Inbox's do.
     answers: pageRoute({
       ...routes.inbox.answers,
       element: <AnswersPage />,
-      layout: { flush: true },
+      layout: flushLayout,
     }),
     // The old Replies page is the Inbox's reply rows.
     replies: pageRoute({
@@ -42,7 +34,7 @@ export const inbox = {
     credentials: pageRoute({
       ...routes.inbox.credentials,
       element: <InboxPage />,
-      layout: INBOX_LAYOUT,
+      layout: flushLayout,
     }),
   },
   // The credentials folder holds the files no other page names: the machine login page and

@@ -1,7 +1,9 @@
+import { Pane } from "@legion/ui/blocks/pane";
 import { Button } from "@legion/ui/components/button";
-import { Heading } from "@legion/ui/components/heading";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
+import { panelMotion } from "@legion/ui/lib/overlay-styles";
+import { cn } from "@legion/ui/lib/utils";
 import { XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -10,9 +12,10 @@ import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
 import { Message } from "@/parts/conversation";
 import { Markdown } from "@/parts/markdown";
+import { PEEK_PLACE } from "@/parts/record-list";
 
 /**
- * A peek at one agent beside the list (IV3): what it works on and its last messages with the
+ * A peek at one agent over the list (IV3): what it works on and its last messages with the
  * reader, with the way into its conversation. The list keeps its keys while it shows.
  */
 export function AgentPeek({ agent, onClose }: { agent: AgentRowFacts; onClose: () => void }) {
@@ -44,32 +47,29 @@ export function AgentPeek({ agent, onClose }: { agent: AgentRowFacts; onClose: (
     ));
   }
   return (
-    <aside
+    <Pane
       aria-label={`Peek: ${agent.name}`}
-      className="absolute inset-0 z-10 flex min-h-0 flex-col bg-card md:static md:w-96 md:shrink-0 md:border-l md:border-border"
-      data-testid="agent-peek"
-    >
-      <header className="flex items-start gap-2 border-b border-border px-6 py-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <Heading className="truncate" size="section">
-            {agent.name}
-          </Heading>
-          <Text className="truncate" size="caption" tone="muted">
-            {agent.workingOn}
-          </Text>
-        </div>
+      className={cn(PEEK_PLACE, panelMotion)}
+      close={
         <Button aria-label="Close peek" onClick={onClose} size="icon-sm" variant="ghost">
           <XIcon aria-hidden />
         </Button>
-      </header>
-      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-6">{body}</div>
-      <footer className="border-t border-border px-6 py-3">
-        <PageLink page={routes.agents.live} params={{ sessionId: agent.sessionId }}>
-          <Text size="caption" weight="medium">
-            Open conversation
-          </Text>
-        </PageLink>
-      </footer>
-    </aside>
+      }
+      context="Agent"
+      data-testid="agent-peek"
+      foot={
+        <Button
+          render={<PageLink page={routes.agents.live} params={{ sessionId: agent.sessionId }} />}
+          size="sm"
+          variant="outline"
+        >
+          Open conversation
+        </Button>
+      }
+      title={agent.name}
+    >
+      <Text tone="muted">{agent.workingOn}</Text>
+      {body}
+    </Pane>
   );
 }

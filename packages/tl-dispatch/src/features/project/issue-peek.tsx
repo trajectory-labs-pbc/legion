@@ -48,37 +48,38 @@ function SpecOpening({ issueKey }: { issueKey: string }): ReactNode {
 export function IssuePeek({ issue }: { issue: IssueSummary }): ReactNode {
   return (
     <Peek
+      context={issue.key}
       end={<CommandButton commandId="record-list.open" label="Open" size="sm" />}
       leading={<StatusGlyph className="size-4" status={issue.status} />}
+      properties={
+        <PropertiesPanel stacked>
+          <Property label="Key">{issue.key}</Property>
+          <Property label="Status">
+            <StatusGlyph status={issue.status} />
+            {statusLabel(issue.status)}
+          </Property>
+          <Property label="Priority">
+            <PriorityBars
+              label={`Priority: ${priorityName(issue.priority)}`}
+              rank={{ priority: issuePriorityOf(issue.priority) }}
+            />
+            {priorityName(issue.priority)}
+          </Property>
+          <Property label="Assignee">
+            {issue.assignee === null ? (
+              <Text tone="muted">Unassigned</Text>
+            ) : (
+              <>
+                <Assignee login={issue.assignee} />
+                {issue.assignee}
+              </>
+            )}
+          </Property>
+        </PropertiesPanel>
+      }
       title={issue.title}
     >
-      <PropertiesPanel stacked>
-        <Property label="Key">{issue.key}</Property>
-        <Property label="Status">
-          <StatusGlyph status={issue.status} />
-          {statusLabel(issue.status)}
-        </Property>
-        <Property label="Priority">
-          <PriorityBars
-            label={`Priority: ${priorityName(issue.priority)}`}
-            rank={{ priority: issuePriorityOf(issue.priority) }}
-          />
-          {priorityName(issue.priority)}
-        </Property>
-        <Property label="Assignee">
-          {issue.assignee === null ? (
-            <Text tone="muted">Unassigned</Text>
-          ) : (
-            <>
-              <Assignee login={issue.assignee} />
-              {issue.assignee}
-            </>
-          )}
-        </Property>
-      </PropertiesPanel>
-      <div className="px-6 py-4">
-        <SpecOpening issueKey={issue.key} />
-      </div>
+      <SpecOpening issueKey={issue.key} />
     </Peek>
   );
 }
