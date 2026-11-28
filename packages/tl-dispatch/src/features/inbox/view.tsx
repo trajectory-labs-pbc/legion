@@ -1,5 +1,5 @@
 import { EmptyState } from "@legion/ui/blocks/states";
-import { cn } from "cn";
+import { cn } from "@legion/ui/lib/utils";
 import { InboxIcon } from "lucide-react";
 import { type ComponentType, type ReactNode, useState } from "react";
 

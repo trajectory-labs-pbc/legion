@@ -6,7 +6,7 @@ import { RadioGroup, RadioGroupItem } from "@legion/ui/components/radio-group";
 import { Textarea } from "@legion/ui/components/textarea";
 import { Time } from "@legion/ui/components/time";
 import { textVariants } from "@legion/ui/lib/typography";
-import { cn } from "cn";
+import { cn } from "@legion/ui/lib/utils";
 import type { ReactNode } from "react";
 
 import { type CommandState, defineActions } from "@/commands/actions";
