@@ -8,7 +8,13 @@ import { renderApp } from "../../tests/app";
 import type { Move } from "../../tests/navigation";
 import { holdReads, holdShellReads, waitFor } from "../../tests/network";
 import { settle, sleep } from "../../tests/react";
-import { chunksArrive, shellChunksArrive } from "../../tests/shell-chunks";
+import {
+  chunksArrive,
+  inboxViewArrives,
+  liveViewArrives,
+  outlineIssuePageArrives,
+  shellChunksArrive,
+} from "../../tests/shell-chunks";
 import { answerRequests, quietConsoleError } from "../../tests/upstream";
 import { setWidth } from "../../tests/viewport";
 import { reader, signedInClient } from "../../tests/writes";
@@ -259,8 +265,9 @@ describe("AppShell", () => {
     const { view, moveTo } = await mountMovable("/agents/s-1/live");
     const live = () =>
       view.container.querySelector<HTMLElement>('main [data-testid="agent-live-view"]');
-    // The view's code loads when the first live view opens; until then it draws nothing.
-    await waitFor(() => (live()?.childElementCount ?? 0) > 0);
+    // The view's code loads when the first live view opens; the test waits for it, or it lands
+    // in a later file, outside `act`.
+    await liveViewArrives();
     const opened = live();
     expect(opened?.dataset.front).toBe("true");
     moveTo("/no-such-page");
@@ -334,7 +341,7 @@ describe("AppShell", () => {
     window.localStorage.setItem(userPreferenceStorageKey(reader.login, "issue.page"), "outline");
     setWidth(1440);
     const view = await mount("/issues/AB-1");
-    await issuePageArrives();
+    await outlineIssuePageArrives();
     const rail = view.container.querySelector('[data-testid="icon-rail"]');
     expect(rail).not.toBeNull();
     expect(view.container.querySelector('[data-testid="sidebar"]')).toBeNull();
@@ -415,6 +422,8 @@ describe("AppShell", () => {
       press({ key: "i", code: "KeyI" });
       await waitFor(() => menu() === null);
       expect(menu()).toBeNull();
+      // The chord went to the Inbox, whose view's code loads now.
+      await inboxViewArrives();
     });
 
     test("SHL-11 i closes the menu and opens the inbox drawer", async () => {

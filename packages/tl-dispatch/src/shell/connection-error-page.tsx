@@ -6,11 +6,9 @@ import type { ReactNode } from "react";
 export function ConnectionErrorPage({ onRetry }: { onRetry: () => void }): ReactNode {
   return (
     <MessagePage eyebrow="Dispatch" title={<span role="alert">Could not reach Dispatch.</span>}>
-      <div className="mt-4">
-        <Button onClick={onRetry} variant="outline">
-          Retry
-        </Button>
-      </div>
+      <Button onClick={onRetry} variant="outline">
+        Retry
+      </Button>
     </MessagePage>
   );
 }

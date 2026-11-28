@@ -203,22 +203,22 @@ const ALLOWED: readonly [string, string][] = [
   // A stylesheet answers upstream's markup, so it may set type; a class may not.
   ["css", ".x { font-size: 13px; font-weight: 500; }"],
   // A left edge in the neutral colour, a whole box in a colour, and a left edge of no width.
-  ["tsx", '<p className="border-l-2 border-border border-l-transparent">'],
+  ["tsx", '<p className="border-l border-border border-l-transparent">'],
   ["tsx", '<p className="border border-primary">'],
   ["tsx", '<p className="border-l-0 border-primary">'],
   // Dividers between children, a coloured box whose left edge is neutral, a neutral shorthand.
   ["tsx", '<div className="flex divide-x border border-primary">'],
-  ["tsx", '<div className="flex divide-y divide-primary border-l-2 border-border">'],
-  ["tsx", '<p className="border-l-4 border-primary border-l-border">'],
-  ["tsx", '<p className={cn("border-l-2", on && "border-border")} />'],
+  ["tsx", '<div className="flex divide-y divide-primary border-l border-border">'],
+  ["tsx", '<p className="border-l border-primary border-l-border">'],
+  ["tsx", '<p className={cn("border-l", on && "border-border")} />'],
   ["css", ".row { border-left: 1px solid var(--border); }"],
   // A neutral left edge, half of an element's classes in a constant, the theme's width token in a
   // shorthand, a coloured whole box, and a neutral left colour of the width's own variant.
-  ["tsx", '<p className="border-l-2 border-border">'],
-  ["tsx", 'const EDGE = "border-l-2";'],
+  ["tsx", '<p className="border-l border-border">'],
+  ["tsx", 'const EDGE = "border-l";'],
   ["css", ".row { border-left: var(--border-width) solid var(--border); }"],
   ["css", ".box { border-width: var(--border-width); border-color: var(--primary); }"],
-  ["tsx", '<p className="md:border-l-4 md:border-l-border border-primary">'],
+  ["tsx", '<p className="md:border-l md:border-l-border border-primary">'],
 ];
 
 /** Controls whose path decides: each file, its text, and the rules it breaks, none if allowed. */
@@ -385,9 +385,35 @@ const PLACED: readonly [string, string, readonly string[]][] = [
     '<p className="border-l border-l-primary" />;',
     [RULES.stripe],
   ],
-  // The spacing rule reads the UI package's blocks, and its components keep their own steps.
+  // A left edge is a 1 px column divider or none, even in the neutral colour, in either package.
+  [
+    "src/features/x/quote.tsx",
+    '<blockquote className="border-l-2 border-border pl-4" />;',
+    [RULES.leftWidth],
+  ],
+  [
+    "../ui/src/blocks/quote.tsx",
+    '<p className="border-s-[3px] border-border" />;',
+    [RULES.leftWidth],
+  ],
+  ["src/features/x/divider.tsx", '<div className="border-l border-border border-l-0" />;', []],
+  // The spacing rule reads the UI package too: only a component's own padding takes `2.5`, and
+  // only there may a sheet keep clear of the safe area.
   ["../ui/src/blocks/spaced.tsx", '<p className="p-5" />;', [RULES.spacing]],
-  ["../ui/src/components/spaced.tsx", '<p className="p-5" />;', []],
+  ["../ui/src/blocks/control-pad.tsx", '<p className="px-2.5" />;', [RULES.spacing]],
+  ["src/features/x/control-pad.tsx", '<p className="pl-2.5" />;', [RULES.spacing]],
+  ["../ui/src/components/spaced.tsx", '<p className="p-5" />;', [RULES.spacing]],
+  ["../ui/src/components/control-gap.tsx", '<p className="gap-2.5" />;', [RULES.spacing]],
+  [
+    "../ui/src/components/control-pad.tsx",
+    '<p className="px-2.5 has-data-[icon=inline-start]:pl-2.5 pb-[env(safe-area-inset-bottom)]" />;',
+    [],
+  ],
+  [
+    "src/features/x/safe-area.tsx",
+    '<p className="pb-[env(safe-area-inset-bottom)]" />;',
+    [RULES.spacing],
+  ],
   // The motion constants and the components that use them live in the UI package.
   [
     "../ui/src/components/motion.tsx",
@@ -427,15 +453,20 @@ beforeAll(async () => {
 });
 
 describe("design rules", () => {
-  // One compile reads both packages; of the UI package's files, the suite checks the stripe rule
-  // and the row heights, and of its blocks the spacing scale.
+  // One compile reads both packages; of the UI package's files, the suite checks the stripe and
+  // left-edge rules, the row heights, and in its blocks and components the spacing scale.
   test("the app's own files keep them, the exempt files aside, and the UI draws no stripe and keeps its row tokens", async () => {
     const found = await designViolations([...sourceFiles(), ...uiSourceFiles()]);
     const ui = (violation: DesignViolation) => violation.file.startsWith("../ui/");
     expect(found.filter((violation) => !ui(violation))).toEqual([]);
     // A row block that moves leaves the rule's reach, so the rule must still find both.
     expect(uiSourceFiles().filter((file) => ROW_FILE.test(file.path)).length).toBe(2);
-    const uiRules: readonly string[] = [RULES.stripe, RULES.rowHeight, RULES.spacing];
+    const uiRules: readonly string[] = [
+      RULES.stripe,
+      RULES.leftWidth,
+      RULES.rowHeight,
+      RULES.spacing,
+    ];
     expect(found.filter((violation) => ui(violation) && uiRules.includes(violation.rule))).toEqual(
       []
     );

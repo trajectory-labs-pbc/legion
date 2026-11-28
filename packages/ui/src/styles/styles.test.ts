@@ -261,6 +261,20 @@ describe("the generated CSS", () => {
     expect(designProblems(generated)).toEqual([]);
   });
 
+  it("has scrollbar-none, which hides a scrolling box's bar in every engine and keeps it scrolling", () => {
+    const declarations: string[] = [];
+    generated.walkDecls((decl) => {
+      if (where(decl).includes(".scrollbar-none")) {
+        declarations.push(`${where(decl)} { ${decl.prop}: ${decl.value} }`);
+      }
+    });
+    // Tailwind writes the rule in two blocks, around the nested one.
+    expect([...new Set(declarations)].sort()).toEqual([
+      "@layer utilities > .scrollbar-none > &::-webkit-scrollbar { display: none }",
+      "@layer utilities > .scrollbar-none { scrollbar-width: none }",
+    ]);
+  });
+
   it("comes from components with no style prop", () => {
     expect(SOURCES.flatMap(({ path, text }) => styleProps(path, text))).toEqual([]);
     expect(styleProps("x.tsx", 'const x = <div style={{ color: "red" }} />;')).toEqual(["x.tsx:1"]);

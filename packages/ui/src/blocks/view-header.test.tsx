@@ -25,11 +25,18 @@ describe("ViewHeader", () => {
   });
 
   it.each([undefined, false])("draws only its title when its other slots are %p", (empty) => {
-    const { container } = render(<ViewHeader count={0} end={empty} tabs={empty} title="Inbox" />);
+    const { container } = render(<ViewHeader end={empty} tabs={empty} title="Inbox" />);
     expect(container.querySelector("header")?.children).toHaveLength(1);
   });
 
-  it("clips the tabs, so they never paint over the end controls", () => {
+  it("shows a count of zero once the view's read is ready, and none before", () => {
+    const { container, rerender } = render(<ViewHeader title="Inbox" />);
+    expect(container.querySelector('[data-slot="count"]')).toBeNull();
+    rerender(<ViewHeader count={0} title="Inbox" />);
+    expect(container.querySelector('[data-slot="count"]')?.textContent).toBe("0");
+  });
+
+  it("truncates the title first, scrolls the tabs sideways, and never shrinks the end", () => {
     render(
       <ViewHeader
         end={<button type="button">Display</button>}
@@ -37,8 +44,13 @@ describe("ViewHeader", () => {
         title="Inbox"
       />
     );
-    expect(screen.getByRole("link", { name: "Tab" }).parentElement?.className).toContain(
-      "overflow-hidden"
+    const title = screen.getByRole("heading", { level: 1 }).className.split(" ");
+    expect(title).toEqual(expect.arrayContaining(["truncate", "min-w-0", "shrink-100"]));
+    const tabs = screen.getByRole("link", { name: "Tab" }).parentElement?.className.split(" ");
+    expect(tabs).toEqual(expect.arrayContaining(["overflow-x-auto", "scrollbar-none", "min-w-0"]));
+    expect(tabs).not.toContain("overflow-hidden");
+    expect(screen.getByRole("button", { name: "Display" }).parentElement?.className).toContain(
+      "shrink-0"
     );
   });
 

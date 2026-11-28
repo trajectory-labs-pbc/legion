@@ -55,15 +55,14 @@ export function RecordFacts({ record }: { record: RecordResponse }): ReactNode {
         </p>
       </div>
       {record.reason === "" ? null : (
-        <div>
+        <div className="flex flex-col gap-3">
           <HeadingSection>
             <Heading size="group" tone="muted">
               The agent's stated reason
             </Heading>
+            {/* A quote is muted text set in by 16 px, with no line at its left (SU2). */}
             <blockquote
-              className={textVariants({
-                className: "mt-1 border-l-2 border-border pl-3 whitespace-pre-wrap",
-              })}
+              className={textVariants({ className: "pl-4 whitespace-pre-wrap", tone: "muted" })}
             >
               {record.reason}
             </blockquote>

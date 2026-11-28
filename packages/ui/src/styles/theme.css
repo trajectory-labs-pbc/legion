@@ -294,3 +294,12 @@
     stroke-width: var(--icon-stroke);
   }
 }
+
+/* A box that scrolls with no scrollbar drawn, such as a header's row of tabs: the wheel, touch
+   and the keyboard still scroll it. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

@@ -14,14 +14,18 @@ async function leftOf(page: Page, selector: string): Promise<number | undefined>
   return (await part.boundingBox())?.x;
 }
 
-/** Where the view header's first visible label starts: the text of its title, or of its first
- *  tab when the title is for readers alone. A label's box can start before its text (a tab's
+/** Where the header's first visible label starts: a view header's title, or its first tab when
+ *  the title is for readers alone; a record header's breadcrumb, which sits on the gutter while
+ *  its title takes the reading measure (IV2). A label's box can start before its text (a tab's
  *  padding), so the text is what is measured. */
 async function headerLabelX(page: Page): Promise<number | undefined> {
   return page.evaluate(() => {
-    const header = document.querySelector("[data-slot=view-header]");
+    const view = document.querySelector("[data-slot=view-header]");
+    const record = document.querySelector("[data-slot=record-header]");
+    const header = view ?? record;
     if (header === null) return undefined;
-    for (const label of header.querySelectorAll("h1, [data-slot=header-tab]")) {
+    const labels = view === null ? "[data-slot=breadcrumb], h1" : "h1, [data-slot=header-tab]";
+    for (const label of header.querySelectorAll(labels)) {
       const box = label.getBoundingClientRect();
       if (box.width <= 1 || box.height <= 1) continue;
       const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
@@ -47,7 +51,7 @@ async function headerLabelX(page: Page): Promise<number | undefined> {
 async function expectGutterAligned(page: Page, where: string) {
   if ((await page.locator("[data-slot=list-row-content]").count()) === 0) return;
   const labelX = await headerLabelX(page);
-  expect(labelX, `${where}: the header draws a title or a tab`).not.toBeUndefined();
+  expect(labelX, `${where}: the header draws a title, a tab or a breadcrumb`).not.toBeUndefined();
   if (labelX === undefined) return;
   const row = page.locator("[data-slot=list-row]").first();
   const leading = row.locator(":scope > span:first-child:not([data-slot]) > span").first();

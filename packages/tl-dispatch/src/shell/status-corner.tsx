@@ -1,5 +1,5 @@
 import { Button } from "@legion/ui/components/button";
-import { panelMotion, toastClass } from "@legion/ui/lib/overlay-styles";
+import { popupMotion, toastClass } from "@legion/ui/lib/overlay-styles";
 import { textVariants } from "@legion/ui/lib/typography";
 import { cn } from "@legion/ui/lib/utils";
 import { CircleAlertIcon } from "lucide-react";
@@ -9,7 +9,8 @@ import { useFootInset } from "@/upstream/shell";
 import { DraftsNotKept, PendingWritesIndicator } from "@/upstream/widgets/status";
 import type { SignOut } from "./use-sign-out";
 
-/** One line of the corner, on the toast's surface (SU5). */
+/** One line of the corner, on the toast's surface (SU5) and with its fade (MO2): it mounts in its
+ *  starting style, as a Base UI popup does, so `popupMotion` fades it in; it leaves at once. */
 function CornerLine({
   children,
   action,
@@ -24,8 +25,20 @@ function CornerLine({
   onPointerEnter?: () => void;
   onPointerLeave?: () => void;
 }): ReactNode {
+  const [starting, setStarting] = useState(true);
+  useEffect(() => {
+    // Two frames, so the line paints once in its starting style before the fade begins.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setStarting(false));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
   return (
-    <div className={cn(toastClass, panelMotion)} {...props}>
+    <div
+      className={cn(toastClass, popupMotion)}
+      data-starting-style={starting ? "" : undefined}
+      {...props}
+    >
       {danger ? <CircleAlertIcon aria-hidden className="size-4 shrink-0 text-danger" /> : null}
       <span className={cn(textVariants(), "min-w-0 flex-1 truncate")}>{children}</span>
       {action}
