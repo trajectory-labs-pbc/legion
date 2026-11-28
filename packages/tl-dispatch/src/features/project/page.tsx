@@ -74,7 +74,8 @@ function IssueGroups({
       title: statusLabel(group.status),
       rows: group.issues,
     })),
-    (issue) => issue.key
+    (issue) => issue.key,
+    item
   );
   const { highlighted, highlight } = useRecordList({
     ids: folds.walk.map((issue) => issue.key),

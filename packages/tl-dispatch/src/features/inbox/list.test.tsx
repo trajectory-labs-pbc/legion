@@ -120,6 +120,28 @@ describe("the new Inbox's list", () => {
     expect(await screen.findByText("Ship on Friday?")).toBeDefined();
   });
 
+  test("an ?item= in the folded Later band opens the band, and the row is the open one", async () => {
+    const asks = [
+      ...ASKS,
+      ask("snoozed", "Ship on Friday?", { snoozed_until: "2099-01-01T00:00:00Z" }),
+    ];
+    await draw("/", asks);
+    // Later folded first, whatever an earlier test left in this browser.
+    if (fold(/^Later/).getAttribute("aria-expanded") === "true") {
+      await userEvent.click(fold(/^Later/));
+    }
+    expect(fold(/^Later/).getAttribute("aria-expanded")).toBe("false");
+    for (const view of mounted.splice(0)) view.unmount();
+    await draw("/?item=snoozed", asks);
+    await waitFor(() => fold(/^Later/).getAttribute("aria-expanded") === "true");
+    const open = document.querySelector('[data-slot="list-row"][aria-current="true"]');
+    expect(open?.textContent).toContain("Ship on Friday?");
+    // Folded again while the row stays named, the band stays folded.
+    await userEvent.click(fold(/^Later/));
+    await settle(async () => {});
+    expect(fold(/^Later/).getAttribute("aria-expanded")).toBe("false");
+  });
+
   test("a fold is kept: the list drawn again keeps the group folded", async () => {
     await draw("/?group=priority");
     await userEvent.click(fold(/^No priority/));
