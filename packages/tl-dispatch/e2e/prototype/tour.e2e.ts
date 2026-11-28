@@ -16,24 +16,41 @@ async function leftOf(page: Page, selector: string): Promise<number | undefined>
   return (await part.boundingBox())?.x;
 }
 
+/** Where the view header's first visible label starts: the text of its title, or of its first
+ *  tab when the title is for readers alone. A label's box can start before its text (a tab's
+ *  padding), so the text is what is measured. */
+async function headerLabelX(page: Page): Promise<number | undefined> {
+  return page.evaluate(() => {
+    const header = document.querySelector("[data-slot=view-header]");
+    if (header === null) return undefined;
+    for (const label of header.querySelectorAll("h1, [data-slot=header-tab]")) {
+      const box = label.getBoundingClientRect();
+      if (box.width <= 1 || box.height <= 1) continue;
+      const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+      for (let text = walker.nextNode(); text !== null; text = walker.nextNode()) {
+        if ((text.textContent ?? "").trim() === "") continue;
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const first = range.getClientRects()[0];
+        if (first !== undefined) return first.x;
+      }
+    }
+    return undefined;
+  });
+}
+
 /**
- * GP2: the view header's h1, the first group header's fold mark and the first list row's first
- * glyph or text start at the same x, the gutter. A title the first tab repeats is for readers
- * alone and draws no box, so the first tab stands for it, as on the Inbox. A row's first glyph is
- * its leading part's content: the leading part's own box reaches back over the row's padding, as
- * its selection zone.
+ * GP2: the view header's first visible label, the first group header's fold mark and the first
+ * list row's first glyph or text start at the same x, the gutter. The label is the title's text,
+ * or the first tab's where the title is for readers alone. A row's first glyph is its leading
+ * part's content: the leading part's own box reaches back over the row's padding, as its
+ * selection zone.
  */
 async function expectGutterAligned(page: Page, where: string) {
   if ((await page.locator("[data-slot=list-row-content]").count()) === 0) return;
-  const h1 = page.locator("h1").first();
-  if ((await h1.count()) === 0) return;
-  const heading = await h1.boundingBox();
-  const title =
-    heading !== null && heading.width > 1
-      ? heading
-      : await page.locator("[data-slot=view-header] [data-slot=nav-row]").first().boundingBox();
-  expect(title, `${where}: the header draws a title or a tab`).not.toBeNull();
-  if (title === null) return;
+  const labelX = await headerLabelX(page);
+  expect(labelX, `${where}: the header draws a title or a tab`).not.toBeUndefined();
+  if (labelX === undefined) return;
   const row = page.locator("[data-slot=list-row]").first();
   const leading = row.locator(":scope > span:first-child:not([data-slot]) > span").first();
   const first =
@@ -41,11 +58,11 @@ async function expectGutterAligned(page: Page, where: string) {
       ? await leading.boundingBox()
       : await row.locator("[data-slot=list-row-content]").boundingBox();
   expect(first, `${where}: the first row draws`).not.toBeNull();
-  const rowOff = Math.abs((first?.x ?? 0) - title.x);
+  const rowOff = Math.abs((first?.x ?? 0) - labelX);
   expect(rowOff, `${where}: the first row's start`).toBeLessThanOrEqual(1);
   const fold = await leftOf(page, "[data-slot=group-header] svg");
   if (fold !== undefined) {
-    const foldOff = Math.abs(fold - title.x);
+    const foldOff = Math.abs(fold - labelX);
     expect(foldOff, `${where}: the first group header's start`).toBeLessThanOrEqual(1);
   }
 }
