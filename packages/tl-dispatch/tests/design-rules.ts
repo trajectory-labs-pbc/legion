@@ -59,6 +59,8 @@ export const RULES = {
   stripe: "no coloured left border: a left edge takes the neutral border colour (rule SU2)",
   spacing:
     "spacing off the scale: a padding, margin, gap or space class takes 0, 0.5, 1, 1.5, 2, 3, 4, 6 or 8, or the `gutter`, `inset`, `row-pad` or `px` length (GP1)",
+  markdownLiteral:
+    "the Markdown stylesheet names tokens only: a size, weight, leading, tracking, measure or space is `var(--…)` or `calc(var(--spacing) * N)` (TY9)",
   motionClass:
     "motion comes from `popupMotion`, `modalPopupMotion` and `panelMotion` of the UI package: no `transition`, `duration`, `ease`, `delay` or `animate` class in the app (MO2)",
 } as const;
@@ -490,6 +492,25 @@ function stylesheetStripes(declarations: readonly CssDeclaration[]): CssDeclarat
   });
 }
 
+/** The Markdown stylesheet, which names tokens only (TY9). */
+const MARKDOWN_STYLESHEET = "src/markdown.css";
+
+/** The properties of type, measure and space, whose values the Markdown stylesheet takes from the
+ *  theme. */
+const MARKDOWN_TOKEN_PROPERTY =
+  /^(font-size|line-height|font-weight|letter-spacing|max-width|width|text-underline-offset|scroll-margin(-[a-z]+)?|margin(-[a-z]+)?|padding(-[a-z]+)?)$/;
+
+/** Whether a value is made of tokens: what is left once the tokens and the bare zeros go has no
+ *  number in it. */
+function tokensOnly(value: string): boolean {
+  const left = value
+    .replace(/calc\(var\(--spacing\) \* [\d.]+\)/g, "")
+    .replace(/var\(--[\w-]+(, *var\(--[\w-]+\))?\)/g, "")
+    .replace(/(^|\s)0(?=\s|$)/g, "$1")
+    .replace(/\b100%/g, "");
+  return !/\d/.test(left);
+}
+
 function stylesheetViolations(file: SourceFile, tokens: ThemeTokens): DesignViolation[] {
   const parsed = parseCss(file.text);
   const violations: DesignViolation[] = stylesheetStripes(parsed.declarations).map(
@@ -508,6 +529,18 @@ function stylesheetViolations(file: SourceFile, tokens: ThemeTokens): DesignViol
         text: `${declaration.property}: ${declaration.value}`,
         rule,
       });
+    }
+  }
+  if (file.path === MARKDOWN_STYLESHEET) {
+    for (const { property, value, line } of parsed.declarations) {
+      if (MARKDOWN_TOKEN_PROPERTY.test(property) && !tokensOnly(value)) {
+        violations.push({
+          file: file.path,
+          line,
+          text: `${property}: ${value}`,
+          rule: RULES.markdownLiteral,
+        });
+      }
     }
   }
   for (const statement of parsed.statements.filter((entry) => entry.name === "apply")) {

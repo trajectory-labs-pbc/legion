@@ -1,10 +1,11 @@
+import { FoldMark } from "@legion/ui/blocks/group-header";
 import { Button } from "@legion/ui/components/button";
 import { Heading } from "@legion/ui/components/heading";
-import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { useUiPreferences } from "@/stores/ui-preferences";
 
-/** A sidebar section under a heading that folds it; this browser keeps the fold. */
+/** A sidebar section under a heading that folds it; this browser keeps the fold. Its fold mark is
+ *  the group header's: a chevron before the label, turned while open. */
 export function FoldSection({ children, heading }: { children: ReactNode; heading: string }) {
   const open = !useUiPreferences((s) => s.sidebarFolds[heading]);
   const toggleSidebarFold = useUiPreferences((s) => s.toggleSidebarFold);
@@ -15,16 +16,13 @@ export function FoldSection({ children, heading }: { children: ReactNode; headin
         <Button
           aria-controls={open ? bodyId : undefined}
           aria-expanded={open}
+          className="group/fold"
           onClick={() => toggleSidebarFold(heading)}
           size="xs"
           variant="ghost"
         >
+          <FoldMark />
           {heading}
-          {open ? (
-            <ChevronDownIcon aria-hidden data-icon="inline-end" />
-          ) : (
-            <ChevronRightIcon aria-hidden data-icon="inline-end" />
-          )}
         </Button>
       </Heading>
       {open ? <div id={bodyId}>{children}</div> : null}

@@ -43,7 +43,7 @@ function Progress({ issues }: { issues: readonly IssueSummary[] }): ReactNode {
         aria-valuemax={total}
         aria-valuemin={0}
         aria-valuenow={done}
-        className="flex h-1.5 w-24 overflow-hidden rounded-sm bg-accent max-sm:hidden"
+        className="flex h-1.5 w-24 overflow-hidden bg-track max-sm:hidden"
         role="progressbar"
       >
         <span className="block bg-foreground" style={{ width: `${share}%` }} />

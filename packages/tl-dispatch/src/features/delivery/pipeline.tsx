@@ -77,17 +77,30 @@ function TimingCard({ title, timing }: { title: string; timing: DeliveryTiming }
   );
 }
 
-/** A titled list of rows, or nothing when it has none. */
-function RowSection({ title, children }: { title: string; children: ReactNode[] }): ReactNode {
+/** A titled list of rows; with none, one muted line that says so (ES5). */
+function RowSection({
+  title,
+  empty,
+  children,
+}: {
+  title: string;
+  empty: string;
+  children: ReactNode[];
+}): ReactNode {
   const id = useId();
-  if (children.length === 0) return null;
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
       <Heading id={id} size="group">
         {title}
       </Heading>
-      {/* The rows reach the column's edges, so their text lines up with the heading. */}
-      <div className="-mx-gutter">{children}</div>
+      {children.length === 0 ? (
+        <Text render={<p />} tone="muted">
+          {empty}
+        </Text>
+      ) : (
+        // The rows reach the column's edges, so their text lines up with the heading.
+        <div className="-mx-gutter">{children}</div>
+      )}
     </section>
   );
 }
@@ -118,7 +131,7 @@ function PipelineBody({ data }: { data: DeliveryPipelineResponse }): ReactNode {
           <TimingCard timing={data.staging_e2e} title="Staging end-to-end" />
         )}
       </MetricGrid>
-      <RowSection title="Failing jobs">
+      <RowSection empty="No job failed in these seven days." title="Failing jobs">
         {(data.pr_checks.failing_jobs ?? []).map((job) => (
           <ListRow
             end={<Time now={now} value={new Date(job.last_failed_at)} />}
@@ -135,7 +148,7 @@ function PipelineBody({ data }: { data: DeliveryPipelineResponse }): ReactNode {
           />
         ))}
       </RowSection>
-      <RowSection title="Slowest jobs">
+      <RowSection empty="No job ran in these seven days." title="Slowest jobs">
         {(data.pr_checks.slowest_jobs ?? []).map((job) => (
           <ListRow
             end={

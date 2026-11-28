@@ -84,7 +84,7 @@ function Options({ answer }: { answer: AskAnswer }): ReactNode {
     return (
       // biome-ignore lint/a11y/noLabelWithoutControl: the option's radio or box sits inside the label
       <label
-        className="flex items-start gap-3 px-3 py-2 hover:bg-secondary data-picked:bg-muted"
+        className="flex items-start gap-3 rounded-md px-3 py-2 hover:bg-secondary data-picked:bg-muted"
         data-picked={picked ? "" : undefined}
         key={option.label}
       >
@@ -106,7 +106,7 @@ function Options({ answer }: { answer: AskAnswer }): ReactNode {
       </label>
     );
   });
-  const list = "divide-y divide-border overflow-clip rounded-lg border border-border";
+  const list = "flex flex-col rounded-lg border border-border p-1";
   return answer.multiple ? (
     <fieldset aria-label="Options" className={list}>
       {rows}

@@ -56,6 +56,21 @@
   }
 }
 
+/* The status corner sits 16 px above the foot's banner layer, and below 1280 px never under the
+   floor that keeps it off the folded margin sheet's bar; it is as wide as a toast, less the
+   viewport's gutters. */
+[data-status-corner] {
+  --foot-floor: calc(var(--spacing) * 20);
+  bottom: max(var(--foot-floor), calc(var(--foot-banner-inset, 0px) + calc(var(--spacing) * 4)));
+  width: min(calc(var(--spacing) * 112), calc(100vw - calc(var(--spacing) * 8)));
+}
+
+@media (min-width: 80rem) {
+  [data-status-corner] {
+    --foot-floor: 0px;
+  }
+}
+
 /* The sidebar's width, which the margin sheet beside it starts at. */
 :root {
   --sidebar-width: calc(var(--spacing) * 60);

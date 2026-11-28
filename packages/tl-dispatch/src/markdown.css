@@ -1,49 +1,43 @@
-/* The fork's Markdown typography: one file, every value a theme token, as shadcn's Typeset does.
-   It styles upstream's `.dispatch-markdown` body inside the fork's `Markdown` part
-   (src/parts/markdown), and nowhere else. `compact` keeps the size of the text around it (a card,
-   a chat turn); `reading` is a document's measure and scale. Two classes here outrank the
-   typography plugin's one-class `.prose :where(...)` rules. */
+/* The fork's Markdown typography: one file, every value a theme token (TY9). It styles upstream's
+   `.dispatch-markdown` body inside the fork's `Markdown` part (src/parts/markdown), and nowhere
+   else. `compact` keeps the size of the text around it (a card, a chat turn); `reading` takes the
+   reading recipe of packages/ui/src/lib/typography.ts, whose heading sizes are the ones below.
+   The column sets the measure. Two classes here outrank the typography plugin's one-class
+   `.prose :where(...)` rules. */
 
 .tl-markdown .dispatch-markdown {
   color: var(--foreground);
   max-width: none;
 }
 
-.tl-markdown[data-size="reading"] {
-  max-width: 72ch;
-  font-size: var(--text-base);
-  line-height: 1.7;
-}
-
 .tl-markdown[data-size="reading"] .dispatch-markdown :where(h1, h2, h3, h4) {
   color: var(--foreground);
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--tracking-tight);
   scroll-margin-top: calc(var(--spacing) * 16);
 }
 
+/* The page, section and group headings: 20, 16 and 14 px. */
 .tl-markdown[data-size="reading"] .dispatch-markdown h1 {
-  font-size: var(--text-2xl);
-  line-height: var(--text-2xl--line-height);
+  font-size: var(--text-xl);
+  line-height: var(--text-xl--line-height);
   margin: calc(var(--spacing) * 8) 0 calc(var(--spacing) * 3);
 }
 
 .tl-markdown[data-size="reading"] .dispatch-markdown h2 {
-  font-size: var(--text-xl);
-  line-height: var(--text-xl--line-height);
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
   margin: calc(var(--spacing) * 8) 0 calc(var(--spacing) * 2);
-  padding-bottom: calc(var(--spacing) * 2);
-  border-bottom: var(--border-width) solid var(--border);
 }
 
-.tl-markdown[data-size="reading"] .dispatch-markdown h3 {
-  font-size: var(--text-lg);
-  line-height: var(--text-lg--line-height);
+.tl-markdown[data-size="reading"] .dispatch-markdown :where(h3, h4) {
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
   margin: calc(var(--spacing) * 6) 0 calc(var(--spacing) * 2);
 }
 
 .tl-markdown .dispatch-markdown :where(p, ul, ol) {
-  margin-block: 0.75em;
+  margin-block: calc(var(--spacing) * 3);
 }
 
 .tl-markdown .dispatch-markdown > :first-child {
@@ -57,9 +51,9 @@
 /* Inline code: a quiet chip, no backticks. */
 .tl-markdown .dispatch-markdown :not(pre) > code {
   font-family: var(--font-mono);
-  font-size: 0.875em;
-  font-weight: 400;
-  padding: 0.1em 0.35em;
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-normal);
+  padding: calc(var(--spacing) * 0.5) calc(var(--spacing) * 1);
   border-radius: var(--radius-sm);
   background: var(--muted);
 }
@@ -69,16 +63,17 @@
   content: none;
 }
 
-/* A code block: one surface step down, an edge, the `md` corner; long lines scroll in the box. */
+/* A code block: a quiet block, bg-muted with the `md` corner and no edge (SU3); long lines
+   scroll in the box. */
 .tl-markdown .dispatch-markdown pre {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  line-height: 1.6;
+  line-height: var(--text-xs--line-height);
   color: var(--foreground);
-  background: var(--secondary);
-  border: var(--border-width) solid var(--border);
+  background: var(--muted);
+  border: none;
   border-radius: var(--radius-md);
-  padding: calc(var(--spacing) * 3) calc(var(--spacing) * 4);
+  padding: calc(var(--spacing) * 3);
   overflow-x: auto;
 }
 
@@ -99,15 +94,15 @@
 }
 
 .tl-markdown .dispatch-markdown th {
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   color: var(--muted-foreground);
 }
 
+/* A quote: muted, set in by 16 px, with no line at its left. */
 .tl-markdown .dispatch-markdown blockquote {
   font-style: normal;
   color: var(--muted-foreground);
-  border-left-width: var(--border-width);
-  border-left-color: var(--border);
+  border-left: none;
   padding-left: calc(var(--spacing) * 4);
 }
 
@@ -119,7 +114,7 @@
 .tl-markdown .dispatch-markdown a {
   color: var(--foreground);
   text-decoration-color: var(--faint-foreground);
-  text-underline-offset: 0.2em;
+  text-underline-offset: calc(var(--spacing) * 1);
 }
 
 .tl-markdown .dispatch-markdown a:hover {

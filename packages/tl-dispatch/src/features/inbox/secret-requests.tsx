@@ -14,7 +14,11 @@ function Review({ request }: { request: SecretRequest }): ReactNode {
   if (request.expired) return <Badge variant="muted">Expired</Badge>;
   if (request.machine) {
     return (
-      <Button render={<PageLink page={routes["machine-login"].machine} />} size="sm">
+      <Button
+        render={<PageLink page={routes["machine-login"].machine} />}
+        size="sm"
+        variant="outline"
+      >
         Enter the code
       </Button>
     );
@@ -27,6 +31,7 @@ function Review({ request }: { request: SecretRequest }): ReactNode {
         <a href={request.page} rel="noreferrer" target="_blank" />
       }
       size="sm"
+      variant="outline"
     >
       Review on the broker
       <SquareArrowOutUpRightIcon aria-hidden data-icon="inline-end" />

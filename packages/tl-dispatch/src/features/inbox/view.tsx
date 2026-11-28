@@ -171,7 +171,7 @@ export function InboxView({ parts: { BlockedOnYou } }: { parts: UpstreamInboxPar
     <section className="flex min-h-0 flex-1 flex-col">
       <ViewHeader tabs={TABS} title="Inbox" />
       <div className="relative flex min-h-0 flex-1">
-        <div className="min-h-0 min-w-75 flex-1 overflow-y-auto">
+        <div className="flex min-h-0 min-w-75 flex-1 flex-col overflow-y-auto">
           {/* Hidden while it draws nothing, so no empty gutter sits above the list. */}
           {address.agent === undefined && address.show !== "dismissed" ? (
             <div className="px-gutter py-3 [&:not(:has(>[data-upstream-view]>*))]:hidden [&>[data-upstream-view]>*]:m-0">

@@ -70,7 +70,7 @@ export function AnswersPage(): ReactNode {
   return (
     <section className="flex min-h-0 flex-1 flex-col">
       <ViewHeader tabs={TABS} title="Inbox" />
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <InboxListBoundary empty={empty} read={answered}>
           {answered.state === "ready" ? (
             <>

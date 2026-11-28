@@ -253,6 +253,13 @@ const PLACED: readonly [string, string, readonly string[]][] = [
   ["src/data/inbox/taken.ts", "const { whoAmI } = api;\nwhoAmI();", [RULES.session, RULES.session]],
   ["src/data/inbox/keyed.ts", 'api["whoAmI"]();', [RULES.session]],
   ["src/data/session.ts", 'whoAmIQuery();\napi.whoAmI();\nconst key = ["whoami"];', []],
+  [
+    "src/markdown.css",
+    ".a { max-width: 72ch; line-height: 1.7; margin-block: 0.75em; font-weight: 600; }\n" +
+      ".b { font-size: var(--text-xl); margin: calc(var(--spacing) * 8) 0 calc(var(--spacing) * 3); }",
+    [RULES.markdownLiteral, RULES.markdownLiteral, RULES.markdownLiteral, RULES.markdownLiteral],
+  ],
+  ["src/frame.css", ".a { line-height: 1.7; }", []],
   ["src/shell/local.tsx", 'localStorage.getItem("k");', [RULES.storage]],
   ["src/stores/x.ts", 'window.localStorage.getItem("k");', []],
   ["src/stores.ts", 'window.localStorage.getItem("k");', [RULES.storage]],

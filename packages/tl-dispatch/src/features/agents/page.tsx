@@ -178,7 +178,7 @@ export function AgentsListPage(): ReactNode {
     <section className="flex min-h-0 flex-1 flex-col">
       <ViewHeader count={rows.length} title="Agents" />
       <div className="relative flex min-h-0 flex-1">
-        <div className="min-h-0 flex-1 overflow-y-auto">{body}</div>
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{body}</div>
         {peekedRow === undefined ? null : (
           <AgentPeek agent={peekedRow} onClose={() => setPeeked(undefined)} />
         )}

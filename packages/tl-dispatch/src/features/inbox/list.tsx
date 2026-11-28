@@ -27,7 +27,8 @@ export interface ListCursor {
   onFold: (key: string) => void;
 }
 
-/** A group's header: on the reader's own list, "Needs you" is the mark alone (R3). */
+/** A group's header: on the reader's own list, "Needs you" names itself and carries the mark
+ *  in place of the count (R3). */
 function InboxGroupHeader({
   group,
   own,
@@ -45,7 +46,16 @@ function InboxGroupHeader({
       count={mark ? undefined : group.rows.length}
       onOpenChange={onOpenChange}
       open={open}
-      title={mark ? <NeedsYouMark count={group.rows.length} /> : group.label}
+      title={
+        mark ? (
+          <span className="flex items-center gap-2">
+            {group.label}
+            <NeedsYouMark count={group.rows.length} />
+          </span>
+        ) : (
+          group.label
+        )
+      }
     />
   );
 }

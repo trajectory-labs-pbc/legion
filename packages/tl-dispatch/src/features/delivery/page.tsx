@@ -130,14 +130,28 @@ function Measures({ data }: { data: DeliveryTimelineWithMeasures }): ReactNode {
   );
 }
 
-/** A merged pull request as one row: its repository's colour, its number and title, whether it
- *  reached production, and when it merged. The row opens the pull request. */
-function MergeRow({ pr, dot, now }: { pr: DeliveryPR; dot: string; now: Date }): ReactNode {
+/** A merged pull request as one row: its repository's colour, its number and title, then its
+ *  repository by name, whether it reached production, and when it merged. The row opens the pull
+ *  request. */
+function MergeRow({
+  pr,
+  repo,
+  dot,
+  now,
+}: {
+  pr: DeliveryPR;
+  repo: string;
+  dot: string;
+  now: Date;
+}): ReactNode {
   const deployed = pr.deployed_status.replace("_", " ");
   return (
     <ListRow
       end={
         <span className="flex items-center gap-2">
+          <Text size="caption" tone="muted">
+            {repo}
+          </Text>
           <Text size="caption" tone="muted">
             {deployed}
           </Text>
@@ -206,6 +220,7 @@ function DeliveryBody({ data }: { data: DeliveryTimelineWithMeasures }): ReactNo
                 key={pr.id}
                 now={now}
                 pr={pr}
+                repo={mergeRepo(pr)}
               />
             ))}
           </div>

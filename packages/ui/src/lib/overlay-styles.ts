@@ -15,6 +15,11 @@ export const modalPopupMotion =
 export const panelMotion =
   "motion-safe:transition-opacity motion-safe:duration-(--duration-modal) motion-safe:starting:opacity-0";
 
+/** A toast's surface (SU5, TO1): one line on `bg-popover` with a 1 px edge, its action at the
+ *  right. The status corner's lines take it too. */
+export const toastClass =
+  "flex min-w-0 max-w-sm items-center gap-2 rounded-lg border border-border bg-popover py-1.5 pr-1.5 pl-3 text-popover-foreground";
+
 /** A modal backdrop. A nested modal renders none, so one scrim dims the page. */
 export const scrimClass = `fixed inset-0 z-50 bg-scrim/50 ${modalPopupMotion}`;
 
