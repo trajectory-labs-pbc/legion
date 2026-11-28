@@ -89,7 +89,7 @@ export function MachineLoginPage(): ReactNode {
 
   return (
     <MachineLoginFrame>
-      {/* The one text box (IV2): the code's section on its measure, the logins' table full width. */}
+      {/* The one text box (IV2): the code's section and the logins' table, each on its measure. */}
       <div className={cn(textBoxClass, "min-h-0 flex-1 overflow-y-auto px-gutter py-6")}>
         <section aria-labelledby="machine-code-heading" className="flex flex-col gap-3">
           <Heading id="machine-code-heading" size="section">

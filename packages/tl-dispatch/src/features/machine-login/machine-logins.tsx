@@ -258,13 +258,8 @@ export const MachineLogins = memo(function MachineLogins({
   const fault = readFailureOf(logins);
   const refreshFault = refreshFailureOf(logins);
   return (
-    // A table takes the full width (IV2); its text stays on the gutter.
-    <section
-      aria-labelledby="machine-logins-heading"
-      className="flex flex-col gap-3 px-gutter"
-      data-measure="full"
-      ref={section}
-    >
+    // A block of the text box, on its measure (IV2); the table's text starts on its edge (GP2).
+    <section aria-labelledby="machine-logins-heading" className="flex flex-col gap-3" ref={section}>
       <div className="flex flex-col gap-2">
         <Heading id="machine-logins-heading" size="group">
           Machine logins
