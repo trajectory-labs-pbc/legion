@@ -1,6 +1,7 @@
 import { Alert, AlertAction, AlertTitle } from "@legion/ui/components/alert";
 import { Badge } from "@legion/ui/components/badge";
 import { Button } from "@legion/ui/components/button";
+import { panelMotion } from "@legion/ui/lib/overlay-styles";
 import { useRef } from "react";
 import { useLiveSocketPill } from "@/data/live";
 import { useFootInset } from "@/upstream/shell";
@@ -29,7 +30,7 @@ export function StatusCorner({
       <PendingWritesIndicator />
       <DraftsNotKept />
       {signOut?.error === undefined ? null : (
-        <Alert size="compact" variant="danger">
+        <Alert className={panelMotion} size="compact" variant="danger">
           <AlertTitle>{signOut.error}</AlertTitle>
           <AlertAction className="flex gap-1">
             <Button loading={signOut.pending} onClick={signOut.start} size="xs" variant="outline">

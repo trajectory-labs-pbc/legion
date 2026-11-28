@@ -17,7 +17,7 @@ function PriorityPeek({ row, place }: { row: PriorityRow; place: number }): Reac
   return (
     <Peek title={row.title}>
       <PriorityProperties place={place} row={row} stacked />
-      <div className="px-6">
+      <div className="px-gutter py-6">
         <PriorityBody row={row} />
       </div>
     </Peek>

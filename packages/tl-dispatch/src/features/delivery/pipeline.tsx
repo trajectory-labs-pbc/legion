@@ -82,11 +82,12 @@ function RowSection({ title, children }: { title: string; children: ReactNode[] 
   const id = useId();
   if (children.length === 0) return null;
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-2">
+    <section aria-labelledby={id} className="flex flex-col gap-3">
       <Heading id={id} size="group">
         {title}
       </Heading>
-      <div>{children}</div>
+      {/* The rows reach the column's edges, so their text lines up with the heading. */}
+      <div className="-mx-gutter">{children}</div>
     </section>
   );
 }
@@ -96,7 +97,7 @@ function PipelineBody({ data }: { data: DeliveryPipelineResponse }): ReactNode {
   const now = new Date(data.computed_at);
   const { targets } = data;
   return (
-    <div className="flex flex-col gap-6 overflow-y-auto px-6 py-4">
+    <div className="flex flex-col gap-6 overflow-y-auto px-gutter py-6">
       <MetricGrid label="Pipeline measures">
         <LeadTimeCard
           target={targets.opened_to_merge_median_minutes}

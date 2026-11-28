@@ -24,13 +24,13 @@ The tokens are in `tokens.md`.
 
 ## Spacing (GP)
 
-**GP1** Spacing comes from one scale: the steps `0`, `0.5`, `1`, `1.5`, `2`, `3`, `4`, `6` and `8` (0, 2, 4, 6, 8, 12, 16, 24 and 32 px), and the layout tokens of GP2. No other step (`2.5`, `5`, `10`, `12`, `32`) and no arbitrary value. Pages: all. Check: the design-rule tests refuse a padding, margin, gap or space class off the scale in tl-dispatch and in `packages/ui/src/blocks`.
+**GP1** Spacing comes from one scale: the steps `0`, `0.5`, `1`, `1.5`, `2`, `3`, `4`, `6` and `8` (0, 2, 4, 6, 8, 12, 16, 24 and 32 px), and the layout tokens of GP2. No other step (`2.5`, `5`, `10`, `12`, `32`) and no arbitrary value. A margin may be `auto`. The room a page keeps clear of a part upstream fixes beside or under it (its rail, its folded margin sheet) is that part's size, not a step: it lives in `frame.css`, keyed on a `data-*` attribute, with the part named. Pages: all. Check: the design-rule tests refuse a padding, margin, gap or space class off the scale in tl-dispatch and in `packages/ui/src/blocks`.
 
 **GP2** Three tokens place every part of a page, and each is a `--spacing-*` token of `packages/ui/src/styles/theme.css`.
 `gutter` is the distance from the content panel's edge to the first text or glyph of a line: 24 px, and 16 px below 768 px.
 `inset` holds a list's rows, the sidebar's rows and a pane's rows in from the edge of their column: 8 px, and 4 px below 768 px.
 `row-pad` is a row's own padding at each end: `gutter` minus `inset`, 16 px and 12 px.
-So a view header (`px-gutter`), a filter row, a group header's label, a list row's text (`mx-inset` and `px-row-pad`, both inside `ListRow`), a record's main column, a peek and a reading pane all start their text at the same x. Pages: all. Check: `packages/ui`'s style test holds `row-pad` to `gutter` minus `inset`; the prototype tour's browser test measures the x of the `h1`, the first group header's label and the first row's text at 1440 and 390 px.
+So a view header (`px-gutter`), a filter row, a group header's fold mark (its first glyph), a list row's first glyph or text (`mx-inset` and `px-row-pad`, both inside `ListRow`), a record's main column, a peek and a reading pane all start at the same x. A list inside a column that already pads by the gutter pulls its rows back out with `-mx-gutter`. Pages: all. Check: `packages/ui`'s style test holds `row-pad` to `gutter` minus `inset`; the prototype tour's browser test measures the x of the visible `h1`, the first group header's first glyph and the first row's first glyph or text at 1440 and 390 px.
 
 **GP3** Every highlight has one shape: a row the pointer or the keys highlight, a selected row, the current sidebar row, a menu entry and a palette option are each a `rounded-md` (6 px) fill inside their column's inset, never a fill from edge to edge. A group header's band (LR7) and a table's row are not highlights and reach the edges. Linear: the Inbox and the sidebar. Pages: all. Check: `ListRow`'s test; reviewer.
 

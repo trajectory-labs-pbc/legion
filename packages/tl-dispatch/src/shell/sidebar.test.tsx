@@ -158,8 +158,8 @@ describe("the sidebar", () => {
     expect(peek.className).toContain("right-0");
     // A touch screen shows Peek beside the count; a mouse's hover puts it over the count.
     const link = peek.closest("li")?.querySelector("a");
-    expect(link?.className).toContain("pointer-coarse:pr-9");
-    expect(link?.className).not.toContain("group-hover/peek:pr-9");
+    expect(link?.className).toContain("pointer-coarse:pr-8");
+    expect(link?.className).not.toContain("group-hover/peek:pr-8");
     const tooltip = await tooltipOf(peek);
     expect(tooltip.text).toStartWith(PEEK);
     expect(tooltip.keys).toEqual(["I"]);
@@ -175,7 +175,7 @@ describe("the sidebar", () => {
   test("no Peek, and no room for it, where the drawer cannot open", () => {
     const inbox = mount("/", { peek: true });
     expect(inbox.querySelector(`[aria-label="${PEEK}"]`)).toBeNull();
-    expect(inbox.querySelector("nav a")?.className).not.toContain("pr-9");
+    expect(inbox.querySelector("nav a")?.className).not.toContain("pr-8");
   });
 
   test("control: with no command mounted, no row has a tooltip to give", () => {

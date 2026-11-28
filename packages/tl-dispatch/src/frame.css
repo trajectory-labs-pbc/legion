@@ -31,6 +31,31 @@
   }
 }
 
+/* The room the page keeps clear of parts upstream fixes beside or under it. Each is that part's
+   size, not a step of the spacing scale, so it lives here and not in a class (GP1). */
+
+/* Below 1280 px a page that scrolls the document keeps its foot clear of the folded margin
+   sheet's bar and the status corner. */
+@media (max-width: 1279px) {
+  [data-foot-room] {
+    padding-bottom: calc(var(--spacing) * 32);
+  }
+}
+
+/* The outline issue page keeps clear of upstream's 56 px rail at its left. */
+@media (min-width: 768px) {
+  [data-issue-frame] {
+    padding-left: calc(var(--spacing) * 14);
+  }
+}
+
+/* The panel keeps clear of the folded margin's 64 px rail at its right. */
+@media (min-width: 80rem) {
+  [data-testid="content-panel"][data-margin-rail] {
+    margin-right: calc(var(--spacing) * 16);
+  }
+}
+
 /* The sidebar's width, which the margin sheet beside it starts at. */
 :root {
   --sidebar-width: calc(var(--spacing) * 60);

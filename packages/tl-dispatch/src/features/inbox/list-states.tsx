@@ -16,7 +16,7 @@ function InboxLoading(): ReactNode {
   return (
     <LoadingState label="Loading your inbox">
       {ROWS.map((row) => (
-        <div className="flex h-list-row-2 items-center gap-2 px-3" key={row}>
+        <div className="mx-inset flex h-list-row-2 items-center gap-2 px-row-pad" key={row}>
           <Skeleton className="size-9 shrink-0 rounded-full" />
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             <Skeleton className="h-3 w-2/5" />

@@ -15,7 +15,7 @@ function LoadingRows({ label }: { label: string }): ReactNode {
   return (
     <LoadingState label={label}>
       {ROWS.map((row) => (
-        <div className="flex h-list-row-1 items-center gap-2 px-3" key={row}>
+        <div className="mx-inset flex h-list-row-1 items-center gap-2 px-row-pad" key={row}>
           <Skeleton className="size-3.5 shrink-0 rounded-full" />
           <Skeleton className="h-3 w-2/5" />
           <Skeleton className="ml-auto h-3 w-8" />

@@ -178,7 +178,7 @@ function DeliveryBody({ data }: { data: DeliveryTimelineWithMeasures }): ReactNo
     if (url !== undefined) window.open(url, "_blank", "noreferrer");
   };
   return (
-    <div className="flex flex-col gap-6 overflow-y-auto px-6 py-4">
+    <div className="flex flex-col gap-6 overflow-y-auto px-gutter py-6">
       <Measures data={data} />
       <div className="flex h-120 min-w-0 flex-col rounded-lg border border-border bg-card">
         <DeliveryTimeline
@@ -190,7 +190,7 @@ function DeliveryBody({ data }: { data: DeliveryTimelineWithMeasures }): ReactNo
           onSelect={open}
         />
       </div>
-      <section aria-labelledby="delivery-merges" className="flex flex-col gap-2">
+      <section aria-labelledby="delivery-merges" className="flex flex-col gap-3">
         <Heading id="delivery-merges" size="group">
           Merges
         </Heading>
@@ -199,7 +199,7 @@ function DeliveryBody({ data }: { data: DeliveryTimelineWithMeasures }): ReactNo
             Nothing merged in this window.
           </Text>
         ) : (
-          <div>
+          <div className="-mx-gutter">
             {merges.map((pr) => (
               <MergeRow
                 dot={SERIES_DOTS[slot(mergeRepo(pr))] ?? "bg-chart-1"}

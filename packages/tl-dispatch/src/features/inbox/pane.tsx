@@ -5,6 +5,8 @@ import { KbdSequence } from "@legion/ui/components/kbd";
 import { RadioGroup, RadioGroupItem } from "@legion/ui/components/radio-group";
 import { Textarea } from "@legion/ui/components/textarea";
 import { Time } from "@legion/ui/components/time";
+import { headerBarClass } from "@legion/ui/lib/header-styles";
+import { panelMotion } from "@legion/ui/lib/overlay-styles";
 import { textVariants } from "@legion/ui/lib/typography";
 import { cn } from "cn";
 import type { ReactNode } from "react";
@@ -56,8 +58,11 @@ function PaneFrame({
   actions: ReactNode;
 }): ReactNode {
   return (
-    <section aria-label="Reading pane" className="flex min-h-0 flex-1 flex-col bg-card">
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4">
+    <section
+      aria-label="Reading pane"
+      className={cn("flex min-h-0 flex-1 flex-col bg-card", panelMotion)}
+    >
+      <div className={headerBarClass}>
         <span className={cn(textVariants({ tone: "muted" }), "min-w-0 truncate")}>
           {owner}
           {owner === undefined ? null : " · "}
@@ -65,16 +70,17 @@ function PaneFrame({
         </span>
         <CommandButton className="ml-auto" commandId="inbox.close" size="icon-sm" />
       </div>
+      {/* Laid out as a peek: the title, the properties from edge to edge, then the body. */}
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex max-w-180 flex-col gap-5 px-6 py-5">
+        <div className="px-gutter pt-6 pb-3">
           <HeadingSection>
             <Heading size="page">{title}</Heading>
           </HeadingSection>
-          <PropertiesPanel stacked>{properties}</PropertiesPanel>
-          {children}
         </div>
+        <PropertiesPanel stacked>{properties}</PropertiesPanel>
+        <div className="flex max-w-180 flex-col gap-6 px-gutter py-6">{children}</div>
       </div>
-      <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-4 py-3">
+      <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-gutter py-3">
         {actions}
       </div>
     </section>
@@ -89,7 +95,7 @@ function Options({ answer }: { answer: AskAnswer }): ReactNode {
     return (
       // biome-ignore lint/a11y/noLabelWithoutControl: the option's radio or box sits inside the label
       <label
-        className="flex items-start gap-3 px-3 py-2.5 hover:bg-secondary data-picked:bg-muted"
+        className="flex items-start gap-3 px-3 py-2 hover:bg-secondary data-picked:bg-muted"
         data-picked={picked ? "" : undefined}
         key={option.label}
       >
@@ -227,7 +233,7 @@ function ThreadPane({ row }: { row: ThreadRow }) {
       title={title}
     >
       {reads}
-      <div className="flex flex-col gap-1 rounded-lg bg-muted px-4 py-3">
+      <div className="flex flex-col gap-1 rounded-lg bg-muted p-4">
         <span className={textVariants({ size: "caption", tone: "muted" })}>Newest reply</span>
         <p className={textVariants()}>{thread.reply.first_line}</p>
       </div>

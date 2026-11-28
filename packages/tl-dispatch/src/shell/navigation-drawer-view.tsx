@@ -31,7 +31,7 @@ export function NavigationDrawerView({
         showCloseButton={false}
         side="left"
       >
-        <NavSurface className="flex min-h-full flex-col p-2" render={<div />}>
+        <NavSurface className="flex min-h-full flex-col p-inset" render={<div />}>
           <SheetTitle className="sr-only">Navigation</SheetTitle>
           <SheetDescription className="sr-only">
             The pages of Dispatch, and your pins.

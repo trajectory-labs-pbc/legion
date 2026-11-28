@@ -29,13 +29,16 @@ export function MainRegion({ shell }: { shell: ShellLayout }) {
     <main
       className={
         issueFrame
-          ? "min-h-dvh min-w-0 flex-1 bg-background outline-none md:pl-14"
+          ? "min-h-dvh min-w-0 flex-1 bg-background outline-none"
           : cn(
               "min-w-0 flex-1 outline-none",
-              flush ? undefined : "p-6",
-              fillsViewport ? "flex min-h-0 flex-col" : flush ? "pb-32 xl:pb-0" : "pb-32 xl:pb-6"
+              flush ? undefined : "px-gutter py-6",
+              fillsViewport ? "flex min-h-0 flex-col" : undefined
             )
       }
+      // The room it keeps beside upstream's rail and under its foot is in frame.css.
+      data-foot-room={issueFrame || fillsViewport ? undefined : ""}
+      data-issue-frame={issueFrame ? "" : undefined}
       data-shell-layout={fullWidth ? "full-width" : "standard"}
       {...(issueFrame ? { [NO_HOVER_PREVIEW_ATTRIBUTE]: "" } : {})}
       {...(!issueFrame && !fillsViewport ? { [DOCUMENT_SCROLL_ATTRIBUTE]: "" } : {})}
