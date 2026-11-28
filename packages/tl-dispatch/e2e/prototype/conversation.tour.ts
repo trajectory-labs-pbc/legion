@@ -309,11 +309,10 @@ export const tour: TourSurface = {
       },
       {
         name: "agents-peek",
-        path: "/agents",
-        ready: waitForForkList,
-        open: async (page) => {
-          await page.keyboard.press("ArrowDown");
-          await page.keyboard.press("p");
+        // The peek is in the address, as on every list.
+        path: `/agents?item=${planner.session_id}`,
+        ready: async (page) => {
+          await waitForForkList(page);
           await expect(page.getByTestId("agent-peek")).toBeVisible();
         },
       },
