@@ -3,9 +3,6 @@ import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
 import type { ReactNode } from "react";
 
-import { defineActions } from "@/commands/actions";
-import { appCatalog } from "@/commands/app-catalog";
-import { useRegisterCommands } from "@/commands/use-register-commands";
 import { type AgentRowFacts, useAgentPeek } from "@/data/agents";
 import { ReadFailure } from "@/data/read-failure";
 import { PaneSkeleton } from "@/loading/page-skeleton";
@@ -13,10 +10,6 @@ import { Message } from "@/parts/conversation";
 import { Markdown } from "@/parts/markdown";
 import { Peek } from "@/parts/record-list";
 import { RecordKey, recordHref } from "@/parts/refs";
-
-const usePeekActions = defineActions(appCatalog, "agent-peek", (onClose: () => void) => ({
-  close: { run: onClose },
-}));
 
 /** The last messages with the reader, compact as a chat's turns are (TY9). */
 function PeekMessages({ agent }: { agent: AgentRowFacts }): ReactNode {
@@ -47,14 +40,12 @@ function PeekMessages({ agent }: { agent: AgentRowFacts }): ReactNode {
  * A peek at one agent over the list (IV3): what it works on and its last messages with the
  * reader, with the way into its conversation. The list keeps its keys while it shows.
  */
-export function AgentPeek({ agent, onClose }: { agent: AgentRowFacts; onClose: () => void }) {
-  useRegisterCommands(appCatalog, "agent-peek", usePeekActions(onClose));
+export function AgentPeek({ agent }: { agent: AgentRowFacts }) {
   return (
     <Peek
-      close="agent-peek.close"
       context="Agent"
       label={`Peek: ${agent.name}`}
-      open={{ commandId: "agents.open", label: "Open conversation" }}
+      open={{ label: "Open conversation" }}
       testId="agent-peek"
       properties={
         <PropertiesPanel stacked>

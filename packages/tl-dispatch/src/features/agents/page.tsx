@@ -6,16 +6,15 @@ import { StateGlyph, type StateShape } from "@legion/ui/components/state-glyph";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
 import { BotIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
-import { defineActions } from "@/commands/actions";
-import { appCatalog } from "@/commands/app-catalog";
-import { useRegisterCommands } from "@/commands/use-register-commands";
+import type { ReactNode } from "react";
+
 import { type AgentGroup, type AgentRowFacts, useAgentsList } from "@/data/agents";
 import { SkeletonRows } from "@/loading/page-skeleton";
-import { usePageNavigate } from "@/navigation/hooks";
+import { usePageNavigate, usePageSearch } from "@/navigation/hooks";
 import { routes } from "@/navigation/routes";
 import { useFoldGroups } from "@/parts/fold-group";
 import { NeedsYouMark } from "@/parts/needs-you";
+import { useRecordList } from "@/parts/record-list";
 import { AgentLink } from "@/parts/refs";
 import { ViewHeader } from "@/parts/view-header";
 
@@ -41,37 +40,6 @@ function StateMark({ agent }: { agent: AgentRowFacts }): ReactNode {
   const { shape, label } = GROUP_SHAPES[agent.group];
   return <StateGlyph label={label} shape={shape} />;
 }
-
-interface ListActions {
-  rows: readonly AgentRowFacts[];
-  highlighted: string | undefined;
-  highlight: (sessionId: string) => void;
-  togglePeek: () => void;
-  open: (sessionId: string) => void;
-}
-
-const useAgentsActions = defineActions(
-  appCatalog,
-  "agents",
-  ({ rows, highlighted, highlight, togglePeek, open }: ListActions) => {
-    const at = rows.findIndex((row) => row.sessionId === highlighted);
-    const move = (step: number) => {
-      const next = rows[Math.min(Math.max(at + step, 0), rows.length - 1)];
-      if (next !== undefined) highlight(next.sessionId);
-    };
-    return {
-      next: { run: () => move(1), enabled: rows.length > 0 },
-      previous: { run: () => move(-1), enabled: rows.length > 0 },
-      peek: { run: togglePeek, enabled: highlighted !== undefined },
-      open: {
-        run: () => {
-          if (highlighted !== undefined) open(highlighted);
-        },
-        enabled: highlighted !== undefined,
-      },
-    };
-  }
-);
 
 /** One agent's row: its state, its name, then what it works on (from 768 px) and when it last
  *  acted (LR2). */
@@ -111,16 +79,17 @@ function AgentRow({
 
 /**
  * The Agents page: every live agent as a one-line row (its state, its name, what it works on and
- * when it last acted), in upstream's groups. P peeks at the highlighted agent beside the
- * list; O opens its conversation.
+ * when it last acted), in upstream's groups. It walks and opens as every list does (LR3, LR4):
+ * `j` and `k` move the highlight, Enter and `o` open the conversation, the peek shows beside the
+ * list in `?item=`, and Escape closes it.
  */
 export function AgentsListPage(): ReactNode {
   const list = useAgentsList();
   const navigate = usePageNavigate();
-  const [highlighted, setHighlighted] = useState<string>();
-  const [peeked, setPeeked] = useState<string>();
+  const { item } = usePageSearch(routes.agents.list);
   const groups = list.state === "ready" ? list.groups : [];
   const rows = groups.flatMap((group) => group.rows);
+  const peekedRow = rows.find((row) => row.sessionId === item);
   // The agents in upstream's groups, each under its header, which folds it; the folds are kept.
   const folds = useFoldGroups(
     "agents.state",
@@ -130,24 +99,20 @@ export function AgentsListPage(): ReactNode {
       title: group.label,
       rows: group.rows,
     })),
-    (agent) => agent.sessionId
+    (agent) => agent.sessionId,
+    item
   );
-  const highlight = (sessionId: string) => {
-    setHighlighted(sessionId);
-    if (peeked !== undefined) setPeeked(sessionId);
-  };
-  useRegisterCommands(
-    appCatalog,
-    "agents",
-    useAgentsActions({
-      rows: folds.walk,
-      highlighted,
-      highlight,
-      togglePeek: () => setPeeked(peeked === undefined ? highlighted : undefined),
-      open: (sessionId) => navigate(routes.agents.live, { params: { sessionId } }),
-    })
-  );
-  const peekedRow = rows.find((row) => row.sessionId === peeked);
+  const peeked = peekedRow?.sessionId;
+  const { highlighted, highlight } = useRecordList({
+    ids: folds.walk.map((agent) => agent.sessionId),
+    peeked,
+    onOpen: (sessionId) => navigate(routes.agents.live, { params: { sessionId } }),
+    onPeek: (sessionId) =>
+      navigate(routes.agents.list, {
+        search: sessionId === undefined ? {} : { item: sessionId },
+        replace: true,
+      }),
+  });
 
   let body: ReactNode;
   if (list.state === "loading") {
@@ -196,9 +161,7 @@ export function AgentsListPage(): ReactNode {
       <ViewHeader count={list.state === "ready" ? rows.length : undefined} title="Agents" />
       <div className="relative flex min-h-0 flex-1">
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{body}</div>
-        {peekedRow === undefined ? null : (
-          <AgentPeek agent={peekedRow} onClose={() => setPeeked(undefined)} />
-        )}
+        {peekedRow === undefined ? null : <AgentPeek agent={peekedRow} />}
       </div>
     </section>
   );

@@ -1,7 +1,6 @@
 import {
   ArrowDownIcon,
   ArrowUpIcon,
-  ArrowUpRightIcon,
   AtSignIcon,
   CheckCheckIcon,
   ChevronsDownIcon,
@@ -144,8 +143,8 @@ export const APP_CONTEXTS = [
     ],
   },
   {
-    // A list of records with a highlight and a peek: the Inbox, the project's issues and the
-    // priorities. Enter opens the row: its page, or the Inbox's reading pane.
+    // A list of records with a highlight and a peek: the Inbox, the project's issues, the
+    // priorities and the agents. Enter opens the row: its page, or the Inbox's reading pane.
     name: "record-list",
     parent: "global",
     scope: "global",
@@ -168,26 +167,6 @@ export const APP_CONTEXTS = [
     commands: [
       { name: "send", label: "Send message", keys: ["Enter"], icon: SendIcon, inEditable: true },
     ],
-  },
-  {
-    // The Agents list. Arrows, not J and K: upstream's Agents page binds those in this scope.
-    name: "agents",
-    parent: "global",
-    scope: "agents",
-    commands: [
-      { name: "next", label: "Next agent", keys: ["ArrowDown"], icon: ArrowDownIcon },
-      { name: "previous", label: "Previous agent", keys: ["ArrowUp"], icon: ArrowUpIcon },
-      { name: "peek", label: "Peek agent", keys: ["p"], icon: PanelRightOpenIcon },
-      { name: "open", label: "Open conversation", keys: ["o"], icon: ArrowUpRightIcon },
-    ],
-  },
-  {
-    // The peek at an agent, which registers it while it shows. No key: upstream's Agents page
-    // binds Escape in this scope, and the record list's close holds it in the global one.
-    name: "agent-peek",
-    parent: "agents",
-    scope: "agents",
-    commands: [{ name: "close", label: "Close peek", icon: XIcon }],
   },
   {
     // A document's read view.
