@@ -30,11 +30,15 @@ function InboxGroupHeader({
   open: boolean;
   onOpenChange: () => void;
 }): ReactNode {
-  const fold = { open, onOpenChange };
-  if (own && group.key === NEEDS_YOU_GROUP_KEY) {
-    return <GroupHeader title={<NeedsYouMark count={group.rows.length} />} {...fold} />;
-  }
-  return <GroupHeader count={group.rows.length} title={group.label} {...fold} />;
+  const mark = own && group.key === NEEDS_YOU_GROUP_KEY;
+  return (
+    <GroupHeader
+      count={mark ? undefined : group.rows.length}
+      onOpenChange={onOpenChange}
+      open={open}
+      title={mark ? <NeedsYouMark count={group.rows.length} /> : group.label}
+    />
+  );
 }
 
 /** A row, its stored markdown read as plain words. */
@@ -116,7 +120,6 @@ export function InboxGroups({
             {group.label === undefined ? "" : ` in ${group.label}`}
           </Button>
         ),
-      more: held > 0,
     };
   });
   return <List groups={groups} label="Inbox" onShowMore={showMore} />;

@@ -1,4 +1,3 @@
-import { cn } from "cn";
 import type { ComponentProps, ReactNode } from "react";
 
 import { isDrawn } from "#registry/legion/lib/utils";
@@ -22,7 +21,7 @@ function ListView({
   ...props
 }: Omit<ComponentProps<"ul">, "children"> & { groups: readonly ListViewGroup[] }) {
   return (
-    <ul className={cn("flex flex-col", className)} data-slot="list-view" {...props}>
+    <ul className={className} data-slot="list-view" {...props}>
       {groups.flatMap((group) => [
         isDrawn(group.header) ? (
           <li className="sticky top-0 z-10" data-list-group={group.key} key={`header:${group.key}`}>

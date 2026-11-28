@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 
 import { useInboxPreview } from "@/stores/inbox-preview";
 import type { CredentialPendingRow, InboxRow, MyReplyRow } from "@/upstream/contract";
+import { appKeymap } from "@/upstream/keys";
 import { renderApp } from "../../../tests/app";
 import {
   INBOX_ASKS,
@@ -12,7 +13,9 @@ import {
   PENDING_CREDENTIAL_REQUEST,
   UNREAD_THREAD,
 } from "../../../tests/inbox";
+import { press } from "../../../tests/keymap";
 import { answerReads, json, waitFor } from "../../../tests/network";
+import { settle } from "../../../tests/react";
 import { signedInClient } from "../../../tests/writes";
 import { InboxPage } from "./page";
 
@@ -63,6 +66,8 @@ const headerOf = (line: string) =>
 /** The group a row's line is drawn in. */
 const groupOf = (line: string) =>
   screen.getByText(line).closest<HTMLElement>("[data-list-group]")?.dataset.listGroup;
+/** Shift+→, as the shell's window listener hands it to the key engine. */
+const showMoreKey = () => press(appKeymap, "ArrowRight", { shiftKey: true });
 /** A group's fold, by the words of its header. */
 const fold = (name: RegExp) => screen.getByRole("button", { name });
 const headers = () => document.querySelectorAll<HTMLElement>('[data-slot="group-header"]');
@@ -132,11 +137,11 @@ describe("the new Inbox's list", () => {
     await userEvent.click(screen.getByRole("button", { name: "Show 50 more in No priority" }));
     expect(rows()).toHaveLength(100);
     // Pressed with the focus outside the list, it draws nothing.
-    (document.activeElement as HTMLElement | null)?.blur();
-    await userEvent.keyboard("{Shift>}{ArrowRight}{/Shift}");
+    settle(() => (document.activeElement as HTMLElement | null)?.blur());
+    showMoreKey();
     expect(rows()).toHaveLength(100);
-    fold(/^No priority/).focus();
-    await userEvent.keyboard("{Shift>}{ArrowRight}{/Shift}");
+    settle(() => fold(/^No priority/).focus());
+    showMoreKey();
     expect(rows()).toHaveLength(101);
     expect(screen.queryByRole("button", { name: /^Show \d+ more/ })).toBeNull();
   });

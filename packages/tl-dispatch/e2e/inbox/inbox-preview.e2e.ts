@@ -71,11 +71,17 @@ test("the palette turns the new Inbox on, which stays after a reload, and off ag
   await expect(fold).toBeInViewport();
   await expect(newView(page)).toBeInViewport();
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
-  // The stuck header covers the rows scrolled under it, their avatars too.
+  // The stuck header covers the rows scrolled under it, their avatars too. The headers passed
+  // stack at the list's top, so the one drawn there is the last passed.
   const uncovered = await main(page)
     .locator('[data-slot="group-header"]')
     .first()
-    .evaluate((header) => {
+    .evaluate((first) => {
+      const top = first.getBoundingClientRect();
+      const header = document
+        .elementFromPoint(top.left + top.width / 2, top.top + top.height / 2)
+        ?.closest('[data-slot="group-header"]');
+      if (!header) return ["no header at the list's top"];
       const box = header.getBoundingClientRect();
       const misses: string[] = [];
       for (let x = box.left + 2; x < box.right; x += 8) {

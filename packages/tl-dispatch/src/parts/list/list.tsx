@@ -1,36 +1,38 @@
 import { ListView, type ListViewGroup } from "@legion/ui/blocks/list-view";
-import { type ReactNode, useRef } from "react";
+import { type FocusEvent, type ReactNode, useState } from "react";
 
 import { defineActions } from "@/commands/actions";
 import { appCatalog } from "@/commands/app-catalog";
 import { useRegisterCommands } from "@/commands/use-register-commands";
 
-/** A group of a `List`: its items, and whether rows wait behind its Show more. */
-export interface ListGroup extends ListViewGroup {
-  /** Rows wait behind the group's Show more. */
-  more: boolean;
-}
+/** A group of a `List`: its `end` is its Show more, there while rows wait behind it. */
+export type ListGroup = ListViewGroup;
 
 interface ListActions {
-  /** The group the focus is in, or none. */
-  inHand: () => string | undefined;
-  groups: readonly ListGroup[];
+  /** The group in hand, which holds the focus, while rows wait behind its Show more. */
+  more: string | undefined;
   onShowMore: (key: string) => void;
 }
 
-const useListActions = defineActions(appCatalog, "inbox", (actions: ListActions) => ({
+const useListActions = defineActions(appCatalog, "inbox", ({ more, onShowMore }: ListActions) => ({
   "show-more": {
-    enabled: actions.groups.some((group) => group.more),
+    enabled: more !== undefined,
     run: () => {
-      const key = actions.inHand();
-      if (key !== undefined) actions.onShowMore(key);
+      if (more !== undefined) onShowMore(more);
     },
   },
 }));
 
+/** The group of the list item that holds `element`. */
+const groupOf = (element: EventTarget | null) =>
+  element instanceof HTMLElement
+    ? element.closest<HTMLElement>("[data-list-group]")?.dataset.listGroup
+    : undefined;
+
 /**
  * A page's list over `list-view`, with the list's commands: `Shift+→` draws more rows of the
- * group in hand, the one the focus is in.
+ * group in hand, the one that holds the focus. The command is off while no such group waits on
+ * Show more, so the key stays the browser's.
  */
 export function List({
   label,
@@ -41,12 +43,18 @@ export function List({
   groups: readonly ListGroup[];
   onShowMore: (key: string) => void;
 }): ReactNode {
-  const ref = useRef<HTMLUListElement>(null);
-  const inHand = () => {
-    const focused = document.activeElement;
-    if (!(focused instanceof HTMLElement) || ref.current?.contains(focused) !== true) return;
-    return focused.closest<HTMLElement>("[data-list-group]")?.dataset.listGroup;
+  const [inHand, setInHand] = useState<string | undefined>(undefined);
+  const leave = (event: FocusEvent<HTMLUListElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget)) setInHand(undefined);
   };
-  useRegisterCommands(appCatalog, "inbox", useListActions({ inHand, groups, onShowMore }));
-  return <ListView aria-label={label} groups={groups} ref={ref} />;
+  const more = groups.find((group) => group.key === inHand && group.end !== undefined)?.key;
+  useRegisterCommands(appCatalog, "inbox", useListActions({ more, onShowMore }));
+  return (
+    <ListView
+      aria-label={label}
+      groups={groups}
+      onBlur={leave}
+      onFocus={(event) => setInHand(groupOf(event.target))}
+    />
+  );
 }
