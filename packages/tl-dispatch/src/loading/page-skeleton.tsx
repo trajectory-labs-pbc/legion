@@ -1,4 +1,5 @@
 import { ListRowSkeleton } from "@legion/ui/blocks/list-row-skeleton";
+import { RecordHeaderSkeleton } from "@legion/ui/blocks/record-header";
 import { LoadingState } from "@legion/ui/blocks/states";
 import { Skeleton } from "@legion/ui/components/skeleton";
 import { headerBarClass } from "@legion/ui/lib/header-styles";
@@ -101,28 +102,32 @@ export function PageSkeleton({ label }: { label: string }): ReactNode {
   );
 }
 
-const READING_LINES = ["w-full", "w-11/12", "w-full", "w-4/5", "w-full", "w-2/3"];
-
-/** A document while it loads (ES4): its frame, the header's bar and the reading column, at once,
- *  and still text lines in the column after the one wait; never a spinner. */
-export function ReadingSkeleton({ label }: { label: string }): ReactNode {
+/** A record's page while it loads (ES4): its frame at once, and after the one wait its header's
+ *  bar with a still breadcrumb and a still title. No rows and no lines: its body is not known. */
+export function RecordSkeleton({ label }: { label: string }): ReactNode {
   const due = useSkeletonDue();
   return (
-    <div aria-busy="true" className="flex min-h-0 flex-1 flex-col" data-slot="reading-skeleton">
-      <div className={headerBarClass}>{due ? <Skeleton className="h-3 w-40" /> : null}</div>
-      <div className="flex min-h-0 flex-1 justify-center px-gutter py-6">
-        <LoadingState label={label}>
-          {due ? (
-            <div className="mx-auto flex max-w-180 flex-col gap-3">
-              {READING_LINES.map((width, line) => (
-                // The lines are fixed and never reorder.
-                <Skeleton className={`h-3 ${width}`} key={line} />
-              ))}
-            </div>
-          ) : null}
-        </LoadingState>
-      </div>
+    <div aria-busy="true" className="flex min-h-0 flex-1 flex-col" data-slot="record-skeleton">
+      <LoadingState label={label}>{due ? <RecordHeaderSkeleton /> : null}</LoadingState>
     </div>
+  );
+}
+
+const PANE_LINES = ["w-4/5", "w-3/5", "w-2/3"];
+
+/** A pane's body while it loads (ES4): three still lines after the one wait, never a sentence. */
+export function PaneSkeleton({ label }: { label: string }): ReactNode {
+  const due = useSkeletonDue();
+  return (
+    <LoadingState label={label}>
+      {due ? (
+        <div className="flex flex-col gap-2">
+          {PANE_LINES.map((width) => (
+            <Skeleton className={`h-3 ${width}`} key={width} />
+          ))}
+        </div>
+      ) : null}
+    </LoadingState>
   );
 }
 

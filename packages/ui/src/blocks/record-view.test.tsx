@@ -62,6 +62,26 @@ describe("RecordView", () => {
     );
   });
 
+  it("holds the body in the one text box: each block 720 px at most and centred, and a full-measure block at the column's width", () => {
+    const { container } = render(
+      <RecordView aside={<nav aria-label="Outline" />} header={null}>
+        <p>Text</p>
+        <section data-measure="full">List</section>
+      </RecordView>
+    );
+    const text = container.querySelector("[data-slot=record-view-text]");
+    expect(classes(text)).toEqual(
+      expect.arrayContaining([
+        "*:max-w-180",
+        "*:mx-auto",
+        "[&>[data-measure=full]]:-mx-gutter",
+        "[&>[data-measure=full]]:max-w-none",
+      ])
+    );
+    expect(text?.children).toHaveLength(2);
+    expect(text?.nextElementSibling).toBe(screen.getByRole("navigation", { name: "Outline" }));
+  });
+
   it("draws no panel column while the page hides the panel, and no gap above the body", () => {
     const { container } = view(false);
     expect(container.querySelector("[data-slot=record-view-panel]")).toBeNull();

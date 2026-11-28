@@ -1,3 +1,4 @@
+import { ListView } from "@legion/ui/blocks/list-view";
 import { PropertiesPanel, Property } from "@legion/ui/blocks/properties-panel";
 import { Heading } from "@legion/ui/components/heading";
 import { StateGlyph, type StateShape } from "@legion/ui/components/state-glyph";
@@ -14,6 +15,7 @@ import {
 import { IssueRow } from "@/parts/issue-row";
 import { Markdown } from "@/parts/markdown";
 import { ReadView } from "@/parts/read-view";
+import { Peek } from "@/parts/record-list";
 import { PersonRef, RecordKey, recordHref } from "@/parts/refs";
 
 /** The three counts a row shows, each with the glyph of the statuses it counts. */
@@ -66,7 +68,7 @@ export function PriorityProperties({
         <RecordKey href={recordHref.priority(row.id)} id={row.id} />
       </Property>
       <Property label="Owner">
-        {row.owner === "" ? "No owner" : <PersonRef login={row.owner} variant="chip" />}
+        {row.owner === "" ? null : <PersonRef login={row.owner} variant="chip" />}
       </Property>
       <Property label="Place">#{place}</Property>
       {COUNTS.map(({ key, label, shape }) => (
@@ -85,11 +87,21 @@ export function PriorityProperties({
   );
 }
 
-/** A priority's description, then the issues that advance it. */
-export function PriorityBody({ row }: { row: PriorityRow }): ReactNode {
+/**
+ * A priority's description on the text box's measure, then the issues that advance it, a titled
+ * `ListView` at the column's full width (IV2). Its blocks are the text box's own, so the record page and
+ * the peek each place them. `kind` says where it draws, for the list's loading and failure.
+ */
+export function PriorityBody({
+  row,
+  kind = "list",
+}: {
+  row: PriorityRow;
+  kind?: "list" | "pane";
+}): ReactNode {
   const issues = usePriorityIssues(row.id);
   return (
-    <div className="flex flex-col gap-6">
+    <>
       {row.description.trim() === "" ? (
         <Text render={<p />} tone="muted">
           No description.
@@ -97,23 +109,48 @@ export function PriorityBody({ row }: { row: PriorityRow }): ReactNode {
       ) : (
         <Markdown markdown={row.description} size="reading" />
       )}
-      <section aria-label="Work" className="flex flex-col gap-3">
-        <Heading size="group">Work</Heading>
-        <div className="-mx-gutter">
-          <ReadView
-            empty={
-              <Text className="px-gutter" render={<p />} tone="muted">
-                No issue advances this priority.
-              </Text>
-            }
-            isEmpty={(rows) => rows.length === 0}
-            noun="the work"
-            read={issues}
-          >
-            {(rows) => rows.map((issue) => <IssueRow issue={issue} key={issue.key} />)}
-          </ReadView>
-        </div>
+      <section aria-label="Work" className="flex flex-col gap-3" data-measure="full">
+        <Heading className="px-gutter" size="group">
+          Work
+        </Heading>
+        <ReadView
+          empty={
+            <Text className="px-gutter" render={<p />} tone="muted">
+              No issue advances this priority.
+            </Text>
+          }
+          isEmpty={(rows) => rows.length === 0}
+          kind={kind}
+          noun="the work"
+          read={issues}
+        >
+          {(rows) => (
+            <ListView
+              aria-label="Issues"
+              groups={[
+                {
+                  key: "work",
+                  rows: rows.map((issue) => ({ key: issue.key, node: <IssueRow issue={issue} /> })),
+                },
+              ]}
+            />
+          )}
+        </ReadView>
       </section>
-    </div>
+    </>
+  );
+}
+
+/** The priority in a peek over the list (IV3): its kind in the bar, Open priority at the foot. */
+export function PriorityPeek({ row, place }: { row: PriorityRow; place: number }): ReactNode {
+  return (
+    <Peek
+      context="Priority"
+      open={{ label: "Open priority" }}
+      properties={<PriorityProperties place={place} row={row} stacked />}
+      title={row.title}
+    >
+      <PriorityBody kind="pane" row={row} />
+    </Peek>
   );
 }

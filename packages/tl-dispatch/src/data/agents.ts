@@ -14,6 +14,7 @@ import {
 } from "@/upstream/logic/agents";
 import { agentMessagesQuery, inboxQuery, userAgentStateQuery } from "@/upstream/queries";
 
+import { type Read, useRead } from "./read";
 import { useSession } from "./session";
 
 export type { AgentGroup } from "@/upstream/logic/agents";
@@ -111,19 +112,20 @@ export interface PeekMessage {
 const PEEK_MESSAGES = 4;
 
 /** The last messages between the reader and a session, as Dispatch keeps them, oldest first. */
-export function useAgentPeek(sessionId: string, name: string): readonly PeekMessage[] | undefined {
-  const stored = useQuery(agentMessagesQuery(sessionId));
-  if (stored.data === undefined) return undefined;
-  return storedMessages(stored.data)
-    .slice(-PEEK_MESSAGES)
-    .map((message): PeekMessage => {
-      const fromSession = message.author.kind === "session" && message.author.id === sessionId;
-      return {
-        key: message.id,
-        from: fromSession ? "agent" : "person",
-        author: fromSession ? name : message.author.id,
-        at: new Date(message.created_at),
-        text: message.body,
-      };
-    });
+export function useAgentPeek(sessionId: string, name: string): Read<readonly PeekMessage[]> {
+  return useRead(agentMessagesQuery(sessionId), {
+    select: (data) =>
+      storedMessages(data)
+        .slice(-PEEK_MESSAGES)
+        .map((message): PeekMessage => {
+          const fromSession = message.author.kind === "session" && message.author.id === sessionId;
+          return {
+            key: message.id,
+            from: fromSession ? "agent" : "person",
+            author: fromSession ? name : message.author.id,
+            at: new Date(message.created_at),
+            text: message.body,
+          };
+        }),
+  });
 }

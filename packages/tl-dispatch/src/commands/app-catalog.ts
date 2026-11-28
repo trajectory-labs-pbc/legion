@@ -182,6 +182,14 @@ export const APP_CONTEXTS = [
     ],
   },
   {
+    // The peek at an agent, which registers it while it shows. No key: upstream's Agents page
+    // binds Escape in this scope, and the record list's close holds it in the global one.
+    name: "agent-peek",
+    parent: "agents",
+    scope: "agents",
+    commands: [{ name: "close", label: "Close peek", icon: XIcon }],
+  },
+  {
     // A document's read view.
     name: "document-read",
     parent: "global",

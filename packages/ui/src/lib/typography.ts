@@ -32,7 +32,7 @@ export const textVariants = cva("", {
       caption: "text-xs",
       // A large number, such as a metric's value: its weight and figures are part of its size.
       figure: "text-base font-semibold tabular-nums",
-      // Reading text (TY9): a description, a spec, a document, a message body. Its headings are
+      // Reading text (TY9): a description, a spec, a document, an ask's question. Its headings are
       // 20, 16 and 14 px, the page, section and group headings, so none is larger than its
       // record's title; the column sets its measure.
       reading: "text-base leading-relaxed",
@@ -46,3 +46,13 @@ export const textVariants = cva("", {
 });
 
 export type TextVariantProps = VariantProps<typeof textVariants>;
+
+/** The one text box (IV2): its blocks at most 720 px wide (`max-w-180`) and 24 px apart, from its
+ *  left edge, as in a pane; a record's main column adds `textBoxCentred`. A block marked
+ *  `data-measure="full"`, such as a list, takes the whole width and cancels the column's gutter,
+ *  so its rows keep their inset and their text stays on the gutter (GP2). */
+export const textBoxClass =
+  "flex min-w-0 flex-col gap-6 *:w-full *:max-w-180 [&>[data-measure=full]]:-mx-gutter [&>[data-measure=full]]:w-auto [&>[data-measure=full]]:max-w-none";
+
+/** A record's main column centres each block of its text box. */
+export const textBoxCentred = "*:mx-auto";

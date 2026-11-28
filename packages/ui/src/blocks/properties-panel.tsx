@@ -2,6 +2,7 @@ import { cn } from "cn";
 import { Children, createContext, type ReactNode, useContext } from "react";
 
 import { headingVariants, textVariants } from "#registry/legion/lib/typography";
+import { isDrawn } from "#registry/legion/lib/utils";
 import { TruncatedText } from "#registry/legion/ui/truncated-text";
 
 const StackedContext = createContext(false);
@@ -39,10 +40,12 @@ function PropertiesPanel({
 /** One property: a 32 px row placed as a list row (GP2), with its label at the left and its value
  *  at the right, or a chip of the two below 1024 px. A value of strings and numbers is one line of
  *  text, cut with its full text in a tooltip (LR1); a value that is a part of its own, such as a
- *  link or a picker, keeps to one line itself. */
-function Property({ label, children }: { label: string; children: ReactNode }) {
+ *  link or a picker, keeps to one line itself. A property with no value reads "Add <property>"
+ *  in the muted tone, the one empty form (IV6). */
+function Property({ label, children }: { label: string; children?: ReactNode }) {
   const stacked = useContext(StackedContext);
-  const text = textOf(children);
+  const empty = !isDrawn(children);
+  const text = empty ? null : textOf(children);
   return (
     <div
       className={cn(
@@ -64,7 +67,13 @@ function Property({ label, children }: { label: string; children: ReactNode }) {
       <dd
         className={cn(textVariants(), "flex min-w-0 flex-1 items-center gap-1.5 whitespace-nowrap")}
       >
-        {text === null ? children : <TruncatedText text={text} />}
+        {empty ? (
+          <span className="min-w-0 truncate text-muted-foreground">Add {label.toLowerCase()}</span>
+        ) : text === null ? (
+          children
+        ) : (
+          <TruncatedText text={text} />
+        )}
       </dd>
     </div>
   );

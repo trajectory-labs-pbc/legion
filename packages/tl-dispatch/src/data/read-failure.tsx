@@ -3,7 +3,7 @@ import { Button } from "@legion/ui/components/button";
 import { panelMotion } from "@legion/ui/lib/overlay-styles";
 import type { UseQueryResult } from "@tanstack/react-query";
 
-import type { RetryableFault } from "@/data/read";
+import type { ReadFault, RetryableFault } from "@/data/read";
 
 /** The reads that failed with nothing to show, if any; the failure stays while their Retry runs. */
 export function readFailureOf(
@@ -27,13 +27,14 @@ export function refreshFailureOf(read: UseQueryResult<unknown>): RetryableFault 
   return { retrying: read.isFetching, retry: () => void read.refetch() };
 }
 
-/** A failed read, announced, with a Retry that keeps the focus while it runs. */
+/** A failed read, announced, with a Retry that keeps the focus while it runs; a read Dispatch
+ *  refused for good (403, 404) has no Retry (IE5). */
 export function ReadFailure({
   fault,
   noun,
   size = "compact",
 }: {
-  fault: RetryableFault;
+  fault: ReadFault;
   noun: string;
   /** `default` where the failure stands for a whole page. */
   size?: "default" | "compact";
@@ -41,16 +42,18 @@ export function ReadFailure({
   return (
     <Alert className={panelMotion} size={size} variant="danger">
       <AlertTitle>Could not load {noun}.</AlertTitle>
-      <AlertAction>
-        <Button
-          loading={fault.retrying}
-          onClick={fault.retry}
-          size={size === "compact" ? "xs" : "sm"}
-          variant="outline"
-        >
-          Retry
-        </Button>
-      </AlertAction>
+      {fault.retry === undefined ? null : (
+        <AlertAction>
+          <Button
+            loading={fault.retrying}
+            onClick={fault.retry}
+            size={size === "compact" ? "xs" : "sm"}
+            variant="outline"
+          >
+            Retry
+          </Button>
+        </AlertAction>
+      )}
     </Alert>
   );
 }

@@ -132,4 +132,17 @@ describe("PropertiesPanel", () => {
       expect(classes(element).filter((name) => name.includes("overflow"))).toEqual([]);
     }
   });
+
+  it('reads an empty value as "Add <property>", muted, never a dash or "None"', () => {
+    render(
+      <PropertiesPanel>
+        <Property label="Owner" />
+        <Property label="Assignee">{null}</Property>
+      </PropertiesPanel>
+    );
+    const [owner, assignee] = screen.getAllByRole("definition");
+    expect(owner?.textContent).toBe("Add owner");
+    expect(assignee?.textContent).toBe("Add assignee");
+    expect(classes(owner?.firstElementChild)).toContain("text-muted-foreground");
+  });
 });

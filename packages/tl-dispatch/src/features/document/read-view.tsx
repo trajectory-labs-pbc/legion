@@ -1,3 +1,5 @@
+import { RecordHeader } from "@legion/ui/blocks/record-header";
+import { RecordView } from "@legion/ui/blocks/record-view";
 import { ErrorState } from "@legion/ui/blocks/states";
 import { Button } from "@legion/ui/components/button";
 import { Text } from "@legion/ui/components/text";
@@ -8,12 +10,11 @@ import { appCatalog } from "@/commands/app-catalog";
 import { CommandButton } from "@/commands/command-button";
 import { useRegisterCommands } from "@/commands/use-register-commands";
 import { type Ask, useDocumentRead } from "@/data/document-read";
-import { ReadingSkeleton } from "@/loading/page-skeleton";
+import { RecordSkeleton } from "@/loading/page-skeleton";
 import { usePageNavigate } from "@/navigation/hooks";
 import { routes } from "@/navigation/routes";
 import { Markdown } from "@/parts/markdown";
-import { RecordKey, recordHref } from "@/parts/refs";
-import { ViewHeader } from "@/parts/view-header";
+import { DocumentBreadcrumb, RecordKey, recordHref } from "@/parts/refs";
 import { AskCard } from "@/upstream/widgets/ask-card";
 
 import { type DocumentSection, documentSections, sectionOf } from "./sections";
@@ -102,17 +103,27 @@ export function DocumentReadView({ project, slug }: { project: string; slug: str
     )
   );
 
-  if (read.state === "loading") return <ReadingSkeleton label="Loading document" />;
+  if (read.state === "loading") return <RecordSkeleton label="Loading document" />;
+  const breadcrumb = (
+    <DocumentBreadcrumb
+      name={read.state === "ready" ? read.data.name : undefined}
+      project={project}
+      slug={slug}
+    />
+  );
   if (read.state === "error") {
     return (
-      <ErrorState
-        description={
-          <Button onClick={read.retry} size="sm" variant="outline">
-            Retry
-          </Button>
-        }
-        title="Could not load this document"
-      />
+      <RecordView header={<RecordHeader breadcrumb={breadcrumb} />}>
+        <ErrorState
+          action={
+            <Button onClick={read.retry} size="sm" variant="outline">
+              Retry
+            </Button>
+          }
+          description="Dispatch did not send it."
+          title="Could not load this document."
+        />
+      </RecordView>
     );
   }
 
@@ -123,21 +134,33 @@ export function DocumentReadView({ project, slug }: { project: string; slug: str
 
   return (
     <section className="flex min-h-0 flex-1 flex-col" data-testid="document-read-view">
-      <ViewHeader
-        end={
-          <>
-            <RecordKey
-              href={recordHref.document(project, slug)}
-              id={slug}
-              reference={{ kind: "document", project, slug }}
-            />
-            <CommandButton commandId="document-read.edit" size="sm" />
-          </>
+      <RecordView
+        aside={
+          <Outline
+            onPick={(index) =>
+              sectionElements.current.get(index)?.scrollIntoView({ block: "start" })
+            }
+            sections={sections}
+          />
         }
-        title={read.data.name}
-      />
-      <div className="flex min-h-0 flex-1 justify-center gap-8 overflow-y-auto px-gutter py-6">
-        <article className="min-w-0 max-w-180 flex-1">
+        header={
+          <RecordHeader
+            breadcrumb={breadcrumb}
+            end={
+              <>
+                <RecordKey
+                  href={recordHref.document(project, slug)}
+                  id={slug}
+                  reference={{ kind: "document", project, slug }}
+                />
+                <CommandButton commandId="document-read.edit" size="sm" />
+              </>
+            }
+            title={read.data.name}
+          />
+        }
+      >
+        <article>
           <OpenAsks asks={asksAt(-1)} project={project} slug={slug} />
           {sections.map((section, index) => (
             <div
@@ -154,11 +177,7 @@ export function DocumentReadView({ project, slug }: { project: string; slug: str
             </div>
           ))}
         </article>
-        <Outline
-          onPick={(index) => sectionElements.current.get(index)?.scrollIntoView({ block: "start" })}
-          sections={sections}
-        />
-      </div>
+      </RecordView>
     </section>
   );
 }
