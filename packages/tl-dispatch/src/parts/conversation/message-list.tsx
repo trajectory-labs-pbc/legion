@@ -56,7 +56,7 @@ export function MessageList({
         ref={scroller}
         role="log"
       >
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-6" ref={content}>
+        <div className="mx-auto flex w-full max-w-180 flex-col gap-6 px-gutter py-6" ref={content}>
           {children}
         </div>
       </div>

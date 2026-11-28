@@ -20,7 +20,7 @@ export function MessageBox({
   placeholder: string;
 }): ReactNode {
   return (
-    <div className="mx-auto flex w-full max-w-3xl items-end gap-2 px-6 pb-6">
+    <div className="mx-auto flex w-full max-w-180 items-end gap-2 px-gutter pb-6">
       <Textarea
         aria-label={label}
         className="max-h-48 flex-1 resize-none overflow-y-auto"
