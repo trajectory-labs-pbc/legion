@@ -1,10 +1,10 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, apiErrorMessage } from "@/upstream/api";
 import type { CredentialPendingRow } from "@/upstream/contract";
-import { useAgentText, useMachineCodePage } from "@/upstream/data-hooks";
+import { useAgentText } from "@/upstream/data-hooks";
 import { awaitsDecision, brokerPage } from "@/upstream/logic/credentials";
-import { credentialPendingQuery } from "@/upstream/queries";
+import { credentialCapabilitiesQuery, credentialPendingQuery } from "@/upstream/queries";
 import type { Read } from "../read";
 import { type RecordWrite, useWrite } from "../write";
 import { useCredentialRequests } from "./reads";
@@ -32,9 +32,14 @@ const NO_REQUESTS: readonly CredentialPendingRow[] = [];
 export function useSecretRequests(): Read<readonly SecretRequest[]> {
   const read = useCredentialRequests();
   const agentText = useAgentText();
-  const codePage = useMachineCodePage();
+  const rows = read.state === "ready" ? (read.data?.pending ?? NO_REQUESTS) : NO_REQUESTS;
+  // Whether this Dispatch serves the code page, asked only once a machine login waits.
+  const capabilities = useQuery({
+    ...credentialCapabilitiesQuery(),
+    enabled: rows.some((row) => row.kind === "launcher_credential"),
+  });
+  const codePage = capabilities.data?.machine_code_page === true;
   if (read.state !== "ready") return read;
-  const rows = read.data?.pending ?? NO_REQUESTS;
   const data = rows
     .map((row): SecretRequest => {
       const session = row.session.request ?? row.session.enrollment;
