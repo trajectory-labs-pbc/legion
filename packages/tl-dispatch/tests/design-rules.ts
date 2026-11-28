@@ -57,10 +57,12 @@ export const RULES = {
   globalAlias:
     "name the browser's globals through `window`, `self` or `globalThis`, so the door rules see them",
   stripe: "no coloured left border: a left edge takes the neutral border colour (rule SU2)",
+  leftWidth:
+    "no wide left edge: only a column divider draws `border-l`, 1 px; a quote is muted text with `pl-4` and no line (rule SU2)",
   recordLink:
     "a link to a record's page comes from `src/parts/refs`: no `PageLink` to `routes.issue.issue`, `routes.agents.live`, `routes.project.overview`, `routes.priorities.priority` or `routes.document.document` outside it (rule RF2)",
   spacing:
-    "spacing off the scale: a padding, margin, gap or space class takes 0, 0.5, 1, 1.5, 2, 3, 4, 6 or 8, or the `gutter`, `inset`, `row-pad` or `px` length (GP1)",
+    "spacing off the scale: a padding, margin, gap or space class takes 0, 0.5, 1, 1.5, 2, 3, 4, 6 or 8, or the `gutter`, `inset`, `row-pad` or `px` length; only a control of the UI package's components pads itself by 2.5 (GP1)",
   markdownLiteral:
     "the Markdown stylesheet names tokens only: a size, weight, leading, tracking, measure or space is `var(--…)` or `calc(var(--spacing) * N)` (TY9)",
   motionClass:
@@ -362,21 +364,30 @@ function drawsStripe(words: readonly string[], stripes: StripeParts, bare = fals
 }
 
 // GP1: the spacing scale, the three layout lengths and a hairline; a margin may also be `auto`.
-const SPACING_SCOPE = /^(src\/|\.\.\/ui\/src\/blocks\/)/;
+// Only a control of the UI package's components pads itself by `2.5`, and only its sheet keeps
+// clear of the device's safe area.
+const SPACING_SCOPE = /^(src\/|\.\.\/ui\/src\/(blocks|components)\/)/;
+const CONTROL_SCOPE = /^\.\.\/ui\/src\/components\//;
 const SPACING_CLASS =
   /^-?(gap-x|gap-y|gap|space-x|space-y|p|px|py|pt|pr|pb|pl|ps|pe|m|mx|my|mt|mr|mb|ml|ms|me)-(.+)$/;
 const SPACING_STEPS = new Set(["0", "0.5", "1", "1.5", "2", "3", "4", "6", "8", "px"]);
 const LAYOUT_LENGTHS = new Set(["gutter", "inset", "row-pad"]);
+const SAFE_AREA = /^\[env\(safe-area-inset-(top|right|bottom|left)\)\]$/;
+// SU2: a left edge is a 1 px column divider or none, in either package.
+const LEFT_WIDTH_SCOPE = /^(src\/|\.\.\/ui\/src\/)/;
+const LEFT_WIDTH_CLASS = /^border-(l|s)-(?!0$)(\d+|\[.+\]|\(.+\))$/;
 // MO2: the app's motion comes only from the UI package's constants.
 const MOTION_SCOPE = /^src\//;
 const MOTION_CLASS = /^(transition(-.+)?|duration-.+|ease-.+|delay-.+|animate-.+)$/;
 
-/** Whether a padding, margin, gap or space class is off the scale (GP1). */
-function offScale(utility: string): boolean {
+/** Whether a padding, margin, gap or space class is off the scale (GP1); `control` allows a UI
+ *  component's own padding of `2.5` and the safe area. */
+function offScale(utility: string, control: boolean): boolean {
   const match = SPACING_CLASS.exec(utility);
   if (match === null) return false;
   const [, kind = "", value = ""] = match;
   if (SPACING_STEPS.has(value) || LAYOUT_LENGTHS.has(value)) return false;
+  if (control && kind.startsWith("p") && (value === "2.5" || SAFE_AREA.test(value))) return false;
   if (kind.startsWith("m") && value === "auto") return false;
   return !(kind.startsWith("space") && value === "reverse");
 }
@@ -385,8 +396,11 @@ function offScale(utility: string): boolean {
 function classNameProblems(name: string, file: string): string[] {
   const utility = utilityOf(name);
   const problems: string[] = [];
-  if (SPACING_SCOPE.test(file) && offScale(utility)) problems.push(RULES.spacing);
+  if (SPACING_SCOPE.test(file) && offScale(utility, CONTROL_SCOPE.test(file))) {
+    problems.push(RULES.spacing);
+  }
   if (MOTION_SCOPE.test(file) && MOTION_CLASS.test(utility)) problems.push(RULES.motionClass);
+  if (LEFT_WIDTH_SCOPE.test(file) && LEFT_WIDTH_CLASS.test(utility)) problems.push(RULES.leftWidth);
   return problems;
 }
 
