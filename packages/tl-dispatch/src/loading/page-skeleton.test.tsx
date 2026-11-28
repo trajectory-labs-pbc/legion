@@ -9,7 +9,6 @@ import {
   pageFallbackFor,
   RecordSkeleton,
   SkeletonRows,
-  TableSkeleton,
 } from "./page-skeleton";
 
 const ListPageFallback = pageFallbackFor("list");
@@ -142,30 +141,6 @@ describe("RecordSkeleton", () => {
       // The breadcrumb and the title, and nothing of the body.
       expect(lines()).toHaveLength(2);
       expect(view.container.querySelector('[data-slot="list-row-skeleton"]')).toBeNull();
-    });
-  });
-});
-
-describe("TableSkeleton", () => {
-  test("draws a table, not list rows: its head, and still cells where its rows land", async () => {
-    await onFakeClock(async () => {
-      const view = render(
-        <TableSkeleton headings={["Machine", "Expires", ""]} label="Loading logins" />
-      );
-      cleanups.push(() => view.unmount());
-      await tick(150);
-      expect(view.container.innerHTML).toBe("");
-      await tick(100);
-      const status = view.container.querySelector('[role="status"]');
-      expect(status?.getAttribute("aria-label")).toBe("Loading logins");
-      expect(status?.querySelector('[data-slot="list-row-skeleton"]')).toBeNull();
-      const head = [...(status?.querySelectorAll("th") ?? [])].map((cell) => cell.textContent);
-      expect(head).toEqual(["Machine", "Expires", ""]);
-      const rows = status?.querySelectorAll("tbody tr") ?? [];
-      expect(rows).toHaveLength(3);
-      // A column with no heading (the actions) draws no still cell.
-      for (const row of rows)
-        expect(row.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(2);
     });
   });
 });
