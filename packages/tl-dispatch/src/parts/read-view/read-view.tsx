@@ -67,11 +67,14 @@ export function ReadView<T>({
   empty = null,
   lines = 1,
   grouped = false,
+  one = false,
   children,
 }: {
   read: Read<T>;
   /** What the view lists, for "Loading …" and "Could not load …". */
   noun: string;
+  /** `noun` names one thing ("the pipeline"), not a list, for the failure's sentence. */
+  one?: boolean;
   /** Where it draws: a page's list, a part of a pane's body, or a titled list in a text box. */
   kind?: "list" | "pane" | "section";
   isEmpty?: (data: T) => boolean;
@@ -94,7 +97,7 @@ export function ReadView<T>({
   if (read.state === "error") {
     failed =
       kind === "list" ? (
-        <PageFailure fault={read} noun={noun} />
+        <PageFailure fault={read} noun={noun} one={one} />
       ) : (
         <ReadFailure fault={read} noun={noun} />
       );

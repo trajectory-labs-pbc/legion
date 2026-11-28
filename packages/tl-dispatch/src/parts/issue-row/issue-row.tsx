@@ -42,7 +42,7 @@ export function IssueRow({
       end={
         issue.assignee === null ? undefined : (
           <span className="flex max-md:hidden">
-            {issue.assignee === null ? null : <PersonRef login={issue.assignee} variant="avatar" />}
+            <PersonRef login={issue.assignee} variant="avatar" />
           </span>
         )
       }

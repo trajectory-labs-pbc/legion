@@ -97,7 +97,8 @@ export function DeliveryHeader({ current }: { current: "delivery" | "pipeline" }
 }
 
 /** A delivery read: the cards' outlines while it loads, as the route's fallback draws them (ES4),
- *  an empty state where Dispatch has no delivery settings, else the read. */
+ *  an empty state where Dispatch has no delivery settings, else the read. `noun` names one thing
+ *  ("the pipeline"), so its failure says "it". */
 export function DeliveryRead<T>({
   read,
   noun,
@@ -118,7 +119,7 @@ export function DeliveryRead<T>({
     );
   }
   return (
-    <ReadView noun={noun} read={read}>
+    <ReadView noun={noun} one read={read}>
       {children}
     </ReadView>
   );

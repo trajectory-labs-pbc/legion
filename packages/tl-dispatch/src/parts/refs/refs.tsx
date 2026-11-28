@@ -1,13 +1,6 @@
 import { Avatar, AvatarFallback } from "@legion/ui/components/avatar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@legion/ui/components/tooltip";
-import {
-  BotIcon,
-  CircleHelpIcon,
-  FileTextIcon,
-  FolderIcon,
-  GitPullRequestIcon,
-  TargetIcon,
-} from "lucide-react";
+import { BotIcon, FileTextIcon, FolderIcon, GitPullRequestIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { useAgentName } from "@/data/agents";
@@ -16,11 +9,9 @@ import { StatusGlyph } from "@/parts/status";
 
 import {
   AgentLink,
-  AskLink,
   DocumentLink,
   IssueLink,
   PersonLink,
-  PriorityLink,
   ProjectLink,
   PullRequestLink,
 } from "./links";
@@ -59,33 +50,6 @@ export function IssueRef({
     >
       <RefKey>{issueKey}</RefKey>
       {title === undefined ? null : <RefWords>{title}</RefWords>}
-    </RefShape>
-  );
-}
-
-/** An ask on an issue: the issue's key, then the question or "Ask". */
-export function AskRef({
-  issueKey,
-  askId,
-  question,
-  ...shape
-}: RefProps & { issueKey: string; askId: string; question?: string }): ReactNode {
-  return (
-    <RefShape
-      {...shape}
-      kind="ask"
-      leading={<CircleHelpIcon aria-hidden className={GLYPH} />}
-      link={(anchor) => (
-        <AskLink
-          {...anchor}
-          {...referenceTriggerProps({ kind: "ask", key: issueKey, id: askId })}
-          askId={askId}
-          issueKey={issueKey}
-        />
-      )}
-    >
-      <RefKey>{issueKey}</RefKey>
-      <RefWords>{question ?? "Ask"}</RefWords>
     </RefShape>
   );
 }
@@ -191,24 +155,6 @@ export function ProjectRef({
       link={(anchor) => <ProjectLink {...anchor} project={project} />}
     >
       <RefWords>{name ?? project}</RefWords>
-    </RefShape>
-  );
-}
-
-/** A priority: its glyph and its title. */
-export function PriorityRef({
-  id,
-  title,
-  ...shape
-}: RefProps & { id: string; title: string }): ReactNode {
-  return (
-    <RefShape
-      {...shape}
-      kind="priority"
-      leading={<TargetIcon aria-hidden className={GLYPH} />}
-      link={(anchor) => <PriorityLink {...anchor} id={id} />}
-    >
-      <RefWords>{title}</RefWords>
     </RefShape>
   );
 }

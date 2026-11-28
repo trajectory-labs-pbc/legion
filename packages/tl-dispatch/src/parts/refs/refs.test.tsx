@@ -15,11 +15,9 @@ import { IssueLink } from "./links";
 import {
   ActorRef,
   AgentRef,
-  AskRef,
   DocumentRef,
   IssueRef,
   PersonRef,
-  PriorityRef,
   ProjectRef,
   PullRequestRef,
 } from "./refs";
@@ -44,11 +42,6 @@ describe("the refs of each kind", () => {
   test.each([
     ["issue", <IssueRef issueKey="ACME-12" key="issue" />, { kind: "issue", key: "ACME-12" }],
     [
-      "ask",
-      <AskRef askId="a1" issueKey="ACME-12" key="ask" />,
-      { kind: "ask", key: "ACME-12", id: "a1" },
-    ],
-    [
       "document",
       <DocumentRef key="document" project="ACME" slug="notes-md" />,
       { kind: "document", project: "ACME", slug: "notes-md" },
@@ -69,16 +62,13 @@ describe("the refs of each kind", () => {
     expect(ref.hasAttribute("data-dispatch-ref")).toBe(false);
   });
 
-  test("a person, a project and a priority open their pages, with no hover card", () => {
+  test("a person and a project open their pages, with no hover card", () => {
     const person = draw(<PersonRef login="sam" />);
     expect(person.getAttribute("href")).toBe("/people/sam");
     expect(person.textContent).toBe("Ssam");
     const project = draw(<ProjectRef project="ACME" />);
     expect(project.getAttribute("href")).toBe("/projects/ACME");
-    const priority = draw(<PriorityRef id="p-7" title="Faster builds" />);
-    expect(priority.getAttribute("href")).toBe("/priorities/p-7");
-    expect(priority.textContent).toBe("Faster builds");
-    for (const ref of [person, project, priority]) {
+    for (const ref of [person, project]) {
       expect(ref.hasAttribute("data-dispatch-ref")).toBe(false);
     }
   });
