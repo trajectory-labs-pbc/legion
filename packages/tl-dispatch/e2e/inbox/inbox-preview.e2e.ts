@@ -58,8 +58,15 @@ test("the palette turns the new Inbox on, which stays after a reload, and off ag
   await expect(newView(page)).toBeVisible();
   await expect(row(main(page), release)).toHaveCount(0);
   await expect(page.getByText(release.text).first()).toBeVisible();
-  await expect(main(page).getByText(/Who reviews the migration notes\?$/)).toBeVisible();
+  await expect(
+    main(page)
+      .getByText(/Who reviews the migration notes\?$/)
+      .first()
+  ).toBeVisible();
   await expect(main(page).getByText(/\*\*migration\*\*/)).toHaveCount(0);
+  // From 1280 px the newest row is selected at once, and the reading pane beside the list shows it.
+  const pane = page.getByRole("complementary", { name: "Reading pane" });
+  await expect(pane.getByText(/Who reviews the migration notes\?/).first()).toBeVisible();
 
   await page.reload();
   await expect(newView(page)).toBeVisible();
