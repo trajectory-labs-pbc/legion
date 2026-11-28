@@ -201,7 +201,7 @@ describe("the sidebar", () => {
     expect(mark()?.closest("a")?.getAttribute("href")).toBe("/");
   });
 
-  test("a pinned agent's link is its 28 px row and carries current; Unpin fits beside it", () => {
+  test("a pinned agent's link is its 28 px row and carries current; Unpin sits inside its fill", () => {
     const container = mountView({
       destinations: [],
       pinnedAgents: readOf([{ sessionId: "s-1", selected: true, unread: 0 }]),
@@ -212,14 +212,52 @@ describe("the sidebar", () => {
     const unpin = [...container.querySelectorAll("button")].find((button) =>
       /^Unpin .+ from the sidebar$/.test(button.getAttribute("aria-label") ?? "")
     );
-    expect(unpin?.getAttribute("data-size")).toBe("icon-xs");
-    expect(unpin?.getAttribute("aria-pressed")).toBe("true");
+    if (unpin === undefined) throw new Error("no Unpin");
+    expect(unpin.getAttribute("aria-pressed")).toBe("true");
     // The app's tooltip names Unpin, not the browser's.
-    expect(unpin?.hasAttribute("title")).toBe(false);
-    const link = unpin?.closest("li")?.querySelector("a");
+    expect(unpin.hasAttribute("title")).toBe(false);
+    // The row's own button: over the row's right end, shown on its hover or focus, as Peek is.
+    expect(unpin.getAttribute("data-size")).toBe("icon-sm");
+    for (const shown of [
+      "absolute",
+      "right-0",
+      "opacity-0",
+      "group-hover/unpin:opacity-100",
+      "group-focus-within/unpin:opacity-100",
+      "pointer-coarse:opacity-100",
+    ]) {
+      expect(unpin.className.split(" ")).toContain(shown);
+    }
+    const item = unpin.closest("li");
+    expect(item?.className.split(" ")).toEqual(expect.arrayContaining(["group/unpin", "relative"]));
+    // The link spans the whole row, so its fill is as wide as every other row's.
+    const link = item?.querySelector("a");
     expect(link?.className).toContain("h-control-sm");
+    expect(link?.className).not.toContain("flex-1");
     expect(link?.getAttribute("aria-current")).toBe("page");
-    expect(unpin?.closest("li")?.hasAttribute("aria-current")).toBe(false);
+    expect(item?.hasAttribute("aria-current")).toBe(false);
+  });
+
+  test("every row keeps a 16 px leading slot, and a heading's fold mark sits in it", () => {
+    const container = mountView({
+      destinations: [destination("agents")],
+      pinnedAgents: readOf([{ sessionId: "s-1", selected: false, unread: 0 }]),
+      inLiveView: false,
+      pinnedIssues: readOf([{ key: "CORE-1", text: "One", openAsks: 0, current: false }]),
+      projects: readOf([PROJECT]),
+    });
+    const links = [...container.querySelectorAll("nav a")];
+    expect(links).toHaveLength(4);
+    for (const link of links) {
+      expect(link.firstElementChild?.getAttribute("class")?.split(" ")).toContain("size-4");
+    }
+    const folds = foldsOf(container);
+    expect(folds).toHaveLength(3);
+    for (const fold of folds) {
+      expect(fold.firstElementChild?.className.split(" ")).toContain("size-4");
+      // The heading's gap to its label is the rows' 8 px.
+      expect(fold.className.split(" ")).toContain("gap-2");
+    }
   });
 
   test("pinned agents fold under their heading", () => {

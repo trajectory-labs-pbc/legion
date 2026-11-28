@@ -16,12 +16,15 @@ export function FoldSection({ children, heading }: { children: ReactNode; headin
         <Button
           aria-controls={open ? bodyId : undefined}
           aria-expanded={open}
-          className="group/fold"
+          className="group/fold gap-2"
           onClick={() => toggleSidebarFold(heading)}
           size="xs"
           variant="ghost"
         >
-          <FoldMark />
+          {/* The rows' 16 px leading slot, so the heading's label starts at their labels' x. */}
+          <span className="flex size-4 shrink-0 items-center justify-center">
+            <FoldMark />
+          </span>
           {heading}
         </Button>
       </Heading>

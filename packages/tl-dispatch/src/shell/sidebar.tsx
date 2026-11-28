@@ -38,30 +38,43 @@ function PinnedAgentRow({
   const { name, viewState, unpin } = usePinnedAgent(agent.sessionId);
   const unpinLabel = `Unpin ${name} from the sidebar`;
   return (
-    <li className="flex items-center gap-1">
+    <li className="group/unpin relative">
       <NavRow
         aria-current={agent.selected ? "page" : undefined}
-        className="min-w-0 flex-1"
+        className={HOVER_BUTTON_ROOM}
         render={<AgentLink onClick={onNavigate} replace={replace} sessionId={agent.sessionId} />}
       >
+        <LeadingSlot />
         <AgentName
           className="min-w-0 flex-1 truncate"
           kind="static"
           sessionId={agent.sessionId}
           storedTitle={undefined}
         />
-        <Count title={unreadRepliesLabel(agent.unread)} value={agent.unread} />
-        <span className={textVariants({ className: "shrink-0", size: "caption", tone: "muted" })}>
-          {viewState}
+        <span className={cn("flex shrink-0 items-center gap-2", FADE_UNDER.unpin)}>
+          <Count title={unreadRepliesLabel(agent.unread)} value={agent.unread} />
+          <span className={textVariants({ size: "caption", tone: "muted" })}>{viewState}</span>
         </span>
       </NavRow>
       <LabelTooltip label={unpinLabel} side="right">
-        <Button aria-label={unpinLabel} aria-pressed onClick={unpin} size="icon-xs" variant="ghost">
+        <Button
+          aria-label={unpinLabel}
+          aria-pressed
+          className={shownOn("unpin")}
+          onClick={unpin}
+          size="icon-sm"
+          variant="ghost"
+        >
           <PinIcon aria-hidden className="fill-current" />
         </Button>
       </LabelTooltip>
     </li>
   );
+}
+
+/** The 16 px slot a row with no icon of its own keeps, so every label starts at one x (FR1). */
+function LeadingSlot() {
+  return <span aria-hidden className="size-4 shrink-0" />;
 }
 
 function ItemRows({
@@ -87,6 +100,7 @@ function ItemRows({
               )
             }
           >
+            <LeadingSlot />
             <span className={textVariants({ className: "shrink-0", weight: "medium" })}>
               {item.key}
             </span>
@@ -126,15 +140,27 @@ function SidebarSection<T>({
   return <FoldSection heading={heading}>{children(rows)}</FoldSection>;
 }
 
-/** On a touch screen, which has no hover, Peek always shows beside the count. */
-const PEEK_ROOM = "pointer-coarse:pr-8";
+/** On a touch screen, which has no hover, a row's own button always shows, so the row leaves it
+ *  room. */
+const HOVER_BUTTON_ROOM = "pointer-coarse:pr-8";
 
-/** Peek takes the count's box on the row's hover or focus, so nothing moves. */
-const PEEK_SHOWN =
-  "absolute top-0 right-0 opacity-0 group-hover/peek:opacity-100 group-focus-within/peek:opacity-100 pointer-coarse:opacity-100";
-/** Under Peek the count fades, not hides, so it stays in the row's name. */
-const COUNT_UNDER_PEEK =
-  "not-pointer-coarse:group-hover/peek:opacity-0 not-pointer-coarse:group-focus-within/peek:opacity-0";
+/** A row's own button (Peek, Unpin) sits inside the row's fill at its right, in the box of what
+ *  it covers, and shows on the row's hover or focus, so nothing moves. Each group's classes are
+ *  written out whole so Tailwind finds them. */
+const SHOWN_ON = {
+  peek: "group-hover/peek:opacity-100 group-focus-within/peek:opacity-100",
+  unpin: "group-hover/unpin:opacity-100 group-focus-within/unpin:opacity-100",
+} as const;
+/** What the button covers fades, not hides, so it stays in the row's name. */
+const FADE_UNDER = {
+  peek: "not-pointer-coarse:group-hover/peek:opacity-0 not-pointer-coarse:group-focus-within/peek:opacity-0",
+  unpin:
+    "not-pointer-coarse:group-hover/unpin:opacity-0 not-pointer-coarse:group-focus-within/unpin:opacity-0",
+} as const;
+
+function shownOn(group: keyof typeof SHOWN_ON): string {
+  return cn("absolute top-0 right-0 opacity-0 pointer-coarse:opacity-100", SHOWN_ON[group]);
+}
 
 /** The sidebar's rows as `data` holds them; with `peek`, the Inbox row carries Peek. */
 export function SidebarView({
@@ -157,13 +183,13 @@ export function SidebarView({
           const row = (
             <NavRow
               aria-current={current ? "page" : undefined}
-              className={peekHere ? PEEK_ROOM : undefined}
+              className={peekHere ? HOVER_BUTTON_ROOM : undefined}
               render={<PageLink onClick={onNavigate} page={page} />}
             >
               <Icon aria-hidden className="size-4 shrink-0" />
               <span className="truncate">{label}</span>
               <RowCountMark
-                className={cn("ml-auto", peekHere ? COUNT_UNDER_PEEK : null)}
+                className={cn("ml-auto", peekHere ? FADE_UNDER.peek : null)}
                 count={count}
               />
             </NavRow>
@@ -173,7 +199,7 @@ export function SidebarView({
               <HotkeyTooltip commandId={`global.${navCommandName(name)}`} side="right">
                 {row}
               </HotkeyTooltip>
-              {peekHere ? <PeekButton className={PEEK_SHOWN} tooltipSide="right" /> : null}
+              {peekHere ? <PeekButton className={shownOn("peek")} tooltipSide="right" /> : null}
               {fault === undefined ? null : (
                 <CountRetry
                   className="absolute top-0 right-0"

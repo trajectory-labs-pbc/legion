@@ -88,14 +88,21 @@
 
 .tl-markdown .dispatch-markdown :where(th, td) {
   padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 3);
-  border-bottom: var(--border-width) solid var(--border);
+  border: none;
   text-align: left;
   vertical-align: top;
 }
 
+/* The typography plugin lines the head and every body row; these take no line of their own. */
+.tl-markdown .dispatch-markdown :where(thead, tbody tr, tfoot) {
+  border: none;
+}
+
+/* One line under the header, none between rows (SU4). */
 .tl-markdown .dispatch-markdown th {
   font-weight: var(--font-weight-medium);
   color: var(--muted-foreground);
+  border-bottom: var(--border-width) solid var(--border);
 }
 
 /* A quote: muted, set in by 16 px, with no line at its left. */

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { PageFallback } from "@/loading/page-skeleton";
+import { ListPageFallback, PageFallback } from "@/loading/page-skeleton";
 
 import { IssueFrameFallback, IssuePageFallback } from "./page-fallbacks";
 import { pageFallbackOf } from "./use-shell-layout";
@@ -9,5 +9,10 @@ describe("pageFallbackOf", () => {
     expect(pageFallbackOf(true, "AB-1")).toBe(IssueFrameFallback);
     expect(pageFallbackOf(false, "AB-1")).toBe(IssuePageFallback);
     expect(pageFallbackOf(false, undefined)).toBe(PageFallback);
+  });
+
+  test("a list page loads with skeleton rows under its header; no other page draws rows", () => {
+    expect(pageFallbackOf(false, undefined, true)).toBe(ListPageFallback);
+    expect(pageFallbackOf(false, undefined, false)).toBe(PageFallback);
   });
 });

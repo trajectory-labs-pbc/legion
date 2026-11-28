@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { render } from "../../tests/react";
 import { onFakeClock, tick } from "../../tests/upstream";
-import { PageFallback, ReadingSkeleton, SkeletonRows } from "./page-skeleton";
+import { ListPageFallback, PageFallback, ReadingSkeleton, SkeletonRows } from "./page-skeleton";
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
@@ -9,9 +9,9 @@ afterEach(() => {
 });
 
 describe("PageFallback", () => {
-  test("SHL-43 draws nothing for 200 ms, then a page-neutral skeleton: the header's bar and ListRow's skeleton rows", async () => {
+  test("SHL-43 draws nothing for 200 ms, then a list's skeleton: the header's bar and ListRow's skeleton rows", async () => {
     await onFakeClock(async () => {
-      const view = render(<PageFallback />);
+      const view = render(<ListPageFallback />);
       cleanups.push(() => view.unmount());
       await tick(150);
       expect(view.container.innerHTML).toBe("");
@@ -20,6 +20,22 @@ describe("PageFallback", () => {
       expect(skeleton?.getAttribute("aria-label")).toBe("Loading the page");
       expect(view.container.querySelector('[aria-busy="true"]')).not.toBeNull();
       expect(skeleton?.querySelectorAll('[data-slot="list-row-skeleton"]')).toHaveLength(8);
+    });
+  });
+
+  test("a page that is not a list loads as its header's bar alone, flush, with no rows", async () => {
+    await onFakeClock(async () => {
+      const view = render(<PageFallback />);
+      cleanups.push(() => view.unmount());
+      await tick(250);
+      const frame = view.container.querySelector('[aria-busy="true"]');
+      expect(frame?.querySelector('[role="status"]')?.getAttribute("aria-label")).toBe(
+        "Loading the page"
+      );
+      expect(frame?.querySelectorAll('[data-slot="list-row-skeleton"]')).toHaveLength(0);
+      // The bar is the frame's first part, with no padding around the frame to move it.
+      expect(frame?.firstElementChild?.className).toContain("h-11");
+      expect(frame?.className).not.toMatch(/(^|\s)(p|px|py|pt)-/);
     });
   });
 

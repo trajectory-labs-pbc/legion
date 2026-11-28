@@ -85,17 +85,21 @@ export function SkeletonRows({
   );
 }
 
-/** A page that is not an issue's while its code loads: the header's bar, where the page's real
- *  header draws, and the skeleton rows under it. */
-export function PageSkeleton({ label }: { label: string }): ReactNode {
+/** A page that is not an issue's while its code loads: the header's bar, flush where the page's
+ *  real header draws, and on a list the skeleton rows under it (ES4). */
+export function PageSkeleton({ label, rows }: { label: string; rows: boolean }): ReactNode {
   return (
     <div aria-busy="true" className="flex min-h-0 flex-1 flex-col">
       <div className={headerBarClass}>
         <Skeleton className="h-3 w-24" />
       </div>
-      <div className="py-1">
-        <SkeletonRows label={label} />
-      </div>
+      {rows ? (
+        <div className="py-1">
+          <SkeletonRows label={label} />
+        </div>
+      ) : (
+        <LoadingState label={label} />
+      )}
     </div>
   );
 }
@@ -125,7 +129,12 @@ export function ReadingSkeleton({ label }: { label: string }): ReactNode {
   );
 }
 
-/** What shows while a page that is not an issue's loads, after the one wait. */
+/** What shows while a page that is not an issue's or a list's loads, after the one wait. */
 export function PageFallback(): ReactNode {
-  return useSkeletonDue() ? <PageSkeleton label="Loading the page" /> : null;
+  return useSkeletonDue() ? <PageSkeleton label="Loading the page" rows={false} /> : null;
+}
+
+/** What shows while a list page loads, after the one wait. */
+export function ListPageFallback(): ReactNode {
+  return useSkeletonDue() ? <PageSkeleton label="Loading the page" rows /> : null;
 }
