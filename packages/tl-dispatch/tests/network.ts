@@ -60,9 +60,14 @@ export const answerShellReads = (answer: (url: string) => ShellAnswer) =>
 
 export const json = (body: unknown, status = 200) => Response.json(body, { status });
 
+const CODES: Readonly<Partial<Record<number, string>>> = {
+  400: "INVALID_REFERENCE",
+  403: "FORBIDDEN",
+  404: "NOT_FOUND",
+};
+
 /** The server's code for a failure answered with `status`. */
-const codeOf = (status: number) =>
-  status === 403 ? "FORBIDDEN" : status === 404 ? "NOT_FOUND" : "INTERNAL";
+const codeOf = (status: number) => CODES[status] ?? "INTERNAL";
 
 /** The server's refusal of a read that failed on its side. */
 export const readFailed = () => json({ code: codeOf(500), error: "internal server error" }, 500);

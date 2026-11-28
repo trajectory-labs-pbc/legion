@@ -26,7 +26,10 @@ function answerProjects(...answers: (() => Response | Promise<Response>)[]): voi
 }
 
 const projects = (...names: string[]) => json(names.map((name) => ({ key: name, name })));
-const refused = (status: number) => () => json({ code: "REFUSED", error: "no" }, status);
+const refused =
+  (status: number, code = "REFUSED") =>
+  () =>
+    json({ code, error: "no" }, status);
 const failure = refused(500);
 
 const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -113,21 +116,15 @@ describe("useRead", () => {
     expect(Reflect.get(read(), "retry")).toBeUndefined();
   });
 
-  test("a 400 is invalid, with no Retry", async () => {
-    answerProjects(refused(400));
-    const { read } = mountNames();
-    await until(() => read().state === "error");
-    expect(read()).toMatchObject({ state: "error", refusal: "invalid" });
-    expect(Reflect.get(read(), "retry")).toBeUndefined();
-  });
-
-  test("a 400 INVALID_QUERY is a failure that can be tried again", async () => {
-    answerProjects(() => json({ code: "INVALID_QUERY", error: "kind takes reply and agent" }, 400));
-    const { read } = mountNames();
-    await until(() => read().state === "error");
-    expect(Reflect.get(read(), "refusal")).toBeUndefined();
-    expect(Reflect.get(read(), "retry")).toBeInstanceOf(Function);
-  });
+  for (const code of ["INVALID_REFERENCE", "INVALID_QUERY"]) {
+    test(`a 400 ${code} is invalid, with no Retry`, async () => {
+      answerProjects(refused(400, code));
+      const { read } = mountNames();
+      await until(() => read().state === "error");
+      expect(read()).toMatchObject({ state: "error", refusal: "invalid" });
+      expect(Reflect.get(read(), "retry")).toBeUndefined();
+    });
+  }
 
   for (const status of [408, 409, 429]) {
     test(`a ${status} is a failure that can be tried again`, async () => {
