@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 
 import { useInboxPreview } from "@/stores/inbox-preview";
 import type { CredentialPendingRow, InboxRow, MyReplyRow } from "@/upstream/contract";
+import { appKeymap } from "@/upstream/keys";
 import { renderApp } from "../../../tests/app";
 import {
   INBOX_ASKS,
@@ -12,7 +13,9 @@ import {
   PENDING_CREDENTIAL_REQUEST,
   UNREAD_THREAD,
 } from "../../../tests/inbox";
+import { press } from "../../../tests/keymap";
 import { answerReads, json, waitFor } from "../../../tests/network";
+import { settle } from "../../../tests/react";
 import { signedInClient } from "../../../tests/writes";
 import { InboxPage } from "./page";
 
@@ -56,11 +59,16 @@ async function draw(
   await waitFor(() => client.isFetching() === 0);
 }
 /** The header of the group a row's line sits in. */
-const headerOf = (line: string) =>
-  screen
-    .getByText(line)
-    .closest('[data-slot="collapsible"]')
-    ?.querySelector<HTMLElement>('[data-slot="group-header"]') ?? null;
+const headerOf = (line: string) => {
+  const group = screen.getByText(line).closest<HTMLElement>("[data-list-group]")?.dataset.listGroup;
+  return document.querySelector<HTMLElement>(
+    `[data-list-group="${group}"] [data-slot="group-header"]`
+  );
+};
+/** Shift+→, as the shell's window listener hands it to the key engine. */
+const showMoreKey = () => press(appKeymap, "ArrowRight", { shiftKey: true });
+/** A group's fold, by the words of its header. */
+const fold = (name: RegExp) => screen.getByRole("button", { name });
 const headers = () => document.querySelectorAll<HTMLElement>('[data-slot="group-header"]');
 const bars = (line: string) =>
   within(
@@ -101,12 +109,40 @@ describe("the new Inbox's list", () => {
       ask("snoozed", "Ship on Friday?", { snoozed_until: "2099-01-01T00:00:00Z" }),
     ]);
     await screen.findByText("Which release path?");
-    const later = [...headers()].find((header) => header.textContent?.includes("Later"));
-    const trigger = later?.querySelector<HTMLElement>('[data-slot="collapsible-trigger"]');
-    expect(trigger?.getAttribute("aria-expanded")).toBe("false");
+    const later = fold(/^Later/);
+    expect(later.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByText("Ship on Friday?")).toBeNull();
-    if (trigger) await userEvent.click(trigger);
+    await userEvent.click(later);
     expect(await screen.findByText("Ship on Friday?")).toBeDefined();
+  });
+
+  test("a fold is kept: the list drawn again keeps the group folded", async () => {
+    await draw("/?group=priority");
+    await userEvent.click(fold(/^No priority/));
+    expect(screen.queryByText("Which release path?")).toBeNull();
+    for (const view of mounted.splice(0)) view.unmount();
+    await draw("/?group=priority");
+    expect(fold(/^No priority/).getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText("Which release path?")).toBeNull();
+  });
+
+  test("a group draws 50 rows, and Show more or Shift+→ in the group draws the next 50", async () => {
+    const many = Array.from({ length: 101 }, (_, at) =>
+      ask(`many-${at}`, `Question ${String(at).padStart(3, "0")}?`, { issue: undefined })
+    );
+    await draw("/?group=priority", many, []);
+    const rows = () => document.querySelectorAll('[data-slot="list-row"]');
+    expect(rows()).toHaveLength(50);
+    await userEvent.click(screen.getByRole("button", { name: "Show 50 more in No priority" }));
+    expect(rows()).toHaveLength(100);
+    // Pressed with the focus outside the list, it draws nothing.
+    settle(() => (document.activeElement as HTMLElement | null)?.blur());
+    showMoreKey();
+    expect(rows()).toHaveLength(100);
+    settle(() => fold(/^No priority/).focus());
+    showMoreKey();
+    expect(rows()).toHaveLength(101);
+    expect(screen.queryByRole("button", { name: /^Show \d+ more/ })).toBeNull();
   });
 
   test("upstream's credential requests and Blocked on you stand above the list", async () => {

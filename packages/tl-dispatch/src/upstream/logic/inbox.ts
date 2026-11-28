@@ -40,7 +40,6 @@ export type {
 } from "@upstream-dispatch/features/inbox/grouping";
 export {
   ALL_GROUP_KEY,
-  DEFAULT_FOLDED_GROUPS,
   DIMENSION_LABELS,
   dimensionValue,
   dimensionValueLabel,
@@ -51,6 +50,7 @@ export {
   sortRows,
   TYPE_LABELS,
 } from "@upstream-dispatch/features/inbox/grouping";
+export { GROUP_PAGE } from "@upstream-dispatch/features/inbox/InboxGroups";
 export { matchesInboxSearch } from "@upstream-dispatch/features/inbox/inbox-search";
 export type {
   InboxListRow,

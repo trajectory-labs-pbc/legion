@@ -16,6 +16,7 @@ export {
   draftStoresSignedOut,
 } from "@upstream-dispatch/features/conversation/unsent-drafts";
 export { useNeedsYouCount } from "@upstream-dispatch/features/inbox/BlockedOnYou";
+export { useFoldedGroups } from "@upstream-dispatch/features/inbox/preferences";
 export { useAgentText } from "@upstream-dispatch/features/refs/AgentName";
 export { usePlainHeadline } from "@upstream-dispatch/features/refs/plain-text";
 export { readRecents, useRecordRecents } from "@upstream-dispatch/features/search/recents";

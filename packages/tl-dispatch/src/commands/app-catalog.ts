@@ -1,5 +1,6 @@
 import {
   CheckCheckIcon,
+  ChevronsDownIcon,
   EyeIcon,
   FileTextIcon,
   FolderIcon,
@@ -21,7 +22,7 @@ import { type CommandContext, type CommandIdOf, createCatalog } from "./schema";
  * Every command of the app, declared once. The global context holds every key upstream's shell
  * binds, and the frame's own: `[` for the sidebar and a `G` chord for each page upstream gives
  * none. The keys run as upstream's do, except that an open overlay of this app stops them unless
- * it lets them through. Page contexts join as their pages are rebuilt.
+ * it lets them through. Page contexts join as their pages are rebuilt, each in its page's scope.
  */
 export const APP_CONTEXTS = [
   {
@@ -113,6 +114,21 @@ export const APP_CONTEXTS = [
         label: "Leave the Inbox preview",
         icon: Undo2Icon,
         group: COMMAND_GROUPS.layout,
+      },
+    ],
+  },
+  {
+    // The new Inbox's commands, which its `List` registers; upstream's Inbox keeps its own.
+    name: "inbox",
+    parent: "global",
+    scope: "inbox",
+    commands: [
+      {
+        name: "show-more",
+        label: "Show more rows",
+        keys: ["Shift+ArrowRight"],
+        icon: ChevronsDownIcon,
+        group: COMMAND_GROUPS.list,
       },
     ],
   },
