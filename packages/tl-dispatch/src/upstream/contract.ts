@@ -1,4 +1,6 @@
 // The types of upstream's server contract that the fork reads.
+
+export { ISSUE_STATUSES, type IssueStatus, isIssueStatus } from "@legion/contracts";
 export type {
   ApproverGrantResp,
   AskAnswerWithTrees,
@@ -7,14 +9,24 @@ export type {
   CredentialPendingResponse,
   CredentialPendingRow,
   DecisionResponse,
+  DeliveryLeadTimeTiming,
+  DeliveryPipelineResponse,
+  DeliveryPR,
+  DeliveryTimelineWithMeasures,
+  DeliveryTiming,
   DispatchEvent,
   DisplayTree,
   InboxRow,
+  IssueDetails,
   IssuePriority,
+  IssueSummary,
   LauncherCredentialResp,
   MyAnswerRow,
   MyRepliesResponse,
   MyReplyRow,
+  Priorities,
+  PriorityRow,
+  Project,
   RecordResponse,
   StateResponse,
   UserAgentStates,
