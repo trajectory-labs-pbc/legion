@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 
 import { api } from "@/upstream/api";
 import type { Ask } from "@/upstream/contract";
@@ -20,16 +20,20 @@ export interface DocumentForReading {
  * a 403 or a 404 has no Retry (IE5).
  */
 export function useDocumentRead(project: string, slug: string): Read<DocumentForReading> {
-  const artifact = useRead({
-    queryKey: ["artifact-ref", `${project}/${slug}`],
-    queryFn: () => api.getProjectArtifact(project, slug),
-  });
+  const artifact = useRead(
+    queryOptions({
+      queryKey: ["artifact-ref", `${project}/${slug}`],
+      queryFn: () => api.getProjectArtifact(project, slug),
+    })
+  );
   const id = artifact.state === "ready" ? artifact.data.id : undefined;
-  const text = useRead({
-    enabled: id !== undefined,
-    queryKey: ["artifact", id, "text"],
-    queryFn: () => api.getArtifactText(id ?? ""),
-  });
+  const text = useRead(
+    queryOptions({
+      enabled: id !== undefined,
+      queryKey: ["artifact", id, "text"],
+      queryFn: () => api.getArtifactText(id ?? ""),
+    })
+  );
   const asks = useQuery({
     enabled: id !== undefined,
     queryKey: ["artifact", id, "asks"],

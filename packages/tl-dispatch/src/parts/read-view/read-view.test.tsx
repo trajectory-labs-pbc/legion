@@ -12,7 +12,7 @@ const FAILED: Read<readonly string[]> = {
   retry: () => undefined,
 };
 const LOADING: Read<readonly string[]> = { state: "loading" };
-const READY: Read<readonly string[]> = { state: "ready", data: ["a"], refreshError: null };
+const READY: Read<readonly string[]> = { state: "ready", data: ["a"], refreshError: undefined };
 
 /** Whether an element inside the view, between it and the view's root, has the class. */
 function wrappedIn(element: Element, root: Element, name: string): boolean {
