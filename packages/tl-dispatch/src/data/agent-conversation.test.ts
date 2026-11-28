@@ -7,14 +7,9 @@ import { argumentSummary, conversationTurns } from "./agent-conversation";
 
 const SESSION = "s-1";
 
-function stored(id: string, body: string, at: number, author: Message["author"]): Message {
-  // The fields the turns read; the rest of a stored message is not this test's.
-  return {
-    author,
-    body,
-    created_at: new Date(at).toISOString(),
-    id,
-  } as unknown as Message;
+/** The fields of a stored message the turns read. */
+function stored(id: string, body: string, at: number, author: Message["author"]) {
+  return { author, body, created_at: new Date(at).toISOString(), id };
 }
 
 const person = { id: "alice", kind: "user" };

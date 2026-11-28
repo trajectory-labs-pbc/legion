@@ -49,6 +49,9 @@ export interface Turn {
   readonly state?: TurnState;
 }
 
+/** What the turns read of a message Dispatch keeps. */
+type StoredMessage = Pick<Message, "id" | "author" | "body" | "created_at">;
+
 /** The longest argument summary a tool call's line shows. */
 const SUMMARY_CHARS = 80;
 
@@ -123,7 +126,7 @@ export function conversationTurns({
   viewer,
 }: {
   conversation: AgentConversation;
-  stored: readonly Message[];
+  stored: readonly StoredMessage[];
   pending: readonly HeldSend[];
   sessionId: string;
   agentName: string;
