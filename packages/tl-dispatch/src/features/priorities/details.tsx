@@ -89,7 +89,7 @@ export function PriorityProperties({
 export function PriorityBody({ row }: { row: PriorityRow }): ReactNode {
   const issues = usePriorityIssues(row.id);
   return (
-    <div className="flex flex-col gap-6 py-4">
+    <div className="flex flex-col gap-6">
       {row.description.trim() === "" ? (
         <Text render={<p />} tone="muted">
           No description.
@@ -97,14 +97,12 @@ export function PriorityBody({ row }: { row: PriorityRow }): ReactNode {
       ) : (
         <Markdown markdown={row.description} size="reading" />
       )}
-      <section aria-label="Work" className="flex flex-col gap-1">
-        <Heading className="px-1" size="group">
-          Work
-        </Heading>
-        <div className="-mx-3">
+      <section aria-label="Work" className="flex flex-col gap-3">
+        <Heading size="group">Work</Heading>
+        <div className="-mx-gutter">
           <ReadView
             empty={
-              <Text className="px-3" render={<p />} tone="muted">
+              <Text className="px-gutter" render={<p />} tone="muted">
                 No issue advances this priority.
               </Text>
             }

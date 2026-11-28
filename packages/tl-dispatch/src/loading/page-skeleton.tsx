@@ -1,36 +1,106 @@
+import { ListRowSkeleton } from "@legion/ui/blocks/list-row-skeleton";
+import { LoadingState } from "@legion/ui/blocks/states";
 import { Skeleton } from "@legion/ui/components/skeleton";
-import { type ReactNode, useEffect, useState } from "react";
-
-const ROWS = [0, 1, 2, 3];
+import { headerBarClass } from "@legion/ui/lib/header-styles";
+import { type ReactNode, useEffect, useSyncExternalStore } from "react";
 
 /** How long a page may take before its skeleton shows, so a quick one draws none. */
 const SKELETON_DELAY_MS = 200;
 
-/** Whether a view that is still loading may draw its skeleton yet (rule ES4). */
-export function useSkeletonDue(): boolean {
-  const [due, setDue] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setDue(true), SKELETON_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, []);
-  return due;
+/**
+ * The one wait (ES4): it starts when the first skeleton of a navigation mounts and holds while any
+ * skeleton of that navigation is drawn, so the route's fallback and the read's loading state that
+ * replaces it wait 200 ms in all, not 200 ms each.
+ */
+const wait = {
+  navigation: undefined as string | undefined,
+  due: false,
+  timer: undefined as ReturnType<typeof setTimeout> | undefined,
+  holders: 0,
+  listeners: new Set<() => void>(),
+};
+
+/** The navigation the address is on: the router's key for its history entry. */
+function navigationKey(): string {
+  const state: unknown = window.history.state;
+  return typeof state === "object" && state !== null && "key" in state ? String(state.key) : "";
 }
 
-/** A page that is not an issue's, as boxes: a title and list rows. */
+function hold(): () => void {
+  const navigation = navigationKey();
+  if (wait.navigation !== navigation) {
+    clearTimeout(wait.timer);
+    wait.navigation = navigation;
+    wait.due = false;
+    wait.timer = setTimeout(() => {
+      wait.due = true;
+      for (const listener of wait.listeners) listener();
+    }, SKELETON_DELAY_MS);
+  }
+  wait.holders += 1;
+  return () => {
+    wait.holders -= 1;
+    // A skeleton that replaces this one in the same commit keeps the wait.
+    queueMicrotask(() => {
+      if (wait.holders > 0) return;
+      clearTimeout(wait.timer);
+      wait.navigation = undefined;
+      wait.due = false;
+    });
+  };
+}
+
+function subscribe(listener: () => void): () => void {
+  wait.listeners.add(listener);
+  return () => wait.listeners.delete(listener);
+}
+
+/** Whether a view that is still loading may draw its skeleton yet (rule ES4). */
+export function useSkeletonDue(): boolean {
+  useEffect(hold, []);
+  return useSyncExternalStore(
+    subscribe,
+    () => wait.due,
+    () => false
+  );
+}
+
+/** The one skeleton (ES4): still `ListRow` skeleton rows at the inset, after the one wait. */
+export function SkeletonRows({
+  label,
+  lines = 1,
+  rows = 8,
+}: {
+  label: string;
+  lines?: 1 | 2;
+  rows?: number;
+}): ReactNode {
+  if (!useSkeletonDue()) return null;
+  return (
+    <LoadingState label={label}>
+      {Array.from({ length: rows }, (_, row) => (
+        <ListRowSkeleton key={row} lines={lines} />
+      ))}
+    </LoadingState>
+  );
+}
+
+/** A page that is not an issue's while its code loads: the header's bar, where the page's real
+ *  header draws, and the skeleton rows under it. */
 export function PageSkeleton({ label }: { label: string }): ReactNode {
   return (
-    <div aria-busy="true" aria-label={label} role="status">
-      <Skeleton className="h-control-sm w-1/3" />
-      <div className="mt-6 space-y-1">
-        {ROWS.map((row) => (
-          <Skeleton className="h-9 w-full" key={row} />
-        ))}
+    <div aria-busy="true" className="flex min-h-0 flex-1 flex-col">
+      <div className={headerBarClass}>
+        <Skeleton className="h-3 w-24" />
+      </div>
+      <div className="py-1">
+        <SkeletonRows label={label} />
       </div>
     </div>
   );
 }
 
-/** What shows while a page that is not an issue's loads, after a moment. */
+/** What shows while a page that is not an issue's loads, after the one wait. */
 export function PageFallback(): ReactNode {
   return useSkeletonDue() ? <PageSkeleton label="Loading the page" /> : null;
 }

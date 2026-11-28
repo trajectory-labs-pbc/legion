@@ -15,8 +15,8 @@ import { useDocumentTitle } from "@/upstream/shell";
 import { InboxListBoundary } from "./list-states";
 
 const TABS = [
-  { label: "Inbox", link: <PageLink page={routes.inbox.home} />, current: false },
-  { label: "Answered by you", link: <PageLink page={routes.inbox.answers} />, current: true },
+  { label: "Open", link: <PageLink page={routes.inbox.home} />, current: false },
+  { label: "Answered", link: <PageLink page={routes.inbox.answers} />, current: true },
 ];
 
 /** The ask's own place, which the whole row links to: its issue's ask, or its document. */
@@ -47,7 +47,7 @@ function AnsweredRowView({ row, now }: { row: AnsweredRow; now: Date }): ReactNo
       render={ownerLink(row)}
       title={
         <>
-          {owner === undefined ? null : <span className="mr-1 text-muted-foreground">{owner}</span>}
+          {owner === undefined ? null : <span className="mr-2 text-muted-foreground">{owner}</span>}
           <span>{row.question}</span>
         </>
       }
@@ -71,8 +71,8 @@ export function AnswersPage(): ReactNode {
     ) : null;
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      <ViewHeader tabs={TABS} title="Answered by you" />
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <ViewHeader tabs={TABS} title="Inbox" />
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <InboxListBoundary empty={empty} read={answered}>
           {answered.state === "ready" ? (
             <>

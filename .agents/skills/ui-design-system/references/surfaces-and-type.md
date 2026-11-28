@@ -26,7 +26,7 @@ The tokens are in `tokens.md`.
 
 ## Spacing (GP)
 
-**GP1** Spacing comes from one scale: the steps `0`, `0.5`, `1`, `1.5`, `2`, `3`, `4`, `6` and `8` (0, 2, 4, 6, 8, 12, 16, 24 and 32 px), and the layout tokens of GP2. No other step (`2.5`, `5`, `10`, `12`, `32`) and no arbitrary value. Pages: all. Check: the design-rule tests refuse a padding, margin, gap or space class off the scale in tl-dispatch and in `packages/ui/src/blocks`.
+**GP1** Spacing comes from one scale: the steps `0`, `0.5`, `1`, `1.5`, `2`, `3`, `4`, `6` and `8` (0, 2, 4, 6, 8, 12, 16, 24 and 32 px), and the layout tokens of GP2. No other step (`2.5`, `5`, `10`, `12`, `32`) and no arbitrary value. A margin may be `auto`. The room a page keeps clear of a part upstream fixes beside or under it (its rail, its folded margin sheet) is that part's size, not a step: it lives in `frame.css`, keyed on a `data-*` attribute, with the part named. Pages: all. Check: the design-rule tests refuse a padding, margin, gap or space class off the scale in tl-dispatch and in `packages/ui/src/blocks`.
 
 **GP2** Three tokens place every part of a page, and each is a `--spacing-*` token of `packages/ui/src/styles/theme.css`.
 `gutter` is the distance from the content panel's edge to the first text or glyph of a line: 24 px, and 16 px below 768 px.

@@ -127,7 +127,7 @@ function SidebarSection<T>({
 }
 
 /** On a touch screen, which has no hover, Peek always shows beside the count. */
-const PEEK_ROOM = "pointer-coarse:pr-9";
+const PEEK_ROOM = "pointer-coarse:pr-8";
 
 /** Peek takes the count's box on the row's hover or focus, so nothing moves. */
 const PEEK_SHOWN =

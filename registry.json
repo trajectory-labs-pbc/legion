@@ -123,7 +123,9 @@
           "shadow-tint": "rgb(20 19 17 / 0.14)",
           "radius": "8px",
           "border-width": "1px",
-          "icon-stroke": "1.75"
+          "icon-stroke": "1.75",
+          "duration-popup": "150ms",
+          "duration-modal": "200ms"
         },
         "dark": {
           "background": "#141311",
@@ -1356,6 +1358,23 @@
       ]
     },
     {
+      "name": "list-row-skeleton",
+      "type": "registry:block",
+      "dependencies": ["cn@0.2.6"],
+      "files": [
+        {
+          "path": "packages/ui/src/blocks/list-row-skeleton.tsx",
+          "type": "registry:component",
+          "target": "@components/list-row-skeleton.tsx"
+        },
+        {
+          "path": "packages/ui/src/components/skeleton.tsx",
+          "type": "registry:ui",
+          "target": "@ui/skeleton.tsx"
+        }
+      ]
+    },
+    {
       "name": "list-view",
       "type": "registry:block",
       "dependencies": ["cn@0.2.6"],
@@ -1428,6 +1447,38 @@
           "path": "packages/ui/src/lib/overlay-styles.ts",
           "type": "registry:lib",
           "target": "@lib/overlay-styles.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/typography.ts",
+          "type": "registry:lib",
+          "target": "@lib/typography.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
+        }
+      ]
+    },
+    {
+      "name": "pane",
+      "type": "registry:block",
+      "dependencies": ["class-variance-authority@0.7.1", "cn@0.2.6"],
+      "files": [
+        {
+          "path": "packages/ui/src/blocks/pane.tsx",
+          "type": "registry:component",
+          "target": "@components/pane.tsx"
+        },
+        {
+          "path": "packages/ui/src/components/heading.tsx",
+          "type": "registry:ui",
+          "target": "@ui/heading.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/header-styles.ts",
+          "type": "registry:lib",
+          "target": "@lib/header-styles.ts"
         },
         {
           "path": "packages/ui/src/lib/typography.ts",
@@ -1543,6 +1594,11 @@
           "path": "packages/ui/src/blocks/selection-bar.tsx",
           "type": "registry:component",
           "target": "@components/selection-bar.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/overlay-styles.ts",
+          "type": "registry:lib",
+          "target": "@lib/overlay-styles.ts"
         },
         {
           "path": "packages/ui/src/lib/typography.ts",
@@ -1675,7 +1731,7 @@
     {
       "name": "view-header",
       "type": "registry:block",
-      "dependencies": ["class-variance-authority@0.7.1", "cn@0.2.6"],
+      "dependencies": ["@base-ui/react@1.9.0", "class-variance-authority@0.7.1", "cn@0.2.6"],
       "files": [
         {
           "path": "packages/ui/src/blocks/view-header.tsx",

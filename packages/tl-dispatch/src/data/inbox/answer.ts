@@ -1,3 +1,5 @@
+import type { FormEvent } from "react";
+
 import { api } from "@/upstream/api";
 import type { InboxRow } from "@/upstream/contract";
 import { useAskAnswerForm } from "@/upstream/logic/inbox";
@@ -23,7 +25,13 @@ export interface AskAnswer {
   sending: boolean;
   /** Why the last answer failed, in the reader's words. */
   failure: string | undefined;
-  send: () => void;
+  /** Upstream's submit: sends the answer, or holds a typed question for the reader to choose. */
+  submit: (event: FormEvent<HTMLFormElement>) => void;
+  /** The note reads as a question and no option is picked, so the reader picks what it is. */
+  questionChoice: boolean;
+  sendAsAnswer: () => void;
+  askBack: () => void;
+  askingBack: boolean;
 }
 
 /**
@@ -53,6 +61,10 @@ export function useAskAnswer(ask: InboxRow, onAnswered?: (id: string) => void): 
     ready: form.canAnswer && !form.isSubmitting,
     sending: form.isSubmitting,
     failure: form.answerFailure?.message,
-    send: () => form.sendAnswer(form.answerText),
+    submit: form.submit,
+    questionChoice: form.questionChoice,
+    sendAsAnswer: () => form.sendAnswer(form.answerText),
+    askBack: form.sendClarification,
+    askingBack: form.clarification.isPending,
   };
 }

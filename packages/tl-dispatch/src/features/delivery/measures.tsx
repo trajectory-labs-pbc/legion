@@ -13,7 +13,7 @@ import { ViewHeader } from "@/parts/view-header";
 
 // The parts Delivery and Pipeline share: the header, the read, the figures and the bars.
 
-const NONE = "—";
+const NONE = "No data";
 
 /** A duration in minutes as a reader says it: "42 min", "3.5 h", "2.1 d". */
 export function minutesText(minutes: number | null): string {
@@ -85,7 +85,7 @@ export function DeliveryHeader({
       count={count}
       tabs={[
         {
-          label: "Delivery",
+          label: "Timeline",
           link: <PageLink page={routes.delivery.delivery} />,
           current: current === "delivery",
         },
@@ -95,7 +95,7 @@ export function DeliveryHeader({
           current: current === "pipeline",
         },
       ]}
-      title={current === "delivery" ? "Delivery" : "Pipeline"}
+      title="Delivery"
     />
   );
 }

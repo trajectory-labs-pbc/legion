@@ -1,13 +1,14 @@
+import { Pane } from "@legion/ui/blocks/pane";
 import { PropertiesPanel, Property } from "@legion/ui/blocks/properties-panel";
+import { Button } from "@legion/ui/components/button";
 import { Checkbox } from "@legion/ui/components/checkbox";
-import { Heading, HeadingSection } from "@legion/ui/components/heading";
 import { KbdSequence } from "@legion/ui/components/kbd";
 import { RadioGroup, RadioGroupItem } from "@legion/ui/components/radio-group";
 import { Textarea } from "@legion/ui/components/textarea";
 import { Time } from "@legion/ui/components/time";
 import { textVariants } from "@legion/ui/lib/typography";
-import { cn } from "cn";
-import type { ReactNode } from "react";
+import { cn } from "@legion/ui/lib/utils";
+import { type ReactNode, useRef } from "react";
 
 import { type CommandState, defineActions } from "@/commands/actions";
 import { appCatalog, type CommandId } from "@/commands/app-catalog";
@@ -29,8 +30,8 @@ type ThreadRow = Extract<InboxListRow, { kind: "thread" }>;
 const useAskActions = defineActions(
   appCatalog,
   "inbox-ask",
-  (answer: AskAnswer): { answer: CommandState } => ({
-    answer: { enabled: answer.ready, run: answer.send },
+  ({ ready, submit }: { ready: boolean; submit: () => void }): { answer: CommandState } => ({
+    answer: { enabled: ready, run: submit },
   })
 );
 
@@ -58,32 +59,23 @@ function PaneFrame({
   actions: ReactNode;
 }): ReactNode {
   return (
-    <section aria-label="Reading pane" className="flex min-h-0 flex-1 flex-col bg-card">
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4">
-        <span className={cn(textVariants({ tone: "muted" }), "flex min-w-0 items-center gap-1")}>
-          {owner === undefined ? null : (
-            <>
-              {owner}
-              <span aria-hidden>·</span>
-            </>
-          )}
-          <span className="truncate">{kind}</span>
-        </span>
-        <CommandButton className="ml-auto" commandId="inbox-cursor.close" size="icon-sm" />
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex max-w-180 flex-col gap-5 px-6 py-5">
-          <HeadingSection>
-            <Heading size="page">{title}</Heading>
-          </HeadingSection>
-          <PropertiesPanel stacked>{properties}</PropertiesPanel>
-          {children}
-        </div>
-      </div>
-      <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-4 py-3">
-        {actions}
-      </div>
-    </section>
+    <Pane
+      aria-label="Reading pane"
+      className="flex-1"
+      close={<CommandButton commandId="record-list.close-peek" size="icon-sm" />}
+      context={
+        <>
+          {owner}
+          {owner === undefined ? null : " · "}
+          {kind}
+        </>
+      }
+      foot={actions}
+      properties={<PropertiesPanel stacked>{properties}</PropertiesPanel>}
+      title={title}
+    >
+      {children}
+    </Pane>
   );
 }
 
@@ -95,7 +87,7 @@ function Options({ answer }: { answer: AskAnswer }): ReactNode {
     return (
       // biome-ignore lint/a11y/noLabelWithoutControl: the option's radio or box sits inside the label
       <label
-        className="flex items-start gap-3 px-3 py-2.5 hover:bg-secondary data-picked:bg-muted"
+        className="flex items-start gap-3 rounded-md px-3 py-2 hover:bg-secondary data-picked:bg-muted"
         data-picked={picked ? "" : undefined}
         key={option.label}
       >
@@ -117,7 +109,7 @@ function Options({ answer }: { answer: AskAnswer }): ReactNode {
       </label>
     );
   });
-  const list = "divide-y divide-border overflow-clip rounded-lg border border-border";
+  const list = "flex flex-col rounded-lg border border-border p-1";
   return answer.multiple ? (
     <fieldset aria-label="Options" className={list}>
       {rows}
@@ -142,7 +134,13 @@ function AskPane({ row, onAnswered }: { row: AskRow; onAnswered: (id: string) =>
   const { title, markdown, reads } = usePlainRowText(row);
   const owner = rowOwner(row);
   const answer = useAskAnswer(row.ask, onAnswered);
-  useRegisterCommands(appCatalog, "inbox-ask", useAskActions(answer));
+  // The key and the button submit the form, so upstream's submit decides what a typed question is.
+  const form = useRef<HTMLFormElement>(null);
+  useRegisterCommands(
+    appCatalog,
+    "inbox-ask",
+    useAskActions({ ready: answer.ready, submit: () => form.current?.requestSubmit() })
+  );
   const { ask } = row;
   return (
     <PaneFrame
@@ -156,13 +154,30 @@ function AskPane({ row, onAnswered }: { row: AskRow; onAnswered: (id: string) =>
               {answer.failure}
             </p>
           )}
-          <KeyHint commandId="inbox-ask.answer" />
-          <CommandButton
-            commandId="inbox-ask.answer"
-            loading={answer.sending}
-            showIfDisabled
-            variant="default"
-          />
+          {answer.questionChoice ? (
+            <>
+              <Button disabled={answer.sending} onClick={answer.sendAsAnswer} variant="outline">
+                Send as answer
+              </Button>
+              <Button
+                disabled={answer.sending}
+                loading={answer.askingBack}
+                onClick={answer.askBack}
+              >
+                Ask back
+              </Button>
+            </>
+          ) : (
+            <>
+              <KeyHint commandId="inbox-ask.answer" />
+              <CommandButton
+                commandId="inbox-ask.answer"
+                loading={answer.sending}
+                showIfDisabled
+                variant="default"
+              />
+            </>
+          )}
         </>
       }
       kind={facts.kindLabel}
@@ -198,14 +213,16 @@ function AskPane({ row, onAnswered }: { row: AskRow; onAnswered: (id: string) =>
         source={markdown.source}
         tree={markdown.tree}
       />
-      <Options answer={answer} />
-      <Textarea
-        aria-label="Note"
-        onChange={(event) => answer.setNote(event.target.value)}
-        placeholder={answer.notePlaceholder}
-        rows={3}
-        value={answer.note}
-      />
+      <form className="contents" onSubmit={answer.submit} ref={form}>
+        <Options answer={answer} />
+        <Textarea
+          aria-label="Note"
+          onChange={(event) => answer.setNote(event.target.value)}
+          placeholder={answer.notePlaceholder}
+          rows={3}
+          value={answer.note}
+        />
+      </form>
     </PaneFrame>
   );
 }
@@ -220,8 +237,8 @@ function ThreadPane({ row }: { row: ThreadRow }) {
     <PaneFrame
       actions={
         <>
-          <KeyHint commandId="inbox-cursor.open-page" />
-          <CommandButton commandId="inbox-cursor.open-page" variant="default" />
+          <KeyHint commandId="record-list.open-page" />
+          <CommandButton commandId="record-list.open-page" label="Open issue" variant="default" />
         </>
       }
       kind={facts.kindLabel}
@@ -240,7 +257,7 @@ function ThreadPane({ row }: { row: ThreadRow }) {
       title={title}
     >
       {reads}
-      <div className="flex flex-col gap-1 rounded-lg bg-muted px-4 py-3">
+      <div className="flex flex-col gap-1 rounded-lg bg-muted p-4">
         <span className={textVariants({ size: "caption", tone: "muted" })}>Newest reply</span>
         <p className={textVariants()}>{thread.reply.first_line}</p>
       </div>

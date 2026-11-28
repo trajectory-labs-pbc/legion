@@ -69,8 +69,8 @@ const SHADOW_STACK =
   "var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)";
 const INSET_EDGE = "inset 0 0 0 1px var(--tw-inset-ring-color, currentcolor)";
 const DURATIONS = new Set([
-  "150ms",
-  "200ms",
+  "var(--duration-popup)",
+  "var(--duration-modal)",
   "initial",
   "var(--tw-duration, var(--default-transition-duration))",
 ]);
@@ -229,6 +229,7 @@ const tokensOf = (path: string): string[] =>
 const ROUND_SLOTS = [
   "avatar",
   "avatar-group-count",
+  "list-row-skeleton",
   "radio-group-indicator",
   "radio-group-item",
   "slider-thumb",
@@ -251,7 +252,8 @@ describe("the generated CSS", () => {
       "styles/globals.css",
       "styles/theme.css",
     ]);
-    expect(generated.toString()).toContain(".motion-safe\\:duration-150");
+    expect(generated.toString()).toContain(".motion-safe\\:duration-\\(--duration-popup\\)");
+    expect(generated.toString()).toContain(".motion-safe\\:starting\\:opacity-0");
     expect(generated.toString()).toContain(".data-highlighted\\:inset-ring");
   });
 
@@ -290,6 +292,11 @@ const MUTATIONS: readonly (readonly [string, Mutation, string])[] = [
   ["a transition in CSS", { css: `${globalsText}\n.x { transition: opacity 1s; }` }, "shorthand"],
   ["a long fade", { extra: ["duration-300"] }, "a duration outside 150 to 200 ms"],
   ["a short fade", { extra: ["duration-100"] }, "a duration outside 150 to 200 ms"],
+  [
+    "a duration that names no token",
+    { extra: ["motion-safe:duration-150"] },
+    "a duration outside 150 to 200 ms",
+  ],
   ["a delay", { extra: ["delay-75"] }, "a delay"],
   ["a fade that ignores reduced motion", { extra: ["transition-opacity"] }, "reduced-motion"],
   ["an animation", { extra: ["motion-safe:animate-pulse"] }, "an animation"],
@@ -548,9 +555,61 @@ function heightTokens(css: string): Record<string, number | string> {
   return found;
 }
 
+// The three lengths that place a page's parts (GP2), in steps of --spacing, at full width.
+const LAYOUT = { gutter: 6, inset: 2, "row-pad": 4 };
+const LAYOUT_NAMES = new Set(Object.keys(LAYOUT));
+const heightsOnly = (tokens: Record<string, number | string>) =>
+  Object.fromEntries(Object.entries(tokens).filter(([name]) => !LAYOUT_NAMES.has(name)));
+
+/** The layout tokens the narrow block sets on `:root`, as steps of --spacing. */
+function narrowLayout(css: string): Record<string, number | string> {
+  const found: Record<string, number | string> = {};
+  postcss.parse(css).walkAtRules("media", (media) => {
+    if (media.params !== "(width < 48rem)") return;
+    media.walkDecls(/^--spacing-/, (decl) => {
+      const steps = decl.value.match(/^calc\(var\(--spacing\) \* (\d+)\)$/)?.[1];
+      found[decl.prop.slice("--spacing-".length)] =
+        steps === undefined ? decl.value : Number(steps);
+    });
+  });
+  return found;
+}
+
+/** Whether a row's padding is the gutter less the inset, so a row's text lines up with a header's. */
+const rowPadFits = (tokens: Record<string, number | string>) =>
+  typeof tokens.gutter === "number" &&
+  typeof tokens.inset === "number" &&
+  tokens["row-pad"] === tokens.gutter - tokens.inset;
+
+describe("the theme's layout lengths", () => {
+  it("are a 24 px gutter, an 8 px inset and a 16 px row padding, and 16, 4 and 12 px below 768 px", () => {
+    const wide = heightTokens(globalsText);
+    expect({ gutter: wide.gutter, inset: wide.inset, "row-pad": wide["row-pad"] }).toEqual(LAYOUT);
+    expect(narrowLayout(globalsText)).toEqual({ gutter: 4, inset: 1, "row-pad": 3 });
+  });
+
+  it("pad a row by the gutter less the inset, at both widths", () => {
+    expect(rowPadFits(heightTokens(globalsText))).toBe(true);
+    expect(rowPadFits(narrowLayout(globalsText))).toBe(true);
+  });
+
+  it("fail the check when the row padding drifts from the gutter less the inset", () => {
+    const drifted = globalsText.replace(
+      /(@media \(width < 48rem\)[\s\S]*?--spacing-row-pad: )[^;]+/,
+      "$1calc(var(--spacing) * 4)"
+    );
+    expect(rowPadFits(narrowLayout(drifted))).toBe(false);
+  });
+
+  it("set the fades' two durations", () => {
+    expect(THEMES.light.get("duration-popup")).toBe("150ms");
+    expect(THEMES.light.get("duration-modal")).toBe("200ms");
+  });
+});
+
 describe("the theme's heights", () => {
   it("are a table row, a small control, and a list row of 36 px and of 56 px", async () => {
-    expect(heightTokens(globalsText)).toEqual(HEIGHTS);
+    expect(heightsOnly(heightTokens(globalsText))).toEqual(HEIGHTS);
     const css = (await tailwind(globalsText)).build(["h-list-row-1", "h-list-row-2"]);
     expect(css).toContain("height: calc(var(--spacing) * 9)");
     expect(css).toContain("height: calc(var(--spacing) * 14)");
@@ -558,18 +617,17 @@ describe("the theme's heights", () => {
 
   it("fail the check without the two-line row, or with a third list row", () => {
     const without = globalsText.replace(/\s*--spacing-list-row-2: [^;]+;/, "");
-    expect(heightTokens(without)).not.toEqual(HEIGHTS);
+    expect(heightsOnly(heightTokens(without))).not.toEqual(HEIGHTS);
     const third = globalsText.replace(
       "--spacing-list-row-2:",
       "--spacing-list-row-3: calc(var(--spacing) * 18);\n  --spacing-list-row-2:"
     );
-    expect(heightTokens(third)).not.toEqual(HEIGHTS);
+    expect(heightsOnly(heightTokens(third))).not.toEqual(HEIGHTS);
   });
 });
 
 describe("the theme", () => {
-  it("fills a row both selected and highlighted with a step unlike either alone", () => {
-    expect(generated.toString()).toContain(".data-selected\\:data-highlighted\\:bg-accent");
+  it("keeps a highlighted row, an open row and an overlay's highlight three distinct fills", () => {
     for (const tokens of Object.values(THEMES)) {
       const fills = ["secondary", "muted", "accent"].map((token) => tokens.get(token));
       expect(new Set(fills).size).toBe(3);

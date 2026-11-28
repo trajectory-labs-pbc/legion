@@ -107,7 +107,7 @@ export function AgentConversation({
       ) : null}
       <ViewHeader
         end={
-          <span className="flex items-center gap-3">
+          <span className="flex items-center gap-2">
             <Text size="caption" tone="muted">
               {status}
             </Text>
@@ -121,7 +121,7 @@ export function AgentConversation({
         title={conversation.agentName}
       />
       {conversation.turns.length === 0 ? (
-        <div className="flex min-h-0 flex-1 items-center justify-center p-6">
+        <div className="flex min-h-0 flex-1 flex-col">
           <EmptyState
             description="This agent's next turn appears here as it happens."
             icon={<MessagesSquareIcon />}

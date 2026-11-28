@@ -1,5 +1,6 @@
 import { Alert, AlertAction, AlertTitle } from "@legion/ui/components/alert";
 import { Button } from "@legion/ui/components/button";
+import { panelMotion } from "@legion/ui/lib/overlay-styles";
 import type { UseQueryResult } from "@tanstack/react-query";
 
 import type { RetryableFault } from "@/data/read";
@@ -38,7 +39,7 @@ export function ReadFailure({
   size?: "default" | "compact";
 }) {
   return (
-    <Alert size={size} variant="danger">
+    <Alert className={panelMotion} size={size} variant="danger">
       <AlertTitle>Could not load {noun}.</AlertTitle>
       <AlertAction>
         <Button

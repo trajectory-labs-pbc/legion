@@ -57,7 +57,7 @@ function RecordHeader({
         <div className="min-w-0">{breadcrumb}</div>
         {endPart}
       </div>
-      <div className="px-6 pt-6 pb-3">{heading}</div>
+      <div className="px-gutter pt-6 pb-3">{heading}</div>
     </header>
   );
 }

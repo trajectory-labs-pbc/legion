@@ -92,10 +92,10 @@ describe("a row of the Inbox", () => {
     expect(screen.queryByRole("img", { name: /^Urgency/ })).toBeNull();
   });
 
-  test("an unread thread has the dot before its title, and a read one has none", () => {
+  test("an unread thread has the dot at the right, after its title, and a read one has none", () => {
     const unread = draw(thread(true));
     const dot = screen.getByRole("img", { name: "Unread" });
-    expect(dot.compareDocumentPosition(title()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(dot.compareDocumentPosition(title()) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     expect(screen.queryByRole("img", { name: /^Urgency/ })).toBeNull();
     unread.unmount();
     draw(thread(false));

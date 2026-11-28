@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http } from "msw";
 
 import type { CredentialPendingRow, InboxRow, MyReplyRow } from "@/upstream/contract";
 import { appKeymap } from "@/upstream/keys";
@@ -13,8 +14,9 @@ import {
   UNREAD_THREAD,
 } from "../../../tests/inbox";
 import { press } from "../../../tests/keymap";
-import { answerReads, json, waitFor } from "../../../tests/network";
+import { answerReads, json, readFailed, waitFor } from "../../../tests/network";
 import { settle } from "../../../tests/react";
+import { answerRequests } from "../../../tests/upstream";
 import { signedInClient } from "../../../tests/writes";
 import { InboxPage } from "./page";
 
@@ -42,11 +44,15 @@ async function draw(
   path: string,
   asks: InboxRow[] = ASKS,
   threads: MyReplyRow[] = [UNREAD_THREAD],
-  requests: CredentialPendingRow[] = []
+  requests: CredentialPendingRow[] | (() => Response) = []
 ) {
   answerReads(
     INBOX_READS,
-    inboxReads({ inbox: () => asks, replies: () => threads, credentialRequests: () => requests })
+    inboxReads({
+      inbox: () => asks,
+      replies: () => threads,
+      credentialRequests: typeof requests === "function" ? requests : () => requests,
+    })
   );
   // Upstream's credential section asks whether the machine code page exists.
   answerReads(["/api/v1/credentials/capabilities"], () => json({ machine_code_page: false }));
@@ -159,6 +165,37 @@ describe("the new Inbox's list", () => {
         firstGroup ? part.compareDocumentPosition(firstGroup) & Node.DOCUMENT_POSITION_FOLLOWING : 0
       ).toBeTruthy();
     }
+  });
+
+  test("an expired request offers Dismiss, which dismisses it", async () => {
+    const dismissed: string[] = [];
+    answerRequests(
+      http.post("/api/v1/credential-requests/:id/dismiss", ({ request }) => {
+        dismissed.push(request.url);
+        return new Promise<Response>(() => {});
+      })
+    );
+    await draw("/", ASKS, [], [{ ...PENDING_CREDENTIAL_REQUEST, state: "expired" }]);
+    await screen.findByText("Secret requests");
+    expect(screen.queryByRole("link", { name: /^Review on the broker/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    await waitFor(() => dismissed.length === 1);
+    expect(dismissed[0]).toEndWith("/api/v1/credential-requests/record-1/dismiss");
+  });
+
+  test("a failed read of the secret requests says so, with a Retry", async () => {
+    await draw("/", ASKS, [], readFailed);
+    const failure = (await screen.findByText("Could not load the secret requests.")).closest(
+      '[role="alert"]'
+    );
+    if (!(failure instanceof HTMLElement)) throw new Error("the failure is not announced");
+    expect(within(failure).getByRole("button", { name: "Retry" })).toBeDefined();
+  });
+
+  test("a machine login offers no code page while this Dispatch serves none", async () => {
+    await draw("/", ASKS, [], [{ ...PENDING_CREDENTIAL_REQUEST, kind: "launcher_credential" }]);
+    await screen.findByText("Secret requests");
+    expect(screen.queryByRole("link", { name: "Enter the code" })).toBeNull();
   });
 
   test("the Dismissed view draws the secret requests and no Blocked on you", async () => {

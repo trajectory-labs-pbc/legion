@@ -156,14 +156,14 @@ describe("AppShell", () => {
     expect(part("main-content")?.getAttribute("data-shell-layout")).toBe("standard");
     expect(part("panel-header")).toBeNull();
     expect(part("sidebar")?.className).toContain("w-(--sidebar-width)");
-    expect(part("content-panel")?.className).not.toContain("md:ml-(--panel-inset)");
+    expect(part("content-panel")?.className).not.toContain("md:ml-inset");
     press(init);
     expect(part("main-content")?.getAttribute("data-shell-layout")).toBe("full-width");
     expect(part("sidebar")).toBeNull();
     // Inset 8 px on all four sides, with a 44 px row on top that holds only Show sidebar and
     // stays in view while the page scrolls, over a strip that hides the page in the inset.
     expect(part("content-panel")?.className.split(" ")).toEqual(
-      expect.arrayContaining(["md:ml-(--panel-inset)", "[--panel-row:--spacing(11)]"])
+      expect.arrayContaining(["md:ml-inset", "[--panel-row:--spacing(11)]"])
     );
     const row = part("panel-header");
     expect(row?.parentElement).toBe(part("content-panel"));
@@ -235,13 +235,7 @@ describe("AppShell", () => {
     expect(sidebar?.className).toContain("bg-background");
     expect(sidebar?.className).not.toContain("border-r");
     expect(panel?.contains(view.container.querySelector("main"))).toBe(true);
-    for (const name of [
-      "bg-card",
-      "md:border",
-      "md:rounded-lg",
-      "md:my-(--panel-inset)",
-      "md:mr-(--panel-inset)",
-    ]) {
+    for (const name of ["bg-card", "md:border", "md:rounded-lg", "md:my-inset", "md:mr-inset"]) {
       expect(panel?.className.split(" ")).toContain(name);
     }
     expect(panel?.className).not.toContain("shadow");

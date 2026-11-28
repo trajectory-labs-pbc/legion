@@ -1,5 +1,6 @@
 import { prefetchOf } from "@/data/prefetch";
 import { lazyNamed } from "@/loading/lazy-named";
+import { flushLayout } from "@/navigation/page";
 import { pageRoute } from "@/navigation/page-route";
 import { routes } from "@/navigation/routes";
 import type { AppPage } from "@/shell/page-layout";
@@ -24,8 +25,7 @@ export const agents = {
     list: pageRoute({
       ...routes.agents.list,
       element: <AgentsPage />,
-      // The list meets the panel's edges and scrolls inside it, beside its peek.
-      layout: { flush: true, fillsViewport: true },
+      layout: flushLayout,
       prefetch: () => [prefetchOf(userAgentStateQuery())],
     }),
     broadcasts: pageRoute({ ...routes.agents.broadcasts, element: <BroadcastsPage /> }),

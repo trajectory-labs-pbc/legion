@@ -151,6 +151,21 @@ const REFUSED: readonly [string, string, string][] = [
     "coloured left border",
   ],
   ["css", ".row { border-inline-start-color: var(--danger); }", "coloured left border"],
+  // GP1: a step off the scale, an arbitrary length, and a variable.
+  ["tsx", '<p className="p-5">', "spacing off the scale"],
+  ["tsx", '<p className="gap-2.5">', "spacing off the scale"],
+  ["tsx", '<p className="md:px-10">', "spacing off the scale"],
+  ["tsx", '<p className="space-y-12">', "spacing off the scale"],
+  ["tsx", '<p className="mt-[13px]">', "spacing off the scale"],
+  ["tsx", '<p className="-mx-(--x)">', "spacing off the scale"],
+  ["tsx", '<p className="gap-x-px pb-32">', "spacing off the scale"],
+  // MO2: a page names no motion class, guarded or not.
+  ["tsx", '<div className="motion-safe:transition-opacity">', "motion comes from"],
+  ["tsx", '<div className="motion-safe:duration-200">', "motion comes from"],
+  ["tsx", '<div className="ease-out">', "motion comes from"],
+  ["tsx", '<div className="motion-safe:delay-75">', "motion comes from"],
+  ["tsx", '<div className="motion-safe:animate-spin">', "motion comes from"],
+  ["tsx", '<div className="motion-safe:transition-none">', "motion comes from"],
 ];
 
 const ALLOWED: readonly [string, string][] = [
@@ -170,8 +185,12 @@ const ALLOWED: readonly [string, string][] = [
     "tsx",
     '<a className="outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">',
   ],
-  ["tsx", '<div className="motion-safe:animate-spin motion-safe:transition-opacity">'],
-  ["tsx", '<div className="motion-safe:transition-[opacity] motion-safe:transition-none">'],
+  // GP1: the spacing scale, a hairline, the three layout lengths, and a margin's `auto`.
+  ["tsx", '<p className="p-0 px-0.5 py-1 gap-1.5 m-2 mt-3 mb-4 gap-x-6 space-y-8 px-px">'],
+  [
+    "tsx",
+    '<p className="px-gutter mx-inset px-row-pad -ml-row-pad ml-auto mx-auto -mt-1 md:py-6">',
+  ],
   ["css", "@media (prefers-reduced-motion: no-preference) { .x { transition: opacity 150ms; } }"],
   [
     "css",
@@ -246,6 +265,13 @@ const PLACED: readonly [string, string, readonly string[]][] = [
   ["src/data/inbox/taken.ts", "const { whoAmI } = api;\nwhoAmI();", [RULES.session, RULES.session]],
   ["src/data/inbox/keyed.ts", 'api["whoAmI"]();', [RULES.session]],
   ["src/data/session.ts", 'whoAmIQuery();\napi.whoAmI();\nconst key = ["whoami"];', []],
+  [
+    "src/markdown.css",
+    ".a { max-width: 72ch; line-height: 1.7; margin-block: 0.75em; font-weight: 600; }\n" +
+      ".b { font-size: var(--text-xl); margin: calc(var(--spacing) * 8) 0 calc(var(--spacing) * 3); }",
+    [RULES.markdownLiteral, RULES.markdownLiteral, RULES.markdownLiteral, RULES.markdownLiteral],
+  ],
+  ["src/frame.css", ".a { line-height: 1.7; }", []],
   ["src/shell/local.tsx", 'localStorage.getItem("k");', [RULES.storage]],
   ["src/stores/x.ts", 'window.localStorage.getItem("k");', []],
   ["src/stores.ts", 'window.localStorage.getItem("k");', [RULES.storage]],
@@ -330,6 +356,20 @@ const PLACED: readonly [string, string, readonly string[]][] = [
     '<p className="border-l border-l-primary" />;',
     [RULES.stripe],
   ],
+  // The spacing rule reads the UI package's blocks, and its components keep their own steps.
+  ["../ui/src/blocks/spaced.tsx", '<p className="p-5" />;', [RULES.spacing]],
+  ["../ui/src/components/spaced.tsx", '<p className="p-5" />;', []],
+  // The motion constants and the components that use them live in the UI package.
+  [
+    "../ui/src/components/motion.tsx",
+    '<div className="motion-safe:animate-spin motion-safe:transition-opacity motion-safe:duration-(--duration-popup)" />;',
+    [],
+  ],
+  [
+    "../ui/src/blocks/motion.tsx",
+    '<div className="motion-safe:transition-[opacity] motion-safe:transition-none" />;',
+    [],
+  ],
 ];
 
 const controlPath = (index: number, extension: string) =>
@@ -359,14 +399,14 @@ beforeAll(async () => {
 
 describe("design rules", () => {
   // One compile reads both packages; of the UI package's files, the suite checks the stripe rule
-  // and the row heights.
+  // and the row heights, and of its blocks the spacing scale.
   test("the app's own files keep them, the exempt files aside, and the UI draws no stripe and keeps its row tokens", async () => {
     const found = await designViolations([...sourceFiles(), ...uiSourceFiles()]);
     const ui = (violation: DesignViolation) => violation.file.startsWith("../ui/");
     expect(found.filter((violation) => !ui(violation))).toEqual([]);
     // A row block that moves leaves the rule's reach, so the rule must still find both.
     expect(uiSourceFiles().filter((file) => ROW_FILE.test(file.path)).length).toBe(2);
-    const uiRules: readonly string[] = [RULES.stripe, RULES.rowHeight];
+    const uiRules: readonly string[] = [RULES.stripe, RULES.rowHeight, RULES.spacing];
     expect(found.filter((violation) => ui(violation) && uiRules.includes(violation.rule))).toEqual(
       []
     );

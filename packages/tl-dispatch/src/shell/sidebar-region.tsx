@@ -52,7 +52,7 @@ export function SidebarRegion({
       data-testid="sidebar"
       ref={sidebarRef}
     >
-      <div className="sticky top-0 flex h-dvh flex-col overflow-y-auto p-2">{children}</div>
+      <div className="sticky top-0 flex h-dvh flex-col overflow-y-auto p-inset">{children}</div>
     </NavSurface>
   );
 }

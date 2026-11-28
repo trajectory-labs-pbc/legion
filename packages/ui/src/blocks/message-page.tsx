@@ -18,7 +18,7 @@ function MessagePage({
       data-slot="message-page"
       className="grid min-h-dvh place-items-center bg-background px-6 text-foreground"
     >
-      <section className="w-full max-w-md border bg-card p-8 text-card-foreground">
+      <section className="w-full max-w-md rounded-lg border bg-card p-8 text-card-foreground">
         <p className={textVariants({ tone: "muted", weight: "medium" })}>{eyebrow}</p>
         <SurfaceTitle className="mt-3" size="page">
           {title}

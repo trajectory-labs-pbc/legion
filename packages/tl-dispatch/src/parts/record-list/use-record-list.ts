@@ -13,6 +13,10 @@ interface RecordList {
   onOpen: (id: string) => void;
   /** Opens the peek on a row, or closes it with `undefined` (IV3). */
   onPeek: (id: string | undefined) => void;
+  /** Enter opens the peek, not the page: the Inbox reads a row in its pane. */
+  enterPeeks?: boolean;
+  /** Whether a row has a page to open; each has one unless this says not. */
+  hasPage?: (id: string) => boolean;
 }
 
 interface ListState extends RecordList {
@@ -36,14 +40,19 @@ const useRecordListActions = defineActions(appCatalog, "record-list", (list: Lis
     if (list.peeked !== undefined) list.onPeek(id);
   };
   const { highlighted } = list;
+  const openPage = () => {
+    if (highlighted !== undefined) list.onOpen(highlighted);
+  };
   return {
     next: { enabled: list.ids.length > 0, run: move(1) },
     previous: { enabled: list.ids.length > 0, run: move(-1) },
     open: {
       enabled: highlighted !== undefined,
-      run: () => {
-        if (highlighted !== undefined) list.onOpen(highlighted);
-      },
+      run: list.enterPeeks === true ? () => list.onPeek(highlighted) : openPage,
+    },
+    "open-page": {
+      enabled: highlighted !== undefined && (list.hasPage?.(highlighted) ?? true),
+      run: openPage,
     },
     peek: {
       enabled: highlighted !== undefined,

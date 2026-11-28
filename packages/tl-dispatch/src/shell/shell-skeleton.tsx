@@ -30,7 +30,7 @@ export function ShellSkeleton(): ReactNode {
         marginRail={false}
         sidebarFolded={false}
       >
-        <main className="min-w-0 flex-1 p-6">
+        <main className="min-w-0 flex-1 px-gutter py-6">
           <PageSkeleton label="Loading Dispatch" />
         </main>
       </ContentPanel>

@@ -35,7 +35,7 @@ export function IssuePageFallback(): ReactNode {
 /** The outline issue page's loading frame: boxes with no words in them. */
 export function IssueFrameFallback(): ReactNode {
   return (
-    <div aria-busy="true" className="px-3.5 pt-2 md:px-7">
+    <div aria-busy="true" className="px-3 pt-2 md:px-6">
       <Skeleton className="h-4 w-16" />
       <Skeleton className="mt-2 h-control-sm w-2/3" />
       <div className="mt-4 mb-4 flex min-w-0 gap-2 overflow-hidden border-b border-border pb-2">

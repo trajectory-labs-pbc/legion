@@ -10,7 +10,7 @@ import {
   useProject,
   useProjectIssues,
 } from "@/data/issues";
-import { useAddress, usePageNavigate, usePageParams, usePageSearch } from "@/navigation/hooks";
+import { usePageNavigate, usePageParams, usePageSearch } from "@/navigation/hooks";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
 import { FoldGroup } from "@/parts/fold-group";
@@ -20,7 +20,6 @@ import { useRecordList } from "@/parts/record-list";
 import { StatusGlyph, statusLabel } from "@/parts/status";
 import { ViewHeader } from "@/parts/view-header";
 import { useDocumentTitle } from "@/upstream/shell";
-import { ProjectPage as UpstreamProjectPage } from "@/upstream/views/project";
 import { IssuePeek } from "./issue-peek";
 
 /** Where a project's issues are shown: its key, the issue the peek shows, and how it moves. */
@@ -43,7 +42,7 @@ function Progress({ issues }: { issues: readonly IssueSummary[] }): ReactNode {
         aria-valuemax={total}
         aria-valuemin={0}
         aria-valuenow={done}
-        className="flex h-1.5 w-24 overflow-hidden rounded-sm bg-accent max-sm:hidden"
+        className="flex h-1.5 w-24 overflow-hidden bg-track max-sm:hidden"
         role="progressbar"
       >
         <span className="block bg-foreground" style={{ width: `${share}%` }} />
@@ -75,7 +74,7 @@ function IssueGroups({
   });
   return (
     <div className="relative flex min-h-0 flex-1">
-      <div className="min-w-0 flex-1">
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto py-1">
         {groups.map((group) => (
           <FoldGroup
             key={group.status}
@@ -154,9 +153,13 @@ function ProjectIssues({ address }: { address: IssuesAddress }): ReactNode {
   );
 }
 
-/** `/projects/:key`: the project opens on its issues. */
-function ProjectOverviewPage(): ReactNode {
-  const page = routes.project.overview;
+/** `/projects/:key`, where the project opens, and `/projects/:key/issues`: its issues, with the
+ *  peek in `?item=`. */
+export function ProjectIssuesPage({
+  page,
+}: {
+  page: typeof routes.project.overview | typeof routes.project.issues;
+}): ReactNode {
   const { key } = usePageParams(page);
   const { item } = usePageSearch(page);
   const navigate = usePageNavigate();
@@ -167,27 +170,4 @@ function ProjectOverviewPage(): ReactNode {
       replace: true,
     });
   return <ProjectIssues address={{ projectKey: key, item, peek }} />;
-}
-
-/** `/projects/:key/issues`. */
-function ProjectIssuesPage(): ReactNode {
-  const page = routes.project.issues;
-  const { key } = usePageParams(page);
-  const { item } = usePageSearch(page);
-  const navigate = usePageNavigate();
-  const peek = (id: string | undefined) =>
-    navigate(page, {
-      params: { key },
-      search: id === undefined ? {} : { item: id },
-      replace: true,
-    });
-  return <ProjectIssues address={{ projectKey: key, item, peek }} />;
-}
-
-/** A project's pages: the issues are the fork's; the architecture and the documents stay
- *  upstream's until they are rebuilt. */
-export function ProjectPage(): ReactNode {
-  const { pathname } = useAddress();
-  if (/\/(architecture|documents)\/?$/i.test(pathname)) return <UpstreamProjectPage />;
-  return /\/issues\/?$/i.test(pathname) ? <ProjectIssuesPage /> : <ProjectOverviewPage />;
 }

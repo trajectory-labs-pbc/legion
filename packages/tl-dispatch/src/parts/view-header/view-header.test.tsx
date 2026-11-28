@@ -8,7 +8,7 @@ import { type PageRoute, pageRoute, routePath } from "@/navigation/page-route";
 import { PageRoutes, RouteProvider } from "@/navigation/route-tree";
 import { mount } from "../../../tests/mount";
 import { MemoryNavigationProvider } from "../../../tests/navigation";
-import { ViewHeader, ViewTabLink } from "./view-header";
+import { ViewHeader } from "./view-header";
 
 const HOME = routePath({ path: "/" });
 const ANSWERS = routePath({ path: "/answers" });
@@ -22,12 +22,8 @@ function viewPage(view: "home" | "answers"): PageRoute<string, string> {
         <ViewHeader
           count={3}
           tabs={[
-            { label: "Inbox", link: <PageLink page={HOME} />, current: view === "home" },
-            {
-              label: "Answered by you",
-              link: <PageLink page={ANSWERS} />,
-              current: view === "answers",
-            },
+            { label: "Open", link: <PageLink page={HOME} />, current: view === "home" },
+            { label: "Answered", link: <PageLink page={ANSWERS} />, current: view === "answers" },
           ]}
           title="Inbox"
         />
@@ -65,43 +61,25 @@ describe("ViewHeader", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Inbox" })).toBeDefined();
     expect(header.querySelector('[data-slot="count"]')?.textContent).toBe("3");
     expect(screen.getByRole("navigation", { name: "Inbox views" })).toBeDefined();
-    expect(tab("Answered by you").getAttribute("href")).toBe("/answers");
-    expect(current()).toEqual(["Inbox"]);
+    expect(tab("Answered").getAttribute("href")).toBe("/answers");
+    expect(current()).toEqual(["Open"]);
   });
 
   test("a click on a tab opens its view, and Enter on a focused tab opens the other", async () => {
     drawAt("/");
-    await userEvent.click(tab("Answered by you"));
+    await userEvent.click(tab("Answered"));
     expect(screen.getByText("The answers")).toBeDefined();
-    expect(current()).toEqual(["Answered by you"]);
+    expect(current()).toEqual(["Answered"]);
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     await userEvent.tab();
-    expect(document.activeElement).toBe(tab("Inbox"));
+    expect(document.activeElement).toBe(tab("Open"));
     await userEvent.keyboard("{Enter}");
     expect(screen.getByText("The list")).toBeDefined();
-    expect(current()).toEqual(["Inbox"]);
+    expect(current()).toEqual(["Open"]);
   });
 
   test("draws no tab list for a view without tabs", () => {
     mount(<ViewHeader title="Agents" />);
     expect(screen.queryByRole("navigation")).toBeNull();
-  });
-
-  test("a tab link drawn outside the header links to its view and marks it current", () => {
-    mount(
-      <QueryClientProvider client={new QueryClient()}>
-        <MemoryNavigationProvider path="/">
-          <RouteProvider pages={[{ routes: { home: viewPage("home") } }]}>
-            <ViewTabLink tab={{ label: "Inbox", link: <PageLink page={HOME} />, current: true }} />
-            <ViewTabLink
-              tab={{ label: "Answered by you", link: <PageLink page={ANSWERS} />, current: false }}
-            />
-          </RouteProvider>
-        </MemoryNavigationProvider>
-      </QueryClientProvider>
-    );
-    expect(screen.queryByRole("banner")).toBeNull();
-    expect(tab("Answered by you").getAttribute("href")).toBe("/answers");
-    expect(current()).toEqual(["Inbox"]);
   });
 });

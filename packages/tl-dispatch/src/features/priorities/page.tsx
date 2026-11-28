@@ -15,11 +15,8 @@ import { PriorityListRow } from "./row";
 /** The priority the peek shows, with its place. */
 function PriorityPeek({ row, place }: { row: PriorityRow; place: number }): ReactNode {
   return (
-    <Peek title={row.title}>
-      <PriorityProperties place={place} row={row} stacked />
-      <div className="px-6">
-        <PriorityBody row={row} />
-      </div>
+    <Peek properties={<PriorityProperties place={place} row={row} stacked />} title={row.title}>
+      <PriorityBody row={row} />
     </Peek>
   );
 }
@@ -43,7 +40,7 @@ function PriorityList({ rows, item }: { rows: PriorityRow[]; item: string | unde
   });
   return (
     <div className="relative flex min-h-0 flex-1">
-      <div className="min-w-0 flex-1">
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto py-1">
         {rows.map((row, index) => (
           <PriorityListRow
             highlighted={row.id === highlighted}
