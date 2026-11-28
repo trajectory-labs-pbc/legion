@@ -49,7 +49,7 @@ export function AgentPeek({ agent, onClose }: { agent: AgentRowFacts; onClose: (
       className="absolute inset-0 z-10 flex min-h-0 flex-col bg-card md:static md:w-96 md:shrink-0 md:border-l md:border-border"
       data-testid="agent-peek"
     >
-      <header className="flex items-start gap-2 border-b border-border px-4 py-3">
+      <header className="flex items-start gap-2 border-b border-border px-6 py-3">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <Heading className="truncate" size="section">
             {agent.name}
@@ -62,8 +62,8 @@ export function AgentPeek({ agent, onClose }: { agent: AgentRowFacts; onClose: (
           <XIcon aria-hidden />
         </Button>
       </header>
-      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-4">{body}</div>
-      <footer className="border-t border-border px-4 py-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-6">{body}</div>
+      <footer className="border-t border-border px-6 py-3">
         <PageLink page={routes.agents.live} params={{ sessionId: agent.sessionId }}>
           <Text size="caption" weight="medium">
             Open conversation

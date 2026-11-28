@@ -125,7 +125,7 @@ export function DocumentReadView({ project, slug }: { project: string; slug: str
         end={<CommandButton commandId="document-read.edit" size="sm" />}
         title={read.data.name}
       />
-      <div className="flex justify-center gap-12 px-4">
+      <div className="flex justify-center gap-8 px-6">
         <article className="min-w-0 flex-1 xl:max-w-[72ch]">
           <OpenAsks asks={asksAt(-1)} project={project} slug={slug} />
           {sections.map((section, index) => (

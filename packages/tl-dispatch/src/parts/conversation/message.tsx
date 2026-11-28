@@ -36,7 +36,7 @@ export function Message({
   }
   return (
     <article aria-label={name} className="flex min-w-0 flex-col items-end gap-1" data-from="person">
-      <div className="flex max-w-[85%] min-w-0 flex-col gap-2 rounded-xl bg-muted px-3.5 py-2.5">
+      <div className="flex max-w-[85%] min-w-0 flex-col gap-2 rounded-xl bg-muted px-4 py-2">
         {children}
       </div>
       <footer className="flex items-center gap-2">
