@@ -64,8 +64,12 @@ test("the palette turns the new Inbox on, which stays after a reload, and off ag
       .first()
   ).toBeVisible();
   await expect(main(page).getByText(/\*\*migration\*\*/)).toHaveCount(0);
-  // From 1280 px the newest row is selected at once, and the reading pane beside the list shows it.
+  // From 1280 px the first row is selected at once, and a click shows another in the reading pane.
   const pane = page.getByRole("complementary", { name: "Reading pane" });
+  await expect(main(page).locator('[aria-current="true"]')).toHaveCount(1);
+  const migration = main(page).getByRole("button", { name: /Migration notes/ });
+  await migration.click();
+  await expect(migration).toHaveAttribute("aria-current", "true");
   await expect(pane.getByText(/Who reviews the migration notes\?/).first()).toBeVisible();
 
   await page.reload();
