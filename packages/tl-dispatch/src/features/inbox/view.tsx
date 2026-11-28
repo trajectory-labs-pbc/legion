@@ -130,7 +130,10 @@ export function InboxView({
         // split view.
         <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           {listColumn}
-          <aside aria-label="Reading pane" className="min-h-0 min-w-0 overflow-y-auto border-l">
+          <aside
+            aria-label="Reading pane"
+            className="min-h-0 min-w-0 overflow-y-auto border-l border-border"
+          >
             <ReadingPane
               onAnswered={pane.onAnswered}
               onSnoozeLive={pane.onSnoozeLive}
