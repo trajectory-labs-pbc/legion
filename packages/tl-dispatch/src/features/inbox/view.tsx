@@ -142,7 +142,7 @@ export function InboxView({
         {pane.subject === undefined ? null : (
           <aside
             aria-label="Reading pane"
-            className="min-h-0 min-w-0 overflow-y-auto border-l border-border"
+            className="min-h-0 min-w-0 overflow-y-auto border-l border-border p-3"
           >
             <ReadingPane
               onAnswered={pane.onAnswered}

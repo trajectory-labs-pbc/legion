@@ -129,7 +129,11 @@ test("the palette turns the new Inbox on, which stays after a reload, and off ag
   // "Needs you" with its Show more.
   await page.setViewportSize({ height: 900, width: 1440 });
   await fold.click();
-  await main(page).getByText(later.text).first().scrollIntoViewIfNeeded();
+  // The row, not its words: a title's truncating box would scroll sideways to show them.
+  await main(page)
+    .locator('[data-slot="list-row"]')
+    .filter({ hasText: later.text })
+    .scrollIntoViewIfNeeded();
   await expect(main(page).getByRole("button", { name: /^Show 2 more/ })).toBeInViewport();
   await fold.hover();
   for (const colorScheme of SCHEMES) {

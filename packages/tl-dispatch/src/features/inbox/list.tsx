@@ -70,7 +70,7 @@ function PlainInboxRow({
       {reads}
       <InboxRowView
         {...rowMark(facts.id)}
-        data-selected={selected ? "" : undefined}
+        data-current={selected ? "" : undefined}
         // The whole row selects, its avatar and bars too; a control inside it keeps its click
         // (INB-47). The row's own button is how the keyboard reaches it.
         onClick={
