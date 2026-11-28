@@ -36,7 +36,12 @@ function StateMark({ agent }: { agent: AgentRowFacts }): ReactNode {
   if (agent.group === "needs-you") {
     return <NeedsYouMark count={agent.needsYou} size="slot" />;
   }
-  const { shape, label } = GROUP_SHAPES[agent.group];
+  return <GroupGlyph group={agent.group} />;
+}
+
+/** A group's state, as its rows and its header draw it (LR7). */
+function GroupGlyph({ group }: { group: Exclude<AgentGroup, "needs-you"> }): ReactNode {
+  const { shape, label } = GROUP_SHAPES[group];
   return <StateGlyph label={label} shape={shape} />;
 }
 
@@ -95,6 +100,8 @@ export function AgentsListPage(): ReactNode {
     groups.map((group) => ({
       key: group.group,
       count: group.rows.length,
+      // The state its rows share, as a row draws it (LR7); Needs you's rows each carry a count.
+      glyph: group.group === "needs-you" ? undefined : <GroupGlyph group={group.group} />,
       title: group.label,
       rows: group.rows,
     })),

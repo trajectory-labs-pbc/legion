@@ -24,6 +24,8 @@ describe("GroupHeader", () => {
     expect(
       screen.getByRole("button", { name: "Needs you 4" }).contains(screen.getByTestId("glyph"))
     ).toBe(true);
+    // The name says what the glyph shows: a reader hears it once.
+    expect(screen.getByTestId("glyph").parentElement?.getAttribute("aria-hidden")).toBe("true");
   });
 
   it("says whether its group is open, and asks for the other state on a click", async () => {

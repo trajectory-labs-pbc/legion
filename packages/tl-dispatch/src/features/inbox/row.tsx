@@ -18,6 +18,12 @@ const KIND_ICONS: Record<InboxRowFacts["type"], LucideIcon> = {
   reply: Reply,
 };
 
+/** A row's kind as its icon, named for a reader: a kind group's glyph (LR7). */
+export function KindGlyph({ facts }: { facts: InboxRowFacts }): ReactNode {
+  const Kind = KIND_ICONS[facts.type];
+  return <Kind aria-label={facts.kindLabel} className="size-3.5 shrink-0" role="img" />;
+}
+
 /** The writer's face, or the agent glyph, with the row's kind as a badge on its corner. The badge
  *  takes the row's current fill, so it reads as cut out of the avatar in every mark (GP5). */
 function RowAvatar({ facts }: { facts: InboxRowFacts }): ReactNode {
