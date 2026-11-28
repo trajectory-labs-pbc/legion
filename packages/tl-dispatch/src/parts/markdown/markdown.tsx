@@ -1,5 +1,5 @@
 import { textVariants } from "@legion/ui/lib/typography";
-import { cn } from "cn";
+import { cn } from "@legion/ui/lib/utils";
 import type { ComponentProps, ReactNode } from "react";
 
 import { MarkdownBody } from "@/upstream/widgets/markdown-body";

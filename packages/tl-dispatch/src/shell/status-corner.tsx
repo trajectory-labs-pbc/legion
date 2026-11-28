@@ -1,7 +1,7 @@
 import { Button } from "@legion/ui/components/button";
 import { panelMotion, toastClass } from "@legion/ui/lib/overlay-styles";
 import { textVariants } from "@legion/ui/lib/typography";
-import { cn } from "cn";
+import { cn } from "@legion/ui/lib/utils";
 import { CircleAlertIcon } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 import { useLiveSocketPill } from "@/data/live";

@@ -2,17 +2,41 @@ import { ListRow } from "@legion/ui/blocks/list-row";
 import { Badge } from "@legion/ui/components/badge";
 import { Button } from "@legion/ui/components/button";
 import { Time } from "@legion/ui/components/time";
+import { textVariants } from "@legion/ui/lib/typography";
+import { cn } from "@legion/ui/lib/utils";
 import { KeyRoundIcon, MonitorIcon, SquareArrowOutUpRightIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import type { SecretRequest } from "@/data/inbox/secret-requests";
+
+import { type SecretRequest, useDismissSecretRequest } from "@/data/inbox/secret-requests";
+import type { Read } from "@/data/read";
+import { ReadFailure } from "@/data/read-failure";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
 import { FoldGroup } from "@/parts/fold-group";
 
-/** Where a request is decided: the broker's page in a new tab, or the machine login page. */
-function Review({ request }: { request: SecretRequest }): ReactNode {
-  if (request.expired) return <Badge variant="muted">Expired</Badge>;
+/** Where a request is decided: the broker's page in a new tab, or the machine login page. An
+ *  expired one is decided nowhere, so Dismiss is all that is left. */
+function Review({
+  request,
+  onDismiss,
+  dismissing,
+}: {
+  request: SecretRequest;
+  onDismiss: () => void;
+  dismissing: boolean;
+}): ReactNode {
+  if (request.expired) {
+    return (
+      <>
+        <Badge variant="muted">Expired</Badge>
+        <Button loading={dismissing} onClick={onDismiss} size="sm" variant="outline">
+          Dismiss
+        </Button>
+      </>
+    );
+  }
   if (request.machine) {
+    if (!request.codePage) return null;
     return (
       <Button
         render={<PageLink page={routes["machine-login"].machine} />}
@@ -40,35 +64,61 @@ function Review({ request }: { request: SecretRequest }): ReactNode {
   );
 }
 
-/** The credential requests waiting on the reader, above the list, each a row of the list's kind. */
+/** One request's row, with its own dismissal and the failure of it under the row. */
+function SecretRequestRow({ request, now }: { request: SecretRequest; now: Date }): ReactNode {
+  const dismiss = useDismissSecretRequest();
+  const Icon = request.machine ? MonitorIcon : KeyRoundIcon;
+  return (
+    <>
+      <ListRow
+        description={request.agent ?? "No session named"}
+        descriptionEnd={<Time now={now} value={request.at} />}
+        end={
+          // Above the row's click area, so the pointer reaches the link.
+          <span className="relative flex items-center gap-2">
+            <Review
+              dismissing={dismiss.pending}
+              onDismiss={() =>
+                dismiss.run({ id: request.id, label: `Dismiss expired request ${request.name}` })
+              }
+              request={request}
+            />
+          </span>
+        }
+        leading={<Icon aria-hidden className="size-4 text-muted-foreground" />}
+        title={request.name}
+      />
+      {dismiss.failure === undefined ? null : (
+        <p className={cn(textVariants({ size: "caption" }), "px-3 text-danger")} role="alert">
+          {dismiss.failure.text}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** The credential requests waiting on the reader, above the list, each a row of the list's kind.
+ *  A failed read shows itself with its Retry, since the list holds its empty state for it. */
 export function SecretRequests({
-  requests,
+  read,
   now,
 }: {
-  requests: readonly SecretRequest[];
+  read: Read<readonly SecretRequest[]>;
   now: Date;
 }): ReactNode {
-  if (requests.length === 0) return null;
+  if (read.state === "error") {
+    return read.retry === undefined ? null : (
+      <div className="p-3">
+        <ReadFailure fault={read} noun="the secret requests" />
+      </div>
+    );
+  }
+  if (read.state !== "ready" || read.data.length === 0) return null;
   return (
-    <FoldGroup count={requests.length} title="Secret requests">
-      {requests.map((request) => {
-        const Icon = request.machine ? MonitorIcon : KeyRoundIcon;
-        return (
-          <ListRow
-            description={request.agent ?? "No session named"}
-            descriptionEnd={<Time now={now} value={request.at} />}
-            end={
-              // Above the row's click area, so the pointer reaches the link.
-              <span className="relative flex">
-                <Review request={request} />
-              </span>
-            }
-            key={request.id}
-            leading={<Icon aria-hidden className="size-4 text-muted-foreground" />}
-            title={request.name}
-          />
-        );
-      })}
+    <FoldGroup count={read.data.length} title="Secret requests">
+      {read.data.map((request) => (
+        <SecretRequestRow key={request.id} now={now} request={request} />
+      ))}
     </FoldGroup>
   );
 }

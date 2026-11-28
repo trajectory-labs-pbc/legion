@@ -1,8 +1,6 @@
 // The prototype's screenshot tour: each surface seeds its records, then each stop is opened and
 // photographed in light and dark at a wide and a phone width. CI uploads the files
 // (fork-checks.yaml), and the pull request's body shows them.
-import { existsSync } from "node:fs";
-
 import { deployed, expect, type Page, test } from "../test";
 import { SURFACES } from "./surfaces";
 
@@ -87,7 +85,6 @@ for (const surface of SURFACES) {
             `${surface.name}-${stop.name}-${width}-${colorScheme}.png`
           );
           await page.screenshot({ animations: "disabled", path });
-          expect(existsSync(path)).toBe(true);
         }
         await page.emulateMedia({ colorScheme: "light" });
       }

@@ -83,6 +83,7 @@ function PlainInboxRow({
         aria-current={open ? "true" : undefined}
         data-highlighted={cursor.highlighted === facts.id ? "" : undefined}
         data-inbox-row={facts.id}
+        data-record-id={facts.id}
         facts={facts}
         now={now}
         onPointerMove={() => {

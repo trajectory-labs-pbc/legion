@@ -3,8 +3,7 @@ import { Avatar, AvatarFallback } from "@legion/ui/components/avatar";
 import { Checkbox } from "@legion/ui/components/checkbox";
 import { Time } from "@legion/ui/components/time";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@legion/ui/components/tooltip";
-import { isDrawn } from "@legion/ui/lib/utils";
-import { cn } from "cn";
+import { cn, isDrawn } from "@legion/ui/lib/utils";
 import { Bot, Check, CircleHelp, Diamond, type LucideIcon, Reply, Sparkles } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 

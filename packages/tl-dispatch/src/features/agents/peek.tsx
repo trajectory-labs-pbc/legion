@@ -3,7 +3,7 @@ import { Button } from "@legion/ui/components/button";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
 import { panelMotion } from "@legion/ui/lib/overlay-styles";
-import { cn } from "cn";
+import { cn } from "@legion/ui/lib/utils";
 import { XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 

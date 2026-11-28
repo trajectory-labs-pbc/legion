@@ -1,6 +1,6 @@
 import { Pane } from "@legion/ui/blocks/pane";
 import { panelMotion } from "@legion/ui/lib/overlay-styles";
-import { cn } from "cn";
+import { cn } from "@legion/ui/lib/utils";
 import type { ReactNode } from "react";
 
 import { CommandButton } from "@/commands/command-button";

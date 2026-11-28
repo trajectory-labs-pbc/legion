@@ -241,6 +241,14 @@ export const OWN_ELEMENTS: Readonly<Record<string, { own: string; upstream: stri
     upstream:
       '< Navigate replace to = { buildInboxPath ( { filters : { type : [ "reply" ] } } ) } / >',
   },
+  "/projects/:key": {
+    own: "< ProjectIssuesPage page = { routes . project . overview } / >",
+    upstream: "< ProjectPage / >",
+  },
+  "/projects/:key/issues": {
+    own: "< ProjectIssuesPage page = { routes . project . issues } / >",
+    upstream: "< ProjectPage / >",
+  },
 };
 
 /** A path from the root: upstream writes its last route `*`, and navigation's grammar `/*`. */
