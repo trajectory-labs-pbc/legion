@@ -110,9 +110,10 @@ export function routeMarks(s: Seeded): Readonly<Record<string, RouteMark>> {
       mark: heading("Inbox"),
       lands: { pathname: "/" },
     },
+    // The frame's h1 draws before the page reads; the code's section heading is the page's own.
     "/credentials/machine": {
       href: "/credentials/machine",
-      mark: s.machineLogin ? heading("Enter machine login code") : NOT_FOUND,
+      mark: s.machineLogin ? heading("Enter machine login code", 2) : NOT_FOUND,
     },
     "/agents": { href: "/agents", mark: heading("Agents") },
     "/agents/broadcasts": { href: "/agents/broadcasts", mark: heading("Broadcasts") },

@@ -109,6 +109,9 @@ async function issueFrameDrawn(page: Page): Promise<void> {
 }
 
 const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name });
+/** The machine login page's code section heading, under the frame's "Machine login" h1. */
+const codeHeading = (page: Page) =>
+  page.getByRole("heading", { level: 2, name: "Enter machine login code" });
 const inboxHeading = (page: Page) => [heading(page, "Inbox")];
 const onInbox = {
   href: "/",
@@ -124,7 +127,7 @@ const machineLogin: Region = {
   name: "machine login page",
   href: "/credentials/machine",
   selector: MAIN,
-  ready: (page) => [heading(page, "Enter machine login code")],
+  ready: (page) => [heading(page, "Machine login"), codeHeading(page)],
 };
 
 const regions: readonly Region[] = [
@@ -405,7 +408,7 @@ const appendInput = (parent: Locator) =>
 
 test("an input without its label fails the scan in a fork region", async ({ page }) => {
   await openRegion(page, machineLogin);
-  await appendInput(heading(page, "Enter machine login code").locator(".."));
+  await appendInput(codeHeading(page).locator(".."));
   const findings = await scan(page, machineLogin);
   expect(findings.map(({ rule, impact, scheme }) => ({ rule, impact, scheme }))).toEqual([
     { rule: "label", impact: "critical", scheme: "light" },
