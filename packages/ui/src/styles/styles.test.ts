@@ -69,8 +69,8 @@ const SHADOW_STACK =
   "var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)";
 const INSET_EDGE = "inset 0 0 0 1px var(--tw-inset-ring-color, currentcolor)";
 const DURATIONS = new Set([
-  "150ms",
-  "200ms",
+  "var(--duration-popup)",
+  "var(--duration-modal)",
   "initial",
   "var(--tw-duration, var(--default-transition-duration))",
 ]);
@@ -251,7 +251,8 @@ describe("the generated CSS", () => {
       "styles/globals.css",
       "styles/theme.css",
     ]);
-    expect(generated.toString()).toContain(".motion-safe\\:duration-150");
+    expect(generated.toString()).toContain(".motion-safe\\:duration-\\(--duration-popup\\)");
+    expect(generated.toString()).toContain(".motion-safe\\:starting\\:opacity-0");
     expect(generated.toString()).toContain(".data-highlighted\\:inset-ring");
   });
 
@@ -290,6 +291,11 @@ const MUTATIONS: readonly (readonly [string, Mutation, string])[] = [
   ["a transition in CSS", { css: `${globalsText}\n.x { transition: opacity 1s; }` }, "shorthand"],
   ["a long fade", { extra: ["duration-300"] }, "a duration outside 150 to 200 ms"],
   ["a short fade", { extra: ["duration-100"] }, "a duration outside 150 to 200 ms"],
+  [
+    "a duration that names no token",
+    { extra: ["motion-safe:duration-150"] },
+    "a duration outside 150 to 200 ms",
+  ],
   ["a delay", { extra: ["delay-75"] }, "a delay"],
   ["a fade that ignores reduced motion", { extra: ["transition-opacity"] }, "reduced-motion"],
   ["an animation", { extra: ["motion-safe:animate-pulse"] }, "an animation"],
