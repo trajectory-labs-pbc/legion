@@ -72,11 +72,13 @@ const INSET_EDGE = "inset 0 0 0 1px var(--tw-inset-ring-color, currentcolor)";
 // A fade's length and a layer name a token the theme declares on :root; a `transition-*`
 // class's own length is the duration class's, or the default.
 const DURATIONS = new Set(["initial", "var(--tw-duration, var(--default-transition-duration))"]);
-// The variables the theme's :root alone declares, and the names it gives them.
-const ROOT_ONLY = /^--(layer|duration)-|^--disabled-opacity$/;
-const ROOT_TOKENS = new Set<string>();
 /** The variable `value` names, when it is `var(--name)` and nothing more. */
 const varName = (value: string | undefined) => value?.match(/^var\((--[\w-]+)\)$/)?.[1];
+const LAYER = "--layer-";
+const DURATION = "--duration-";
+// The variables the theme's :root alone declares, and the names it gives them.
+const ROOT_ONLY = new RegExp(`^(${LAYER}|${DURATION})|^--disabled-opacity$`);
+const ROOT_TOKENS = new Set<string>();
 postcss.parse(readFileSync(join(src, "styles/theme.css"), "utf8")).walkDecls(ROOT_ONLY, (decl) => {
   if (where(decl) === ":root") ROOT_TOKENS.add(decl.prop);
 });
@@ -133,14 +135,14 @@ function designProblems(css: Root): string[] {
     if (prop === "transition-duration" || prop === "--tw-duration") {
       // A swipe moves with the finger, so nothing fades while it lasts.
       const swipe = value === "0ms" && where(decl).includes("[data-swiping]");
-      if (!DURATIONS.has(value) && !namesRoot(value, "--duration-") && !swipe) {
+      if (!DURATIONS.has(value) && !namesRoot(value, DURATION) && !swipe) {
         say(decl, text, "a duration that names no theme token");
       }
     }
-    if (/^--duration-/.test(prop) && value !== "150ms" && value !== "200ms") {
+    if (prop.startsWith(DURATION) && value !== "150ms" && value !== "200ms") {
       say(decl, text, "a duration outside 150 to 200 ms");
     }
-    if (prop === "z-index" && !namesRoot(value, "--layer-")) {
+    if (prop === "z-index" && !namesRoot(value, LAYER)) {
       say(decl, text, "a layer that names no theme token");
     }
     if (ROOT_ONLY.test(prop)) {
@@ -698,7 +700,7 @@ describe("the theme", () => {
   it("has a pair for every text colour the components use", () => {
     const texts = new Set<string>();
     generated.walkDecls("color", (decl) => {
-      const token = decl.value.match(/^var\(--([\w-]+)\)$/)?.[1];
+      const token = varName(decl.value)?.slice(2);
       if (token !== undefined && THEMES.light.has(token)) texts.add(token);
     });
     expect(texts.size).toBeGreaterThan(5);
