@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { QueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import { inboxQuery } from "@/upstream/queries";
 import { renderApp } from "../../tests/app";
 import { GlobalCommands } from "../../tests/global-shell";
 import { INBOX_TWO_FOR_READER, inboxReads, unasked } from "../../tests/inbox";
@@ -15,6 +16,9 @@ import {
 } from "../../tests/network";
 import { settle, sleep, tooltipOf } from "../../tests/react";
 import { CompactHeader } from "./compact-header";
+
+/** The key of the Inbox read the refusals answer. */
+const INBOX_KEY = inboxQuery().queryKey;
 
 const PEEK = "Peek inbox";
 
@@ -130,7 +134,7 @@ describe("CompactHeader", () => {
         client
       );
       // The refusal landed, and the header drew what it makes of it.
-      await waitFor(() => refusalLanded(client, status));
+      await waitFor(() => refusalLanded(client, INBOX_KEY, status));
       await sleep(100);
       expect(header.textContent).not.toContain("Inbox count");
       expect(header.querySelector("button[aria-busy], [role='alert']")).toBeNull();

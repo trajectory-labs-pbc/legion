@@ -1,4 +1,4 @@
-import type { QueryClient } from "@tanstack/react-query";
+import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import { waitFor as waitForExpectation } from "@testing-library/react";
 import { http } from "msw";
 import { ApiError } from "@/upstream/api";
@@ -86,12 +86,11 @@ export const waitFor = (done: () => boolean) =>
     if (!done()) throw new Error("the awaited state never came");
   });
 
-/** Whether a read `client` holds was last answered with `status`. */
-export const refusalLanded = (client: QueryClient, status: number) =>
-  client
-    .getQueryCache()
-    .getAll()
-    .some((query) => query.state.error instanceof ApiError && query.state.error.status === status);
+/** Whether the read `client` holds under `key` was last answered with `status`. */
+export const refusalLanded = (client: QueryClient, key: QueryKey, status: number) => {
+  const error = client.getQueryState(key)?.error;
+  return error instanceof ApiError && error.status === status;
+};
 
 /** The client's error for a read the server answered with `status`, `error` its words and `code`. */
 export const answered = (status: number, error = "no", code = codeOf(status)) =>

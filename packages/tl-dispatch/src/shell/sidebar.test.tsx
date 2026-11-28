@@ -3,6 +3,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { screen } from "@testing-library/react";
 import { NAV_DESTINATIONS, type NavName } from "@/commands/destinations";
 import type { AuthenticatedUser, InboxRow } from "@/upstream/contract";
+import { inboxQuery } from "@/upstream/queries";
 import { renderApp } from "../../tests/app";
 import { compiledDeclarations } from "../../tests/design-rules";
 import { INBOX_TWO_FOR_READER, inboxReads, type ReadAnswer, unasked } from "../../tests/inbox";
@@ -20,6 +21,9 @@ import { settle, sleep, tooltipOf } from "../../tests/react";
 import { useGlobalCommands } from "./global-commands";
 import { Sidebar, SidebarView } from "./sidebar";
 import type { SectionRead, SidebarData } from "./sidebar-data";
+
+/** The key of the Inbox read the refusals answer. */
+const INBOX_KEY = inboxQuery().queryKey;
 
 const mounted: { unmount(): void }[] = [];
 afterEach(() => {
@@ -484,7 +488,7 @@ describe("the sidebar", () => {
         peek: true,
       });
       // The refusal landed, and the row drew what it makes of it.
-      await waitFor(() => refusalLanded(client, status));
+      await waitFor(() => refusalLanded(client, INBOX_KEY, status));
       await sleep(100);
       const row = container.querySelector('nav a[href="/"]')?.closest("li");
       expect(numberOf(row?.querySelector("a") ?? null)).toBeNull();
@@ -500,7 +504,7 @@ describe("the sidebar", () => {
     let inbox: () => ShellAnswer = refused;
     const answer = inboxReads({ inbox: () => inbox(), unread: 3 });
     mount("/agents", { answer, client });
-    await waitFor(() => refusalLanded(client, 403));
+    await waitFor(() => refusalLanded(client, INBOX_KEY, 403));
     for (const view of mounted.splice(0)) view.unmount();
 
     const again = Promise.withResolvers<Response>();
@@ -512,7 +516,7 @@ describe("the sidebar", () => {
     expect(retry()).toBeNull();
 
     again.resolve(refused());
-    await waitFor(() => refusalLanded(client, 403));
+    await waitFor(() => refusalLanded(client, INBOX_KEY, 403));
     await sleep(100);
     expect(retry()).toBeNull();
   });
