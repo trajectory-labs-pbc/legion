@@ -75,6 +75,8 @@ const DURATIONS = new Set(["initial", "var(--tw-duration, var(--default-transiti
 // The variables the theme's :root alone declares, and the names it gives them.
 const ROOT_ONLY = /^--(layer|duration)-|^--disabled-opacity$/;
 const ROOT_TOKENS = new Set<string>();
+/** The variable `value` names, when it is `var(--name)` and nothing more. */
+const varName = (value: string | undefined) => value?.match(/^var\((--[\w-]+)\)$/)?.[1];
 postcss.parse(readFileSync(join(src, "styles/theme.css"), "utf8")).walkDecls(ROOT_ONLY, (decl) => {
   if (where(decl) === ":root") ROOT_TOKENS.add(decl.prop);
 });
@@ -100,7 +102,7 @@ function designProblems(css: Root): string[] {
   };
   /** Whether `value` is `var(...)` of a token of the theme's :root whose name starts with `prefix`. */
   const namesRoot = (value: string, prefix: string) => {
-    const name = value.match(/^var\((--[\w-]+)\)$/)?.[1] ?? "";
+    const name = varName(value) ?? "";
     return name.startsWith(prefix) && ROOT_TOKENS.has(name);
   };
   // Each token of the theme's :root is declared there once, and nowhere else.
@@ -294,8 +296,7 @@ describe("the generated CSS", () => {
       });
       return found;
     };
-    const onRoot = (value: string | undefined) =>
-      declared(":root", value?.match(/^var\((--[\w-]+)\)$/)?.[1] ?? "");
+    const onRoot = (value: string | undefined) => THEMES.light.get(varName(value)?.slice(2) ?? "");
     expect([
       onRoot(declared(".z-raised", "z-index")),
       onRoot(declared(".z-overlay", "z-index")),
