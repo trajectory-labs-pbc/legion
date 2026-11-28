@@ -85,7 +85,7 @@ export function DeliveryHeader({
       count={count}
       tabs={[
         {
-          label: "Delivery",
+          label: "Timeline",
           link: <PageLink page={routes.delivery.delivery} />,
           current: current === "delivery",
         },
@@ -95,7 +95,7 @@ export function DeliveryHeader({
           current: current === "pipeline",
         },
       ]}
-      title={current === "delivery" ? "Delivery" : "Pipeline"}
+      title="Delivery"
     />
   );
 }

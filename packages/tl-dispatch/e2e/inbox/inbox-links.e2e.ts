@@ -83,7 +83,11 @@ test("INB-3 /replies lands on the Inbox's reply rows, with no history entry of i
 test("INB-4 /answers opens Answered by you, with the reader's answers", async ({ inbox, page }) => {
   const answered = await inbox.answered("Ship the canary first?");
   await page.goto("/answers");
-  await expect(page.getByRole("heading", { level: 1, name: "Answered by you" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Inbox" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Answered" })).toHaveAttribute(
+    "aria-current",
+    "page"
+  );
   await expect(main(page).getByRole("listitem").filter({ hasText: answered.text })).toBeVisible();
 });
 

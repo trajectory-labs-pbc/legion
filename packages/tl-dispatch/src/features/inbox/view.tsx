@@ -31,8 +31,8 @@ import { InboxPane } from "./pane";
 import { SecretRequests } from "./secret-requests";
 
 const TABS = [
-  { label: "Inbox", link: <PageLink page={routes.inbox.home} />, current: true },
-  { label: "Answered by you", link: <PageLink page={routes.inbox.answers} />, current: false },
+  { label: "Open", link: <PageLink page={routes.inbox.home} />, current: true },
+  { label: "Answered", link: <PageLink page={routes.inbox.answers} />, current: false },
 ];
 
 /** Upstream's parts that the Inbox draws until it rebuilds them. The page hands them over, since

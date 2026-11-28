@@ -14,8 +14,8 @@ import { useDocumentTitle } from "@/upstream/shell";
 import { InboxListBoundary } from "./list-states";
 
 const TABS = [
-  { label: "Inbox", link: <PageLink page={routes.inbox.home} />, current: false },
-  { label: "Answered by you", link: <PageLink page={routes.inbox.answers} />, current: true },
+  { label: "Open", link: <PageLink page={routes.inbox.home} />, current: false },
+  { label: "Answered", link: <PageLink page={routes.inbox.answers} />, current: true },
 ];
 
 /** The ask's own place, which the whole row links to: its issue's ask, or its document. */
@@ -69,7 +69,7 @@ export function AnswersPage(): ReactNode {
     ) : null;
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      <ViewHeader tabs={TABS} title="Answered by you" />
+      <ViewHeader tabs={TABS} title="Inbox" />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <InboxListBoundary empty={empty} read={answered}>
           {answered.state === "ready" ? (

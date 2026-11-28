@@ -1,5 +1,4 @@
-import { ViewHeader as HeaderRow } from "@legion/ui/blocks/view-header";
-import { NavRow } from "@legion/ui/components/nav";
+import { ViewHeader as HeaderRow, HeaderTab } from "@legion/ui/blocks/view-header";
 import type { ReactElement, ReactNode } from "react";
 
 /** One of a page's views, as a tab of its header: a link to the view. */
@@ -11,17 +10,8 @@ export interface ViewTab {
   current: boolean;
 }
 
-/** One tab: a link to its view, current while the view shows. A page may draw one outside the
- *  header, as the Machines window strip does. */
-export function ViewTabLink({ tab }: { tab: ViewTab }): ReactNode {
-  return (
-    <NavRow aria-current={tab.current ? "page" : undefined} render={tab.link}>
-      {tab.label}
-    </NavRow>
-  );
-}
-
-/** A view's header row, with the page's views as tabs that link to each (FR3). */
+/** A view's header row, with the page's views as tabs that link to each (FR3). The title names
+ *  the set of views and shows on each; a tab never repeats it. */
 export function ViewHeader({
   title,
   count,
@@ -41,13 +31,18 @@ export function ViewHeader({
         tabs.length === 0 ? undefined : (
           <nav aria-label={`${title} views`} className="flex items-center gap-1">
             {tabs.map((tab) => (
-              <ViewTabLink key={tab.label} tab={tab} />
+              <HeaderTab
+                aria-current={tab.current ? "page" : undefined}
+                key={tab.label}
+                render={tab.link}
+              >
+                {tab.label}
+              </HeaderTab>
             ))}
           </nav>
         )
       }
-      // When the first tab repeats the title, the tab shows it; the h1 keeps it for readers.
-      title={tabs[0]?.label === title ? <span className="sr-only">{title}</span> : title}
+      title={title}
     />
   );
 }

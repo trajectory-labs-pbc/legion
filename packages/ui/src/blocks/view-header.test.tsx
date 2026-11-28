@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { render, screen } from "@testing-library/react";
 
-import { ViewHeader } from "#registry/legion/blocks/view-header";
+import { HeaderTab, ViewHeader } from "#registry/legion/blocks/view-header";
 
 describe("ViewHeader", () => {
   it("is one 44 px row with a line under it: the control, the h1, the count, the tabs, then the end", () => {
@@ -40,5 +40,24 @@ describe("ViewHeader", () => {
     expect(screen.getByRole("link", { name: "Tab" }).parentElement?.className).toContain(
       "overflow-hidden"
     );
+  });
+
+  it("draws a tab as a 28 px link with the shape of a highlight, muted while open", () => {
+    render(
+      <>
+        <HeaderTab aria-current="page" href="/">
+          Open
+        </HeaderTab>
+        <HeaderTab href="/answers">Answered</HeaderTab>
+      </>
+    );
+    const open = screen.getByRole("link", { name: "Open" }).className.split(" ");
+    for (const name of ["h-control-sm", "rounded-md", "px-2", "aria-[current=page]:bg-muted"]) {
+      expect(open).toContain(name);
+    }
+    expect(open).toContain("hover:bg-secondary");
+    // No sidebar token on the content panel.
+    expect(open.filter((name) => name.includes("sidebar"))).toEqual([]);
+    expect(screen.getByRole("link", { name: "Answered" }).getAttribute("aria-current")).toBeNull();
   });
 });
