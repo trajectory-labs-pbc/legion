@@ -11,10 +11,11 @@ import {
   nextPageSize,
   pageOfRows,
 } from "@/data/inbox/list";
-import { type InboxRowFacts, rowFacts } from "@/data/inbox/row";
+import { type InboxRowFacts, rowFacts, rowOwner } from "@/data/inbox/row";
 import { usePlainRowText } from "@/data/inbox/row-words";
 import { List, type ListGroup } from "@/parts/list";
 import { NeedsYouMark } from "@/parts/needs-you";
+import { OwnerRef } from "./owner-ref";
 import { InboxRowView } from "./row";
 
 /** Where the list's pointer and keys stand: the highlighted row, the open one, and the folds. */
@@ -64,7 +65,8 @@ function PlainInboxRow({
   urgencyShown: boolean;
   cursor: ListCursor;
 }): ReactNode {
-  const { owner, title, preview, reads } = usePlainRowText(row);
+  const { title, preview, reads } = usePlainRowText(row);
+  const owner = rowOwner(row);
   const open = cursor.open === facts.id;
   return (
     <>
@@ -79,7 +81,8 @@ function PlainInboxRow({
         onPointerMove={() => {
           if (cursor.highlighted !== facts.id) cursor.onHighlight(facts.id);
         }}
-        owner={owner}
+        // Plain: the row is a button.
+        owner={owner === undefined ? undefined : <OwnerRef owner={owner} plain />}
         preview={preview}
         render={<button onClick={() => cursor.onOpen(facts.id)} type="button" />}
         title={title}

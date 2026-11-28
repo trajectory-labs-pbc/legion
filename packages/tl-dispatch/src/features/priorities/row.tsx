@@ -4,9 +4,8 @@ import { Time } from "@legion/ui/components/time";
 import type { ReactNode } from "react";
 
 import type { PriorityRow } from "@/data/priority";
-import { PageLink } from "@/navigation/page-link";
-import { routes } from "@/navigation/routes";
 import { Assignee } from "@/parts/issue-row";
+import { PriorityLink } from "@/parts/refs";
 import { WorkCounts } from "./details";
 
 /**
@@ -44,7 +43,7 @@ export function PriorityListRow({
         </Text>
       }
       onPointerMove={() => onHighlight(row.id)}
-      render={<PageLink page={routes.priorities.priority} params={{ id: row.id }} />}
+      render={<PriorityLink id={row.id} />}
       title={row.title}
     />
   );

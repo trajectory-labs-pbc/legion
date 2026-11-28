@@ -15,8 +15,10 @@ import {
   useDeliveryTimeline,
 } from "@/data/delivery";
 import { useAddress, usePageNavigate } from "@/navigation/hooks";
+import { safeExternalHref } from "@/navigation/references";
 import { routes } from "@/navigation/routes";
 import { type ChartToken, useChartColors } from "@/parts/chart";
+import { PullRequestLink, PullRequestRef } from "@/parts/refs";
 import { useDocumentTitle } from "@/upstream/shell";
 import { DeliveryTimeline, type TimelineSelection } from "@/upstream/widgets/delivery-timeline";
 import {
@@ -24,7 +26,6 @@ import {
   DeliveryHeader,
   DeliveryRead,
   dayPoints,
-  ExternalLink,
   minutesText,
   percentText,
   Verdict,
@@ -145,15 +146,9 @@ function MergeRow({ pr, dot, now }: { pr: DeliveryPR; dot: string; now: Date }):
         </span>
       }
       leading={<span aria-hidden className={cn("size-2 shrink-0 rounded-full", dot)} />}
-      render={<ExternalLink href={pr.url} />}
-      title={
-        <span className="flex min-w-0 items-baseline gap-2">
-          <Text className="shrink-0 tabular-nums" tone="muted">
-            #{pr.number}
-          </Text>
-          <span className="truncate">{pr.title}</span>
-        </span>
-      }
+      render={<PullRequestLink url={pr.url} />}
+      // Plain: the row is the link.
+      title={<PullRequestRef number={pr.number} plain title={pr.title} url={pr.url} />}
     />
   );
 }
@@ -175,7 +170,8 @@ function DeliveryBody({ data }: { data: DeliveryTimelineWithMeasures }): ReactNo
       selection.kind === "pr"
         ? props.prs.find((pr) => pr.id === selection.id)?.url
         : props.runs.find((run) => run.id === selection.id)?.url;
-    if (url !== undefined) window.open(url, "_blank", "noreferrer");
+    const href = url === undefined ? null : safeExternalHref(url);
+    if (href !== null) window.open(href, "_blank", "noreferrer");
   };
   return (
     <div className="flex flex-col gap-6 overflow-y-auto px-6 py-4">

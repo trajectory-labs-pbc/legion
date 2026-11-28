@@ -53,6 +53,25 @@ const actorOf = (author: { kind: string; id: string }): RowActor =>
 
 export type { InboxListRow } from "@/upstream/logic/inbox";
 
+/** The record a row belongs to, as a ref draws it: its issue, its document, or its agent. */
+export type RowOwner =
+  | { kind: "issue"; key: string }
+  | { kind: "document"; project: string; slug: string; name: string }
+  | { kind: "agent"; sessionId: string; name: string };
+
+export function rowOwner(row: InboxListRow): RowOwner | undefined {
+  const key = rowIssueKey(row);
+  if (key !== undefined) return { kind: "issue", key };
+  const document = row.kind === "ask" ? row.ask.document : row.thread.document;
+  if (document !== undefined) {
+    const { project, slug, name } = document;
+    return { kind: "document", project, slug, name };
+  }
+  const session = row.kind === "thread" ? row.thread.session : undefined;
+  if (session === undefined) return undefined;
+  return { kind: "agent", sessionId: session.id, name: session.name };
+}
+
 /** The issue a row belongs to, which its page opens; none for a document's or an agent's row. */
 export function rowIssueKey(row: InboxListRow): string | undefined {
   return (row.kind === "ask" ? askIssueKey(row.ask) : row.thread.issue?.key) ?? undefined;

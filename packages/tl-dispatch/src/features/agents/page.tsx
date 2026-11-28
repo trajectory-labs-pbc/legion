@@ -16,10 +16,10 @@ import {
   useAgentsList,
 } from "@/data/agents";
 import { usePageNavigate } from "@/navigation/hooks";
-import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
 import { FoldGroup } from "@/parts/fold-group";
 import { NeedsYouMark } from "@/parts/needs-you";
+import { AgentLink } from "@/parts/refs";
 import { ViewHeader } from "@/parts/view-header";
 
 import { AgentPeek } from "./peek";
@@ -102,7 +102,7 @@ function AgentGroupSection({
             </span>
           }
           onPointerEnter={() => onHighlight(agent.sessionId)}
-          render={<PageLink page={routes.agents.live} params={{ sessionId: agent.sessionId }} />}
+          render={<AgentLink sessionId={agent.sessionId} />}
           title={agent.name}
         />
       ))}
