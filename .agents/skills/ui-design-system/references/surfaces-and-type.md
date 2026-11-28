@@ -12,7 +12,7 @@ The tokens are in `tokens.md`.
 
 **SU4** No divider between rows of a list or a table. A 1 px `border-border` line separates the header from the content, the properties panel from the main column, and one section from the next. Linear: the 2026 refresh's fewer separators. Check: reviewer.
 
-**SU5** A floating surface (menu, popover, combobox, tooltip, hover card, command menu, toast) is `bg-popover` with a 1 px `border-border` edge. A modal (dialog, alert dialog, drawer) is `bg-popover` with `bg-scrim/50` behind it. Check: the components' tests in `packages/ui`; reviewer.
+**SU5** A floating surface (menu, popover, combobox, tooltip, hover card, command menu, toast) is `bg-popover` with a 1 px `border-border` edge. A modal (dialog, alert dialog, sheet, drawer) has `bg-scrim/50` behind it. Its panel is `bg-popover`; a sheet's panel is `bg-background` (tokens.md). Check: the components' tests in `packages/ui`; reviewer.
 
 **SU6** Corners are steps of one `--radius` (8 px): `rounded-sm` 4, `rounded-md` 6, `rounded-lg` 8 and `rounded-xl` 12 px, and `rounded-badge` for a badge. One edit of `--radius` changes every corner. Only a dot or an avatar is round. `packages/ui/README.md` lists the parts that are round in the components. Linear: round corners at small radii. Check: the design-rule radius tests.
 
