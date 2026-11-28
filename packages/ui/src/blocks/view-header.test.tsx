@@ -64,7 +64,12 @@ describe("ViewHeader", () => {
       </>
     );
     const open = screen.getByRole("link", { name: "Open" }).className.split(" ");
-    for (const name of ["h-control-sm", "rounded-md", "px-2", "aria-[current=page]:bg-muted"]) {
+    for (const name of [
+      "h-control-sm",
+      "rounded-md",
+      "px-2",
+      "aria-[current=page]:bg-row-selected",
+    ]) {
       expect(open).toContain(name);
     }
     expect(open).toContain("hover:bg-secondary");

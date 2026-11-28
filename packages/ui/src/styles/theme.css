@@ -181,7 +181,7 @@
   --popover-foreground: #f5f4f2;
   --primary: #f5f4f2;
   --primary-foreground: #141311;
-  --secondary: #272622;
+  --secondary: #232220;
   --secondary-foreground: #f5f4f2;
   /* An open or selected row (LR3): about 1.25:1 on a card, a clear step past the highlight. */
   --row-selected: #2e2c28;
@@ -239,7 +239,7 @@
     --popover-foreground: #f5f4f2;
     --primary: #f5f4f2;
     --primary-foreground: #141311;
-    --secondary: #272622;
+    --secondary: #232220;
     --secondary-foreground: #f5f4f2;
     /* An open or selected row (LR3): about 1.25:1 on a card, a clear step past the highlight. */
     --row-selected: #2e2c28;

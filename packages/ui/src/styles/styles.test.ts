@@ -664,6 +664,15 @@ describe("the theme", () => {
     }
   });
 
+  it.each(
+    Object.entries(THEMES)
+  )("keeps a highlighted row a visible step from a group header row, %s", (_name, tokens) => {
+    // The two sit next to each other in a grouped list; dark had them one colour (1.003:1).
+    expect(contrast(colour(tokens, "secondary"), colour(tokens, "muted"))).toBeGreaterThanOrEqual(
+      1.015
+    );
+  });
+
   it("has a pair for every text colour the components use", () => {
     const texts = new Set<string>();
     generated.walkDecls("color", (decl) => {

@@ -80,7 +80,7 @@ function Options({ answer }: { answer: AskAnswer }): ReactNode {
     return (
       // biome-ignore lint/a11y/noLabelWithoutControl: the option's radio or box sits inside the label
       <label
-        className="flex items-start gap-3 rounded-md px-3 py-2 hover:bg-secondary data-picked:bg-muted"
+        className="flex items-start gap-3 rounded-md px-3 py-2 hover:bg-secondary data-picked:bg-row-selected"
         data-picked={picked ? "" : undefined}
         key={option.label}
       >

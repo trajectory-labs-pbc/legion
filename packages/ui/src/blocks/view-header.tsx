@@ -54,7 +54,7 @@ function ViewHeader({
   );
 }
 
-/** One of a view's tabs (FR3): a 28 px link, `bg-secondary` under the pointer and `bg-muted` while
+/** One of a view's tabs (FR3): a 28 px link, `bg-secondary` under the pointer and `bg-row-selected` while
  *  its view shows (`aria-current="page"`). A tab that starts its line takes `-ml-2`, so its label,
  *  not its fill, is on the gutter (GP2). `render` gives the link. */
 function HeaderTab({ className, render, ...props }: useRender.ComponentProps<"a">) {
@@ -65,7 +65,7 @@ function HeaderTab({ className, render, ...props }: useRender.ComponentProps<"a"
       "data-slot": "header-tab",
       className: cn(
         textVariants({ tone: "muted" }),
-        "flex h-control-sm shrink-0 items-center rounded-md px-2 hover:bg-secondary hover:text-foreground aria-[current=page]:bg-muted aria-[current=page]:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+        "flex h-control-sm shrink-0 items-center rounded-md px-2 hover:bg-secondary hover:text-foreground aria-[current=page]:bg-row-selected aria-[current=page]:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
         className
       ),
       ...props,

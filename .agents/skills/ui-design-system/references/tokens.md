@@ -18,8 +18,8 @@ The theme is a shadcn theme on CSS variables. Change a token only in `packages/u
 | `background` | The frame: the window behind the content panel, the sidebar and its header. Also the panel of a sheet. |
 | `sidebar` | The same colour as `background`, in light and in dark: the sidebar is part of the frame (FR2). |
 | `card` | The content panel, where lists, boards and record views draw. |
-| `secondary` | The highlighted row on the content panel, whether the pointer or the keyboard put it there. Also the hover of an outline or a ghost button. |
-| `row-selected` | A list row that is open in a pane or a peek, or selected (LR3). About 1.25:1 on a card, and 1.08:1 or more from `secondary`. |
+| `secondary` | The highlighted row on the content panel, whether the pointer or the keyboard put it there. Also the hover of an outline or a ghost button, a view tab and an ask's option. Never the same fill as `muted`, since a highlighted row sits beside a group header row (1.015:1 or more). |
+| `row-selected` | A list row that is open in a pane or a peek, or selected (LR3); the current view tab (FR3) and a picked option (SU3). About 1.25:1 on a card, and 1.08:1 or more from `secondary`, so it stays the stronger fill under the pointer. |
 | `muted` | A group header row, and a quiet fill such as a count chip or a code block. |
 | `accent` | Hover inside a menu or a popover. Do not use it on the content panel. |
 | `sidebar-accent` | The current row in the sidebar. The hovered row is `sidebar-accent/50`, so hover and current differ. The current row keeps its weight, so its label does not change width. |
