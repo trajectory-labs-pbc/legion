@@ -88,16 +88,16 @@ type FailedRead<E> = Extract<Read<unknown, E>, { state: "error" }>;
 export function failedTogether<E>(reads: readonly Read<unknown, E>[]): FailedRead<E> | undefined {
   const failed = reads.filter((read): read is FailedRead<E> => read.state === "error");
   if (failed.length === 0) return undefined;
-  const failure = failureOf(failed.map((read) => read.refusal ?? "retryable"));
-  const retrying = failed.some((read) => read.retrying);
-  const shown = failed.find((read) => (read.refusal ?? "retryable") === failure);
-  if (failure !== "retryable") {
-    return { state: "error", error: shown?.error ?? null, retrying, refusal: failure };
-  }
-  return {
+  const kinds = failed.map((read) => read.refusal ?? "retryable");
+  const failure = failureOf(kinds);
+  const base = {
     state: "error",
-    error: shown?.error ?? null,
-    retrying,
+    error: failed[kinds.indexOf(failure)].error,
+    retrying: failed.some((read) => read.retrying),
+  } as const;
+  if (failure !== "retryable") return { ...base, refusal: failure };
+  return {
+    ...base,
     retry: () => {
       for (const read of failed) read.retry?.();
     },
