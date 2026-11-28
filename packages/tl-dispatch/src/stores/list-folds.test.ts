@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 
 import { useListFolds } from "./list-folds";
 
@@ -7,6 +7,8 @@ const stored = () => JSON.parse(window.localStorage.getItem(KEY) ?? "null");
 const toggle = (list: string, group: string) => useListFolds.getState().toggleFold(list, group);
 
 describe("list folds", () => {
+  beforeEach(() => useListFolds.setState({ folded: {} }));
+
   test("a fold is kept per list, under the fork's prefix, and opening the group forgets it", () => {
     toggle("agents.state", "idle");
     toggle("project-issues.status", "idle");
@@ -18,5 +20,11 @@ describe("list folds", () => {
       },
       version: 1,
     });
+  });
+
+  test("opening a list's last folded group leaves no entry for the list", () => {
+    toggle("agents.state", "idle");
+    toggle("agents.state", "idle");
+    expect(stored()).toEqual({ state: { folded: {} }, version: 1 });
   });
 });
