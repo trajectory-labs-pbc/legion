@@ -1,3 +1,4 @@
+import { flushLayout } from "@/navigation/page";
 import { pageRoute } from "@/navigation/page-route";
 import { routes } from "@/navigation/routes";
 import type { AppPage } from "@/shell/page-layout";
@@ -8,7 +9,7 @@ export const notFound = {
   id: "not-found",
   server: "fork",
   routes: {
-    any: pageRoute({ ...routes["not-found"].any, element: <NotFoundPage /> }),
+    any: pageRoute({ ...routes["not-found"].any, element: <NotFoundPage />, layout: flushLayout }),
   },
   // Upstream's own pages still draw NotFoundPage.tsx, so the shell keeps it (src/views.ts).
   views: [],

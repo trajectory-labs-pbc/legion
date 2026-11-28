@@ -132,7 +132,8 @@ function Measures({ data }: { data: DeliveryTimelineWithMeasures }): ReactNode {
 }
 
 /** A merged pull request as one row: its repository's colour, its number and title, then its
- *  repository by name, whether it reached production, and when it merged. The row opens the pull
+ *  repository by name, whether it reached production, and when it merged. Below 768 px the end
+ *  keeps one part, the time, else the state, so the title keeps its room. The row opens the pull
  *  request. */
 function MergeRow({
   pr,
@@ -150,10 +151,14 @@ function MergeRow({
     <ListRow
       end={
         <span className="flex items-center gap-2">
-          <Text size="caption" tone="muted">
+          <Text className="hidden md:inline" size="caption" tone="muted">
             {repo}
           </Text>
-          <Text size="caption" tone="muted">
+          <Text
+            className={pr.merged_at === null ? undefined : "hidden md:inline"}
+            size="caption"
+            tone="muted"
+          >
             {deployed}
           </Text>
           {pr.merged_at === null ? null : <Time now={now} value={new Date(pr.merged_at)} />}
@@ -234,10 +239,7 @@ export function DeliveryPage(): ReactNode {
   const read = useDeliveryTimeline(search);
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      <DeliveryHeader
-        count={read.state === "ready" ? (read.data.prs ?? []).length : undefined}
-        current="delivery"
-      />
+      <DeliveryHeader current="delivery" />
       <DeliveryRead noun="the delivery timeline" read={read}>
         {(data) => <DeliveryBody data={data} />}
       </DeliveryRead>

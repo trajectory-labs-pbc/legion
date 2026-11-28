@@ -1,3 +1,4 @@
+import { flushLayout } from "@/navigation/page";
 import { pageRoute } from "@/navigation/page-route";
 import { routes } from "@/navigation/routes";
 import type { AppPage } from "@/shell/page-layout";
@@ -8,7 +9,11 @@ export const machineLogin = {
   id: "machine-login",
   server: "fork",
   routes: {
-    machine: pageRoute({ ...routes["machine-login"].machine, element: <MachineLoginRoute /> }),
+    machine: pageRoute({
+      ...routes["machine-login"].machine,
+      element: <MachineLoginRoute />,
+      layout: flushLayout,
+    }),
   },
   // RevocableList.tsx also draws two upstream Settings sections (src/views.ts).
   views: [

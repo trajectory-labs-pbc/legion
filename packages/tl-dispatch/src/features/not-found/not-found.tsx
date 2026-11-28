@@ -1,21 +1,26 @@
 import { Button } from "@legion/ui/components/button";
-import { SurfaceTitle } from "@legion/ui/components/heading";
-import { textVariants } from "@legion/ui/lib/typography";
+import { Text } from "@legion/ui/components/text";
 import type { ReactNode } from "react";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
+import { ViewHeader } from "@/parts/view-header";
 import { useDocumentTitle } from "@/upstream/shell";
 
-/** Shown at an address that opens no page, and at a page this Dispatch does not serve. */
+/** Shown at an address that opens no page, and at a page this Dispatch does not serve: the frame
+ *  every page has, its header naming the miss, and one way back on the gutter. */
 export function NotFound(): ReactNode {
   useDocumentTitle("Not found · Dispatch");
   return (
-    <section className="max-w-2xl space-y-2">
-      <SurfaceTitle size="page">Page not found</SurfaceTitle>
-      <p className={textVariants({ tone: "muted" })}>That link doesn't match a page in Dispatch.</p>
-      <Button className="mt-2" render={<PageLink page={routes.inbox.home} />}>
-        Back to inbox
-      </Button>
-    </section>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <ViewHeader title="Page not found" />
+      <div className="flex flex-col items-start gap-3 px-gutter py-6">
+        <Text render={<p />} tone="muted">
+          That link doesn't match a page in Dispatch.
+        </Text>
+        <Button render={<PageLink page={routes.inbox.home} />} size="sm" variant="outline">
+          Back to inbox
+        </Button>
+      </div>
+    </div>
   );
 }
