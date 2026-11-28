@@ -140,7 +140,7 @@ export const APP_CONTEXTS = [
     commands: [
       { name: "next", label: "Next agent", keys: ["ArrowDown"], icon: ArrowDownIcon },
       { name: "previous", label: "Previous agent", keys: ["ArrowUp"], icon: ArrowUpIcon },
-      { name: "peek", label: "Peek agent", keys: ["Space"], icon: PanelRightOpenIcon },
+      { name: "peek", label: "Peek agent", keys: ["p"], icon: PanelRightOpenIcon },
       { name: "open", label: "Open conversation", keys: ["o"], icon: ArrowUpRightIcon },
     ],
   },

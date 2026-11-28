@@ -117,7 +117,7 @@ function AgentGroupSection({
 
 /**
  * The Agents page: every live agent as a one-line row (its state, its name, what it works on and
- * when it last acted), in upstream's groups. Space peeks at the highlighted agent beside the
+ * when it last acted), in upstream's groups. P peeks at the highlighted agent beside the
  * list; O opens its conversation.
  */
 export function AgentsListPage(): ReactNode {

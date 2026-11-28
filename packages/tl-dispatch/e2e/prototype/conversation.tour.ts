@@ -313,7 +313,7 @@ export const tour: TourSurface = {
         ready: waitForForkList,
         open: async (page) => {
           await page.keyboard.press("ArrowDown");
-          await page.keyboard.press("Space");
+          await page.keyboard.press("p");
           await expect(page.getByTestId("agent-peek")).toBeVisible();
         },
       },
