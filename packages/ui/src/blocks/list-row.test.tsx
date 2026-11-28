@@ -127,25 +127,28 @@ describe("ListRow", () => {
     expect(box.closest("[data-slot=list-row-select]")).not.toBeNull();
   });
 
-  it("marks highlighted with bg-secondary, open and selected with bg-muted, and never with accent", () => {
+  it("marks highlighted with bg-secondary, open and selected with bg-row-selected, and never with accent", () => {
     const { container } = render(<ListRow aria-current="true" data-highlighted="" title="Open" />);
     const classes = rowOf(container).className.split(" ");
     expect(classes).toEqual(
       expect.arrayContaining([
-        // An open row the keys also highlight keeps bg-muted.
-        "data-highlighted:not-aria-[current]:bg-secondary",
-        "aria-[current]:bg-muted",
-        "data-selected:bg-muted",
+        // An open or selected row the keys also highlight keeps bg-row-selected.
+        "data-highlighted:not-aria-[current]:not-data-selected:bg-secondary",
+        "aria-[current]:bg-row-selected",
+        "data-selected:bg-row-selected",
       ])
     );
     expect(classes.filter((name) => name.includes("accent"))).toEqual([]);
     // Without content that opens, the pointer does not highlight it.
-    expect(classes).not.toContain("hover:bg-secondary");
+    expect(classes.filter((name) => name.startsWith("hover:"))).toEqual([]);
   });
 
   it("highlights under the pointer when its content is a link or a button", () => {
     const { container } = render(<ListRow render={<button type="button" />} title="Opens" />);
-    expect(rowOf(container).className.split(" ")).toContain("hover:bg-secondary");
+    // An open or selected row under the pointer keeps bg-row-selected.
+    expect(rowOf(container).className.split(" ")).toContain(
+      "hover:not-aria-[current]:not-data-selected:bg-secondary"
+    );
   });
 
   it("gives its leading part one slot width: 16 px on one line, 36 px on two", () => {
