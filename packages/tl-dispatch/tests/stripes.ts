@@ -127,9 +127,9 @@ export function collectStripe(
 
 /** Whether cn keeps the class at `index` when it merges the classes of that class's call that
  *  `others` takes with it: tailwind-merge drops a class that a later class of the same call
- *  overrides, in any order of its modifiers, and of two copies of a class keeps the last. A copy
- *  of the class that a condition holds is left out: the class, when sure, stays where it is
- *  whether the condition holds or not. A class of no `cn` or `twMerge` call is kept. */
+ *  overrides, with its modifiers as cn reads them, and of two copies of a class keeps the last.
+ *  A copy of the class that a condition holds is left out: the class, when sure, stays where it
+ *  is whether the condition holds or not. A class of no `cn` or `twMerge` call is kept. */
 function keeps(
   element: ElementWords,
   index: number,
@@ -150,7 +150,7 @@ function keeps(
 }
 
 const isSure = (word: ClassWord) => word.sure;
-const any = () => true;
+const everyClass = () => true;
 
 /**
  * The position among an element's words of the left width that draws a stripe, or -1. A left width
@@ -180,8 +180,8 @@ function stripeAt(element: ElementWords, stripes: StripeParts, bare: boolean): n
     element.filter((found, index) => set.has(found.word) && keeps(element, index, others));
   const words = (found: ClassWord[]) => found.map(({ word }) => word);
   const colours = words(kept(stripes.edgeColours, isSure));
-  const resets = words(kept(stripes.leftResets, any).filter(isSure));
-  const neutralLefts = words(kept(stripes.neutralLefts, any).filter(isSure));
+  const resets = words(kept(stripes.leftResets, everyClass).filter(isSure));
+  const neutralLefts = words(kept(stripes.neutralLefts, everyClass).filter(isSure));
   return element.findIndex(({ word: width }, index) => {
     if (!stripes.leftWidths.has(width) || !keeps(element, index, isSure)) return false;
     const ofVariant = (word: string) => [variantOf(width), ""].includes(variantOf(word));

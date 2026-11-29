@@ -27,14 +27,14 @@ const REFUSED: readonly RefusedControl[] = [
     '<p className={cn(cn("border-l-4 border-l-border"), "border-primary")} />',
     "coloured left border",
   ],
-  // A later left width drops a reset the same way.
+  // A later `border-l` or `border-l-*` width drops a reset the same way.
   ["tsx", '<p className={cn("border-l-0", "border-l border-primary")} />', "coloured left border"],
   [
     "tsx",
     '<p className={cn("border-l-[0px]", "border-l-4 border-primary")} />',
     "coloured left border",
   ],
-  // cn reads a class's modifiers in any order: the later colour drops the neutral left colour.
+  // cn reads these modifiers in either order: the later colour drops the neutral left colour.
   [
     "tsx",
     '<p className={cn("hover:focus:border-l-4 hover:focus:border-l-border", "focus:hover:border-primary")} />',
@@ -51,8 +51,8 @@ const REFUSED: readonly RefusedControl[] = [
     '<p className={cn("border-l-4 border-primary", c && "border-0")} />',
     "coloured left border",
   ],
-  // A copy under a condition leaves the sure copy where cn would put it: a later colour drops a
-  // neutral left colour, and a later width a reset.
+  // A copy under a condition leaves the sure copy in place, where a later colour still drops a
+  // neutral left colour, and a later `border-l-*` width a reset.
   [
     "tsx",
     '<p className={cn("border-l-4 border-l-border", "border-primary", c && "border-l-border")} />',
@@ -66,7 +66,8 @@ const REFUSED: readonly RefusedControl[] = [
 ];
 
 const ALLOWED: readonly AllowedControl[] = [
-  // `cn` keeps a neutral left colour that no later colour of its variant and importance follows.
+  // `cn` keeps a neutral left colour that no later colour of its modifiers, as cn reads them,
+  // and importance follows.
   ["tsx", '<p className={cn("border-l-4 border-primary", "border-l-border")} />'],
   ["tsx", '<p className={cn("md:border-l-4 md:border-l-border", "border-primary")} />'],
   ["tsx", '<p className={cn("border-l-4 !border-l-border", "border-primary")} />'],
@@ -94,7 +95,7 @@ const ALLOWED: readonly AllowedControl[] = [
   ["tsx", '<p className={cn("border-l-4 border-l-border", "[border-color:var(--primary)]")} />'],
   // cn reads `border-l-[thick]` as a colour, so the later colour drops it.
   ["tsx", '<p className={cn("border-l-0", "border-l-[thick] border-primary")} />'],
-  // A later width for the left edge drops the stripe's own width.
+  // A later `border-l-*`, `border-x-*` or `border-*` width drops the stripe's own width.
   ["tsx", '<p className={cn("border-l-4", "border-2 border-primary")} />'],
   ["tsx", '<p className={cn("border-l-4 border-primary", "border-l-0")} />'],
   ["tsx", '<p className={cn("border-l-4 border-primary", "border")} />'],
