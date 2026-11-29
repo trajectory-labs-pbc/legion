@@ -6,8 +6,10 @@ import { routes } from "@/navigation/routes";
 import type { AppPage } from "@/shell/page-layout";
 import { prioritiesQuery } from "@/upstream/queries";
 
-const PrioritiesPage = lazyNamed(() => import("./page"), "PrioritiesPage");
-const PriorityPage = lazyNamed(() => import("./page"), "PriorityPage");
+// One import for both pages: each import names the chunk's dependencies again in the entry.
+const page = () => import("./page");
+const PrioritiesPage = lazyNamed(page, "PrioritiesPage");
+const PriorityPage = lazyNamed(page, "PriorityPage");
 
 export const priorities = {
   id: "priorities",
