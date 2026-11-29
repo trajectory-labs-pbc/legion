@@ -423,6 +423,13 @@ describe("AgentConversation", () => {
     );
   });
 
+  test("on a phone the turns keep the composer's inset: the scrollbar's room on both edges is from 768 px", async () => {
+    await draw(true);
+    const classes = viewport().className.split(" ");
+    expect(classes).toContain("md:scrollbar-gutter-both");
+    expect(classes).not.toContain("scrollbar-gutter-both");
+  });
+
   test("an agent's turn has a quiet Copy under it, which copies its text and says so", async () => {
     useNotices.setState({ current: undefined });
     await draw(true, [

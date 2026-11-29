@@ -144,6 +144,13 @@
   border-top: var(--border-width) solid var(--border);
 }
 
+/* On a phone a turn's table keeps each cell on one line and scrolls sideways in its own box. */
+@media (max-width: 767px) {
+  [data-from] .tl-markdown .dispatch-markdown :where(th, td) {
+    white-space: nowrap;
+  }
+}
+
 /* A quote: muted, set in by 16 px, with no line at its left. */
 .tl-markdown .dispatch-markdown blockquote {
   font-style: normal;
