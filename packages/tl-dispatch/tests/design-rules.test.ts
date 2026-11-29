@@ -282,6 +282,10 @@ const REFUSED: readonly [string, string, string][] = [
     ".a { border-left-width: 0 !important; border-left-width: 4px !important; border-color: var(--primary); }",
     "coloured left border",
   ],
+  // A `border` shorthand resets the left width only where it beats it: an important width, or a
+  // width of a variant Tailwind puts after the shorthand.
+  ["tsx", '<p className="!border-l-4 [border:solid_var(--primary)]">', "coloured left border"],
+  ["tsx", '<p className="md:border-l-4 [border:solid_var(--primary)]">', "coloured left border"],
 ];
 
 const ALLOWED: readonly [string, string][] = [
@@ -363,6 +367,14 @@ const ALLOWED: readonly [string, string][] = [
   ],
   // A variant that names `group` gives no element a left edge of its own.
   ["tsx", '<p className="in-[.group]:!border-l-0">'],
+  // A `border` shorthand that beats a left width gives every edge one width: Tailwind puts an
+  // arbitrary `border` after its variant's utilities, and a stylesheet's later declaration wins.
+  ["tsx", 'const ROW = "border-l-4 [border:solid_var(--primary)]";'],
+  ["css", ".a { border-left-width: 4px; border: 1px solid var(--primary); }"],
+  [
+    "css",
+    ".a { border-left-width: 4px; border-left-color: var(--border); border: 1px solid var(--primary) !important; }",
+  ],
   // Dividers between children, a coloured box whose left edge is neutral, a neutral shorthand.
   ["tsx", '<div className="flex divide-x border border-primary">'],
   ["tsx", '<div className="flex divide-y divide-primary border-l-2 border-border">'],

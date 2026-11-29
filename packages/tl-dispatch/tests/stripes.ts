@@ -34,12 +34,13 @@ function leftWidthOf(value: string): boolean {
   return left !== undefined && left !== right && !ZERO.test(left);
 }
 
-/** The classes that draw a left edge, those that take its width away, those that colour every
- *  edge, those that give the left edge a neutral colour and those that give every edge one; and
- *  the classes whose declarations are important. */
+/** The classes that draw a left edge, those that take its width away, those that give every edge
+ *  one width, those that colour every edge, those that give the left edge a neutral colour and
+ *  those that give every edge one; and the classes whose declarations are important. */
 export interface StripeParts {
   leftWidths: Set<string>;
   zeroLefts: Set<string>;
+  resets: Set<string>;
   edgeColours: Set<string>;
   neutralLefts: Set<string>;
   neutralEdges: Set<string>;
@@ -49,6 +50,7 @@ export interface StripeParts {
 export const noStripes = (): StripeParts => ({
   leftWidths: new Set(),
   zeroLefts: new Set(),
+  resets: new Set(),
   edgeColours: new Set(),
   neutralLefts: new Set(),
   neutralEdges: new Set(),
@@ -80,6 +82,7 @@ export function collectStripe(
     }
   }
   if (property === "border") {
+    stripes.resets.add(name);
     (colouredEdge(property, value) ? stripes.edgeColours : stripes.neutralEdges).add(name);
   }
   if (property === "border-color") {
@@ -103,13 +106,15 @@ export function collectStripe(
 
 /**
  * The position among `words`, the classes of one element, of the left width that draws a stripe,
- * or -1. A left width draws one beside a colour for every edge, unless a zero left width or a
- * neutral left colour of its variant, or of none, beats it. Of two declarations for one edge, the
- * important one wins, as CSS has it. Of two equally important ones, with `ordered` (a stylesheet,
- * whose words are positions) the later wins; in a class list the order is Tailwind's, which puts
- * `border-l-0` before `border-l-4` and `border-color` before `border-left-color`. With `bare`, a
- * left width with no neutral colour draws one too: the edge then takes the text's colour, as
- * nothing in the app gives it the border's (the UI package's parts take it from `data-slot`).
+ * or -1. A left width draws one beside a colour for every edge, unless a zero left width, a
+ * `border` shorthand (which gives every edge one width) or a neutral left colour of its variant,
+ * or of none, beats it. Of two declarations for one edge, the important one wins, as CSS has it.
+ * Of two equally important ones, with `ordered` (a stylesheet, whose words are positions) the
+ * later wins; in a class list the order is Tailwind's, which puts `border-l-0` before
+ * `border-l-4`, `border-color` before `border-left-color`, and an arbitrary `border` after the
+ * other classes of its own variant but before a variant's (`md:`). With `bare`, a left width with
+ * no neutral colour draws one too: the edge then takes the text's colour, as nothing in the app
+ * gives it the border's (the UI package's parts take it from `data-slot`).
  */
 function stripeAt(
   words: readonly string[],
@@ -126,7 +131,9 @@ function stripeAt(
     const variant = variantOf(width);
     const covers = (set: Set<string>, wins: (word: string) => boolean) =>
       words.some((word) => set.has(word) && wins(word) && [variant, ""].includes(variantOf(word)));
-    const widthTakenAway = covers(stripes.zeroLefts, (zero) => beats(zero, width, false));
+    const widthTakenAway =
+      covers(stripes.zeroLefts, (zero) => beats(zero, width, false)) ||
+      covers(stripes.resets, (reset) => beats(reset, width, variantOf(reset) === variant));
     const neutralLeftWins = covers(stripes.neutralLefts, (left) =>
       colours.every((colour) => colour === left || beats(left, colour, true))
     );
