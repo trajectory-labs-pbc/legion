@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { useInboxPreview } from "@/stores/inbox-preview";
@@ -14,6 +14,7 @@ import {
   UNREAD_THREAD,
 } from "../../../tests/inbox";
 import { press } from "../../../tests/keymap";
+import type { Move } from "../../../tests/navigation";
 import { answerReads, json, waitFor } from "../../../tests/network";
 import { settle } from "../../../tests/react";
 import { signedInClient } from "../../../tests/writes";
@@ -43,7 +44,8 @@ async function draw(
   path: string,
   asks: InboxRow[] = ASKS,
   threads: MyReplyRow[] = [UNREAD_THREAD],
-  requests: CredentialPendingRow[] = []
+  requests: CredentialPendingRow[] = [],
+  move?: Move
 ) {
   answerReads(
     INBOX_READS,
@@ -53,7 +55,7 @@ async function draw(
   answerReads(["/api/v1/credentials/capabilities"], () => json({ machine_code_page: false }));
   const client = signedInClient();
   useInboxPreview.getState().turn(true);
-  mounted.push(renderApp(<InboxPage />, { path, client }));
+  mounted.push(renderApp(<InboxPage />, { path, client, move }));
   await screen.findByRole("heading", { name: "Inbox" });
   // Every read lands inside `act`.
   await waitFor(() => client.isFetching() === 0);
@@ -187,6 +189,25 @@ describe("the new Inbox's list", () => {
     await draw("/", [ask("marked", "Ship the **train** today?", { issue: undefined })], []);
     expect(await screen.findByText("Ship the train today?")).toBeDefined();
     expect(screen.queryByText(/\*\*/)).toBeNull();
+  });
+
+  test("ES5 a sort or a field filter change keeps the rows, and the list never goes back to loading", async () => {
+    const move: Move = {};
+    await draw("/", ASKS, [UNREAD_THREAD], [], move);
+    await screen.findByText("Which release path?");
+    const state = () =>
+      screen
+        .getByText("Which release path?")
+        .closest('[data-slot="read-boundary"]')
+        ?.getAttribute("data-state");
+    for (const path of ["/?sort=urgency", "/?sort=urgency&urgency=high"]) {
+      act(() => move.to?.(path));
+      // In the same commit as the move: the rows are there and the list is ready.
+      expect(state()).toBe("ready");
+      expect(screen.queryByRole("status", { name: "Loading your inbox" })).toBeNull();
+    }
+    // The filter narrowed the rows it holds, with no new read.
+    expect(screen.queryByText("Is the retry fixed?")).toBeNull();
   });
 
   test("an empty list says that nothing needs the reader", async () => {
