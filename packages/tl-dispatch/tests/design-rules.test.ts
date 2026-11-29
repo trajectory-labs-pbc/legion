@@ -329,6 +329,30 @@ const REFUSED: readonly [string, string, string][] = [
     "coloured left border",
   ],
   ["css", ".r { border-left: 4px solid; }", "coloured left border"],
+  // Of two declarations for one edge, the heavier selector wins before the later one: a `hover:`
+  // colour beats an `md:` neutral left colour that Tailwind puts after it.
+  [
+    "tsx",
+    '<p className="md:border-l-4 md:border-l-border hover:border-primary">',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    '<p className="md:border-l-4! md:border-l-border! hover:border-primary!">',
+    "coloured left border",
+  ],
+  // Importance comes before weight: an important colour beats a heavier neutral left colour.
+  [
+    "tsx",
+    '<p className="hover:border-l-4 hover:border-l-border border-primary!">',
+    "coloured left border",
+  ],
+  // A colour of a variant beats a neutral left colour of none: the stripe shows on hover.
+  [
+    "tsx",
+    '<p className="border-l-4 border-l-border hover:border-primary">',
+    "coloured left border",
+  ],
 ];
 
 const ALLOWED: readonly [string, string][] = [

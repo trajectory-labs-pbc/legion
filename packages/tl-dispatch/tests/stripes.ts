@@ -1,6 +1,6 @@
 /** SU2's stripe: a left edge that a colour sets apart from the others. */
 import { variantOf } from "./class-words";
-import { type CssDeclaration, split, varNames } from "./css";
+import { type CssDeclaration, specificity, split, varNames } from "./css";
 
 /** The colours a left edge may take: the theme's neutral borders, the muted fill that a row
  *  card's edge takes, or none. */
@@ -50,7 +50,8 @@ function leftWidthOf(value: string): boolean {
 /** The classes that draw a left edge, those that take its width away (a zero left width, or one
  *  width for every edge), those that colour every edge, those that give the left edge a neutral
  *  colour and those that give every edge one; the classes whose declarations are important; and
- *  each one's position in the CSS, where of two equal declarations for one edge the later wins. */
+ *  each one's selector weight and position in the CSS, where of two equally important declarations
+ *  for one edge the heavier selector wins, and of two equally heavy ones the later. */
 export const noStripes = () => ({
   leftWidths: new Set<string>(),
   zeroLefts: new Set<string>(),
@@ -58,6 +59,7 @@ export const noStripes = () => ({
   neutralLefts: new Set<string>(),
   neutralEdges: new Set<string>(),
   important: new Set<string>(),
+  weight: new Map<string, number>(),
   position: new Map<string, number>(),
 });
 
@@ -68,9 +70,14 @@ export type StripeParts = ReturnType<typeof noStripes>;
 export function collectStripe(
   stripes: StripeParts,
   name: string,
-  { property, value, important }: CssDeclaration
+  { property, value, important, context }: CssDeclaration
 ): void {
   if (!stripes.position.has(name)) stripes.position.set(name, stripes.position.size);
+  if (!stripes.weight.has(name)) {
+    // An escaped character in a class name, as `\[` or `\:`, is part of the name.
+    const selector = context.filter((prelude) => !prelude.startsWith("@")).pop() ?? "";
+    stripes.weight.set(name, specificity(selector.replace(/\\./g, "x")));
+  }
   if (important) stripes.important.add(name);
   if (LEFT_WIDTH.test(property)) {
     (ZERO.test(value) ? stripes.zeroLefts : stripes.leftWidths).add(name);
@@ -117,16 +124,22 @@ export function collectStripe(
  * The position among `words`, the classes of one element, of the left width that draws a stripe,
  * or -1. A left width draws one beside a colour for every edge, unless a zero left width, a
  * `border` or `border-width` that gives every edge one width, or a neutral left colour of its
- * variant, or of none, beats it. Of two declarations for one edge, the important one wins, as CSS has it,
- * and of two equally important ones the later in the CSS: a stylesheet's order, or the order
- * Tailwind compiles the classes in. With `bare`, a left width with no neutral colour draws one
+ * variant, or of none, beats it. Of two declarations for one edge, the important one wins, as CSS has it;
+ * of two equally important ones, the one whose selector is heavier, as a `:hover` one is; and of two
+ * equally heavy ones the later in the CSS: a stylesheet's order, or the order Tailwind compiles the
+ * classes in. With `bare`, a left width with no neutral colour draws one
  * too: the edge then takes the text's colour, as nothing in the app gives it the border's (the UI
  * package's parts take it from `data-slot`).
  */
 function stripeAt(words: readonly string[], stripes: StripeParts, bare: boolean): number {
   const strong = (word: string) => stripes.important.has(word);
   const at = (word: string) => stripes.position.get(word) ?? -1;
-  const beats = (a: string, b: string) => (strong(a) !== strong(b) ? strong(a) : at(a) > at(b));
+  const weight = (word: string) => stripes.weight.get(word) ?? 0;
+  const beats = (a: string, b: string) => {
+    if (strong(a) !== strong(b)) return strong(a);
+    if (weight(a) !== weight(b)) return weight(a) > weight(b);
+    return at(a) > at(b);
+  };
   const colours = words.filter((word) => stripes.edgeColours.has(word));
   return words.findIndex((width) => {
     if (!stripes.leftWidths.has(width)) return false;
