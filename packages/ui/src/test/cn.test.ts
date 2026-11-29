@@ -27,7 +27,7 @@ const GROUPS = new Map([
 // animation (cn takes any `animate-*` value). Their names are not checked: cn reads a colour named
 // like a size (`--color-lg`'s `text-lg`) as a size, and a family named like a weight
 // (`--font-bold`) as a weight.
-const READ_WITHOUT_THE_THEME = [/^--color-/, /^--font-(?!weight-)/, /^--default-/, /^--animate-/];
+const READ_WITHOUT_THE_THEME = [/^--color-/, /^--font-(?!weight(-|$))/, /^--default-/, /^--animate-/];
 // Every alias in the theme's `@theme` blocks.
 const aliases: string[] = [];
 postcss.parse(readFileSync(join(src, "styles/theme.css"), "utf8")).walkAtRules("theme", (block) => {
