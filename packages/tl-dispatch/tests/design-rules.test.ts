@@ -258,6 +258,14 @@ const REFUSED: readonly [string, string, string][] = [
     '<p className="group border-l-4 border-primary"><i className="[.group_&]:border-l-border" /></p>',
     "coloured left border",
   ],
+  // A left shorthand gives the left edge a width, medium when it names none, and its colour.
+  ["css", ".r { border-left: 4px solid; border-color: var(--primary); }", "coloured left border"],
+  ["css", ".r { border-left: solid; border-color: var(--primary); }", "coloured left border"],
+  [
+    "css",
+    ".r { border-left: 4px solid var(--border); border-color: var(--primary); }",
+    "coloured left border",
+  ],
   // In a stylesheet, of two declarations of equal importance for one edge, the later wins.
   [
     "css",
@@ -345,6 +353,13 @@ const ALLOWED: readonly [string, string][] = [
   [
     "css",
     ".a { border-left-width: 4px; border-color: var(--primary) !important; border-left-color: var(--border) !important; }",
+  ],
+  // A left shorthand's neutral colour, and a `border-color` whose left value is neutral.
+  ["css", ".r { border-color: var(--primary); border-left: 4px solid var(--border); }"],
+  ["css", ".r { border-left-width: 4px; border-color: var(--primary) var(--border); }"],
+  [
+    "tsx",
+    '<p className="[border-width:0_0_0_4px] [border-color:var(--primary)_var(--primary)_var(--primary)_var(--border)]">',
   ],
   // A variant that names `group` gives no element a left edge of its own.
   ["tsx", '<p className="in-[.group]:!border-l-0">'],

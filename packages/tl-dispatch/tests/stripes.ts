@@ -1,6 +1,6 @@
 /** SU2's stripe: a left edge that a colour sets apart from the others. */
 import { variantOf } from "./class-words";
-import { type CssDeclaration, varNames } from "./css";
+import { type CssDeclaration, split, varNames } from "./css";
 
 /** The colours a left edge may take: the theme's neutral borders, the muted fill that a row
  *  card's edge takes, or none. */
@@ -8,6 +8,8 @@ const NEUTRAL_EDGE = new Set(["--border", "--sidebar-border", "--input", "--mute
 const LEFT_EDGE = /^border-(left|inline-start|inline)(-color)?$/;
 const LEFT_COLOUR = /^border-(left|inline-start|inline)-color$/;
 const LEFT_WIDTH = /^border-(left|inline-start|inline)-width$/;
+const LEFT_SHORTHAND = /^border-(left|inline-start|inline)$/;
+const WIDTH_TOKEN = /^(thin|medium|thick|[\d.]+[a-z%]*|var\(--[\w-]+-width\))$/i;
 const ZERO = /^0(px)?$/;
 
 /** Whether a left edge's colour, or its shorthand's, is coloured: a left edge may take only a
@@ -65,8 +67,34 @@ export function collectStripe(
     (ZERO.test(value) ? stripes.zeroLefts : stripes.leftWidths).add(name);
   }
   if (property === "border-width" && leftWidthOf(value)) stripes.leftWidths.add(name);
-  if (property === "border-color" || property === "border") {
+  if (LEFT_SHORTHAND.test(property)) {
+    // A left shorthand with no width gives the left edge `medium`, and one with no colour the text's.
+    const tokens = split(value, " ").filter((token) => token !== "");
+    const width = tokens.find((token) => WIDTH_TOKEN.test(token)) ?? "medium";
+    (ZERO.test(width) ? stripes.zeroLefts : stripes.leftWidths).add(name);
+    const colour = tokens.find(
+      (token) => !WIDTH_TOKEN.test(token) && (token === "transparent" || varNames(token).length > 0)
+    );
+    if (colour !== undefined && !colouredEdge(property, colour)) {
+      stripes.neutralLefts.add(name);
+    }
+  }
+  if (property === "border") {
     (colouredEdge(property, value) ? stripes.edgeColours : stripes.neutralEdges).add(name);
+  }
+  if (property === "border-color") {
+    // Of two or three values the second is the left edge's, of four the fourth.
+    const sides = split(value, " ").filter((side) => side !== "");
+    const at = sides.length === 4 ? 3 : sides.length > 1 ? 1 : 0;
+    const left = sides[at] ?? value;
+    const others = sides.filter((_, index) => index !== at);
+    if (sides.length > 1 && !colouredEdge(property, left)) {
+      stripes.neutralLefts.add(name);
+      const coloured = others.some((side) => colouredEdge(property, side));
+      (coloured ? stripes.edgeColours : stripes.neutralEdges).add(name);
+    } else {
+      (colouredEdge(property, value) ? stripes.edgeColours : stripes.neutralEdges).add(name);
+    }
   }
   if (LEFT_COLOUR.test(property) && !colouredEdge(property, value)) {
     stripes.neutralLefts.add(name);
@@ -100,7 +128,7 @@ function stripeAt(
       words.some((word) => set.has(word) && wins(word) && [variant, ""].includes(variantOf(word)));
     const widthTakenAway = covers(stripes.zeroLefts, (zero) => beats(zero, width, false));
     const neutralLeftWins = covers(stripes.neutralLefts, (left) =>
-      colours.every((colour) => beats(left, colour, true))
+      colours.every((colour) => colour === left || beats(left, colour, true))
     );
     if (widthTakenAway || neutralLeftWins) return false;
     if (colours.length > 0) return true;
