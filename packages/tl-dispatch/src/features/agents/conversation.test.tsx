@@ -971,13 +971,13 @@ describe("AgentConversation", () => {
       await sleep(200);
     });
 
-    test("LV-34 the box names the agent and its mode, and the slash once the session lists commands", async () => {
+    test("LV-34 the box names the agent in a short line, and the mode stands on its menu in the box", async () => {
       await draw(true);
-      expect(box().getAttribute("placeholder")).toMatch(/^Message Planner — delivered as \w+…$/);
+      expect(box().getAttribute("placeholder")).toBe("Message Planner…");
       replay([commands]);
-      expect(box().getAttribute("placeholder")).toMatch(
-        /^Message Planner — delivered as \w+, \/ for commands…$/
-      );
+      expect(box().getAttribute("placeholder")).toBe("Message Planner…");
+      const group = box().closest('[data-slot="input-group"]') as HTMLElement;
+      expect(within(group).getByRole("button", { name: /^Delivery mode: \w+$/ })).toBeDefined();
     });
 
     test("LV-39 a send Dispatch refuses says why under the message, and Discard takes it away", async () => {

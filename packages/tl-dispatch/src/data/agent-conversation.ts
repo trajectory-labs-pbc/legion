@@ -375,23 +375,17 @@ export function deliveryChoice({
   };
 }
 
-/** What the empty box says, as upstream's live view words it: who a message goes to and as what,
- *  or, while a switch of the session's model waits for its answer, that Send holds for it. */
+/** What the empty box says: who a message goes to, short, as a chat's box words it (the delivery
+ *  mode stands on its own menu in the box, and the help panel says what `/` does); or, while a
+ *  switch of the session's model waits for its answer, that Send holds for it. */
 export function composerPlaceholder({
   agentName,
-  mode,
   switching,
-  commands,
 }: {
   agentName: string;
-  mode: MessageDeliveryMode;
   switching: boolean;
-  /** Whether `/` lists the session's commands here. */
-  commands: boolean;
 }): string {
-  return switching
-    ? "Waiting for the session to answer the switch…"
-    : `Message ${agentName} — delivered as ${MODE_LABELS[mode]}${commands ? ", / for commands" : ""}…`;
+  return switching ? "Waiting for the session to answer the switch…" : `Message ${agentName}…`;
 }
 
 /** Where the session runs, as the row under upstream's box shows it: the machine and the working
@@ -541,12 +535,7 @@ export function useAgentConversation(sessionId: string, front: boolean) {
     setDraft: (text: string) => setDraft(text),
     /** The modes the session takes, the one a send goes in, and the person's pick. */
     delivery: { modes, mode, pick: setPicked },
-    placeholder: composerPlaceholder({
-      agentName,
-      mode,
-      switching: settings.pending,
-      commands: commands !== undefined,
-    }),
+    placeholder: composerPlaceholder({ agentName, switching: settings.pending }),
     /** The `/` list for the token the caret sits in. */
     slash: {
       rows: slash.rows,

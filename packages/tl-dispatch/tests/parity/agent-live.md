@@ -2,7 +2,7 @@
 
 The list was read from upstream's code and tests at the prototype's head `498750d4e`. Each row of a rebuilt region gets a test whose name starts with its id.
 
-Summary: upstream's live view has 79 features here. The prototype has 75, has 4 partly, and is missing 0.
+Summary: upstream's live view has 79 features here. The prototype has 74, has 5 partly, and is missing 0.
 
 Short names in the table:
 - `AV/` is `dispatch/web/src/features/agent-view/`, and `CV/` is `dispatch/web/src/features/conversation/`.
@@ -61,7 +61,7 @@ Short names in the table:
 | LV-31 | Composer | A message box that grows, Enter sends, a Send button |  | Prototype: Has: one rounded box on the card fill with a 1 px edge, which grows to a limit; Enter sends through upstream's key engine, Shift+Enter starts a line, and Send stands at the right: an arrow named "Send message", the foot row's one filled control, with the help beside it. Upstream: `AV/AgentThread.tsx:633-656`; `ACP.test:2517` |
 | LV-32 | Composer | Send works while the session is mid-turn |  | Prototype: Has: Send stays pressable while a turn streams, and a press goes out at once in the mode picked. Upstream: `ACP.test:2490,2517` |
 | LV-33 | Composer | With an empty box, a press on Send is refused and says "Type a message first." |  | Prototype: Partly: Send is greyed while the box is empty, as a chat's Send is, so no press reaches a refusal and "Type a message first." is never said. Upstream: `AV/AgentThread.tsx:514-522`; `ACP.test:2546,3242` |
-| LV-34 | Composer | The placeholder names the agent, the delivery mode and "/ for commands" |  | Prototype: Has: "Message <name> — delivered as <mode>, / for commands…" where the session lists commands. Upstream: `ACP:483-487` |
+| LV-34 | Composer | The placeholder names the agent, the delivery mode and "/ for commands" |  | Prototype: Partly: a short "Message <name>…", as a chat's box says; the delivery mode stands on its own menu in the box, and the help panel says what `/` does. Upstream: `ACP:483-487` |
 | LV-35 | Composer | The draft stays with its session, across a move to another and a sleep |  | Prototype: Has: kept in upstream's live-view registry under the session (`proto/data/agent-conversation.ts`). Upstream: `AV/AgentRuntimeThread.tsx:264`; `ACP.test:2773,2793` |
 | LV-36 | Composer | Delivery mode picker: Send, Aside, BTW, narrowed to what the session takes |  | Prototype: Has: a menu in the composer's foot row (`proto/parts/conversation/picker-menu.tsx`). Upstream: `ACP:204-215,510`; `ACP.test:865,2897` |
 | LV-37 | Composer | Each press is its own keyed write, sent behind the earlier ones; leaving the view leaves it being tried |  | Prototype: Has, through upstream's `useSessionSends`. Upstream: `CV/useSessionSends.ts`; `ACP.test:935,976,1028,2703` |

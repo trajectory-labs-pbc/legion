@@ -358,19 +358,14 @@ describe("argumentSummary", () => {
 });
 
 describe("composerPlaceholder", () => {
-  const base = { agentName: "Planner", mode: "steer", switching: false, commands: false } as const;
+  const base = { agentName: "Planner", switching: false } as const;
 
-  test("LV-34 the box names the agent, the mode, and the slash where it lists commands", () => {
-    expect(composerPlaceholder({ ...base, mode: "btw" })).toBe(
-      "Message Planner — delivered as BTW…"
-    );
-    expect(composerPlaceholder({ ...base, commands: true })).toBe(
-      "Message Planner — delivered as Send, / for commands…"
-    );
+  test("LV-34 the box names the agent alone, in a short line", () => {
+    expect(composerPlaceholder(base)).toBe("Message Planner…");
   });
 
   test("LV-54 while a switch waits, the box says Send holds for the session's answer", () => {
-    expect(composerPlaceholder({ ...base, switching: true, commands: true })).toBe(
+    expect(composerPlaceholder({ ...base, switching: true })).toBe(
       "Waiting for the session to answer the switch…"
     );
   });
