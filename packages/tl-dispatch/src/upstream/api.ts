@@ -2,6 +2,7 @@
 
 export type { WriteBounds } from "@upstream-dispatch/api/client";
 export {
+  AGENT_LIST_REFILLING,
   ApiError,
   agentMessageRequest,
   api,

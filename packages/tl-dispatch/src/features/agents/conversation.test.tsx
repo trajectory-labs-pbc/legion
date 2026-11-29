@@ -1,0 +1,540 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import type { QueryClient } from "@tanstack/react-query";
+import { screen, waitFor as waitForExpectation } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http } from "msw";
+import {
+  AGENT_LIST_REFILLING,
+  LEFT_LIST_TEXT,
+  LEFT_LIST_WORDS,
+  NOT_ANSWERING_EMPTY_TEXT,
+  NOT_ANSWERING_NOTICE,
+  NOTHING_YET_DESCRIPTION,
+} from "@/data/agent-presence";
+import type { Agent } from "@/upstream/contract";
+import { appKeymap } from "@/upstream/keys";
+import { renderApp } from "../../../tests/app";
+import { press } from "../../../tests/keymap";
+import { answerReads, json, waitFor } from "../../../tests/network";
+import { settle } from "../../../tests/react";
+import {
+  installTranscriptGeometry,
+  TURN_HEIGHT,
+  turnAtTop,
+  VIEWPORT_HEIGHT,
+  viewport,
+} from "../../../tests/transcript-geometry";
+import { answerRequests, installFakeLiveSockets } from "../../../tests/upstream";
+import { signedInClient } from "../../../tests/writes";
+import { AgentConversation } from "./conversation";
+
+const SESSION = "planner-session";
+const AGENT: Agent = {
+  capabilities: ["aside"],
+  dir: `/workspaces/${SESSION}`,
+  host: "build-host",
+  last_activity: new Date().toISOString(),
+  last_seen: Date.now(),
+  machine_id: "build-host",
+  open_asks: 0,
+  roles: [],
+  session_id: SESSION,
+  state: "running",
+  title: "Planner",
+};
+
+let sockets: ReturnType<typeof installFakeLiveSockets>;
+/** What the live session list's next read answers. */
+let agentsAnswer: () => Response = () => json([AGENT]);
+/** What the read of the messages Dispatch keeps answers, given what the test keeps. */
+let storedAnswer: (stored: readonly unknown[]) => Response = (stored) => json(stored);
+let copied: string[] = [];
+const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+const mounted: { unmount(): void }[] = [];
+
+beforeEach(() => {
+  sockets = installFakeLiveSockets();
+  agentsAnswer = () => json([AGENT]);
+  storedAnswer = (stored) => json(stored);
+  copied = [];
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: {
+      writeText: (text: string) => {
+        copied.push(text);
+        return Promise.resolve();
+      },
+    },
+  });
+});
+
+afterEach(() => {
+  for (const view of mounted.splice(0)) view.unmount();
+  sockets.restore();
+  if (clipboard === undefined) Reflect.deleteProperty(navigator, "clipboard");
+  else Object.defineProperty(navigator, "clipboard", clipboard);
+});
+
+/** The conversation with the planner, drawn as the shell draws it, `front` or behind the page.
+ *  Dispatch keeps the `stored` messages for it, and its stream has not answered yet. */
+async function draw(front: boolean, stored: readonly unknown[] = []): Promise<QueryClient> {
+  answerReads(["/api/v1/agents"], () => agentsAnswer());
+  answerReads([`/api/v1/agents/${SESSION}/messages`], () => storedAnswer(stored));
+  answerReads(["/api/v1/inbox", "/api/v1/me/replies"], () => json([]));
+  answerReads(["/api/v1/me/agents/state"], () => json({}));
+  const client = signedInClient();
+  mounted.push(
+    renderApp(<AgentConversation front={front} sessionId={SESSION} />, {
+      client,
+      path: `/agents/${SESSION}/live`,
+    })
+  );
+  await screen.findByRole("heading", { name: "Planner" });
+  await waitFor(() => client.isFetching() === 0);
+  return client;
+}
+
+/** The live session list's next read answers `answer`. */
+async function nextRegistryRead(client: QueryClient, answer: () => Response): Promise<void> {
+  agentsAnswer = answer;
+  await settle(async () => {
+    await client.refetchQueries({ exact: true, queryKey: ["agents"] });
+  });
+}
+
+/** The relay says whether the session answers it. */
+function responder(responding: boolean): void {
+  const socket = sockets.latest();
+  settle(() => {
+    const { sub } = socket.subscribed("agent");
+    socket.receive({ type: "agent", sub, event: "responder", data: { v: 1, responding } });
+  });
+}
+
+/** The header's presence words, as a reader sees them. */
+const presence = () => screen.queryByTestId("agent-presence")?.textContent ?? null;
+
+/** The session answers with its replay: these frames, in order. */
+function replay(frames: readonly unknown[]): void {
+  const socket = sockets.latest();
+  settle(() => {
+    socket.open();
+    const { sub } = socket.subscribed("agent");
+    socket.receive({ type: "agent", sub, event: "replay", data: { frames } });
+  });
+}
+
+/** A message Dispatch keeps for the session, as its read answers it, with no replies. */
+function storedRead(
+  id: string,
+  author: { kind: string; id: string },
+  body: string,
+  at: number,
+  marks: Record<string, unknown> = {}
+) {
+  return {
+    message: {
+      author,
+      body,
+      broadcast_id: null,
+      created_at: new Date(at).toISOString(),
+      deleted_at: null,
+      deleted_by: null,
+      deliveries: null,
+      edited_at: null,
+      id,
+      in_reply_to: null,
+      issue_key: null,
+      reply_block: null,
+      target: SESSION,
+      ...marks,
+    },
+    replies: [],
+  };
+}
+
+const bob = { kind: "user", id: "bob" };
+const planner = { kind: "session", id: SESSION };
+
+/** A frame carrying one message of the session's own. */
+function messageFrame(seq: number, message: Record<string, unknown>) {
+  return { v: 1, kind: "message", seq, message };
+}
+
+describe("AgentConversation", () => {
+  test("while its stream connects with no turns, it shows still turns, not Nothing yet", async () => {
+    await draw(true);
+    expect(
+      screen.getByRole("status", { name: "Loading the conversation with Planner" })
+    ).toBeDefined();
+    expect(screen.queryByText("Nothing yet")).toBeNull();
+    // Once the session answers with no turns, the conversation is empty, and says so.
+    replay([]);
+    expect(screen.getByText("Nothing yet")).toBeDefined();
+    expect(
+      screen.queryByRole("status", { name: "Loading the conversation with Planner" })
+    ).toBeNull();
+  });
+
+  test("behind the page it draws no copy buttons, and $mod+. does not copy its ID", async () => {
+    await draw(false);
+    expect(screen.queryByRole("button", { name: "Copy ID" })).toBeNull();
+    press(appKeymap, ".", { ctrlKey: true });
+    await settle(() => Promise.resolve());
+    expect(copied).toEqual([]);
+  });
+
+  test("in front it draws the copy buttons, and $mod+. copies its ID", async () => {
+    await draw(true);
+    expect(screen.getByRole("button", { name: "Copy ID" })).toBeDefined();
+    press(appKeymap, ".", { ctrlKey: true });
+    await settle(() => Promise.resolve());
+    expect(copied).toEqual([SESSION]);
+  });
+
+  test("LV-27 a turn's reasoning is drawn, and its steps share one trace", async () => {
+    await draw(true);
+    replay([
+      messageFrame(1, {
+        id: "a1",
+        role: "assistant",
+        at: Date.now(),
+        streaming: false,
+        parts: [
+          { type: "reasoning", text: "The cache key holds the commit." },
+          { type: "tool-call", toolCallId: "t1", toolName: "status", argsText: "{}" },
+          { type: "text", text: "Key the cache on the lockfile." },
+        ],
+      }),
+    ]);
+    const thought = screen.getByRole("button", { name: "Thought" });
+    const tool = screen.getByRole("button", { name: /status/ });
+    const trace = thought.closest('[data-slot="trace"]');
+    expect(trace).not.toBeNull();
+    expect(trace?.contains(tool)).toBe(true);
+    await userEvent.click(thought);
+    expect(await screen.findByText("The cache key holds the commit.")).toBeDefined();
+  });
+
+  test("LV-24 the model that wrote an agent's turn shows on its line, and a turn with none shows none", async () => {
+    await draw(true);
+    replay([
+      messageFrame(1, {
+        id: "a1",
+        role: "assistant",
+        at: Date.now() - 2_000,
+        streaming: false,
+        model: "anthropic/claude-opus-5",
+        parts: [{ type: "text", text: "First." }],
+      }),
+      messageFrame(2, {
+        id: "a2",
+        role: "assistant",
+        at: Date.now() - 1_000,
+        streaming: false,
+        parts: [{ type: "text", text: "Second." }],
+      }),
+    ]);
+    const models = screen.getAllByTestId("agent-message-model");
+    expect(models.map((model) => model.textContent)).toEqual(["anthropic/claude-opus-5"]);
+    const first = await screen.findByText("First.");
+    expect(first.closest("article")?.contains(models[0] ?? null)).toBe(true);
+  });
+
+  test("LV-25 a turn still streaming says writing… on its line, and stops once it settles", async () => {
+    await draw(true);
+    const turn = (streaming: boolean) =>
+      messageFrame(1, {
+        id: "a1",
+        role: "assistant",
+        at: Date.now(),
+        streaming,
+        parts: [{ type: "text", text: "Looking." }],
+      });
+    replay([turn(true)]);
+    expect(screen.getByTestId("agent-message-writing").textContent).toBe("writing…");
+    replay([turn(false)]);
+    expect(screen.queryByTestId("agent-message-writing")).toBeNull();
+  });
+
+  test("LV-18 someone else's message is theirs, at the left with its author and issue", async () => {
+    const at = Date.now() - 60_000;
+    await draw(true, [
+      storedRead("m1", bob, "Ship it once review passes.", at, { issue_key: "ACME-7" }),
+      storedRead("m2", { kind: "user", id: "reader" }, "Hold until Monday.", at + 1_000),
+    ]);
+    const theirs = (await screen.findByText("Ship it once review passes.")).closest("article");
+    expect(theirs?.getAttribute("data-from")).toBe("other");
+    expect(theirs?.querySelector("header")?.textContent).toContain("bob");
+    expect(theirs?.querySelector("header")?.textContent).toContain("ACME-7");
+    const mine = (await screen.findByText("Hold until Monday.")).closest("article");
+    expect(mine?.getAttribute("data-from")).toBe("person");
+  });
+
+  test("LV-19 the session's reply through Dispatch is a card labelled as one", async () => {
+    await draw(true, [storedRead("r1", planner, "Merged.", Date.now() - 60_000)]);
+    const reply = (await screen.findByText("Merged.")).closest("article");
+    expect(reply?.getAttribute("data-from")).toBe("agent");
+    expect(reply?.querySelector('[data-testid="agent-dispatch-reply"]')?.textContent).toBe(
+      "Reply via Dispatch"
+    );
+    expect(reply?.querySelector(".border")).not.toBeNull();
+  });
+
+  test("LV-21 a `!command`'s report shows once, the session's repeat of it nowhere", async () => {
+    const at = Date.now() - 60_000;
+    const report = "!ls\n\nREADME.md";
+    await draw(true, [
+      storedRead("m1", { kind: "user", id: "reader" }, "!ls", at),
+      storedRead("r1", planner, report, at + 2_000, { in_reply_to: "m1" }),
+    ]);
+    replay([
+      messageFrame(1, {
+        id: "u1",
+        role: "user",
+        at: at + 1_000,
+        streaming: false,
+        dispatchMessageId: "m1",
+        parts: [{ type: "text", text: report }],
+      }),
+    ]);
+    expect(screen.queryByTestId("agent-dispatch-reply")).toBeNull();
+    expect(await screen.findAllByText("README.md")).toHaveLength(1);
+  });
+
+  test("LV-23 an edited message says so, and a deleted one is a line naming who deleted it", async () => {
+    const at = Date.now() - 60_000;
+    await draw(true, [
+      storedRead("m1", bob, "Run the suite twice.", at, {
+        edited_at: new Date(at + 500).toISOString(),
+      }),
+      storedRead("m2", bob, "", at + 1_000, {
+        deleted_at: new Date(at + 2_000).toISOString(),
+        deleted_by: bob,
+      }),
+    ]);
+    const edited = (await screen.findByText("Run the suite twice.")).closest("article");
+    expect(edited?.querySelector("header")?.textContent).toContain("edited");
+    const deleted = screen.getByTestId("agent-message-deleted");
+    expect(deleted.textContent).toStartWith("Deleted by bob · ");
+    expect(deleted.closest("article")?.getAttribute("data-from")).toBe("other");
+  });
+
+  test("LV-4 the header shows the connection as a dot and words, with a title naming it", async () => {
+    await draw(true);
+    expect(presence()).toBe("Connection: Connecting to the session");
+    replay([]);
+    expect(presence()).toBe("Connection: Live");
+    expect(
+      screen
+        .getByTitle("Connection to the session's conversation: Live")
+        .querySelector(".bg-success")
+    ).not.toBeNull();
+  });
+
+  test("LV-5 a listed session the list next leaves out reads not in the session list until listed again", async () => {
+    const client = await draw(true);
+    replay([]);
+    await nextRegistryRead(client, () => json([]));
+    expect(presence()).toBe("Not in the session list");
+    expect(screen.getByTitle(LEFT_LIST_WORDS)).toBeDefined();
+    await nextRegistryRead(client, () => json([AGENT]));
+    expect(presence()).toBe("Connection: Live");
+  });
+
+  test("LV-6 a session the list holds as unresponsive says when it was last seen, never beside Live", async () => {
+    const client = await draw(true);
+    replay([]);
+    await nextRegistryRead(client, () =>
+      json([{ ...AGENT, state: "unresponsive", last_seen: Date.now() - 120_000 }])
+    );
+    expect(screen.getByTestId("agent-unresponsive").textContent).toStartWith(
+      "Unresponsive · seen "
+    );
+    expect(presence()).toBeNull();
+  });
+
+  test("LV-7 a failed read of the list says so, and leaves the list's last word standing", async () => {
+    const client = await draw(true);
+    replay([]);
+    await nextRegistryRead(client, () =>
+      json([{ ...AGENT, state: "unresponsive", last_seen: Date.now() }])
+    );
+    await nextRegistryRead(client, () =>
+      json({ code: "ENVOY_REFILLING", error: AGENT_LIST_REFILLING }, 503)
+    );
+    expect(screen.getByTestId("agent-list-refilling").textContent).toBe(AGENT_LIST_REFILLING);
+    expect(screen.getByTestId("agent-unresponsive")).toBeDefined();
+    expect(presence()).toBeNull();
+    await nextRegistryRead(client, () => json({ code: "ENVOY_UNAVAILABLE", error: "down" }, 503));
+    expect(screen.getByTestId("agent-list-unreachable")).toBeDefined();
+  });
+
+  test("LV-9 a failed read of the messages Dispatch keeps says so", async () => {
+    storedAnswer = () => json({ code: "INTERNAL", error: "internal server error" }, 500);
+    await draw(true);
+    expect(screen.getByText("Could not load your messages with this session.")).toBeDefined();
+  });
+
+  test("LV-10 a refused stream says this Dispatch cannot reach the conversation", async () => {
+    await draw(true);
+    const socket = sockets.latest();
+    // The refused view was the socket's one subscription, so it closes a microtask later.
+    await settle(async () => {
+      socket.open();
+      const { sub } = socket.subscribed("agent");
+      socket.receive({ type: "error", sub, code: "AGENT_RELAY_UNAVAILABLE", message: "no relay" });
+    });
+    expect(screen.getByTestId("agent-stream-unavailable").textContent).toBe(
+      "This Dispatch cannot reach the session's conversation."
+    );
+  });
+
+  test("LV-12 the empty slot says why it is empty: not answering, the list's word, or nothing yet", async () => {
+    const client = await draw(true);
+    replay([]);
+    expect(screen.getByTestId("agent-thread-empty").textContent).toBe(NOTHING_YET_DESCRIPTION);
+    responder(false);
+    expect(screen.getByTestId("agent-thread-empty").textContent).toBe(NOT_ANSWERING_EMPTY_TEXT);
+    await nextRegistryRead(client, () => json([]));
+    expect(screen.getByTestId("agent-thread-empty").textContent).toBe(
+      `${NOT_ANSWERING_EMPTY_TEXT} ${LEFT_LIST_TEXT}`
+    );
+    expect(screen.queryByTestId("agent-silence-line")).toBeNull();
+  });
+
+  test("LV-13 above the turns a line says the session is silent, and stays through a reconnect", async () => {
+    await draw(true, [storedRead("m1", { kind: "user", id: "reader" }, "Status?", Date.now())]);
+    replay([]);
+    expect(screen.queryByTestId("agent-silence-line")).toBeNull();
+    responder(false);
+    expect(screen.getByTestId("agent-silence-line").textContent).toBe(NOT_ANSWERING_NOTICE);
+    const first = sockets.latest();
+    settle(() => first.restart());
+    expect(presence()).toBe("Connection: Reconnecting");
+    expect(screen.getByTestId("agent-silence-line").textContent).toBe(NOT_ANSWERING_NOTICE);
+  });
+
+  test("LV-62 the header shows how full the context window is, and drops it when the session clears it", async () => {
+    await draw(true);
+    replay([{ v: 1, kind: "context", seq: 1, tokens: 68_000, contextWindow: 200_000 }]);
+    expect(screen.getByTestId("session-context-ring").getAttribute("aria-label")).toBe(
+      "Context window, 34 percent used"
+    );
+    replay([
+      { v: 1, kind: "context", seq: 1, tokens: 68_000, contextWindow: 200_000 },
+      { v: 1, kind: "context-cleared", seq: 2 },
+    ]);
+    expect(screen.queryByTestId("session-context-ring")).toBeNull();
+  });
+
+  describe("scroll", () => {
+    let restoreGeometry: () => void = () => {};
+    beforeEach(() => {
+      restoreGeometry = installTranscriptGeometry();
+    });
+    afterEach(() => restoreGeometry());
+
+    const START = Date.now() - 600_000;
+    const me = { kind: "user", id: "reader" };
+    /** Five of the reader's messages, a second apart: more than the scroller shows at once. */
+    const five = () =>
+      [1, 2, 3, 4, 5].map((n) => storedRead(`m${n}`, me, `Message ${n}.`, START + n * 1_000));
+    const end = (turns: number) => turns * TURN_HEIGHT - VIEWPORT_HEIGHT;
+
+    /** The reader scrolls the transcript to `top`. */
+    function scrollTo(top: number): void {
+      settle(() => {
+        viewport().scrollTop = top;
+        viewport().dispatchEvent(new Event("scroll"));
+      });
+    }
+
+    /** The session streams one more turn of its own, at `at`. */
+    function streamTurn(seq: number, id: string, at: number): void {
+      const socket = sockets.latest();
+      settle(() => {
+        socket.open();
+        const { sub } = socket.subscribed("agent");
+        socket.receive({
+          type: "agent",
+          sub,
+          event: "frame",
+          data: messageFrame(seq, {
+            id,
+            role: "assistant",
+            at,
+            streaming: false,
+            parts: [{ type: "text", text: `Turn ${id}.` }],
+          }),
+        });
+      });
+    }
+
+    const jump = () => screen.queryByRole("button", { name: /^Jump to latest/ });
+
+    test("LV-67 a reader scrolled back is told how many turns arrived, and the jump takes them to the end", async () => {
+      await draw(true, five());
+      expect(viewport().scrollTop).toBe(end(5));
+      expect(jump()).toBeNull();
+      scrollTo(0);
+      expect(jump()?.textContent).toBe("Jump to latest");
+      streamTurn(1, "a1", Date.now());
+      expect(jump()?.textContent).toBe("Jump to latest · 1 new");
+      expect(viewport().scrollTop).toBe(0);
+      await userEvent.click(jump() as HTMLElement);
+      expect(viewport().scrollTop).toBe(end(6));
+      expect(jump()).toBeNull();
+    });
+
+    test("LV-68 the reader's own send takes them back to the live end", async () => {
+      answerRequests(
+        http.post(`/api/v1/agents/${SESSION}/messages`, () =>
+          json(storedRead("m6", me, "And lint.", Date.now()).message)
+        )
+      );
+      await draw(true, five());
+      scrollTo(0);
+      expect(jump()).not.toBeNull();
+      await userEvent.type(screen.getByRole("combobox", { name: "Message Planner" }), "And lint.");
+      await userEvent.click(screen.getByRole("button", { name: /^Send message/ }));
+      await waitForExpectation(() => expect(jump()).toBeNull(), { timeout: 2_000 });
+      expect(viewport().scrollTop).toBe(end(document.querySelectorAll("[data-message-id]").length));
+    });
+
+    test("LV-69 a rebuild from the session's replay keeps the turn the reader was on", async () => {
+      await draw(true, five());
+      replay([]);
+      scrollTo(TURN_HEIGHT);
+      expect(turnAtTop()).toBe("dispatch:m2");
+      // A reconnect's replay brings a turn from before the one being read.
+      replay([
+        messageFrame(1, {
+          id: "a1",
+          role: "assistant",
+          at: START + 1_500,
+          streaming: false,
+          parts: [{ type: "text", text: "Earlier." }],
+        }),
+      ]);
+      expect(turnAtTop()).toBe("dispatch:m2");
+      expect(jump()).not.toBeNull();
+    });
+
+    test("LV-70 leaving the view and coming back, a sleep included, puts the reader where they were", async () => {
+      const client = await draw(true, five());
+      scrollTo(TURN_HEIGHT);
+      expect(turnAtTop()).toBe("dispatch:m2");
+      mounted.pop()?.unmount();
+      mounted.push(
+        renderApp(<AgentConversation front sessionId={SESSION} />, {
+          client,
+          path: `/agents/${SESSION}/live`,
+        })
+      );
+      await screen.findByText("Message 5.");
+      expect(turnAtTop()).toBe("dispatch:m2");
+      expect(jump()).not.toBeNull();
+    });
+  });
+});

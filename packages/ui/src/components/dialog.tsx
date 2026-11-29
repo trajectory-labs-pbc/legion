@@ -7,7 +7,7 @@ import {
   dialogPopupClass,
   modalViewportClass,
   scrimClass,
-} from "#registry/legion/lib/overlay-styles";
+} from "#registry/legion/lib/overlay-parts";
 import { headingVariants, textVariants } from "#registry/legion/lib/typography";
 import { OverlayOutline, SurfaceTitleElement } from "#registry/legion/ui/heading";
 import { ModalSurfaceProvider } from "#registry/legion/ui/modal-surface-context";
