@@ -43,8 +43,9 @@ function ViewHeader({
         </span>
       )}
       {isDrawn(tabs) ? (
-        // The box keeps room for a tab's focus outline, which a scrolling box would cut.
-        <div className="scrollbar-none -m-1 flex min-w-0 items-center gap-1 overflow-x-auto p-1">
+        // The box keeps room for a tab's focus outline, which a scrolling box would cut, and the
+        // header's full 44 px for a target an app draws around a 28 px tab.
+        <div className="scrollbar-none -mx-1 -my-2 flex min-w-0 items-center gap-1 overflow-x-auto px-1 py-2">
           {tabs}
         </div>
       ) : null}
@@ -53,7 +54,8 @@ function ViewHeader({
   );
 }
 
-/** One of a view's tabs (FR3): a 28 px link, `bg-secondary` under the pointer and `bg-row-selected` while
+/** One of a view's tabs (FR3): a 28 px link at every width, `relative` so an app can draw a
+ *  larger target around it, `bg-secondary` under the pointer and `bg-row-selected` while
  *  its view shows (`aria-current="page"`). A tab that starts its line takes `-ml-2`, so its label,
  *  not its fill, is on the gutter (GP2). `render` gives the link. */
 function HeaderTab({ className, render, ...props }: useRender.ComponentProps<"a">) {
@@ -64,7 +66,7 @@ function HeaderTab({ className, render, ...props }: useRender.ComponentProps<"a"
       "data-slot": "header-tab",
       className: cn(
         textVariants({ tone: "muted" }),
-        "flex h-control-sm shrink-0 items-center rounded-md px-2 hover:bg-secondary hover:text-foreground aria-[current=page]:bg-row-selected aria-[current=page]:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+        "relative flex h-control-sm shrink-0 items-center rounded-md px-2 hover:bg-secondary hover:text-foreground aria-[current=page]:bg-row-selected aria-[current=page]:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
         className
       ),
       ...props,

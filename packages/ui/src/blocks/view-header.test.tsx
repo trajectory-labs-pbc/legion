@@ -52,6 +52,8 @@ describe("ViewHeader", () => {
     const tabs = screen.getByRole("link", { name: "Tab" }).parentElement?.className.split(" ");
     expect(tabs).toEqual(expect.arrayContaining(["overflow-x-auto", "scrollbar-none", "min-w-0"]));
     expect(tabs).not.toContain("overflow-hidden");
+    // The header's full 44 px, so a target drawn around a 28 px tab is not cut.
+    expect(tabs).toEqual(expect.arrayContaining(["-my-2", "py-2"]));
     expect(screen.getByRole("button", { name: "Display" }).parentElement?.className).toContain(
       "shrink-0"
     );
@@ -69,6 +71,7 @@ describe("ViewHeader", () => {
     const open = screen.getByRole("link", { name: "Open" }).className.split(" ");
     for (const name of [
       "h-control-sm",
+      "relative",
       "rounded-md",
       "px-2",
       "aria-[current=page]:bg-row-selected",
