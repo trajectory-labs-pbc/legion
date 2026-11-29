@@ -2,7 +2,7 @@
 
 The list was read from upstream's code and tests at the prototype's head `498750d4e`. Each row of a rebuilt region gets a test whose name starts with its id.
 
-Summary: upstream's live view has 79 features here. The prototype has 47, has 5 partly, and is missing 27. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
+Summary: upstream's live view has 79 features here. The prototype has 48, has 4 partly, and is missing 27. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
 
 Short names in the table:
 - `AV/` is `dispatch/web/src/features/agent-view/`, and `CV/` is `dispatch/web/src/features/conversation/`.
@@ -88,7 +88,7 @@ Short names in the table:
 | LV-73 | live views | Coming back to a lingering view costs no new watch | `AV/MountedLiveViews.test:284` | Has |
 | LV-74 | live views | Only the view in front marks replies read, and a failed read mark is retried | `ACP:311`; `ACP.test:375,406`; `AV/MountedLiveViews.test:328` | Has |
 | LV-75 | live views | A view that throws takes only itself down | `AV/MountedLiveViews.test:392` | Has |
-| LV-76 | live views | A conversation that cannot be drawn costs the thread only: the header and the composer stay | `AV/AgentConversationPage.boundary.test:94`, `AV/AgentThread.tsx:540` | Partly: one boundary around the whole view |
+| LV-76 | live views | A conversation that cannot be drawn costs the thread only: the header and the composer stay | `AV/AgentConversationPage.boundary.test:94`, `AV/AgentThread.tsx:540` | Has: upstream's boundary around the turns alone; the title, header and message box stay |
 | LV-77 | live views | An unsent draft, or a pin, keeps a sleeping view's entry | `AV/live-views.test:103,122` | Has, through the registry |
 | LV-78 | live views | The rail's row says live, live 30s or asleep | `AV/live-views.ts:143` | Has, on the sidebar's pinned row |
 | LV-79 | live views | The stream connects, goes live on the session's answer and reconnects; two views share one socket | `AV/useAgentStream.ts`; `ACP.test:1302,1405` | Has, through upstream's hook |

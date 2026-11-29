@@ -45,7 +45,7 @@ import {
   TurnsSkeleton,
 } from "@/parts/conversation";
 import { AgentBreadcrumb, RecordCopies } from "@/parts/refs";
-import { useDocumentTitle } from "@/upstream/shell";
+import { ErrorBoundary, useDocumentTitle } from "@/upstream/shell";
 
 const STATE_WORDS: Record<TurnState, string> = {
   queued: "Queued",
@@ -368,24 +368,28 @@ export function AgentConversation({
         }
         viewportRef={follow.viewportRef}
       >
-        {conversation.turns.length === 0 &&
-        conversation.status === "connecting" &&
-        conversation.silence === undefined ? (
-          <TurnsSkeleton label={`Loading the conversation with ${conversation.agentName}`} />
-        ) : conversation.turns.length === 0 ? (
-          // The empty slot says why it is empty (LV-12): the session's silence, or nothing yet.
-          <EmptyState
-            description={
-              <span data-testid="agent-thread-empty">
-                {conversation.silence?.empty ?? NOTHING_YET_DESCRIPTION}
-              </span>
-            }
-            icon={<MessagesSquareIcon />}
-            title={NOTHING_YET_TITLE}
-          />
-        ) : (
-          conversation.turns.map((turn) => <TurnView key={turn.key} now={now} turn={turn} />)
-        )}
+        {/* A turn this build cannot draw costs the turns only: the title, the header and the
+            message box stay, so the reader still knows whose conversation it is and can write. */}
+        <ErrorBoundary region="this conversation" resetKey={sessionId}>
+          {conversation.turns.length === 0 &&
+          conversation.status === "connecting" &&
+          conversation.silence === undefined ? (
+            <TurnsSkeleton label={`Loading the conversation with ${conversation.agentName}`} />
+          ) : conversation.turns.length === 0 ? (
+            // The empty slot says why it is empty (LV-12): the session's silence, or nothing yet.
+            <EmptyState
+              description={
+                <span data-testid="agent-thread-empty">
+                  {conversation.silence?.empty ?? NOTHING_YET_DESCRIPTION}
+                </span>
+              }
+              icon={<MessagesSquareIcon />}
+              title={NOTHING_YET_TITLE}
+            />
+          ) : (
+            conversation.turns.map((turn) => <TurnView key={turn.key} now={now} turn={turn} />)
+          )}
+        </ErrorBoundary>
       </MessageList>
       <MessageBox
         label={`Message ${conversation.agentName}`}

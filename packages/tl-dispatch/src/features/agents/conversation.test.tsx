@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import type { QueryClient } from "@tanstack/react-query";
 import { screen, waitFor as waitForExpectation } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -11,6 +11,7 @@ import {
   NOT_ANSWERING_NOTICE,
   NOTHING_YET_DESCRIPTION,
 } from "@/data/agent-presence";
+import * as conversationParts from "@/parts/conversation";
 import type { Agent } from "@/upstream/contract";
 import { appKeymap } from "@/upstream/keys";
 import { renderApp, Sidebar } from "../../../tests/app";
@@ -28,6 +29,7 @@ import {
   answerRequests,
   installFakeLiveSockets,
   nextFrame,
+  quietConsoleError,
   UpstreamAgentName,
 } from "../../../tests/upstream";
 import { signedInClient } from "../../../tests/writes";
@@ -554,6 +556,33 @@ describe("AgentConversation", () => {
       "false"
     );
     expect(written).toEqual([{ pinned: true }, { pinned: false }]);
+  });
+
+  test("LV-76 a turn that cannot be drawn costs the turns only: the title, header and message box stay", async () => {
+    await draw(true);
+    quietConsoleError();
+    const drawing = spyOn(conversationParts, "TurnMarkdown").mockImplementation(() => {
+      throw new Error("this build cannot draw the turn");
+    });
+    try {
+      replay([
+        messageFrame(1, {
+          id: "a1",
+          role: "assistant",
+          at: Date.now(),
+          streaming: false,
+          parts: [{ type: "text", text: "Looking." }],
+        }),
+      ]);
+      expect(screen.getByRole("alert").textContent).toContain(
+        "Something went wrong in this conversation."
+      );
+      expect(screen.getByRole("heading", { name: "Planner" })).toBeDefined();
+      expect(screen.getByRole("button", { name: "Pin Planner" })).toBeDefined();
+      expect(screen.getByRole("textbox", { name: "Message Planner" })).toBeDefined();
+    } finally {
+      drawing.mockRestore();
+    }
   });
 
   describe("scroll", () => {
