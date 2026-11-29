@@ -211,7 +211,7 @@ const columnsOf = (name: string) => [
 ];
 
 describe("Delivery", () => {
-  test("DLV-6 the runs are rows under the days, the failed first, each opening its run", () => {
+  test("DLV-6 the runs are rows under the days, the failed first, each opening its details", () => {
     // A run still going on the second day is the newest, and still comes after the failed one.
     const running = run(12, "2026-11-02T08:30:00Z", {
       completed_at: null,
@@ -220,18 +220,14 @@ describe("Delivery", () => {
     });
     renderApp(<DeliveryBody data={{ ...busy, runs: [...(busy.runs ?? []), running] }} />);
     const runs = screen.getByRole("region", { name: "Runs" });
-    const rows = within(runs).getAllByRole("link");
+    // Each row is the one control that opens the run's details; the link to the run is there.
+    const rows = within(runs).getAllByRole("button");
     expect(rows.map((row) => row.textContent)).toEqual([
       expect.stringContaining("Run #11failed at tests"),
       expect.stringContaining("Run #12running"),
       expect.stringContaining("Run #10shipped 1 pull request"),
     ]);
-    expect(rows.map((row) => row.getAttribute("href"))).toEqual([
-      "https://ci.example.com/runs/11",
-      "https://ci.example.com/runs/12",
-      "https://ci.example.com/runs/10",
-    ]);
-    expect(rows[0]?.getAttribute("target")).toBe("_blank");
+    expect(within(runs).queryAllByRole("link")).toEqual([]);
     // Each row leads with its state's glyph, named, as the app's other states are drawn.
     const rowOf = (link: HTMLElement) => link.closest<HTMLElement>('[data-slot="list-row"]');
     expect(
@@ -797,7 +793,7 @@ describe("Delivery's display", () => {
   /** Each merge row's number with its dot's colour, newest first. */
   const dots = () =>
     within(screen.getByRole("region", { name: "Merges" }))
-      .getAllByRole("link")
+      .getAllByRole("button")
       .map((row) => [
         row.textContent?.match(/#\d+/)?.[0],
         row
@@ -1000,9 +996,34 @@ describe("Delivery's list and details", () => {
   /** The list's rows, each by its PR label. */
   const listed = () =>
     within(screen.getByRole("table", { name: "Merges" }))
-      .getAllByRole("button", { name: /^Details of / })
-      .filter((button) => !button.getAttribute("aria-label")?.includes("run"))
-      .map((button) => button.textContent);
+      .getAllByRole("link")
+      .map((link) => link.textContent);
+  /** A section's row that names `text`, a run's or a merge's. */
+  const rowOf = (section: string, text: RegExp) => {
+    const row = within(screen.getByRole("region", { name: section }))
+      .getAllByRole("button")
+      .find((button) => text.test(button.textContent ?? ""));
+    if (row === undefined) throw new Error(`no row ${text} under ${section}`);
+    return row;
+  };
+  const mergeRow = (number: number) => rowOf("Merges", new RegExp(`#${number}(?!\\d)`));
+  const runRow = (number: number) => rowOf("Runs", new RegExp(`Run #${number}(?!\\d)`));
+  /** The details, open, and what they are of. */
+  const details = async (of: string | RegExp) => {
+    const sheet = await screen.findByRole("dialog", { name: "Details" });
+    if (typeof of === "string") expect(sheet.textContent).toContain(of);
+    else expect(sheet.textContent).toMatch(of);
+    return sheet;
+  };
+  /** A window of `count` merges, a minute apart, the newest last. */
+  const many = (count: number): DeliveryTimelineWithMeasures => ({
+    ...detailed,
+    prs: Array.from({ length: count }, (_, at) =>
+      pr(at + 1, "api", {
+        merged_at: new Date(Date.parse("2026-11-01T09:00:00Z") + at * 60_000).toISOString(),
+      })
+    ),
+  });
   const facts = (sheet: HTMLElement) =>
     [...sheet.querySelectorAll('[data-slot="fact"]')].map((fact) => [
       fact.querySelector("dt")?.textContent,
@@ -1054,8 +1075,9 @@ describe("Delivery's list and details", () => {
 
   test("DLV-39 a merge's detail says what upstream's drill-down said of it, and links to it", async () => {
     renderApp(<DeliveryBody data={detailed} />);
-    await userEvent.click(screen.getByRole("button", { name: "Details of #1" }));
-    const sheet = await screen.findByRole("dialog", { name: "api#1" });
+    await userEvent.click(mergeRow(1));
+    const sheet = await details("Pull request api#1");
+    expect(sheet.textContent).toContain("Change 1");
     expect(
       within(sheet).getByRole("link", { name: "Open pull request" }).getAttribute("href")
     ).toBe("https://code.example.com/api/pull/1");
@@ -1083,29 +1105,84 @@ describe("Delivery's list and details", () => {
 
   test("DLV-39 a merge still completing, or one GitHub can no longer give, says so", async () => {
     renderApp(<DeliveryBody data={detailed} />);
-    await userEvent.click(screen.getByRole("button", { name: "Details of #2" }));
-    let sheet = await screen.findByRole("dialog", { name: "web#2" });
+    await userEvent.click(mergeRow(2));
+    let sheet = await details("Pull request web#2");
     expect(sheet.textContent).toContain("Still completing");
     expect(facts(sheet).at(-1)).toEqual(["Lead time, merge \u2192 production", "Not yet deployed"]);
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await userEvent.click(screen.getByRole("button", { name: "Details of #3" }));
-    sheet = await screen.findByRole("dialog", { name: /^api#3/ });
+    await userEvent.click(mergeRow(3));
+    sheet = await details("Pull request api#3");
     expect(sheet.textContent).toContain("GitHub can no longer give it: repository archived");
     expect(within(sheet).getByText("Rework")).toBeDefined();
   });
 
-  test("DLV-41 the details are a dialog: focus moves into it, Escape closes it and focus returns to the row's button", async () => {
+  test("DLV-41 the details are a dialog: focus moves into it, Escape closes it and focus returns to the row", async () => {
     const user = userEvent.setup();
     renderApp(<DeliveryBody data={detailed} />);
-    const opener = screen.getByRole("button", { name: "Details of #1" });
+    const opener = mergeRow(1);
     opener.focus();
     await user.keyboard("{Enter}");
-    const sheet = await screen.findByRole("dialog", { name: "api#1" });
+    const sheet = await details("Pull request api#1");
     await waitFor(() => expect(sheet.contains(document.activeElement)).toBe(true));
+    // The open merge's row is marked as the one the details show.
+    expect(opener.closest('[data-slot="list-row"]')?.getAttribute("aria-current")).toBe("true");
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  test("DLV-41 in the list, Escape gives the focus back to the row that opened the details", async () => {
+    const user = userEvent.setup();
+    renderApp(<DeliveryBody data={detailed} display={deliveryDisplay("mode=list")} />);
+    const [, first] = within(screen.getByRole("table", { name: "Merges" })).getAllByRole("row");
+    if (first === undefined) throw new Error("no row");
+    first.focus();
+    await user.keyboard("{Enter}");
+    await details("Pull request api#3");
+    expect(first.getAttribute("aria-selected")).toBe("true");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(first));
+  });
+
+  test("DLV-36 the list draws only the rows in view, and counts them all", () => {
+    renderApp(<DeliveryBody data={many(200)} display={deliveryDisplay("mode=list")} />);
+    const table = screen.getByRole("table", { name: "Merges" });
+    expect(table.getAttribute("aria-rowcount")).toBe("201");
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows.length).toBeGreaterThan(10);
+    expect(rows.length).toBeLessThan(80);
+    expect(rows[0]?.getAttribute("aria-rowindex")).toBe("2");
+    expect(listed()[0]).toBe("api#200");
+  });
+
+  test("DLV-36 the rows are one tab stop: the arrows, Home and End move between them, and Enter opens one", async () => {
+    const user = userEvent.setup();
+    renderApp(<DeliveryBody data={many(200)} display={deliveryDisplay("mode=list")} />);
+    const table = screen.getByRole("table", { name: "Merges" });
+    const stops = () =>
+      within(table)
+        .getAllByRole("row")
+        .filter((row) => row.tabIndex === 0)
+        .map((row) => row.getAttribute("aria-rowindex"));
+    expect(stops()).toEqual(["2"]);
+    const focused = () => document.activeElement?.getAttribute("aria-rowindex");
+    within(table).getAllByRole("row")[1]?.focus();
+    await user.keyboard("{ArrowDown}");
+    await waitFor(() => expect(focused()).toBe("3"));
+    expect(stops()).toEqual(["3"]);
+    await user.keyboard("{ArrowUp}");
+    await waitFor(() => expect(focused()).toBe("2"));
+    // End draws the last row, which was not drawn, and moves the focus to it.
+    expect(table.querySelector('[aria-rowindex="201"]')).toBeNull();
+    await user.keyboard("{End}");
+    await waitFor(() => expect(focused()).toBe("201"));
+    expect(document.activeElement?.textContent).toContain("api#1");
+    await user.keyboard("{Home}");
+    await waitFor(() => expect(focused()).toBe("2"));
+    await user.keyboard("{ArrowDown}{Enter}");
+    await details("Pull request api#199");
   });
 
   test("DLV-42 a line beside Merges counts the pull requests the filters and window hold", () => {
@@ -1142,9 +1219,11 @@ describe("Delivery's list and details", () => {
     });
     try {
       renderApp(<DeliveryBody data={detailed} />);
-      await userEvent.click(screen.getByRole("button", { name: "Details of run #10" }));
-      const sheet = await screen.findByRole("dialog", { name: "Deploy: run #10" });
-      expect(within(sheet).getByRole("link", { name: "Open run" })).toBeDefined();
+      await userEvent.click(runRow(10));
+      const sheet = await details("Deploy: run #10");
+      expect(within(sheet).getByRole("link", { name: "Open run" }).getAttribute("href")).toBe(
+        "https://ci.example.com/runs/10"
+      );
       expect(sheet.textContent).toContain("Pull requests shipped (1)");
       expect(sheet.textContent).toContain("api#1 \u2014 Change 1");
       const rows = await within(sheet).findAllByRole("row");
@@ -1164,8 +1243,8 @@ describe("Delivery's list and details", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     try {
       renderApp(<DeliveryBody data={detailed} />, { client });
-      await userEvent.click(screen.getByRole("button", { name: "Details of run #11" }));
-      const sheet = await screen.findByRole("dialog", { name: "Pipeline failure: run #11" });
+      await userEvent.click(runRow(11));
+      const sheet = await details("Pipeline failure: run #11");
       expect(sheet.textContent).toContain("Failed jobs");
       expect(sheet.textContent).toMatch(/tests at /);
       expect(sheet.textContent).toContain("All jobs");
@@ -1183,8 +1262,8 @@ describe("Delivery's list and details", () => {
         production: { completed_at: "2026-11-01T12:20:00Z", conclusion: "failure" },
       });
       renderApp(<DeliveryBody data={{ ...detailed, runs: [refused] }} />);
-      await userEvent.click(screen.getByRole("button", { name: "Details of run #12" }));
-      const sheet = await screen.findByRole("dialog", { name: "Pipeline failure: run #12" });
+      await userEvent.click(runRow(12));
+      const sheet = await details("Pipeline failure: run #12");
       expect(sheet.textContent).toMatch(/The production job at /);
     } finally {
       read.mockRestore();
@@ -1199,8 +1278,8 @@ describe("Delivery's list and details", () => {
     });
     try {
       renderApp(<DeliveryBody data={detailed} display={deliveryDisplay("mode=list")} />);
-      await userEvent.click(screen.getByRole("button", { name: "Details of deploy run #10" }));
-      expect(await screen.findByRole("dialog", { name: "Deploy: run #10" })).toBeDefined();
+      await userEvent.click(screen.getByRole("button", { name: "Open deploy run #10" }));
+      await details("Deploy: run #10");
     } finally {
       read.mockRestore();
     }

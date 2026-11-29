@@ -46,13 +46,16 @@ function PRDetail({ pr, data }: { pr: DeliveryPR; data: DeliveryTimelineWithMeas
   return (
     <>
       <SheetHeader>
-        <SheetTitle className="flex items-center gap-2">
-          {pr.id}
+        <SheetTitle>Details</SheetTitle>
+        <SheetDescription className="flex items-center gap-2">
+          Pull request {pr.id}
           {pr.rework ? <Badge variant="outline">Rework</Badge> : null}
-        </SheetTitle>
-        <SheetDescription>{pr.title}</SheetDescription>
+        </SheetDescription>
       </SheetHeader>
       <div className="flex flex-col gap-6 px-4 pb-4">
+        <Text render={<p />} weight="medium">
+          {pr.title}
+        </Text>
         <Button
           className="self-start"
           render={<PullRequestLink url={pr.url} />}
@@ -170,10 +173,10 @@ function RunDetail({ run }: { run: DeliveryRun }): ReactNode {
   return (
     <>
       <SheetHeader>
-        <SheetTitle>
-          {failed ? "Pipeline failure" : "Deploy"}: run #{run.id}
-        </SheetTitle>
-        <SheetDescription>Started {when(run.started_at)}</SheetDescription>
+        <SheetTitle>Details</SheetTitle>
+        <SheetDescription>
+          {failed ? "Pipeline failure" : "Deploy"}: run #{run.id}, started {when(run.started_at)}
+        </SheetDescription>
       </SheetHeader>
       <div className="flex flex-col gap-6 px-4 pb-4">
         <Button
@@ -219,9 +222,10 @@ function RunDetail({ run }: { run: DeliveryRun }): ReactNode {
 }
 
 /**
- * Upstream's drill-down, at the right edge: a merged pull request, or a deploy run, by the item the
- * page names. One the window no longer holds says so. Escape and its close button close it, and
- * focus goes back to what opened it.
+ * Upstream's drill-down, at the right edge and titled Details as upstream's is: a merged pull
+ * request, or a deploy run, by the item the page names, with the links to it. One the window no
+ * longer holds says so. Escape and its close button close it, and focus goes back to the row that
+ * opened it.
  */
 export function DeliveryDetailSheet({
   detail,
