@@ -38,7 +38,7 @@ const ACCOUNT = "Dispatch, signed in as reader";
 function iconButtonsOf(container: HTMLElement) {
   const row = buttonNamed(container, "Search")?.parentElement;
   expect(row?.className).toContain("h-11");
-  return iconButtonNames(row, (button) => button.getAttribute("aria-haspopup") === "menu");
+  return iconButtonNames(row, (button) => button.getAttribute("aria-label") === ACCOUNT);
 }
 
 /** Opens the account's menu, drawn in a portal on the body, and gives its Sign out. */
