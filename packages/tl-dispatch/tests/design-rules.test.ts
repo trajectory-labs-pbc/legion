@@ -299,6 +299,17 @@ const REFUSED: readonly [string, string, string][] = [
     '<p className="border-l-4 [border-color:var(--primary)_var(--border)] border-primary">',
     "coloured left border",
   ],
+  // Any whitespace parts a box value's sides and a shorthand's tokens, a tab or a newline too.
+  [
+    "css",
+    ".r { border-width: 0\t0\t0\t4px; border-color: var(--primary); }",
+    "coloured left border",
+  ],
+  [
+    "css",
+    ".r { border-width: 0\n0\n0\n4px; border-color: var(--primary); }",
+    "coloured left border",
+  ],
 ];
 
 const ALLOWED: readonly [string, string][] = [
@@ -404,6 +415,8 @@ const ALLOWED: readonly [string, string][] = [
   ["css", ".row { border-left: var(--border-width) solid var(--border); }"],
   ["css", ".box { border-width: var(--border-width); border-color: var(--primary); }"],
   ["tsx", '<p className="md:border-l-4 md:border-l-border border-primary">'],
+  // A tab parts a left shorthand's tokens, so its zero width is read.
+  ["css", ".r { border-color: var(--primary); border-left: 0\tsolid; }"],
 ];
 
 /** Controls whose path decides: each file, its text, and the rules it breaks, none if allowed. */

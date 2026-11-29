@@ -26,11 +26,14 @@ function colouredEdge(property: string, value: string): boolean {
   return names.some((name) => !NEUTRAL_EDGE.has(name));
 }
 
-/** A box value's sides, a `var()` with a fallback being one, and which of them are the left and
- *  right edges': the left is the second of two or three values and the fourth of four, the right
- *  the second of two or more. */
+/** A value's parts between any whitespace, a `var()` with a fallback being one. */
+const partsOf = (value: string) =>
+  split(value.replace(/\s+/g, " "), " ").filter((part) => part !== "");
+
+/** A box value's sides, and which of them are the left and right edges': the left is the second
+ *  of two or three values and the fourth of four, the right the second of two or more. */
 function sidesOf(value: string): { sides: string[]; left: number; right: number } {
-  const sides = split(value, " ").filter((side) => side !== "");
+  const sides = partsOf(value);
   const right = sides.length > 1 ? 1 : 0;
   return { sides, left: sides.length === 4 ? 3 : right, right };
 }
@@ -75,7 +78,7 @@ export function collectStripe(
   if (LEFT_SHORTHAND.test(property)) {
     // A left shorthand with no width gives the left edge `medium`, and one with no colour the text's;
     // a `none` or `hidden` style gives it no width at all.
-    const tokens = split(value, " ").filter((token) => token !== "");
+    const tokens = partsOf(value);
     const width = tokens.find((token) => WIDTH_TOKEN.test(token)) ?? "medium";
     const hidden = tokens.some((token) => /^(none|hidden)$/i.test(token));
     (hidden || ZERO.test(width) ? stripes.zeroLefts : stripes.leftWidths).add(name);
