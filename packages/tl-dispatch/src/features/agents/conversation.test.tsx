@@ -812,6 +812,131 @@ describe("AgentConversation", () => {
     }
   });
 
+  /** An assistant turn of `words`, at `at` on the session's clock, as frame `seq` carries it. */
+  const said = (id: string, seq: number, at: number, words: string, streaming = false) =>
+    messageFrame(seq, {
+      id,
+      role: "assistant",
+      at,
+      streaming,
+      parts: [{ type: "text", text: words }],
+    });
+
+  test("LV-14 a turn's newest snapshot wins whatever order its frames come in, and turns stand in the session's clock order", async () => {
+    await draw(true);
+    const at = Date.now() - 60_000;
+    // Two snapshots of a turn still streaming, the newer first.
+    replay([
+      said("a2", 2, at + 2_000, "Hello there", true),
+      said("a2", 1, at + 2_000, "Hel", true),
+    ]);
+    expect(screen.getByText("Hello there")).toBeDefined();
+    expect(screen.queryByText("Hel")).toBeNull();
+    // The turn settles; a live frame that lost its race changes nothing, and a turn from earlier
+    // on the session's clock stands before the later one, though it came last.
+    const socket = sockets.latest();
+    settle(() => {
+      const { sub } = socket.subscribed("agent");
+      for (const data of [
+        said("a2", 3, at + 2_000, "Hello there."),
+        said("a2", 1, at + 2_000, "Hel", true),
+        said("a1", 4, at + 1_000, "First."),
+      ])
+        socket.receive({ type: "agent", sub, event: "frame", data });
+    });
+    // A streamed turn's text is drawn once per frame (LV-26).
+    expect(await screen.findByText("Hello there.")).toBeDefined();
+    expect(screen.queryByText("Hel")).toBeNull();
+    expect(screen.queryByText("Writing…")).toBeNull();
+    const log = screen.getByRole("log").textContent ?? "";
+    expect(log.indexOf("First.")).toBeGreaterThan(-1);
+    expect(log.indexOf("First.")).toBeLessThan(log.indexOf("Hello there."));
+  });
+
+  test("LV-15 a frame this build cannot draw is dropped, and the frames around it are drawn", async () => {
+    await draw(true);
+    const at = Date.now();
+    replay([
+      { v: 1, kind: "message", seq: 1, message: undefined },
+      messageFrame(2, { id: "s1", role: "system", at, streaming: false, parts: [] }),
+      messageFrame(3, {
+        id: "u1",
+        role: "user",
+        at,
+        streaming: false,
+        parts: [{ type: "tool-call", toolCallId: "c1", toolName: "bash", argsText: "{}" }],
+      }),
+      messageFrame(4, { id: "a1", role: "assistant", at, parts: [{ type: "video" }] }),
+      { v: 2, kind: "message", seq: 5, message: { id: "a2", role: "assistant", at, parts: [] } },
+      said("a3", 6, at, "Still here."),
+    ]);
+    expect(screen.getByText("Still here.")).toBeDefined();
+    expect(screen.getByRole("log").querySelectorAll("[data-message-id]")).toHaveLength(1);
+    expect(screen.queryByText("This turn could not be drawn.")).toBeNull();
+    expect(screen.queryByText(/Something went wrong/)).toBeNull();
+  });
+
+  /** The reader's question and the session's reply to it, as Dispatch keeps them. */
+  const answered = (replyAt: string) => ({
+    ...storedRead("m1", { kind: "user", id: "reader" }, "Status?", Date.parse(replyAt) - 60_000),
+    replies: [storedRead("r1", planner, "Merged.", Date.parse(replyAt)).message],
+  });
+
+  /** The read marks the view writes, answered by `answer` (the cleared count by default). */
+  function readMarks(answer?: (count: number) => Response | undefined): unknown[] {
+    const marks: unknown[] = [];
+    answerRequests(
+      http.put(`/api/v1/me/agents/${SESSION}/state`, async ({ request }) => {
+        marks.push(await request.json());
+        const refused = answer?.(marks.length);
+        if (refused !== undefined) return refused;
+        agentStates = { [SESSION]: { unread_replies: 0 } };
+        return json(agentStates[SESSION]);
+      })
+    );
+    return marks;
+  }
+
+  test("LV-74 only the view in front marks the session's replies read", async () => {
+    const marks = readMarks();
+    const replyAt = "2026-11-20T10:00:00.000Z";
+    agentStates = { [SESSION]: { unread_replies: 1 } };
+    await draw(false, [answered(replyAt)]);
+    await sleep(100);
+    expect(marks).toEqual([]);
+    for (const view of mounted.splice(0)) view.unmount();
+    await draw(true, [answered(replyAt)]);
+    await waitFor(() => marks.length === 1);
+    expect(marks).toEqual([{ read_through: replyAt }]);
+  });
+
+  test("LV-74 a read mark that fails to save is sent again", async () => {
+    const marks = readMarks((count) =>
+      count === 1 ? json({ code: "UNAVAILABLE", error: "restarting" }, 503) : undefined
+    );
+    const replyAt = "2026-11-20T10:00:00.000Z";
+    agentStates = { [SESSION]: { unread_replies: 1 } };
+    await draw(true, [answered(replyAt)]);
+    await waitForExpectation(() => expect(marks).toHaveLength(2), { timeout: 5_000 });
+    expect(marks).toEqual([{ read_through: replyAt }, { read_through: replyAt }]);
+  });
+
+  test("LV-79 the stream connects, goes live on the session's answer, and after a drop reconnects and rebuilds from the replay", async () => {
+    await draw(true);
+    expect(presence()).toBe("Connecting…");
+    const at = Date.now() - 60_000;
+    replay([said("a1", 1, at, "Before the drop.")]);
+    expect(presence()).toBeNull();
+    const first = sockets.latest();
+    settle(() => first.restart());
+    expect(presence()).toBe("Reconnecting…");
+    await waitFor(() => sockets.sockets.length === 2);
+    replay([said("a1", 1, at, "Before the drop."), said("a2", 2, at + 1_000, "After the drop.")]);
+    expect(presence()).toBeNull();
+    expect(screen.getByText("Before the drop.")).toBeDefined();
+    expect(screen.getByText("After the drop.")).toBeDefined();
+  });
+
   describe("scroll", () => {
     let restoreGeometry: () => void = () => {};
     beforeEach(() => {
