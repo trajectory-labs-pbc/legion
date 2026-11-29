@@ -1,3 +1,5 @@
+// lib/utils.ts's `cn`, tested here and not beside it: Tailwind scans lib/, so these rows' classes
+// would reach the generated CSS that styles.test.ts holds to the design rules.
 import { describe, expect, it } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -22,10 +24,9 @@ describe("cn", () => {
   });
 
   it("is the one every part and block merges with", () => {
-    const files = readdirSync(src, { recursive: true, encoding: "utf8" })
-      .filter(
-        (path) => /\.tsx?$/.test(path) && !path.endsWith(".test.ts") && !path.endsWith(".test.tsx")
-      );
+    const files = readdirSync(src, { recursive: true, encoding: "utf8" }).filter(
+      (path) => /\.tsx?$/.test(path) && !path.endsWith(".test.ts") && !path.endsWith(".test.tsx")
+    );
     const direct = files.filter(
       (path) =>
         path !== join("lib", "utils.ts") && /from "cn"/.test(readFileSync(join(src, path), "utf8"))
