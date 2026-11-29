@@ -78,9 +78,10 @@ export function Composer({
         {notice}
         <div className="relative">
           {list?.element}
-          {/* One box on the card fill, at the large corner, its 1 px edge the border's colour until the field
-              takes the focus, and then the focus colour, not an outline around the whole row. */}
-          <InputGroup className="rounded-xl border-border bg-card" edgeFocus>
+          {/* One box on the muted fill, so it reads on the card in both themes, at the large
+              corner, its 1 px edge the border's colour until the field takes the focus, and then
+              the focus colour, not an outline around the whole row. */}
+          <InputGroup className="rounded-xl border-border bg-muted" edgeFocus>
             <InputGroupTextarea
               aria-activedescendant={list?.activeId}
               aria-autocomplete={onCaret === undefined ? undefined : "list"}
@@ -103,12 +104,19 @@ export function Composer({
               value={value}
             />
             {/* The pickers wrap onto a second line at a phone width, Send staying at the right. */}
-            <InputGroupAddon align="block-end" className="flex-wrap">
+            {/* A quiet control's hover is the accent step: the secondary step it takes on the card
+                barely differs from the box's muted fill. */}
+            <InputGroupAddon
+              align="block-end"
+              className="flex-wrap [&_[data-variant=ghost]:hover]:bg-accent"
+            >
               {tools}
-              {/* The row's one filled control, a round arrow named "Send message"; greyed while the
-                  box is empty, as a chat's Send is, rather than gone. */}
+              {/* The row's one filled control, a round arrow named "Send message". While the box is
+                  empty it is greyed, as a chat's Send is, rather than gone: a disc on the avatar
+                  fill, which keeps its shape on the box, with its arrow in the muted text colour at
+                  full strength. */}
               <CommandButton
-                className="size-7 rounded-full"
+                className="size-7 rounded-full disabled:bg-avatar disabled:opacity-100"
                 commandId="conversation.send"
                 showIfDisabled
                 size="icon-sm"

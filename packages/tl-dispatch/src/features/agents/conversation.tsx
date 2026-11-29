@@ -557,10 +557,7 @@ export function AgentConversation({
                   <AlertTitle>{conversation.settings.refusal}</AlertTitle>
                 </Alert>
               )}
-              <ComposerStatus
-                notice={conversation.settings.notice}
-                status={conversation.settings.status}
-              />
+              <ComposerStatus status={conversation.settings.status} />
             </>
           }
           caret={conversation.caret.placed}

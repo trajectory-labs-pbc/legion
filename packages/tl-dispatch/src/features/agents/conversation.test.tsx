@@ -1267,16 +1267,24 @@ describe("AgentConversation", () => {
       ]);
     });
 
-    test("LV-31 the box is one rounded box on the card fill, its edge the border's 1 px", async () => {
+    test("LV-31 the box is one rounded box on the muted fill, its edge the border's 1 px", async () => {
       await draw(true);
       const group = box().closest('[data-slot="input-group"]');
       const tokens = group?.className.split(" ") ?? [];
       expect(tokens).toEqual(
-        expect.arrayContaining(["rounded-xl", "border", "border-border", "bg-card"])
+        expect.arrayContaining(["rounded-xl", "border", "border-border", "bg-muted"])
       );
-      expect(tokens.filter((token) => token === "bg-field" || token === "border-input")).toEqual(
-        []
-      );
+      expect(
+        tokens.filter((token) => ["bg-field", "bg-card", "border-input"].includes(token))
+      ).toEqual([]);
+    });
+
+    test("LV-31 a quiet control in the box hovers on the accent step, which reads on its fill", async () => {
+      await draw(true);
+      const row = box()
+        .closest('[data-slot="input-group"]')
+        ?.querySelector('[data-slot="input-group-addon"]');
+      expect(row?.className.split(" ")).toContain("[&_[data-variant=ghost]:hover]:bg-accent");
     });
 
     test("LV-36 the delivery menu leads the foot row, a quiet control led by its glyph", async () => {
@@ -1304,6 +1312,24 @@ describe("AgentConversation", () => {
       expect(posted).toEqual([]);
       await userEvent.type(box(), "Go.");
       expect(send()).toBeEnabled();
+    });
+
+    test("LV-33 with an empty box Send is a muted disc that keeps its shape, its arrow at full strength", async () => {
+      await draw(true);
+      replay([]);
+      const send = screen.getByRole("button", { name: /^Send message/ });
+      expect(send).toBeDisabled();
+      const tokens = send.className.split(" ");
+      expect(tokens).toEqual(
+        expect.arrayContaining([
+          "disabled:bg-avatar",
+          "disabled:text-muted-foreground",
+          "disabled:opacity-100",
+        ])
+      );
+      expect(
+        tokens.filter((token) => ["disabled:bg-muted", "disabled:opacity-50"].includes(token))
+      ).toEqual([]);
     });
 
     test("LV-35 the draft stays with its session, across a move to another and back", async () => {
@@ -1392,14 +1418,18 @@ describe("AgentConversation", () => {
       expect(under).toEqual(["composer-caption"]);
     });
 
-    test("LV-56 the notice why a picker is missing stands above the box", async () => {
+    test("LV-56 why a picker is missing is said in short under the box, in full in its tooltip and the help panel", async () => {
       await draw(true);
       replay([settings, commands]);
-      const group = box().closest('[data-slot="input-group"]') as HTMLElement;
-      const notice = await screen.findByText(
-        "This session switches its model and thinking level only at its own terminal."
-      );
-      expect(notice.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      const sentence =
+        "This session switches its model and thinking level only at its own terminal.";
+      const words = await screen.findByText("Set at its terminal");
+      expect(words.closest('[data-slot="composer-caption"]')).not.toBeNull();
+      expect(screen.queryByText(sentence)).toBeNull();
+      expect((await tooltipOf(words)).text).toBe(sentence);
+      await userEvent.click(screen.getByRole("button", { name: HELP_LABEL }));
+      const panel = await screen.findByRole("dialog", { name: "The message box" });
+      expect(within(panel).getByText(sentence)).toBeDefined();
     });
 
     test("LV-55 the line on the latest switch stands above the box", async () => {

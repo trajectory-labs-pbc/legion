@@ -29,9 +29,12 @@ function Prefix({ children }: { children: string }): ReactNode {
  */
 export function ComposerHelp({
   hint,
+  notice,
 }: {
   /** How each reference door opens and who a pick tells, the box's own hint. */
   hint: string;
+  /** Why the session offers less than both pickers, when it does. */
+  notice?: string;
 }): ReactNode {
   return (
     <Popover>
@@ -48,6 +51,11 @@ export function ComposerHelp({
           <Text render={<li />} size="caption" tone="muted">
             {hint}
           </Text>
+          {notice === undefined ? null : (
+            <Text render={<li />} size="caption" tone="muted">
+              {notice}
+            </Text>
+          )}
           <Text render={<li />} size="caption" tone="muted">
             <Prefix>!</Prefix> at the start of a message runs the rest as a shell command in this
             session, and its output lands in the conversation. The command runs in the session's own
