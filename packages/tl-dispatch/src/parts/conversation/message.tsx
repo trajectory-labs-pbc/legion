@@ -5,8 +5,8 @@ import type { ReactNode } from "react";
 /**
  * One turn of a conversation. The agent's turn is full-width text under a small line with its
  * name, time and `byline`, framed as a card when it is a `card`; the reader's is a quiet bubble
- * at the right, with its state and time under it; someone else's is a framed card at the left,
- * its author's name and `byline` at its head.
+ * at the right, with its state and time under it, and its name at its head when it is `named`;
+ * someone else's is a framed card at the left, its author's name and `byline` at its head.
  */
 export function Message({
   id,
@@ -15,6 +15,7 @@ export function Message({
   time,
   byline,
   card = false,
+  named = false,
   state,
   children,
 }: {
@@ -29,6 +30,8 @@ export function Message({
   byline?: ReactNode;
   /** Frames the agent's turn, for a reply it sent another way than its stream. */
   card?: boolean;
+  /** Draws the reader's name at the head of their bubble, as on a message not yet made. */
+  named?: boolean;
   /** A person's turn that has not reached the agent yet: queued, sending, not sent. */
   state?: ReactNode;
   /** The turn's parts: text, tool calls, a question. */
@@ -92,6 +95,11 @@ export function Message({
       data-message-id={id}
     >
       <div className="flex max-w-[85%] min-w-0 flex-col gap-2 rounded-md bg-muted p-3">
+        {named ? (
+          <Text size="caption" tone="muted" weight="medium">
+            {name}
+          </Text>
+        ) : null}
         {children}
       </div>
       <footer className="flex items-center gap-2">
