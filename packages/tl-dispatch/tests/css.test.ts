@@ -46,6 +46,11 @@ describe("css reader", () => {
     expect(specificity('.a:is([title="("]) .b')).toBe(3000);
   });
 
+  test("reads an argument whose parenthesis never closes to the selector's end", () => {
+    expect(specificity(".a:is(.b")).toBe(2000);
+    expect(specificity(".a:is(.b .c")).toBe(3000);
+  });
+
   test("the escape pattern reads an upper-case hex escape whole", () => {
     expect("\\6C ayer".replace(new RegExp(ESCAPE, "g"), "x")).toBe("xayer");
   });
