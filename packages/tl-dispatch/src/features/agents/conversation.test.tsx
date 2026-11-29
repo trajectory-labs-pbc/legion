@@ -505,7 +505,8 @@ describe("AgentConversation", () => {
     expect(presence()).toBe("Running. Connection: Live");
     const mark = screen.getByTestId("agent-presence");
     expect(mark.closest("[data-slot=record-header]")).not.toBeNull();
-    expect(mark.className).toContain("bg-foreground");
+    // Muted, never the bar's brightest mark (in dark the foreground is near white).
+    expect(mark.className.split(" ")).toContain("bg-muted-foreground");
     expect(mark.textContent).toBe("");
   });
 
