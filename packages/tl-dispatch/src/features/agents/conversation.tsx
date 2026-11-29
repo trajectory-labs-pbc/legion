@@ -5,6 +5,7 @@ import { Alert, AlertTitle } from "@legion/ui/components/alert";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
 import { Trace } from "@legion/ui/components/trace";
+import { TruncatedText } from "@legion/ui/components/truncated-text";
 import { MessagesSquareIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -31,6 +32,7 @@ import {
 } from "@/parts/conversation";
 import { Markdown } from "@/parts/markdown";
 import { AgentBreadcrumb, RecordCopies } from "@/parts/refs";
+import { POST_MARK_WORDS } from "@/upstream/logic/agents";
 
 const STATUS_WORDS: Record<AgentStreamStatus, string> = {
   connecting: "Connecting",
@@ -115,9 +117,64 @@ function HeldSendState({
   );
 }
 
+/** The turn's line about itself: the model that wrote it, cut to the line and whole in a tooltip
+ *  (LV-24), "writing…" while it writes (LV-25), that the session replied through Dispatch
+ *  (LV-19), the issue someone else sent it on (LV-18), and that it was edited (LV-23). */
+function Byline({ turn }: { turn: Turn }): ReactNode {
+  return (
+    <>
+      {turn.viaDispatch === true ? (
+        <Text className="shrink-0" data-testid="agent-dispatch-reply" size="caption" tone="muted">
+          Reply via Dispatch
+        </Text>
+      ) : null}
+      {turn.issue === undefined ? null : (
+        <Text className="shrink-0" size="caption" tone="muted">
+          {turn.issue}
+        </Text>
+      )}
+      {turn.edited === true ? (
+        <Text className="shrink-0" size="caption" tone="muted">
+          {POST_MARK_WORDS.edited}
+        </Text>
+      ) : null}
+      {turn.model === undefined ? null : (
+        <Text className="min-w-0" data-testid="agent-message-model" size="caption" tone="muted">
+          <TruncatedText text={turn.model} />
+        </Text>
+      )}
+      {turn.writing === true ? (
+        <Text className="shrink-0" data-testid="agent-message-writing" size="caption" tone="muted">
+          writing…
+        </Text>
+      ) : null}
+    </>
+  );
+}
+
+/** The line in place of a message its author deleted (LV-23): who deleted it, and when. */
+function DeletedLine({
+  deleted,
+  now,
+}: {
+  deleted: NonNullable<Turn["deleted"]>;
+  now: Date;
+}): ReactNode {
+  return (
+    <Text className="italic" data-testid="agent-message-deleted" size="body" tone="muted">
+      {deleted.by === undefined
+        ? POST_MARK_WORDS.deleted
+        : `${POST_MARK_WORDS.deleted_by} ${deleted.by}`}{" "}
+      · <Time now={now} value={deleted.at} />
+    </Text>
+  );
+}
+
 function TurnView({ turn, now, sends }: { turn: Turn; now: Date; sends: Sends }): ReactNode {
   return (
     <Message
+      byline={<Byline turn={turn} />}
+      card={turn.viaDispatch === true}
       from={turn.from}
       name={turn.author}
       state={
@@ -135,6 +192,7 @@ function TurnView({ turn, now, sends }: { turn: Turn; now: Date; sends: Sends })
       }
       time={<Time now={now} value={turn.at} />}
     >
+      {turn.deleted === undefined ? null : <DeletedLine deleted={turn.deleted} now={now} />}
       {partRuns(turn.parts).map((run) =>
         "text" in run ? (
           <Markdown key={run.key} markdown={run.text} />

@@ -85,6 +85,7 @@ describe("heldSendLine", () => {
     const held = refused(new ApiError(400, { code: "COMMENT_INPUT", error: "the body is empty" }));
     const turns = conversationTurns({
       agentName: "Planner",
+      nameOf: (actor) => actor.id,
       conversation: { applied: {}, commands: undefined, messages: [], results: {} },
       pending: [held],
       sessionId: "s-1",
