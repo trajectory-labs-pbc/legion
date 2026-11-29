@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
-import type { InboxRow } from "@/upstream/contract";
+import type { InboxRow, MyReplyRow } from "@/upstream/contract";
 import { INBOX_ASKS, UNREAD_THREAD } from "../../../tests/inbox";
+import { agentRow, replyRow } from "../../../tests/upstream";
 import { reader } from "../../../tests/writes";
 import {
   groupGlyphField,
@@ -107,6 +108,59 @@ describe("the Inbox's list", () => {
 
   test("narrows by the search text", () => {
     expect(shape({ q: "no row holds this" })).toEqual([]);
+  });
+});
+
+describe("what the Inbox's search words match", () => {
+  /** Whether the list of `asks` and `threads` keeps a row under the search text `q`. */
+  const kept = (q: string, asks: readonly InboxRow[], threads: readonly MyReplyRow[] = []) =>
+    inboxList({
+      asks,
+      threads,
+      address: { group: "needs-you", q },
+      viewer: reader.login,
+      now: NOW,
+      nameAgent: (agent) => (typeof agent === "string" ? agent : "the agent"),
+    }).groups.some((group) => group.rows.length > 0);
+
+  test("INB-69 an ask matches on its issue key and title, its question, an approval's prefix and its author", () => {
+    const onIssue = ask("cache", {
+      author: { id: "session-9", kind: "session" },
+      issue: { assignee: reader.login, key: "CORE-7", title: "Cache warmup" },
+      issue_key: "CORE-7",
+      // The server names the document on an issue's ask too; only a row with no issue matches it.
+      document: { name: "Design notes", project: "CORE", slug: "notes" },
+      question: "Which store?",
+    });
+    for (const q of ["core-7", "CACHE", "warmup which", "store", "session-9"]) {
+      expect(kept(q, [onIssue])).toBe(true);
+    }
+    expect(kept("notes", [onIssue])).toBe(false);
+    expect(kept("notes", [INBOX_ASKS.decisionInDocument])).toBe(true);
+    // An approval's question carries its generated prefix.
+    expect(kept("approve", [INBOX_ASKS.approval])).toBe(true);
+  });
+
+  test("INB-70 a Reply row matches on its issue, a document with no issue, its subject and last writer; an Agent row on its session", () => {
+    const onIssue = replyRow("t-issue", {
+      issue: { key: "CORE-9", title: "Billing export" },
+      subject: "Root cause",
+      document: { name: "Runbook", project: "CORE", slug: "runbook" },
+    });
+    for (const q of ["core-9", "billing", "root cause", "s1"]) {
+      expect(kept(q, [], [onIssue])).toBe(true);
+    }
+    expect(kept("runbook", [], [onIssue])).toBe(false);
+    const inDocument = replyRow("t-doc", {
+      issue: undefined,
+      document: { name: "Runbook", project: "CORE", slug: "runbook" },
+    });
+    expect(kept("runbook", [], [inDocument])).toBe(true);
+    const toAgent = agentRow("t-agent", { session: { id: "session-42", name: "Release planner" } });
+    for (const q of ["session-42", "release planner"]) {
+      expect(kept(q, [], [toAgent])).toBe(true);
+    }
+    expect(kept("no-such-word", [], [onIssue, inDocument, toAgent])).toBe(false);
   });
 });
 

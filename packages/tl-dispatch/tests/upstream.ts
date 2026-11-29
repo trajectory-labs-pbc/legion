@@ -37,7 +37,7 @@ export {
   referenceTriggerProps,
 } from "@upstream-dispatch/features/refs/RefPreview";
 export { searchAnswer } from "@upstream-dispatch/features/search/search-fixture";
-export { replyRow } from "@upstream-dispatch/features/threads/replies-fixture";
+export { agentRow, replyRow } from "@upstream-dispatch/features/threads/replies-fixture";
 export { useFootInset } from "@upstream-dispatch/hooks/useFootInset";
 export {
   ASK_BLOCK_PILL_BLOCKING_BG,
