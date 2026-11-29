@@ -2,8 +2,8 @@ import { Button } from "@legion/ui/components/button";
 import { Heading } from "@legion/ui/components/heading";
 import { InputGroup, InputGroupAddon, InputGroupTextarea } from "@legion/ui/components/input-group";
 import { Text } from "@legion/ui/components/text";
-import { CornerDownRightIcon, XIcon } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { ArrowUpRightIcon, CornerDownRightIcon, XIcon } from "lucide-react";
+import { Fragment, type ReactNode, useId } from "react";
 
 import { defineActions } from "@/commands/actions";
 import { appCatalog } from "@/commands/app-catalog";
@@ -11,16 +11,17 @@ import { CommandButton } from "@/commands/command-button";
 import { useRegisterCommands } from "@/commands/use-register-commands";
 
 import {
+  BROADCAST_HINT,
   type BroadcastCreated,
   type Composer,
   MODE_CHOICES,
   type SendRow,
   useSentLine,
 } from "@/data/broadcast-send";
-import { useBroadcastLine } from "@/data/broadcasts";
+import { useBroadcastLine, useBroadcastText } from "@/data/broadcasts";
 import { useReferenceDraft } from "@/data/reference-draft";
-import { PickerMenu, useReferenceField } from "@/parts/conversation";
-import { BroadcastLink } from "@/parts/refs";
+import { PickerMenu, StopTrying, useReferenceField } from "@/parts/conversation";
+import { AgentLink, AgentRef, BroadcastLink } from "@/parts/refs";
 
 const useBroadcastActions = defineActions(appCatalog, "broadcast", (composer: Composer) => ({
   send: { enabled: composer.refusal === undefined, run: composer.send },
@@ -44,6 +45,7 @@ export function BroadcastComposer({
   const { list, field } = useReferenceField(draft);
   const lineId = useId();
   const refusalId = useId();
+  const hintId = useId();
   // The refusal is said once: on the notice line when it is that line, else on its own.
   const refusalLine =
     composer.refusal !== undefined && composer.refusal !== composer.notice?.text
@@ -54,7 +56,8 @@ export function BroadcastComposer({
       <Heading size="group">{composer.heading}</Heading>
       <ul aria-label="Selected agents" className="flex flex-wrap gap-1">
         {composer.recipients.map((recipient) => (
-          <li key={recipient.sessionId}>
+          // The chip keeps the name; the agent's live link sits beside it, as upstream's does.
+          <li className="flex items-center" key={recipient.sessionId}>
             <Button
               aria-label={`Remove ${recipient.name} from this broadcast`}
               onClick={() => onDeselect(recipient.sessionId)}
@@ -66,6 +69,14 @@ export function BroadcastComposer({
                 : `${recipient.name} · ${recipient.note}`}
               <XIcon aria-hidden data-icon="inline-end" />
             </Button>
+            <Button
+              aria-label={`Open live conversation with ${recipient.name}`}
+              render={<AgentLink sessionId={recipient.sessionId} />}
+              size="icon-xs"
+              variant="ghost"
+            >
+              <ArrowUpRightIcon aria-hidden />
+            </Button>
           </li>
         ))}
       </ul>
@@ -74,12 +85,17 @@ export function BroadcastComposer({
         <InputGroup className="rounded-xl border-border bg-muted" edgeFocus>
           <InputGroupTextarea
             {...field}
-            aria-describedby={composer.notice === undefined ? undefined : lineId}
+            aria-describedby={composer.notice === undefined ? hintId : `${hintId} ${lineId}`}
             aria-label="Broadcast message"
             className="max-h-48 overflow-y-auto px-3 pt-3"
             placeholder="One message, sent to each selected agent"
             rows={2}
           />
+          {/* What a pick writes, said to a screen reader: on screen it would cost the line the
+              recipients and the message are owed, as upstream's narrow composer decides. */}
+          <span className="sr-only" id={hintId}>
+            {BROADCAST_HINT}
+          </span>
           <InputGroupAddon align="block-end">
             <PickerMenu
               groups={[
@@ -103,9 +119,10 @@ export function BroadcastComposer({
                     ? lineId
                     : refusalId
               }
-              className="ml-auto size-7 rounded-full disabled:bg-avatar disabled:opacity-100"
+              className="ml-auto size-7 rounded-full data-disabled:bg-avatar data-disabled:opacity-100"
               commandId="broadcast.send"
               data-hit-area
+              focusableWhenDisabled
               label={composer.sendLabel}
               showIfDisabled
               size="icon-sm"
@@ -121,7 +138,14 @@ export function BroadcastComposer({
           size="caption"
           tone={composer.notice.alert ? "danger" : "muted"}
         >
-          {composer.notice.text}
+          {/* The parts are one fixed sentence, in order, so each is keyed by its place. */}
+          {composer.notice.parts.map((part, index) =>
+            "sessionId" in part ? (
+              <AgentRef key={index} name={part.name} sessionId={part.sessionId} />
+            ) : (
+              <Fragment key={index}>{part.text}</Fragment>
+            )
+          )}
         </Text>
       )}
       {refusalLine === undefined ? null : (
@@ -163,20 +187,21 @@ function SendRowView({
   onStop: () => void;
 }): ReactNode {
   const { line } = useBroadcastLine(send.body);
+  // The row shows one line of the message; a pointer reader gets it whole, as upstream's does.
+  const whole = useBroadcastText(send.body);
   const restoreId = useId();
   const { row } = send;
   return (
     <li className="flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1">
+      {whole.reads}
       <Text role="status" size="caption" tone={send.failed ? "danger" : "muted"}>
         {row.status === "sent" ? <SentLine created={row.created} /> : send.line}
       </Text>
-      <Text className="min-w-0 flex-1 truncate" size="caption" tone="muted">
+      <Text className="min-w-0 flex-1 truncate" size="caption" title={whole.text} tone="muted">
         {line}
       </Text>
       {row.status === "late" && !row.signingOutElsewhere ? (
-        <Button disabled={row.stopping} onClick={onStop} size="xs" variant="outline">
-          Stop trying
-        </Button>
+        <StopTrying onStop={onStop} stopping={row.stopping} />
       ) : null}
       {row.status === "queued" ? (
         <Button onClick={onDiscard} size="xs" variant="outline">

@@ -10,6 +10,7 @@ export { PickerMenu, type PickerOption, type PickerOptionGroup } from "./picker-
 export { Reasoning } from "./reasoning";
 export { PARTS_KEY, referenceList } from "./reference-list";
 export { ReferenceTextarea, useReferenceField } from "./reference-textarea";
+export { StopTrying } from "./stop-trying";
 export { Tool, type ToolState } from "./tool";
 export { TurnMarkdown } from "./turn-markdown";
 export { TurnsSkeleton } from "./turns-skeleton";
