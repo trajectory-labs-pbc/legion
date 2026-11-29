@@ -36,4 +36,4 @@ The tokens are in `tokens.md`.
 
 **TY8** A label is a noun or a verb with its object, in sentence case: "Create issue", "Status", "Copy link". No full sentence in a sidebar row, a menu row, a button or a palette row. Check: reviewer.
 
-**TY10** The text under a dialog's or a sheet's title says only what the title does not. A question's body starts with what the action does; an id the reader needs comes after, in a sentence, never as an opening fragment. A sheet whose title says it all has no line under it. Linear: a confirm dialog states the consequence. Check: the revoke question's tests; the shortcuts sheet tests.
+**TY10** The text under a dialog's or a sheet's title says only what the title does not. A question's body starts with what the action does; an id the reader needs comes after, in a sentence, never as an opening fragment. A sheet whose title says it all has no line under it. Linear: a confirm dialog states the consequence. Check: reviewer; the revoke question's tests and the shortcuts sheet tests hold today's cases.

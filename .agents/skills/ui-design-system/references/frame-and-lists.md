@@ -16,15 +16,15 @@ Linear publishes no pixel sizes for its app; a size here is this app's choice, a
 
 **FR6** The sidebar lists, in order: the app's name with search and create; Inbox with its count; the person's other pages (`NAV_DESTINATIONS`); pinned records; then projects. A section heading is `Heading size="label"`, `muted-foreground`, and folds its section; the fold is kept per browser. Linear: the sidebar's order (workspace, Inbox, My issues, Favorites, teams). Pages: the shell. Check: reviewer.
 
-**FR7** A page's `h1` names what the page holds, as a noun ("Machine logins"), never an instruction. A task on the page is a section under it, with its own heading. No other heading on the page repeats the `h1`. Linear: the view header's title names the view. Pages: every page the fork draws. Check: a test per page reads its headings (`machine-login-page.layout.test.tsx`).
+**FR7** A page's `h1` names what the page holds, as a noun ("Machine logins"), never an instruction. A task on the page is a section under it, with its own heading. No other heading on the page repeats the `h1`. Linear: the view header's title names the view. Pages: every page the fork draws. Check: reviewer; `machine-login-page.layout.test.tsx` holds today's case.
 
-**FR8** Each page the fork draws marks one sidebar row as current. A page with no row of its own marks the row of the page it belongs to (`NAV_MEMBERS`): the machine login page marks Machines. Linear: the sidebar always shows where you are. Pages: the shell. Check: the sidebar test opens each page the fork draws and counts the current rows.
+**FR8** Each page the fork draws, except not-found, marks one destination row as current. A page with no row of its own marks the row of the page it belongs to (`NAV_MEMBERS`): the machine login page marks Machines. Linear: the sidebar always shows where you are. Pages: the shell. Check: the sidebar test opens each route of each page the fork draws, not-found excepted, and counts the current destination rows.
 
 **FR9** The account is a menu on the app's name, at the sidebar's top: it names who is signed in, then the person's page and Sign out. The sidebar has no footer. A section with no rows is not drawn. Linear: the workspace menu. Pages: the shell. Check: the navigation panel tests; the sidebar test for empty sections.
 
-**FR10** A sidebar row shows its subject's name once. A second form of the name, such as a project's key, goes in the row's tooltip. Linear: a team row shows the team's name. Pages: the shell. Check: the sidebar test for a project's row.
+**FR10** A sidebar row shows its subject's name once. A second form of the name, such as a project's key, goes in the row's tooltip. Linear: a team row shows the team's name. Pages: the shell. Check: reviewer; the sidebar test for a project's row holds today's case.
 
-**FR11** The controls in the sidebar's name row and in the narrow screen's top bar are icon buttons, each with a tooltip that names it. No text button sits beside them. Linear: the sidebar's icon buttons. Pages: the shell. Check: the navigation panel and compact header tests.
+**FR11** Besides the account menu on the app's name (FR9), each button in the sidebar's name row and at the right of the narrow top bar is an icon button with a tooltip that names it. Linear: the sidebar's icon buttons. Pages: the shell. Check: the navigation panel and compact header tests walk every button in each row, skip the account's, and read its text, its name and its tooltip.
 
 ## Lists (LR)
 
