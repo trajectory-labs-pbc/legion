@@ -294,6 +294,19 @@ describe("the generated CSS", () => {
     ]);
   });
 
+  it("has icon-stroke, which draws a glyph's lines at the theme's icon stroke", async () => {
+    const declarations: string[] = [];
+    // No ui source draws it, so the test asks for it.
+    (await generate({ extra: ["icon-stroke"] })).walkDecls((decl) => {
+      if (where(decl).includes(".icon-stroke")) {
+        declarations.push(`${where(decl)} { ${decl.prop}: ${decl.value} }`);
+      }
+    });
+    expect(declarations).toEqual([
+      "@layer utilities > .icon-stroke { stroke-width: var(--icon-stroke) }",
+    ]);
+  });
+
   it("comes from components with no style prop", () => {
     expect(SOURCES.flatMap(({ path, text }) => styleProps(path, text))).toEqual([]);
     expect(styleProps("x.tsx", 'const x = <div style={{ color: "red" }} />;')).toEqual(["x.tsx:1"]);

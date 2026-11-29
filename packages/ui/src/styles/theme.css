@@ -328,3 +328,9 @@
 @utility scrollbar-gutter-both {
   scrollbar-gutter: stable both-edges;
 }
+
+/* A drawn glyph's lines at the theme's icon stroke, as lucide's icons draw theirs; set on the
+   `svg`, its shapes take it. */
+@utility icon-stroke {
+  stroke-width: var(--icon-stroke);
+}

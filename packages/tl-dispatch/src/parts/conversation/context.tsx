@@ -1,5 +1,5 @@
 import { Button } from "@legion/ui/components/button";
-import { HoverCard, HoverCardContent, HoverCardTrigger } from "@legion/ui/components/hover-card";
+import { Popover, PopoverContent, PopoverTrigger } from "@legion/ui/components/popover";
 import { Text } from "@legion/ui/components/text";
 import { cn } from "cn";
 import type { ReactNode } from "react";
@@ -8,12 +8,12 @@ import type { ReactNode } from "react";
  *  what follows. Upstream's mark (`ContextRing`). */
 const NEARLY_FULL_PERCENT = 80;
 
-/** The ring's geometry: a 16 px box, so a 6 px radius leaves room for the 2.5 px stroke. */
-const RADIUS = 6;
+/** The ring's geometry: an icon's 24-unit box, drawn at the icon stroke, with a 9-unit radius. */
+const RADIUS = 9;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 /** The same circle as a path from twelve o'clock, clockwise, so the filled share starts at the top
  *  with no transform. */
-const FROM_TWELVE = `M8 ${8 - RADIUS}a${RADIUS} ${RADIUS} 0 1 1 0 ${2 * RADIUS}a${RADIUS} ${RADIUS} 0 1 1 0 ${-2 * RADIUS}`;
+const FROM_TWELVE = `M12 ${12 - RADIUS}a${RADIUS} ${RADIUS} 0 1 1 0 ${2 * RADIUS}a${RADIUS} ${RADIUS} 0 1 1 0 ${-2 * RADIUS}`;
 
 const count = new Intl.NumberFormat("en-US");
 
@@ -26,8 +26,8 @@ const NEARLY_FULL_TEXT =
 
 /**
  * How much of its context window a session fills, in shadcn's Context shape: a ring with the
- * share as the trigger, and a hover card with the tokens, the window, a bar and what a nearly
- * full window means. The card opens on hover and on focus, and Escape closes it.
+ * share as the trigger, and a card with the tokens, the window, a bar and what a nearly full
+ * window means. The card opens on hover and on a press, a touch or Enter, and Escape closes it.
  */
 export function Context({
   tokens,
@@ -42,10 +42,11 @@ export function Context({
   const near = share >= NEARLY_FULL_PERCENT;
   const figures = `${count.format(tokens)} of ${count.format(contextWindow)} tokens`;
   return (
-    <HoverCard>
-      <HoverCardTrigger
+    <Popover>
+      <PopoverTrigger
         closeDelay={100}
         delay={10}
+        openOnHover
         render={
           <Button
             aria-label={`Context window, ${share} percent used`}
@@ -57,27 +58,19 @@ export function Context({
           />
         }
       >
-        <svg aria-hidden="true" fill="none" viewBox="0 0 16 16">
-          <circle
-            cx="8"
-            cy="8"
-            r={RADIUS}
-            stroke="currentColor"
-            strokeOpacity="0.25"
-            strokeWidth="2.5"
-          />
+        <svg aria-hidden="true" className="icon-stroke" fill="none" viewBox="0 0 24 24">
+          <circle className="stroke-track" cx="12" cy="12" r={RADIUS} />
           <path
             className={near ? "stroke-danger" : undefined}
             d={FROM_TWELVE}
             stroke="currentColor"
             strokeDasharray={`${((CIRCUMFERENCE * share) / 100).toFixed(2)} ${CIRCUMFERENCE.toFixed(2)}`}
             strokeLinecap="round"
-            strokeWidth="2.5"
           />
         </svg>
         <Text tone={near ? "danger" : undefined}>{share}%</Text>
-      </HoverCardTrigger>
-      <HoverCardContent className="flex flex-col gap-3" data-testid="session-context-panel">
+      </PopoverTrigger>
+      <PopoverContent className="flex flex-col gap-3" data-testid="session-context-panel">
         <div className="flex items-center justify-between gap-3">
           <Text weight="medium">Context window</Text>
           <Text className="tabular-nums" size="caption" tone="muted">
@@ -100,7 +93,7 @@ export function Context({
         <Text render={<p />} size="caption" tone="muted">
           {near ? NEARLY_FULL_TEXT : FILLING_TEXT}
         </Text>
-      </HoverCardContent>
-    </HoverCard>
+      </PopoverContent>
+    </Popover>
   );
 }
