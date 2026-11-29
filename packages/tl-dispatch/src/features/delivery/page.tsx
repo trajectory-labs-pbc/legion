@@ -1,14 +1,12 @@
 import { ListRow } from "@legion/ui/blocks/list-row";
 import { MetricCard, MetricGrid } from "@legion/ui/blocks/metric-grid";
 import { SettingsSection } from "@legion/ui/blocks/settings-section";
-import { Button } from "@legion/ui/components/button";
 import { Heading } from "@legion/ui/components/heading";
 import { StateGlyph, type StateShape } from "@legion/ui/components/state-glyph";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
 import { textBoxClass } from "@legion/ui/lib/typography";
 import { cn } from "@legion/ui/lib/utils";
-import { PanelRightOpenIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
 import {
@@ -42,7 +40,7 @@ import {
 } from "@/data/delivery-filters";
 import { useAddress } from "@/navigation/hooks";
 import { DeliverySettingsForm } from "@/parts/delivery-settings";
-import { PullRequestLink, PullRequestRef } from "@/parts/refs";
+import { PullRequestRef } from "@/parts/refs";
 import { SourceFreshness } from "@/parts/source-freshness";
 import { useDocumentTitle } from "@/upstream/shell";
 import { Definitions, failureRateBreakdown, finePercentText, UnownedP0 } from "./definitions";
@@ -65,7 +63,6 @@ import {
   DeliveryHeader,
   DeliveryRead,
   dayPoints,
-  ExternalLink,
   Figure,
   isNotSetUp,
   LEAST_BAR,
@@ -210,28 +207,22 @@ function Measures({ data }: { data: DeliveryTimelineWithMeasures }): ReactNode {
   );
 }
 
-/** A row's button that opens its detail at the right edge, beside the row's own link. */
-function DetailButton({ label, onClick }: { label: string; onClick: () => void }): ReactNode {
-  return (
-    <Button aria-label={label} onClick={onClick} size="icon-sm" variant="ghost">
-      <PanelRightOpenIcon aria-hidden />
-    </Button>
-  );
-}
-
 /** A merged pull request as one row: the colour of its value for the display's facet, its number
  *  and title, then its repository, whether it reached production, and when it merged. Below
  *  768 px the end keeps one part, the time, else the state, so the title keeps its room. The row
- *  opens the pull request, and its button the detail. */
+ *  opens its detail, which links to the pull request, as upstream's row opened its drill-down. */
 function MergeRow({
   pr,
   colour,
   now,
+  open,
   onDetail,
 }: {
   pr: DeliveryPR;
   colour: MergeColour;
   now: Date;
+  /** Its detail is open. */
+  open: boolean;
   onDetail: (detail: DeliveryDetail) => void;
 }): ReactNode {
   const deployed = pr.deployed_status.replace("_", " ");
@@ -252,15 +243,10 @@ function MergeRow({
           {pr.merged_at === null ? null : <Time now={now} value={new Date(pr.merged_at)} />}
         </span>
       }
+      aria-current={open ? "true" : undefined}
       leading={<MergeDot colour={colour} />}
-      render={<PullRequestLink url={pr.url} />}
-      trailing={
-        <DetailButton
-          label={`Details of #${pr.number}`}
-          onClick={() => onDetail({ kind: "pr", id: pr.id })}
-        />
-      }
-      // Plain: the row is the link. No glyph: every row here is a pull request, and the dot is
+      render={<button onClick={() => onDetail({ kind: "pr", id: pr.id })} type="button" />}
+      // Plain: the row is the control. No glyph: every row here is a pull request, and the dot is
       // the row's one mark.
       title={
         <PullRequestRef glyph={false} number={pr.number} plain title={pr.title} url={pr.url} />
@@ -288,14 +274,18 @@ function runText(run: DeliveryRun, outcome: RunOutcome): string {
 }
 
 /** A deploy run as one row: its outcome's glyph, its number and what it did, then its commit and
- *  when it started. Below 768 px the end keeps the time. The row opens the run. */
+ *  when it started. Below 768 px the end keeps the time. The row opens its detail, which links to
+ *  the run. */
 function RunRow({
   run,
   now,
+  open,
   onDetail,
 }: {
   run: DeliveryRun;
   now: Date;
+  /** Its detail is open. */
+  open: boolean;
   onDetail: (detail: DeliveryDetail) => void;
 }): ReactNode {
   const outcome = runOutcome(run);
@@ -309,14 +299,9 @@ function RunRow({
           <Time now={now} value={new Date(run.started_at)} />
         </span>
       }
+      aria-current={open ? "true" : undefined}
       leading={<StateGlyph {...RUN_GLYPHS[outcome]} />}
-      render={<ExternalLink href={run.url} />}
-      trailing={
-        <DetailButton
-          label={`Details of run #${run.id}`}
-          onClick={() => onDetail({ kind: "run", id: run.id })}
-        />
-      }
+      render={<button onClick={() => onDetail({ kind: "run", id: run.id })} type="button" />}
       title={
         <span className="flex min-w-0 items-baseline gap-2">
           <span className="shrink-0 tabular-nums">Run #{run.id}</span>
@@ -443,7 +428,13 @@ export function DeliveryBody({
         ) : (
           <div className="-mx-gutter">
             {runs.map((run) => (
-              <RunRow key={run.id} now={now} onDetail={setDetail} run={run} />
+              <RunRow
+                key={run.id}
+                now={now}
+                onDetail={setDetail}
+                open={detail?.kind === "run" && detail.id === run.id}
+                run={run}
+              />
             ))}
           </div>
         )}
@@ -470,8 +461,8 @@ export function DeliveryBody({
                 colourKey={(row) => mergeValue(row.pr, display)}
                 colourOf={colourOf}
                 data={data}
-                empty={empty}
                 onDetail={setDetail}
+                selected={detail?.kind === "pr" ? detail.id : undefined}
               />
             ) : (
               <div className="-mx-gutter">
@@ -481,6 +472,7 @@ export function DeliveryBody({
                     key={pr.id}
                     now={now}
                     onDetail={setDetail}
+                    open={detail?.kind === "pr" && detail.id === pr.id}
                     pr={pr}
                   />
                 ))}
