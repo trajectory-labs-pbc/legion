@@ -1,6 +1,6 @@
 import { textBoxCentred, textBoxClass } from "@legion/ui/lib/typography";
 import { cn } from "@legion/ui/lib/utils";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 
 import { JumpToLatest } from "./jump-to-latest";
 
@@ -18,6 +18,7 @@ export function MessageList({
   notice,
   follow,
   viewportRef,
+  jumpRef,
   children,
 }: {
   label: string;
@@ -29,6 +30,8 @@ export function MessageList({
    *  jump back. */
   follow: { atEnd: boolean; newCount: number; jumpToEnd: () => void };
   viewportRef: (element: HTMLDivElement | null) => void;
+  /** The jump while it shows, which floating notices keep clear of. */
+  jumpRef?: Ref<HTMLSpanElement>;
   children: ReactNode;
 }): ReactNode {
   return (
@@ -54,7 +57,7 @@ export function MessageList({
       </div>
       {follow.atEnd ? null : (
         <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
-          <span className="pointer-events-auto">
+          <span className="pointer-events-auto" data-testid="conversation-jump" ref={jumpRef}>
             <JumpToLatest newCount={follow.newCount} onJump={follow.jumpToEnd} />
           </span>
         </div>
