@@ -99,11 +99,17 @@ describe("the Inbox's reading pane", () => {
       if (shown === null) throw new Error("no reading pane");
       return within(shown)
         .queryAllByRole("button")
-        .map((button) => button.textContent ?? "")
+        .map((button) => {
+          // Its key sits inside it after the label, muted, as on every pane's foot.
+          const key = button.querySelector("[data-slot=button-key]")?.textContent;
+          const label = button.cloneNode(true) as HTMLElement;
+          label.querySelector("[data-slot=button-key]")?.remove();
+          return key === undefined ? (label.textContent ?? "") : `${label.textContent} [${key}]`;
+        })
         .filter((name) => name.startsWith("Open"));
     };
-    expect(await footOf("Notes thread")).toEqual(["Open document"]);
-    expect(await footOf("Planner thread")).toEqual(["Open conversation"]);
+    expect(await footOf("Notes thread")).toEqual(["Open document [O]"]);
+    expect(await footOf("Planner thread")).toEqual(["Open conversation [O]"]);
     expect(await footOf("Loose thread")).toEqual([]);
   });
 
