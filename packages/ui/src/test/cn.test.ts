@@ -4,9 +4,7 @@ import { describe, expect, it } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { compileToTables, mergeConfigs } from "cn/compiler";
-import { defaultConfig } from "cn/config";
-import { createCn } from "cn/engine";
+import { createCn } from "cn/config";
 import postcss from "postcss";
 
 import { cn } from "#registry/legion/lib/utils";
@@ -95,8 +93,7 @@ describe("cn", () => {
     );
     expect(extension.extend.theme).toEqual({ radius: ["2"], shadow: ["1"], spacing: ["sm"] });
     expect(extension.extend.classGroups).toEqual({ z: [{ z: ["sm"] }] });
-    const compiled = compileToTables(mergeConfigs(defaultConfig(), extension));
-    const merge = createCn(compiled.tables, compiled.validatorImpls);
+    const merge = createCn(extension);
     expect(merge("shadow-1", "shadow-red-500")).toBe("shadow-1 shadow-red-500");
     expect(merge("rounded-2", "rounded-lg")).toBe("rounded-lg");
     expect(merge("h-sm", "h-10")).toBe("h-10");
