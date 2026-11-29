@@ -64,8 +64,11 @@ async function missing(styles: string): Promise<string[]> {
   if (lost.length === 0) return [];
   const files = filesByCandidate();
   return lost.map((candidate) => {
-    const [first, ...others] = files.get(candidate) ?? [];
-    const where = first === undefined ? "no file" : relative(REPO_ROOT, first);
+    // By path, so the file named is the same on every checkout: the scan's order is the disk's.
+    const [first, ...others] = [...(files.get(candidate) ?? [])]
+      .map((file) => relative(REPO_ROOT, file))
+      .sort();
+    const where = first ?? "no file";
     const more = others.length > 0 ? ` and ${others.length} more` : "";
     return `${candidate} (${where}${more}) has no rule in the app's CSS`;
   });
