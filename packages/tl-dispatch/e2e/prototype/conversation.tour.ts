@@ -340,6 +340,32 @@ export const tour: TourSurface = {
           await expect(page.getByRole("heading", { name: "Checking a slow run" })).toBeVisible();
         },
       },
+      {
+        // The same document at the end of its text: below 1280 px its last line clears the folded
+        // margin sheet's bar.
+        name: "document-end",
+        path: `/projects/${key}/documents/${document.artifact.slug}`,
+        ready: async (page) => {
+          await expect(page.getByTestId("document-read-view")).toBeVisible();
+          await expect(page.getByRole("heading", { name: "Rolling back" })).toBeAttached();
+        },
+        open: async (page) => {
+          const body = page.locator(
+            '[data-testid="document-read-view"] [data-slot="record-view-body"]'
+          );
+          await body.evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
+          const article = body.locator("article");
+          await expect(article).toBeInViewport();
+          const sheet = page.locator('[data-testid="margin-sheet"][data-expanded="false"]');
+          const bar = await sheet.boundingBox();
+          const viewport = page.viewportSize();
+          // From 1280 px the sheet is a column beside the text, not a bar under it.
+          if (bar === null || viewport === null || viewport.width >= 1280) return;
+          const text = await article.boundingBox();
+          expect(text).not.toBeNull();
+          expect((text?.y ?? 0) + (text?.height ?? 0)).toBeLessThanOrEqual(bar.y);
+        },
+      },
     ];
   },
 };
