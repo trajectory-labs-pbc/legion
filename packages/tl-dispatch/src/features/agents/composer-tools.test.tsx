@@ -76,14 +76,15 @@ describe("ComposerLines and ComposerStatus", () => {
     expect((await tooltipOf(screen.getByText("build-host"))).text).toBe(MACHINE_LABEL);
   });
 
-  test("LV-60 the row under the box shows the directory, whole in its tooltip", async () => {
+  test("LV-60 the row under the box shows the directory in the code face, whole in its tooltip", async () => {
     listed();
     const dir = screen.getByText("/workspaces/planner");
-    expect(dir.className).toContain("truncate");
+    expect(dir.className.split(" ")).toEqual(expect.arrayContaining(["truncate", "font-mono"]));
+    expect(screen.getByText("build-host").className.split(" ")).not.toContain("font-mono");
     expect((await tooltipOf(dir)).text).toBe("/workspaces/planner");
   });
 
-  test("LV-52 the caption line holds the place at its left and the settings at its right", () => {
+  test("LV-52 the caption line holds the place at its left and the settings at its right, their words on the box's edges", () => {
     mount(
       <ComposerLines
         hint={HINT}
@@ -93,7 +94,7 @@ describe("ComposerLines and ComposerStatus", () => {
     );
     const line = screen.getByText("build-host").closest('[data-slot="composer-caption"]');
     const settings = within(line as HTMLElement).getByText("anthropic/opus").parentElement;
-    expect(settings?.className.split(" ")).toContain("ml-auto");
+    expect(settings?.className.split(" ")).toEqual(expect.arrayContaining(["ml-auto", "-mr-2"]));
   });
 
   test("LV-61 a session the live list no longer holds may have ended", () => {
