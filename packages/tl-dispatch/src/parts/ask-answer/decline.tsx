@@ -49,7 +49,7 @@ function DeclineNote({
     issueKey: ask.issue_key ?? undefined,
     project: ask.anchor_artifact?.project,
   });
-  const note = draft.written();
+  const note = draft.written;
   const left = DECLINE_NOTE_MAX - note.length;
   useRegisterCommands(
     appCatalog,
