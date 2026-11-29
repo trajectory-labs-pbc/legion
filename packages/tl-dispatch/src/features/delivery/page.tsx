@@ -175,8 +175,9 @@ function MergeRow({
   );
 }
 
-/** The window's measures, its timeline, and its merges, newest first. */
-function DeliveryBody({ data }: { data: DeliveryTimelineWithMeasures }): ReactNode {
+/** The window's measures, its timeline, and its merges, newest first. The timeline shows only
+ *  when the window has a merge or a run to draw. */
+export function DeliveryBody({ data }: { data: DeliveryTimelineWithMeasures }): ReactNode {
   const navigate = usePageNavigate();
   const color = useChartColors(SERIES);
   const [now] = useState(() => new Date());
@@ -196,18 +197,26 @@ function DeliveryBody({ data }: { data: DeliveryTimelineWithMeasures }): ReactNo
     if (href !== null) window.open(href, "_blank", "noreferrer");
   };
   return (
-    <div className="flex flex-col gap-6 overflow-y-auto px-gutter py-6">
+    // No part shrinks to fit the scrolling column: the timeline's chart would close to its labels.
+    <div className="flex flex-col gap-6 overflow-y-auto px-gutter py-6 *:shrink-0">
       <Measures data={data} />
-      <div className="flex h-120 min-w-0 flex-col rounded-lg border border-border bg-card">
-        <DeliveryTimeline
-          {...props}
-          colorScale={colorScale}
-          onBrush={(range) =>
-            navigate(routes.delivery.delivery, { search: { from: range.start, to: range.end } })
-          }
-          onSelect={open}
-        />
-      </div>
+      {props.prs.length === 0 && props.runs.length === 0 ? null : (
+        <section aria-labelledby="delivery-timeline" className="flex flex-col gap-3">
+          <Heading id="delivery-timeline" size="group">
+            Deploys and merges
+          </Heading>
+          <div className="flex h-120 min-w-0 flex-col rounded-lg border border-border bg-card">
+            <DeliveryTimeline
+              {...props}
+              colorScale={colorScale}
+              onBrush={(range) =>
+                navigate(routes.delivery.delivery, { search: { from: range.start, to: range.end } })
+              }
+              onSelect={open}
+            />
+          </div>
+        </section>
+      )}
       <section aria-labelledby="delivery-merges" className="flex flex-col gap-3">
         <Heading id="delivery-merges" size="group">
           Merges
