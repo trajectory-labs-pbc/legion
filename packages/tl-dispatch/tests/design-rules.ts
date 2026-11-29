@@ -6,7 +6,14 @@ import ts from "typescript";
 
 import { utilityOf } from "./class-words";
 import { CHECK_SIZES, CONTROL_HEIGHTS, TOUCH_MIN_HEIGHT } from "./control-scale";
-import { type CssDeclaration, declarationText, parseCss, unescapeCss, varNames } from "./css";
+import {
+  type CssDeclaration,
+  declarationText,
+  ESCAPE,
+  parseCss,
+  unescapeCss,
+  varNames,
+} from "./css";
 import { EXEMPT } from "./design-config";
 import { filesWith, importsOf, ownFiles, resolutionCache } from "./imports";
 import { openingOf } from "./map/source";
@@ -290,6 +297,8 @@ export async function compiledDeclarations(classes: readonly string[]): Promise<
   return parseCss(compiler.build([...classes])).declarations;
 }
 
+const CLASS_NAME = new RegExp(String.raw`\.((?:${ESCAPE}|[\w-])+)`, "gi");
+
 /** The class a compiled declaration came from: of the scanned classes the innermost selector that
  *  names one names, the longest. A variant's class holds the class its variant names, so
  *  `.group .\[\.group_\&\]\:\!border-l-0` is `[.group_&]:!border-l-0`'s, not `group`'s. */
@@ -298,7 +307,7 @@ function sourceClass(
   classes: ReadonlyMap<string, unknown>
 ): string | undefined {
   for (const prelude of [...context].reverse()) {
-    const [longest] = [...prelude.matchAll(/\.((?:\\[0-9a-f]{1,6}\s?|\\.|[\w-])+)/gi)]
+    const [longest] = [...prelude.matchAll(CLASS_NAME)]
       .map((match) => unescapeCss(match[1] as string))
       .filter((name) => classes.has(name))
       .sort((a, b) => b.length - a.length);

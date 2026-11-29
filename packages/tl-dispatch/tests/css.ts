@@ -40,16 +40,20 @@ function contextOf(node: Node): string[] {
   return context;
 }
 
+/** A CSS escape, as a regular expression's source: a backslash and 1 to 6 hex digits (the first
+ *  group) with one optional whitespace, or a backslash and any other character (the second), but
+ *  not a newline, which CSS does not escape. */
+export const ESCAPE = String.raw`\\(?:([0-9a-f]{1,6})\s?|([^\n\r\f]))`;
+
 /** A CSS identifier with its escapes read: `\6c ayer` gives `layer`. An escape that names no
  *  character (0, a surrogate, past U+10FFFF) gives U+FFFD, as CSS reads it. */
 export function unescapeCss(name: string): string {
-  return name
-    .replace(/\\([0-9a-f]{1,6})\s?/gi, (_, hex: string) => {
-      const code = Number.parseInt(hex, 16);
-      const none = code === 0 || (code >= 0xd800 && code <= 0xdfff) || code > 0x10ffff;
-      return String.fromCodePoint(none ? 0xfffd : code);
-    })
-    .replace(/\\(.)/g, "$1");
+  return name.replace(new RegExp(ESCAPE, "gi"), (_, hex?: string, character?: string) => {
+    if (hex === undefined) return character ?? "";
+    const code = Number.parseInt(hex, 16);
+    const none = code === 0 || (code >= 0xd800 && code <= 0xdfff) || code > 0x10ffff;
+    return String.fromCodePoint(none ? 0xfffd : code);
+  });
 }
 
 /** A declaration as its stylesheet writes it, the important mark included. */
@@ -110,7 +114,7 @@ export function split(text: string, separator: string): string[] {
  *  nothing, and `:is()`, `:not()` and `:has()` add their heaviest argument. An escaped character,
  *  as Tailwind's `\[` or `\:` in a class name, is part of the name. */
 export function specificity(selector: string): number {
-  let rest = selector.replace(/\\(?:[0-9a-f]{1,6}\s?|[\s\S])/gi, "x");
+  let rest = selector.replace(new RegExp(ESCAPE, "gi"), "x");
   let total = 0;
   for (let call = /:(where|is|not|has)\(/.exec(rest); call !== null; ) {
     const start = call.index + call[0].length;
