@@ -1,9 +1,15 @@
 // Draws the probe's three HTML files with the package's built stylesheet, then screenshots and
-// measures them in light and dark at 960 px and 1400 px. Steps:
-//   1. bun test the probe (capture.probe.test.tsx), which writes /tmp/loading-capture/shot/*.html;
-//   2. from packages/tl-dispatch: vite build --outDir /tmp/loading-capture/dist --emptyOutDir;
-//   3. copy playwright-core 1.64.1 to /tmp/loading-capture/pw/node_modules/playwright-core;
-//   4. docker run --rm --network none --cpus 2 --memory 4g -v /tmp/loading-capture:/tmp/loading-capture
+// measures them in light and dark at 960 px and 1400 px. Steps, from the repository root after
+// `bun install`:
+//   1. mkdir -p /tmp/loading-capture/shot /tmp/loading-capture/pw/node_modules, and copy this file
+//      to /tmp/loading-capture/shot/capture.mjs;
+//   2. copy capture.probe.test.tsx into packages/tl-dispatch/src/features/machine-login/, run
+//      `bun test ./src/features/machine-login/capture.probe.test.tsx` from packages/tl-dispatch,
+//      which writes /tmp/loading-capture/shot/*.html, then delete the copy;
+//   3. from packages/tl-dispatch: bunx vite build --outDir /tmp/loading-capture/dist --emptyOutDir;
+//   4. cp -rL node_modules/.bun/playwright-core@1.64.1/node_modules/playwright-core
+//      /tmp/loading-capture/pw/node_modules/ (the root install's copy; bun.lock pins 1.64.1);
+//   5. docker run --rm --network none --cpus 2 --memory 4g -v /tmp/loading-capture:/tmp/loading-capture
 //      mcr.microsoft.com/playwright:v1.64.1-noble node /tmp/loading-capture/shot/capture.mjs
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "/tmp/loading-capture/pw/node_modules/playwright-core/index.mjs";
