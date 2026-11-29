@@ -19,11 +19,11 @@ export interface ComposerList {
 
 /**
  * The message box at the foot of a conversation, in the shape of shadcn's Prompt Input: one field
- * that grows with its text up to a limit, and under it a foot row with the session's pickers
- * (`tools`) at the left and the one primary Send at the right. Send runs the conversation's send
- * command, which Enter runs too; Shift+Enter is a new line. `notice` is a line above the box
- * about what a send there does, such as a session that takes no message; `below` holds the lines
- * under it, such as where a switch of the session's model stands.
+ * that grows with its text up to a limit, and under it, inside the box, a foot row with its
+ * controls (`tools`) and the one primary Send at the right. Send runs the conversation's send
+ * command, which Enter runs too; Shift+Enter is a new line. `notice` holds the lines above the box
+ * about what a send there does, such as a session that takes no message or where a switch of its
+ * model stands; `below` is the one caption line under it, such as where the session runs.
  *
  * A trigger typed in the box (`/`, `@`, `#`, `[[`) opens `list` above it. The box keeps the focus and is the
  * list's combobox: `onKeyDown` sees each key first, and a key it handles (`preventDefault`) never
@@ -48,8 +48,8 @@ export function Composer({
   onChange: (value: string) => void;
   label: string;
   placeholder: string;
-  /** The foot row's controls before Send: the delivery mode, the model and thinking level. The
-   *  last of them takes the row's free space (`ml-auto`), so Send stays at its right end. */
+  /** The foot row's controls before Send, such as the delivery mode and the help. The last of
+   *  them takes the row's free space (`ml-auto`), so Send stays at its right end. */
   tools?: ReactNode;
   notice?: ReactNode;
   below?: ReactNode;
@@ -78,8 +78,9 @@ export function Composer({
         {notice}
         <div className="relative">
           {list?.element}
-          {/* One 1 px edge that takes the focus colour, not an outline around the whole row. */}
-          <InputGroup edgeFocus>
+          {/* One box on the card fill, at the large corner, its 1 px edge the border's colour until the field
+              takes the focus, and then the focus colour, not an outline around the whole row. */}
+          <InputGroup className="rounded-xl border-border bg-card" edgeFocus>
             <InputGroupTextarea
               aria-activedescendant={list?.activeId}
               aria-autocomplete={onCaret === undefined ? undefined : "list"}
@@ -104,9 +105,10 @@ export function Composer({
             {/* The pickers wrap onto a second line at a phone width, Send staying at the right. */}
             <InputGroupAddon align="block-end" className="flex-wrap">
               {tools}
-              {/* The row's one filled control, an arrow named "Send message"; greyed while the box
-                  is empty, as a chat's Send is, rather than gone. */}
+              {/* The row's one filled control, a round arrow named "Send message"; greyed while the
+                  box is empty, as a chat's Send is, rather than gone. */}
               <CommandButton
+                className="size-7 rounded-full"
                 commandId="conversation.send"
                 showIfDisabled
                 size="icon-sm"

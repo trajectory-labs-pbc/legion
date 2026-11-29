@@ -1018,13 +1018,13 @@ describe("AgentConversation", () => {
       await sleep(200);
     });
 
-    test("LV-34 the box names the agent and its mode, and the slash once the session lists commands", async () => {
+    test("LV-34 the box names the agent in a short line, and the mode stands on its menu in the box", async () => {
       await draw(true);
-      expect(box().getAttribute("placeholder")).toMatch(/^Message Planner — delivered as \w+…$/);
+      expect(box().getAttribute("placeholder")).toBe("Message Planner…");
       replay([commands]);
-      expect(box().getAttribute("placeholder")).toMatch(
-        /^Message Planner — delivered as \w+, \/ for commands…$/
-      );
+      expect(box().getAttribute("placeholder")).toBe("Message Planner…");
+      const group = box().closest('[data-slot="input-group"]') as HTMLElement;
+      expect(within(group).getByRole("button", { name: /^Delivery mode: \w+$/ })).toBeDefined();
     });
 
     test("LV-39 a send Dispatch refuses says why under the message, and Discard takes it away", async () => {
@@ -1179,11 +1179,12 @@ describe("AgentConversation", () => {
       expect(posted[0]).toMatchObject({ body: "Also lint.", delivery: "steer" });
     });
 
-    test("LV-31 Send is an arrow named Send message, the foot row's one filled control, with the help beside it", async () => {
+    test("LV-31 Send is a round arrow named Send message, the foot row's one filled control, with the help beside it", async () => {
       await draw(true);
       replay([]);
       const send = screen.getByRole("button", { name: "Send message" });
       expect(send.textContent).toBe("");
+      expect(send.className.split(" ")).toContain("rounded-full");
       expect(send.querySelector("svg.lucide-arrow-up")).not.toBeNull();
       const row = send.closest('[data-slot="input-group-addon"]');
       const buttons = [...(row?.querySelectorAll("button") ?? [])];
@@ -1208,6 +1209,30 @@ describe("AgentConversation", () => {
         "-outline-offset-1",
         "outline-focus",
       ]);
+    });
+
+    test("LV-31 the box is one rounded box on the card fill, its edge the border's 1 px", async () => {
+      await draw(true);
+      const group = box().closest('[data-slot="input-group"]');
+      const tokens = group?.className.split(" ") ?? [];
+      expect(tokens).toEqual(
+        expect.arrayContaining(["rounded-xl", "border", "border-border", "bg-card"])
+      );
+      expect(tokens.filter((token) => token === "bg-field" || token === "border-input")).toEqual(
+        []
+      );
+    });
+
+    test("LV-36 the delivery menu leads the foot row, a quiet control led by its glyph", async () => {
+      await draw(true);
+      replay([]);
+      const row = screen
+        .getByRole("button", { name: "Send message" })
+        .closest('[data-slot="input-group-addon"]');
+      const first = row?.querySelector("button");
+      expect(first?.getAttribute("aria-label")).toMatch(/^Delivery mode: /);
+      expect(first?.getAttribute("data-variant")).toBe("ghost");
+      expect(first?.firstElementChild?.matches("svg.lucide-corner-down-right")).toBe(true);
     });
 
     test("LV-33 with an empty box Send is greyed and sends nothing", async () => {
@@ -1289,6 +1314,48 @@ describe("AgentConversation", () => {
       await userEvent.click(screen.getByRole("menuitemradio", { name: "openai/gpt" }));
       await screen.findByText("Switching model to openai/gpt…");
       expect(posted.map(({ body }) => body)).toEqual(["/model openai/gpt"]);
+    });
+
+    test("LV-52 the model and thinking stand quiet at the right of the one line under the box", async () => {
+      await draw(true);
+      replay([settings, commands]);
+      const model = await screen.findByRole("button", { name: "Model: anthropic/opus" });
+      expect(model.closest('[data-slot="input-group"]')).toBeNull();
+      const caption = model.closest('[data-slot="composer-caption"]') as HTMLElement;
+      expect(within(caption).getByText("build-host")).toBeDefined();
+      expect(within(caption).getByText("no adjustable thinking")).toBeDefined();
+      expect(model.getAttribute("data-size")).toBe("xs");
+      expect(model.className.split(" ")).toContain("text-muted-foreground");
+      expect(model.querySelector("svg.lucide-chevron-down")).toBeNull();
+      const composer = caption.closest('[data-slot="composer"]') as HTMLElement;
+      const group = composer.querySelector('[data-slot="input-group"]') as HTMLElement;
+      // Under the box: what follows the box's own wrapper in the composer's column.
+      const under: (string | null)[] = [];
+      for (let next = group.parentElement?.nextElementSibling; next; next = next.nextElementSibling)
+        under.push(next.getAttribute("data-slot"));
+      expect(under).toEqual(["composer-caption"]);
+    });
+
+    test("LV-56 the notice why a picker is missing stands above the box", async () => {
+      await draw(true);
+      replay([settings, commands]);
+      const group = box().closest('[data-slot="input-group"]') as HTMLElement;
+      const notice = await screen.findByText(
+        "This session switches its model and thinking level only at its own terminal."
+      );
+      expect(notice.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    test("LV-55 the line on the latest switch stands above the box", async () => {
+      answerSends(({ body }) => json(storedRead("switch-1", bob, body, Date.now()).message));
+      await draw(true);
+      replay([settings, commands]);
+      const group = box().closest('[data-slot="input-group"]') as HTMLElement;
+      await userEvent.click(await screen.findByRole("button", { name: "Model: anthropic/opus" }));
+      await userEvent.click(screen.getByRole("menuitemradio", { name: "openai/gpt" }));
+      const status = await screen.findByRole("status");
+      expect(status.textContent).toBe("Switching model to openai/gpt…");
+      expect(status.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
     test("LV-52 a setting shown as text names what it sets in its tooltip", async () => {
