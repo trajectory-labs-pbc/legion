@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-
+import { readFailureOf, refreshFailureOf } from "@/data/read-failure";
 import {
   type Agent,
   type AgentStreamCommand,
@@ -518,8 +518,8 @@ export function useAgentConversation(sessionId: string, front: boolean) {
     ownSendCount,
     /** One per rebuild of the whole transcript from the session's replay. */
     replayCount: stream.replays,
-    /** Dispatch could not read the messages it keeps for the session. */
-    storedFailed: stored.isError,
+    /** Dispatch could not read the messages it keeps for the session, and its Retry. */
+    storedFault: readFailureOf(stored) ?? refreshFailureOf(stored),
     turns,
     draft,
     setDraft,

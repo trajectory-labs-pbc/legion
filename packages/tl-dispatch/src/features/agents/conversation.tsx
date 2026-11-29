@@ -39,6 +39,7 @@ import {
 } from "@/data/agent-presence";
 import { heldSendLine } from "@/data/held-send";
 import { listKeys } from "@/data/list-keys";
+import { ReadFailure } from "@/data/read-failure";
 import {
   Composer,
   Context,
@@ -275,9 +276,9 @@ function ListReadNote({ read }: { read: Exclude<ListRead, "current"> }): ReactNo
     );
   }
   return (
-    <Text data-testid="agent-list-unreachable" tone="danger">
-      Could not check the live session list — Envoy listener unreachable.
-    </Text>
+    <Alert data-testid="agent-list-unreachable" size="compact" variant="danger">
+      <AlertTitle>Could not check the live session list — Envoy listener unreachable.</AlertTitle>
+    </Alert>
   );
 }
 
@@ -379,15 +380,17 @@ export function AgentConversation({
     conversation.listRead === "current" ? null : (
       <ListReadNote key="list-read" read={conversation.listRead} />
     ),
-    conversation.storedFailed ? (
-      <Text key="stored" tone="danger">
-        Could not load your messages with this session.
-      </Text>
-    ) : null,
+    conversation.storedFault === undefined ? null : (
+      <ReadFailure
+        fault={conversation.storedFault}
+        key="stored"
+        noun="your messages with this session"
+      />
+    ),
     conversation.status === "unavailable" ? (
-      <Text data-testid="agent-stream-unavailable" key="stream" tone="danger">
-        This Dispatch cannot reach the session's conversation.
-      </Text>
+      <Alert data-testid="agent-stream-unavailable" key="stream" size="compact" variant="danger">
+        <AlertTitle>This Dispatch cannot reach the session's conversation.</AlertTitle>
+      </Alert>
     ) : null,
     conversation.silence !== undefined && conversation.turns.length > 0 ? (
       <Text data-testid="agent-silence-line" key="silence" tone="muted">

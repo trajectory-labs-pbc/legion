@@ -428,17 +428,24 @@ describe("AgentConversation", () => {
     expect(screen.getByTestId("agent-unresponsive")).toBeDefined();
     expect(presence()).toBeNull();
     await nextRegistryRead(client, () => json({ code: "ENVOY_UNAVAILABLE", error: "down" }, 503));
-    expect(screen.getByTestId("agent-list-unreachable")).toBeDefined();
+    expect(screen.getByTestId("agent-list-unreachable").getAttribute("role")).toBe("alert");
     // Facts about the session are lines above the turns; the bar keeps the record's actions.
     for (const id of ["agent-list-unreachable", "agent-unresponsive"]) {
       expect(screen.getByTestId(id).closest("[data-slot=record-header]")).toBeNull();
     }
   });
 
-  test("LV-9 a failed read of the messages Dispatch keeps says so", async () => {
+  test("LV-9 a failed read of the messages Dispatch keeps is announced, and its Retry reads them again", async () => {
     storedAnswer = () => json({ code: "INTERNAL", error: "internal server error" }, 500);
     await draw(true);
-    expect(screen.getByText("Could not load your messages with this session.")).toBeDefined();
+    const [failure] = screen.getAllByRole("alert");
+    expect(failure?.textContent).toStartWith("Could not load your messages with this session.");
+    if (failure === undefined) throw new Error("no read failure drawn");
+    storedAnswer = (stored) => json(stored);
+    await userEvent.click(within(failure).getByRole("button", { name: "Retry" }));
+    await waitForExpectation(() =>
+      expect(screen.queryByText("Could not load your messages with this session.")).toBeNull()
+    );
   });
 
   test("LV-10 a refused stream says this Dispatch cannot reach the conversation", async () => {
@@ -450,9 +457,9 @@ describe("AgentConversation", () => {
       const { sub } = socket.subscribed("agent");
       socket.receive({ type: "error", sub, code: "AGENT_RELAY_UNAVAILABLE", message: "no relay" });
     });
-    expect(screen.getByTestId("agent-stream-unavailable").textContent).toBe(
-      "This Dispatch cannot reach the session's conversation."
-    );
+    const refusal = screen.getByTestId("agent-stream-unavailable");
+    expect(refusal.textContent).toBe("This Dispatch cannot reach the session's conversation.");
+    expect(refusal.getAttribute("role")).toBe("alert");
   });
 
   test("LV-12 the empty slot says why it is empty: not answering, the list's word, or nothing yet", async () => {
