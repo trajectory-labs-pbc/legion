@@ -14,6 +14,7 @@ import { deliveryDisplay } from "@/data/delivery-display";
 import type { DeliverySettings } from "@/data/delivery-settings";
 import { useAddress } from "@/navigation/hooks";
 import { api } from "@/upstream/api";
+import { KeymapProvider } from "@/upstream/shell";
 import { renderApp } from "../../../tests/app";
 import { fakeDeliveryLive } from "../../../tests/live";
 import { DeliveryBody, DeliveryPage, PipelinePage } from "./page";
@@ -1106,6 +1107,54 @@ describe("Delivery's list and details", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  /** The row the keys' highlight is on, by its record: a list row's mark, or the table row's
+   *  fill. */
+  const lit = () =>
+    document
+      .querySelector("[data-highlighted][data-record-id], tr.bg-secondary[data-record-id]")
+      ?.getAttribute("data-record-id");
+
+  test("DLV-49 the keys walk the runs, then the merges: the arrows, Home and End move the highlight, and Enter opens its details", async () => {
+    renderApp(
+      <KeymapProvider>
+        <DeliveryBody data={detailed} />
+      </KeymapProvider>
+    );
+    expect(lit()).toBeUndefined();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(lit()).toBe("run:11");
+    await userEvent.keyboard("{ArrowUp}");
+    expect(lit()).toBe("run:11");
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+    expect(lit()).toBe("pr:api#3");
+    await userEvent.keyboard("{End}");
+    expect(lit()).toBe("pr:api#1");
+    await userEvent.keyboard("{Home}");
+    expect(lit()).toBe("run:11");
+    await userEvent.keyboard("{End}{Enter}");
+    expect(await screen.findByRole("dialog", { name: "api#1" })).toBeDefined();
+  });
+
+  test("DLV-49 in the list, the keys walk the merges in the list's sort, and the pointer moves the highlight", async () => {
+    renderApp(
+      <KeymapProvider>
+        <DeliveryBody data={detailed} display={deliveryDisplay("mode=list")} />
+      </KeymapProvider>
+    );
+    await userEvent.keyboard("{End}");
+    expect(lit()).toBe("pr:api#1");
+    await userEvent.click(
+      within(screen.getByRole("columnheader", { name: /^Merged/ })).getByRole("button")
+    );
+    await userEvent.keyboard("{End}");
+    expect(lit()).toBe("pr:api#3");
+    const web = screen.getByRole("button", { name: "Details of web#2" }).closest("tr");
+    fireEvent.pointerMove(web ?? document.body);
+    expect(lit()).toBe("pr:web#2");
+    await userEvent.keyboard("{Enter}");
+    expect(await screen.findByRole("dialog", { name: "web#2" })).toBeDefined();
   });
 
   test("DLV-42 a line beside Merges counts the pull requests the filters and window hold", () => {

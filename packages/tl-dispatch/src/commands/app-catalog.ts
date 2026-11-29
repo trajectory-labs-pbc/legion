@@ -146,13 +146,16 @@ export const APP_CONTEXTS = [
   },
   {
     // A list of records with a highlight and a peek: the Inbox, the project's issues, the
-    // priorities and the agents. Enter opens the row: its page, or the Inbox's reading pane.
+    // priorities, the agents and Delivery's runs and merges. Enter opens the row: its page, the
+    // Inbox's reading pane or Delivery's details. Home and End reach the list's ends.
     name: "record-list",
     parent: "global",
     scope: "global",
     commands: [
       { name: "next", label: "Next row", keys: ["j", "ArrowDown"], icon: ArrowDownIcon },
       { name: "previous", label: "Previous row", keys: ["k", "ArrowUp"], icon: ArrowUpIcon },
+      { name: "first", label: "First row", keys: ["Home"] },
+      { name: "last", label: "Last row", keys: ["End"] },
       { name: "open", label: "Open row", keys: ["Enter"], icon: CornerDownLeftIcon },
       { name: "open-page", label: "Open page", keys: ["o"], icon: SquareArrowOutUpRightIcon },
       // The key engine reads no Space, so the peek takes the palette until it does.
