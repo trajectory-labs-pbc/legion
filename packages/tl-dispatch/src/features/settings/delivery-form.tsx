@@ -281,7 +281,7 @@ function DeliveryFields({ record }: { record: DeliverySettings | null }): ReactN
         </SettingsRow>
       </fieldset>
       <SettingsFoot>
-        <Button loading={save.pending} type="submit">
+        <Button loading={save.pending} type="submit" variant="outline">
           Save delivery settings
         </Button>
       </SettingsFoot>
