@@ -64,6 +64,8 @@ async function composeOverASend(page: Page) {
   const toast = page.getByTestId("notice");
   await expect(toast).toContainText("Sent to 2 agents");
   await expect(toast.getByRole("link", { name: "Open" })).toBeVisible();
+  // The pointer on the toast holds it (TO2), so it is still there when the shots are taken.
+  await toast.getByText("Sent to 2 agents").hover();
   await expect(page.getByRole("region", { name: "Sends" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Send to 2" })).toBeVisible();
   await page.unroute("**/api/v1/broadcasts");
