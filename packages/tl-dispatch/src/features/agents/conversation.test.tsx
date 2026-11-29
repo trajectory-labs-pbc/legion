@@ -11,6 +11,7 @@ import {
   NOT_ANSWERING_NOTICE,
   NOTHING_YET_DESCRIPTION,
 } from "@/data/agent-presence";
+import { REFERENCE_HINT } from "@/data/reference-picker";
 import type { Agent } from "@/upstream/contract";
 import { appKeymap } from "@/upstream/keys";
 import { renderApp } from "../../../tests/app";
@@ -610,6 +611,50 @@ describe("AgentConversation", () => {
       await userEvent.click(within(list).getByRole("option"));
       expect((box() as HTMLTextAreaElement).value).toBe("/compact ");
       expect(screen.queryByRole("listbox")).toBeNull();
+    });
+
+    test("LV-45 a pick inside a sentence writes the bare name, and the caret lands just after it", async () => {
+      await draw(true);
+      replay([commands]);
+      const field = box() as HTMLTextAreaElement;
+      await userEvent.type(field, "Run  then stop");
+      settle(() => {
+        field.setSelectionRange(4, 4);
+        field.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true }));
+      });
+      await userEvent.keyboard("/co");
+      await userEvent.click(within(screen.getByRole("listbox")).getByRole("option"));
+      expect(field.value).toBe("Run compact then stop");
+      expect([field.selectionStart, field.selectionEnd]).toEqual([11, 11]);
+      await userEvent.keyboard("!");
+      expect(field.value).toBe("Run compact! then stop");
+    });
+
+    test("LV-51 an open list takes the arrows and Enter from the box, and Escape closes it", async () => {
+      answerSends(({ body }) => json(storedRead("m1", bob, body, Date.now()).message));
+      await draw(true);
+      replay([commands]);
+      const field = box() as HTMLTextAreaElement;
+      await userEvent.type(field, "/");
+      const rows = within(screen.getByRole("listbox")).getAllByRole("option");
+      expect(field.getAttribute("aria-activedescendant")).toBe(rows[0]?.id ?? null);
+      await userEvent.keyboard("{ArrowDown}");
+      expect(field.getAttribute("aria-activedescendant")).toBe(rows[1]?.id ?? null);
+      await userEvent.keyboard("{Enter}");
+      expect(field.value).toBe("/model ");
+      expect(screen.queryByRole("listbox")).toBeNull();
+      expect(posted).toEqual([]);
+      // A `/` typed again opens the list, and Escape closes it, keeping what was typed.
+      await userEvent.keyboard("{Control>}a{/Control}/");
+      expect(screen.getByRole("listbox")).toBeDefined();
+      await userEvent.keyboard("{Escape}");
+      expect(screen.queryByRole("listbox")).toBeNull();
+      expect(field.value).toBe("/");
+    });
+
+    test("LV-42 the box is described by the hint under it", async () => {
+      await draw(true);
+      expect(box()).toHaveAccessibleDescription(REFERENCE_HINT);
     });
 
     test("LV-48 `@` opens the reference picker over the session list", async () => {
