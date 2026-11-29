@@ -185,6 +185,15 @@ test("the headline names the machine and what it asks, over its durations and it
   expect(screen.queryByText(/Machine login$/)).toBeNull();
 });
 
+test("the policy version is code, so the pretty line around it does not wrap it pretty", async () => {
+  stub();
+  renderPage();
+  await lookUp();
+  const version = screen.getByText("v3");
+  expect(version.parentElement?.className).toContain("wrap-pretty");
+  expect(version.className).toContain("wrap-auto");
+});
+
 test("the policy text folds behind a marked trigger, and only the question's Revoke is destructive", async () => {
   stub();
   renderPage();

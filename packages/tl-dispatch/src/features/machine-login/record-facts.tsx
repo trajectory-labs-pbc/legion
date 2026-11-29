@@ -51,7 +51,9 @@ export function RecordFacts({ record }: { record: RecordResponse }): ReactNode {
         </p>
         <p className={textVariants({ size: "caption", tone: "muted" })}>
           Requested <Timestamp at={record.requested_at} className="tabular-nums" /> · Policy{" "}
-          <span className="font-mono">{record.rules_version}</span>
+          <span className={textVariants({ code: true, size: "caption" })}>
+            {record.rules_version}
+          </span>
         </p>
       </div>
       {record.reason === "" ? null : (
