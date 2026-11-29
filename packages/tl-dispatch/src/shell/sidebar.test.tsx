@@ -189,6 +189,13 @@ describe("the sidebar", () => {
     ]);
   });
 
+  test("marks Settings on the machine login page, which lives under it at another address", () => {
+    const rows = rowsOf(mount("/credentials/machine"));
+    expect(rows.filter((row) => row.current === "page").map((row) => row.label)).toEqual([
+      "Settings",
+    ]);
+  });
+
   test("the Inbox counts the asks waiting on the reader, not the unread threads", async () => {
     const container = mount("/agents", {
       answer: inboxReads({ inbox: () => INBOX_TWO_FOR_READER, unread: 3 }),

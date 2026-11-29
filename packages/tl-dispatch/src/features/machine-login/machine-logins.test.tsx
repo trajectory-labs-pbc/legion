@@ -5,6 +5,7 @@ import { expect, jest, spyOn, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
+import { RouteProvider } from "@/navigation/route-tree";
 import { api } from "@/upstream/api";
 import type { ApproverGrantResp, LauncherCredentialResp } from "@/upstream/contract";
 import { confirmRevoke } from "../../../tests/machine-logins";
@@ -16,6 +17,7 @@ import {
   tick,
   userOnFakeClock,
 } from "../../../tests/upstream";
+import { setWidth } from "../../../tests/viewport";
 import { MachineLoginPage } from "./machine-login-page";
 import { MachineLogins } from "./machine-logins";
 
@@ -98,9 +100,11 @@ function renderPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <MemoryNavigationProvider path="/credentials/machine">
-      <QueryClientProvider client={queryClient}>
-        <MachineLoginPage />
-      </QueryClientProvider>
+      <RouteProvider pages={[]}>
+        <QueryClientProvider client={queryClient}>
+          <MachineLoginPage />
+        </QueryClientProvider>
+      </RouteProvider>
     </MemoryNavigationProvider>
   );
 }
@@ -551,5 +555,46 @@ test("MLS-10 a cut name or approver is a button Tab reaches, whose tooltip shows
       Reflect.deleteProperty(proto, "clientWidth");
     }
     getMachineLogins.mockRestore();
+  }
+});
+
+test("below 768 px each login is a line of its machine and when it expires, which opens its details and its Revoke", async () => {
+  setWidth(390);
+  const user = userEvent.setup();
+  let live = [devbox, laptop];
+  const getMachineLogins = spyOn(api, "getMachineLogins").mockImplementation(async () => ({
+    credentials: live,
+  }));
+  const revokeMachineLogin = spyOn(api, "revokeMachineLogin").mockImplementation(async (id) => {
+    live = live.filter((login) => login.credential_id !== id);
+  });
+
+  try {
+    renderPage();
+    const section = within(await screen.findByRole("region", { name: "Machine logins" }));
+    const list = within(await section.findByRole("list", { name: "machine logins" }));
+    expect(section.queryByRole("table")).toBeNull();
+    const line = list.getByRole("button", { name: /^devbox\.example\.com/ });
+    // One end part, its last column: the credential and the approver wait in its details.
+    expect(line.textContent).not.toMatch(/cred-devbox|ada@example.com/);
+    expect(list.getAllByRole("button")).toHaveLength(2);
+
+    await user.click(line);
+    const details = within(await screen.findByRole("dialog", { name: "devbox.example.com" }));
+    expect(details.getByText("ada@example.com")).toBeDefined();
+    const button = details.getByRole("button", revoke);
+    expect(button.getAttribute("data-variant")).toBe("outline");
+    await user.click(button);
+    await confirmRevoke(user);
+    await waitFor(() =>
+      expect(revokeMachineLogin).toHaveBeenCalledWith("cred-devbox", keyedAttempt)
+    );
+    // The revoked login's line goes, and its details with it.
+    await waitFor(() => expect(list.queryByText("devbox.example.com")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  } finally {
+    cleanup();
+    getMachineLogins.mockRestore();
+    revokeMachineLogin.mockRestore();
   }
 });

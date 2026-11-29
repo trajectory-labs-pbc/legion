@@ -44,12 +44,14 @@ function machineLogins(): FakeLauncherCredential[] {
   ];
 }
 
+/** The rows of `list` that hold `text`: a table's rows, or below 768 px the list's lines. */
+const rowsWith = (list: ReturnType<Page["getByRole"]>, text: string) =>
+  list.getByRole("row").or(list.getByRole("listitem")).filter({ hasText: text });
+
 async function settingsReady(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
   const tokens = page.getByRole("region", { name: "Agent tokens" });
-  for (const name of TOKENS) {
-    await expect(tokens.getByRole("row").filter({ hasText: name })).toHaveCount(1);
-  }
+  for (const name of TOKENS) await expect(rowsWith(tokens, name)).toHaveCount(1);
   await expectHeaderFits(page);
 }
 
@@ -78,14 +80,12 @@ export const tour: TourSurface = {
         path: "/credentials/machine",
         ready: async (page) => {
           await expect(
-            page.getByRole("heading", { level: 1, name: "Machine login" })
+            page.getByRole("heading", { exact: true, level: 1, name: "Machine logins" })
           ).toBeVisible();
           const logins = page.getByRole("region", { name: "Machine logins" });
           await expect(logins).toBeVisible();
           if (usesFakeBroker) {
-            await expect(logins.getByRole("row").filter({ hasText: "alice-laptop" })).toHaveCount(
-              1
-            );
+            await expect(rowsWith(logins, "alice-laptop")).toHaveCount(1);
           }
           await expectHeaderFits(page);
         },

@@ -11,6 +11,7 @@ import {
   createAlertDialogHandle,
 } from "@legion/ui/components/alert-dialog";
 import { Button } from "@legion/ui/components/button";
+import { Fact, FactList } from "@legion/ui/components/fact";
 import {
   Table,
   TableBody,
@@ -26,7 +27,14 @@ import { ReadFailure, readFailureOf, refreshFailureOf } from "@/data/read-failur
 import { type Revocable, type Revoke, refusedNote } from "@/data/revocable";
 import { WriteFailure } from "@/data/write-failure";
 import { TableSkeleton } from "@/loading/table-skeleton";
-import { type FocusFallback, firstUsable, useFocusKeeper } from "@/upstream/shell";
+import {
+  type FocusFallback,
+  firstUsable,
+  MD_VIEWPORT_QUERY,
+  useFocusKeeper,
+  useMediaQuery,
+} from "@/upstream/shell";
+import { PhoneRows, RowSheet } from "./row-sheet";
 
 /** One column: its header, what a row shows under it, and the cell's own classes, such as a
  *  width. The first column names the row. */
@@ -98,7 +106,9 @@ function RevokeButton<Row>({
  * (SU3). Every Revoke waits while one revoke is out; a refused revoke says why under its row, and
  * goes once that row leaves the list. A row nobody may revoke shows why (`unrevocable`) where its
  * Revoke would be, so the page offers no button that can only fail. When a revoked row goes, the
- * focus moves to the next row's Revoke, else the one before it, else to `above`.
+ * focus moves to the next row's Revoke, else the one before it, else to `above`. Below 768 px
+ * the table is a list of one-line rows, each its `title` and its last column (LR2), and a press
+ * opens the row's details in a sheet: its other columns, and its Revoke.
  */
 export function RevocableTable<Row>({
   above,
@@ -109,6 +119,7 @@ export function RevocableTable<Row>({
   question,
   rowKey,
   rowName,
+  title,
   unrevocable,
 }: {
   /** Where the focus goes once the last Revoke has gone, such as a control above the table. */
@@ -124,9 +135,14 @@ export function RevocableTable<Row>({
   rowKey: (row: Row) => string;
   /** The row as the revoke's sentences name it: `your sign-in on devbox`. */
   rowName: (row: Row) => string;
+  /** The row's short name, for its line below 768 px and its sheet's title: `devbox`. */
+  title: (row: Row) => string;
   unrevocable?: (row: Row) => string | null;
 }): ReactNode {
   const { read, revoke } = list;
+  const wide = useMediaQuery(MD_VIEWPORT_QUERY);
+  // The row whose details the sheet shows, below 768 px.
+  const [openKey, setOpenKey] = useState<string | undefined>(undefined);
   const [ask] = useState(() =>
     question === undefined ? undefined : createAlertDialogHandle<Row>()
   );
@@ -182,6 +198,73 @@ export function RevocableTable<Row>({
     );
   }
   const { refused } = revoke;
+  const action = (row: Row, place: number): ReactNode => {
+    const why = unrevocable?.(row) ?? null;
+    return why === null ? (
+      <RevokeButton
+        ask={ask}
+        label={`Revoke ${rowName(row)}`}
+        place={place}
+        pending={revoke.pending !== undefined && rowKey(revoke.pending) === rowKey(row)}
+        revoke={revoke}
+        row={row}
+      />
+    ) : (
+      <span className={textVariants({ size: "caption", tone: "muted" })}>{why}</span>
+    );
+  };
+  const refusal = (row: Row): ReactNode =>
+    refused !== undefined && rowKey(refused) === rowKey(row) ? (
+      <WriteFailure
+        anew="Pressing Revoke again sends a new revoke."
+        error={revoke.error}
+        refused={(error) => refusedNote(`revoke ${rowName(refused)}`, error)}
+        what={`the revoke of ${rowName(refused)}`}
+      />
+    ) : null;
+  if (!wide) {
+    const rows = read.data;
+    const place = rows.findIndex((row) => rowKey(row) === openKey);
+    const opened = rows[place];
+    const last = columns.at(-1);
+    return (
+      <div className="flex flex-col gap-3" ref={root}>
+        {refreshFault === undefined ? null : (
+          <ReadFailure fault={refreshFault} noun={`the latest ${noun}`} />
+        )}
+        <PhoneRows
+          empty={empty}
+          end={(row) => (last === undefined ? null : last.cell(row))}
+          label={noun}
+          name={title}
+          onOpen={(row) => setOpenKey(rowKey(row))}
+          rowKey={rowKey}
+          rows={rows}
+        />
+        {/* Open while its row is listed: a revoked row's sheet closes with it. */}
+        <RowSheet
+          onClose={() => setOpenKey(undefined)}
+          open={opened !== undefined}
+          title={opened === undefined ? "" : title(opened)}
+        >
+          {opened === undefined ? null : (
+            <>
+              <FactList className="sm:grid-cols-1">
+                {columns.map((column) => (
+                  <Fact key={column.header} label={column.header}>
+                    {column.cell(opened)}
+                  </Fact>
+                ))}
+              </FactList>
+              <div className="flex">{action(opened, place)}</div>
+              {refusal(opened)}
+            </>
+          )}
+        </RowSheet>
+        {dialog}
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-3" ref={root}>
       {refreshFault === undefined ? null : (
@@ -210,7 +293,7 @@ export function RevocableTable<Row>({
           ) : (
             read.data.map((row, place) => {
               const key = rowKey(row);
-              const why = unrevocable?.(row) ?? null;
+              const note = refusal(row);
               return (
                 <Fragment key={key}>
                   <TableRow>
@@ -232,35 +315,15 @@ export function RevocableTable<Row>({
                         {column.cell(row)}
                       </TableCell>
                     ))}
-                    <TableCell className="text-right">
-                      {why === null ? (
-                        <RevokeButton
-                          ask={ask}
-                          label={`Revoke ${rowName(row)}`}
-                          place={place}
-                          pending={revoke.pending !== undefined && rowKey(revoke.pending) === key}
-                          revoke={revoke}
-                          row={row}
-                        />
-                      ) : (
-                        <span className={textVariants({ size: "caption", tone: "muted" })}>
-                          {why}
-                        </span>
-                      )}
-                    </TableCell>
+                    <TableCell className="text-right">{action(row, place)}</TableCell>
                   </TableRow>
-                  {refused !== undefined && rowKey(refused) === key ? (
+                  {note === null ? null : (
                     <TableRow>
                       <TableCell className="whitespace-normal" colSpan={span}>
-                        <WriteFailure
-                          anew="Pressing Revoke again sends a new revoke."
-                          error={revoke.error}
-                          refused={(error) => refusedNote(`revoke ${rowName(refused)}`, error)}
-                          what={`the revoke of ${rowName(refused)}`}
-                        />
+                        {note}
                       </TableCell>
                     </TableRow>
-                  ) : null}
+                  )}
                 </Fragment>
               );
             })
