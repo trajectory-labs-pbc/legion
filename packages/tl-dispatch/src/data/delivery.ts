@@ -2,14 +2,18 @@ import { isDeliveryNotConfigured } from "@/upstream/api";
 import type {
   DeliveryPipelineResponse,
   DeliveryPR,
+  DeliveryRun,
   DeliveryTimelineWithMeasures,
 } from "@/upstream/contract";
 import {
   colorKeyFor,
+  customRange,
+  DEFAULT_WINDOW_PRESET,
   liveWindow,
   PLACEHOLDER_LABELS,
   readWindow,
   type WaitingMerge,
+  type WindowChoice,
   waitingSeries,
 } from "@/upstream/logic/delivery";
 import { deliveryPipelineQuery, deliveryTimelineQuery } from "@/upstream/queries";
@@ -25,12 +29,64 @@ export type {
   DeliveryTimelineWithMeasures,
   DeliveryTiming,
 } from "@/upstream/contract";
+export {
+  customRange,
+  lastUtcDate,
+  PRESET_LABELS,
+  utcDate,
+  WINDOW_PRESETS,
+  type WindowChoice,
+  type WindowPreset,
+} from "@/upstream/logic/delivery";
 export { isDeliveryNotConfigured };
+
+/** The window the address names, as upstream reads it: a valid `from` and `to` together, else
+ *  the `window` preset, else the 28 days. */
+export function deliveryWindow(search: string): WindowChoice {
+  return readWindow(new URLSearchParams(search));
+}
+
+/** The address's search keys for a window, as upstream writes them: `from` and `to` for a custom
+ *  range, `window` for a preset, and none for the 28 days. */
+export function windowSearch(choice: WindowChoice): {
+  window?: string;
+  from?: string;
+  to?: string;
+} {
+  if (choice.kind === "custom") return { from: choice.from, to: choice.to };
+  return choice.preset === DEFAULT_WINDOW_PRESET ? {} : { window: choice.preset };
+}
+
+/** The window of one whole UTC day, `YYYY-MM-DD`; null for a value that is not a date. */
+export function dayWindow(day: string): WindowChoice | null {
+  const range = customRange(day, day);
+  return "refused" in range ? null : { kind: "custom", ...range };
+}
 
 /** The timeline of the window the address names (`window`, or `from` and `to`), unfiltered. */
 export function useDeliveryTimeline(search: string): Read<DeliveryTimelineWithMeasures> {
-  const timeWindow = liveWindow(readWindow(new URLSearchParams(search)));
+  const timeWindow = liveWindow(deliveryWindow(search));
   return useRead(deliveryTimelineQuery({ kind: "timeline", window: timeWindow, query: "" }));
+}
+
+/** How a deploy run ended: it failed (a job failed, or production refused it), it reached
+ *  production, it is still running, or it stopped short of production another way. */
+export type RunOutcome = "failed" | "deployed" | "running" | "stopped";
+
+export function runOutcome(run: DeliveryRun): RunOutcome {
+  if ((run.failed_jobs ?? []).length > 0 || run.production?.conclusion === "failure") {
+    return "failed";
+  }
+  if (run.production?.conclusion === "success") return "deployed";
+  return run.completed_at === null ? "running" : "stopped";
+}
+
+/** The window's runs, the failed ones first, each part newest first. */
+export function runsFailedFirst(data: DeliveryTimelineWithMeasures): DeliveryRun[] {
+  const failed = (run: DeliveryRun) => (runOutcome(run) === "failed" ? 0 : 1);
+  return [...(data.runs ?? [])].sort(
+    (a, b) => failed(a) - failed(b) || b.started_at.localeCompare(a.started_at)
+  );
 }
 
 /** The Pipeline's measures, at the day `at` pins, else now. */

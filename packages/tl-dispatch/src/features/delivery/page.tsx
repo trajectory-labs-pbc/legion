@@ -8,10 +8,15 @@ import { type ReactNode, useState } from "react";
 
 import {
   type DeliveryPR,
+  type DeliveryRun,
   type DeliveryTimelineWithMeasures,
+  dayWindow,
   deliveryDays,
   mergeRepo,
+  type RunOutcome,
   reposByCount,
+  runOutcome,
+  runsFailedFirst,
   useDeliveryTimeline,
 } from "@/data/delivery";
 import { useAddress } from "@/navigation/hooks";
@@ -23,12 +28,14 @@ import {
   DeliveryHeader,
   DeliveryRead,
   dayPoints,
+  ExternalLink,
   Figure,
   minutesText,
   percentText,
   Verdict,
 } from "./measures";
 import { DeliveryTimeline } from "./timeline";
+import { useSetWindow, useWindowControl } from "./window";
 
 export { PipelinePage } from "./pipeline";
 
@@ -170,10 +177,60 @@ function MergeRow({
   );
 }
 
-/** The window's measures, its days of deploys and merges, and its merges, newest first. The days
- *  show only when the window has a merge or a run to draw. */
+const RUN_DOTS: Record<RunOutcome, string> = {
+  failed: "bg-danger",
+  deployed: "bg-success",
+  running: "bg-faint-foreground",
+  stopped: "bg-faint-foreground",
+};
+
+/** What a run did, as its row says it after its number. */
+function runText(run: DeliveryRun, outcome: RunOutcome): string {
+  if (outcome === "failed") return `failed at ${run.root_failing_job?.name ?? "production"}`;
+  if (outcome === "deployed") {
+    const shipped = (run.prs ?? []).length;
+    return `shipped ${shipped} pull ${shipped === 1 ? "request" : "requests"}`;
+  }
+  return outcome === "running" ? "running" : (run.conclusion ?? "stopped");
+}
+
+/** A deploy run as one row: its outcome's colour, its number and what it did, then its commit and
+ *  when it started. Below 768 px the end keeps the time. The row opens the run. */
+function RunRow({ run, now }: { run: DeliveryRun; now: Date }): ReactNode {
+  const outcome = runOutcome(run);
+  return (
+    <ListRow
+      end={
+        <span className="flex items-center gap-2">
+          <Text className="hidden font-mono md:inline" size="caption" tone="muted">
+            {run.head_sha.slice(0, 7)}
+          </Text>
+          <Time now={now} value={new Date(run.started_at)} />
+        </span>
+      }
+      leading={
+        <span aria-hidden className={cn("size-2 shrink-0 rounded-full", RUN_DOTS[outcome])} />
+      }
+      render={<ExternalLink href={run.url} />}
+      title={
+        <span className="flex min-w-0 items-baseline gap-2">
+          <span className="shrink-0 tabular-nums">Run #{run.id}</span>
+          <Text className="truncate" tone="muted">
+            {runText(run, outcome)}
+          </Text>
+        </span>
+      }
+    />
+  );
+}
+
+/** The window's measures, its days of deploys and merges, its runs, failed first, and its merges,
+ *  newest first. The days show only when the window has a merge or a run to draw, and a click on
+ *  one narrows the window to it. */
 export function DeliveryBody({ data }: { data: DeliveryTimelineWithMeasures }): ReactNode {
   const [now] = useState(() => new Date());
+  const setWindow = useSetWindow();
+  const runs = runsFailedFirst(data);
   const repos = reposByCount(data);
   const slot = (repo: string) => Math.max(0, repos.indexOf(repo)) % SERIES_DOTS.length;
   const prs = data.prs ?? [];
@@ -188,10 +245,30 @@ export function DeliveryBody({ data }: { data: DeliveryTimelineWithMeasures }): 
           </Heading>
           <DeliveryTimeline
             days={deliveryDays(data)}
+            onDay={(day) => {
+              const choice = dayWindow(day);
+              if (choice !== null) setWindow(choice);
+            }}
             target={data.measures.targets.deploys_per_day}
           />
         </section>
       )}
+      <section aria-labelledby="delivery-runs" className="flex flex-col gap-3">
+        <Heading id="delivery-runs" size="group">
+          Runs
+        </Heading>
+        {runs.length === 0 ? (
+          <Text render={<p />} tone="muted">
+            No deploy ran in this window.
+          </Text>
+        ) : (
+          <div className="-mx-gutter">
+            {runs.map((run) => (
+              <RunRow key={run.id} now={now} run={run} />
+            ))}
+          </div>
+        )}
+      </section>
       <section aria-labelledby="delivery-merges" className="flex flex-col gap-3">
         <Heading id="delivery-merges" size="group">
           Merges
@@ -219,14 +296,17 @@ export function DeliveryBody({ data }: { data: DeliveryTimelineWithMeasures }): 
 }
 
 /** `/delivery`: the window's measures on their targets, the timeline of its merges and deploys,
- *  and the merges as rows. `window`, or `from` and `to`, name the window as upstream reads them. */
+ *  and its runs and merges as rows. `window`, or `from` and `to`, name the window as upstream reads
+ *  and writes them, and the header's control sets it. */
 export function DeliveryPage(): ReactNode {
   useDocumentTitle("Delivery · Dispatch");
   const { search } = useAddress();
   const read = useDeliveryTimeline(search);
+  const { control, range } = useWindowControl();
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      <DeliveryHeader current="delivery" />
+      <DeliveryHeader current="delivery" end={control} />
+      {range}
       <DeliveryRead noun="the delivery timeline" read={read}>
         {(data) => <DeliveryBody data={data} />}
       </DeliveryRead>

@@ -118,10 +118,17 @@ export function DayBars({
 }
 
 /** The header both pages draw, with Delivery and Pipeline as its tabs. Both are dashboards, so
- *  it shows no count (FR3). */
-export function DeliveryHeader({ current }: { current: "delivery" | "pipeline" }): ReactNode {
+ *  it shows no count (FR3). `end` is the page's own control, such as its window. */
+export function DeliveryHeader({
+  current,
+  end,
+}: {
+  current: "delivery" | "pipeline";
+  end?: ReactNode;
+}): ReactNode {
   return (
     <ViewHeader
+      end={end}
       tabs={[
         {
           label: "Timeline",

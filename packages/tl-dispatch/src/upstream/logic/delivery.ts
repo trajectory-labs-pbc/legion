@@ -7,4 +7,15 @@ export {
   type WaitingMerge,
   waitingSeries,
 } from "@upstream-dispatch/features/delivery/lib/waiting";
-export { liveWindow, readWindow } from "@upstream-dispatch/features/delivery/lib/window";
+export {
+  customRange,
+  DEFAULT_WINDOW_PRESET,
+  lastUtcDate,
+  liveWindow,
+  PRESET_LABELS,
+  readWindow,
+  utcDate,
+  WINDOW_PRESETS,
+  type WindowChoice,
+  type WindowPreset,
+} from "@upstream-dispatch/features/delivery/lib/window";
