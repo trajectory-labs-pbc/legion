@@ -150,10 +150,16 @@ describe("Delivery's display", () => {
       [OTHER_LANE, 2],
     ]);
     const days = [{ day: "2026-10-31" }, { day: "2026-11-01" }];
-    expect([...laneMerges(days, merges, display, lanes)]).toEqual([
-      ["b", [0, 1]],
-      ["a", [0, 1]],
-      [OTHER_LANE, [0, 2]],
+    const numbers = (merged: readonly DeliveryPR[]) => merged.map((one) => one.number);
+    expect(
+      [...laneMerges(days, merges, display, lanes)].map(([lane, byDay]) => [
+        lane,
+        byDay.map(numbers),
+      ])
+    ).toEqual([
+      ["b", [[], [2]]],
+      ["a", [[], [1]]],
+      [OTHER_LANE, [[], [3, 4]]],
     ]);
   });
 

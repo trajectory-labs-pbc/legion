@@ -4,14 +4,20 @@ import { expect, type Page } from "../test";
 
 /**
  * The view header's title fits its box, its buttons and fields are at most 28 px high, and the
- * placeholder of each empty field in it shows whole.
+ * placeholder of each empty field in it shows whole. A record page's header holds a breadcrumb,
+ * not a title, so there only its controls are measured.
  */
 export async function expectHeaderFits(page: Page): Promise<void> {
-  const header = page.locator("[data-slot=view-header]").first();
+  const view = page.locator("[data-slot=view-header]");
+  const isView = (await view.count()) > 0;
+  const header = isView ? view.first() : page.locator("[data-slot=record-header]").first();
+  await expect(header, "the page draws a view or a record header").toBeVisible();
   const width = page.viewportSize()?.width;
-  const title = header.locator("h1");
-  const cut = await title.evaluate((element) => element.scrollWidth > element.clientWidth);
-  expect(cut, `the header's title is cut at ${width} px`).toBe(false);
+  if (isView) {
+    const title = header.locator("h1");
+    const cut = await title.evaluate((element) => element.scrollWidth > element.clientWidth);
+    expect(cut, `the header's title is cut at ${width} px`).toBe(false);
+  }
   const controls = header.locator("[data-slot=button], [data-slot=input-group]");
   for (const control of await controls.all()) {
     const box = await control.boundingBox();

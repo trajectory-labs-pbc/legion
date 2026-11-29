@@ -170,22 +170,36 @@ export function laneOf(pr: DeliveryPR, display: DeliveryDisplay, lanes: readonly
   return lanes.some((lane) => lane.key === value) ? value : OTHER_LANE;
 }
 
-/** Each lane's merges, a count for each of `days`, by the UTC day each merged. */
+/** The merges of each of `days`, by the UTC day each merged, in merge order. */
+export function mergesByDay(
+  days: readonly { readonly day: string }[],
+  prs: readonly DeliveryPR[]
+): DeliveryPR[][] {
+  const merged = days.map((): DeliveryPR[] => []);
+  const index = new Map(days.map((day, at) => [day.day, at]));
+  const inOrder = [...prs].sort((a, b) => (a.merged_at ?? "").localeCompare(b.merged_at ?? ""));
+  for (const pr of inOrder) {
+    if (pr.merged_at === null) continue;
+    const at = index.get(new Date(pr.merged_at).toISOString().slice(0, 10));
+    if (at !== undefined) merged[at]?.push(pr);
+  }
+  return merged;
+}
+
+/** Each lane's merges, for each of `days`, by the UTC day each merged. */
 export function laneMerges(
   days: readonly { readonly day: string }[],
   prs: readonly DeliveryPR[],
   display: DeliveryDisplay,
   lanes: readonly Lane[]
-): Map<string, number[]> {
-  const counts = new Map(lanes.map((lane) => [lane.key, days.map(() => 0)]));
-  const index = new Map(days.map((day, at) => [day.day, at]));
-  for (const pr of prs) {
-    if (pr.merged_at === null) continue;
-    const at = index.get(new Date(pr.merged_at).toISOString().slice(0, 10));
-    const lane = counts.get(laneOf(pr, display, lanes));
-    if (at !== undefined && lane !== undefined) lane[at] = (lane[at] ?? 0) + 1;
-  }
-  return counts;
+): Map<string, DeliveryPR[][]> {
+  const byDay = mergesByDay(days, prs);
+  return new Map(
+    lanes.map((lane) => [
+      lane.key,
+      byDay.map((merged) => merged.filter((pr) => laneOf(pr, display, lanes) === lane.key)),
+    ])
+  );
 }
 
 /** A Parent agent value the menu offers for its own colour and lane. */

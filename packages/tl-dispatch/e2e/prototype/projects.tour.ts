@@ -10,6 +10,7 @@ import {
   seedMeasuresFixture,
   seedPipelineRows,
 } from "../../../dispatch/e2e/delivery-seed";
+import { expectHeaderFits } from "./header-fit";
 import type { TourStop, TourSurface } from "./tour-stop";
 
 const PROJECT = "ATLAS";
@@ -172,7 +173,15 @@ async function seed(): Promise<TourStop[]> {
       path: `/projects/${PROJECT}/issues?item=${first}`,
       ready: peekOf(first),
     },
-    { name: "delivery", path: `/delivery?${window}`, ready: cards },
+    {
+      name: "delivery",
+      path: `/delivery?${window}`,
+      ready: async (page) => {
+        await cards(page);
+        // On a phone the search, Filter and Display are glyphs and the window its short words.
+        await expectHeaderFits(page);
+      },
+    },
     {
       name: "pipeline",
       path: `/pipeline?${new URLSearchParams({ at: PIPELINE_AT })}`,
