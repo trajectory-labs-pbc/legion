@@ -269,13 +269,15 @@ const generated = await generate();
 
 describe("the generated CSS", () => {
   it("is built from every source directory and every stylesheet", () => {
-    const sourced = base.sources
-      .filter((source) => !source.negated)
-      .map((source) => relative(src, resolve(source.base, source.pattern)));
+    const path = (source: (typeof base.sources)[number]) =>
+      relative(src, resolve(source.base, source.pattern));
+    const sourced = base.sources.filter((source) => !source.negated).map(path);
     const directories = readdirSync(src, { withFileTypes: true })
       .filter((entry) => entry.isDirectory() && !["styles", "test"].includes(entry.name))
       .map((entry) => entry.name);
     expect(sourced.sort()).toEqual(directories.sort());
+    // Only cn's tables, which name classes as data, stay out of the scan.
+    expect(base.sources.filter((source) => source.negated).map(path)).toEqual(["lib/cn-tables.ts"]);
     expect([...new Glob("**/*.css").scanSync(src)].sort()).toEqual([
       "styles/globals.css",
       "styles/theme.css",
