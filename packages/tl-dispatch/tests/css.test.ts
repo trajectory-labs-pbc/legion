@@ -40,6 +40,10 @@ describe("css reader", () => {
     expect(specificity(".hover\\:border-primary:hover")).toBe(2000);
   });
 
+  test("ends on an argument whose parentheses do not balance, as in a quoted value", () => {
+    expect(specificity('.a:is([title="("])')).toBe(2000);
+  });
+
   test("the escape pattern reads an upper-case hex escape whole", () => {
     expect("\\6C ayer".replace(new RegExp(ESCAPE, "g"), "x")).toBe("xayer");
   });
