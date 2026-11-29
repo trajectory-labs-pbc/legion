@@ -2,10 +2,14 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
+import { useEffect } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 
+import { SEARCH_QUERY_MAX } from "@/data/inbox/empty-list";
 import type { CredentialPendingRow, InboxRow, MyReplyRow } from "@/upstream/contract";
 import { appKeymap } from "@/upstream/keys";
 import { renderApp } from "../../../tests/app";
+import { ShellKeys } from "../../../tests/global-shell";
 import {
   INBOX_ASKS,
   INBOX_READS,
@@ -15,7 +19,7 @@ import {
 } from "../../../tests/inbox";
 import { press } from "../../../tests/keymap";
 import { answerReads, json, readFailed, waitFor } from "../../../tests/network";
-import { settle } from "../../../tests/react";
+import { render, settle } from "../../../tests/react";
 import { answerRequests } from "../../../tests/upstream";
 import { setWidth } from "../../../tests/viewport";
 import { signedInClient } from "../../../tests/writes";
@@ -37,8 +41,27 @@ const ASKS = [
 ];
 
 const mounted: { unmount(): void }[] = [];
+
+/** Each move the router made, as the address bar would show it after the move. */
+const moves: string[] = [];
+/** Steps back one entry, as the browser's Back does. */
+const history: { back?: () => void } = {};
+
+/** Records each move of the router, a replacing one too, and gives the test the Back button. */
+function Address() {
+  const { key, pathname, search } = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    moves.push(`${pathname}${search}`);
+  }, [key, pathname, search]);
+  useEffect(() => {
+    history.back = () => void navigate(-1);
+  }, [navigate]);
+  return null;
+}
 afterEach(() => {
   for (const view of mounted.splice(0)) view.unmount();
+  moves.splice(0);
 });
 
 async function draw(
@@ -58,7 +81,15 @@ async function draw(
   // Upstream's credential section asks whether the machine code page exists.
   answerReads(["/api/v1/credentials/capabilities"], () => json({ machine_code_page: false }));
   const client = signedInClient();
-  mounted.push(renderApp(<InboxPage />, { path, client }));
+  mounted.push(
+    renderApp(
+      <>
+        <InboxPage />
+        <Address />
+      </>,
+      { path, client }
+    )
+  );
   await screen.findByRole("heading", { name: "Inbox" });
   // Every read lands inside `act`.
   await waitFor(() => client.isFetching() === 0);
@@ -320,5 +351,60 @@ describe("the new Inbox's list", () => {
   test("an empty list says that nothing needs the reader", async () => {
     await draw("/", [], []);
     expect(await screen.findByText("Nothing needs you")).toBeDefined();
+  });
+});
+
+describe("the new Inbox's search box", () => {
+  const box = () => screen.getByRole("searchbox", { name: "Search asks" }) as HTMLInputElement;
+  const where = () => moves.at(-1);
+  const questions = () =>
+    [...document.querySelectorAll("[data-slot=list-row]")].map((row) => row.textContent);
+
+  test("INB-67 the header's box narrows the list as the reader types, and names what it finds and its cap", async () => {
+    await draw("/");
+    expect(box().closest("header")?.textContent).toContain("Inbox");
+    expect(box().placeholder).toBe("Issue, title, question or author");
+    expect(box().title).toBe(`At most ${SEARCH_QUERY_MAX} characters`);
+    await screen.findByText("Which release path?");
+    await userEvent.type(box(), "retry");
+    expect(where()).toBe("/?q=retry");
+    expect(questions()).toHaveLength(1);
+    expect(questions()[0]).toContain("Is the retry fixed?");
+    await userEvent.clear(box());
+    expect(where()).toBe("/");
+    expect(questions().length).toBeGreaterThan(1);
+  });
+
+  test("INB-12 the box shows the address's ?q= as it is, past the cap too", async () => {
+    const long = "r".repeat(SEARCH_QUERY_MAX + 5);
+    await draw(`/?q=${long}`);
+    expect(box().value).toBe(long);
+  });
+
+  test("INB-18 a search writes over the address's entry, so Back does not walk back through its letters", async () => {
+    await draw("/");
+    await userEvent.type(box(), "ab");
+    expect(where()).toBe("/?q=ab");
+    settle(() => history.back?.());
+    expect(where()).toBe("/?q=ab");
+    expect(box().value).toBe("ab");
+  });
+
+  test("INB-71 a key that leaves the capped text as it is writes nothing to the address", async () => {
+    const full = "r".repeat(SEARCH_QUERY_MAX);
+    await draw(`/?q=${full}`);
+    const before = moves.length;
+    await userEvent.type(box(), "x");
+    expect(moves.length).toBe(before);
+    expect(box().value).toBe(full);
+  });
+
+  test("KC1 / moves the focus to the box and opens no palette", async () => {
+    const opened: string[] = [];
+    mounted.push(render(<ShellKeys opened={opened} />));
+    await draw("/");
+    press(appKeymap, "/");
+    expect(document.activeElement).toBe(box());
+    expect(opened).toEqual([]);
   });
 });

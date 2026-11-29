@@ -1,7 +1,8 @@
 // Upstream's Inbox logic, unchanged. Only src/data/inbox reads it, and no file of the Inbox, the
 // parts or the Inbox's data declares one of these names (tests/inbox-copies.test.ts).
 
-export { awaitsDecision } from "@legion/contracts";
+// `SEARCH_QUERY_MAX` is the cap the search box cuts what it writes to, which its tooltip says.
+export { awaitsDecision, SEARCH_QUERY_MAX } from "@legion/contracts";
 export type { CredentialRequests } from "@upstream-dispatch/features/credentials/pending";
 export { answerAskInput } from "@upstream-dispatch/features/inbox/answer-ask";
 export {
