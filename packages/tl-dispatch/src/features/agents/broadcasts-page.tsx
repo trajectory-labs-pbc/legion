@@ -17,8 +17,12 @@ import { ActorRef, BroadcastLink } from "@/parts/refs";
 import { ViewHeader } from "@/parts/view-header";
 import { useDocumentTitle } from "@/upstream/shell";
 
-/** A broadcast as one 36 px row (LR2): its message's first line, then who sent it, in what mode
- *  (from 768 px), how many answered, and when. The whole row opens its page. */
+import { BroadcastMark } from "./broadcast-mark";
+import { agentsViews } from "./views";
+
+/** A broadcast as one 36 px row (LR2): how far its answers came, as its glyph; its message's first line, how many answered, when, then
+ *  who sent it as their 24 px face (RF1), a link of its own beside the row's (RF3). Below 768 px
+ *  it keeps the time alone. The whole row opens its page; the mode is on the peek and the page. */
 function BroadcastRow({
   sent,
   now,
@@ -40,18 +44,19 @@ function BroadcastRow({
       end={
         <>
           {reads}
-          {/* Plain: the row is the link. */}
-          <ActorRef actor={sent.author} plain variant="inline" />
-          <Text className="max-md:hidden" size="caption" tone="muted">
-            {sent.mode}
-          </Text>
-          <Text className="tabular-nums" size="caption" tone="muted">
+          <Text className="tabular-nums max-md:hidden" size="caption" tone="muted">
             {sent.answered}
           </Text>
           <Time now={now} value={sent.at} />
         </>
       }
       highlighted={highlighted}
+      leading={<BroadcastMark recipients={sent.recipients} replies={sent.replies} />}
+      trailing={
+        <span className="flex max-md:hidden">
+          <ActorRef actor={sent.author} variant="avatar" />
+        </span>
+      }
       onPointerMove={() => onHighlight(sent.id)}
       render={<BroadcastLink id={sent.id} />}
       title={line}
@@ -59,14 +64,13 @@ function BroadcastRow({
   );
 }
 
-/** A broadcast in a peek over the list (IV3): who sent it, its mode, when and how many answered,
- *  then its message, and the way to its page with each recipient's copy. */
+/** A broadcast in a peek over the list (IV3), under its page's title: who sent it, its mode, when
+ *  and how many answered, then its message, and the way to its page with each recipient's copy. */
 function BroadcastPeek({ sent, now }: { sent: BroadcastRowFacts; now: Date }): ReactNode {
-  const { line, reads } = useBroadcastLine(sent.body);
   return (
     <Peek
       context="Broadcast"
-      label={`Peek: ${line}`}
+      label={`Peek: ${sent.title}`}
       open={{ label: "Open broadcast" }}
       properties={
         <PropertiesPanel stacked>
@@ -81,9 +85,8 @@ function BroadcastPeek({ sent, now }: { sent: BroadcastRowFacts; now: Date }): R
         </PropertiesPanel>
       }
       testId="broadcast-peek"
-      title={line}
+      title={sent.title}
     >
-      {reads}
       <Markdown
         markdown={sent.body.markdown}
         size="reading"
@@ -152,7 +155,8 @@ export function BroadcastsPage(): ReactNode {
     <section className="flex min-h-0 flex-1 flex-col" data-testid="broadcasts-page">
       <ViewHeader
         count={read.state === "ready" ? read.data.length : undefined}
-        title="Broadcasts"
+        tabs={agentsViews("broadcasts")}
+        title="Agents"
       />
       <ReadView
         empty={
