@@ -1,7 +1,7 @@
 import { DrawBoundary } from "@legion/ui/blocks/draw-boundary";
 import { RecordHeader } from "@legion/ui/blocks/record-header";
 import { EmptyState } from "@legion/ui/blocks/states";
-import { Alert, AlertDescription, AlertTitle } from "@legion/ui/components/alert";
+import { Alert, AlertTitle } from "@legion/ui/components/alert";
 import { Button } from "@legion/ui/components/button";
 import { StateGlyph, type StateShape } from "@legion/ui/components/state-glyph";
 import { Text } from "@legion/ui/components/text";
@@ -405,11 +405,12 @@ export function AgentConversation({
         <AlertTitle>This Dispatch cannot reach the session's conversation.</AlertTitle>
       </Alert>
     ) : null,
+    // A quiet footnote, as upstream's muted line is; a status, so a screen reader hears it come.
     conversation.silence !== undefined && conversation.turns.length > 0 ? (
-      <Alert key="silence" size="compact">
-        <AlertTitle data-testid="agent-silence-line">{conversation.silence.notice}</AlertTitle>
-        {lastSeen === null ? null : <AlertDescription>{lastSeen}</AlertDescription>}
-      </Alert>
+      <Text data-testid="agent-silence" key="silence" role="status" size="caption" tone="muted">
+        <span data-testid="agent-silence-line">{conversation.silence.notice}</span>
+        {lastSeen === null ? null : <> {lastSeen}</>}
+      </Text>
     ) : null,
   ].filter((line) => line !== null);
   return (

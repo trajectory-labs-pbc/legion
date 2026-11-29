@@ -507,6 +507,20 @@ describe("AgentConversation", () => {
     expect(header?.textContent).not.toContain("answering");
   });
 
+  test("LV-13 the silence line is a quiet footnote a screen reader hears: muted caption, no box", async () => {
+    await draw(true, [storedRead("m1", { kind: "user", id: "reader" }, "Status?", Date.now())]);
+    replay([]);
+    responder(false);
+    const line = screen.getByTestId("agent-silence");
+    expect(line.getAttribute("role")).toBe("status");
+    expect(line.textContent).toBe(NOT_ANSWERING_NOTICE);
+    expect(line.closest("[data-slot^=alert]")).toBeNull();
+    expect(line.className.split(" ")).toEqual(
+      expect.arrayContaining(["text-xs", "text-muted-foreground"])
+    );
+    expect(line.className).not.toMatch(/\bfont-(medium|semibold|bold)\b/);
+  });
+
   test("LV-62 the header shows how full the context window is, and drops it when the session clears it", async () => {
     await draw(true);
     replay([{ v: 1, kind: "context", seq: 1, tokens: 68_000, contextWindow: 200_000 }]);
