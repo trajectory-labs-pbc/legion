@@ -1,0 +1,146 @@
+// Capture only: the screenshots a design review of the sidebar, the account menu and the machine
+// login page reads, light and dark (test-results, which CI uploads). It checks only that each
+// state is drawn before it is taken.
+import { randomBytes } from "node:crypto";
+
+import { createAsk, createProject } from "../../dispatch/e2e/api";
+import type { FakeLauncherCredential } from "../../dispatch/e2e/fake-broker";
+import { setLauncherCredentials, setMachineLogins } from "../../dispatch/e2e/fake-broker-helpers";
+import { AGENT, personOf, runIssue } from "./flows";
+import { expect, type Page, test } from "./test";
+
+const SCHEMES = ["light", "dark"] as const;
+const WIDE = { width: 1440, height: 900 };
+const PHONE = { width: 375, height: 812 };
+const MACHINE_CODE = "WXYZ-4321";
+
+async function shoot(page: Page, name: string, outputPath: (name: string) => string) {
+  await page.evaluate(() => document.fonts.ready);
+  for (const colorScheme of SCHEMES) {
+    await page.emulateMedia({ colorScheme });
+    await page.screenshot({
+      animations: "disabled",
+      path: outputPath(`${name}-${colorScheme}.png`),
+    });
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+}
+
+const login = (credential_id: string, host: string): FakeLauncherCredential => ({
+  approved_by: "alice",
+  credential_id,
+  expired: false,
+  expires_at: new Date(Date.now() + 60 * 60_000).toISOString(),
+  host,
+  issued_at: new Date(Date.now() - 10 * 60_000).toISOString(),
+  listedFor: "alice",
+  person: null,
+  service: null,
+  subject: null,
+});
+
+test("the sidebar, the account menu and the machine login page", async ({ page }, testInfo) => {
+  const out = (name: string) => testInfo.outputPath(name);
+  const issue = await runIssue(page, "screens issue");
+  await createAsk(
+    issue,
+    { options: [{ label: "Ship" }], question: "Ship the release today?" },
+    AGENT
+  );
+  // Two projects with one name, which show their keys in their rows.
+  const owner = await personOf(page);
+  for (let index = 0; index < 2; index += 1) {
+    const key = `S${randomBytes(4).toString("hex").slice(0, 6).toUpperCase()}`;
+    await createProject({ key, name: "Payments", default_assignee: owner }, AGENT);
+  }
+  await setLauncherCredentials([
+    login("cred-devbox", "devbox-3.example.com"),
+    login("cred-laptop", "laptop-7.example.com"),
+  ]);
+  await setMachineLogins([
+    {
+      code: MACHINE_CODE,
+      record: {
+        approver: "alice",
+        decided: null,
+        enrollment: null,
+        expires_at: new Date(Date.now() + 60 * 60_000).toISOString(),
+        identifiers: ["worker-7.example.com"],
+        kind: "launcher_credential",
+        lifetime_seconds: 900,
+        reason: "",
+        record_id: "record-machine-login",
+        requested_at: new Date().toISOString(),
+        rules_version: "v3",
+        session: { enrollment: null, request: null },
+        service: null,
+        state: "pending",
+      },
+    },
+  ]);
+
+  // 1. The sidebar on the Inbox: the app's name in the name row, and no footer.
+  await page.setViewportSize(WIDE);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "Inbox" })).toBeVisible();
+  await expect(page.getByText("Ship the release today?").first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Payments/ })).toHaveCount(2);
+  await shoot(page, "1-sidebar-1440", out);
+
+  // 2. The account menu open.
+  const account = page.getByRole("button", { name: /^Dispatch, signed in as / });
+  await account.click();
+  await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
+  await shoot(page, "2-account-menu-1440", out);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+
+  // 3. A project row hovered: its key's tooltip. The two "Payments" rows show their keys.
+  await page.getByRole("link", { name: / run/ }).first().hover();
+  await expect(page.locator('[data-slot="tooltip-content"]')).toBeVisible();
+  await shoot(page, "3-project-tooltip-1440", out);
+  await page.mouse.move(800, 10);
+
+  // 4. The machine login page: Machines marked, the h1, its two sections.
+  await page.goto("/credentials/machine");
+  await expect(page.getByRole("heading", { level: 1, name: "Machine logins" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Live logins" })).toBeVisible();
+  await expect(page.getByText("cred-devbox").first()).toBeVisible();
+  await shoot(page, "4-machine-logins-1440", out);
+
+  // 5. After a lookup: the login's card under "Log in a machine".
+  await page.getByLabel("Code shown on the machine").fill(MACHINE_CODE);
+  await page.getByRole("button", { name: "Look up" }).click();
+  await expect(page.getByRole("button", { name: "Approve" })).toBeVisible();
+  await page.getByRole("button", { name: "Look up" }).blur();
+  await shoot(page, "5-machine-login-looked-up-1440", out);
+
+  // 6. The revoke question open on a row.
+  await page
+    .getByRole("button", { name: /^Revoke / })
+    .first()
+    .click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  await shoot(page, "6-revoke-question-1440", out);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+
+  // 7. Narrow: the top bar, then the drawer open.
+  await page.setViewportSize(PHONE);
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Menu" })).toBeVisible();
+  await shoot(page, "7a-top-bar-375", out);
+  await page.getByRole("button", { name: "Menu" }).click();
+  await expect(page.getByRole("dialog", { name: "Navigation" })).toBeVisible();
+  await shoot(page, "7b-drawer-375", out);
+  await page.keyboard.press("Escape");
+
+  // 8. The shortcuts sheet, with no subtitle.
+  await page.setViewportSize(WIDE);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "Inbox" })).toBeVisible();
+  await page.locator('[data-testid="main-content"]').focus();
+  await page.keyboard.press("?");
+  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+  await shoot(page, "8-shortcuts-sheet-1440", out);
+});
