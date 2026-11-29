@@ -834,5 +834,15 @@
     "sha256": "1a81f6fc9805a8bf84d0aa4f24e600fb4d30933f1aab111171d4c9df8b2fa8bd",
     "outcome": "ported",
     "reason": "Settings' projects are the fork's settings section, with listbox pickers"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/delivery/SourceFreshness.tsx",
+    "part": "*",
+    "copy": "src/parts/source-freshness/source-freshness.tsx",
+    "also": [
+      "src/data/delivery.ts"
+    ],
+    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
+    "sha256": "ba157f6595b52c97c4ed8cee4d83f9542e8e658b35383b87b1aa94fbcc0ece72"
   }
 ]

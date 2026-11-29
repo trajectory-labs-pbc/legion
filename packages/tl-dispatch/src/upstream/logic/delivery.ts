@@ -4,6 +4,11 @@ export { colorKeyFor } from "@upstream-dispatch/features/delivery/lib/colorScale
 export type { Filters } from "@upstream-dispatch/features/delivery/lib/facets";
 export { PLACEHOLDER_LABELS } from "@upstream-dispatch/features/delivery/lib/facets";
 export {
+  type DeliveryFreshness,
+  type FreshnessRow,
+  sourceFreshness,
+} from "@upstream-dispatch/features/delivery/lib/freshness";
+export {
   type WaitingMerge,
   waitingSeries,
 } from "@upstream-dispatch/features/delivery/lib/waiting";

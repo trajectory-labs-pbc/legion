@@ -585,3 +585,55 @@ describe("Delivery before it is set up", () => {
     }
   });
 });
+
+describe("the sources' freshness at the foot", () => {
+  /** Sources checked a moment ago, so none is red for its age. */
+  const fresh = () => ({
+    ...freshness,
+    last_event_at: new Date().toISOString(),
+    last_reconcile_at: new Date().toISOString(),
+  });
+  const source = (name: string) =>
+    screen
+      .getByRole("region", { name: "Source freshness" })
+      .querySelector(`[data-source="${name}"]`);
+
+  test("DLV-11 while the page's socket is open its reconciled and event sources say Live, and Reconnecting in red once it is lost", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const live = fakeDeliveryLive(client);
+    try {
+      renderApp(<DeliveryPage />, { client, path: "/delivery" });
+      live.answer(await live.subscription("timeline"), { ...quiet, freshness: fresh() });
+      await screen.findByRole("region", { name: "Source freshness" });
+      for (const name of ["prs", "runs", "ci", "events"]) {
+        expect(source(name)?.textContent).toMatch(/^(PRs|Deploy runs|PR CI|Events) Live/);
+        expect(source(name)?.hasAttribute("data-red")).toBe(false);
+      }
+      expect(source("dispatch")?.textContent).toBe("Dispatch 0 s ago");
+      live.drop();
+      await waitFor(() => expect(source("prs")?.textContent).toStartWith("PRs Reconnecting"));
+      expect(source("prs")?.hasAttribute("data-red")).toBe(true);
+      expect(source("events")?.textContent).toStartWith("Events Reconnecting");
+    } finally {
+      live.stop();
+    }
+  });
+
+  test("DLV-13 the Pipeline's foot holds the same line, from its own answer", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const live = fakeDeliveryLive(client);
+    try {
+      renderApp(<PipelinePage />, { client, path: "/pipeline" });
+      live.answer(await live.subscription("pipeline"), {
+        ...idle,
+        freshness: { ...fresh(), last_error: "GitHub answered 502" },
+      });
+      await screen.findByRole("region", { name: "Source freshness" });
+      expect(source("ci")?.textContent).toEndWith(": GitHub answered 502");
+      expect(source("ci")?.hasAttribute("data-red")).toBe(true);
+      expect(source("agents")?.hasAttribute("data-red")).toBe(false);
+    } finally {
+      live.stop();
+    }
+  });
+});

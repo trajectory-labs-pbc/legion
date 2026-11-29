@@ -13,10 +13,12 @@ import {
   type DeliveryPipelineResponse,
   type DeliveryTiming,
   usePipeline,
+  usePipelineAnsweredAt,
 } from "@/data/delivery";
 import { usePageSearch } from "@/navigation/hooks";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
+import { SourceFreshness } from "@/parts/source-freshness";
 import { useDocumentTitle } from "@/upstream/shell";
 import {
   DayBars,
@@ -119,7 +121,7 @@ export function PipelineBody({ data }: { data: DeliveryPipelineResponse }): Reac
   const now = new Date(data.computed_at);
   const { targets } = data;
   return (
-    <div className="flex flex-col gap-6 overflow-y-auto px-gutter py-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-gutter py-6">
       <div className="flex flex-col gap-3">
         <MetricGrid label="Pipeline measures">
           <LeadTimeCard
@@ -201,11 +203,17 @@ export function PipelinePage(): ReactNode {
   useDocumentTitle("Pipeline · Dispatch");
   const { at } = usePageSearch(routes.delivery.pipeline);
   const read = usePipeline(at);
+  const answeredAt = usePipelineAnsweredAt(at);
   return (
     <section className="flex min-h-0 flex-1 flex-col">
       <DeliveryHeader current="pipeline" />
       <DeliveryRead noun="the pipeline" read={read} setUp={<PipelineSetUp />}>
-        {(data) => <PipelineBody data={data} />}
+        {(data) => (
+          <>
+            <PipelineBody data={data} />
+            <SourceFreshness freshness={data.freshness} readAtMs={answeredAt} />
+          </>
+        )}
       </DeliveryRead>
     </section>
   );
