@@ -1,7 +1,6 @@
-import { Button } from "@legion/ui/components/button";
 import { NavRow, NavSurface } from "@legion/ui/components/nav";
 import { MenuIcon } from "lucide-react";
-import { LabelTooltip } from "@/commands/hotkey-tooltip";
+import { LabelIconButton } from "@/commands/hotkey-tooltip";
 import { ReadFailure } from "@/features/read-failure";
 import { PageLink } from "@/navigation/page-link";
 import { agents } from "@/pages/agents";
@@ -53,17 +52,14 @@ export function CompactHeader({
         )}
         <div className="ml-auto flex items-center gap-1">
           {onInbox ? null : <PeekButton />}
-          <LabelTooltip label="Menu" side="bottom">
-            <Button
-              aria-expanded={navigationOpen}
-              aria-label="Menu"
-              onClick={onOpenNavigation}
-              size="icon-sm"
-              variant="ghost"
-            >
-              <MenuIcon aria-hidden />
-            </Button>
-          </LabelTooltip>
+          <LabelIconButton
+            aria-expanded={navigationOpen}
+            label="Menu"
+            onClick={onOpenNavigation}
+            side="bottom"
+          >
+            <MenuIcon aria-hidden />
+          </LabelIconButton>
         </div>
       </NavSurface>
       {inboxCount.fault === undefined ? null : (

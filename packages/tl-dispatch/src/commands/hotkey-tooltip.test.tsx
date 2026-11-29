@@ -8,6 +8,7 @@ import { specsFor } from "../../tests/specs";
 import { appCatalog } from "./app-catalog";
 import type {
   HotkeyTooltip as HotkeyTooltipType,
+  LabelIconButton as LabelIconButtonType,
   LabelTooltip as LabelTooltipType,
 } from "./hotkey-tooltip";
 import { useRegisterCommands } from "./use-register-commands";
@@ -23,6 +24,7 @@ function Shell() {
 
 interface TooltipModule {
   HotkeyTooltip: typeof HotkeyTooltipType;
+  LabelIconButton: typeof LabelIconButtonType;
   LabelTooltip: typeof LabelTooltipType;
   loadHotkeyTooltip(load?: () => Promise<never>): Promise<void>;
 }
@@ -137,6 +139,38 @@ describe("LabelTooltip", () => {
       const popup = document.querySelector('[data-slot="tooltip-content"]');
       expect(popup?.textContent).toBe("Unpin Ada from the sidebar");
       expect(popup?.querySelector("kbd")).toBeNull();
+    } finally {
+      realClock();
+    }
+  });
+});
+
+describe("LabelIconButton", () => {
+  test("names its button and its tooltip with one label, and passes its ref to the button", async () => {
+    const { LabelIconButton, loadHotkeyTooltip } = await freshModule();
+    const ref = createRef<HTMLButtonElement>();
+    const view = mount(
+      <LabelIconButton label="Close navigation" ref={ref} side="bottom">
+        <svg aria-hidden="true" />
+      </LabelIconButton>
+    );
+    await act(() => loadHotkeyTooltip());
+    const control = view.container.querySelector("button");
+    expect(control?.getAttribute("aria-label")).toBe("Close navigation");
+    expect(control?.textContent).toBe("");
+    expect(ref.current).toBe(control);
+    jest.useFakeTimers();
+    try {
+      settle(() => {
+        control?.dispatchEvent(
+          new PointerEvent("pointerenter", { bubbles: true, pointerType: "mouse" })
+        );
+        control?.dispatchEvent(new MouseEvent("mouseenter", { bubbles: true }));
+        control?.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+      });
+      await tick(600);
+      const popup = document.querySelector('[data-slot="tooltip-content"]');
+      expect(popup?.textContent).toBe("Close navigation");
     } finally {
       realClock();
     }

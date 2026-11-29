@@ -1,3 +1,4 @@
+import { Button, type ButtonProps } from "@legion/ui/components/button";
 import { cloneElement, type ReactElement, type Ref, useEffect, useSyncExternalStore } from "react";
 
 import { loadNamed } from "@/loading/lazy-named";
@@ -65,6 +66,25 @@ export function LabelTooltip({
   const trigger = cloneElement(children, { ref });
   if (Popup === undefined) return trigger;
   return <Popup chips={null} label={label} side={side} trigger={trigger} />;
+}
+
+/** An icon button whose tooltip and accessible name are one label, so the two cannot drift. */
+export function LabelIconButton({
+  label,
+  side,
+  size = "icon-sm",
+  variant = "ghost",
+  ...props
+}: Omit<ButtonProps, "aria-label" | "size"> & {
+  label: string;
+  side: TooltipSide;
+  size?: "icon-sm" | "icon-xs";
+}) {
+  return (
+    <LabelTooltip label={label} side={side}>
+      <Button aria-label={label} size={size} variant={variant} {...props} />
+    </LabelTooltip>
+  );
 }
 
 export interface HotkeyTooltipProps {

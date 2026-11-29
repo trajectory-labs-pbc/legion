@@ -1,14 +1,11 @@
-import { Button } from "@legion/ui/components/button";
 import type { AuthenticatedUser } from "@upstream-dispatch/api/types";
 import { CircleAlertIcon, XIcon } from "lucide-react";
 import type { RefObject } from "react";
 import { CommandButton } from "@/commands/command-button";
-import { LabelTooltip } from "@/commands/hotkey-tooltip";
+import { LabelIconButton } from "@/commands/hotkey-tooltip";
 import { lazyRegion } from "@/loading/lazy-region";
 import { AppNameText } from "./app-name";
 import { Sidebar } from "./sidebar";
-
-const RELOAD = "Could not load the account menu. Reload";
 
 /** The sidebar's contents: the name row (the account's menu, search, new issue), then the destinations. */
 export function NavigationPanel({
@@ -42,17 +39,14 @@ export function NavigationPanel({
           tooltipSide="bottom"
         />
         {compact ? (
-          <LabelTooltip label="Close navigation" side="bottom">
-            <Button
-              aria-label="Close navigation"
-              onClick={onClose}
-              ref={closeButtonRef}
-              size="icon-sm"
-              variant="ghost"
-            >
-              <XIcon aria-hidden />
-            </Button>
-          </LabelTooltip>
+          <LabelIconButton
+            label="Close navigation"
+            onClick={onClose}
+            ref={closeButtonRef}
+            side="bottom"
+          >
+            <XIcon aria-hidden />
+          </LabelIconButton>
         ) : (
           <CommandButton
             commandId="global.toggle-sidebar"
@@ -73,16 +67,14 @@ const AccountMenu = lazyRegion("the account menu", () => import("./account-menu"
   failed: (
     <>
       <AppNameText />
-      <LabelTooltip label={RELOAD} side="bottom">
-        <Button
-          aria-label={RELOAD}
-          onClick={() => window.location.reload()}
-          size="icon-sm"
-          variant="quiet-danger"
-        >
-          <CircleAlertIcon aria-hidden />
-        </Button>
-      </LabelTooltip>
+      <LabelIconButton
+        label="Could not load the account menu. Reload"
+        onClick={() => window.location.reload()}
+        side="bottom"
+        variant="quiet-danger"
+      >
+        <CircleAlertIcon aria-hidden />
+      </LabelIconButton>
     </>
   ),
 });
