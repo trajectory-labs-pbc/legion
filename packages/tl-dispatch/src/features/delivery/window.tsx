@@ -89,7 +89,6 @@ function DeliveryWindow({
             aria-label={`Window: ${text}`}
             icon={CalendarDays}
             label={text}
-            short={text}
             variant="outline"
           />
         }

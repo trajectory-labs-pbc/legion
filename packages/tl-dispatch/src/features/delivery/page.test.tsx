@@ -18,6 +18,7 @@ import { useAddress } from "@/navigation/hooks";
 import { api } from "@/upstream/api";
 import { renderApp } from "../../../tests/app";
 import { fakeDeliveryLive } from "../../../tests/live";
+import { setWidth } from "../../../tests/viewport";
 import { DeliveryBody, DeliveryPage, PipelinePage } from "./page";
 import { PipelineBody } from "./pipeline";
 import { useWindowControl } from "./window";
@@ -1899,6 +1900,29 @@ describe("Delivery's page", () => {
       });
       expect(days).toStartWith("Oct 5 \u2013 Oct 12 \u00b7 Answered ");
       expect(days).not.toContain("1970");
+    } finally {
+      live.stop();
+    }
+  });
+
+  test("DLV-44 below 768 px the window is its glyph, named by its days, and the line under the header shows them", async () => {
+    setWidth(390);
+    const { live, sub } = await open("/delivery?window=7d");
+    try {
+      live.answer(sub, {
+        ...quiet,
+        window: { from: "2026-10-05T12:00:00Z", to: "2026-10-12T12:00:00Z" },
+      });
+      await waitFor(() =>
+        expect(
+          document.querySelector('[data-slot="delivery-window-days"]')?.textContent
+        ).toStartWith("Oct 5 \u2013 Oct 12 \u00b7 Answered ")
+      );
+      const trigger = screen.getByRole("button", { name: "Window: Last 7 days" });
+      expect(trigger.getAttribute("data-size")).toBe("icon-sm");
+      const shown = trigger.cloneNode(true) as HTMLElement;
+      for (const hidden of shown.querySelectorAll(".sr-only")) hidden.remove();
+      expect(shown.textContent).toBe("");
     } finally {
       live.stop();
     }
