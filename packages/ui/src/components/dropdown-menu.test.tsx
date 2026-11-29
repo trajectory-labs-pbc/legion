@@ -1,5 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "bun:test";
-import { compile } from "@tailwindcss/node";
+import { describe, expect, it, vi } from "bun:test";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CopyIcon } from "lucide-react";
@@ -29,6 +28,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "#registry/legion/ui/dropdown-menu";
+import { loadDrawnCss } from "../test/drawn-css";
 
 /** Opens a dropdown menu holding `rows`. */
 function openMenu(rows: ReactNode): void {
@@ -154,29 +154,6 @@ describe("DropdownMenu", () => {
   });
 });
 
-// These rules are CSS alone, so the tests load the CSS Tailwind generates for the classes the menu
-// draws and read the computed style. The spacing is inline: happy-dom ignores the theme's layer.
-const tailwind = await compile(
-  '@theme inline { --spacing: 4px; }\n@import "tailwindcss/utilities";',
-  {
-    base: import.meta.dirname,
-    onDependency: () => {},
-  }
-);
-
-afterEach(() => {
-  for (const style of document.head.querySelectorAll("style[data-test-css]")) style.remove();
-});
-
-/** Loads the CSS for every class now in the document. */
-function loadDrawnCss(): void {
-  const classes = [...document.querySelectorAll("[class]")].flatMap((node) => [...node.classList]);
-  const style = document.createElement("style");
-  style.dataset.testCss = "";
-  style.textContent = tailwind.build(classes);
-  document.head.append(style);
-}
-
 /** Whether a row's text starts after an icon's room: 8 + 16 + 8 px, which `ps-8` gives. */
 const keepsIconRoom = (node: Element) =>
   getComputedStyle(node).paddingInlineStart === "calc(4px * 8)";
@@ -186,7 +163,7 @@ async function expectRoom(want: Record<string, boolean>): Promise<void> {
   const found = await Promise.all(
     Object.keys(want).map(async (name) => [name, await screen.findByText(name)] as const)
   );
-  loadDrawnCss();
+  await loadDrawnCss();
   expect(Object.fromEntries(found.map(([name, node]) => [name, keepsIconRoom(node)]))).toEqual(
     want
   );
@@ -201,7 +178,7 @@ function styleOf(node: Element | null | undefined, what: string): CSSStyleDeclar
 /** Which separators the open menu draws, by test id. */
 async function drawnSeparators(): Promise<(string | undefined)[]> {
   await screen.findByRole("menu");
-  loadDrawnCss();
+  await loadDrawnCss();
   return screen
     .getAllByRole("separator", { hidden: true })
     .filter((separator) => getComputedStyle(separator).display !== "none")
@@ -481,9 +458,10 @@ describe("DropdownMenu's drawn rows", () => {
     const radio = screen.getByRole("menuitemradio", { name: "List" });
     const rename = screen.getByText("Rename");
     const moveTo = screen.getByRole("menuitem", { name: "Move to" });
-    loadDrawnCss();
+    await loadDrawnCss();
     const checkboxCheck = styleOf(checkbox.firstElementChild, "checkbox check");
     const radioCheck = styleOf(radio.firstElementChild, "radio check");
+    const radioRow = getComputedStyle(radio);
     expect({
       checkboxRow: getComputedStyle(checkbox).position,
       checkboxCheck: [
@@ -492,7 +470,7 @@ describe("DropdownMenu's drawn rows", () => {
         checkboxCheck.insetInlineEnd,
       ],
       radioCheck: [radioCheck.position, radioCheck.insetInlineStart, radioCheck.insetInlineEnd],
-      radioRow: [getComputedStyle(radio).position, getComputedStyle(radio).paddingInlineEnd],
+      radioRow: [radioRow.position, radioRow.paddingInlineEnd],
       shortcutStart: styleOf(rename.querySelector('[data-slot="kbd-sequence"]'), "shortcut")
         .marginInlineStart,
       chevronStart: styleOf(moveTo.lastElementChild, "chevron").marginInlineStart,
