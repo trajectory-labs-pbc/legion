@@ -2,7 +2,7 @@
 
 The list was read from upstream's code and tests at the prototype's head `498750d4e`. Each row of a rebuilt region gets a test whose name starts with its id.
 
-Summary: upstream's live view has 79 features here. The prototype has 74, has 5 partly, and is missing 0.
+Summary: upstream's live view has 79 features here. The prototype has 75, has 4 partly, and is missing 0.
 
 Short names in the table:
 - `AV/` is `dispatch/web/src/features/agent-view/`, and `CV/` is `dispatch/web/src/features/conversation/`.
@@ -59,13 +59,13 @@ Short names in the table:
 | LV-29 | Tool call | A failed call is marked |  | Prototype: Has: Failed to run in the title, and the line's error mark. Upstream: `AV/AgentThread.tsx:74,84` |
 | LV-30 | Tool call | "(no arguments)" for a call with none |  | Prototype: Has. Upstream: `AV/AgentThread.tsx:96` |
 | LV-31 | Composer | A message box that grows, Enter sends, a Send button |  | Prototype: Has: the box grows to a limit, Enter sends through upstream's key engine, Shift+Enter starts a line, and Send stands at the right. Upstream: `AV/AgentThread.tsx:633-656`; `ACP.test:2517` |
-| LV-32 | Composer | Send works while the session is mid-turn | untested | Prototype: Has. Upstream: `ACP.test:2490,2517` |
-| LV-33 | Composer | With an empty box, a press on Send is refused and says "Type a message first." | untested | Prototype: Partly: Send is greyed while the box is empty, as a chat's Send is, so no press reaches a refusal and "Type a message first." is never said. Upstream: `AV/AgentThread.tsx:514-522`; `ACP.test:2546,3242` |
+| LV-32 | Composer | Send works while the session is mid-turn |  | Prototype: Has: Send stays pressable while a turn streams, and a press goes out at once in the mode picked. Upstream: `ACP.test:2490,2517` |
+| LV-33 | Composer | With an empty box, a press on Send is refused and says "Type a message first." |  | Prototype: Partly: Send is greyed while the box is empty, as a chat's Send is, so no press reaches a refusal and "Type a message first." is never said. Upstream: `AV/AgentThread.tsx:514-522`; `ACP.test:2546,3242` |
 | LV-34 | Composer | The placeholder names the agent, the delivery mode and "/ for commands" |  | Prototype: Has: "Message <name> — delivered as <mode>, / for commands…" where the session lists commands. Upstream: `ACP:483-487` |
-| LV-35 | Composer | The draft stays with its session, across a move to another and a sleep | untested | Prototype: Has (`proto/data/agent-conversation.ts:206`). Upstream: `AV/AgentRuntimeThread.tsx:264`; `ACP.test:2773,2793` |
+| LV-35 | Composer | The draft stays with its session, across a move to another and a sleep |  | Prototype: Has: kept in upstream's live-view registry under the session (`proto/data/agent-conversation.ts`). Upstream: `AV/AgentRuntimeThread.tsx:264`; `ACP.test:2773,2793` |
 | LV-36 | Composer | Delivery mode picker: Send, Aside, BTW, narrowed to what the session takes |  | Prototype: Has: a menu in the composer's foot row (`proto/parts/conversation/picker-menu.tsx`). Upstream: `ACP:204-215,510`; `ACP.test:865,2897` |
-| LV-37 | Composer | Each press is its own keyed write, sent behind the earlier ones; leaving the view leaves it being tried | untested | Prototype: Has, through upstream's hook. Upstream: `CV/useSessionSends.ts`; `ACP.test:935,976,1028,2703` |
-| LV-38 | Turn | A message not yet made shows as "Your message" with its state: Waiting to send, Sending…, Still sending |  | Prototype: Partly: a bubble with upstream's state words (Waiting to send, Sending…, Still sending), without the "Your message" label. Upstream: `CV/PendingSendTurn.tsx`; `ACP.test:1028,2628` |
+| LV-37 | Composer | Each press is its own keyed write, sent behind the earlier ones; leaving the view leaves it being tried |  | Prototype: Has, through upstream's `useSessionSends`. Upstream: `CV/useSessionSends.ts`; `ACP.test:935,976,1028,2703` |
+| LV-38 | Turn | A message not yet made shows as "Your message" with its state: Waiting to send, Sending…, Still sending |  | Prototype: Has: a bubble named "Your message" at its head and to a screen reader, with upstream's state words (Waiting to send, Sending…, Still sending). Upstream: `CV/PendingSendTurn.tsx`; `ACP.test:1028,2628` |
 | LV-39 | Turn | A refused send says why, with Retry and Discard |  | Prototype: Has: the reason under the message, with Retry and Discard (`proto/data/held-send.ts`, `proto/parts/conversation/pending-send-line.tsx`). Upstream: `CV/PendingSendTurn.tsx:54-74`; `ACP.test:1091,2600` |
 | LV-40 | Turn | A late send offers Stop trying |  | Prototype: Has: Stop trying, then Stopping… that takes no press. Upstream: `CV/PendingSendTurn.tsx:109`; `ACP.test:1126` |
 | LV-41 | Turn | A waiting send offers Discard, and says when it waits on a sign-out in another tab |  | Prototype: Has. Upstream: `CV/PendingSendTurn.tsx:76-103` |
