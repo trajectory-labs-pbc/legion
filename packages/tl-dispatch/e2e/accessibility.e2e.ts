@@ -458,7 +458,8 @@ const CONTROLS = [
 ].join(", ");
 /** PT2's holders (keyboard-and-feedback.md). An option is none: it holds no control. HTML lets a
  *  `button` take the link or tree row role, not the row, region, group or tab panel role, so
- *  those four hold only on an element with no native control tag. */
+ *  those four, like a focusable element with no role, hold only on an element with no native
+ *  control tag. */
 const HOLDERS = [
   "a[href]:not([role])",
   "[role=link]",
