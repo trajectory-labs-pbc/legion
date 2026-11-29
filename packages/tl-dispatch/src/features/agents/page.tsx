@@ -9,15 +9,14 @@ import type { ReactNode } from "react";
 import { type AgentRowFacts, useAgentsList } from "@/data/agents";
 import { usePageNavigate, usePageSearch } from "@/navigation/hooks";
 import { routes } from "@/navigation/routes";
+import { GroupGlyph, StateMark } from "@/parts/agent-state";
 import { useFoldGroups } from "@/parts/fold-group";
 import { NeedsYouMark } from "@/parts/needs-you";
 import { ReadView } from "@/parts/read-view";
 import { useRecordList } from "@/parts/record-list";
 import { AgentLink } from "@/parts/refs";
 import { ViewHeader } from "@/parts/view-header";
-
 import { AgentPeek } from "./peek";
-import { GroupGlyph, StateMark } from "./state-mark";
 
 /** One agent's row: its state, its name, then what it works on (from 768 px) and when it last
  *  acted (LR2). */
