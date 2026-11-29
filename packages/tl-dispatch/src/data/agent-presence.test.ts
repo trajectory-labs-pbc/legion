@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { upstreamLiveView } from "../../tests/upstream";
 import {
-  headerDot,
+  headerWord,
   LEFT_LIST_TEXT,
   LEFT_LIST_WORDS,
   livePresence,
@@ -51,21 +51,18 @@ describe("a live view's presence and silence", () => {
     expect(livePresence("not-answering", "gone")).toBe("not-answering");
   });
 
-  test("LV-2 the header's dot says the run state in upstream's words, then the connection", () => {
-    expect(headerDot("running", "live")).toEqual({
-      label: "Running. Connection: Live",
-      title: "Running. Connection to the session's conversation: Live",
-      tone: "live",
+  test("LV-4 the bar says nothing of a live connection, and otherwise a word titled with the run state", () => {
+    expect(headerWord("running", "live")).toBeUndefined();
+    expect(headerWord("unresponsive", undefined)).toBeUndefined();
+    expect(headerWord("running", "connecting")).toEqual({
+      word: "Connecting…",
+      title: "Running. Connection to the session's conversation: Connecting to the session",
     });
-    expect(headerDot("not-running", "not-listed").label).toBe(
-      "Not running. Not in the session list"
-    );
-    expect(headerDot("unresponsive", undefined)).toEqual({
-      label: "Unresponsive",
-      title: "Unresponsive",
-      tone: "failed",
-    });
-    expect(headerDot("unresponsive", "reconnecting").tone).toBe("failed");
+    expect(headerWord("unknown", "reconnecting")?.word).toBe("Reconnecting…");
+    for (const presence of ["not-answering", "unavailable", "not-listed"] as const) {
+      expect(headerWord("running", presence)?.word).toBe("Offline");
+    }
+    expect(headerWord("not-running", "not-listed")?.title).toBe(`Not running. ${LEFT_LIST_WORDS}`);
   });
 
   test("LV-6 a session the list holds as unresponsive never reads Live", () => {

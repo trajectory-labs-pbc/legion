@@ -10,6 +10,8 @@
       "description": "Light and dark colours, a focus colour, corners from one radius, two shadows, and a dark variant that follows the OS setting unless the root has .light, or a .dark class.",
       "cssVars": {
         "theme": {
+          "text-code": "0.8125rem",
+          "text-code--line-height": "calc(var(--spacing) * 5)",
           "radius-sm": "calc(var(--radius) * 0.5)",
           "radius-md": "calc(var(--radius) * 0.75)",
           "radius-lg": "var(--radius)",

@@ -59,53 +59,44 @@ export interface SilenceTexts {
   readonly notice: string;
 }
 
-/** How the header draws a presence: its words, its title, and its dot's tone. A `connection`
- *  presence is read to a screen reader after "Connection: "; the list's is its words alone. */
+/** A presence in upstream's words and title, and the bar's own word for it: none for a live
+ *  connection. */
 export interface PresenceView {
-  readonly kind: "connection" | "list";
   readonly label: string;
   readonly title: string;
-  readonly tone: "live" | "waiting" | "failed";
+  readonly word: string | undefined;
 }
 
-const connection = (label: string, tone: PresenceView["tone"]): PresenceView => ({
-  kind: "connection",
+const connection = (label: string, word: string | undefined): PresenceView => ({
   label,
   title: `Connection to the session's conversation: ${label}`,
-  tone,
+  word,
 });
 
 export const PRESENCE: Record<Presence, PresenceView> = {
-  connecting: connection("Connecting to the session", "waiting"),
-  live: connection("Live", "live"),
-  "not-answering": connection("Not answering", "failed"),
-  "not-listed": {
-    kind: "list",
-    label: "Not in the session list",
-    title: LEFT_LIST_WORDS,
-    tone: "failed",
-  },
-  reconnecting: connection("Reconnecting", "waiting"),
-  unavailable: connection("This session's conversation is unavailable", "failed"),
+  connecting: connection("Connecting to the session", "Connecting…"),
+  live: connection("Live", undefined),
+  "not-answering": connection("Not answering", "Offline"),
+  "not-listed": { label: "Not in the session list", title: LEFT_LIST_WORDS, word: "Offline" },
+  reconnecting: connection("Reconnecting", "Reconnecting…"),
+  unavailable: connection("This session's conversation is unavailable", "Offline"),
 };
 
-/** The header's dot: whether the session runs, in upstream's words, then the view's connection
- *  to it, in one name and one tooltip. */
-export interface HeaderDot {
-  readonly label: string;
+/** The bar's word after the agent's name, and its tooltip: whether the session runs, in
+ *  upstream's words, then the view's connection to it. */
+export interface HeaderWord {
+  readonly word: string;
   readonly title: string;
-  readonly tone: PresenceView["tone"];
 }
 
-/** The dot's words and tone: the run state alone where no presence stands, and the danger tone
- *  while the list holds the session as having missed its heartbeats. */
-export function headerDot(runState: RunState, presence: Presence | undefined): HeaderDot {
-  const run = RUN_STATE_LABEL[runState];
-  const tone = runState === "unresponsive" ? "failed" : undefined;
-  if (presence === undefined) return { label: run, title: run, tone: tone ?? "waiting" };
-  const view = PRESENCE[presence];
-  const said = view.kind === "connection" ? `Connection: ${view.label}` : view.label;
-  return { label: `${run}. ${said}`, title: `${run}. ${view.title}`, tone: tone ?? view.tone };
+/** The bar's word, or undefined while the connection is live or no presence stands. */
+export function headerWord(
+  runState: RunState,
+  presence: Presence | undefined
+): HeaderWord | undefined {
+  if (presence === undefined) return undefined;
+  const { word, title } = PRESENCE[presence];
+  return word === undefined ? undefined : { word, title: `${RUN_STATE_LABEL[runState]}. ${title}` };
 }
 
 /**

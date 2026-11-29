@@ -31,6 +31,8 @@ describe("Reasoning", () => {
     draw("The cache key holds the commit.", false);
     const line = screen.getByRole("button", { name: "Thought" });
     expect(line.getAttribute("aria-expanded")).toBe("false");
+    // Below 1280 px the finger's 44 px is a box around the 28 px line, not its height.
+    expect(line.hasAttribute("data-hit-area")).toBe(true);
     await userEvent.click(line);
     expect(await screen.findByText("The cache key holds the commit.")).toBeDefined();
   });

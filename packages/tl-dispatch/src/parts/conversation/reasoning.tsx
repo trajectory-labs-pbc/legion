@@ -29,7 +29,7 @@ export function Reasoning({ text, thinking }: { text: string; thinking: boolean 
   if (text.trim() === "") return line;
   return (
     <TraceCollapsible onOpenChange={(next) => setOpen(next)} open={open ?? thinking}>
-      <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
+      <TraceCollapsibleTrigger data-hit-area>{line}</TraceCollapsibleTrigger>
       <TraceCollapsibleContent data-testid="agent-reasoning">
         <TurnMarkdown surface="agent-turn-reasoning" text={text} />
       </TraceCollapsibleContent>

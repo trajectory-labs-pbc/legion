@@ -98,8 +98,9 @@ function TraceCollapsible({ className, ...props }: ComponentProps<typeof Collaps
 
 /** The button that opens and closes the line, the trace's whole width, so its title truncates at
  *  the column's edge; the fold mark follows the title, so the line's icon keeps the text's edge,
- *  as a chat app's step does. Its hover is a fill in the highlight's shape (GP5), pulled out by
- *  its padding. */
+ *  as a chat app's step does. It is a 28 px row at every width, `relative` so an app can draw a
+ *  larger target around it. Its hover is a fill in the highlight's shape (GP5), pulled out by its
+ *  padding. */
 function TraceCollapsibleTrigger({
   className,
   children,
@@ -109,7 +110,7 @@ function TraceCollapsibleTrigger({
     <CollapsibleTrigger
       data-slot="trace-collapsible-trigger"
       className={cn(
-        "group/fold -mx-1.5 flex min-w-0 items-center gap-2 self-stretch rounded-md px-1.5 text-left hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+        "group/fold relative -mx-1.5 flex h-7 min-w-0 items-center gap-2 self-stretch rounded-md px-1.5 text-left hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
         className
       )}
       {...props}

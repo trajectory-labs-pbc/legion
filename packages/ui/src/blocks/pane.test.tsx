@@ -47,6 +47,22 @@ describe("Pane", () => {
     expect(names).not.toContain("*:mx-auto");
   });
 
+  it("sets its text at the body's foot with textAtFoot, and at its top without", () => {
+    const { rerender } = render(
+      <Pane close={null} textAtFoot title="Release planner">
+        <p>Last turn</p>
+      </Pane>
+    );
+    const text = () => screen.getByText("Last turn").parentElement?.className.split(" ") ?? [];
+    expect(text()).toEqual(expect.arrayContaining(["flex-1", "justify-end"]));
+    rerender(
+      <Pane close={null} title="Release planner">
+        <p>Last turn</p>
+      </Pane>
+    );
+    expect(text()).not.toContain("justify-end");
+  });
+
   it("draws a 44 px foot bar with a line above it only when it has a foot", () => {
     render(
       <Pane close={null} foot={<button type="button">Answer</button>} title="Which release path?" />
