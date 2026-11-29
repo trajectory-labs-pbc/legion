@@ -2,7 +2,7 @@
 
 The list was read from upstream's code and tests at the prototype's head `498750d4e`. Each row of a rebuilt region gets a test whose name starts with its id.
 
-Summary: upstream's live view has 79 features here. The prototype has 43, has 7 partly, and is missing 29. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
+Summary: upstream's live view has 79 features here. The prototype has 46, has 6 partly, and is missing 27. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
 
 Short names in the table:
 - `AV/` is `dispatch/web/src/features/agent-view/`, and `CV/` is `dispatch/web/src/features/conversation/`.
@@ -14,13 +14,13 @@ Short names in the table:
 | Id | Area | Feature | Upstream file and test | Prototype |
 | --- | --- | --- | --- | --- |
 | LV-1 | header | A way back to the Agents list | `ACP:387`; `ACP.test:3081` | Has: the "Agents" breadcrumb |
-| LV-2 | header | The agent's name with its running-state mark, linking nowhere | `ACP:392`; `ACP.test:487` | Partly: the name as plain text, no state mark |
-| LV-3 | header | The browser tab is named after the agent, by the view in front only | `ACP:242`; `AV/MountedLiveViews.test:367` | Missing |
+| LV-2 | header | The agent's name with its running-state mark, linking nowhere | `ACP:392`; `ACP.test:487` | Has: the name in the title, with a mark by upstream's registry rule (`useAgentRegistry`) in upstream's words, linking nowhere |
+| LV-3 | header | The browser tab is named after the agent, by the view in front only | `ACP:242`; `AV/MountedLiveViews.test:367` | Has: upstream's `useDocumentTitle`, by the view in front only |
 | LV-4 | presence | Connection presence as a dot and words, with a title: Connecting to the session, Live, Not answering, Reconnecting, unavailable | `ACP:75-90,395`; `ACP.test:1302` | Has: a dot and upstream's words in the header, titled with the connection |
 | LV-5 | presence | "Not in the session list" once the registry drops a session the view saw listed | `ACP:114,255`; `ACP.test:2047` | Has: "Not in the session list", titled with what the list shows, once the view saw it listed |
 | LV-6 | presence | Unresponsive note with when the session was last seen; never "Live" beside it | `ACP:425`; `ACP.test:1976,2100` | Has: "Unresponsive · seen <time>" with upstream's title, and no Live beside it |
 | LV-7 | presence | The session list's own read state: loading, refilling, listener unreachable | `ACP:409-419`; `ACP.test:1200` | Has: refilling, loading and listener-unreachable notes in the header |
-| LV-8 | header | Pin and unpin the agent; the rail lists it | `ACP:431`; `ACP.test:2997,3021` | Missing |
+| LV-8 | header | Pin and unpin the agent; the rail lists it | `ACP:431`; `ACP.test:2997,3021` | Has: upstream's pin (`useAgentPinWrite`), from the header; the rail lists it |
 | LV-9 | transcript | "Could not load your messages with this session" when the stored read fails | `ACP:438` | Has: the line above the turns |
 | LV-10 | transcript | "This Dispatch cannot reach the session's conversation" when the stream is refused | `ACP:443`; `ACP.test:1365` | Has: the line above the turns, and the header's presence |
 | LV-11 | composer | A warning that the session advertises no delivery mode, and why | `ACP:449`, `CV/delivery.ts:90`; `ACP.test:1159` | Missing |
@@ -109,5 +109,4 @@ The prototype also shows a time on each turn, which upstream does not.
 3. **No `/` commands** (LV-43 to LV-47). The session's commands and skills cannot be found from the box.
 4. **No reference pickers** (LV-48 to LV-51, LV-42). `[[`, `@` and `#` do nothing, so an issue, a document or an agent cannot be named by picking.
 5. **No model or thinking-level switch, and neither is shown** (LV-52 to LV-58).
-6. **No pin, and the tab is not named** (LV-8, LV-3).
-7. **Nothing says where the session runs** (LV-59, LV-60), and there is no help for `!` and `/` (LV-63).
+6. **Nothing says where the session runs** (LV-59, LV-60), and there is no help for `!` and `/` (LV-63).

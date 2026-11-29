@@ -26,6 +26,19 @@ export function useLiveViewPins(): void {
   }, [liveViews, pinned]);
 }
 
+/** Whether the person pinned the session, and the press that pins or unpins it: the pin the rail
+ *  lists, the same one the Agents page and the rail move. */
+export function useAgentPin(sessionId: string): { pinned: boolean; toggle: () => void } {
+  const pinned = usePinnedAgents().includes(sessionId);
+  const writePin = useAgentPinWrite();
+  return {
+    pinned,
+    toggle: () => {
+      void writePin(sessionId, !pinned);
+    },
+  };
+}
+
 /** A pinned agent's name, its live view's state, and the way to unpin it. */
 export function usePinnedAgent(sessionId: string): {
   name: string;

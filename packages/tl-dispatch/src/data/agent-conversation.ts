@@ -9,6 +9,7 @@ import type {
 } from "@/upstream/contract";
 import {
   type AgentStreamStatus,
+  useAgentRegistry,
   useAgentStream,
   useAgents,
   useAgentText,
@@ -36,6 +37,7 @@ import {
   type ListFact,
   livePresence,
   type Presence,
+  type RunState,
   type SilenceTexts,
   silenceTexts,
 } from "./agent-presence";
@@ -337,6 +339,7 @@ export function useAgentConversation(sessionId: string, front: boolean) {
   const text = useAgentText();
   const agentName = text.sessionText(sessionId, undefined);
   const list = useAgents(true, true);
+  const runState: RunState = useAgentRegistry(true).state(sessionId);
   const agent = list.agents.find((row) => row.session_id === sessionId);
   const capabilities = agent?.capabilities ?? [];
 
@@ -379,6 +382,8 @@ export function useAgentConversation(sessionId: string, front: boolean) {
   });
   return {
     agentName,
+    /** Whether the session runs, which the mark beside its name shows. */
+    runState,
     status: stream.status satisfies AgentStreamStatus,
     presence,
     silence,
