@@ -1,9 +1,15 @@
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
 import { formatInstant, isInstant } from "@legion/ui/lib/format";
+import { textVariants } from "@legion/ui/lib/typography";
+import { cn } from "@legion/ui/lib/utils";
 import type { ReactNode } from "react";
 
 import { LabelTooltip } from "@/commands/hotkey-tooltip";
+
+/** A turn's text and the reader's bubble are the column's body size, 14 px (TY9); its lines
+ *  about a turn are captions. */
+const BODY = textVariants({ size: "body" });
 
 /**
  * One turn of a conversation. The agent's turn and someone else's are text on the panel, with no
@@ -61,7 +67,7 @@ export function Message({
           {byline}
           {state}
         </header>
-        <div className="flex min-w-0 flex-col gap-2">{children}</div>
+        <div className={cn("flex min-w-0 flex-col gap-2", BODY)}>{children}</div>
         {actions === undefined ? null : (
           // In the gap under the turn, so it takes no room. Hidden and unclickable until the turn
           // has the pointer or the focus, which still reaches it; always there on a touch screen.
@@ -76,7 +82,7 @@ export function Message({
     );
   }
   const bubble = (
-    <div className="flex max-w-5/6 min-w-0 flex-col gap-2 rounded-md bg-muted p-3">
+    <div className={cn("flex max-w-5/6 min-w-0 flex-col gap-2 rounded-md bg-muted p-3", BODY)}>
       {named ? (
         <Text size="caption" tone="muted" weight="medium">
           {name}

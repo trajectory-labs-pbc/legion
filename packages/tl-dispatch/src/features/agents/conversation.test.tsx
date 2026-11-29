@@ -379,6 +379,23 @@ describe("AgentConversation", () => {
     expect((await tooltipOf(bubble)).text).toBe(formatInstant(new Date(at)));
   });
 
+  test("LV-26 a turn's text and the reader's bubble are the body size, its line a caption", async () => {
+    const at = Date.now() - 60_000;
+    await draw(true, [
+      storedRead("m1", { kind: "user", id: "reader" }, "Status?", at),
+      storedRead("r1", planner, "Merged.", at + 1_000),
+    ]);
+    const reply = (await screen.findByText("Merged.")).closest("article") as HTMLElement;
+    const body = reply.querySelector("header")?.nextElementSibling as HTMLElement;
+    const bubble = screen.getByText("Status?").closest("article")?.querySelector(".bg-muted");
+    for (const text of [body, bubble]) {
+      expect(text?.className.split(" ")).toContain("text-sm");
+    }
+    expect(reply.querySelector("header [data-slot=time]")?.className.split(" ")).toContain(
+      "text-xs"
+    );
+  });
+
   test("an agent's turn has a quiet Copy under it, which copies its text and says so", async () => {
     useNotices.setState({ current: undefined });
     await draw(true, [
