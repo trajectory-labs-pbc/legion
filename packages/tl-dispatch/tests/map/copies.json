@@ -490,7 +490,9 @@
     "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
     "sha256": "0ee3aa5cad6b6d25af2c57c3ce8d3b0a8d436a154d6f744363ea6a482221bd78",
     "also": [
-      "src/features/settings/revocable.tsx"
+      "src/parts/revocable/revocable-table.tsx",
+      "src/data/revocable.ts",
+      "src/data/machine-logins.ts"
     ]
   },
   {
@@ -766,7 +768,7 @@
   {
     "file": "packages/dispatch/web/src/features/delivery/DeliverySettingsForm.tsx",
     "part": "*",
-    "copy": "src/features/settings/delivery-form.tsx",
+    "copy": "src/parts/delivery-settings/delivery-form.tsx",
     "also": [
       "src/data/delivery-settings.ts"
     ],
@@ -781,7 +783,7 @@
     "copy": "src/features/settings/architecture.tsx",
     "also": [
       "src/data/architecture-sources.ts",
-      "src/features/settings/failed-write.tsx"
+      "src/parts/failed-write/failed-write.tsx"
     ],
     "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
     "sha256": "432d2ae05d2691387242d8993a99441023321ac5caf012d9e183073801e6e32b",

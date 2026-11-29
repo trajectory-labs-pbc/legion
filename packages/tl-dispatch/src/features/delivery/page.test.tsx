@@ -1,5 +1,6 @@
-import { describe, expect, test } from "bun:test";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { describe, expect, spyOn, test } from "bun:test";
+import { QueryClient } from "@tanstack/react-query";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import type { ReactNode } from "react";
 
@@ -9,9 +10,12 @@ import type {
   DeliveryRun,
   DeliveryTimelineWithMeasures,
 } from "@/data/delivery";
+import type { DeliverySettings } from "@/data/delivery-settings";
 import { useAddress } from "@/navigation/hooks";
+import { api } from "@/upstream/api";
 import { renderApp } from "../../../tests/app";
-import { DeliveryBody } from "./page";
+import { fakeDeliveryLive } from "../../../tests/live";
+import { DeliveryBody, DeliveryPage, PipelinePage } from "./page";
 import { PipelineBody } from "./pipeline";
 import { useWindowControl } from "./window";
 
@@ -429,5 +433,88 @@ describe("Delivery's window", () => {
     await user.click(within(form).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("form", { name: "Custom range" })).toBeNull();
     expect(searchNow()).toBe("?window=7d");
+  });
+});
+
+const NOT_CONFIGURED = "DELIVERY_NOT_CONFIGURED";
+const notConfigured =
+  "delivery is not configured; set delivery_settings through PUT /api/v1/settings/delivery";
+
+/** The record a first save stores. */
+const saved: DeliverySettings = {
+  deploy_repo: "acme/widgets",
+  deploy_workflow_path: ".github/workflows/deploy.yml",
+  excluded_repos: [],
+  last_error: null,
+  last_event_at: null,
+  last_reconcile_at: null,
+  population_authors: ["octocat"],
+  pr_checks_rollup_job_name: null,
+  pr_checks_workflow_path: ".github/workflows/pr-checks.yml",
+  production_job_names: ["widgets-release"],
+  production_apply_step_name: null,
+  staging_apply_job_name: null,
+  staging_e2e_job_name: null,
+  updated_at: "2026-11-01T12:00:00Z",
+  updated_by: { id: "alice@example.com", kind: "user" },
+};
+
+describe("Delivery before it is set up", () => {
+  test("DLV-7 the page holds the settings form in the timeline's place, and a save brings the timeline", async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const live = fakeDeliveryLive(client);
+    const read = spyOn(api, "getDeliverySettings").mockResolvedValue(null);
+    const put = spyOn(api, "putDeliverySettings").mockResolvedValue(saved);
+    try {
+      renderApp(<DeliveryPage />, { client, path: "/delivery" });
+      const sub = await live.subscription("timeline");
+      live.refuse(sub, NOT_CONFIGURED, notConfigured);
+
+      const setUp = await screen.findByRole("region", { name: "Set up the delivery timeline" });
+      expect(screen.queryByRole("button", { name: /^Window:/ })).toBeNull();
+      // The refusal says no record is stored: the fields are there at once, empty, unread.
+      const repository = within(setUp).getByLabelText("Deploy repository") as HTMLInputElement;
+      expect(repository.value).toBe("");
+      expect(read).not.toHaveBeenCalled();
+
+      fireEvent.change(repository, { target: { value: "acme/widgets" } });
+      for (const [label, value] of [
+        ["Deploy workflow", ".github/workflows/deploy.yml"],
+        ["Production jobs", "widgets-release"],
+        ["PR checks workflow", ".github/workflows/pr-checks.yml"],
+        ["Population authors", "octocat"],
+      ] as const) {
+        fireEvent.change(within(setUp).getByLabelText(label), { target: { value } });
+      }
+      await user.click(within(setUp).getByRole("button", { name: "Save delivery settings" }));
+      await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(client.isMutating()).toBe(0));
+
+      // Dispatch answers the same subscription once the settings exist.
+      live.answer(sub, quiet);
+      expect(await screen.findByRole("region", { name: "Runs" })).toBeTruthy();
+      expect(screen.queryByRole("region", { name: "Set up the delivery timeline" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Window: Last 28 days" })).toBeTruthy();
+      expect(read).not.toHaveBeenCalled();
+    } finally {
+      read.mockRestore();
+      put.mockRestore();
+      live.stop();
+    }
+  });
+
+  test("DLV-8 the Pipeline says Delivery is not set up, and links to the page that sets it up", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const live = fakeDeliveryLive(client);
+    try {
+      renderApp(<PipelinePage />, { client, path: "/pipeline" });
+      live.refuse(await live.subscription("pipeline"), NOT_CONFIGURED, notConfigured);
+      expect(await screen.findByText("Delivery is not set up")).toBeTruthy();
+      const link = screen.getByRole("link", { name: "Set up the delivery timeline" });
+      expect(link.getAttribute("href")).toBe("/delivery");
+    } finally {
+      live.stop();
+    }
   });
 });

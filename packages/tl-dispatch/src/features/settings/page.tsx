@@ -6,12 +6,12 @@ import { cn } from "@legion/ui/lib/utils";
 import type { ReactNode } from "react";
 
 import { useHasBroker } from "@/data/settings";
+import { DeliverySettingsForm } from "@/parts/delivery-settings";
 import { ViewHeader } from "@/parts/view-header";
 import { useDocumentTitle, useIssuePageChoice } from "@/upstream/shell";
 import { AgentTokensSection } from "./agent-tokens";
 import { ArchitectureSourcesSection } from "./architecture";
 import { GrantsSection, SignInsSection } from "./credentials";
-import { DeliverySettingsForm } from "./delivery-form";
 import { LegionDaemonsSection } from "./legion";
 import { ProjectsSection } from "./projects";
 

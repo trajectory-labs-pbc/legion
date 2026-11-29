@@ -6,8 +6,10 @@ export { onFakeClock, realClock, settle, tick } from "@upstream-dispatch/__tests
 export { nextFrame } from "@upstream-dispatch/__tests__/frames";
 export { keyedAttempt } from "@upstream-dispatch/__tests__/keyed-attempt";
 export {
+  errorFrame,
   installFakeLiveSockets,
   seedDeliveryReads,
+  snapshotFrame,
 } from "@upstream-dispatch/__tests__/live-socket-harness";
 export { answerRequests } from "@upstream-dispatch/__tests__/network";
 export { renderWithQueries } from "@upstream-dispatch/__tests__/query-provider";

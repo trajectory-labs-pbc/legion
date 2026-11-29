@@ -1,8 +1,10 @@
 import { ListRow } from "@legion/ui/blocks/list-row";
 import { MetricCard, MetricGrid } from "@legion/ui/blocks/metric-grid";
+import { SettingsSection } from "@legion/ui/blocks/settings-section";
 import { Heading } from "@legion/ui/components/heading";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
+import { textBoxClass } from "@legion/ui/lib/typography";
 import { cn } from "@legion/ui/lib/utils";
 import { type ReactNode, useState } from "react";
 
@@ -20,6 +22,7 @@ import {
   useDeliveryTimeline,
 } from "@/data/delivery";
 import { useAddress } from "@/navigation/hooks";
+import { DeliverySettingsForm } from "@/parts/delivery-settings";
 import { PullRequestLink, PullRequestRef } from "@/parts/refs";
 import { useDocumentTitle } from "@/upstream/shell";
 import {
@@ -30,6 +33,7 @@ import {
   dayPoints,
   ExternalLink,
   Figure,
+  isNotSetUp,
   minutesText,
   percentText,
   Verdict,
@@ -295,19 +299,37 @@ export function DeliveryBody({ data }: { data: DeliveryTimelineWithMeasures }): 
   );
 }
 
+/** Delivery before Dispatch has its settings: the settings form, empty, in the timeline's place.
+ *  A save brings the timeline, as Dispatch answers the page's live read once they exist. */
+function DeliverySetUp(): ReactNode {
+  return (
+    <div className={cn(textBoxClass, "min-h-0 flex-1 overflow-y-auto px-gutter py-6")}>
+      <SettingsSection
+        description="Once set, this page shows the merged pull requests of the authors you name, the production deploys that shipped them, and the pipeline failures in between."
+        id="delivery-set-up"
+        title="Set up the delivery timeline"
+      >
+        <DeliverySettingsForm initial={null} />
+      </SettingsSection>
+    </div>
+  );
+}
+
 /** `/delivery`: the window's measures on their targets, the timeline of its merges and deploys,
  *  and its runs and merges as rows. `window`, or `from` and `to`, name the window as upstream reads
- *  and writes them, and the header's control sets it. */
+ *  and writes them, and the header's control sets it; until Delivery is set up, the page holds the
+ *  settings form and no window. */
 export function DeliveryPage(): ReactNode {
   useDocumentTitle("Delivery · Dispatch");
   const { search } = useAddress();
   const read = useDeliveryTimeline(search);
   const { control, range } = useWindowControl();
+  const notSetUp = isNotSetUp(read);
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      <DeliveryHeader current="delivery" end={control} />
-      {range}
-      <DeliveryRead noun="the delivery timeline" read={read}>
+      <DeliveryHeader current="delivery" end={notSetUp ? null : control} />
+      {notSetUp ? null : range}
+      <DeliveryRead noun="the delivery timeline" read={read} setUp={<DeliverySetUp />}>
         {(data) => <DeliveryBody data={data} />}
       </DeliveryRead>
     </section>

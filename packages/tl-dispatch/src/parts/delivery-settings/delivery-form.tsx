@@ -1,12 +1,10 @@
 import { LoadingState } from "@legion/ui/blocks/loading-state";
 import { SettingsFoot, SettingsRow } from "@legion/ui/blocks/settings-section";
-import { Alert, AlertTitle } from "@legion/ui/components/alert";
 import { Button } from "@legion/ui/components/button";
 import { Input } from "@legion/ui/components/input";
 import { Skeleton } from "@legion/ui/components/skeleton";
 import { Text } from "@legion/ui/components/text";
 import { Textarea } from "@legion/ui/components/textarea";
-import { panelMotion } from "@legion/ui/lib/overlay-styles";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import {
   type DeliverySettings,
@@ -17,6 +15,7 @@ import {
 } from "@/data/delivery-settings";
 import { ReadFailure, readFailureOf } from "@/data/read-failure";
 import { useSkeletonDue } from "@/loading/page-skeleton";
+import { FailedWriteAlert } from "@/parts/failed-write";
 
 /** The characters that separate the entries of a list field, as a character class's body: line
  *  breaks, and commas or spaces too, since neither a GitHub login nor an `owner/repo` holds one. */
@@ -117,8 +116,23 @@ function FormSkeleton(): ReactNode {
  * and the population's authors and excluded repositories. The fields start from the stored
  * record, or empty with placeholders. Save replaces the whole record; the server first checks
  * that the GitHub App can read the deploy repository, and a refusal shows under the form.
+ * `initial` is the record when the caller already knows it, and the form then reads nothing: the
+ * Delivery page passes `null`, since its timeline's refusal already says none is stored.
  */
-export function DeliverySettingsForm(): ReactNode {
+export function DeliverySettingsForm({
+  initial,
+}: {
+  initial?: DeliverySettings | null;
+}): ReactNode {
+  return initial === undefined ? (
+    <StoredDeliverySettingsForm />
+  ) : (
+    <DeliveryFields key={initial?.updated_at ?? "unset"} record={initial} />
+  );
+}
+
+/** The form on the stored record, which it reads. */
+function StoredDeliverySettingsForm(): ReactNode {
   const settings = useDeliverySettings();
   if (settings.data === undefined) {
     const fault = readFailureOf(settings);
@@ -286,9 +300,7 @@ function DeliveryFields({ record }: { record: DeliverySettings | null }): ReactN
         </Button>
       </SettingsFoot>
       {save.error === undefined ? null : (
-        <Alert className={panelMotion} size="compact" variant="danger">
-          <AlertTitle>{saveFailureNote(save.error)}</AlertTitle>
-        </Alert>
+        <FailedWriteAlert failure={{ note: saveFailureNote(save.error) }} />
       )}
     </form>
   );

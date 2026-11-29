@@ -41,9 +41,9 @@ import {
 } from "@/data/agent-tokens";
 import { ReadFailure, readFailureOf } from "@/data/read-failure";
 import { TableSkeleton } from "@/loading/table-skeleton";
+import { FailedWriteAlert } from "@/parts/failed-write";
 import { useCopyFeedback } from "@/upstream/shell";
 import { Timestamp } from "@/upstream/widgets/timestamp";
-import { FailedWriteAlert } from "./failed-write";
 
 const HEADINGS = ["Name", "Token", "Created", "Last used", "What it may do"] as const;
 const MUTED = textVariants({ tone: "muted" });

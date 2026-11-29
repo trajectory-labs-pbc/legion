@@ -200,9 +200,7 @@ export const BREAKS: Partial<Record<Rule, Readonly<Record<string, readonly strin
   },
   "library-owners": {
     "src/features/machine-login/page.tsx": ["@tanstack/react-query"],
-    "src/features/machine-login/machine-logins.tsx": ["@tanstack/react-query"],
     "src/features/machine-login/use-machine-login.ts": ["@tanstack/react-query"],
-    "src/features/machine-login/use-revoke.ts": ["@tanstack/react-query"],
   },
   "seam-readers": {
     "src/features/agents/route.tsx": ["@/upstream/queries", "@/upstream/widgets/live-views"],
@@ -220,20 +218,8 @@ export const BREAKS: Partial<Record<Rule, Readonly<Record<string, readonly strin
       "@/upstream/logic/machine-login",
     ],
     "src/features/machine-login/page.tsx": ["@/upstream/queries"],
-    "src/features/machine-login/machine-logins.tsx": [
-      "@/upstream/contract",
-      "@/upstream/logic/machine-login",
-      "@/upstream/queries",
-      "@/upstream/writes",
-    ],
     "src/features/machine-login/record-facts.tsx": ["@/upstream/contract"],
     "src/features/machine-login/use-machine-login.ts": [
-      "@/upstream/api",
-      "@/upstream/contract",
-      "@/upstream/queries",
-      "@/upstream/writes",
-    ],
-    "src/features/machine-login/use-revoke.ts": [
       "@/upstream/api",
       "@/upstream/contract",
       "@/upstream/queries",

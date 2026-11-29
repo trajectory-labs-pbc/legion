@@ -1,9 +1,11 @@
+import { expect } from "bun:test";
 import type { QueryClient } from "@tanstack/react-query";
+import { waitFor } from "@testing-library/react";
 
-import type { DispatchEvent } from "@/upstream/contract";
+import type { DeliveryTimelineWithMeasures, DispatchEvent } from "@/upstream/contract";
 import { liveSocketFor } from "@/upstream/live";
 import { settle } from "./react";
-import { installFakeLiveSockets } from "./upstream";
+import { errorFrame, installFakeLiveSockets, snapshotFrame } from "./upstream";
 
 /**
  * Stands in for Dispatch's live socket from now until `stop`: `send` delivers an event on the
@@ -26,6 +28,38 @@ export function fakeLive(client: QueryClient): {
         }
         socket.receive({ type: "event", sub: feed, id: String(event.id), event });
       });
+    },
+    stop() {
+      liveSocketFor(client).close();
+      sockets.restore();
+    },
+  };
+}
+
+/**
+ * Stands in for Dispatch's live socket from now until `stop`, for a delivery page drawn with
+ * `client`: `subscription` opens the page's socket and gives its newest subscription of a view's
+ * kind, which `refuse` and `answer` then answer as Dispatch would.
+ */
+export function fakeDeliveryLive(client: QueryClient): {
+  subscription(kind: "timeline" | "pipeline"): Promise<string>;
+  refuse(sub: string, code: string, message: string): void;
+  answer(sub: string, body: DeliveryTimelineWithMeasures): void;
+  stop(): void;
+} {
+  const sockets = installFakeLiveSockets();
+  return {
+    async subscription(kind) {
+      await waitFor(() => expect(sockets.sockets.length).toBeGreaterThan(0));
+      const socket = sockets.latest();
+      if (socket.readyState === 0) settle(() => socket.open());
+      return (await waitFor(() => socket.subscribed(kind))).sub;
+    },
+    refuse(sub, code, message) {
+      settle(() => sockets.latest().receive(errorFrame(sub, code, message)));
+    },
+    answer(sub, body) {
+      settle(() => sockets.latest().receive(snapshotFrame(sub, body)));
     },
     stop() {
       liveSocketFor(client).close();
