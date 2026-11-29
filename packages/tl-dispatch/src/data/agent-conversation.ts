@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { type Read, useRead } from "@/data/read";
 import { readFailureOf, refreshFailureOf } from "@/data/read-failure";
 import {
   type Agent,
@@ -333,6 +334,35 @@ export function conversationTurns({
   return [...streamed, ...kept, ...unsent]
     .filter((turn) => turn.parts.length > 0 || turn.deleted !== undefined)
     .sort((left, right) => left.at.getTime() - right.at.getTime());
+}
+
+/** How many of a session's last turns its peek shows. */
+const PEEK_TURNS = 4;
+
+/**
+ * A session's last turns, oldest first, for its peek: the conversation's own turns, what the
+ * session streams and what Dispatch keeps, each with its text alone. A turn with no text left (a
+ * tool call, a thought) or deleted is not shown.
+ */
+export function useAgentPeekTurns(sessionId: string, agentName: string): Read<readonly Turn[]> {
+  const stream = useAgentStream(sessionId);
+  const stored = useRead(agentMessagesQuery(sessionId));
+  const session = useSession();
+  const text = useAgentText();
+  if (stored.state !== "ready") return stored;
+  const turns = conversationTurns({
+    conversation: stream.conversation,
+    stored: storedMessages(stored.data),
+    pending: [],
+    sessionId,
+    agentName,
+    viewer: session.state === "ready" ? session.data.login : undefined,
+    nameOf: (actor) => text.label(actor),
+  }).flatMap((turn): Turn[] => {
+    const parts = turn.parts.filter((part) => part.kind === "text");
+    return parts.length === 0 || turn.deleted !== undefined ? [] : [{ ...turn, parts }];
+  });
+  return { state: "ready", data: turns.slice(-PEEK_TURNS), refreshError: stored.refreshError };
 }
 
 /** Where each mode stands in the picker, as upstream's live view orders them: Send first, since

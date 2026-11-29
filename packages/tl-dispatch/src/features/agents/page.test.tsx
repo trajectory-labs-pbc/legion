@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
@@ -7,6 +7,8 @@ import type { Agent } from "@/upstream/contract";
 import { KeymapProvider } from "@/upstream/shell";
 import { renderApp } from "../../../tests/app";
 import { answerReads, json, waitFor } from "../../../tests/network";
+import { settle } from "../../../tests/react";
+import { installFakeLiveSockets } from "../../../tests/upstream";
 import { signedInClient } from "../../../tests/writes";
 import { AgentsListPage } from "./page";
 
@@ -27,9 +29,49 @@ const agent = (session: string, title: string): Agent => ({
 const AGENTS = [agent("planner-session", "Planner"), agent("reviewer-session", "Reviewer")];
 
 const mounted: { unmount(): void }[] = [];
+let sockets: ReturnType<typeof installFakeLiveSockets>;
+/** What Dispatch keeps of each session's messages, as their reads answer. */
+let stored: readonly unknown[] = [];
+beforeEach(() => {
+  sockets = installFakeLiveSockets();
+  stored = [];
+});
 afterEach(() => {
   for (const view of mounted.splice(0)) view.unmount();
+  sockets.restore();
 });
+
+/** A message the reader sent the session, as Dispatch keeps it. */
+function readerMessage(id: string, session: string, body: string, at: number) {
+  return {
+    message: {
+      author: { kind: "user", id: "reader" },
+      body,
+      broadcast_id: null,
+      created_at: new Date(at).toISOString(),
+      deleted_at: null,
+      deleted_by: null,
+      deliveries: null,
+      edited_at: null,
+      id,
+      in_reply_to: null,
+      issue_key: null,
+      reply_block: null,
+      target: session,
+    },
+    replies: [],
+  };
+}
+
+/** The session the peek watches answers with its replay: these frames, in order. */
+function replay(frames: readonly unknown[]): void {
+  const socket = sockets.latest();
+  settle(() => {
+    socket.open();
+    const { sub } = socket.subscribed("agent");
+    socket.receive({ type: "agent", sub, event: "replay", data: { frames } });
+  });
+}
 
 /** The page on its own address only, as the route map draws it. */
 function AgentsRoute() {
@@ -50,7 +92,7 @@ async function draw(path: string) {
   // The peek's last messages.
   answerReads(
     AGENTS.map(({ session_id }) => `/api/v1/agents/${session_id}/messages`),
-    () => json([])
+    () => json(stored)
   );
   const client = signedInClient();
   mounted.push(
@@ -94,5 +136,44 @@ describe("the Agents page", () => {
     await userEvent.keyboard("{Escape}");
     expect(where()).toBe("/agents");
     expect(screen.queryByTestId("agent-peek")).toBeNull();
+  });
+
+  test("the peek is a small chat: the last turns oldest first, the agent's text among them, at 14 px", async () => {
+    const session = AGENTS[1]?.session_id ?? "";
+    const start = now - 60_000;
+    stored = [
+      readerMessage("m2", session, "Then run it once by hand.", start + 2_000),
+      readerMessage("m1", session, "Why was the export slow?", start),
+    ];
+    await draw(`/agents?item=${session}`);
+    replay([
+      {
+        v: 1,
+        kind: "message",
+        seq: 1,
+        message: {
+          id: "a1",
+          role: "assistant",
+          at: start + 1_000,
+          streaming: false,
+          parts: [
+            { type: "tool-call", toolCallId: "t1", toolName: "status", argsText: "{}" },
+            { type: "text", text: "It waited on a lock." },
+          ],
+        },
+      },
+    ]);
+    const peek = screen.getByTestId("agent-peek");
+    const turns = [...peek.querySelectorAll("article")];
+    expect(turns.map((turn) => [turn.dataset.from, turn.textContent?.includes("lock")])).toEqual([
+      ["person", false],
+      ["agent", true],
+      ["person", false],
+    ]);
+    expect(turns[0]?.textContent).toContain("Why was the export slow?");
+    expect(turns[2]?.textContent).toContain("Then run it once by hand.");
+    // Its tool call is the conversation's; the peek shows the text alone.
+    expect(turns[1]?.textContent).not.toContain("status");
+    expect(peek.querySelector("[data-slot=peek-turns]")?.classList.contains("text-sm")).toBe(true);
   });
 });
