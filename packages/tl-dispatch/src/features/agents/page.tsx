@@ -3,7 +3,6 @@ import { ListRow } from "@legion/ui/blocks/list-row";
 import { ListView } from "@legion/ui/blocks/list-view";
 import { SelectionBar } from "@legion/ui/blocks/selection-bar";
 import { EmptyState } from "@legion/ui/blocks/states";
-import { Button } from "@legion/ui/components/button";
 import { Checkbox } from "@legion/ui/components/checkbox";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
@@ -24,7 +23,6 @@ import {
 import { type AgentRowFacts, useAgentsList } from "@/data/agents";
 import { useBroadcastSending } from "@/data/broadcast-send";
 import { usePageNavigate, usePageSearch } from "@/navigation/hooks";
-import { PageLink } from "@/navigation/page-link";
 import { useNavigateWithState } from "@/navigation/page-state";
 import { routes } from "@/navigation/routes";
 import { GroupGlyph, StateMark } from "@/parts/agent-state";
@@ -38,6 +36,7 @@ import { BroadcastComposer, BroadcastSends } from "./broadcast-composer";
 import { AgentsFilterMenu } from "./filter-menu";
 import { AgentPeek } from "./peek";
 import { AgentsSearchBox } from "./search-box";
+import { agentsViews } from "./views";
 
 /** One agent's row: its state, its name, then what it works on (from 768 px) and when it last
  *  acted (LR2). Its box, at its left edge, ticks it for a broadcast (LR5, LR6); Shift with the
@@ -261,11 +260,9 @@ export function AgentsListPage(): ReactNode {
               value={filters.search}
             />
             <AgentsFilterMenu filters={filters} onChange={filterBy} options={options} />
-            <Button render={<PageLink page={routes.agents.broadcasts} />} size="sm" variant="ghost">
-              Broadcasts
-            </Button>
           </>
         }
+        tabs={agentsViews("sessions")}
         title="Agents"
       />
       {AGENT_FILTER_FIELDS.every(({ of }) => of(filters).length === 0) ? null : (

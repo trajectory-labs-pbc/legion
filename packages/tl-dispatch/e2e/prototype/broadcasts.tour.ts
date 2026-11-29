@@ -69,7 +69,10 @@ async function composeOverASend(page: Page) {
 
 /** The list once its rows show. */
 async function listReady(page: Page) {
-  await expect(page.getByRole("heading", { level: 1, name: "Broadcasts" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Broadcasts", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page"
+  );
   await expect(page.getByRole("link", { name: /Before Friday's release/ })).toBeVisible();
 }
 
