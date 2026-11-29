@@ -4,6 +4,7 @@ import { EmptyState } from "@legion/ui/blocks/states";
 import { Alert, AlertTitle } from "@legion/ui/components/alert";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
+import { Trace } from "@legion/ui/components/trace";
 import { MessagesSquareIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -13,6 +14,7 @@ import { useRegisterCommands } from "@/commands/use-register-commands";
 import {
   type AgentStreamStatus,
   type Turn,
+  type TurnPart,
   type TurnState,
   useAgentConversation,
 } from "@/data/agent-conversation";
@@ -21,7 +23,8 @@ import {
   DeliveryModePicker,
   Message,
   MessageList,
-  ToolCallLine,
+  Reasoning,
+  Tool,
   TurnsSkeleton,
 } from "@/parts/conversation";
 import { Markdown } from "@/parts/markdown";
@@ -56,6 +59,34 @@ function ConversationCommands(props: { send: () => void; canSend: boolean }): nu
   return null;
 }
 
+type Step = Exclude<TurnPart, { kind: "text" }>;
+
+/** A turn's parts in runs: each text alone, and each run of steps (reasoning, tool calls) as one
+ *  trace, so every step in a turn has one shape. */
+function partRuns(parts: readonly TurnPart[]) {
+  const runs: ({ key: string; text: string } | { key: string; steps: Step[] })[] = [];
+  for (const part of parts) {
+    const last = runs.at(-1);
+    if (part.kind === "text") runs.push({ key: part.key, text: part.text });
+    else if (last !== undefined && "steps" in last) last.steps.push(part);
+    else runs.push({ key: part.key, steps: [part] });
+  }
+  return runs;
+}
+
+function StepView({ step }: { step: Step }): ReactNode {
+  if (step.kind === "reasoning") return <Reasoning text={step.text} thinking={step.thinking} />;
+  return (
+    <Tool
+      input={step.input}
+      name={step.name}
+      output={step.output}
+      state={step.state}
+      summary={step.summary}
+    />
+  );
+}
+
 function TurnView({ turn, now }: { turn: Turn; now: Date }): ReactNode {
   return (
     <Message
@@ -74,18 +105,15 @@ function TurnView({ turn, now }: { turn: Turn; now: Date }): ReactNode {
       }
       time={<Time now={now} value={turn.at} />}
     >
-      {turn.parts.map((part) =>
-        part.kind === "text" ? (
-          <Markdown key={part.key} markdown={part.text} />
+      {partRuns(turn.parts).map((run) =>
+        "text" in run ? (
+          <Markdown key={run.key} markdown={run.text} />
         ) : (
-          <ToolCallLine
-            input={part.input}
-            key={part.key}
-            name={part.name}
-            output={part.output}
-            state={part.state}
-            summary={part.summary}
-          />
+          <Trace key={run.key}>
+            {run.steps.map((step) => (
+              <StepView key={step.key} step={step} />
+            ))}
+          </Trace>
         )
       )}
     </Message>

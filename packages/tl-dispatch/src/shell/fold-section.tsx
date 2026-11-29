@@ -1,5 +1,5 @@
-import { FoldMark } from "@legion/ui/blocks/group-header";
 import { Button } from "@legion/ui/components/button";
+import { FoldMark } from "@legion/ui/components/fold-mark";
 import { Heading } from "@legion/ui/components/heading";
 import { type ReactNode, useId } from "react";
 import { useUiPreferences } from "@/stores/ui-preferences";

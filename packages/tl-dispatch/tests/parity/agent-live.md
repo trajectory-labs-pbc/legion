@@ -2,7 +2,7 @@
 
 The list was read from upstream's code and tests at the prototype's head `498750d4e`. Each row of a rebuilt region gets a test whose name starts with its id.
 
-Summary: upstream's live view has 79 features here. The prototype has 21, has 17 partly, and is missing 41. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
+Summary: upstream's live view has 79 features here. The prototype has 23, has 17 partly, and is missing 39. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
 
 Short names in the table:
 - `AV/` is `dispatch/web/src/features/agent-view/`, and `CV/` is `dispatch/web/src/features/conversation/`.
@@ -54,10 +54,10 @@ Short names in the table:
 | LV-24 | Turn | The model that wrote a turn, above it | untested | Prototype: Missing. Upstream: `AV/AgentThread.tsx:251`; `ACP.test:1262` |
 | LV-25 | Turn | "writing…" on a turn still streaming | untested | Prototype: Partly: the header says "Working"; nothing on the turn. Upstream: `AV/AgentThread.tsx:260`; `AV/conversation.test:105` |
 | LV-26 | Turn | Markdown formats as it streams, once per frame; a single newline is a line break | untested | Prototype: Partly: Markdown, with no line-break rule and a parse per delta. Upstream: `AV/AgentThread.tsx:120`, `AV/useFrameCoalesced.ts` |
-| LV-27 | Reasoning | Reasoning drawn, muted and italic | untested | Prototype: Missing: dropped at `proto/data/agent-conversation.ts:90`. Upstream: `AV/AgentThread.tsx:124` |
-| LV-28 | Tool call | A tool call folded by default: its name and running, done or failed; it opens to its arguments and result | untested | Prototype: Has, with a summary of the arguments on the line. Upstream: `AV/AgentThread.tsx:68-106`; `AV/conversation.test:68` |
-| LV-29 | Tool call | A failed call is marked | untested | Prototype: Has. Upstream: `AV/AgentThread.tsx:74,84` |
-| LV-30 | Tool call | "(no arguments)" for a call with none | untested | Prototype: Missing: an empty block. Upstream: `AV/AgentThread.tsx:96` |
+| LV-27 | Reasoning | Reasoning drawn, muted and italic |  | Prototype: Has: a `Reasoning` step on the turn's trace, open while it is written, then Thought; muted and italic (`proto/parts/conversation/reasoning.tsx`). Upstream: `AV/AgentThread.tsx:124` |
+| LV-28 | Tool call | A tool call folded by default: its name and running, done or failed; it opens to its arguments and result |  | Prototype: Has: a `Tool` step on the turn's trace, folded, its title saying what ran (`proto/parts/conversation/tool.tsx`). Upstream: `AV/AgentThread.tsx:68-106`; `AV/conversation.test:68` |
+| LV-29 | Tool call | A failed call is marked |  | Prototype: Has: Failed to run in the title, and the line's error mark. Upstream: `AV/AgentThread.tsx:74,84` |
+| LV-30 | Tool call | "(no arguments)" for a call with none |  | Prototype: Has. Upstream: `AV/AgentThread.tsx:96` |
 | LV-31 | Composer | A message box that grows, Enter sends, a Send button | untested | Prototype: Has. Upstream: `AV/AgentThread.tsx:633-656`; `ACP.test:2517` |
 | LV-32 | Composer | Send works while the session is mid-turn | untested | Prototype: Has. Upstream: `ACP.test:2490,2517` |
 | LV-33 | Composer | With an empty box, a press on Send is refused and says "Type a message first." | untested | Prototype: Partly: Send is greyed, with no reason. Upstream: `AV/AgentThread.tsx:514-522`; `ACP.test:2546,3242` |
@@ -126,7 +126,7 @@ The prototype also shows a time on each turn, which upstream does not.
 5. **No model or thinking-level switch, and neither is shown** (LV-52 to LV-58).
 6. **A silent session looks like a quiet one** (LV-5, LV-6, LV-12, LV-13). The view says "Nothing yet" for a session that has ended, missed its heartbeats or cannot stream.
 7. **Who said what is lost** (LV-18, LV-19, LV-23). Another person's or agent's message is drawn as the reader's own; a Dispatch reply is unlabelled; a deleted message is an empty bubble.
-8. **No reasoning, no per-turn model, no "writing…" on the turn** (LV-27, LV-24, LV-25).
+8. **No per-turn model, no "writing…" on the turn** (LV-24, LV-25).
 9. **No context ring** (LV-62): nothing says how full the session's window is.
 10. **Scroll loses the reader** (LV-67 to LV-70): no count of new turns, no return to the end after a send, and the place is lost on a reconnect or a sleep.
 11. **No pin, and the tab is not named** (LV-8, LV-3).

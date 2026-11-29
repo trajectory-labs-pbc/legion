@@ -92,6 +92,60 @@ describe("conversationTurns", () => {
   });
 });
 
+describe("a turn's reasoning", () => {
+  /** An assistant turn that reasons, calls a tool, and reasons again, still streaming or done. */
+  function reasoning(streaming: boolean): AgentConversation {
+    return {
+      applied: {},
+      commands: undefined,
+      messages: [
+        {
+          at: 1_000,
+          id: "a1",
+          parts: [
+            { text: "The build is slow.", type: "reasoning" },
+            { argsText: "{}", toolCallId: "t1", toolName: "status", type: "tool-call" },
+            { text: "Image optimization reruns.", type: "reasoning" },
+          ],
+          role: "assistant",
+          streaming,
+        },
+      ],
+      results: {},
+    };
+  }
+  const turnsOf = (streaming: boolean) =>
+    conversationTurns({
+      agentName: "Planner",
+      conversation: reasoning(streaming),
+      pending: [],
+      sessionId: SESSION,
+      stored: [],
+      viewer: "alice",
+    });
+
+  test("LV-27 is kept as a step of the turn, in order, and only its last part is still thinking", () => {
+    const parts = turnsOf(true)[0]?.parts ?? [];
+    expect(
+      parts.map((part) =>
+        part.kind === "reasoning" ? [part.kind, part.text, part.thinking] : [part.kind]
+      )
+    ).toEqual([
+      ["reasoning", "The build is slow.", false],
+      ["tool"],
+      ["reasoning", "Image optimization reruns.", true],
+    ]);
+  });
+
+  test("LV-27 once the turn ends, none of it is thinking", () => {
+    const parts = turnsOf(false)[0]?.parts ?? [];
+    expect(parts.flatMap((part) => (part.kind === "reasoning" ? [part.thinking] : []))).toEqual([
+      false,
+      false,
+    ]);
+  });
+});
+
 describe("argumentSummary", () => {
   test("is the first string argument, on one line and cut to its length", () => {
     expect(argumentSummary('{"count":2,"query":"open\\nasks"}')).toBe("open asks");

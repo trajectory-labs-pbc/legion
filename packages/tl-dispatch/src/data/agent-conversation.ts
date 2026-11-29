@@ -31,9 +31,16 @@ import { useSession } from "./session";
 
 export type { AgentStreamStatus } from "@/upstream/data-hooks";
 
-/** One part of a turn: its text, or a tool call with what it returned. */
+/** One part of a turn: its text, its reasoning, or a tool call with what it returned. */
 export type TurnPart =
   | { readonly kind: "text"; readonly key: string; readonly text: string }
+  | {
+      readonly kind: "reasoning";
+      readonly key: string;
+      readonly text: string;
+      /** The turn is still writing it: it is the turn's last part, and the turn streams. */
+      readonly thinking: boolean;
+    }
   | {
       readonly kind: "tool";
       readonly key: string;
@@ -95,7 +102,12 @@ function streamedParts(
     const key = `${message.id}:${index}`;
     if (part.type === "text")
       return part.text.trim() === "" ? [] : [{ kind: "text", key, text: part.text }];
-    if (part.type === "reasoning") return [];
+    if (part.type === "reasoning") {
+      const thinking = message.streaming && index === message.parts.length - 1;
+      return part.text.trim() === "" && !thinking
+        ? []
+        : [{ kind: "reasoning", key, text: part.text, thinking }];
+    }
     const result = results[part.toolCallId];
     return [
       {
