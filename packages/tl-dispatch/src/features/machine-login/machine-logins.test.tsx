@@ -28,6 +28,12 @@ async function ask(user: UserEvent, row: HTMLElement | null, title: string, desc
   await user.click(within(row).getByRole("button", revoke));
   const question = await screen.findByRole("alertdialog", { name: title });
   expect(question).toHaveAccessibleDescription(description);
+  // The credential ends the description, in the code face, and never breaks across lines.
+  const credential = within(question).getByText(
+    description.slice(description.lastIndexOf(" ") + 1)
+  );
+  expect(credential.className).toContain("whitespace-nowrap");
+  expect(credential.className).toContain("font-mono");
   return within(question);
 }
 
@@ -222,7 +228,7 @@ test("MLS-03 the machine-login page lists the viewer's machine logins, and Revok
       user,
       devboxRow,
       "Revoke devbox.example.com?",
-      "Every agent session it started loses its secrets at once, and the machine needs a new login. The revoked login's credential is cred-devbox."
+      "Every agent session it started loses its secrets at once, and the machine needs a new login. This revokes credential cred-devbox."
     );
     // Focus starts on Cancel, the answer that changes nothing.
     await waitFor(() => expect(question.getByRole("button", { name: "Cancel" })).toHaveFocus());
@@ -275,7 +281,7 @@ test("MLS-04 a service's login someone else approved is listed by its service an
       user,
       daemonRow,
       "Revoke legion-daemon on cluster.example.com?",
-      "Every session it started, its worker pods included, ends at once. The revoked login's credential is cred-daemon."
+      "Every session it started, its worker pods included, ends at once. This revokes credential cred-daemon."
     );
     await confirmRevoke(user);
     await waitFor(() =>
@@ -317,7 +323,7 @@ test("MLS-05 a service's login from a broker that sends no subject is shown as o
       user,
       row,
       "Revoke legion-daemon on cluster.example.com?",
-      "Every session it started, its worker pods included, ends at once. The revoked login's credential is cred-daemon."
+      "Every session it started, its worker pods included, ends at once. This revokes credential cred-daemon."
     );
   } finally {
     cleanup();
@@ -354,7 +360,7 @@ test("MLS-06 a service's token login names its ServiceAccount, and its Revoke sa
       user,
       row,
       "Revoke legion-daemon on legion-system/legion-daemon-legion?",
-      "Every session it started, its worker pods included, ends at once, and a running pod stays without secrets until it is replaced; legion-daemon logs in again with its Kubernetes token, for the pods it launches next, unless system:serviceaccount:legion-system:legion-daemon-legion is removed from the broker's BROKER_SERVICE_LOGINS. The revoked login's credential is cred-token."
+      "Every session it started, its worker pods included, ends at once, and a running pod stays without secrets until it is replaced; legion-daemon logs in again with its Kubernetes token, for the pods it launches next, unless system:serviceaccount:legion-system:legion-daemon-legion is removed from the broker's BROKER_SERVICE_LOGINS. This revokes credential cred-token."
     );
     expect(revokeMachineLogin).not.toHaveBeenCalled();
   } finally {
@@ -405,7 +411,7 @@ test("MLS-07 a person's pod login reads as the viewer's own pod, and its Revoke 
       user,
       podRow,
       "Revoke people/ada (your pod)?",
-      "Every session it started ends at once. The pod logs in again with its token, under a new login, while the broker's BROKER_SERVICE_LOGINS names its Kubernetes account, and that login is yours while BROKER_POD_OPERATORS maps the account to you. The revoked login's credential is cred-ada-pod."
+      "Every session it started ends at once. The pod logs in again with its token, under a new login, while the broker's BROKER_SERVICE_LOGINS names its Kubernetes account, and that login is yours while BROKER_POD_OPERATORS maps the account to you. This revokes credential cred-ada-pod."
     );
     expect(revokeMachineLogin).not.toHaveBeenCalled();
   } finally {
@@ -450,7 +456,7 @@ test("MLS-08 two logins of one service on one host are told apart by their crede
       user,
       copyRow,
       "Revoke legion-daemon on cluster.example.com?",
-      "Every session it started, its worker pods included, ends at once. The revoked login's credential is cred-copy."
+      "Every session it started, its worker pods included, ends at once. This revokes credential cred-copy."
     );
     await confirmRevoke(user);
     await waitFor(() => expect(revokeMachineLogin).toHaveBeenCalledWith("cred-copy", keyedAttempt));
