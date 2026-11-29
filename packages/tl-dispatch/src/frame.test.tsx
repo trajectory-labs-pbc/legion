@@ -241,6 +241,31 @@ function sheetAt(width: number, css: string) {
   };
 }
 
+describe("a record page above the folded margin sheet", () => {
+  /** The bottom padding of a record's scrolling body at `width`, beside a margin sheet that is
+   *  folded and drawn, open, or hidden for a page with no margin. */
+  const roomAt = (width: number, sheet: "folded" | "open" | "none") => {
+    const add = sheetAt(width, `:root { --spacing: 4px; }\n${FRAME_CSS}`);
+    add("aside", {
+      "data-testid": "margin-sheet",
+      "data-expanded": String(sheet === "open"),
+      class: sheet === "none" ? "hidden" : "h-16",
+    });
+    const body = add("div", { "data-slot": "record-view-body" });
+    return px(getComputedStyle(body).paddingBottom || "0px", { spacing: 4 });
+  };
+
+  test("below 1280 px its text scrolls clear of the sheet's 64 px bar, past its own 24 px", () => {
+    for (const width of [390, 768, 1279]) expect(roomAt(width, "folded")).toBe(88);
+  });
+
+  test("control: no room with the sheet open as a dialog, with no margin, or as a column from 1280 px", () => {
+    expect(roomAt(390, "open")).toBe(0);
+    expect(roomAt(390, "none")).toBe(0);
+    expect(roomAt(1280, "folded")).toBe(0);
+  });
+});
+
 describe("the folded margin sheet beside the sidebar", () => {
   /** The sheet's left edge and the sidebar's width at `width`, with the sidebar drawn or not.
    *  The sidebar's width is its `w-(--sidebar-width)` class, which loads no Tailwind here. */
