@@ -40,6 +40,8 @@ const ALLOWED: readonly AllowedControl[] = [
   ["tsx", '<p className={cn("border-l-4 border-primary", "border")} />'],
   ["tsx", '<p className={cn("border-l-4 border-primary", "border-0")} />'],
   ["tsx", '<p className={cn("border-l-4 border-primary", "border-x-0")} />'],
+  // A later colour for every edge drops the stripe's colour.
+  ["tsx", '<p className={cn("border-l-4 border-primary", "border-border")} />'],
   // cn keeps the last copy of a class: here the sure one.
   [
     "tsx",
