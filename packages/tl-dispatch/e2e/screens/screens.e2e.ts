@@ -116,17 +116,17 @@ const screenName = (path: string) =>
           .toLowerCase();
 
 /** Opens `href` at `width` and waits until `mark` shows and the page's requests settle. A page
- *  whose requests do not settle in 10 s is still taken, and named in the test's annotations. */
+ *  whose requests do not settle in 6 s is still taken, and named in the test's annotations. */
 async function open(page: Page, href: string, mark: Mark, width: number): Promise<void> {
   await page.setViewportSize({ height: 900, width });
   const traffic = watchTraffic(page);
   await page.goto(href);
   await expect.soft(locate(page, mark).first(), `${href}: its mark`).toBeVisible();
-  const until = Date.now() + 10_000;
+  const until = Date.now() + 6000;
   while (!traffic.quietFor(500) && Date.now() < until) await page.waitForTimeout(100);
   if (!traffic.quietFor(500)) {
     test.info().annotations.push({ type: "unsettled", description: href });
-    console.log(`unsettled after 10 s: ${href} at ${width} px`);
+    console.log(`unsettled after 6 s: ${href} at ${width} px`);
   }
   await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; }" });
 }
@@ -214,8 +214,9 @@ test("a light and a dark screenshot of every screen, at 1400 and 600 px", async 
   await expect(page.getByRole("navigation", { name: "Inbox views" })).toBeVisible();
   await withIssuePage(page.context(), seeded.person);
   const issueMark: Mark = { name: seeded.issueTitle, role: "heading" };
+  const views: Mark = { name: "Inbox views", role: "navigation" };
   for (const width of WIDTHS) {
-    await open(page, "/", INBOX, width);
+    await open(page, "/", views, width);
     await shoot(page, "inbox-preview", width);
     await open(page, `/issues/${seeded.issue}`, issueMark, width);
     await shoot(page, "issue-outline", width);
