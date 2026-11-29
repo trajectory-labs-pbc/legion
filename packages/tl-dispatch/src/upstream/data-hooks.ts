@@ -23,6 +23,7 @@ export {
   totalUnreadReplies,
   unreadRepliesLabel,
   useMarkRepliesRead,
+  useMarkShownRepliesRead,
 } from "@upstream-dispatch/features/agents/unread";
 export {
   draftStoresSignedIn,
