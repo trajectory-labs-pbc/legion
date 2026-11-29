@@ -112,7 +112,7 @@ export function BroadcastComposer({
           id={lineId}
           render={<p />}
           size="caption"
-          tone={composer.notice.warning ? "danger" : "muted"}
+          tone={composer.notice.alert ? "danger" : "muted"}
         >
           {composer.notice.text}
         </Text>
