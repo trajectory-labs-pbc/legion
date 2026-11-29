@@ -1,9 +1,8 @@
-import { cn } from "cn";
 import type { ReactNode } from "react";
 
 import { headerBarClass, headerEndClass } from "#registry/legion/lib/header-styles";
 import { headingVariants } from "#registry/legion/lib/typography";
-import { isDrawn } from "#registry/legion/lib/utils";
+import { cn, isDrawn } from "#registry/legion/lib/utils";
 import { SurfaceTitle } from "#registry/legion/ui/heading";
 
 /** A record's header (IV4, IV5). With a breadcrumb: a 44 px bar with the breadcrumb at the left and

@@ -1,7 +1,7 @@
 import { useRender } from "@base-ui/react/use-render";
 import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "cn";
 import type { MouseEvent } from "react";
+import { cn } from "#registry/legion/lib/utils";
 import { Spinner } from "#registry/legion/ui/spinner";
 
 const buttonVariants = cva(

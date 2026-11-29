@@ -1,9 +1,8 @@
-import { cn } from "cn";
 import { XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { textVariants } from "#registry/legion/lib/typography";
-import { isDrawn } from "#registry/legion/lib/utils";
+import { cn, isDrawn } from "#registry/legion/lib/utils";
 import { Button } from "#registry/legion/ui/button";
 
 /** One set filter as a chip that reads `field | operator | value | ×` (LR9). */

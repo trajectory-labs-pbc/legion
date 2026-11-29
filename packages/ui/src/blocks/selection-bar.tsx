@@ -1,7 +1,6 @@
-import { cn } from "cn";
 import type { ReactNode } from "react";
-
 import { textVariants } from "#registry/legion/lib/typography";
+import { cn } from "#registry/legion/lib/utils";
 
 /** The bar over the bottom of a list column while rows are selected (LR5, R6): the count, a
  *  message such as a refusal in an always-present status region, then the actions at the right.

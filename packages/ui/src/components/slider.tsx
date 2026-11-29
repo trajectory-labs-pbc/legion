@@ -1,6 +1,6 @@
 import { Slider as SliderPrimitive } from "@base-ui/react/slider";
 
-import { cn } from "cn";
+import { cn } from "#registry/legion/lib/utils";
 
 function Slider({
   className,

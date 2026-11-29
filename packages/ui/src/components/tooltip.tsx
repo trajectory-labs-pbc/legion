@@ -1,6 +1,6 @@
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
-import { cn } from "cn";
 import { popupMotion } from "#registry/legion/lib/overlay-styles";
+import { cn } from "#registry/legion/lib/utils";
 
 // The trigger's own delay wins over a provider's, so the provider takes none.
 function TooltipProvider(props: Omit<TooltipPrimitive.Provider.Props, "delay">) {

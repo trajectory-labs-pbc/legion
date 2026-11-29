@@ -1,9 +1,8 @@
 import { useRender } from "@base-ui/react/use-render";
-import { cn } from "cn";
 import type { ComponentProps, ReactNode } from "react";
 
 import { textVariants } from "#registry/legion/lib/typography";
-import { isDrawn } from "#registry/legion/lib/utils";
+import { cn, isDrawn } from "#registry/legion/lib/utils";
 
 interface ListRowProps extends Omit<ComponentProps<"div">, "children" | "title"> {
   /** Line one, at weight 500; it truncates. */

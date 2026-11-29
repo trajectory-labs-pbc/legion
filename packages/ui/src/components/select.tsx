@@ -1,8 +1,8 @@
 import { Select as SelectPrimitive } from "@base-ui/react/select";
-import { cn } from "cn";
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { listItemClass, popupMotion } from "#registry/legion/lib/overlay-styles";
 import { textVariants } from "#registry/legion/lib/typography";
+import { cn } from "#registry/legion/lib/utils";
 
 const Select = SelectPrimitive.Root;
 

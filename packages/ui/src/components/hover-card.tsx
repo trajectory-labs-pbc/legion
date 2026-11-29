@@ -1,6 +1,6 @@
 import { PreviewCard as PreviewCardPrimitive } from "@base-ui/react/preview-card";
-import { cn } from "cn";
 import { popupMotion } from "#registry/legion/lib/overlay-styles";
+import { cn } from "#registry/legion/lib/utils";
 
 function HoverCard(props: PreviewCardPrimitive.Root.Props) {
   return <PreviewCardPrimitive.Root {...props} />;

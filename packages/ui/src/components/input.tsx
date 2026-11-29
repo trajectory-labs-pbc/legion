@@ -1,5 +1,5 @@
-import { cn } from "cn";
 import type { ComponentProps } from "react";
+import { cn } from "#registry/legion/lib/utils";
 
 function Input({ className, type, ...props }: ComponentProps<"input">) {
   return (

@@ -312,6 +312,11 @@
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -354,6 +359,11 @@
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -371,6 +381,11 @@
           "path": "packages/ui/src/components/badge.tsx",
           "type": "registry:ui",
           "target": "@ui/badge.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -383,6 +398,11 @@
           "path": "packages/ui/src/components/avatar.tsx",
           "type": "registry:ui",
           "target": "@ui/avatar.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -395,6 +415,11 @@
           "path": "packages/ui/src/components/badge.tsx",
           "type": "registry:ui",
           "target": "@ui/badge.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -417,6 +442,11 @@
           "path": "packages/ui/src/lib/overlay-styles.ts",
           "type": "registry:lib",
           "target": "@lib/overlay-styles.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -434,6 +464,11 @@
           "path": "packages/ui/src/components/glyph.tsx",
           "type": "registry:ui",
           "target": "@ui/glyph.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -446,6 +481,11 @@
           "path": "packages/ui/src/components/breadcrumb.tsx",
           "type": "registry:ui",
           "target": "@ui/breadcrumb.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -468,6 +508,11 @@
           "path": "packages/ui/src/components/spinner.tsx",
           "type": "registry:ui",
           "target": "@ui/spinner.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -490,6 +535,11 @@
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -502,6 +552,11 @@
           "path": "packages/ui/src/components/checkbox.tsx",
           "type": "registry:ui",
           "target": "@ui/checkbox.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -571,6 +626,11 @@
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -613,6 +673,11 @@
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -630,6 +695,11 @@
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -667,6 +737,11 @@
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -699,6 +774,11 @@
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -736,6 +816,11 @@
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -748,6 +833,11 @@
           "path": "packages/ui/src/components/fact.tsx",
           "type": "registry:ui",
           "target": "@ui/fact.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -760,6 +850,11 @@
           "path": "packages/ui/src/components/glyph.tsx",
           "type": "registry:ui",
           "target": "@ui/glyph.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -777,6 +872,11 @@
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -794,6 +894,11 @@
           "path": "packages/ui/src/lib/overlay-styles.ts",
           "type": "registry:lib",
           "target": "@lib/overlay-styles.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -806,6 +911,11 @@
           "path": "packages/ui/src/components/input.tsx",
           "type": "registry:ui",
           "target": "@ui/input.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -843,6 +953,11 @@
           "path": "packages/ui/src/components/textarea.tsx",
           "type": "registry:ui",
           "target": "@ui/textarea.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -860,6 +975,11 @@
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -872,6 +992,11 @@
           "path": "packages/ui/src/components/label.tsx",
           "type": "registry:ui",
           "target": "@ui/label.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -896,6 +1021,11 @@
           "path": "packages/ui/src/components/nav.tsx",
           "type": "registry:ui",
           "target": "@ui/nav.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -928,6 +1058,11 @@
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -940,6 +1075,11 @@
           "path": "packages/ui/src/components/radio-group.tsx",
           "type": "registry:ui",
           "target": "@ui/radio-group.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -967,6 +1107,11 @@
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -979,6 +1124,11 @@
           "path": "packages/ui/src/components/separator.tsx",
           "type": "registry:ui",
           "target": "@ui/separator.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -1016,6 +1166,11 @@
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -1028,6 +1183,11 @@
           "path": "packages/ui/src/components/skeleton.tsx",
           "type": "registry:ui",
           "target": "@ui/skeleton.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -1040,6 +1200,11 @@
           "path": "packages/ui/src/components/slider.tsx",
           "type": "registry:ui",
           "target": "@ui/slider.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -1052,6 +1217,11 @@
           "path": "packages/ui/src/components/spinner.tsx",
           "type": "registry:ui",
           "target": "@ui/spinner.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -1069,6 +1239,11 @@
           "path": "packages/ui/src/components/glyph.tsx",
           "type": "registry:ui",
           "target": "@ui/glyph.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -1081,6 +1256,11 @@
           "path": "packages/ui/src/components/switch.tsx",
           "type": "registry:ui",
           "target": "@ui/switch.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -1098,6 +1278,11 @@
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -1110,6 +1295,11 @@
           "path": "packages/ui/src/components/tabs.tsx",
           "type": "registry:ui",
           "target": "@ui/tabs.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -1127,6 +1317,11 @@
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -1139,6 +1334,11 @@
           "path": "packages/ui/src/components/textarea.tsx",
           "type": "registry:ui",
           "target": "@ui/textarea.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -1161,6 +1361,11 @@
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -1220,6 +1425,11 @@
           "path": "packages/ui/src/components/toggle.tsx",
           "type": "registry:ui",
           "target": "@ui/toggle.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -1237,6 +1447,11 @@
           "path": "packages/ui/src/components/toggle.tsx",
           "type": "registry:ui",
           "target": "@ui/toggle.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -1254,6 +1469,11 @@
           "path": "packages/ui/src/lib/overlay-styles.ts",
           "type": "registry:lib",
           "target": "@lib/overlay-styles.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -1276,6 +1496,11 @@
           "path": "packages/ui/src/lib/overlay-styles.ts",
           "type": "registry:lib",
           "target": "@lib/overlay-styles.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -1401,6 +1626,11 @@
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -1480,6 +1710,11 @@
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -1558,6 +1793,11 @@
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -1647,6 +1887,11 @@
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },

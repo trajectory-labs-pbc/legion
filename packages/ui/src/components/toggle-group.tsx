@@ -1,8 +1,8 @@
 import { Toggle as TogglePrimitive } from "@base-ui/react/toggle";
 import { ToggleGroup as ToggleGroupPrimitive } from "@base-ui/react/toggle-group";
 import type { VariantProps } from "class-variance-authority";
-import { cn } from "cn";
 import { createContext, useContext, useMemo } from "react";
+import { cn } from "#registry/legion/lib/utils";
 import { toggleVariants } from "#registry/legion/ui/toggle";
 
 type ToggleGroupVariants = VariantProps<typeof toggleVariants>;

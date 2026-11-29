@@ -1,6 +1,6 @@
 import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "cn";
 import type { ComponentProps, MouseEvent } from "react";
+import { cn } from "#registry/legion/lib/utils";
 import { Button, type ButtonProps } from "#registry/legion/ui/button";
 import { Input } from "#registry/legion/ui/input";
 import { Textarea } from "#registry/legion/ui/textarea";

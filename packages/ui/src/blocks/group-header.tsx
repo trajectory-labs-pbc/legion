@@ -1,9 +1,8 @@
-import { cn } from "cn";
 import { ChevronRightIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
 import { textVariants } from "#registry/legion/lib/typography";
-import { isDrawn } from "#registry/legion/lib/utils";
+import { cn, isDrawn } from "#registry/legion/lib/utils";
 import { Count } from "#registry/legion/ui/count";
 
 /** A group's header in a list: one 36 px line that folds its group (LR7). It shows the fold

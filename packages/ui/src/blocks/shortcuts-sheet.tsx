@@ -1,6 +1,6 @@
-import { cn } from "cn";
 import { useMemo, useRef, useState } from "react";
 import { textVariants } from "#registry/legion/lib/typography";
+import { cn } from "#registry/legion/lib/utils";
 import { Heading } from "#registry/legion/ui/heading";
 import { Input } from "#registry/legion/ui/input";
 import { KbdSequence, type KeySteps } from "#registry/legion/ui/kbd";

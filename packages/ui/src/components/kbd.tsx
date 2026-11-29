@@ -1,7 +1,6 @@
-import { cn } from "cn";
 import { type ComponentProps, Fragment } from "react";
-
 import { textVariants } from "#registry/legion/lib/typography";
+import { cn } from "#registry/legion/lib/utils";
 
 function Kbd({ className, ...props }: ComponentProps<"kbd">) {
   return (

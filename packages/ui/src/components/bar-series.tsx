@@ -1,5 +1,5 @@
-import { cn } from "cn";
 import { useId } from "react";
+import { cn } from "#registry/legion/lib/utils";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "#registry/legion/ui/tooltip";
 

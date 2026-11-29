@@ -1,8 +1,8 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
-import { cn } from "cn";
 import type { ComponentProps } from "react";
 import { popupMotion } from "#registry/legion/lib/overlay-styles";
 import { headingVariants } from "#registry/legion/lib/typography";
+import { cn } from "#registry/legion/lib/utils";
 import { OverlayOutline, SurfaceTitleElement } from "#registry/legion/ui/heading";
 import { useIsInsideModalSurface } from "#registry/legion/ui/modal-surface-context";
 
