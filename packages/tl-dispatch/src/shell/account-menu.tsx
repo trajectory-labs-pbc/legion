@@ -47,7 +47,7 @@ export function AccountMenu({
         <span className={headingVariants({ className: "truncate", size: "group" })}>Dispatch</span>
         <ChevronsUpDownIcon aria-hidden data-icon="inline-end" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-56">
+      <DropdownMenuContent align="start" className="max-w-(--available-width) min-w-56">
         <DropdownMenuGroup>
           <DropdownMenuLabel className="truncate">Signed in as {login}</DropdownMenuLabel>
           <DropdownMenuItem
