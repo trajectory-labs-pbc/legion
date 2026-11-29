@@ -64,6 +64,8 @@ export const sharedViews: Readonly<Record<string, readonly string[]>> = {
  * upstream change to it stops the sync until it is ported or closed.
  */
 export const replacedViews: readonly string[] = [
+  "features/agents/BroadcastPage.tsx",
+  "features/agents/BroadcastsPage.tsx",
   "features/credentials/CredentialDecisionButtons.tsx",
   "features/credentials/CredentialRecordFacts.tsx",
   "features/credentials/MachineLoginPage.tsx",

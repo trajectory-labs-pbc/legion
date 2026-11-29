@@ -1,6 +1,6 @@
 import { prefetchOf } from "@/data/prefetch";
 import { lazyNamed } from "@/loading/lazy-named";
-import { groupedListLayout, recordLayout } from "@/navigation/page";
+import { groupedListLayout, listLayout, recordLayout } from "@/navigation/page";
 import { pageRoute } from "@/navigation/page-route";
 import { routes } from "@/navigation/routes";
 import type { AppPage } from "@/shell/page-layout";
@@ -8,11 +8,8 @@ import { userAgentStateQuery } from "@/upstream/queries";
 import { LiveViewRoute } from "@/upstream/widgets/live-views";
 
 const AgentsPage = lazyNamed(() => import("./page"), "AgentsListPage");
-const BroadcastsPage = lazyNamed(
-  () => import("@/upstream/views/agents/broadcasts"),
-  "BroadcastsPage"
-);
-const BroadcastPage = lazyNamed(() => import("@/upstream/views/agents/broadcast"), "BroadcastPage");
+const BroadcastsPage = lazyNamed(() => import("./broadcasts-page"), "BroadcastsPage");
+const BroadcastPage = lazyNamed(() => import("./broadcast-page"), "BroadcastPage");
 const AgentArtifactPage = lazyNamed(
   () => import("@/upstream/views/agents/artifact"),
   "AgentArtifactPage"
@@ -28,8 +25,16 @@ export const agents = {
       layout: groupedListLayout,
       prefetch: () => [prefetchOf(userAgentStateQuery())],
     }),
-    broadcasts: pageRoute({ ...routes.agents.broadcasts, element: <BroadcastsPage /> }),
-    broadcast: pageRoute({ ...routes.agents.broadcast, element: <BroadcastPage /> }),
+    broadcasts: pageRoute({
+      ...routes.agents.broadcasts,
+      element: <BroadcastsPage />,
+      layout: listLayout,
+    }),
+    broadcast: pageRoute({
+      ...routes.agents.broadcast,
+      element: <BroadcastPage />,
+      layout: recordLayout({ side: "panel" }),
+    }),
     // Draws nothing: the shell mounts live views outside the routes. The conversation is a
     // rebuilt record and frames itself (FR4).
     live: pageRoute({ ...routes.agents.live, element: <LiveViewRoute />, layout: recordLayout() }),

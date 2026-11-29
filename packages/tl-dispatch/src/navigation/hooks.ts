@@ -61,6 +61,12 @@ export function usePageSearch<Search extends string>(
   return values;
 }
 
+/** What the move to this page carried beside its address, the history entry's state: what the
+ *  page that moved here handed over, for the page to read and check. */
+export function usePageState(): unknown {
+  return useLocation().state as unknown;
+}
+
 /** The Inbox's address, as the new Inbox reads it (`inboxAddress`). */
 export function useInboxAddress(): InboxListAddress {
   const { search } = useLocation();
