@@ -1,0 +1,131 @@
+import { type BarPoint, BarSeries } from "@legion/ui/components/bar-series";
+import { Text } from "@legion/ui/components/text";
+import type { MouseEvent, ReactNode } from "react";
+
+import type { DeliveryDay } from "@/data/delivery";
+import { judged } from "./measures";
+
+const DAY_TEXT = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
+
+/** A UTC day as a reader names it: "Nov 27". */
+function dayText(day: string): string {
+  return DAY_TEXT.format(new Date(`${day}T00:00:00Z`));
+}
+
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** A day's deploys on the daily target, with the pull requests they shipped and the runs that
+ *  failed, each by the step that failed first. */
+function deployPoint(day: DeliveryDay, target: number): BarPoint {
+  const steps = [...new Set(day.failed.map((run) => run.step))];
+  const failed =
+    day.failed.length === 0
+      ? ""
+      : `; ${count(day.failed.length, "run")} failed: ${steps.join(", ")}`;
+  const label = `${dayText(day.day)}: ${count(day.deploys, "deploy")}, target ${target}, ${count(day.shipped, "pull request")} shipped${failed}${day.partial ? " (so far)" : ""}`;
+  return {
+    kind: judged(day.deploys, target, true),
+    label,
+    partial: day.partial,
+    value: day.deploys,
+  };
+}
+
+/** A day's merges, by repository, with the merged pull requests still waiting for production at
+ *  its end drawn faint behind them. */
+function mergePoint(day: DeliveryDay): BarPoint {
+  const rework = day.rework === 0 ? "" : `, ${day.rework} rework`;
+  const repos =
+    day.repos.length < 2 ? "" : ` (${day.repos.map(([repo, n]) => `${n} ${repo}`).join(", ")})`;
+  const label = `${dayText(day.day)}: ${day.merges} merged${rework}${repos}; ${day.waiting} waiting for production at the day's end${day.partial ? " (so far)" : ""}`;
+  if (day.merges === 0 && day.waiting === 0) return { kind: "empty", label, partial: day.partial };
+  return {
+    kind: "neutral",
+    label,
+    partial: day.partial,
+    value: day.merges,
+    behind: day.waiting === 0 ? undefined : { value: day.waiting, kind: "neutral" },
+  };
+}
+
+/**
+ * The window's deploys and merges on one row of days, across the content's width: a lane of the
+ * deploys a day on the daily target, met or missed, and a lane of the merges, with what still
+ * waits for production behind them. Each day's tooltip says what upstream's timeline showed at
+ * its instants: the pull requests shipped, the failed runs by their step, the merges by
+ * repository and the rework. A click on a day's column narrows the window to that day, in place of
+ * upstream's drag.
+ */
+export function DeliveryTimeline({
+  days,
+  target,
+  onDay,
+}: {
+  days: readonly DeliveryDay[];
+  /** Deploys a day. */
+  target: number;
+  /** A click on a day's column, in either lane, with the day. */
+  onDay: (day: string) => void;
+}): ReactNode {
+  const first = days[0];
+  const last = days.at(-1);
+  // A column is the lane's nth point: the click names its day by the point it landed in.
+  const pick = (event: MouseEvent<HTMLDivElement>) => {
+    if (!(event.target instanceof Element)) return;
+    const point = event.target.closest('[data-slot="bar-series-point"]');
+    if (point === null) return;
+    const points = [...event.currentTarget.querySelectorAll('[data-slot="bar-series-point"]')];
+    const day = days[points.indexOf(point)];
+    if (day !== undefined) onDay(day.day);
+  };
+  const lane = (series: ReactNode) => (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: a pointer's shortcut to one day; the keyboard sets the same window in the header's custom range.
+    // biome-ignore lint/a11y/noStaticElementInteractions: as above, the lane is a chart, not a control.
+    <div onClick={pick}>{series}</div>
+  );
+  return (
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2">
+      <Text size="caption" tone="muted">
+        Deploys
+      </Text>
+      {lane(
+        <BarSeries
+          floor={Math.max(1, target)}
+          label="Deploys and failed runs, each day"
+          points={days.map((day) => deployPoint(day, target))}
+          target={target}
+        />
+      )}
+      <Text size="caption" tone="muted">
+        Merges
+      </Text>
+      {lane(
+        <BarSeries
+          floor={1}
+          label="Merges and pull requests waiting for production, each day"
+          points={days.map(mergePoint)}
+        />
+      )}
+      {first === undefined || last === undefined ? null : (
+        <div
+          aria-hidden
+          className="col-start-2 flex justify-between"
+          data-slot="delivery-timeline-days"
+        >
+          <Text className="tabular-nums" size="caption" tone="muted">
+            {dayText(first.day)}
+          </Text>
+          {last === first ? null : (
+            <Text className="tabular-nums" size="caption" tone="muted">
+              {dayText(last.day)}
+            </Text>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

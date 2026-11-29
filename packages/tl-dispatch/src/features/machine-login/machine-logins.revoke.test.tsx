@@ -1,5 +1,5 @@
-// Upstream's features/credentials/RevocableList.test.tsx, against the rebuilt list. Only the
-// machine logins section is rebuilt; the grants and sign-ins sections stay upstream's.
+// Upstream's features/credentials/RevocableList.test.tsx, against the rebuilt machine logins list.
+// Settings' grants and sign-ins, rebuilt too, have their own tests (src/features/settings).
 // Changed from upstream, RVL-01 to RVL-07: a row's name also carries its credential id, so each
 // row's Revoke has its own accessible name; Revoke asks in a dialog, not the browser's confirm; the
 // pressed Revoke shows its revoke is out and keeps the focus; a refusal shows under its row.

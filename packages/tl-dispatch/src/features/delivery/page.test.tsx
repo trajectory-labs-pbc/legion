@@ -1,10 +1,19 @@
 import { describe, expect, test } from "bun:test";
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
+import type { ReactNode } from "react";
 
-import type { DeliveryPipelineResponse, DeliveryTimelineWithMeasures } from "@/data/delivery";
+import type {
+  DeliveryPipelineResponse,
+  DeliveryPR,
+  DeliveryRun,
+  DeliveryTimelineWithMeasures,
+} from "@/data/delivery";
+import { useAddress } from "@/navigation/hooks";
 import { renderApp } from "../../../tests/app";
 import { DeliveryBody } from "./page";
 import { PipelineBody } from "./pipeline";
+import { useWindowControl } from "./window";
 
 const spread = { max_minutes: null, median_minutes: null, p90_minutes: null };
 const flags = { confirmed: 0, pending: 0, rate: 0, rejected: 0, reverts: 0, total: 0 };
@@ -89,7 +98,172 @@ const quiet: DeliveryTimelineWithMeasures = {
   window: range,
 };
 
+const day = (date: string, deploys: number, partial = false) => ({
+  cancelled: 0,
+  concluded: deploys,
+  day: date,
+  deploys,
+  partial,
+  reached_production: deploys,
+  run_success_rate: null,
+});
+const run = (id: number, startedAt: string, overrides: Partial<DeliveryRun> = {}): DeliveryRun => ({
+  completed_at: startedAt,
+  conclusion: "success",
+  failed_jobs: null,
+  head_at: startedAt,
+  head_sha: `sha-${id}`,
+  id,
+  production: { completed_at: startedAt, conclusion: "success" },
+  prs: null,
+  root_failing_job: null,
+  started_at: startedAt,
+  url: `https://ci.example.com/runs/${id}`,
+  ...overrides,
+});
+const pr = (number: number, repo: string, overrides: Partial<DeliveryPR> = {}): DeliveryPR => ({
+  additions: null,
+  author: "ana",
+  components: null,
+  created_at: null,
+  deletions: null,
+  deploy_run: null,
+  deployed_at: null,
+  deployed_status: "waiting",
+  first_commit_at: null,
+  id: `${repo}#${number}`,
+  issue: null,
+  issue_title: null,
+  merged_at: "2026-11-01T09:00:00Z",
+  number,
+  parent_agent: null,
+  partial: false,
+  priority: null,
+  repo,
+  rework: false,
+  sessions: null,
+  title: `Change ${number}`,
+  unfetchable_reason: null,
+  url: `https://code.example.com/${repo}/pull/${number}`,
+  ...overrides,
+});
+
+/** Two days: on the first two merges in two repositories, one shipped by a deploy, and a run that
+ *  failed at its tests; on the second, still running, a rework merge that waits. */
+const busy: DeliveryTimelineWithMeasures = {
+  ...quiet,
+  window: { from: "2026-11-01T00:00:00Z", to: "2026-11-02T12:00:00Z" },
+  measures: {
+    ...quiet.measures,
+    targets: { ...quiet.measures.targets, deploys_per_day: 1 },
+    measures: {
+      ...quiet.measures.measures,
+      daily: [day("2026-11-01", 1), day("2026-11-02", 0, true)],
+    },
+  },
+  prs: [
+    pr(1, "api", { deployed_at: "2026-11-01T10:00:00Z", deployed_status: "deployed" }),
+    pr(2, "web"),
+    pr(3, "api", { merged_at: "2026-11-02T08:00:00Z", rework: true }),
+  ],
+  runs: [
+    run(10, "2026-11-01T09:30:00Z", { prs: [{ id: "api#1", title: "Change 1" }] }),
+    run(11, "2026-11-01T11:00:00Z", {
+      conclusion: "failure",
+      failed_jobs: [{ completed_at: "2026-11-01T11:10:00Z", name: "tests" }],
+      production: null,
+      root_failing_job: { completed_at: "2026-11-01T11:10:00Z", name: "tests" },
+    }),
+  ],
+};
+
+/** The texts a chart's points carry, as its hidden list gives them. */
+const pointsOf = (name: string) => {
+  const chart = screen.getByRole("img", { name });
+  const list = document.getElementById(chart.getAttribute("aria-describedby") ?? "");
+  return [...(list?.querySelectorAll("li") ?? [])].map((item) => item.textContent);
+};
+
+/** The address's search, beside what the test draws. */
+function Address(): ReactNode {
+  return <output data-testid="address">{useAddress().search}</output>;
+}
+const searchNow = () => screen.getByTestId("address").textContent;
+const withAddress = (element: ReactNode, path: string) =>
+  renderApp(
+    <>
+      {element}
+      <Address />
+    </>,
+    { path }
+  );
+
+/** The columns of a lane's chart, one a day. */
+const columnsOf = (name: string) => [
+  ...screen.getByRole("img", { name }).querySelectorAll('[data-slot="bar-series-point"]'),
+];
+
 describe("Delivery", () => {
+  test("the runs are rows under the days, the failed first, each opening its run", () => {
+    // A run still going on the second day is the newest, and still comes after the failed one.
+    const running = run(12, "2026-11-02T08:30:00Z", {
+      completed_at: null,
+      conclusion: null,
+      production: null,
+    });
+    renderApp(<DeliveryBody data={{ ...busy, runs: [...(busy.runs ?? []), running] }} />);
+    const runs = screen.getByRole("region", { name: "Runs" });
+    const rows = within(runs).getAllByRole("link");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringContaining("Run #11failed at tests"),
+      expect.stringContaining("Run #12running"),
+      expect.stringContaining("Run #10shipped 1 pull request"),
+    ]);
+    expect(rows.map((row) => row.getAttribute("href"))).toEqual([
+      "https://ci.example.com/runs/11",
+      "https://ci.example.com/runs/12",
+      "https://ci.example.com/runs/10",
+    ]);
+    expect(rows[0]?.getAttribute("target")).toBe("_blank");
+  });
+
+  test("a window with no run says so under Runs", () => {
+    renderApp(<DeliveryBody data={quiet} />);
+    const runs = screen.getByRole("region", { name: "Runs" });
+    expect(within(runs).getByText("No deploy ran in this window.")).toBeTruthy();
+  });
+
+  test("a click on a day, in either lane, narrows the window to that whole UTC day", () => {
+    withAddress(<DeliveryBody data={busy} />, "/delivery?window=7d");
+    const deploys = columnsOf("Deploys and failed runs, each day");
+    fireEvent.click(deploys[1]?.firstElementChild ?? document.body);
+    expect(searchNow()).toBe("?from=2026-11-02T00%3A00%3A00.000Z&to=2026-11-03T00%3A00%3A00.000Z");
+    const merges = columnsOf("Merges and pull requests waiting for production, each day");
+    fireEvent.click(merges[0]?.firstElementChild ?? document.body);
+    expect(searchNow()).toBe("?from=2026-11-01T00%3A00%3A00.000Z&to=2026-11-02T00%3A00%3A00.000Z");
+  });
+
+  test("the deploys and merges are one day a column, in two lanes, each day's facts in its text", () => {
+    renderApp(<DeliveryBody data={busy} />);
+    const section = screen.getByRole("region", { name: "Deploys and merges" });
+    expect(section.querySelector("canvas, [data-testid=delivery-chart]")).toBeNull();
+    expect(pointsOf("Deploys and failed runs, each day")).toEqual([
+      "Nov 1: 1 deploy, target 1, 1 pull request shipped; 1 run failed: tests (met)",
+      "Nov 2: 0 deploys, target 1, 0 pull requests shipped (so far) (missed)",
+    ]);
+    expect(pointsOf("Merges and pull requests waiting for production, each day")).toEqual([
+      "Nov 1: 2 merged (1 api, 1 web); 1 waiting for production at the day's end",
+      "Nov 2: 1 merged, 1 rework; 2 waiting for production at the day's end (so far)",
+    ]);
+    // What waits for production is drawn faint behind the day's merges.
+    const merges = screen.getByRole("img", {
+      name: "Merges and pull requests waiting for production, each day",
+    });
+    expect(merges.querySelectorAll(".fill-track")).toHaveLength(2);
+    expect(within(section).getByText("Nov 1")).toBeTruthy();
+    expect(within(section).getByText("Nov 2")).toBeTruthy();
+  });
+
   test("a window with no merge and no run draws no timeline, not an empty chart", () => {
     renderApp(<DeliveryBody data={quiet} />);
     expect(screen.queryByRole("heading", { name: "Deploys and merges" })).toBeNull();
@@ -178,5 +352,82 @@ describe("Pipeline", () => {
     expect(within(card).getByText("No runs")).toBeTruthy();
     expect(within(card).getByText("No data")).toBeTruthy();
     expect(within(card).queryByText(/runs passed|median|p90/)).toBeNull();
+  });
+});
+
+/** The window's menu and its custom range's row, placed as the page places them. */
+function WindowControl(): ReactNode {
+  const { control, range } = useWindowControl();
+  return (
+    <>
+      {control}
+      {range}
+    </>
+  );
+}
+
+const pickWindow = async (user: UserEvent, now: string, name: string) => {
+  await user.click(screen.getByRole("button", { name: `Window: ${now}` }));
+  await user.click(await screen.findByRole("menuitemradio", { name }));
+};
+
+describe("Delivery's window", () => {
+  test("a preset writes `window`, and the 28 days, the default, writes nothing", async () => {
+    const user = userEvent.setup();
+    withAddress(<WindowControl />, "/delivery");
+    await pickWindow(user, "Last 28 days", "Last 7 days");
+    expect(searchNow()).toBe("?window=7d");
+    await user.click(await screen.findByRole("button", { name: "Window: Last 7 days" }));
+    const checked = await screen.findByRole("menuitemradio", { name: "Last 7 days" });
+    expect(checked.getAttribute("aria-checked")).toBe("true");
+    await user.click(screen.getByRole("menuitemradio", { name: "Last 28 days" }));
+    expect(searchNow()).toBe("");
+  });
+
+  test("a custom range writes `from` and `to` as whole UTC days, its last day included", async () => {
+    const user = userEvent.setup();
+    withAddress(<WindowControl />, "/delivery?window=14d");
+    expect(screen.queryByRole("form", { name: "Custom range" })).toBeNull();
+    await pickWindow(user, "Last 14 days", "Custom range…");
+    const form = await screen.findByRole("form", { name: "Custom range" });
+    fireEvent.change(within(form).getByLabelText("From"), { target: { value: "2026-11-01" } });
+    fireEvent.change(within(form).getByLabelText("To"), { target: { value: "2026-11-07" } });
+    await user.click(within(form).getByRole("button", { name: "Apply" }));
+    expect(searchNow()).toBe("?from=2026-11-01T00%3A00%3A00.000Z&to=2026-11-08T00%3A00%3A00.000Z");
+    expect(screen.queryByRole("form", { name: "Custom range" })).toBeNull();
+    expect(await screen.findByRole("button", { name: "Window: Nov 1 – Nov 7" })).toBeTruthy();
+  });
+
+  test("a range named by the address is the control's, its fields filled with its days", async () => {
+    const user = userEvent.setup();
+    withAddress(<WindowControl />, "/delivery?from=2026-11-03T00:00:00Z&to=2026-11-04T00:00:00Z");
+    await user.click(screen.getByRole("button", { name: "Window: Nov 3" }));
+    const custom = await screen.findByRole("menuitemradio", { name: "Custom range…" });
+    expect(custom.getAttribute("aria-checked")).toBe("true");
+    await user.click(custom);
+    const form = await screen.findByRole("form", { name: "Custom range" });
+    expect(within(form).getByLabelText("From").getAttribute("value")).toBe("2026-11-03");
+    expect(within(form).getByLabelText("To").getAttribute("value")).toBe("2026-11-03");
+  });
+
+  test("a range that ends before it starts, or spans over 84 days, is refused and not written", async () => {
+    const user = userEvent.setup();
+    withAddress(<WindowControl />, "/delivery?window=7d");
+    await pickWindow(user, "Last 7 days", "Custom range…");
+    const form = await screen.findByRole("form", { name: "Custom range" });
+    fireEvent.change(within(form).getByLabelText("From"), { target: { value: "2026-11-07" } });
+    fireEvent.change(within(form).getByLabelText("To"), { target: { value: "2026-11-01" } });
+    await user.click(within(form).getByRole("button", { name: "Apply" }));
+    expect(within(form).getByRole("alert").textContent).toBe(
+      "The window's end must not come before its start."
+    );
+    fireEvent.change(within(form).getByLabelText("From"), { target: { value: "2026-01-01" } });
+    fireEvent.change(within(form).getByLabelText("To"), { target: { value: "2026-11-01" } });
+    await user.click(within(form).getByRole("button", { name: "Apply" }));
+    expect(within(form).getByRole("alert").textContent).toContain("at most 84 days");
+    expect(searchNow()).toBe("?window=7d");
+    await user.click(within(form).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("form", { name: "Custom range" })).toBeNull();
+    expect(searchNow()).toBe("?window=7d");
   });
 });
