@@ -8,19 +8,24 @@ import { Textarea } from "#registry/legion/ui/textarea";
 function InputGroup({
   className,
   edgeFocus = false,
+  size = "default",
   ...props
 }: ComponentProps<"div"> & {
   /** The field's focus draws on the group's own 1 px edge, in the focus colour, rather than as
    *  the offset outline: for a box that holds its own row of controls, such as a chat composer. */
   edgeFocus?: boolean;
+  /** `default` is a form's 32 px field; `sm` is a header's 28 px one, a header control's height. */
+  size?: "default" | "sm";
 }) {
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot lay out an inline field
     <div
       data-slot="input-group"
+      data-size={size}
       role="group"
       className={cn(
-        "group/input-group relative flex h-8 w-full min-w-0 items-center rounded-md border border-input bg-field",
+        "group/input-group relative flex w-full min-w-0 items-center rounded-md border border-input bg-field",
+        size === "sm" ? "h-control-sm" : "h-8",
         edgeFocus
           ? "has-[[data-slot=input-group-control]:focus-visible]:outline-1 has-[[data-slot=input-group-control]:focus-visible]:-outline-offset-1 has-[[data-slot=input-group-control]:focus-visible]:outline-focus"
           : "has-[[data-slot=input-group-control]:focus-visible]:outline-2 has-[[data-slot=input-group-control]:focus-visible]:outline-offset-2 has-[[data-slot=input-group-control]:focus-visible]:outline-focus",

@@ -19,6 +19,7 @@ import {
   replyToMessageDelivery,
 } from "../../../dispatch/e2e/api";
 import { expect, type Page } from "../test";
+import { expectHeaderFits } from "./header-fit";
 import type { TourStop, TourSurface } from "./tour-stop";
 
 const AGENT = { as: "agent" } as const;
@@ -307,7 +308,15 @@ export const tour: TourSurface = {
     );
 
     return [
-      { name: "agents", path: "/agents", ready: waitForForkList },
+      {
+        name: "agents",
+        path: "/agents",
+        ready: async (page) => {
+          await waitForForkList(page);
+          // On a phone the search and Filter are glyphs, so the title keeps the row.
+          await expectHeaderFits(page);
+        },
+      },
       {
         name: "live",
         path: `/agents/${planner.session_id}/live`,
