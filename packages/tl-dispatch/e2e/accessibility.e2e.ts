@@ -398,8 +398,8 @@ const signedOutRegions: readonly Region[] = [
   },
 ];
 
-/** The pages the fork draws, each read at every width with upstream's views and what a region
- *  leaves out hidden. */
+/** The pages the fork draws, each read at every width with each `data-upstream-view` mark that
+ *  holds no fork mark, and what a region leaves out, hidden. */
 const forkPages: readonly Region[] = [
   { ...onInbox, name: "Inbox's frame", selector: SHELL },
   machineLoginListed,
