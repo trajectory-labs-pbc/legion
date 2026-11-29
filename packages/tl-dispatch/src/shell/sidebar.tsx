@@ -78,49 +78,62 @@ function PinnedAgentRow({
 
 function ItemRows({
   items,
-  keyInTooltip = false,
   onNavigate,
   page,
 }: {
   items: readonly SidebarItem[];
-  /** The row shows the name alone, and its tooltip the key: a project's key repeats its name. */
-  keyInTooltip?: boolean;
   onNavigate: (() => void) | undefined;
   page: typeof issue.routes.issue | typeof project.routes.overview;
 }) {
   return (
     <ul className="flex flex-col gap-0.5">
-      {items.map((item) => {
-        const row = (
+      {items.map((item) => (
+        <li key={item.key}>
           <NavRow
             aria-current={item.current ? "page" : undefined}
             render={<PageLink onClick={onNavigate} page={page} params={{ key: item.key }} />}
           >
-            {keyInTooltip ? (
-              <span className="truncate">{item.text || item.key}</span>
-            ) : (
-              <>
-                <span className={textVariants({ className: "shrink-0", weight: "medium" })}>
-                  {item.key}
-                </span>
-                <span className="truncate text-muted-foreground">{item.text}</span>
-              </>
-            )}
+            <span className={textVariants({ className: "shrink-0", weight: "medium" })}>
+              {item.key}
+            </span>
+            <span className="truncate text-muted-foreground">{item.text}</span>
             <Count className="ml-auto" value={item.openAsks} />
           </NavRow>
-        );
-        return (
-          <li key={item.key}>
-            {keyInTooltip ? (
-              <LabelTooltip label={item.key} side="right">
-                {row}
-              </LabelTooltip>
-            ) : (
-              row
-            )}
-          </li>
-        );
-      })}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A project's row shows its name; its key, a second form of the name, is in the tooltip. */
+function ProjectRows({
+  items,
+  onNavigate,
+}: {
+  items: readonly SidebarItem[];
+  onNavigate: (() => void) | undefined;
+}) {
+  return (
+    <ul className="flex flex-col gap-0.5">
+      {items.map((item) => (
+        <li key={item.key}>
+          <LabelTooltip label={item.key} side="right">
+            <NavRow
+              aria-current={item.current ? "page" : undefined}
+              render={
+                <PageLink
+                  onClick={onNavigate}
+                  page={project.routes.overview}
+                  params={{ key: item.key }}
+                />
+              }
+            >
+              <span className="truncate">{item.text}</span>
+              <Count className="ml-auto" value={item.openAsks} />
+            </NavRow>
+          </LabelTooltip>
+        </li>
+      ))}
     </ul>
   );
 }
@@ -229,14 +242,7 @@ export function SidebarView({
         {(items) => <ItemRows items={items} onNavigate={onNavigate} page={issue.routes.issue} />}
       </SidebarSection>
       <SidebarSection heading="Projects" noun="projects" read={data.projects}>
-        {(items) => (
-          <ItemRows
-            items={items}
-            keyInTooltip
-            onNavigate={onNavigate}
-            page={project.routes.overview}
-          />
-        )}
+        {(items) => <ProjectRows items={items} onNavigate={onNavigate} />}
       </SidebarSection>
     </nav>
   );
