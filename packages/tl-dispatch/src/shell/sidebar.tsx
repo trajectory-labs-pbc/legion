@@ -115,13 +115,18 @@ function ProjectRows({
   return (
     <ul className="flex flex-col gap-0.5">
       {items.map((item) => {
-        const keyShown = item.text === "" || (repeated.has(item.text) && item.text !== item.key);
+        // Where the row puts its key, decided once, the first case winning.
+        const keyPlace =
+          item.text === ""
+            ? "row"
+            : item.text === item.key
+              ? "none"
+              : repeated.has(item.text)
+                ? "row"
+                : "tooltip";
         return (
           <li key={item.key}>
-            <LabelTooltip
-              label={keyShown || item.text === item.key ? undefined : item.key}
-              side="right"
-            >
+            <LabelTooltip label={keyPlace === "tooltip" ? item.key : undefined} side="right">
               <NavRow
                 aria-current={item.current ? "page" : undefined}
                 render={
@@ -133,7 +138,7 @@ function ProjectRows({
                 }
               >
                 {item.text === "" ? null : <span className="truncate">{item.text}</span>}
-                {keyShown ? (
+                {keyPlace === "row" ? (
                   <span className="shrink-0 text-muted-foreground">{item.key}</span>
                 ) : null}
                 <Count className="ml-auto" value={item.openAsks} />
