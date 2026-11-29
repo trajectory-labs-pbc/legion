@@ -5,7 +5,7 @@
 // own axe run reads those. Fork elements passed into a marked component sit in a
 // `data-fork-view` mark inside it, which the scan reads again. The run seeds, so it is local
 // only: the deployed mode leaves this file out (modes.ts).
-// It also probes the pointer target of each small control the app draws (PT2).
+// It also probes the pointer target of each small control on the machine login page (PT2).
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator } from "@playwright/test";
 
@@ -460,12 +460,14 @@ const CONTROLS = [
   "[role=treeitem]",
   '[tabindex]:not([tabindex="-1"])',
 ].join(", ");
-/** PT2's holders (keyboard-and-feedback.md). HTML lets a `button` take the link or tree row role,
- *  not the region, group or tab panel role. */
+/** PT2's holders (keyboard-and-feedback.md). HTML lets a `button` take the link, tree row or option
+ *  role, not the row, region, group or tab panel role. */
 const HOLDERS = [
   "a[href]:not([role])",
   "[role=link]",
   "[role=treeitem]",
+  "[role=option]",
+  "[role=row]",
   `:not(${NATIVE_CONTROLS}):is([tabindex]:not([role]), [role=region], [role=group], [role=tabpanel])`,
 ].join(", ");
 
@@ -501,7 +503,8 @@ async function cutRows(page: Page): Promise<Locator> {
  *  visible or not, and each other control that does not hold it whose target meets its target.
  *  Left out: what the control holds, an element 1 px or less on a side (as Base UI's focus guards
  *  are) or not visible, Base UI's hidden inputs (an input that is `aria-hidden` at
- *  `tabindex="-1"`), and the other thumbs of the same slider. */
+ *  `tabindex="-1"`), and the other thumbs of the same slider. A pseudo-element click area on a
+ *  control that is not small (a row's `::before`) is not measured: that control's target is its box. */
 async function targetFaults(control: Locator): Promise<{ misses: string[]; meets: string[] }> {
   await control.scrollIntoViewIfNeeded();
   return control.evaluate(
@@ -666,7 +669,7 @@ test("a small control whose square meets a small control's band meets it", async
   expect(await targetFaults(control)).toEqual({ misses: [], meets: [expect.any(String)] });
 });
 
-test("a region, a group, a tab panel, a link or a tree row holds a small control, and any other control that holds one meets it", async ({
+test("a region, a group, a tab panel, a link, a tree row, an option or a grid row holds a small control, and any other control that holds one meets it", async ({
   page,
 }) => {
   const checkbox = '<span data-slot="checkbox" role="checkbox" aria-checked="false"></span>';
