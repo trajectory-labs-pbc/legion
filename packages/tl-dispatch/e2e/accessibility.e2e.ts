@@ -684,6 +684,8 @@ test("a region, a group, a tab panel, a link or a tree row holds a small control
     <div role="treeitem" aria-selected="false" tabindex="0">${checkbox}</div>
     <a href="#row">${checkbox}</a>
     <div role="link" tabindex="0">${checkbox}</div>
+    <div role="listbox"><div role="option" aria-selected="false" tabindex="-1">${checkbox}</div></div>
+    <div role="grid"><div role="row" tabindex="0">${checkbox}</div></div>
     <button type="button" tabindex="0">${checkbox}</button>
     <button type="button" role="group">${checkbox}</button>
     <details open><summary tabindex="0">${checkbox}</summary></details>
@@ -699,6 +701,8 @@ test("a region, a group, a tab panel, a link or a tree row holds a small control
   const meets: string[][] = [];
   for (const control of await controls.all()) meets.push((await targetFaults(control)).meets);
   expect(meets).toEqual([
+    [],
+    [],
     [],
     [],
     [],
