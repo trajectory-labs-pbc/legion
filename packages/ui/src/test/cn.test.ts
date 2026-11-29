@@ -23,15 +23,9 @@ const GROUPS = new Map([
   ["shadow", ["shadow", "lg"]],
   ["spacing", ["h", "10"]],
 ] as const);
-// The aliases cn reads right without the theme: a colour, a font family, a default, an animation
-// (cn takes any `animate-*` value) and a breakpoint (a variant, in no class group).
-const READ_WITHOUT_THE_THEME = [
-  /^--color-/,
-  /^--font-(?!weight-)/,
-  /^--default-/,
-  /^--animate-/,
-  /^--breakpoint-/,
-];
+// The aliases cn reads right without the theme: a colour, a font family, a default and an animation
+// (cn takes any `animate-*` value).
+const READ_WITHOUT_THE_THEME = [/^--color-/, /^--font-(?!weight-)/, /^--default-/, /^--animate-/];
 // Every alias in the theme's `@theme` blocks.
 const aliases: string[] = [];
 postcss.parse(readFileSync(join(src, "styles/theme.css"), "utf8")).walkAtRules("theme", (block) => {
