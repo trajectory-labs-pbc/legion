@@ -2,7 +2,7 @@
 
 The list was read from upstream's code and tests at the prototype's head `498750d4e`. Each row of a rebuilt region gets a test whose name starts with its id.
 
-Summary: upstream's live view has 79 features here. The prototype has 19, has 17 partly, and is missing 43. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
+Summary: upstream's live view has 79 features here. The prototype has 21, has 17 partly, and is missing 41. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
 
 Short names in the table:
 - `AV/` is `dispatch/web/src/features/agent-view/`, and `CV/` is `dispatch/web/src/features/conversation/`.
@@ -23,7 +23,7 @@ Short names in the table:
 | LV-8 | header | Pin and unpin the agent; the rail lists it | `ACP:431`; `ACP.test:2997,3021` | Missing |
 | LV-9 | transcript | "Could not load your messages with this session" when the stored read fails | `ACP:438` | Missing |
 | LV-10 | transcript | "This Dispatch cannot reach the session's conversation" when the stream is refused | `ACP:443`; `ACP.test:1365` | Partly: the header says "Conversation unavailable" |
-| LV-11 | composer | A warning that the session advertises no delivery mode, and why | `ACP:449`, `CV/delivery.ts:90`; `ACP.test:1159` | Missing |
+| LV-11 | composer | A warning that the session advertises no delivery mode, and why | `ACP:449`, `CV/delivery.ts:90`; `ACP.test:1159` | Has: a warning above the box, said only of a session a current list holds (`proto/data/agent-conversation.ts`, `deliveryChoice`) |
 | LV-12 | transcript | The empty slot says why it is empty: not answering, missed heartbeats, left the list, or nothing yet | `ACP:126-199`; `ACP.test:1863,2184` | Partly: always "Nothing yet", also while it connects |
 | LV-13 | transcript | A line above the turns while the session is silent, by the relay's word, the registry's, or both; kept through a reconnect | `AV/AgentThread.tsx:552`; `ACP.test:1884,1934,2158` | Missing |
 | LV-14 | transcript | Streamed turns: the newest snapshot of each wins, ordered by the session's clock | `AV/conversation.ts:207`; `AV/conversation.test:50,60` | Has, through upstream's `useAgentStream` |
@@ -46,9 +46,9 @@ Short names in the table:
 | LV-31 | composer | A message box that grows, Enter sends, a Send button | `AV/AgentThread.tsx:633-656`; `ACP.test:2517` | Has |
 | LV-32 | composer | Send works while the session is mid-turn | `ACP.test:2490,2517` | Has |
 | LV-33 | composer | With an empty box, a press on Send is refused and says "Type a message first." | `AV/AgentThread.tsx:514-522`; `ACP.test:2546,3242` | Partly: Send is greyed, with no reason |
-| LV-34 | composer | The placeholder names the agent, the delivery mode and "/ for commands" | `ACP:483-487` | Partly: "Message <name>…" |
+| LV-34 | composer | The placeholder names the agent, the delivery mode and "/ for commands" | `ACP:483-487` | Partly: "Message <name> — delivered as <mode>…", without "/ for commands" |
 | LV-35 | composer | The draft stays with its session, across a move to another and a sleep | `AV/AgentRuntimeThread.tsx:264`; `ACP.test:2773,2793` | Has (`proto/data/agent-conversation.ts:206`) |
-| LV-36 | composer | Delivery mode picker: Send, Aside, BTW, narrowed to what the session takes | `ACP:204-215,510`; `ACP.test:865,2897` | Missing: the mode is picked for the person, the first of Send, Aside, BTW the session lists |
+| LV-36 | composer | Delivery mode picker: Send, Aside, BTW, narrowed to what the session takes | `ACP:204-215,510`; `ACP.test:865,2897` | Has: a menu in the composer's foot row (`proto/parts/conversation/delivery-mode-picker.tsx`) |
 | LV-37 | composer | Each press is its own keyed write, sent behind the earlier ones; leaving the view leaves it being tried | `CV/useSessionSends.ts`; `ACP.test:935,976,1028,2703` | Has, through upstream's hook |
 | LV-38 | turn | A message not yet made shows as "Your message" with its state: Waiting to send, Sending…, Still sending | `CV/PendingSendTurn.tsx`; `ACP.test:1028,2628` | Partly: a bubble with Queued, Sending, Still sending or Not sent |
 | LV-39 | turn | A refused send says why, with Retry and Discard | `CV/PendingSendTurn.tsx:54-74`; `ACP.test:1091,2600` | Missing: "Not sent" and no control, so the message is stuck |

@@ -1,6 +1,7 @@
 import { RecordHeader } from "@legion/ui/blocks/record-header";
 import { RecordTitle } from "@legion/ui/blocks/record-view";
 import { EmptyState } from "@legion/ui/blocks/states";
+import { Alert, AlertTitle } from "@legion/ui/components/alert";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
 import { MessagesSquareIcon } from "lucide-react";
@@ -16,8 +17,9 @@ import {
   useAgentConversation,
 } from "@/data/agent-conversation";
 import {
+  Composer,
+  DeliveryModePicker,
   Message,
-  MessageBox,
   MessageList,
   ToolCallLine,
   TurnsSkeleton,
@@ -139,10 +141,24 @@ export function AgentConversation({
           conversation.turns.map((turn) => <TurnView key={turn.key} now={now} turn={turn} />)
         )}
       </MessageList>
-      <MessageBox
+      <Composer
         label={`Message ${conversation.agentName}`}
+        notice={
+          conversation.noDelivery === undefined ? undefined : (
+            <Alert size="compact" variant="warning">
+              <AlertTitle>{conversation.noDelivery}</AlertTitle>
+            </Alert>
+          )
+        }
         onChange={conversation.setDraft}
-        placeholder={`Message ${conversation.agentName}…`}
+        placeholder={`Message ${conversation.agentName} — delivered as ${conversation.delivery.label}…`}
+        tools={
+          <DeliveryModePicker
+            mode={conversation.delivery.mode}
+            modes={conversation.delivery.modes}
+            onPick={conversation.delivery.pick}
+          />
+        }
         value={conversation.draft}
       />
     </section>

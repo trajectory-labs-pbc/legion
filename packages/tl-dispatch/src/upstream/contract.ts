@@ -5,7 +5,12 @@ export type {
   AgentStreamToolResult,
   MessageDeliveryMode,
 } from "@legion/contracts";
-export { ISSUE_STATUSES, type IssueStatus, isIssueStatus } from "@legion/contracts";
+export {
+  DELIVERY_CAPABILITIES,
+  ISSUE_STATUSES,
+  type IssueStatus,
+  isIssueStatus,
+} from "@legion/contracts";
 export type {
   Agent,
   ApproverGrantResp,

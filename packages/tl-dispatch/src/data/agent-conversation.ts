@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import type {
-  AgentStreamMessage,
-  AgentStreamToolResult,
-  Message,
-  MessageDeliveryMode,
+import {
+  type AgentStreamMessage,
+  type AgentStreamToolResult,
+  DELIVERY_CAPABILITIES,
+  type Message,
+  type MessageDeliveryMode,
 } from "@/upstream/contract";
 import {
   type AgentStreamStatus,
@@ -16,7 +17,14 @@ import {
   useMarkRepliesRead,
   useSessionSends,
 } from "@/upstream/data-hooks";
-import { type AgentConversation, type HeldSend, storedMessages } from "@/upstream/logic/agents";
+import {
+  type AgentConversation,
+  deliveryModesOf,
+  type HeldSend,
+  MODE_LABELS,
+  noDeliveryLine,
+  storedMessages,
+} from "@/upstream/logic/agents";
 import { agentMessagesQuery } from "@/upstream/queries";
 
 import { useSession } from "./session";
@@ -182,8 +190,45 @@ export function conversationTurns({
     .sort((left, right) => left.at.getTime() - right.at.getTime());
 }
 
-/** The order a session's delivery modes are offered in: Send, then Aside, then BTW. */
-const MODES: readonly MessageDeliveryMode[] = ["steer", "aside", "btw"];
+/** Where each mode stands in the picker, as upstream's live view orders them: Send first, since
+ *  it is Enter at the session's terminal, then Aside, then BTW. */
+const MODE_ORDER: Record<MessageDeliveryMode, number> = { steer: 0, aside: 1, btw: 2 };
+
+/** One mode the picker offers, with the word upstream names it by everywhere. */
+export interface DeliveryOption {
+  readonly value: MessageDeliveryMode;
+  readonly label: string;
+}
+
+/**
+ * The modes a person can send to a session in, and the one a send goes in, by upstream's rules:
+ * the modes the session lists, in `MODE_ORDER`; every mode while the session list is not current
+ * (loading, refilling, unreachable), rather than what an old list says; Aside alone for a session
+ * that lists none, or that a current list does not hold, so a send to it records a failed
+ * attempt. `warning` says that, with why, only of a session a current list holds
+ * (`capabilities` is undefined for one it does not), so it never names a session the list has
+ * not read. The person's pick holds only while the session still offers it.
+ */
+export function deliveryChoice({
+  capabilities,
+  current,
+  picked,
+}: {
+  capabilities: readonly string[] | undefined;
+  current: boolean;
+  picked: MessageDeliveryMode | null;
+}): { modes: DeliveryOption[]; mode: MessageDeliveryMode; warning: string | undefined } {
+  const listed = deliveryModesOf(current ? (capabilities ?? []) : DELIVERY_CAPABILITIES).sort(
+    (left, right) => MODE_ORDER[left] - MODE_ORDER[right]
+  );
+  const values: MessageDeliveryMode[] = listed.length === 0 ? ["aside"] : listed;
+  const mode = picked !== null && values.includes(picked) ? picked : (values[0] ?? "aside");
+  return {
+    modes: values.map((value) => ({ value, label: MODE_LABELS[value] })),
+    mode,
+    warning: current && capabilities !== undefined ? noDeliveryLine(capabilities) : undefined,
+  };
+}
 
 /**
  * A session's live conversation and the person's sends to it: upstream's live stream, the
@@ -198,9 +243,14 @@ export function useAgentConversation(sessionId: string, front: boolean) {
   const session = useSession();
   const viewer = session.state === "ready" ? session.data.login : undefined;
   const agentName = useAgentText().sessionText(sessionId, undefined);
-  const agent = useAgents(true, true).agents.find((row) => row.session_id === sessionId);
-  const capabilities = agent?.capabilities ?? [];
-  const mode = MODES.find((candidate) => capabilities.includes(candidate)) ?? "aside";
+  const agents = useAgents(true, true);
+  const agent = agents.agents.find((row) => row.session_id === sessionId);
+  const [picked, setPicked] = useState<MessageDeliveryMode | null>(null);
+  const { modes, mode, warning } = deliveryChoice({
+    capabilities: agent === undefined ? undefined : (agent.capabilities ?? []),
+    current: agents.current,
+    picked,
+  });
 
   const views = useLiveViews();
   const [draft, setDraftState] = useState(() => views.draft(sessionId));
@@ -227,6 +277,10 @@ export function useAgentConversation(sessionId: string, front: boolean) {
     turns,
     draft,
     setDraft,
+    /** The modes the session takes, the one a send goes in, and the person's pick. */
+    delivery: { modes, mode, pick: setPicked, label: MODE_LABELS[mode] },
+    /** Why the session takes no message, for a listed session whose list holds no mode. */
+    noDelivery: warning,
     /** Sends the draft as one message of its own, behind any still being tried. */
     send: () => {
       const body = draft.trim();
