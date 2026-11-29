@@ -309,6 +309,11 @@
           "target": "@ui/alert.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
@@ -351,6 +356,11 @@
           "target": "@ui/spinner.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/overlay-styles.ts",
           "type": "registry:lib",
           "target": "@lib/overlay-styles.ts"
@@ -383,6 +393,11 @@
           "target": "@ui/badge.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/utils.ts",
           "type": "registry:lib",
           "target": "@lib/utils.ts"
@@ -400,6 +415,11 @@
           "target": "@ui/avatar.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/utils.ts",
           "type": "registry:lib",
           "target": "@lib/utils.ts"
@@ -415,6 +435,11 @@
           "path": "packages/ui/src/components/badge.tsx",
           "type": "registry:ui",
           "target": "@ui/badge.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
         },
         {
           "path": "packages/ui/src/lib/utils.ts",
@@ -437,6 +462,11 @@
           "path": "packages/ui/src/components/tooltip.tsx",
           "type": "registry:ui",
           "target": "@ui/tooltip.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
         },
         {
           "path": "packages/ui/src/lib/overlay-styles.ts",
@@ -466,6 +496,11 @@
           "target": "@ui/glyph.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/utils.ts",
           "type": "registry:lib",
           "target": "@lib/utils.ts"
@@ -481,6 +516,11 @@
           "path": "packages/ui/src/components/breadcrumb.tsx",
           "type": "registry:ui",
           "target": "@ui/breadcrumb.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
         },
         {
           "path": "packages/ui/src/lib/utils.ts",
@@ -510,6 +550,11 @@
           "target": "@ui/spinner.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/utils.ts",
           "type": "registry:lib",
           "target": "@lib/utils.ts"
@@ -532,6 +577,11 @@
           "target": "@ui/heading.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
@@ -552,6 +602,11 @@
           "path": "packages/ui/src/components/checkbox.tsx",
           "type": "registry:ui",
           "target": "@ui/checkbox.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
         },
         {
           "path": "packages/ui/src/lib/utils.ts",
@@ -618,6 +673,11 @@
           "target": "@ui/textarea.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/overlay-styles.ts",
           "type": "registry:lib",
           "target": "@lib/overlay-styles.ts"
@@ -665,6 +725,11 @@
           "target": "@ui/modal-surface-context.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/overlay-styles.ts",
           "type": "registry:lib",
           "target": "@lib/overlay-styles.ts"
@@ -690,6 +755,11 @@
           "path": "packages/ui/src/components/count.tsx",
           "type": "registry:ui",
           "target": "@ui/count.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
         },
         {
           "path": "packages/ui/src/lib/typography.ts",
@@ -729,6 +799,11 @@
           "target": "@ui/modal-surface-context.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/overlay-styles.ts",
           "type": "registry:lib",
           "target": "@lib/overlay-styles.ts"
@@ -764,6 +839,11 @@
           "path": "packages/ui/src/components/modal-surface-context.tsx",
           "type": "registry:ui",
           "target": "@ui/modal-surface-context.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
         },
         {
           "path": "packages/ui/src/lib/overlay-styles.ts",
@@ -808,6 +888,11 @@
           "target": "@ui/modal-surface-context.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/overlay-styles.ts",
           "type": "registry:lib",
           "target": "@lib/overlay-styles.ts"
@@ -835,6 +920,11 @@
           "target": "@ui/fact.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/utils.ts",
           "type": "registry:lib",
           "target": "@lib/utils.ts"
@@ -852,6 +942,11 @@
           "target": "@ui/glyph.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/utils.ts",
           "type": "registry:lib",
           "target": "@lib/utils.ts"
@@ -867,6 +962,11 @@
           "path": "packages/ui/src/components/heading.tsx",
           "type": "registry:ui",
           "target": "@ui/heading.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
         },
         {
           "path": "packages/ui/src/lib/typography.ts",
@@ -891,6 +991,11 @@
           "target": "@ui/hover-card.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/overlay-styles.ts",
           "type": "registry:lib",
           "target": "@lib/overlay-styles.ts"
@@ -911,6 +1016,11 @@
           "path": "packages/ui/src/components/input.tsx",
           "type": "registry:ui",
           "target": "@ui/input.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
         },
         {
           "path": "packages/ui/src/lib/utils.ts",
@@ -955,6 +1065,11 @@
           "target": "@ui/textarea.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/utils.ts",
           "type": "registry:lib",
           "target": "@lib/utils.ts"
@@ -970,6 +1085,11 @@
           "path": "packages/ui/src/components/kbd.tsx",
           "type": "registry:ui",
           "target": "@ui/kbd.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
         },
         {
           "path": "packages/ui/src/lib/typography.ts",
@@ -992,6 +1112,11 @@
           "path": "packages/ui/src/components/label.tsx",
           "type": "registry:ui",
           "target": "@ui/label.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
         },
         {
           "path": "packages/ui/src/lib/utils.ts",
@@ -1023,6 +1148,11 @@
           "target": "@ui/nav.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/utils.ts",
           "type": "registry:lib",
           "target": "@lib/utils.ts"
@@ -1048,6 +1178,11 @@
           "path": "packages/ui/src/components/modal-surface-context.tsx",
           "type": "registry:ui",
           "target": "@ui/modal-surface-context.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
         },
         {
           "path": "packages/ui/src/lib/overlay-styles.ts",
@@ -1077,6 +1212,11 @@
           "target": "@ui/radio-group.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/utils.ts",
           "type": "registry:lib",
           "target": "@lib/utils.ts"
@@ -1097,6 +1237,11 @@
           "path": "packages/ui/src/components/select.tsx",
           "type": "registry:ui",
           "target": "@ui/select.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
         },
         {
           "path": "packages/ui/src/lib/overlay-styles.ts",
@@ -1124,6 +1269,11 @@
           "path": "packages/ui/src/components/separator.tsx",
           "type": "registry:ui",
           "target": "@ui/separator.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
         },
         {
           "path": "packages/ui/src/lib/utils.ts",
@@ -1158,6 +1308,11 @@
           "target": "@ui/modal-surface-context.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/overlay-styles.ts",
           "type": "registry:lib",
           "target": "@lib/overlay-styles.ts"
@@ -1185,6 +1340,11 @@
           "target": "@ui/skeleton.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/utils.ts",
           "type": "registry:lib",
           "target": "@lib/utils.ts"
@@ -1202,6 +1362,11 @@
           "target": "@ui/slider.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/utils.ts",
           "type": "registry:lib",
           "target": "@lib/utils.ts"
@@ -1217,6 +1382,11 @@
           "path": "packages/ui/src/components/spinner.tsx",
           "type": "registry:ui",
           "target": "@ui/spinner.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
         },
         {
           "path": "packages/ui/src/lib/utils.ts",
@@ -1241,6 +1411,11 @@
           "target": "@ui/glyph.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/utils.ts",
           "type": "registry:lib",
           "target": "@lib/utils.ts"
@@ -1258,6 +1433,11 @@
           "target": "@ui/switch.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/utils.ts",
           "type": "registry:lib",
           "target": "@lib/utils.ts"
@@ -1273,6 +1453,11 @@
           "path": "packages/ui/src/components/table.tsx",
           "type": "registry:ui",
           "target": "@ui/table.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
         },
         {
           "path": "packages/ui/src/lib/typography.ts",
@@ -1297,6 +1482,11 @@
           "target": "@ui/tabs.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/utils.ts",
           "type": "registry:lib",
           "target": "@lib/utils.ts"
@@ -1312,6 +1502,11 @@
           "path": "packages/ui/src/components/text.tsx",
           "type": "registry:ui",
           "target": "@ui/text.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
         },
         {
           "path": "packages/ui/src/lib/typography.ts",
@@ -1336,6 +1531,11 @@
           "target": "@ui/textarea.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/utils.ts",
           "type": "registry:lib",
           "target": "@lib/utils.ts"
@@ -1351,6 +1551,11 @@
           "path": "packages/ui/src/components/time.tsx",
           "type": "registry:ui",
           "target": "@ui/time.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
         },
         {
           "path": "packages/ui/src/lib/format.ts",
@@ -1400,6 +1605,11 @@
           "target": "@ui/spinner.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/overlay-styles.ts",
           "type": "registry:lib",
           "target": "@lib/overlay-styles.ts"
@@ -1427,6 +1637,11 @@
           "target": "@ui/toggle.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/utils.ts",
           "type": "registry:lib",
           "target": "@lib/utils.ts"
@@ -1449,6 +1664,11 @@
           "target": "@ui/toggle.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/utils.ts",
           "type": "registry:lib",
           "target": "@lib/utils.ts"
@@ -1464,6 +1684,11 @@
           "path": "packages/ui/src/components/tooltip.tsx",
           "type": "registry:ui",
           "target": "@ui/tooltip.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
         },
         {
           "path": "packages/ui/src/lib/overlay-styles.ts",
@@ -1491,6 +1716,11 @@
           "path": "packages/ui/src/components/tooltip.tsx",
           "type": "registry:ui",
           "target": "@ui/tooltip.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
         },
         {
           "path": "packages/ui/src/lib/overlay-styles.ts",
@@ -1530,6 +1760,11 @@
           "target": "@ui/spinner.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
@@ -1557,6 +1792,11 @@
           "target": "@ui/count.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
@@ -1577,6 +1817,11 @@
           "path": "packages/ui/src/blocks/list-row.tsx",
           "type": "registry:component",
           "target": "@components/list-row.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
         },
         {
           "path": "packages/ui/src/lib/typography.ts",
@@ -1601,6 +1846,11 @@
           "target": "@components/list-view.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/utils.ts",
           "type": "registry:lib",
           "target": "@lib/utils.ts"
@@ -1621,6 +1871,11 @@
           "path": "packages/ui/src/components/heading.tsx",
           "type": "registry:ui",
           "target": "@ui/heading.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
         },
         {
           "path": "packages/ui/src/lib/typography.ts",
@@ -1665,6 +1920,11 @@
           "target": "@ui/truncated-text.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/overlay-styles.ts",
           "type": "registry:lib",
           "target": "@lib/overlay-styles.ts"
@@ -1700,6 +1960,11 @@
           "path": "packages/ui/src/components/truncated-text.tsx",
           "type": "registry:ui",
           "target": "@ui/truncated-text.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
         },
         {
           "path": "packages/ui/src/lib/overlay-styles.ts",
@@ -1746,6 +2011,11 @@
           "target": "@ui/heading.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/header-styles.ts",
           "type": "registry:lib",
           "target": "@lib/header-styles.ts"
@@ -1773,6 +2043,11 @@
           "target": "@components/record-view.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/utils.ts",
           "type": "registry:lib",
           "target": "@lib/utils.ts"
@@ -1788,6 +2063,11 @@
           "path": "packages/ui/src/blocks/selection-bar.tsx",
           "type": "registry:component",
           "target": "@components/selection-bar.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
         },
         {
           "path": "packages/ui/src/lib/typography.ts",
@@ -1825,6 +2105,11 @@
           "path": "packages/ui/src/components/text.tsx",
           "type": "registry:ui",
           "target": "@ui/text.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
         },
         {
           "path": "packages/ui/src/lib/typography.ts",
@@ -1879,6 +2164,11 @@
           "target": "@ui/sheet.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/overlay-styles.ts",
           "type": "registry:lib",
           "target": "@lib/overlay-styles.ts"
@@ -1916,6 +2206,11 @@
           "target": "@ui/text.tsx"
         },
         {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
+        },
+        {
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
@@ -1946,6 +2241,11 @@
           "path": "packages/ui/src/components/heading.tsx",
           "type": "registry:ui",
           "target": "@ui/heading.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-theme.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-theme.ts"
         },
         {
           "path": "packages/ui/src/lib/header-styles.ts",

@@ -269,9 +269,9 @@ const generated = await generate();
 
 describe("the generated CSS", () => {
   it("is built from every source directory and every stylesheet", () => {
-    const sourced = base.sources.map((source) =>
-      relative(src, resolve(source.base, source.pattern))
-    );
+    const sourced = base.sources
+      .filter((source) => !source.negated)
+      .map((source) => relative(src, resolve(source.base, source.pattern)));
     const directories = readdirSync(src, { withFileTypes: true })
       .filter((entry) => entry.isDirectory() && !["styles", "test"].includes(entry.name))
       .map((entry) => entry.name);

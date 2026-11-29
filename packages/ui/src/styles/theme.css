@@ -11,6 +11,8 @@
 @source "../blocks";
 @source "../components";
 @source "../lib";
+/* cn's theme names classes as keys, which are not classes to draw. */
+@source not "../lib/cn-theme.ts";
 
 @theme inline {
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
