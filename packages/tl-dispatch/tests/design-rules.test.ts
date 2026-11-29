@@ -394,6 +394,17 @@ const REFUSED: readonly [string, string, string][] = [
     '<p className={cn("border-l-4 border-primary", c && "border-l-border")} />',
     "coloured left border",
   ],
+  // An object or an array constant gives one of its values: its reset may be absent.
+  [
+    "tsx",
+    'const EDGE = { off: "!border-l-0", on: "" };\n<p className={cn("border-l-4 border-primary", EDGE[state])} />;',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    'const EDGES = ["!border-l-0", ""];\n<p className={cn("border-l-4 border-primary", EDGES[i])} />;',
+    "coloured left border",
+  ],
 ];
 
 const ALLOWED: readonly [string, string][] = [
@@ -515,6 +526,8 @@ const ALLOWED: readonly [string, string][] = [
   ["css", ".r { border-color: var(--primary); border-left: 4px; }"],
   // A reset outside any condition counts.
   ["tsx", '<p className={cn("border-l-4 border-primary", c && "pl-2", "!border-l-0")} />'],
+  // A string constant gives all its words.
+  ["tsx", 'const OFF = "!border-l-0";\n<p className={cn("border-l-4 border-primary", OFF)} />;'],
 ];
 
 /** Controls whose path decides: each file, its text, and the rules it breaks, none if allowed. */

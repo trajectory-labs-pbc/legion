@@ -510,21 +510,26 @@ function isClassExpression(node: ts.Node): boolean {
   );
 }
 
+/** A string constant's words, and whether a name of it gives them all: a string does, and an
+ *  object or an array gives one of its values. */
+type StringConstant = { text: string; whole: boolean };
+
 /** The file's string constants by name, as `const ACCENT = "border-primary"` gives one. An object
  *  or an array gives the strings it holds, as `const TONE = { danger: "border-danger" }` does. */
-function stringConstants(source: ts.SourceFile): Map<string, string> {
-  const constants = new Map<string, string>();
+function stringConstants(source: ts.SourceFile): Map<string, StringConstant> {
+  const constants = new Map<string, StringConstant>();
   const visit = (node: ts.Node) => {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
       const value = node.initializer;
-      const text =
-        value !== undefined &&
-        (ts.isObjectLiteralExpression(value) || ts.isArrayLiteralExpression(value))
-          ? classWords(value)
-              .map(({ word }) => word)
-              .join(" ")
-          : literal(value);
-      if (text !== undefined) constants.set(node.name.text, text);
+      const whole =
+        value === undefined ||
+        !(ts.isObjectLiteralExpression(value) || ts.isArrayLiteralExpression(value));
+      const text = whole
+        ? literal(value)
+        : classWords(value)
+            .map(({ word }) => word)
+            .join(" ");
+      if (text !== undefined) constants.set(node.name.text, { text, whole });
     }
     ts.forEachChild(node, visit);
   };
@@ -549,20 +554,20 @@ const conditional = (node: ts.Node) =>
  *  them, `sure`, those it adds on every branch. */
 function expressionWords(
   node: ts.Node,
-  constants: ReadonlyMap<string, string>
+  constants: ReadonlyMap<string, StringConstant>
 ): { words: string[]; sure: string[] } {
   const words: string[] = [];
   const sure: string[] = [];
   const visit = (child: ts.Node, certain: boolean) => {
+    const constant = ts.isIdentifier(child) ? constants.get(child.text) : undefined;
     const text =
       ts.isStringLiteralLike(child) || ts.isTemplateLiteralToken(child)
         ? child.text
-        : ts.isIdentifier(child)
-          ? constants.get(child.text)
-          : undefined;
+        : constant?.text;
     if (text !== undefined) {
-      words.push(...text.split(/\s+/));
-      if (certain) sure.push(...text.split(/\s+/));
+      const parts = text.split(/\s+/);
+      words.push(...parts);
+      if (certain && constant?.whole !== false) sure.push(...parts);
     }
     const below = certain && !conditional(child);
     ts.forEachChild(child, (grandchild) => visit(grandchild, below));
@@ -618,7 +623,7 @@ function scriptViolations(
 
   // Only a file that names a left-width class can draw a stripe.
   const mayStripe = [...stripes.leftWidths].some((name) => file.text.includes(name));
-  const constants = mayStripe ? stringConstants(source) : new Map<string, string>();
+  const constants = mayStripe ? stringConstants(source) : new Map<string, StringConstant>();
   // The UI package's parts take the border's colour from `data-slot`; the app's elements do not.
   const bare = !file.path.startsWith("../");
   // Inside a class expression, the expression is judged whole; outside, each literal is.
