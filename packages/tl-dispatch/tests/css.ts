@@ -121,12 +121,14 @@ export function specificity(selector: string): number {
   for (let call = /:(where|is|not|has)\(/.exec(rest); call !== null; ) {
     const start = call.index + call[0].length;
     let end = start;
-    for (let depth = 1; depth > 0 && end < rest.length; end += 1) {
+    let depth = 1;
+    for (; depth > 0 && end < rest.length; end += 1) {
       if (rest[end] === "(") depth += 1;
       if (rest[end] === ")") depth -= 1;
     }
     if (call[1] !== "where") {
-      total += Math.max(...split(rest.slice(start, end - 1), ",").map(specificity));
+      const argument = rest.slice(start, depth === 0 ? end - 1 : end);
+      total += Math.max(...split(argument, ",").map(specificity));
     }
     rest = `${rest.slice(0, call.index)} ${rest.slice(end)}`;
     call = /:(where|is|not|has)\(/.exec(rest);
