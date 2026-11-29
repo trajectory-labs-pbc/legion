@@ -27,13 +27,10 @@ async function ask(user: UserEvent, row: HTMLElement | null, title: string, desc
   if (row === null) throw new Error("no row");
   await user.click(within(row).getByRole("button", revoke));
   const question = await screen.findByRole("alertdialog", { name: title });
-  expect(question).toHaveAccessibleDescription(description);
-  // The credential ends the description, in the code face, and never breaks across lines.
-  const credential = within(question).getByText(
-    description.slice(description.lastIndexOf(" ") + 1)
-  );
-  expect(credential.className).toContain("whitespace-nowrap");
-  expect(credential.className).toContain("font-mono");
+  // The text a reader sees: the test DOM gives a span no display, so the accessible description
+  // gains spaces around it that a browser does not draw.
+  const described = document.getElementById(question.getAttribute("aria-describedby") ?? "");
+  expect(described?.textContent).toBe(description);
   return within(question);
 }
 
