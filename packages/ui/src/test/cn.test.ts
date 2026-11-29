@@ -62,8 +62,9 @@ describe("cn", () => {
     expect(
       unknown.map(
         (alias) =>
-          `${alias}: cn cannot merge its classes: name it --<namespace>-<name> with that namespace` +
-          " in GROUPS here and in NAMESPACES in cn-tables.ts, or remove it"
+          `${alias}: name it --<namespace>-<name> with that namespace in GROUPS here and in` +
+          " NAMESPACES in cn-tables.ts, declare a base value on :root (as theme.css does --radius)," +
+          " or remove it"
       )
     ).toEqual([]);
   });
