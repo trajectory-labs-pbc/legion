@@ -2,11 +2,11 @@ import { PropertiesPanel, Property } from "@legion/ui/blocks/properties-panel";
 import { RecordHeader } from "@legion/ui/blocks/record-header";
 import { RecordView } from "@legion/ui/blocks/record-view";
 import { HeaderTab } from "@legion/ui/blocks/view-header";
-import { Button } from "@legion/ui/components/button";
 import { Heading } from "@legion/ui/components/heading";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
 import { listOutset } from "@legion/ui/lib/typography";
+import { BotIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import type { AgentRowFacts } from "@/data/agents";
@@ -24,6 +24,7 @@ import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
 import { PageFailure } from "@/parts/read-view";
 import { MachineBreadcrumb } from "@/parts/refs";
+import { HeaderButton } from "@/parts/view-header";
 import { useDocumentTitle } from "@/upstream/shell";
 
 import { MachineLogins } from "./logins";
@@ -200,18 +201,17 @@ export function MachinePage(): ReactNode {
   const read = useMachine(host);
   if (read.state === "loading") return <RecordSkeleton label="Loading the machine" side="panel" />;
   // Upstream's link to the Agents page narrowed to this machine, offered even when no session
-  // reports it, since an old address still names it.
+  // reports it, since an old address still names it. It is the header's ghost button, with the
+  // Agents glyph, so it reads as a control (IV4).
   const header = (
     <RecordHeader
       breadcrumb={<MachineBreadcrumb name={host} />}
       end={
-        <Button
+        <HeaderButton
+          icon={BotIcon}
+          label="Agents on this machine"
           render={<PageLink page={routes.agents.list} search={{ machine: host }} />}
-          size="sm"
-          variant="ghost"
-        >
-          Agents on this machine
-        </Button>
+        />
       }
     />
   );

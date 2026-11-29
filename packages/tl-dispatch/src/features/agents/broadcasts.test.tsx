@@ -212,6 +212,14 @@ test("each broadcast is a row that opens its page, with its answers and its send
   );
   expect(rows[0]?.textContent).not.toContain("alice");
   expect(rows[1]?.textContent).not.toContain("BTW");
+  // The face, then the time, as every row ends (LR2).
+  for (const face of faces) {
+    const time = face.closest("[data-slot=list-row]")?.querySelector("time");
+    expect(time).not.toBeNull();
+    expect(face.compareDocumentPosition(time as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
+  }
 });
 
 test("each row leads with how far its answers came: a ring, a pie of the share, a check", async () => {

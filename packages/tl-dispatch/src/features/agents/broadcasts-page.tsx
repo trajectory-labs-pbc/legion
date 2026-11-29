@@ -20,9 +20,10 @@ import { useDocumentTitle } from "@/upstream/shell";
 import { BroadcastMark } from "./broadcast-mark";
 import { agentsViews } from "./views";
 
-/** A broadcast as one 36 px row (LR2): how far its answers came, as its glyph; its message's first line, how many answered, when, then
- *  who sent it as their 24 px face (RF1), a link of its own beside the row's (RF3). Below 768 px
- *  it keeps the time alone. The whole row opens its page; the mode is on the peek and the page. */
+/** A broadcast as one 36 px row (LR2): how far its answers came, as its glyph; its message's
+ *  first line and how many answered; then who sent it as their 24 px face (RF1), a link of its own
+ *  beside the row's (RF3), and when, the face before the time as on every row. Below 768 px it
+ *  keeps the time alone. The whole row opens its page; the mode is on the peek and the page. */
 function BroadcastRow({
   sent,
   now,
@@ -47,15 +48,17 @@ function BroadcastRow({
           <Text className="tabular-nums max-md:hidden" size="caption" tone="muted">
             {sent.answered}
           </Text>
-          <Time now={now} value={sent.at} />
         </>
       }
       highlighted={highlighted}
       leading={<BroadcastMark recipients={sent.recipients} replies={sent.replies} />}
       trailing={
-        <span className="flex max-md:hidden">
-          <ActorRef actor={sent.author} variant="avatar" />
-        </span>
+        <>
+          <span className="flex max-md:hidden">
+            <ActorRef actor={sent.author} variant="avatar" />
+          </span>
+          <Time now={now} value={sent.at} />
+        </>
       }
       onPointerMove={() => onHighlight(sent.id)}
       render={<BroadcastLink id={sent.id} />}

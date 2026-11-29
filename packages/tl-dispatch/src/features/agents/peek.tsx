@@ -62,8 +62,8 @@ function PeekTurns({ agent }: { agent: AgentRowFacts }): ReactNode {
 }
 
 /**
- * A peek at one agent over the list (IV3): its role and its directory, and its last turns at the
- * body's foot, with the way into its conversation. Its bar holds upstream's copies of a session, its ID and its title
+ * A peek at one agent over the list (IV3): its role and its directory, then its last turns, one
+ * body gap under them (GP4), with the way into its conversation. Its bar holds upstream's copies of a session, its ID and its title
  * (RF4). The list keeps its keys while it shows.
  */
 export function AgentPeek({ agent }: { agent: AgentRowFacts }) {
@@ -74,7 +74,6 @@ export function AgentPeek({ agent }: { agent: AgentRowFacts }) {
       label={`Peek: ${agent.name}`}
       open={{ label: "Open conversation" }}
       testId="agent-peek"
-      textAtFoot
       properties={
         <PropertiesPanel stacked>
           <Property label="Role">{agent.role === "" ? null : agent.role}</Property>
