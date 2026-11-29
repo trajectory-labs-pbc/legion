@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { QueryClient } from "@tanstack/react-query";
-import { screen } from "@testing-library/react";
+import { screen, waitFor as waitForExpectation } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http } from "msw";
 import {
   AGENT_LIST_REFILLING,
   LEFT_LIST_TEXT,
@@ -16,7 +17,14 @@ import { renderApp } from "../../../tests/app";
 import { press } from "../../../tests/keymap";
 import { answerReads, json, waitFor } from "../../../tests/network";
 import { settle } from "../../../tests/react";
-import { installFakeLiveSockets } from "../../../tests/upstream";
+import {
+  installTranscriptGeometry,
+  TURN_HEIGHT,
+  turnAtTop,
+  VIEWPORT_HEIGHT,
+  viewport,
+} from "../../../tests/transcript-geometry";
+import { answerRequests, installFakeLiveSockets } from "../../../tests/upstream";
 import { signedInClient } from "../../../tests/writes";
 import { AgentConversation } from "./conversation";
 
@@ -418,5 +426,115 @@ describe("AgentConversation", () => {
       { v: 1, kind: "context-cleared", seq: 2 },
     ]);
     expect(screen.queryByTestId("session-context-ring")).toBeNull();
+  });
+
+  describe("scroll", () => {
+    let restoreGeometry: () => void = () => {};
+    beforeEach(() => {
+      restoreGeometry = installTranscriptGeometry();
+    });
+    afterEach(() => restoreGeometry());
+
+    const START = Date.now() - 600_000;
+    const me = { kind: "user", id: "reader" };
+    /** Five of the reader's messages, a second apart: more than the scroller shows at once. */
+    const five = () =>
+      [1, 2, 3, 4, 5].map((n) => storedRead(`m${n}`, me, `Message ${n}.`, START + n * 1_000));
+    const end = (turns: number) => turns * TURN_HEIGHT - VIEWPORT_HEIGHT;
+
+    /** The reader scrolls the transcript to `top`. */
+    function scrollTo(top: number): void {
+      settle(() => {
+        viewport().scrollTop = top;
+        viewport().dispatchEvent(new Event("scroll"));
+      });
+    }
+
+    /** The session streams one more turn of its own, at `at`. */
+    function streamTurn(seq: number, id: string, at: number): void {
+      const socket = sockets.latest();
+      settle(() => {
+        socket.open();
+        const { sub } = socket.subscribed("agent");
+        socket.receive({
+          type: "agent",
+          sub,
+          event: "frame",
+          data: messageFrame(seq, {
+            id,
+            role: "assistant",
+            at,
+            streaming: false,
+            parts: [{ type: "text", text: `Turn ${id}.` }],
+          }),
+        });
+      });
+    }
+
+    const jump = () => screen.queryByRole("button", { name: /^Jump to latest/ });
+
+    test("LV-67 a reader scrolled back is told how many turns arrived, and the jump takes them to the end", async () => {
+      await draw(true, five());
+      expect(viewport().scrollTop).toBe(end(5));
+      expect(jump()).toBeNull();
+      scrollTo(0);
+      expect(jump()?.textContent).toBe("Jump to latest");
+      streamTurn(1, "a1", Date.now());
+      expect(jump()?.textContent).toBe("Jump to latest · 1 new");
+      expect(viewport().scrollTop).toBe(0);
+      await userEvent.click(jump() as HTMLElement);
+      expect(viewport().scrollTop).toBe(end(6));
+      expect(jump()).toBeNull();
+    });
+
+    test("LV-68 the reader's own send takes them back to the live end", async () => {
+      answerRequests(
+        http.post(`/api/v1/agents/${SESSION}/messages`, () =>
+          json(storedRead("m6", me, "And lint.", Date.now()).message)
+        )
+      );
+      await draw(true, five());
+      scrollTo(0);
+      expect(jump()).not.toBeNull();
+      await userEvent.type(screen.getByRole("textbox", { name: "Message Planner" }), "And lint.");
+      await userEvent.click(screen.getByRole("button", { name: /^Send message/ }));
+      await waitForExpectation(() => expect(jump()).toBeNull(), { timeout: 2_000 });
+      expect(viewport().scrollTop).toBe(end(document.querySelectorAll("[data-message-id]").length));
+    });
+
+    test("LV-69 a rebuild from the session's replay keeps the turn the reader was on", async () => {
+      await draw(true, five());
+      replay([]);
+      scrollTo(TURN_HEIGHT);
+      expect(turnAtTop()).toBe("dispatch:m2");
+      // A reconnect's replay brings a turn from before the one being read.
+      replay([
+        messageFrame(1, {
+          id: "a1",
+          role: "assistant",
+          at: START + 1_500,
+          streaming: false,
+          parts: [{ type: "text", text: "Earlier." }],
+        }),
+      ]);
+      expect(turnAtTop()).toBe("dispatch:m2");
+      expect(jump()).not.toBeNull();
+    });
+
+    test("LV-70 leaving the view and coming back, a sleep included, puts the reader where they were", async () => {
+      const client = await draw(true, five());
+      scrollTo(TURN_HEIGHT);
+      expect(turnAtTop()).toBe("dispatch:m2");
+      mounted.pop()?.unmount();
+      mounted.push(
+        renderApp(<AgentConversation front sessionId={SESSION} />, {
+          client,
+          path: `/agents/${SESSION}/live`,
+        })
+      );
+      await screen.findByText("Message 5.");
+      expect(turnAtTop()).toBe("dispatch:m2");
+      expect(jump()).not.toBeNull();
+    });
   });
 });

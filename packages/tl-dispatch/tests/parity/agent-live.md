@@ -2,7 +2,7 @@
 
 The list was read from upstream's code and tests at the prototype's head `498750d4e`. Each row of a rebuilt region gets a test whose name starts with its id.
 
-Summary: upstream's live view has 79 features here. The prototype has 39, has 9 partly, and is missing 31. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
+Summary: upstream's live view has 79 features here. The prototype has 43, has 7 partly, and is missing 29. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
 
 Short names in the table:
 - `AV/` is `dispatch/web/src/features/agent-view/`, and `CV/` is `dispatch/web/src/features/conversation/`.
@@ -77,12 +77,12 @@ Short names in the table:
 | LV-62 | settings | Context ring: how full the window is, with a panel of the tokens, the window and a warning from 80% | `dispatch/web/src/components/ContextRing.tsx`; `ACP.test:3126-3188` | Has: a ring with the share in the header, in shadcn's Context shape: a hover card with the tokens, the window, a bar and upstream's words, warning from 80% |
 | LV-63 | composer | A `?` help panel: what `!` does, where `/` runs, what is kept; Escape or a press outside closes it | `AV/MessageBoxHelp.tsx`; `AV/MessageBoxHelp.test:17,48,68` | Missing |
 | LV-64 | composer | `!` at the start runs the rest as a shell command in the session | `AV/MessageBoxHelp.tsx:67`, `AV/AgentRuntimeThread.tsx:52` | Partly: the text goes as typed, so the session runs it; nothing says so, and its report doubles (LV-21) |
-| LV-65 | scroll | The view follows the live end while the reader is there | `AV/use-live-follow.ts`; `AV/use-live-follow.test:261,273` | Has |
-| LV-66 | scroll | A scroll back stops the following, also while a turn streams | `AV/use-live-follow.test:287,472` | Has |
-| LV-67 | scroll | "Jump to latest" with a count of the new turns | `AV/AgentThread.tsx:600-609`; `AV/use-live-follow.test:328,370` | Partly: the button, with no count |
-| LV-68 | scroll | The reader's own send takes them back to the live end | `ACP:321`; `AV/use-live-follow.test:388` | Missing |
-| LV-69 | scroll | The reader's place is kept when the transcript rebuilds from a replay (a reconnect, a rotation) | `AV/use-live-follow.ts:274`; `AV/use-live-follow.test:413-558` | Missing |
-| LV-70 | scroll | The reader's place is kept across leaving the view and coming back, a sleep included | `AV/live-views.ts:188`; `AV/use-live-follow.test:585,609,645` | Partly: kept while the view lingers; after a sleep it opens at the end |
+| LV-65 | scroll | The view follows the live end while the reader is there | `AV/use-live-follow.ts`; `AV/use-live-follow.test:261,273` | Has, through upstream's `useLiveFollow` |
+| LV-66 | scroll | A scroll back stops the following, also while a turn streams | `AV/use-live-follow.test:287,472` | Has, through upstream's `useLiveFollow` |
+| LV-67 | scroll | "Jump to latest" with a count of the new turns | `AV/AgentThread.tsx:600-609`; `AV/use-live-follow.test:328,370` | Has: "Jump to latest · N new", counted by upstream's `useLiveFollow` |
+| LV-68 | scroll | The reader's own send takes them back to the live end | `ACP:321`; `AV/use-live-follow.test:388` | Has: each send the session accepts bumps upstream's own-send count |
+| LV-69 | scroll | The reader's place is kept when the transcript rebuilds from a replay (a reconnect, a rotation) | `AV/use-live-follow.ts:274`; `AV/use-live-follow.test:413-558` | Has: the replay count reaches upstream's `useLiveFollow`, which keeps the turn read |
+| LV-70 | scroll | The reader's place is kept across leaving the view and coming back, a sleep included | `AV/live-views.ts:188`; `AV/use-live-follow.test:585,609,645` | Has: the place is kept in upstream's live-view registry and restored on waking |
 | LV-71 | scroll | Floating notices keep clear of the composer and of Jump to latest | `AV/AgentThread.tsx:534-537` | Missing |
 | LV-72 | live views | A view outlives its route: one in front, one lingering 30 s, the rest asleep | `AV/MountedLiveViews.tsx`; `AV/live-views.test:25-73` | Has (`proto/shell/live-views.tsx`, on upstream's registry) |
 | LV-73 | live views | Coming back to a lingering view costs no new watch | `AV/MountedLiveViews.test:284` | Has |
@@ -109,6 +109,5 @@ The prototype also shows a time on each turn, which upstream does not.
 3. **No `/` commands** (LV-43 to LV-47). The session's commands and skills cannot be found from the box.
 4. **No reference pickers** (LV-48 to LV-51, LV-42). `[[`, `@` and `#` do nothing, so an issue, a document or an agent cannot be named by picking.
 5. **No model or thinking-level switch, and neither is shown** (LV-52 to LV-58).
-6. **Scroll loses the reader** (LV-67 to LV-70): no count of new turns, no return to the end after a send, and the place is lost on a reconnect or a sleep.
-7. **No pin, and the tab is not named** (LV-8, LV-3).
-8. **Nothing says where the session runs** (LV-59, LV-60), and there is no help for `!` and `/` (LV-63).
+6. **No pin, and the tab is not named** (LV-8, LV-3).
+7. **Nothing says where the session runs** (LV-59, LV-60), and there is no help for `!` and `/` (LV-63).

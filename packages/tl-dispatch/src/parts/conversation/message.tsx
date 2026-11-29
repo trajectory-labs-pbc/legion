@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
  * its author's name and `byline` at its head.
  */
 export function Message({
+  id,
   from,
   name,
   time,
@@ -17,6 +18,8 @@ export function Message({
   state,
   children,
 }: {
+  /** The turn's key, which the conversation's scroller finds the reader's place by. */
+  id?: string;
   from: "agent" | "person" | "other";
   name: string;
   /** The turn's time, drawn small beside the name. */
@@ -33,7 +36,12 @@ export function Message({
 }): ReactNode {
   if (from === "agent") {
     return (
-      <article aria-label={name} className="flex min-w-0 flex-col gap-2" data-from="agent">
+      <article
+        aria-label={name}
+        className="flex min-w-0 flex-col gap-2"
+        data-from="agent"
+        data-message-id={id}
+      >
         <header className="flex min-w-0 items-center gap-2">
           <Text className="shrink-0" size="caption" weight="medium">
             {name}
@@ -58,6 +66,7 @@ export function Message({
         aria-label={name}
         className="flex min-w-0 flex-col items-start gap-1"
         data-from="other"
+        data-message-id={id}
       >
         <div className="flex max-w-[85%] min-w-0 flex-col gap-2 rounded-md border border-border p-3">
           <header className="flex min-w-0 items-center gap-2">
@@ -76,7 +85,12 @@ export function Message({
     );
   }
   return (
-    <article aria-label={name} className="flex min-w-0 flex-col items-end gap-1" data-from="person">
+    <article
+      aria-label={name}
+      className="flex min-w-0 flex-col items-end gap-1"
+      data-from="person"
+      data-message-id={id}
+    >
       <div className="flex max-w-[85%] min-w-0 flex-col gap-2 rounded-md bg-muted p-3">
         {children}
       </div>
