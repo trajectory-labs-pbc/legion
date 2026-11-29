@@ -7,7 +7,6 @@ import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
 import { Trace } from "@legion/ui/components/trace";
 import { TruncatedText } from "@legion/ui/components/truncated-text";
-import { cn } from "cn";
 import { MessagesSquareIcon, PinIcon } from "lucide-react";
 import { type ReactNode, useId, useRef } from "react";
 
@@ -27,10 +26,9 @@ import {
 } from "@/data/agent-conversation";
 import {
   AGENT_LIST_REFILLING,
-  type HeaderDot,
+  type HeaderWord,
   NOTHING_YET_DESCRIPTION,
   NOTHING_YET_TITLE,
-  type PresenceView,
 } from "@/data/agent-presence";
 import { heldSendLine } from "@/data/held-send";
 import { useIssue } from "@/data/issues";
@@ -282,28 +280,16 @@ function TurnView({ turn, now, sends }: { turn: Turn; now: Date; sends: Sends })
   );
 }
 
-const DOT_TONE: Record<PresenceView["tone"], string> = {
-  live: "bg-muted-foreground",
-  waiting: "bg-faint-foreground",
-  failed: "bg-danger",
-};
-
-/** Whether the session runs, in upstream's words (LV-2), and the view's connection to it (LV-4,
- *  LV-5), as a small dot after the agent's name in the bar, its words in a tooltip. The dot is
- *  muted when live, so it is never the brightest mark in the bar, fainter while it waits, and takes
- *  a colour only when the connection failed or the session missed its heartbeats. The bar says no sentence: the line above the turns says why it is
- *  silent. */
-function PresenceMark({ dot }: { dot: HeaderDot }): ReactNode {
+/** The view's connection to the session, after the agent's name in the bar (LV-4, LV-5): nothing
+ *  while it is live, else a muted word, whether the session runs and the connection in upstream's
+ *  words in its tooltip. The glyph before the name says the session's state. The bar says no
+ *  sentence: the line above the turns says why it is silent, once. */
+function PresenceMark({ word }: { word: HeaderWord }): ReactNode {
   return (
-    <LabelTooltip label={dot.title}>
-      <span className="flex size-5 shrink-0 items-center justify-center">
-        <span
-          aria-label={dot.label}
-          className={cn("size-2 rounded-full", DOT_TONE[dot.tone])}
-          data-testid="agent-presence"
-          role="img"
-        />
-      </span>
+    <LabelTooltip label={word.title}>
+      <Text className="shrink-0" data-testid="agent-presence" size="caption" tone="muted">
+        {word.word}
+      </Text>
     </LabelTooltip>
   );
 }
@@ -460,7 +446,9 @@ export function AgentConversation({
             breadcrumb={
               <AgentBreadcrumb
                 name={conversation.agentName}
-                presence={<PresenceMark dot={conversation.dot} />}
+                presence={
+                  conversation.word === undefined ? null : <PresenceMark word={conversation.word} />
+                }
                 state={
                   conversation.row === undefined ? null : <StateMark agent={conversation.row} />
                 }
