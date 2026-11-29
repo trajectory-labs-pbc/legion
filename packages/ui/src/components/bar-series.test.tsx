@@ -85,15 +85,16 @@ describe("BarSeries", () => {
     expect(fills).toEqual([
       ["fill-success"],
       ["fill-danger"],
-      ["fill-muted-foreground"],
+      ["fill-track"],
       ["fill-faint-foreground"],
     ]);
   });
 
-  it("draws an empty point as a one-unit stub on the floor", () => {
+  it("draws an empty point as a two-unit stub on the floor in the track grey", () => {
     const [stub] = only({ floor: 1, points: [{ kind: "empty", label: "no runs" }] });
-    expect(stub?.getAttribute("height")).toBe("1");
-    expect(stub?.getAttribute("y")).toBe("27");
+    expect(stub?.getAttribute("class")).toBe("fill-track");
+    expect(stub?.getAttribute("height")).toBe("2");
+    expect(stub?.getAttribute("y")).toBe("26");
   });
 
   it.each([
@@ -164,7 +165,7 @@ describe("BarSeries", () => {
     expect(bar?.getAttribute("height")).toBe("18");
   });
 
-  it("draws a neutral faint value apart from an empty stub", () => {
+  it("draws a neutral faint value apart from an empty stub: the same grey, to its value", () => {
     render(
       <BarSeries
         floor={1}
@@ -176,9 +177,9 @@ describe("BarSeries", () => {
       />
     );
     const [withFaint, empty] = columns(screen.getByRole("img"));
-    const faint = bars(withFaint)[0]?.getAttribute("class");
-    expect(faint).toBe("fill-track");
-    expect(bars(empty)[0]?.getAttribute("class")).not.toBe(faint);
+    expect(bars(withFaint)[0]?.getAttribute("class")).toBe("fill-track");
+    expect(bars(withFaint)[0]?.getAttribute("height")).toBe("28");
+    expect(bars(empty)[0]?.getAttribute("height")).toBe("2");
   });
 
   it.each([
@@ -201,7 +202,7 @@ describe("BarSeries", () => {
     expect(bar?.getAttribute("class")).toBe(`fill-faint-foreground ${fade}`);
   });
 
-  it("fades a partial point's bar and its empty stub, never its faint value, nor a whole point", () => {
+  it("fades a partial point's bar, never its empty stub, its faint value, nor a whole point", () => {
     render(
       <BarSeries
         floor={1}
@@ -217,7 +218,8 @@ describe("BarSeries", () => {
       bars(column).map((bar) => bar.getAttribute("class"))
     );
     expect(partial).toEqual(["fill-success-faint", "fill-success opacity-40"]);
-    expect(stub).toEqual(["fill-muted-foreground opacity-40"]);
+    // The stub is already the quietest grey; faded, it would be gone.
+    expect(stub).toEqual(["fill-track"]);
     expect(whole).toEqual(["fill-success"]);
   });
 

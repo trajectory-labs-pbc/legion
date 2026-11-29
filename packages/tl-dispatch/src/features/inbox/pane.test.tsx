@@ -78,6 +78,62 @@ describe("the Inbox's reading pane", () => {
     expect(openRow()?.textContent).toContain("Which release path?");
   });
 
+  test("on a phone the pane is a sheet as wide as the screen, its bar on one line", async () => {
+    setWidth(390);
+    await draw(`/?item=${ASKS[0]?.id}`);
+    const shown = pane();
+    if (shown === null) throw new Error("no reading pane");
+    expect(shown.className.split(" ")).toEqual(expect.arrayContaining(["min-w-0", "flex-1"]));
+    expect(shown.parentElement?.className.split(" ")).toEqual(
+      expect.arrayContaining(["max-w-full", "max-md:w-full"])
+    );
+    const context = shown.querySelector<HTMLElement>('[data-slot="pane-context"]');
+    const [owner, kind] = [...(context?.children ?? [])];
+    expect(owner?.className.split(" ")).toEqual(expect.arrayContaining(["min-w-0", "truncate"]));
+    expect(kind?.className.split(" ")).toContain("shrink-0");
+    expect(kind?.textContent).toBe(" · Question");
+  });
+
+  test("the answer box is the chat's message box, Send answer a disc inside it, and no foot", async () => {
+    setWidth(1440);
+    await draw(`/?item=${ASKS[0]?.id}`);
+    const shown = pane();
+    if (shown === null) throw new Error("no reading pane");
+    const box = within(shown).getByRole("textbox", { name: "Note" });
+    const group = box.closest<HTMLElement>('[data-slot="input-group"]');
+    expect(group?.className.split(" ")).toEqual(
+      expect.arrayContaining(["rounded-xl", "border-border", "bg-muted"])
+    );
+    expect(box.className.split(" ")).toContain("resize-none");
+    const send = within(shown).getByRole("button", { name: "Send answer" });
+    expect(group?.contains(send)).toBe(true);
+    expect(send.textContent).toBe("");
+    expect(send.querySelector("svg.lucide-arrow-up")).not.toBeNull();
+    expect(send.className.split(" ")).toEqual(
+      expect.arrayContaining(["size-7", "rounded-full", "disabled:bg-avatar"])
+    );
+    expect(shown.querySelector('[data-slot="pane-foot"]')).toBeNull();
+  });
+
+  test("from 1024 px the Inbox is a split view: the list keeps its width, an empty state stands where the pane opens", async () => {
+    setWidth(1440);
+    await draw();
+    const list = () => document.querySelector<HTMLElement>('[data-slot="inbox-list"]');
+    const before = list()?.className;
+    expect(before?.split(" ")).toEqual(expect.arrayContaining(["lg:w-2/5", "lg:flex-none"]));
+    const empty = document.querySelector<HTMLElement>('[data-slot="inbox-no-item"]');
+    expect(empty?.className.split(" ")).toEqual(expect.arrayContaining(["hidden", "lg:flex"]));
+    expect(within(empty ?? document.body).getByText("No item open")).toBeDefined();
+    const row = screen.getByText("Which release path?").closest("button");
+    if (row === null) throw new Error("the row draws no button");
+    await userEvent.click(row);
+    expect(pane()).not.toBeNull();
+    expect(document.querySelector('[data-slot="inbox-no-item"]')).toBeNull();
+    expect(list()?.className).toBe(before);
+    const place = document.querySelector<HTMLElement>('[data-slot="inbox-pane-place"]');
+    expect(place?.className.split(" ")).toEqual(expect.arrayContaining(["lg:static", "lg:flex-1"]));
+  });
+
   test("j moves the open row and the pane follows; Escape closes it", async () => {
     await draw(`/?item=${ASKS[0]?.id}`);
     expect(pane()).not.toBeNull();
@@ -127,8 +183,13 @@ describe("the Inbox's reading pane", () => {
     await userEvent.type(within(shown).getByRole("textbox", { name: "Note" }), "Should we wait?");
     await userEvent.click(within(shown).getByRole("button", { name: "Send answer" }));
     expect(answered).toEqual([]);
-    expect(within(shown).getByRole("button", { name: "Ask back" })).toBeDefined();
-    expect(within(shown).getByRole("button", { name: "Send as answer" })).toBeDefined();
+    const group = within(shown)
+      .getByRole("textbox", { name: "Note" })
+      .closest<HTMLElement>('[data-slot="input-group"]');
+    expect(group?.contains(within(shown).getByRole("button", { name: "Ask back" }))).toBe(true);
+    expect(group?.contains(within(shown).getByRole("button", { name: "Send as answer" }))).toBe(
+      true
+    );
     expect(within(shown).queryByRole("button", { name: "Send answer" })).toBeNull();
   });
 });

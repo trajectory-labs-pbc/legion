@@ -322,6 +322,19 @@ describe("below 1280 px, upstream's 44 px floor", () => {
     ]);
   });
 
+  test("a view tab, a link, keeps its drawn size under the floor upstream gives a link", () => {
+    const add = sheetAt(390, "");
+    const element = add("a", { "data-hit-area": "", href: "/" }, add("div", {}));
+    const floor = heaviest(UPSTREAM, "@media (max-width: 1279px)", element);
+    expect(floor).toBeGreaterThan(-1);
+    for (const property of ["min-height", "min-width"]) {
+      const own = heaviest(FRAME, "@media (max-width: 1279px)", element, property);
+      expect(own).toBeGreaterThan(
+        heaviest(UPSTREAM, "@media (max-width: 1279px)", element, property)
+      );
+    }
+  });
+
   test.each([
     "a",
     "button",

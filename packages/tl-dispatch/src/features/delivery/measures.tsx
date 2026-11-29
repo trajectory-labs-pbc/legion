@@ -1,6 +1,8 @@
+import { MetricFigure } from "@legion/ui/blocks/metric-grid";
 import { EmptyState } from "@legion/ui/blocks/states";
 import { Badge } from "@legion/ui/components/badge";
 import { type BarPoint, BarSeries } from "@legion/ui/components/bar-series";
+import { Text } from "@legion/ui/components/text";
 import { RocketIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
@@ -58,7 +60,39 @@ export function dayPoints<Day extends { day: string; partial: boolean }>(
   });
 }
 
-/** A card's day bars, or nothing when there is no day to draw. */
+/** A card's figure: its value with its unit word and second line. With nothing measured it is
+ *  "No data" in muted body text, with no unit word and no second line. */
+export function Figure({
+  value,
+  unit,
+  secondary,
+}: {
+  /** `minutesText` or `percentText`, whose "No data" is the case with nothing measured. */
+  value: string;
+  unit?: string;
+  secondary?: string;
+}): ReactNode {
+  if (value === NONE) {
+    return (
+      <Text render={<p />} tone="muted">
+        {NONE}
+      </Text>
+    );
+  }
+  return <MetricFigure secondary={secondary} unit={unit} value={value} />;
+}
+
+/** The chart's place at a card's foot. Every card in a grid draws one, with its chart or empty, so
+ *  the cards in a row keep the same parts at the same heights. */
+export function ChartSlot({ children }: { children?: ReactNode }): ReactNode {
+  return (
+    <div className="mt-auto h-7" data-slot="chart-slot">
+      {children}
+    </div>
+  );
+}
+
+/** A card's day bars in its chart slot, which stays empty when there is no day to draw. */
 export function DayBars({
   points,
   floor,
@@ -70,8 +104,13 @@ export function DayBars({
   target?: number;
   label: string;
 }): ReactNode {
-  if (points.length === 0) return null;
-  return <BarSeries floor={floor} label={label} points={points} target={target} />;
+  return (
+    <ChartSlot>
+      {points.length === 0 ? null : (
+        <BarSeries floor={floor} label={label} points={points} target={target} />
+      )}
+    </ChartSlot>
+  );
 }
 
 /** The header both pages draw, with Delivery and Pipeline as its tabs. Both are dashboards, so

@@ -5,7 +5,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "#registry/legion/ui/too
 
 type BarKind = "neutral" | "met" | "missed";
 
-/** One bar. `empty` has nothing to measure and draws a stub along the floor. */
+/** One bar. `empty` has nothing to measure and draws a 2-unit stub along the floor in the track
+ *  grey, quieter than any bar. */
 type BarPoint = {
   /** The bar's text, which also says when the point is partial; the series adds its verdict. */
   label: string;
@@ -131,7 +132,13 @@ function BarSeries({
                 {/* The whole column takes the pointer, so a short bar is as easy to hover. */}
                 <rect className="fill-transparent" height={height} width={barWidth} x={x} y={0} />
                 {point.kind === "empty" ? (
-                  bar(x, 0, cn("fill-muted-foreground", fade))
+                  <rect
+                    className="fill-track"
+                    height={2}
+                    width={barWidth - 2}
+                    x={x + 1}
+                    y={height - 2}
+                  />
                 ) : (
                   <>
                     {point.behind === undefined

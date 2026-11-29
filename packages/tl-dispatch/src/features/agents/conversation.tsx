@@ -269,7 +269,9 @@ function TurnView({ turn, now, sends }: { turn: Turn; now: Date; sends: Sends })
         "text" in run ? (
           <TurnMarkdown key={run.key} surface="agent-turn-text" text={run.text} />
         ) : (
-          <Trace key={run.key}>
+          // A step's 28 px row holds 6 px under its words; at the turn's end the trace gives
+          // them back, so the next turn starts 24 px under the words, as after text.
+          <Trace className="last:-mb-1.5" key={run.key}>
             {run.steps.map((step) => (
               <StepView key={step.key} step={step} />
             ))}
