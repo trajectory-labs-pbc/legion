@@ -47,6 +47,12 @@ not pass an item's `#<ref>` on to its dependencies: a dependency with no tag or 
 installs from the default branch, not from the ref you asked for. When you update the components,
 add the theme again at the same ref: a component can name a token that an older theme lacks.
 
+An item whose parts merge classes also copies `lib/cn-tables.ts`, the tables `cn` reads. They hold
+class names as data, so add `@source not "<path to your lib>/cn-tables.ts";` to the app's
+stylesheet, or Tailwind draws those classes too. The tables are compiled from this package's theme:
+an app that adds or renames a token alias in its own theme compiles them again from that theme, as
+`scripts/cn-tables.ts` does here.
+
 ## Change it
 
 - `bun run test`, `bun run typecheck` and `bun run lint` check the package.
