@@ -236,18 +236,21 @@ describe("the sidebar", () => {
         { ...PROJECT, key: "BARE", text: "" },
         // Named as the nameless project's key reads: both rows show their keys.
         { ...PROJECT, key: "LOUD", text: "BARE" },
-        // Named as its own key: the name is the only form there is.
+        // Named as its own key: the name is the only form there is, even beside a second "API".
         { ...PROJECT, key: "API", text: "API" },
+        { ...PROJECT, key: "WEB", text: "API" },
       ])
     );
     const text = (key: string) =>
       container.querySelector(`a[href="/projects/${key}"]`)?.textContent ?? null;
-    expect([text("CORE"), text("CORE2"), text("OPS"), text("BARE"), text("LOUD")]).toEqual([
+    expect(["CORE", "CORE2", "OPS", "BARE", "LOUD", "API", "WEB"].map(text)).toEqual([
       "CoreCORE",
       "CoreCORE2",
       "Ops",
       "BARE",
       "BARELOUD",
+      "API",
+      "APIWEB",
     ]);
     // No empty name before the key, so the key starts where other rows' names do.
     expect(container.querySelectorAll('a[href="/projects/BARE"] span')).toHaveLength(1);
@@ -262,8 +265,8 @@ describe("the sidebar", () => {
       await tooltip("CORE"),
       await tooltip("BARE"),
       await tooltip("API"),
-    ]).toEqual(["OPS", undefined, undefined, undefined]);
-    expect(text("API")).toBe("API");
+      await tooltip("WEB"),
+    ]).toEqual(["OPS", undefined, undefined, undefined, undefined]);
   });
 
   test("a focused project row keeps the focus when another project takes its name", async () => {

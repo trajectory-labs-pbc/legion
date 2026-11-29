@@ -100,7 +100,7 @@ function IssueRows({
 /**
  * A project's row shows its name; its key, a second form of the name, is in the tooltip. A row whose
  * name another project's row also shows, or that has no name, shows the key in the row instead. A
- * row whose name is its key has no tooltip.
+ * row whose name is its key shows it once, with no tooltip.
  */
 function ProjectRows({
   items,
@@ -115,7 +115,7 @@ function ProjectRows({
   return (
     <ul className="flex flex-col gap-0.5">
       {items.map((item) => {
-        const keyShown = item.text === "" || repeated.has(item.text);
+        const keyShown = item.text === "" || (repeated.has(item.text) && item.text !== item.key);
         return (
           <li key={item.key}>
             <LabelTooltip
