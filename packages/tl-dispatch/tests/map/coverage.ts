@@ -28,8 +28,10 @@ export interface Coverage {
   crossed: { file: string; owner: string; importers: string[] }[];
   /** Globs of a page this app serves, which names files so a new upstream view is reported. */
   globbed: { owner: string; glob: string; list: string }[];
-  /** Files no list names that hang only from a page this app serves: upstream added to that page. */
-  added: { file: string; owner: string; list: string }[];
+  /** Files no list names that hang only from pages, one or more of which this app serves:
+   *  upstream added to those pages. The list to name one in is its page's, or the shared one when
+   *  several pages load it. */
+  added: { file: string; owners: string[]; served: string[]; list: string }[];
   /** The pages this app serves, whose findings fail; the others' are notes. */
   forkPages: string[];
 }
@@ -125,10 +127,16 @@ export function loadedFiles(
 }
 
 const SEAM_DIR = join(SRC_DIR, "upstream");
+/** The data layer owns nothing: a hook there serves whichever pages read it, so the graph follows
+ *  it to them, as it follows an upstream module. */
+const DATA_DIR = join(SRC_DIR, "data");
 
-/** The path the graph follows a file by: upstream's under `web/src`, the seam's from this package. */
+/** The path the graph follows a file by: upstream's under `web/src`, the seam's and the data
+ *  layer's from this package. */
 function followed(file: string): string | undefined {
-  if (file.startsWith(SEAM_DIR + sep)) return relative(PACKAGE_ROOT, file);
+  if (file.startsWith(SEAM_DIR + sep) || file.startsWith(DATA_DIR + sep)) {
+    return relative(PACKAGE_ROOT, file);
+  }
   return file.startsWith(UPSTREAM_WEB + sep) ? relative(UPSTREAM_WEB, file) : undefined;
 }
 
@@ -171,8 +179,8 @@ function seamNames(
 }
 
 /**
- * For each script under upstream's `features/` and under the seam, what loads it at run time: an
- * upstream or seam file by its path, any other file of this app by its owner. A file that takes
+ * For each script under upstream's `features/`, the seam and the data layer, what loads it at run
+ * time: an upstream, seam or data file by its path, any other file of this app by its owner. A file that takes
  * names from a seam file loads only the modules behind those names, or the whole file for a name
  * it cannot place. `overlay` adds files.
  */
@@ -198,7 +206,7 @@ export function importGraph(
   const graph = new Map<string, string[]>();
   const add = (target: string, ref: string) => {
     const loaded = followed(target);
-    if (loaded !== undefined && /^(features|src\/upstream)\//.test(loaded)) {
+    if (loaded !== undefined && /^(features|src\/upstream|src\/data)\//.test(loaded)) {
       graph.set(loaded, [...(graph.get(loaded) ?? []), ref]);
     }
   };
@@ -332,10 +340,17 @@ export function coverage(
     const name = owner.get(file);
     if (names.length === 0 && name === undefined) result.unmapped.push(file);
     if (names.length > 1) result.shared.push({ file, owners: names });
-    const [root, ...more] = inferred.has(file) ? roots(file) : [];
-    if (root !== undefined && more.length === 0 && forkPages.includes(root)) {
-      const list = all.find((entry) => entry.name === root)?.list ?? root;
-      result.added.push({ file, owner: root, list });
+    // A new file that only pages load is page content: each page this app serves among them lacks
+    // it until it is ported. One the shell, a widget or a shared list also loads is not a page's.
+    const from = inferred.has(file) ? [...roots(file)].sort() : [];
+    const served = from.filter((root) => forkPages.includes(root));
+    if (served.length > 0 && from.every((root) => root.startsWith("page:"))) {
+      const [one] = from;
+      const list =
+        from.length === 1 && one !== undefined
+          ? (all.find((entry) => entry.name === one)?.list ?? one)
+          : "src/views.ts sharedViews.pages";
+      result.added.push({ file, owners: from, served, list });
     }
     if (name?.startsWith("page:")) {
       const others = loaders(file).filter((other) => other !== name && other !== "unmapped");
@@ -365,9 +380,10 @@ const crossedLine = ({ file, owner: name, importers }: Coverage["crossed"][numbe
 export function messages(result: Coverage): string[] {
   const fork = (owner: string) => result.forkPages.includes(owner);
   return [
-    ...result.added.map(
-      ({ file, owner, list }) =>
-        `${file} is new upstream, and only ${owner}'s files load it, which this app serves: port what it adds, then name it in ${list}`
+    ...result.added.map(({ file, owners: names, served, list }) =>
+      names.length === 1
+        ? `${file} is new upstream, and only ${names[0]}'s files load it, which this app serves: port what it adds, then name it in ${list}`
+        : `${file} is new upstream, and only the files of ${names.join(" and ")} load it, of which this app serves ${served.join(" and ")}: port what it adds there, then name it in ${list}`
     ),
     ...result.shared.map(
       ({ file, owners: names }) =>

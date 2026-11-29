@@ -59,10 +59,30 @@ describe("the view map", () => {
   });
 
   test("a seam file many pages read leads only the readers of a name to its module", () => {
-    // Pages and the shell read src/upstream/queries.ts; only machine login takes machineLogins.ts's names.
+    // Pages and the shell read src/upstream/queries.ts; only machine login takes machineLogins.ts's
+    // names itself, and the machines page through its hook in src/data/machines.ts. Machine login
+    // is this app's, so the file is named; machines is still upstream's, which draws it.
     const added = "features/zz-new/NewMachineLoginNotice.tsx";
     const loaded = new Map([...graph, [added, ["features/credentials/machineLogins.ts"]]]);
     expect(messages(coverage([...files, added], all, loaded))).toEqual([
+      `${added} is new upstream, and only the files of page:machine-login and page:machines load it, of which this app serves page:machine-login: port what it adds there, then name it in src/views.ts sharedViews.pages`,
+    ]);
+  });
+
+  test("a hook of the data layer is no owner: what it loads is its readers'", () => {
+    const added = "features/zz-probe/Notice.tsx";
+    const overlay = new Map([
+      [join(UPSTREAM_WEB, added), "export function Notice() { return null; }"],
+      [
+        join(SRC_DIR, "data/zz-probe.ts"),
+        'export { Notice } from "@upstream-dispatch/features/zz-probe/Notice";',
+      ],
+      [
+        join(SRC_DIR, "features/machine-login/zz-probe.tsx"),
+        'export { Notice } from "@/data/zz-probe";',
+      ],
+    ]);
+    expect(messages(coverage([...files, added], all, importGraph(overlay)))).toEqual([
       `${added} is new upstream, and only page:machine-login's files load it, which this app serves: port what it adds, then name it in src/features/machine-login/route.tsx views`,
     ]);
   });
@@ -320,7 +340,30 @@ describe("the view map on ordinary upstream churn", () => {
     );
   });
 
-  test("a new file a page this app serves and another owner both load is not that page's", () => {
+  test("a file upstream adds that two pages this app serves load is named for both, in the shared list", () => {
+    const both: Owner[] = map.map((entry) =>
+      entry.name === "page:a" ? { ...entry, globs: ["features/a/A.tsx"], server: "fork" } : entry
+    );
+    const graph: [string, string[]][] = [
+      ["features/new/useNew.ts", ["features/a/A.tsx", "features/b/B.tsx"]],
+      ["features/new/New.tsx", ["features/new/useNew.ts"]],
+    ];
+    expect(failing(["features/new/New.tsx"], graph, both)).toEqual([
+      "features/new/New.tsx is new upstream, and only the files of page:a and page:b load it, of which this app serves page:a and page:b: port what it adds there, then name it in src/views.ts sharedViews.pages",
+    ]);
+  });
+
+  test("a file upstream adds that a page this app serves and an upstream page load is named for the first", () => {
+    const graph: [string, string[]][] = [
+      ["features/new/useNew.ts", ["features/a/A.tsx", "features/b/B.tsx"]],
+      ["features/new/New.tsx", ["features/new/useNew.ts"]],
+    ];
+    expect(failing(["features/new/New.tsx"], graph)).toEqual([
+      "features/new/New.tsx is new upstream, and only the files of page:a and page:b load it, of which this app serves page:b: port what it adds there, then name it in src/views.ts sharedViews.pages",
+    ]);
+  });
+
+  test("a new file a page this app serves and the shell both load is not that page's", () => {
     const graph: [string, string[]][] = [
       ["features/new/New.tsx", ["features/b/B.tsx", "features/shell/Shell.tsx"]],
     ];
