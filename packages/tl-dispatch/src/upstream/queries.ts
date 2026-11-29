@@ -15,9 +15,11 @@ export {
   prioritiesQuery,
   prioritySummaryQuery,
   projectArchitectureSourcesQuery,
+  projectDefaultAssigneesQuery,
   projectIssuesQuery,
   projectsQuery,
   userAgentStateQuery,
+  usersQuery,
   whoAmIQuery,
 } from "@upstream-dispatch/api/queries";
 export { credentialCapabilitiesQuery } from "@upstream-dispatch/features/credentials/capabilities";

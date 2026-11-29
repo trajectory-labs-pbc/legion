@@ -799,5 +799,17 @@
     "sha256": "b6ed63598fe7da81a07815e731d2f7fa8248f2447ed4177c88c6151b6c6678a4",
     "outcome": "ported",
     "reason": "Settings' agent tokens are the fork's settings section, with dialogs for its confirms"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/settings/ProjectsSection.tsx",
+    "part": "*",
+    "copy": "src/features/settings/projects.tsx",
+    "also": [
+      "src/data/projects-settings.ts"
+    ],
+    "commit": "682306b0fc4b4045e98375690ac70bc9015945b4",
+    "sha256": "1a81f6fc9805a8bf84d0aa4f24e600fb4d30933f1aab111171d4c9df8b2fa8bd",
+    "outcome": "ported",
+    "reason": "Settings' projects are the fork's settings section, with listbox pickers"
   }
 ]

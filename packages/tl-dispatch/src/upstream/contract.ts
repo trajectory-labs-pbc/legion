@@ -13,6 +13,7 @@ export {
   ISSUE_STATUSES,
   type IssueStatus,
   isIssueStatus,
+  PROJECT_NAME_MAX,
 } from "@legion/contracts";
 export type {
   Agent,
@@ -24,6 +25,7 @@ export type {
   AskUrgency,
   AuthenticatedUser,
   CreatedAgentToken,
+  CreateProjectInput,
   CredentialPendingResponse,
   CredentialPendingRow,
   DecisionResponse,
@@ -54,6 +56,8 @@ export type {
   Priorities,
   PriorityRow,
   Project,
+  ProjectDefaultAssignee,
+  ProjectDefaultRepository,
   RecordResponse,
   StateResponse,
   UserAgentStates,

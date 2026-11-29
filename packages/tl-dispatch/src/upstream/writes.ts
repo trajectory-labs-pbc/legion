@@ -2,6 +2,7 @@
 export { isConflict } from "@upstream-dispatch/features/writes/conflicts";
 export { SendStoppedError, stoppedWriteNote } from "@upstream-dispatch/features/writes/keyed-write";
 export type {
+  KeyedPress,
   KeyedWriteOptions,
   KeyedWriteResult,
 } from "@upstream-dispatch/features/writes/useKeyedWrite";
