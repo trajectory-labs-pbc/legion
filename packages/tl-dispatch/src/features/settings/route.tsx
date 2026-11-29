@@ -11,11 +11,5 @@ export const settings = {
   routes: {
     settings: pageRoute({ ...routes.settings.settings, element: <SettingsPage /> }),
   },
-  views: [
-    "features/settings/**",
-    // Files of other folders only Settings renders.
-    "features/credentials/GrantsSection.tsx",
-    "features/credentials/SignInsSection.tsx",
-    "features/issue-page/IssuePagePreference.tsx",
-  ],
+  views: ["features/settings/**"],
 } satisfies AppPage<typeof routes.settings>;
