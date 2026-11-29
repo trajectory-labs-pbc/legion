@@ -399,7 +399,8 @@ describe("AgentConversation", () => {
         parts: [{ type: "text", text: "Key the cache on the lockfile." }],
       }),
     ]);
-    const turn = screen.getByText("Key the cache on the lockfile.").closest("article");
+    // Markdown draws off the main thread, so the words land a moment later.
+    const turn = (await screen.findByText("Key the cache on the lockfile.")).closest("article");
     expect(turn?.getAttribute("data-from")).toBe("agent");
     expect(turn?.querySelector("header")).toBeNull();
     expect(turn?.querySelector("time")?.classList.contains("sr-only")).toBe(true);
@@ -431,11 +432,13 @@ describe("AgentConversation", () => {
     ]);
     const reply = (await screen.findByText("Merged.")).closest("article") as HTMLElement;
     const body = reply.querySelector(":scope > div");
-    const bubble = screen.getByText("Status?").closest("article")?.querySelector(".bg-muted");
+    const bubble = (await screen.findByText("Status?"))
+      .closest("article")
+      ?.querySelector(".bg-muted");
     for (const text of [body, bubble]) {
       expect(text?.className.split(" ")).toContain("text-sm");
     }
-    const theirs = screen.getByText("Ship it.").closest("article");
+    const theirs = (await screen.findByText("Ship it.")).closest("article");
     expect(theirs?.querySelector("header [data-slot=time]")?.className.split(" ")).toContain(
       "text-xs"
     );
@@ -473,7 +476,7 @@ describe("AgentConversation", () => {
     expect(copied).toEqual(["Merged."]);
     expect(useNotices.getState().current).toMatchObject({ text: "Copied message" });
     // The reader's own bubble has none.
-    const mine = screen.getByText("Status?").closest("article") as HTMLElement;
+    const mine = (await screen.findByText("Status?")).closest("article") as HTMLElement;
     expect(within(mine).queryByRole("button", { name: "Copy message" })).toBeNull();
   });
 
