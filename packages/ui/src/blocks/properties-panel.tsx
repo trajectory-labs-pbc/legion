@@ -1,4 +1,5 @@
 import { Children, createContext, type ReactNode, useContext } from "react";
+
 import { headingVariants, textVariants } from "#registry/legion/lib/typography";
 import { cn } from "#registry/legion/lib/utils";
 import { TruncatedText } from "#registry/legion/ui/truncated-text";

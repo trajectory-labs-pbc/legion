@@ -1,4 +1,5 @@
 import { useRender } from "@base-ui/react/use-render";
+
 import { type TextVariantProps, textVariants } from "#registry/legion/lib/typography";
 import { cn } from "#registry/legion/lib/utils";
 
