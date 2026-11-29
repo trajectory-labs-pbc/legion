@@ -498,7 +498,7 @@ interface Stop {
   outline: string;
   /** FO1's outline shows on it, or on its `::before` when it has none: 2 px, in the `--focus`
    *  colour, with the control drawn, and, when the outline is on the `::before`, that `::before`
-   *  drawn and at least as wide and high as the control, so the outline goes round it. */
+   *  drawn and at least as wide and high as the control (the walk does not read where it sits). */
   outlined: boolean;
 }
 
@@ -554,7 +554,8 @@ function readStop({
   const onBefore = own.outlineStyle === "none" && before.content !== "none";
   const style = onBefore ? before : own;
   const box = element.getBoundingClientRect();
-  // Half a pixel for the rounding between the computed size and the box.
+  // Half a pixel for the rounding between the computed size and the box. The box is the border
+  // box, so a bordered control whose `::before` has `inset: 0` is reported.
   const beforeDrawn =
     before.display !== "none" &&
     before.visibility === "visible" &&
@@ -833,15 +834,16 @@ test("a control that draws FO1's outline on its `::before` passes the Tab walk",
   expect(await walk(page, machineLogin)).toEqual([]);
 });
 
-// A `::before` that carries FO1's outline but is hidden, or too small to surround the control,
-// shows no outline round it: Chromium draws a 1 px `::before`'s outline as a dot.
+// A `::before` that carries FO1's outline but is hidden, or smaller than the control, is reported:
+// Chromium draws a 1 px `::before`'s outline as a dot. The hidden one is sized past the control,
+// so only its `display` fails it. The walk reads the size, not where the `::before` sits.
 test("a control whose `::before` is hidden or too small to surround it fails the Tab walk", async ({
   page,
 }) => {
   await openRegion(page, machineLogin);
   await page.addStyleTag({
     content:
-      'button[class*="before-"]::before { content: ""; position: absolute; inset: 0; outline: 2px solid var(--focus); } button.before-hidden::before { display: none; } button.before-invisible::before { visibility: hidden; } button.before-clear::before { opacity: 0; } button.before-small::before { inset: auto; width: 1px; height: 1px; }',
+      'button[class*="before-"]::before { content: ""; position: absolute; inset: 0; outline: 2px solid var(--focus); } button.before-hidden::before { display: none; width: 9999px; height: 9999px; } button.before-invisible::before { visibility: hidden; } button.before-clear::before { opacity: 0; } button.before-small::before { inset: auto; width: 1px; height: 1px; }',
   });
   const section = machineLoginSection(page);
   const names = ["hidden", "invisible", "clear", "small"];
