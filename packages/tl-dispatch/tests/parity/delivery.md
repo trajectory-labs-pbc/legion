@@ -11,6 +11,7 @@ This list holds the window, the timeline's ways to reach a day and a run, and th
 | Setup | yes |
 | Freshness | yes |
 | Filters | yes |
+| Session groups | yes |
 
 | ID | Region | Item | Mark | Note |
 | --- | --- | --- | --- | --- |
@@ -33,3 +34,8 @@ This list holds the window, the timeline's ways to reach a day and a run, and th
 | DLV-17 | Filters | A value reads in words: a placeholder by its cause (No issue, No priority, No component, No session), an issue with its title, a component by its title with how many sub-components picking it includes, and a session group by its name. | | |
 | DLV-18 | Filters | What is picked is shown, and can be cleared one facet at a time. | changed | Upstream's picker says how many values it holds and is cleared value by value; the fork names each picked facet in a chip under the header, its values in words, and the chip's × clears the facet. |
 | DLV-19 | Filters | A change of window keeps the filters, and a change of filter keeps the window. | | |
+| DLV-20 | Session groups | The groups that Parent agent counts by open in an editor at the right edge, which lists the window's sessions, the busiest first, each with its pull requests, its group and its live link. | changed | Upstream opens it from Edit groups under the Parent agent picker; the fork's Filter menu holds Edit session groups… under its facets, since a field there lists only values. |
+| DLV-21 | Session groups | Ticked sessions and a name make a new group; once it lands, the name and the ticks clear. | | |
+| DLV-22 | Session groups | A group is renamed, takes the ticked sessions it lacks, loses a member, or is deleted, each in one request, and every button that changes the groups waits while one is out. | | |
+| DLV-23 | Session groups | A refusal shows as Dispatch wrote it, naming the change it refused, and goes once the group it was about is renamed or removed. | | |
+| DLV-24 | Session groups | A group Dispatch made but whose answer it lost is said to be made, the form clears, and a second press makes nothing. | | |

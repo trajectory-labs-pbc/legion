@@ -855,5 +855,15 @@
     ],
     "commit": "1ffc8dec7e789c9cb2374f10a8d69069edff73ed",
     "sha256": "ef9bb6429acf8ff73c3b96a03e97f8f3b5eaa0fdea48c134207ea661b1957481"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/delivery/SessionGroupsEditor.tsx",
+    "part": "*",
+    "copy": "src/features/delivery/session-groups.tsx",
+    "also": [
+      "src/data/delivery-session-groups.ts"
+    ],
+    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
+    "sha256": "d8817ff8bf6c8d5e6a13607b2dc710a03fe61d28e536ea03274ab4b86e47e8ae"
   }
 ]

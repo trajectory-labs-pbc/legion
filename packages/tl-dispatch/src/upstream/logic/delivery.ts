@@ -18,6 +18,7 @@ export {
   sourceFreshness,
 } from "@upstream-dispatch/features/delivery/lib/freshness";
 export { parentAgentLabel } from "@upstream-dispatch/features/delivery/lib/parentAgent";
+export { storedSessionTitle } from "@upstream-dispatch/features/delivery/lib/sessionTitles";
 export {
   type WaitingMerge,
   waitingSeries,

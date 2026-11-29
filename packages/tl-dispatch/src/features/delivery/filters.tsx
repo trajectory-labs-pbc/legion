@@ -10,6 +10,7 @@ import {
   SignalIcon,
   TerminalIcon,
   UserIcon,
+  UsersIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -67,15 +68,19 @@ export function useDeliveryAddress(): {
 }
 
 /** The header's search box and Filter menu: the search writes `q`, and the menu ticks each
- *  facet's values with how many pull requests of the window each holds. */
+ *  facet's values with how many pull requests of the window each holds. Under the facets, the
+ *  menu opens the session groups that Parent agent counts by (`onEditGroups`), once the window is
+ *  read. */
 export function DeliveryFilterControls({
   fields,
   filters,
   onChange,
+  onEditGroups,
 }: {
   fields: readonly DeliveryFacetField[];
   filters: DeliveryFilters;
   onChange: (filters: DeliveryFilters) => void;
+  onEditGroups?: () => void;
 }): ReactNode {
   return (
     <>
@@ -86,6 +91,11 @@ export function DeliveryFilterControls({
         value={filters.search}
       />
       <FilterMenu
+        actions={
+          onEditGroups === undefined
+            ? []
+            : [{ label: "Edit session groups\u2026", icon: UsersIcon, onSelect: onEditGroups }]
+        }
         fields={fields.map((field) => ({
           id: field.key,
           name: field.name,

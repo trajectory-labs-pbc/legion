@@ -44,6 +44,7 @@ import {
   percentText,
   Verdict,
 } from "./measures";
+import { SessionGroupsSheet } from "./session-groups";
 import { DeliveryTimeline } from "./timeline";
 import { useSetWindow, useWindowControl } from "./window";
 
@@ -355,6 +356,7 @@ export function DeliveryPage(): ReactNode {
   const fields = deliveryFacetFields(read.state === "ready" ? read.data : NO_FACETS, filters);
   const { control, range } = useWindowControl();
   const notSetUp = isNotSetUp(read);
+  const [editingGroups, setEditingGroups] = useState(false);
   return (
     <section className="flex min-h-0 flex-1 flex-col">
       <DeliveryHeader
@@ -362,7 +364,12 @@ export function DeliveryPage(): ReactNode {
         end={
           notSetUp ? null : (
             <>
-              <DeliveryFilterControls fields={fields} filters={filters} onChange={setFilters} />
+              <DeliveryFilterControls
+                fields={fields}
+                filters={filters}
+                onChange={setFilters}
+                onEditGroups={read.state === "ready" ? () => setEditingGroups(true) : undefined}
+              />
               {control}
             </>
           )
@@ -372,6 +379,15 @@ export function DeliveryPage(): ReactNode {
       {notSetUp ? null : (
         <DeliveryFilterChips fields={fields} filters={filters} onChange={setFilters} />
       )}
+      {read.state === "ready" ? (
+        <SessionGroupsSheet
+          counts={read.data.session_pr_counts ?? {}}
+          groups={read.data.session_groups ?? []}
+          onOpenChange={setEditingGroups}
+          open={editingGroups}
+          titles={read.data.session_titles ?? {}}
+        />
+      ) : null}
       <DeliveryRead noun="the delivery timeline" read={read} setUp={<DeliverySetUp />}>
         {(data) => (
           <>

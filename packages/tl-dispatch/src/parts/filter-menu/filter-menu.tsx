@@ -7,6 +7,7 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@legion/ui/components/dropdown-menu";
 import { Input } from "@legion/ui/components/input";
@@ -35,6 +36,13 @@ export interface FilterField {
   readonly icon: LucideIcon;
   readonly options: readonly FilterOption[];
   readonly picked: readonly string[];
+}
+
+/** A command the menu holds under its fields, such as one that edits what a field offers. */
+export interface FilterAction {
+  readonly label: string;
+  readonly icon: LucideIcon;
+  readonly onSelect: () => void;
 }
 
 /** One field's values, each ticked while it is picked, under a box that narrows a long list by
@@ -93,16 +101,19 @@ function FieldValues({
  * many records each holds, each ticked while it is picked. A tick adds the value and another
  * removes it, and the menu stays open for the next; `onPick` gets the field's values after each.
  * The page may hold it open (`open`, `onOpenChange`), as a key that opens it does, and names that
- * key's command (`commandId`) for the trigger's tooltip.
+ * key's command (`commandId`) for the trigger's tooltip. `actions` sit under the fields, and one
+ * closes the menu as it runs.
  */
 export function FilterMenu({
   fields,
+  actions = [],
   onPick,
   open,
   onOpenChange,
   commandId,
 }: {
   fields: readonly FilterField[];
+  actions?: readonly FilterAction[];
   onPick: (id: string, values: readonly string[]) => void;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -133,21 +144,30 @@ export function FilterMenu({
       )}
       <DropdownMenuContent align="end" className="min-w-56">
         {chosen === undefined ? (
-          fields.map((field) => {
-            const Icon = field.icon;
-            return (
-              <DropdownMenuItem
-                closeOnClick={false}
-                key={field.id}
-                onClick={() => setFieldId(field.id)}
-              >
+          <>
+            {fields.map((field) => {
+              const Icon = field.icon;
+              return (
+                <DropdownMenuItem
+                  closeOnClick={false}
+                  key={field.id}
+                  onClick={() => setFieldId(field.id)}
+                >
+                  <Icon aria-hidden />
+                  <span className="min-w-0 flex-1">{field.name}</span>
+                  {/* How many of its values are picked, which the chips under the header name. */}
+                  <Count aria-hidden value={field.picked.length} />
+                </DropdownMenuItem>
+              );
+            })}
+            {actions.length === 0 ? null : <DropdownMenuSeparator />}
+            {actions.map(({ label, icon: Icon, onSelect }) => (
+              <DropdownMenuItem key={label} onClick={onSelect}>
                 <Icon aria-hidden />
-                <span className="min-w-0 flex-1">{field.name}</span>
-                {/* How many of its values are picked, which the chips under the header name. */}
-                <Count aria-hidden value={field.picked.length} />
+                {label}
               </DropdownMenuItem>
-            );
-          })
+            ))}
+          </>
         ) : (
           <FieldValues field={chosen} onPick={(values) => onPick(chosen.id, values)} />
         )}

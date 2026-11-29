@@ -600,6 +600,7 @@ describe("Delivery's filters", () => {
         "Deployed",
         "Repository",
         "Parent agent",
+        "Edit session groups…",
       ]);
       await userEvent.click(screen.getByRole("menuitem", { name: "Repository" }));
       const repos = await screen.findAllByRole("menuitemcheckbox");
@@ -663,6 +664,21 @@ describe("Delivery's filters", () => {
       expect(param("window")).toEqual([]);
       expect(param("rework")).toEqual(["rework"]);
       expect(param("repo")).toEqual(["acme/widgets"]);
+    } finally {
+      live.stop();
+    }
+  });
+
+  test("DLV-20 the Filter menu opens the session groups under its facets, and the sheet closes", async () => {
+    const live = await draw("/delivery");
+    try {
+      await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+      await screen.findByRole("menu");
+      await userEvent.click(screen.getByRole("menuitem", { name: "Edit session groups\u2026" }));
+      const sheet = await screen.findByRole("dialog", { name: "Session groups" });
+      expect(within(sheet).getByRole("group", { name: "Crew" })).toBeDefined();
+      await userEvent.click(within(sheet).getByRole("button", { name: "Close session groups" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     } finally {
       live.stop();
     }
