@@ -20,6 +20,16 @@ describe("Tool", () => {
     expect(screen.getByText("text")).toBeDefined();
   });
 
+  test("LV-28 its input and output are regions the keyboard can reach to scroll them", async () => {
+    mount(
+      <Tool input='{ "path": "a.ts" }' name="read" output="text" state="done" summary="a.ts" />
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Ran read a.ts" }));
+    for (const name of ["read input", "read output"]) {
+      expect(screen.getByRole("region", { name }).tabIndex).toBe(0);
+    }
+  });
+
   test("LV-28 a running call says so and spins, with no result yet", () => {
     mount(<Tool input="{}" name="bash" state="running" summary="bun test" />);
     const line = screen.getByRole("button", { name: "Running bash bun test" });

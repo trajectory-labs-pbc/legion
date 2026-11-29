@@ -167,6 +167,13 @@ export const APP_CONTEXTS = [
     scope: "document",
     commands: [
       { name: "send", label: "Send message", keys: ["Enter"], icon: SendIcon, inEditable: true },
+      // Back to the newest turn, while the reader has scrolled up.
+      {
+        name: "jump-to-latest",
+        label: "Jump to latest",
+        keys: ["$mod+ArrowDown"],
+        icon: ArrowDownIcon,
+      },
     ],
   },
   {

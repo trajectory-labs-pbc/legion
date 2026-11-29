@@ -16,7 +16,7 @@ function draw(text: string, thinking: boolean) {
 }
 
 describe("Reasoning", () => {
-  test("LV-27 while the turn writes it, it is open, muted and italic, under Thinking", async () => {
+  test("LV-27 while the turn writes it, it is open and muted, under Thinking", async () => {
     draw("The cache key holds the commit.", true);
     const line = screen.getByRole("button", { name: "Thinking" });
     expect(line.getAttribute("aria-expanded")).toBe("true");
@@ -24,7 +24,6 @@ describe("Reasoning", () => {
     // Markdown draws off the main thread, so the words land a moment later.
     await screen.findByText("The cache key holds the commit.");
     const text = screen.getByTestId("agent-reasoning");
-    expect(text.className).toContain("italic");
     expect(text.className).toContain("text-muted-foreground");
   });
 

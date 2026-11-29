@@ -334,3 +334,8 @@
 @utility icon-stroke {
   stroke-width: var(--icon-stroke);
 }
+
+/* A scroller whose code keeps the reader's place itself, so the browser's anchoring stays out. */
+@utility overflow-anchor-none {
+  overflow-anchor: none;
+}

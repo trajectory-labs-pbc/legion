@@ -1428,6 +1428,18 @@
       ]
     },
     {
+      "name": "draw-boundary",
+      "type": "registry:block",
+      "dependencies": [],
+      "files": [
+        {
+          "path": "packages/ui/src/blocks/draw-boundary.tsx",
+          "type": "registry:component",
+          "target": "@components/draw-boundary.tsx"
+        }
+      ]
+    },
+    {
       "name": "filter-chips",
       "type": "registry:block",
       "dependencies": [

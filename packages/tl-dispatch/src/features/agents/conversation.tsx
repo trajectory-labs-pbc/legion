@@ -1,8 +1,10 @@
+import { DrawBoundary } from "@legion/ui/blocks/draw-boundary";
 import { RecordHeader } from "@legion/ui/blocks/record-header";
 import { RecordTitle } from "@legion/ui/blocks/record-view";
 import { EmptyState } from "@legion/ui/blocks/states";
 import { Alert, AlertTitle } from "@legion/ui/components/alert";
 import { Button } from "@legion/ui/components/button";
+import { StateGlyph, type StateShape } from "@legion/ui/components/state-glyph";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
 import { Trace } from "@legion/ui/components/trace";
@@ -37,6 +39,7 @@ import {
 } from "@/data/agent-presence";
 import { heldSendLine } from "@/data/held-send";
 import { listKeys } from "@/data/list-keys";
+import { ReadFailure } from "@/data/read-failure";
 import {
   Composer,
   Context,
@@ -48,7 +51,8 @@ import {
   TurnMarkdown,
   TurnsSkeleton,
 } from "@/parts/conversation";
-import { AgentBreadcrumb, RecordCopies } from "@/parts/refs";
+import { AgentBreadcrumb, IssueRef, RecordCopies } from "@/parts/refs";
+import { ForkView } from "@/upstream/mark";
 import { ErrorBoundary, useDocumentTitle, useFootInset } from "@/upstream/shell";
 
 import { ComposerLines, ComposerTools, composerList } from "./composer-tools";
@@ -63,13 +67,22 @@ const STATE_WORDS: Record<TurnState, string> = {
 const useConversationActions = defineActions(
   appCatalog,
   "conversation",
-  ({ send, canSend }: { send: () => void; canSend: boolean }) => ({
+  ({ send, canSend, jumpToEnd, atEnd }: ConversationCommandProps) => ({
     send: { run: send, enabled: canSend },
+    "jump-to-latest": { run: jumpToEnd, enabled: !atEnd },
   })
 );
 
+interface ConversationCommandProps {
+  send: () => void;
+  canSend: boolean;
+  /** Back to the newest turn, which the reader can do only while scrolled up. */
+  jumpToEnd: () => void;
+  atEnd: boolean;
+}
+
 /** The conversation's commands, registered only by the view in front. */
-function ConversationCommands(props: { send: () => void; canSend: boolean }): null {
+function ConversationCommands(props: ConversationCommandProps): null {
   useRegisterCommands(appCatalog, "conversation", useConversationActions(props));
   return null;
 }
@@ -140,8 +153,8 @@ function Byline({ turn }: { turn: Turn }): ReactNode {
         </Text>
       ) : null}
       {turn.issue === undefined ? null : (
-        <Text className="shrink-0" size="caption" tone="muted">
-          {turn.issue}
+        <Text className="shrink-0" size="caption">
+          <IssueRef issueKey={turn.issue} />
         </Text>
       )}
       {turn.edited === true ? (
@@ -172,7 +185,7 @@ function DeletedLine({
   now: Date;
 }): ReactNode {
   return (
-    <Text className="italic" data-testid="agent-message-deleted" size="body" tone="muted">
+    <Text data-testid="agent-message-deleted" size="body" tone="muted">
       {deleted.by === undefined
         ? POST_MARK_WORDS.deleted
         : `${POST_MARK_WORDS.deleted_by} ${deleted.by}`}{" "}
@@ -218,18 +231,19 @@ function TurnView({ turn, now, sends }: { turn: Turn; now: Date; sends: Sends })
 }
 
 const DOT_TONE: Record<PresenceView["tone"], string> = {
-  live: "bg-success",
+  live: "bg-foreground",
   waiting: "bg-faint-foreground",
   failed: "bg-danger",
 };
 
-/** The view's connection to the session, as a dot and words with a title (LV-4, LV-5). */
+/** The view's connection to the session, as a dot and words with a title (LV-4, LV-5): the dot
+ *  is the foreground's when live and takes a colour only when the connection failed. */
 function PresenceMark({ presence }: { presence: Presence }): ReactNode {
   const view = PRESENCE[presence];
   return (
     <span className="flex min-w-0 items-center gap-1.5" title={view.title}>
       <span aria-hidden className={cn("size-2 shrink-0 rounded-full", DOT_TONE[view.tone])} />
-      <Text className="truncate" data-testid="agent-presence" size="caption" tone="muted">
+      <Text className="truncate" data-testid="agent-presence" tone="muted">
         {view.kind === "connection" ? <span className="sr-only">Connection: </span> : null}
         {view.label}
       </Text>
@@ -241,9 +255,7 @@ function PresenceMark({ presence }: { presence: Presence }): ReactNode {
 function UnresponsiveNote({ lastSeen, now }: { lastSeen: Date | undefined; now: Date }): ReactNode {
   return (
     <Text
-      className="shrink-0"
       data-testid="agent-unresponsive"
-      size="caption"
       title={`This session has missed its heartbeats${lastSeen === undefined ? "" : ` since ${lastSeen.toLocaleString()}`}. It has not ended: it keeps its roles and claims, and messages sent to it are stored until it answers.`}
     >
       Unresponsive
@@ -261,43 +273,52 @@ function UnresponsiveNote({ lastSeen, now }: { lastSeen: Date | undefined; now: 
 function ListReadNote({ read }: { read: Exclude<ListRead, "current"> }): ReactNode {
   if (read === "refilling") {
     return (
-      <Text data-testid="agent-list-refilling" role="status" size="caption" tone="muted">
+      <Text data-testid="agent-list-refilling" role="status" tone="muted">
         {AGENT_LIST_REFILLING}
       </Text>
     );
   }
   if (read === "loading") {
     return (
-      <Text data-testid="agent-list-loading" size="caption" tone="muted">
+      <Text data-testid="agent-list-loading" tone="muted">
         Loading the live session list…
       </Text>
     );
   }
   return (
-    <Text data-testid="agent-list-unreachable" size="caption" tone="danger">
-      Could not check the live session list — Envoy listener unreachable.
-    </Text>
+    <Alert data-testid="agent-list-unreachable" size="compact" variant="danger">
+      <AlertTitle>Could not check the live session list — Envoy listener unreachable.</AlertTitle>
+    </Alert>
   );
 }
 
-/** Filled, ringed, hollow and dashed: the running states read apart without colour. */
-const RUN_STATE_MARK: Record<RunState, string> = {
-  running: "bg-success",
-  unresponsive: "border-2 border-danger",
-  "not-running": "border-2 border-muted-foreground",
-  unknown: "border border-dashed border-muted-foreground",
+/** The running states in the Agents list's glyphs: a pie while it runs, the cross when it missed
+ *  its heartbeats, the dashed ring of a session not heard from, and a dot in it while unknown. */
+const RUN_STATE_SHAPE: Record<RunState, StateShape> = {
+  running: { kind: "pie", level: 2 },
+  unresponsive: { kind: "cross" },
+  "not-running": { kind: "dashed" },
+  unknown: { kind: "dashed-dot" },
 };
 
-/** Whether the agent runs, beside its name: a mark that names its state (LV-2). */
+/** Whether the agent runs, beside its name: a glyph that names its state (LV-2). */
 function RunStateMark({ state }: { state: RunState }): ReactNode {
   return (
-    <span
-      aria-label={RUN_STATE_LABEL[state]}
-      className={cn("size-2.5 shrink-0 rounded-full", RUN_STATE_MARK[state])}
+    <StateGlyph
       data-run-state={state}
-      role="img"
-      title={RUN_STATE_LABEL[state]}
+      label={RUN_STATE_LABEL[state]}
+      shape={RUN_STATE_SHAPE[state]}
     />
+  );
+}
+
+/** In the place of a turn this build cannot draw, an entry of the log as each turn is: the log
+ *  reads out what joins it, so the line takes no alert role of its own. */
+function TurnNotDrawn(): ReactNode {
+  return (
+    <Alert role="article" size="compact" variant="danger">
+      <AlertTitle>This turn could not be drawn.</AlertTitle>
+    </Alert>
   );
 }
 
@@ -352,18 +373,40 @@ export function AgentConversation({
   const jumpRef = useRef<HTMLSpanElement>(null);
   useFootInset(jumpRef, front && !follow.atEnd, "page");
   const now = new Date();
-  // Lines about the conversation as a whole: a read that failed, a stream refused, and the
-  // session's silence above the turns it still shows (LV-9, LV-10, LV-13).
+  const loading =
+    conversation.turns.length === 0 &&
+    conversation.status === "connecting" &&
+    conversation.silence === undefined;
+  // The empty slot says why it is empty (LV-12), in the middle of the scroller (ES1).
+  const empty = conversation.turns.length === 0 && !loading;
+  // Lines about the conversation as a whole, above the turns, so the bar keeps only the record's
+  // actions: the connection, the session list's word on it, a read that failed, a stream refused,
+  // and the session's silence above the turns it still shows (LV-4 to LV-7, LV-9, LV-10, LV-13).
   const lines = [
-    conversation.storedFailed ? (
-      <Text key="stored" tone="danger">
-        Could not load your messages with this session.
-      </Text>
-    ) : null,
+    conversation.presence === undefined ? null : (
+      <PresenceMark key="presence" presence={conversation.presence} />
+    ),
+    conversation.unresponsive === undefined ? null : (
+      <UnresponsiveNote
+        key="unresponsive"
+        lastSeen={conversation.unresponsive.lastSeen}
+        now={now}
+      />
+    ),
+    conversation.listRead === "current" ? null : (
+      <ListReadNote key="list-read" read={conversation.listRead} />
+    ),
+    conversation.storedFault === undefined ? null : (
+      <ReadFailure
+        fault={conversation.storedFault}
+        key="stored"
+        noun="your messages with this session"
+      />
+    ),
     conversation.status === "unavailable" ? (
-      <Text data-testid="agent-stream-unavailable" key="stream" tone="danger">
-        This Dispatch cannot reach the session's conversation.
-      </Text>
+      <Alert data-testid="agent-stream-unavailable" key="stream" size="compact" variant="danger">
+        <AlertTitle>This Dispatch cannot reach the session's conversation.</AlertTitle>
+      </Alert>
     ) : null,
     conversation.silence !== undefined && conversation.turns.length > 0 ? (
       <Text data-testid="agent-silence-line" key="silence" tone="muted">
@@ -374,29 +417,29 @@ export function AgentConversation({
   return (
     <section className="flex min-h-0 flex-1 flex-col" data-testid="fork-agent-conversation">
       {front ? (
-        <ConversationCommands canSend={conversation.canSend} send={conversation.send} />
+        <ConversationCommands
+          atEnd={follow.atEnd}
+          canSend={conversation.canSend}
+          jumpToEnd={follow.jumpToEnd}
+          send={conversation.send}
+        />
       ) : null}
-      <RecordHeader
-        breadcrumb={<AgentBreadcrumb name={conversation.agentName} />}
-        end={
-          <>
-            {conversation.context === undefined ? null : <Context {...conversation.context} />}
-            {conversation.presence === undefined ? null : (
-              <PresenceMark presence={conversation.presence} />
-            )}
-            {conversation.unresponsive === undefined ? null : (
-              <UnresponsiveNote lastSeen={conversation.unresponsive.lastSeen} now={now} />
-            )}
-            {conversation.listRead === "current" ? null : (
-              <ListReadNote read={conversation.listRead} />
-            )}
-            <AgentPin name={conversation.agentName} sessionId={sessionId} />
-            {front ? <RecordCopies id={sessionId} title={conversation.agentName} /> : null}
-          </>
-        }
-      />
       <MessageList
+        busy={conversation.turns.some((turn) => turn.writing === true)}
+        empty={empty}
         follow={follow}
+        header={
+          <RecordHeader
+            breadcrumb={<AgentBreadcrumb name={conversation.agentName} />}
+            end={
+              <>
+                {conversation.context === undefined ? null : <Context {...conversation.context} />}
+                <AgentPin name={conversation.agentName} sessionId={sessionId} />
+                {front ? <RecordCopies id={sessionId} title={conversation.agentName} /> : null}
+              </>
+            }
+          />
+        }
         jumpRef={jumpRef}
         label={`Conversation with ${conversation.agentName}`}
         notice={lines.length === 0 ? undefined : lines}
@@ -408,29 +451,31 @@ export function AgentConversation({
         }
         viewportRef={follow.viewportRef}
       >
-        {/* A turn this build cannot draw costs the turns only: the title, the header and the
-            message box stay, so the reader still knows whose conversation it is and can write. */}
+        {/* A turn this build cannot draw costs that turn only (LV-76). Upstream's boundary stays
+            outside as the last net, so even then the title, the header and the message box stay. */}
         <ErrorBoundary region="this conversation" resetKey={sessionId}>
-          {conversation.turns.length === 0 &&
-          conversation.status === "connecting" &&
-          conversation.silence === undefined ? (
-            <TurnsSkeleton label={`Loading the conversation with ${conversation.agentName}`} />
-          ) : conversation.turns.length === 0 ? (
-            // The empty slot says why it is empty (LV-12): the session's silence, or nothing yet.
-            <EmptyState
-              description={
-                <span data-testid="agent-thread-empty">
-                  {conversation.silence?.empty ?? NOTHING_YET_DESCRIPTION}
-                </span>
-              }
-              icon={<MessagesSquareIcon />}
-              title={NOTHING_YET_TITLE}
-            />
-          ) : (
-            conversation.turns.map((turn) => (
-              <TurnView key={turn.key} now={now} sends={conversation.sends} turn={turn} />
-            ))
-          )}
+          <ForkView>
+            {loading ? (
+              <TurnsSkeleton label={`Loading the conversation with ${conversation.agentName}`} />
+            ) : empty ? (
+              // The empty slot says why it is empty (LV-12): the session's silence, or nothing yet.
+              <EmptyState
+                description={
+                  <span data-testid="agent-thread-empty">
+                    {conversation.silence?.empty ?? NOTHING_YET_DESCRIPTION}
+                  </span>
+                }
+                icon={<MessagesSquareIcon />}
+                title={NOTHING_YET_TITLE}
+              />
+            ) : (
+              conversation.turns.map((turn) => (
+                <DrawBoundary fallback={<TurnNotDrawn />} key={turn.key} resetKey={turn}>
+                  <TurnView now={now} sends={conversation.sends} turn={turn} />
+                </DrawBoundary>
+              ))
+            )}
+          </ForkView>
         </ErrorBoundary>
       </MessageList>
       <div data-testid="conversation-composer" ref={composerRef}>

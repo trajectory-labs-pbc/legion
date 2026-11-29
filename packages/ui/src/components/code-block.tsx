@@ -23,7 +23,8 @@ function CodeBlock({
   );
 }
 
-/** The code itself. It scrolls when it is long or wide; with `wrap`, long lines wrap instead. */
+/** The code itself. It scrolls when it is long or wide; with `wrap`, long lines wrap instead. The
+ *  keyboard can reach it to scroll it, and with an `aria-label` it is a region of that name. */
 function CodeBlockContent({
   wrap = false,
   className,
@@ -33,6 +34,8 @@ function CodeBlockContent({
   return (
     <pre
       data-slot="code-block-content"
+      role={props["aria-label"] === undefined ? undefined : "region"}
+      tabIndex={0}
       className={cn(
         "overflow-auto px-3 py-2 font-mono",
         wrap ? "whitespace-pre-wrap wrap-anywhere" : "whitespace-pre",

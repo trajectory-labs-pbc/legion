@@ -22,14 +22,14 @@ const STATE_WORDS: Record<ToolState, string> = {
 /** An empty object is a call with no arguments as much as an empty text is. */
 const NO_ARGUMENTS = /^\s*(\{\s*\})?\s*$/;
 
-function Block({ label, text }: { label: string; text: string }): ReactNode {
+function Block({ tool, label, text }: { tool: string; label: string; text: string }): ReactNode {
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <Text size="caption" tone="muted">
         {label}
       </Text>
       <CodeBlock size="sm">
-        <CodeBlockContent className="max-h-64" wrap>
+        <CodeBlockContent aria-label={`${tool} ${label.toLowerCase()}`} className="max-h-64" wrap>
           {text}
         </CodeBlockContent>
       </CodeBlock>
@@ -67,14 +67,19 @@ export function Tool({
             <WrenchIcon />
           </TraceIcon>
           <TraceTitle>
-            {STATE_WORDS[state]} <span className="font-mono text-foreground">{name}</span> {summary}
+            {STATE_WORDS[state]} <span className="font-mono text-foreground">{name}</span>{" "}
+            <span className="font-mono">{summary}</span>
           </TraceTitle>
         </TraceLine>
       </TraceCollapsibleTrigger>
       <TraceCollapsibleContent>
-        <Block label="Input" text={NO_ARGUMENTS.test(input) ? "(no arguments)" : input} />
+        <Block
+          label="Input"
+          text={NO_ARGUMENTS.test(input) ? "(no arguments)" : input}
+          tool={name}
+        />
         {output === undefined ? null : (
-          <Block label={state === "failed" ? "Error" : "Output"} text={output} />
+          <Block label={state === "failed" ? "Error" : "Output"} text={output} tool={name} />
         )}
       </TraceCollapsibleContent>
     </TraceCollapsible>
