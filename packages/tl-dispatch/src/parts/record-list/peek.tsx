@@ -37,6 +37,7 @@ export function Peek({
   close = "record-list.close-peek",
   label = "Peek",
   testId,
+  textAtFoot = false,
   children,
 }: {
   title: ReactNode;
@@ -54,6 +55,8 @@ export function Peek({
   label?: string;
   /** The browser tour's handle on the peek. */
   testId?: string;
+  /** The body's text sits at its foot, as a chat's newest turn does. */
+  textAtFoot?: boolean;
   children?: ReactNode;
 }): ReactNode {
   const openCommand = open.commandId ?? "record-list.open-page";
@@ -73,6 +76,7 @@ export function Peek({
       }
       leading={leading}
       properties={properties}
+      textAtFoot={textAtFoot}
       title={title}
     >
       {children}
