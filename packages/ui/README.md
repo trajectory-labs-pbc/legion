@@ -63,11 +63,20 @@ an app that adds or renames a token alias in its own theme compiles them again f
   fade, the disabled look, a corner, a shadow or a row height), run `bun run cn-tables`. It
   compiles the theme's token classes into `src/lib/cn-tables.ts`, which `cn` (`src/lib/utils.ts`)
   reads, so a caller's class of the same group replaces a part's token class.
-  `src/test/cn.test.ts` fails until you run it. Any other alias fails it too, naming the alias:
-  name it `--<namespace>-<name>` with that namespace in the test's `GROUPS` and in `NAMESPACES`
-  in `scripts/cn-tables.ts`; for a bare alias, declare it on `:root` instead (as `theme.css` does
-  `--radius`); or remove it. A default, a colour and a font family pass, as `cn` reads them
-  without the theme. The guard does not check a colour's or a font family's name. Name no colour
+  `src/test/cn.test.ts` fails until you run it. Any other alias fails it too, naming the alias,
+  as the test cannot check how `cn` reads its classes. For such an alias:
+  - give it a name in a namespace `cn` reads, `--<namespace>-<name>`, with that namespace in
+    `GROUPS` in `src/test/cn.test.ts` and in `NAMESPACES` in `scripts/cn-tables.ts`;
+  - put a base value that only other aliases read through `var()`, such as `--spacing`, on
+    `:root`, as `theme.css` does `--radius`;
+  - a bare alias that Tailwind draws as its own class (`--radius` draws `rounded`, `--shadow`
+    `shadow`, `--opacity` `opacity`, `--blur` `blur`) gives that class its value only from
+    `@theme`: on `:root` the class draws Tailwind's default or nothing, and the guard no longer
+    sees the alias, so give it a name instead;
+  - or remove it.
+
+  A default, a colour and a font family pass, as `cn` reads them without the theme. The guard
+  does not check a colour's or a font family's name. Name no colour
   like another value of a class it draws (a size `text-lg`, a width `border-2`, an alignment
   `text-center`, a side `border-x`, a style `border-solid`), and no family like a weight
   (`font-bold`): `cn` reads such a class as that value and keeps it beside a colour or family.
