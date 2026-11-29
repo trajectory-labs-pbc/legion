@@ -2,7 +2,7 @@
 
 The list was read from upstream's code and tests at the prototype's head `498750d4e`. Each row of a rebuilt region gets a test whose name starts with its id.
 
-Summary: upstream's live view has 79 features here. The prototype has 72, has 6 partly, and is missing 1. What it lacks is the pin, the tab's name and floating notices kept clear of the composer (LV-8, LV-3, LV-71).
+Summary: upstream's live view has 79 features here. The prototype has 73, has 6 partly, and is missing 0.
 
 Short names in the table:
 - `AV/` is `dispatch/web/src/features/agent-view/`, and `CV/` is `dispatch/web/src/features/conversation/`.
@@ -91,19 +91,19 @@ Short names in the table:
 | LV-61 | Composer | "Not in the live session list — it may have ended", in that row |  | Prototype: Has: in that line, only from a current list. Upstream: `ACP:528`; `ACP.test:1200` |
 | LV-62 | Settings | Context ring: how full the window is, with a panel of the tokens, the window and a warning from 80% |  | Prototype: Has: a ring with the share in the header, in shadcn's Context shape: a hover card with the tokens, the window, a bar and upstream's words, in the danger colour from 80%. Upstream: `dispatch/web/src/components/ContextRing.tsx`; `ACP.test:3126-3188` |
 | LV-63 | Composer | A `?` help panel: what `!` does, where `/` runs, what is kept; Escape or a press outside closes it |  | Prototype: Has: in the foot row beside Send, in upstream's words. Upstream: `AV/MessageBoxHelp.tsx`; `AV/MessageBoxHelp.test:17,48,68` |
-| LV-64 | Composer | `!` at the start runs the rest as a shell command in the session | untested | Prototype: Partly: the text goes as typed, so the session runs it, and the `?` panel says so; its report doubles (LV-21). Upstream: `AV/MessageBoxHelp.tsx:67`, `AV/AgentRuntimeThread.tsx:52` |
+| LV-64 | Composer | `!` at the start runs the rest as a shell command in the session | untested | Prototype: Partly: the text goes as typed, so the session runs it, the `?` panel says so, and its report takes over the message (LV-21). Upstream: `AV/MessageBoxHelp.tsx:67`, `AV/AgentRuntimeThread.tsx:52` |
 | LV-65 | Scroll | The view follows the live end while the reader is there | untested | Prototype: Has, through upstream's `useLiveFollow`. Upstream: `AV/use-live-follow.ts`; `AV/use-live-follow.test:261,273` |
 | LV-66 | Scroll | A scroll back stops the following, also while a turn streams | untested | Prototype: Has, through upstream's `useLiveFollow`. Upstream: `AV/use-live-follow.test:287,472` |
 | LV-67 | Scroll | "Jump to latest" with a count of the new turns |  | Prototype: Has: "Jump to latest · N new", counted by upstream's `useLiveFollow`. Upstream: `AV/AgentThread.tsx:600-609`; `AV/use-live-follow.test:328,370` |
 | LV-68 | Scroll | The reader's own send takes them back to the live end |  | Prototype: Has: each send the session accepts bumps upstream's own-send count. Upstream: `ACP:321`; `AV/use-live-follow.test:388` |
 | LV-69 | Scroll | The reader's place is kept when the transcript rebuilds from a replay (a reconnect, a rotation) |  | Prototype: Has: the replay count reaches upstream's `useLiveFollow`, which keeps the turn read. Upstream: `AV/use-live-follow.ts:274`; `AV/use-live-follow.test:413-558` |
 | LV-70 | Scroll | The reader's place is kept across leaving the view and coming back, a sleep included |  | Prototype: Has: the place is kept in upstream's live-view registry and restored on waking. Upstream: `AV/live-views.ts:188`; `AV/use-live-follow.test:585,609,645` |
-| LV-71 | Scroll | Floating notices keep clear of the composer and of Jump to latest | untested | Prototype: Missing. Upstream: `AV/AgentThread.tsx:534-537` |
+| LV-71 | Scroll | Floating notices keep clear of the composer and of Jump to latest |  | Prototype: Has: the composer, and the jump while it shows, are foot elements of upstream's `useFootInset`, in the view in front. Upstream: `AV/AgentThread.tsx:534-537` |
 | LV-72 | Live views | A view outlives its route: one in front, one lingering 30 s, the rest asleep | untested | Prototype: Has (`proto/shell/live-views.tsx`, on upstream's registry). Upstream: `AV/MountedLiveViews.tsx`; `AV/live-views.test:25-73` |
 | LV-73 | Live views | Coming back to a lingering view costs no new watch | untested | Prototype: Has. Upstream: `AV/MountedLiveViews.test:284` |
 | LV-74 | Live views | Only the view in front marks replies read, and a failed read mark is retried | untested | Prototype: Has. Upstream: `ACP:311`; `ACP.test:375,406`; `AV/MountedLiveViews.test:328` |
 | LV-75 | Live views | A view that throws takes only itself down | untested | Prototype: Has. Upstream: `AV/MountedLiveViews.test:392` |
-| LV-76 | Live views | A conversation that cannot be drawn costs the thread only: the header and the composer stay |  | Prototype: Has: upstream's boundary around the turns alone; the title, header and message box stay. Upstream: `AV/AgentConversationPage.boundary.test:94`, `AV/AgentThread.tsx:540` |
+| LV-76 | Live views | A conversation that cannot be drawn costs the thread only: the header and the composer stay |  | Prototype: Has: upstream's boundary around the turns alone; the title, the header and the composer stay. Upstream: `AV/AgentConversationPage.boundary.test:94`, `AV/AgentThread.tsx:540` |
 | LV-77 | Live views | An unsent draft, or a pin, keeps a sleeping view's entry | untested | Prototype: Has, through the registry. Upstream: `AV/live-views.test:103,122` |
 | LV-78 | Live views | The rail's row says live, live 30s or asleep | untested | Prototype: Has, on the sidebar's pinned row. Upstream: `AV/live-views.ts:143` |
 | LV-79 | Live views | The stream connects, goes live on the session's answer and reconnects; two views share one socket | untested | Prototype: Has, through upstream's hook. Upstream: `AV/useAgentStream.ts`; `ACP.test:1302,1405` |
@@ -119,4 +119,4 @@ The prototype also shows a time on each turn, which upstream does not.
 
 ## What is still missing
 
-One feature: floating notices that keep clear of the composer and of Jump to latest (LV-71). The partly rebuilt rows say what each lacks in its note.
+No feature is missing. The partly rebuilt rows say what each lacks in its note.

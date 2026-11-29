@@ -38,8 +38,19 @@ function descriptor(name: string): PropertyDescriptor {
 const isViewport = (element: Element): element is HTMLElement =>
   element instanceof HTMLElement && element.matches(VIEWPORT);
 
-/** Lays out every conversation scroller drawn from here on; gives back what puts it all back. */
-export function installTranscriptGeometry(): () => void {
+/** Where an element outside the scroller sits on the screen: its top and bottom edges. */
+export interface Placed {
+  readonly top: number;
+  readonly bottom: number;
+}
+
+/**
+ * Lays out every conversation scroller drawn from here on, and each element outside it that one of
+ * `placed`'s selectors matches; gives back what puts it all back.
+ */
+export function installTranscriptGeometry(
+  placed: Readonly<Record<string, Placed>> = {}
+): () => void {
   const originals = {
     clientHeight: descriptor("clientHeight"),
     scrollHeight: descriptor("scrollHeight"),
@@ -83,6 +94,9 @@ export function installTranscriptGeometry(): () => void {
   const rects = spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
     this: Element
   ) {
+    for (const [selector, edges] of Object.entries(placed)) {
+      if (this.matches(selector)) return box(edges.top, edges.bottom - edges.top);
+    }
     const viewport = this.closest<HTMLElement>(VIEWPORT);
     if (viewport === null) return box(0, 0);
     if (viewport === this) return box(VIEWPORT_TOP, VIEWPORT_HEIGHT);
