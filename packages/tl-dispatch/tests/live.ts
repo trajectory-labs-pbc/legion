@@ -2,7 +2,7 @@ import { expect } from "bun:test";
 import type { QueryClient } from "@tanstack/react-query";
 import { waitFor } from "@testing-library/react";
 
-import type { DeliveryTimelineWithMeasures, DispatchEvent } from "@/upstream/contract";
+import type { DispatchEvent } from "@/upstream/contract";
 import { liveSocketFor } from "@/upstream/live";
 import { settle } from "./react";
 import { errorFrame, installFakeLiveSockets, snapshotFrame } from "./upstream";
@@ -44,7 +44,9 @@ export function fakeLive(client: QueryClient): {
 export function fakeDeliveryLive(client: QueryClient): {
   subscription(kind: "timeline" | "pipeline"): Promise<string>;
   refuse(sub: string, code: string, message: string): void;
-  answer(sub: string, body: DeliveryTimelineWithMeasures): void;
+  answer(sub: string, body: Parameters<typeof snapshotFrame>[1]): void;
+  /** The network ends the page's socket; the page reconnects on its own clock. */
+  drop(): void;
   stop(): void;
 } {
   const sockets = installFakeLiveSockets();
@@ -61,8 +63,12 @@ export function fakeDeliveryLive(client: QueryClient): {
     answer(sub, body) {
       settle(() => sockets.latest().receive(snapshotFrame(sub, body)));
     },
+    drop() {
+      settle(() => sockets.latest().drop());
+    },
     stop() {
-      liveSocketFor(client).close();
+      // The page's freshness line reads the socket's state, so closing it draws.
+      settle(() => liveSocketFor(client).close());
       sockets.restore();
     },
   };

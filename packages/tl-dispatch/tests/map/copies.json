@@ -883,5 +883,15 @@
     "copy": "src/data/search-palette.ts",
     "commit": "93785f3b6bc62170021021d2d02933efa7a10af4",
     "sha256": "e99ca3ae4823b97a1fbd92ccf4b4ffa463c448288dce36e27bf228880ee7bbd0"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/delivery/SourceFreshness.tsx",
+    "part": "*",
+    "copy": "src/parts/source-freshness/source-freshness.tsx",
+    "also": [
+      "src/data/delivery.ts"
+    ],
+    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
+    "sha256": "ba157f6595b52c97c4ed8cee4d83f9542e8e658b35383b87b1aa94fbcc0ece72"
   }
 ]

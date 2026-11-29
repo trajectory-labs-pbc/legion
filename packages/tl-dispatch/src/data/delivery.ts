@@ -1,3 +1,6 @@
+import { type QueryKey, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+
 import { isDeliveryNotConfigured } from "@/upstream/api";
 import type {
   DeliveryPipelineResponse,
@@ -5,13 +8,17 @@ import type {
   DeliveryRun,
   DeliveryTimelineWithMeasures,
 } from "@/upstream/contract";
+import { useLiveSocketState } from "@/upstream/live";
 import {
   colorKeyFor,
   customRange,
   DEFAULT_WINDOW_PRESET,
+  type DeliveryFreshness,
+  type FreshnessRow,
   liveWindow,
   PLACEHOLDER_LABELS,
   readWindow,
+  sourceFreshness,
   utcDate,
   type WaitingMerge,
   type WindowChoice,
@@ -32,6 +39,8 @@ export type {
 } from "@/upstream/contract";
 export {
   customRange,
+  type DeliveryFreshness,
+  type FreshnessRow,
   PRESET_LABELS,
   utcDate,
   WINDOW_PRESETS,
@@ -69,10 +78,50 @@ export function dayWindow(day: string): WindowChoice | null {
   return "refused" in range ? null : { kind: "custom", ...range };
 }
 
+const timelineQuery = (search: string) =>
+  deliveryTimelineQuery({
+    kind: "timeline",
+    window: liveWindow(deliveryWindow(search)),
+    query: "",
+  });
+
+const pipelineQuery = (at: string | undefined) =>
+  deliveryPipelineQuery(at === undefined ? { kind: "pipeline" } : { kind: "pipeline", at });
+
 /** The timeline of the window the address names (`window`, or `from` and `to`), unfiltered. */
 export function useDeliveryTimeline(search: string): Read<DeliveryTimelineWithMeasures> {
-  const timeWindow = liveWindow(deliveryWindow(search));
-  return useRead(deliveryTimelineQuery({ kind: "timeline", window: timeWindow, query: "" }));
+  return useRead(timelineQuery(search));
+}
+
+/** When the read under `queryKey` was last answered, in epoch milliseconds, as upstream keeps it:
+ *  a live view the socket refreshes reports no update time of its own, so the last one stays. */
+function useAnsweredAt(queryKey: QueryKey): number {
+  const at = useQueryClient().getQueryState(queryKey)?.dataUpdatedAt ?? 0;
+  const kept = useRef(0);
+  if (at > 0) kept.current = at;
+  return kept.current;
+}
+
+/** When Dispatch last answered the timeline the address names. */
+export function useTimelineAnsweredAt(search: string): number {
+  return useAnsweredAt(timelineQuery(search).queryKey);
+}
+
+/** When Dispatch last answered the Pipeline at `at`. */
+export function usePipelineAnsweredAt(at: string | undefined): number {
+  return useAnsweredAt(pipelineQuery(at).queryKey);
+}
+
+/** Each source's freshness row, as upstream's rule gives it from the body's `freshness`, the time
+ *  the page was answered and the page's live socket, again each second so the ages move. */
+export function useSourceFreshness(freshness: DeliveryFreshness, readAtMs: number): FreshnessRow[] {
+  const live = useLiveSocketState();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(tick);
+  }, []);
+  return sourceFreshness(freshness, now, readAtMs, live);
 }
 
 /** How a deploy run ended: it failed (a job failed, or production refused it), it reached
@@ -97,9 +146,7 @@ export function runsFailedFirst(data: DeliveryTimelineWithMeasures): DeliveryRun
 
 /** The Pipeline's measures, at the day `at` pins, else now. */
 export function usePipeline(at: string | undefined): Read<DeliveryPipelineResponse> {
-  return useRead(
-    deliveryPipelineQuery(at === undefined ? { kind: "pipeline" } : { kind: "pipeline", at })
-  );
+  return useRead(pipelineQuery(at));
 }
 
 /** The repositories, busiest first: the order in which they take the series' colours. */

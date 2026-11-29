@@ -9,6 +9,7 @@ This list holds the window, the timeline's ways to reach a day and a run, and th
 | Window | yes |
 | Timeline | yes |
 | Setup | yes |
+| Freshness | yes |
 
 | ID | Region | Item | Mark | Note |
 | --- | --- | --- | --- | --- |
@@ -20,3 +21,8 @@ This list holds the window, the timeline's ways to reach a day and a run, and th
 | DLV-6 | Timeline | A click on a run's mark, a deploy or a failure, opens its drill-down, which links to the run. | changed | The fork lists the window's runs under the chart, the failed first, each row saying what the run did and opening the run; the run's jobs, which the drill-down listed, are read on the run's own page. |
 | DLV-7 | Setup | Until Dispatch has delivery settings, the page shows the settings form, empty and unread, in the timeline's place and no window; a save brings the timeline. | | |
 | DLV-8 | Setup | Until then, the Pipeline page says it reads the delivery timeline's repository and workflows, and links to set it up. | | |
+| DLV-9 | Freshness | One line names each source (PRs, Deploy runs, PR CI, Dispatch, Agents, Events) with how long ago it was checked, and the ages move each second. | | |
+| DLV-10 | Freshness | A source whose last check failed, or that has had no check for three reconcile passes, is red, with its error in the text and on hover; a hidden status line names the red sources and changes only when one turns red or recovers. | | |
+| DLV-11 | Freshness | While the page's live socket is open, the reconciled and event sources say Live, aged by the last change; while it is lost they say Reconnecting, in red. | | |
+| DLV-12 | Freshness | The pull requests GitHub can no longer give are counted on a red row of their own. | | |
+| DLV-13 | Freshness | The Pipeline page shows the same line from its own answer. | | |
