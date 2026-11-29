@@ -774,6 +774,34 @@ describe("AgentConversation", () => {
       expect(jump()).toBeNull();
     });
 
+    test("LV-67 the jump is the conversation's command: its key takes the reader to the end too", async () => {
+      await draw(true, five());
+      scrollTo(0);
+      expect(jump()).not.toBeNull();
+      press(appKeymap, "ArrowDown", { ctrlKey: true });
+      expect(viewport().scrollTop).toBe(end(5));
+      expect(jump()).toBeNull();
+      // At the end the command is off: the key leaves the reader where they are.
+      scrollTo(end(5) - TURN_HEIGHT);
+      scrollTo(end(5));
+      press(appKeymap, "ArrowDown", { ctrlKey: true });
+      expect(viewport().scrollTop).toBe(end(5));
+    });
+
+    test("the transcript is a region the keyboard can scroll, and its log reads out whole turns", async () => {
+      await draw(true, five());
+      const region = screen.getByRole("region", { name: "Messages" });
+      expect(region).toBe(viewport());
+      expect(region.tabIndex).toBe(0);
+      const log = screen.getByRole("log", { name: "Conversation with Planner" });
+      expect(log.getAttribute("aria-relevant")).toBe("additions");
+      expect(log.getAttribute("aria-busy")).toBe("false");
+      streamTurn(1, "a1", Date.now(), true);
+      expect(log.getAttribute("aria-busy")).toBe("true");
+      streamTurn(2, "a1", Date.now(), false);
+      expect(log.getAttribute("aria-busy")).toBe("false");
+    });
+
     test("LV-68 the reader's own send takes them back to the live end", async () => {
       answerRequests(
         http.post(`/api/v1/agents/${SESSION}/messages`, () =>

@@ -67,13 +67,22 @@ const STATE_WORDS: Record<TurnState, string> = {
 const useConversationActions = defineActions(
   appCatalog,
   "conversation",
-  ({ send, canSend }: { send: () => void; canSend: boolean }) => ({
+  ({ send, canSend, jumpToEnd, atEnd }: ConversationCommandProps) => ({
     send: { run: send, enabled: canSend },
+    "jump-to-latest": { run: jumpToEnd, enabled: !atEnd },
   })
 );
 
+interface ConversationCommandProps {
+  send: () => void;
+  canSend: boolean;
+  /** Back to the newest turn, which the reader can do only while scrolled up. */
+  jumpToEnd: () => void;
+  atEnd: boolean;
+}
+
 /** The conversation's commands, registered only by the view in front. */
-function ConversationCommands(props: { send: () => void; canSend: boolean }): null {
+function ConversationCommands(props: ConversationCommandProps): null {
   useRegisterCommands(appCatalog, "conversation", useConversationActions(props));
   return null;
 }
@@ -363,6 +372,12 @@ export function AgentConversation({
   const jumpRef = useRef<HTMLSpanElement>(null);
   useFootInset(jumpRef, front && !follow.atEnd, "page");
   const now = new Date();
+  const loading =
+    conversation.turns.length === 0 &&
+    conversation.status === "connecting" &&
+    conversation.silence === undefined;
+  // The empty slot says why it is empty (LV-12), in the middle of the scroller (ES1).
+  const empty = conversation.turns.length === 0 && !loading;
   // Lines about the conversation as a whole, above the turns, so the bar keeps only the record's
   // actions: the connection, the session list's word on it, a read that failed, a stream refused,
   // and the session's silence above the turns it still shows (LV-4 to LV-7, LV-9, LV-10, LV-13).
@@ -401,9 +416,16 @@ export function AgentConversation({
   return (
     <section className="flex min-h-0 flex-1 flex-col" data-testid="fork-agent-conversation">
       {front ? (
-        <ConversationCommands canSend={conversation.canSend} send={conversation.send} />
+        <ConversationCommands
+          atEnd={follow.atEnd}
+          canSend={conversation.canSend}
+          jumpToEnd={follow.jumpToEnd}
+          send={conversation.send}
+        />
       ) : null}
       <MessageList
+        busy={conversation.turns.some((turn) => turn.writing === true)}
+        empty={empty}
         follow={follow}
         header={
           <RecordHeader
@@ -432,11 +454,9 @@ export function AgentConversation({
             outside as the last net, so even then the title, the header and the message box stay. */}
         <ErrorBoundary region="this conversation" resetKey={sessionId}>
           <ForkView>
-            {conversation.turns.length === 0 &&
-            conversation.status === "connecting" &&
-            conversation.silence === undefined ? (
+            {loading ? (
               <TurnsSkeleton label={`Loading the conversation with ${conversation.agentName}`} />
-            ) : conversation.turns.length === 0 ? (
+            ) : empty ? (
               // The empty slot says why it is empty (LV-12): the session's silence, or nothing yet.
               <EmptyState
                 description={
