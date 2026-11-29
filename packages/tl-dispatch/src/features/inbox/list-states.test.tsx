@@ -11,12 +11,13 @@ import { InboxListBoundary } from "./list-states";
 const READY: Read<unknown> = { state: "ready", data: [], refreshError: undefined };
 
 /** The boundary for `read`, with its rows and, when given, its empty list. */
-const draw = (read: Read<unknown>, empty?: ReactNode) =>
-  mount(
-    <InboxListBoundary empty={empty} read={read}>
-      <p>rows</p>
-    </InboxListBoundary>
-  );
+const boundary = (read: Read<unknown>, empty?: ReactNode) => (
+  <InboxListBoundary empty={empty} read={read}>
+    <p>rows</p>
+  </InboxListBoundary>
+);
+
+const draw = (read: Read<unknown>, empty?: ReactNode) => mount(boundary(read, empty));
 
 describe("the Inbox list's states", () => {
   test("a list that loads draws nothing for 200 ms, then still rows labelled Loading your inbox", async () => {
@@ -39,11 +40,7 @@ describe("the Inbox list's states", () => {
       const view = draw({ state: "loading" });
       await tick(250);
       expect(screen.getByRole("status", { name: "Loading your inbox" })).toBeDefined();
-      view.rerender(
-        <InboxListBoundary read={READY}>
-          <p>rows</p>
-        </InboxListBoundary>
-      );
+      view.rerender(boundary(READY));
       await tick(247);
       expect(Date.now() - start).toBe(499);
       expect(screen.getByRole("status", { name: "Loading your inbox" })).toBeDefined();
