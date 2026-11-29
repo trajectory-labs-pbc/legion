@@ -65,14 +65,14 @@ an app that adds or renames a token alias in its own theme compiles them again f
   reads, so a caller's class of the same group replaces a part's token class.
   `src/test/cn.test.ts` fails until you run it. Any other alias fails it too, naming the alias:
   name it `--<namespace>-<name>` with that namespace in the test's `GROUPS` and in `NAMESPACES`
-  in `scripts/cn-tables.ts`, declare a base value on `:root` (as `theme.css` does `--radius`), or
-  remove it. A default, a colour and a font family pass, as `cn` reads them without the theme.
-  The guard does not check a colour's or a font family's name. Name no colour like another value
-  of a class it draws (a size `text-lg`, a width `border-2`, an alignment `text-center`, a side
-  `border-x`, a style `border-solid`), and no family like a weight (`font-bold`): `cn` reads such
-  a class as that value and keeps it beside a colour or family. The theme's `--color-popover`
-  matches the `shadow-popover` token on purpose: Tailwind draws the shadow and `cn` reads a
-  shadow.
+  in `scripts/cn-tables.ts`; for a bare alias, declare it on `:root` instead (as `theme.css` does
+  `--radius`); or remove it. A default, a colour and a font family pass, as `cn` reads them
+  without the theme. The guard does not check a colour's or a font family's name. Name no colour
+  like another value of a class it draws (a size `text-lg`, a width `border-2`, an alignment
+  `text-center`, a side `border-x`, a style `border-solid`), and no family like a weight
+  (`font-bold`): `cn` reads such a class as that value and keeps it beside a colour or family.
+  The theme's `--color-popover` matches the `shadow-popover` token on purpose: Tailwind draws the
+  shadow and `cn` reads a shadow.
 - Every style is a token of `src/styles/theme.css`, and the components name the token, so one
   edit there restyles every part that draws it: the colours (light in `:root`, dark in `.dark` and
   in the `prefers-color-scheme: dark` block, which must match; a `.light` class on the root keeps

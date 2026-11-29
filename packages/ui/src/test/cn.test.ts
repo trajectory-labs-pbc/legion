@@ -60,8 +60,8 @@ describe("cn", () => {
       unknown.map(
         (alias) =>
           `${alias}: name it --<namespace>-<name> with that namespace in GROUPS here and in` +
-          " NAMESPACES in cn-tables.ts, declare a base value on :root (as theme.css does --radius)," +
-          " or remove it"
+          " NAMESPACES in cn-tables.ts; for a bare alias, declare it on :root instead" +
+          " (as theme.css does --radius); or remove it"
       )
     ).toEqual([]);
   });
