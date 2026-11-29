@@ -14,19 +14,14 @@ import {
   PLACEHOLDER_LABELS,
   type PRListRow,
   parentAgentLabel,
-  ROW_HEIGHT_PX,
-  scrollTopToShowRow,
   storedSessionTitle,
-  visibleRowRange,
 } from "@/upstream/logic/delivery";
 import { deliveryRunQuery } from "@/upstream/queries";
 import { type Read, useRead } from "./read";
 
 export type { DeliveryRunDetail, DeliveryRunJobDetail } from "@/upstream/contract";
 export type { PRListRow as DeliveryListRow };
-/** Upstream's list draws only the rows in view, each this tall: the rows to draw at a scroll, and
- *  the scroll that brings a row into view. */
-export { leadTimeMinutes, ROW_HEIGHT_PX, scrollTopToShowRow, visibleRowRange };
+export { leadTimeMinutes };
 
 /** The list's columns a person can sort by, in upstream's order. */
 export type DeliverySortId =
