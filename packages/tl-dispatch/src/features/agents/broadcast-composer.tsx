@@ -1,0 +1,247 @@
+import { Button } from "@legion/ui/components/button";
+import { Heading } from "@legion/ui/components/heading";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupTextarea,
+} from "@legion/ui/components/input-group";
+import { Text } from "@legion/ui/components/text";
+import { CornerDownRightIcon, XIcon } from "lucide-react";
+import { type ReactNode, useId } from "react";
+
+import {
+  type BroadcastCreated,
+  type Composer,
+  MODE_CHOICES,
+  type SendRow,
+  useSentLine,
+} from "@/data/broadcast-send";
+import { useBroadcastLine } from "@/data/broadcasts";
+import { useReferenceDraft } from "@/data/reference-draft";
+import { PickerMenu, useReferenceField } from "@/parts/conversation";
+import { BroadcastLink } from "@/parts/refs";
+
+/**
+ * The broadcast a selection is waiting to become, at the foot of the Agents list: who it goes to,
+ * each selected session a chip that takes it out of the selection and says why the send leaves it
+ * out or cannot vouch for it; the message, with the composer's reference picker; how it is
+ * delivered; and Send, which names how many it reaches, or why it refuses.
+ */
+export function BroadcastComposer({
+  composer,
+  onDeselect,
+}: {
+  composer: Composer;
+  onDeselect: (sessionId: string) => void;
+}): ReactNode {
+  const draft = useReferenceDraft({ value: composer.draft, onChange: composer.setDraft });
+  const { list, field } = useReferenceField(draft);
+  const lineId = useId();
+  const refusalId = useId();
+  // The refusal is said once: on the notice line when it is that line, else on its own.
+  const refusalLine =
+    composer.refusal !== undefined && composer.refusal !== composer.notice?.text
+      ? composer.refusal
+      : undefined;
+  return (
+    <section aria-label="Broadcast" className="flex flex-col gap-2 px-gutter py-3">
+      <Heading size="group">{composer.heading}</Heading>
+      <ul aria-label="Selected agents" className="flex flex-wrap gap-1">
+        {composer.recipients.map((recipient) => (
+          <li key={recipient.sessionId}>
+            <Button
+              aria-label={`Remove ${recipient.name} from this broadcast`}
+              onClick={() => onDeselect(recipient.sessionId)}
+              size="xs"
+              variant="outline"
+            >
+              {recipient.note === undefined
+                ? recipient.name
+                : `${recipient.name} · ${recipient.note}`}
+              <XIcon aria-hidden data-icon="inline-end" />
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <div className="relative">
+        {list}
+        <InputGroup className="rounded-xl border-border bg-muted" edgeFocus>
+          <InputGroupTextarea
+            {...field}
+            aria-describedby={composer.notice === undefined ? undefined : lineId}
+            aria-label="Broadcast message"
+            className="max-h-48 overflow-y-auto px-3 pt-3"
+            placeholder="One message, sent to each selected agent"
+            rows={2}
+          />
+          <InputGroupAddon align="block-end">
+            <PickerMenu
+              groups={[
+                {
+                  label: "Deliver as",
+                  options: MODE_CHOICES.map(({ mode, label }) => ({ value: mode, label })),
+                },
+              ]}
+              icon={CornerDownRightIcon}
+              name="Delivery mode"
+              onPick={composer.setDelivery}
+              value={composer.delivery}
+            />
+            <InputGroupButton
+              aria-describedby={
+                composer.refusal === undefined
+                  ? undefined
+                  : refusalLine === undefined
+                    ? lineId
+                    : refusalId
+              }
+              aria-disabled={composer.refusal === undefined ? undefined : true}
+              className="ml-auto"
+              onClick={composer.send}
+              size="sm"
+              variant="default"
+            >
+              {composer.sendLabel}
+            </InputGroupButton>
+          </InputGroupAddon>
+        </InputGroup>
+      </div>
+      {composer.notice === undefined ? null : (
+        <Text
+          id={lineId}
+          render={<p />}
+          size="caption"
+          tone={composer.notice.warning ? "danger" : "muted"}
+        >
+          {composer.notice.text}
+        </Text>
+      )}
+      {refusalLine === undefined ? null : (
+        <Text id={refusalId} render={<p />} size="caption" tone="muted">
+          {refusalLine}
+        </Text>
+      )}
+    </section>
+  );
+}
+
+/** A made broadcast's words: how many it reached, a link to its page, then the rest. */
+function SentLine({ created }: { created: BroadcastCreated }): ReactNode {
+  const { reached, rest } = useSentLine(created);
+  return (
+    <>
+      <BroadcastLink id={created.id} state={{ excluded: created.excluded ?? [] }}>
+        {reached}
+      </BroadcastLink>
+      {rest}
+    </>
+  );
+}
+
+/** One send's row: what became of it, its message on one line, and what can be done with it. */
+function SendRowView({
+  send,
+  restoreRefusal,
+  onRetry,
+  onRestore,
+  onDiscard,
+  onStop,
+}: {
+  send: SendRow;
+  restoreRefusal: string | undefined;
+  onRetry: () => void;
+  onRestore: () => void;
+  onDiscard: () => void;
+  onStop: () => void;
+}): ReactNode {
+  const { line } = useBroadcastLine(send.body);
+  const restoreId = useId();
+  const { row } = send;
+  return (
+    <li className="flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1">
+      <Text role="status" size="caption" tone={send.failed ? "danger" : "muted"}>
+        {row.status === "sent" ? <SentLine created={row.created} /> : send.line}
+      </Text>
+      <Text className="min-w-0 flex-1 truncate" size="caption" tone="muted">
+        {line}
+      </Text>
+      {row.status === "late" && !row.signingOutElsewhere ? (
+        <Button disabled={row.stopping} onClick={onStop} size="xs" variant="outline">
+          Stop trying
+        </Button>
+      ) : null}
+      {row.status === "queued" ? (
+        <Button onClick={onDiscard} size="xs" variant="outline">
+          Discard
+        </Button>
+      ) : null}
+      {row.status === "failed" ? (
+        <>
+          <Button onClick={onRetry} size="xs" variant="outline">
+            Retry
+          </Button>
+          <Button
+            aria-describedby={restoreRefusal === undefined ? undefined : restoreId}
+            aria-disabled={restoreRefusal === undefined ? undefined : true}
+            onClick={onRestore}
+            size="xs"
+            variant="outline"
+          >
+            Restore draft
+          </Button>
+          {send.discardable ? (
+            <Button onClick={onDiscard} size="xs" variant="outline">
+              Discard
+            </Button>
+          ) : null}
+          {restoreRefusal === undefined ? null : (
+            <Text className="basis-full" id={restoreId} size="caption" tone="muted">
+              {restoreRefusal}
+            </Text>
+          )}
+        </>
+      ) : null}
+    </li>
+  );
+}
+
+/**
+ * The page's sends, newest press first, above the composer: a send outlives the composer, which
+ * goes at each press. Each row says what became of its send in upstream's words, and offers what
+ * upstream's does: Stop trying a late one, Discard a queued one, Retry, Restore draft and, for one
+ * Dispatch can no longer send on its own, Discard a failed one.
+ */
+export function BroadcastSends({
+  sends,
+  restoreRefusal,
+  onRetry,
+  onRestore,
+  onDiscard,
+  onStop,
+}: {
+  sends: readonly SendRow[];
+  restoreRefusal: string | undefined;
+  onRetry: (send: SendRow) => void;
+  onRestore: (send: SendRow) => void;
+  onDiscard: (send: SendRow) => void;
+  onStop: (send: SendRow) => void;
+}): ReactNode {
+  return (
+    <section aria-label="Sends" className="max-h-28 overflow-y-auto px-gutter py-2">
+      <ul className="flex flex-col gap-1">
+        {sends.map((send) => (
+          <SendRowView
+            key={send.id}
+            onDiscard={() => onDiscard(send)}
+            onRestore={() => onRestore(send)}
+            onRetry={() => onRetry(send)}
+            onStop={() => onStop(send)}
+            restoreRefusal={restoreRefusal}
+            send={send}
+          />
+        ))}
+      </ul>
+    </section>
+  );
+}

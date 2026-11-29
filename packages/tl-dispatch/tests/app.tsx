@@ -17,7 +17,7 @@ export const { pageAt } = createRouteTree<PageLayout, (typeof pages)[number]>(pa
 
 /**
  * Draws `element` with the app's providers: its query client, a router held at `path` (`move`
- * takes it elsewhere) and the app's pages.
+ * takes it elsewhere, `state` is what the page that moved there handed over) and the app's pages.
  */
 export function renderApp(
   element: ReactNode,
@@ -25,11 +25,12 @@ export function renderApp(
     path = "/",
     client = new QueryClient(),
     move,
-  }: { path?: string; client?: QueryClient; move?: Move } = {}
+    state,
+  }: { path?: string; client?: QueryClient; move?: Move; state?: unknown } = {}
 ) {
   return render(
     <QueryClientProvider client={client}>
-      <MemoryNavigationProvider move={move} path={path}>
+      <MemoryNavigationProvider move={move} path={path} state={state}>
         <RouteProvider pages={pages}>{element}</RouteProvider>
       </MemoryNavigationProvider>
     </QueryClientProvider>

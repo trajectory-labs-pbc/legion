@@ -6,7 +6,7 @@ import { safeExternalHref } from "@/navigation/references";
 import { routes } from "@/navigation/routes";
 
 /** What a record link passes on to its anchor: a list row's content, a class, a handler. */
-type AnchorProps = Omit<ComponentProps<"a">, "href"> & { replace?: boolean };
+export type AnchorProps = Omit<ComponentProps<"a">, "href"> & { replace?: boolean };
 
 /**
  * The one place a link to a record's page is written: an issue, an ask, an agent's live view, a

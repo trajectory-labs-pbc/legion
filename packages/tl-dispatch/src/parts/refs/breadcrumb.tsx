@@ -123,6 +123,19 @@ export function PriorityBreadcrumb({ name }: { name?: string }): ReactNode {
 }
 
 /** "Machines", a machine's way back, then its `name` once its title is out of view. */
+/** "Agents › Broadcasts", a broadcast's way back, then its `name` once its title is out of view. */
+export function BroadcastBreadcrumb({ name }: { name?: string }): ReactNode {
+  return (
+    <RecordBreadcrumb
+      name={name}
+      trail={[
+        { key: "agents", label: "Agents", link: <PageLink page={routes.agents.list} /> },
+        { key: "list", label: "Broadcasts", link: <PageLink page={routes.agents.broadcasts} /> },
+      ]}
+    />
+  );
+}
+
 export function MachineBreadcrumb({ name }: { name?: string }): ReactNode {
   return (
     <RecordBreadcrumb
