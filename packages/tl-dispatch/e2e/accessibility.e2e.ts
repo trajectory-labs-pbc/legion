@@ -542,17 +542,18 @@ async function targetFaults(control: Locator): Promise<{ misses: string[]; meets
         })
       );
       const slider = element.closest('[data-slot="slider"]');
-      const meets = [...document.querySelectorAll(`${controls}, ${small}`)].flatMap((other) => {
+      // Base UI draws its hidden inputs at 1 px, but below 1280 px upstream's stylesheet floors an
+      // input at 44 px, so the drawn test alone does not drop them. Only an input: a visible
+      // button can carry the same two attributes.
+      const others = document.querySelectorAll(
+        `:is(${controls}, ${small}):not(input[aria-hidden="true"][tabindex="-1"])`
+      );
+      const meets = [...others].flatMap((other) => {
         if (element.contains(other)) return [];
         if (other.contains(element))
           return other.matches(holders) ? [] : [other.outerHTML.slice(0, 80)];
-        // Base UI draws its hidden inputs at 1 px, but below 1280 px upstream's stylesheet floors
-        // an input at 44 px, so the drawn test alone does not drop them. Only an input: a visible
-        // button can carry the same two attributes.
-        if (other.matches('input[aria-hidden="true"][tabindex="-1"]')) return [];
         if (getComputedStyle(other).visibility !== "visible") return [];
-        const thumb = other.closest('[data-slot="slider-thumb"]');
-        if (slider !== null && thumb !== null && slider.contains(thumb)) return [];
+        if (slider?.contains(other) && other.closest('[data-slot="slider-thumb"]')) return [];
         const at = targetOf(other);
         const meet =
           drawn(at) &&
