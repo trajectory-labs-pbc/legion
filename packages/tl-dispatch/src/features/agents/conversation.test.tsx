@@ -19,7 +19,7 @@ import { KeymapProvider } from "@/upstream/shell";
 import { renderApp, Sidebar } from "../../../tests/app";
 import { press } from "../../../tests/keymap";
 import { answerReads, holdReads, json, waitFor } from "../../../tests/network";
-import { settle, sleep } from "../../../tests/react";
+import { settle, sleep, tooltipOf } from "../../../tests/react";
 import {
   installTranscriptGeometry,
   TURN_HEIGHT,
@@ -36,6 +36,7 @@ import {
   useFootInset,
 } from "../../../tests/upstream";
 import { signedInClient } from "../../../tests/writes";
+import { MACHINE_LABEL } from "./composer-tools";
 import { AgentConversation } from "./conversation";
 
 const SESSION = "planner-session";
@@ -1166,10 +1167,17 @@ describe("AgentConversation", () => {
       expect(posted.map(({ body }) => body)).toEqual(["/model openai/gpt"]);
     });
 
+    test("LV-52 a setting shown as text names what it sets in its tooltip", async () => {
+      await draw(true);
+      replay([settings, commands]);
+      const level = await screen.findByText("no adjustable thinking");
+      expect((await tooltipOf(level)).text).toBe("Thinking level");
+    });
+
     test("LV-59 the row under the box names the machine the listed session runs on", async () => {
       await draw(true);
-      expect(screen.getByTitle("The machine this session runs on").textContent).toBe("build-host");
-      expect(screen.getByTitle(AGENT.dir).textContent).toBe(AGENT.dir);
+      expect((await tooltipOf(screen.getByText("build-host"))).text).toBe(MACHINE_LABEL);
+      expect((await tooltipOf(screen.getByText(AGENT.dir))).text).toBe(AGENT.dir);
     });
 
     test("LV-63 the `?` beside Send opens what the box does, and Escape closes it", async () => {

@@ -3,7 +3,8 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { mount } from "../../../tests/mount";
-import { ComposerHelp } from "./composer-help";
+import { tooltipOf } from "../../../tests/react";
+import { ComposerHelp, HELP_LABEL } from "./composer-help";
 
 const SOON = { timeout: 2_000 };
 
@@ -20,6 +21,15 @@ async function openHelp() {
 }
 
 describe("ComposerHelp", () => {
+  test("LV-63 the help button draws an icon, and its tooltip says what it opens", async () => {
+    mount(<ComposerHelp />);
+    const button = screen.getByRole("button", { name: HELP_LABEL });
+    expect(button.textContent).toBe("");
+    expect(button.querySelector("svg.lucide")).not.toBeNull();
+    expect(button.hasAttribute("title")).toBe(false);
+    expect((await tooltipOf(button)).text).toBe(HELP_LABEL);
+  });
+
   test("LV-63 the question mark says what ! does, where / runs, and what is kept", async () => {
     const { panel } = await openHelp();
     const items = [...panel.querySelectorAll("li")].map((item) =>

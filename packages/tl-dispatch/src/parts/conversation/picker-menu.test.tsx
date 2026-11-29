@@ -3,7 +3,8 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { mount } from "../../../tests/mount";
-import { PickerMenu } from "./picker-menu";
+import { tooltipOf } from "../../../tests/react";
+import { HELD_TEXT, PickerMenu } from "./picker-menu";
 
 const MODES = [
   {
@@ -28,6 +29,18 @@ const MODELS = [
 ];
 
 describe("PickerMenu", () => {
+  test("LV-53 its tooltip names what the picker sets", async () => {
+    mount(
+      <PickerMenu
+        groups={MODELS}
+        name="Thinking level"
+        onPick={() => undefined}
+        value="anthropic/opus"
+      />
+    );
+    expect((await tooltipOf(screen.getByText("anthropic/opus"))).text).toBe("Thinking level");
+  });
+
   test("LV-36 its trigger names the mode a send goes in, and its menu lists only the modes offered", async () => {
     mount(
       <PickerMenu groups={MODES} name="Delivery mode" onPick={() => undefined} value="steer" />
@@ -54,7 +67,8 @@ describe("PickerMenu", () => {
       within(screen.getByRole("group", { name: provider }))
         .getAllByRole("menuitemradio")
         .map((item) => item.textContent);
-    await screen.findByRole("menu");
+    expect(await screen.findByRole("menu")).not.toHaveAccessibleDescription();
+    expect(screen.queryByText(HELD_TEXT)).toBeNull();
     expect(models("anthropic")).toEqual(["anthropic/opus", "anthropic/sonnet"]);
     expect(models("openai")).toEqual(["openai/gpt"]);
     // An id no provider names stands first, under no heading.
@@ -71,10 +85,11 @@ describe("PickerMenu", () => {
     expect(onPick).not.toHaveBeenCalled();
   });
 
-  test("LV-54 while a switch is out the menu opens but takes no pick", async () => {
+  test("LV-54 while a switch is out the menu opens, says why, and takes no pick", async () => {
     const onPick = mock((_model: string) => undefined);
     mount(<PickerMenu groups={MODELS} held name="Model" onPick={onPick} value="anthropic/opus" />);
     await userEvent.click(screen.getByRole("button", { name: "Model: anthropic/opus" }));
+    expect(await screen.findByRole("menu")).toHaveAccessibleDescription(HELD_TEXT);
     await userEvent.click(await screen.findByRole("menuitemradio", { name: "openai/gpt" }));
     expect(onPick).not.toHaveBeenCalled();
   });
