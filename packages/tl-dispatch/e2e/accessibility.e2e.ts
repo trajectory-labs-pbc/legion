@@ -496,8 +496,8 @@ interface Stop {
   inRegion: boolean;
   /** Its outline, or its `::before`'s when it has none: style, width and colour. */
   outline: string;
-  /** FO1's outline shows on it or on its `::before`: 2 px, in the `--focus` colour, on a box that
-   *  is drawn. */
+  /** FO1's outline shows on it, or on its `::before` when it has none: 2 px, in the `--focus`
+   *  colour, with the control drawn, and the `::before` too when the outline is there. */
   outlined: boolean;
 }
 
@@ -550,8 +550,15 @@ function readStop({
   // A control with no outline of its own may draw FO1's on its `::before`, as ListRow does.
   const own = getComputedStyle(element);
   const before = getComputedStyle(element, "::before");
-  const style = own.outlineStyle === "none" && before.content !== "none" ? before : own;
+  const onBefore = own.outlineStyle === "none" && before.content !== "none";
+  const style = onBefore ? before : own;
   const box = element.getBoundingClientRect();
+  const beforeDrawn =
+    before.display !== "none" &&
+    before.visibility === "visible" &&
+    Number(before.opacity) > 0 &&
+    Number.parseFloat(before.width) > 0 &&
+    Number.parseFloat(before.height) > 0;
   return {
     passed,
     inRegion:
@@ -566,7 +573,8 @@ function readStop({
       style.outlineColor === focus &&
       box.width > 0 &&
       box.height > 0 &&
-      element.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+      element.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+      (!onBefore || beforeDrawn),
   };
 }
 
@@ -819,6 +827,24 @@ test("a control that draws FO1's outline on its `::before` passes the Tab walk",
     "relative outline-none before:absolute before:inset-0 focus-visible:before:outline-2 focus-visible:before:-outline-offset-2 focus-visible:before:outline-focus"
   );
   expect(await walk(page, machineLogin)).toEqual([]);
+});
+
+// A `::before` that carries FO1's outline but is not drawn, hidden or with no box, shows nothing.
+test("a control whose `::before` outline is not drawn fails the Tab walk", async ({ page }) => {
+  await openRegion(page, machineLogin);
+  await page.addStyleTag({
+    content:
+      '.before-hidden::before, .before-empty::before { content: ""; position: absolute; inset: 0; outline: 2px solid var(--focus); } .before-hidden::before { display: none; } .before-empty::before { inset: auto; width: 0; height: 0; }',
+  });
+  await appendButton(machineLoginSection(page), "Hidden before", "none", "relative before-hidden");
+  await appendButton(machineLoginSection(page), "Empty before", "none", "relative before-empty");
+  const unmarked = await walk(page, machineLogin);
+  expect(unmarked.map(({ scheme, name }) => ({ scheme, name }))).toEqual([
+    { scheme: "light", name: 'button "Hidden before"' },
+    { scheme: "light", name: 'button "Empty before"' },
+    { scheme: "dark", name: 'button "Hidden before"' },
+    { scheme: "dark", name: 'button "Empty before"' },
+  ]);
 });
 
 test("a Tab loop that never comes back to the first stop fails the Tab walk", async ({ page }) => {
