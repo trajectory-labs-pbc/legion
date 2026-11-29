@@ -70,6 +70,8 @@ export const replacedViews: readonly string[] = [
   "features/credentials/MachineLoginRoute.tsx",
   "features/credentials/MachineLoginsSection.tsx",
   "features/credentials/RevocableList.tsx",
+  "features/issue-page/IssuePagePreference.tsx",
+  "features/settings/SettingsPage.tsx",
   "features/shell/NotFoundPage.tsx",
   "features/sidebar/Sidebar.tsx",
 ];

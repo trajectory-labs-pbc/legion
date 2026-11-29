@@ -702,5 +702,23 @@
     ],
     "commit": "bcc5d7e66dce573d06f577d8fc0e8101f328259d",
     "sha256": "fa90c44b0131d87c903e9d9004ae775a045f8d7e94c10f885d96fc1aa2e8fbae"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/issue-page/IssuePagePreference.tsx",
+    "part": "*",
+    "copy": "src/features/settings/page.tsx",
+    "commit": "85757219c48ef3c9a444ccf84ded7805798eda50",
+    "sha256": "7d28cbf3672b371fca6c0708dedfde5073ffa792b9228f5101fc6149a1b012f0",
+    "outcome": "ported",
+    "reason": "Settings' Preview section is the fork's SettingsRow with a switch"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/settings/SettingsPage.tsx",
+    "part": "*",
+    "copy": "src/features/settings/page.tsx",
+    "commit": "85f90626dfd3e8e4f81f46036e9673933f771411",
+    "sha256": "af788fb1f5411f01dcbe6f13c4baf8a7bab640eb6c356456a6a49fef5d3237ef",
+    "outcome": "ported",
+    "reason": "Settings is the fork's page of sections"
   }
 ]

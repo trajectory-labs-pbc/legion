@@ -3,7 +3,7 @@ import { pageRoute } from "@/navigation/page-route";
 import { routes } from "@/navigation/routes";
 import type { AppPage } from "@/shell/page-layout";
 
-const SettingsPage = lazyNamed(() => import("@/upstream/views/settings"), "SettingsPage");
+const SettingsPage = lazyNamed(() => import("./page"), "SettingsPage");
 
 export const settings = {
   id: "settings",
