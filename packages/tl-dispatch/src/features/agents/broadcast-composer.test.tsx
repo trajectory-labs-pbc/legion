@@ -6,6 +6,7 @@ import { useLayoutEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 
 import type { SendRow } from "@/data/broadcast-send";
+import { useNotices } from "@/stores/notices";
 import type { Agent } from "@/upstream/contract";
 import { KeymapProvider } from "@/upstream/shell";
 import { renderApp } from "../../../tests/app";
@@ -43,6 +44,7 @@ const mounted: { unmount(): void }[] = [];
 let sockets: ReturnType<typeof installFakeLiveSockets>;
 beforeEach(() => {
   sockets = installFakeLiveSockets();
+  useNotices.setState({ current: undefined });
 });
 afterEach(() => {
   for (const view of mounted.splice(0)) view.unmount();
@@ -73,6 +75,17 @@ function broadcasts(answer: (input: Record<string, unknown>) => Response | Promi
   return asked;
 }
 
+/** The newest notice, as the shell's status corner draws it: its words, then its action. */
+function Notice() {
+  const notice = useNotices((state) => state.current);
+  return notice === undefined ? null : (
+    <output data-testid="notice">
+      {notice.text}
+      {notice.action}
+    </output>
+  );
+}
+
 async function draw() {
   answerReads(["/api/v1/agents"], () => json(AGENTS));
   answerReads(["/api/v1/inbox"], () => json([]));
@@ -85,6 +98,7 @@ async function draw() {
       <KeymapProvider>
         <AgentsRoute />
         <Where />
+        <Notice />
       </KeymapProvider>,
       { path: "/agents", client }
     )
@@ -105,6 +119,11 @@ const notice = () => {
     ?.split(" ");
   return ids?.[1] === undefined ? null : document.getElementById(ids[1]);
 };
+/** Every line on the page that counts the selection. */
+const counts = () =>
+  screen
+    .queryAllByText(/^\d+ (of \d+ )?(matching )?selected$|selected$/)
+    .filter((line) => !line.closest(".sr-only"));
 const selectedNames = () =>
   ["Planner", "Reviewer", "Tester"].filter((name) => row(name)?.hasAttribute("data-selected"));
 
@@ -119,10 +138,26 @@ test("a ticked row is selected: its fill, the bar's count, and a composer that n
   expect(box("Reviewer").getAttribute("aria-checked")).toBe("true");
   // Every row shows its box while a selection exists (LR6).
   expect(row("Planner")?.hasAttribute("data-selecting")).toBe(true);
-  expect(within(bar() as HTMLElement).getByText("1 of 3 matching selected")).toBeTruthy();
-  expect(
-    within(composer()).getByRole("heading", { name: "Broadcast to 1 of 1 selected" })
-  ).toBeTruthy();
+  // The count shows once, in the bar (LR5): the composer names no count of its own.
+  expect(counts().map((line) => line.textContent)).toEqual(["1 selected"]);
+  expect(bar()?.contains(counts()[0] ?? null)).toBe(true);
+  expect(within(composer()).queryByRole("heading")).toBeNull();
+  // The chip is RF1's at both widths: 24 px, no edge, its link and its remove mark inside it,
+  // each with the finger's box drawn round it below 1280 px rather than its own 44 px.
+  const chip = within(screen.getByRole("list", { name: "Selected agents" })).getByRole("link", {
+    name: "Reviewer",
+  });
+  const remove = within(composer()).getByRole("button", {
+    name: "Remove Reviewer from this broadcast",
+  });
+  const item = chip.closest("li");
+  expect(item?.className).toContain("h-6");
+  expect(item?.className).toContain("hover:bg-secondary");
+  expect(item?.className).not.toMatch(/\bborder\b/);
+  expect(item?.contains(remove)).toBe(true);
+  expect(chip.hasAttribute("data-hit-area")).toBe(true);
+  expect(remove.hasAttribute("data-hit-area")).toBe(true);
+  expect(item?.querySelectorAll("a")).toHaveLength(1);
   // The Reviewer takes Aside and not BTW, so the broadcast goes as an Aside, and says so.
   expect(notice()?.textContent).toBe("Sending as Aside: Reviewer does not advertise BTW.");
 
@@ -182,9 +217,8 @@ test("Send makes the broadcast in the mode picked, leaving out who does not take
   await user.click(await screen.findByRole("menuitemradio", { name: "BTW" }));
   expect(notice()?.textContent).toStartWith("Excluded: Reviewer");
   expect(
-    within(composer()).getByRole("button", { name: "Remove Reviewer from this broadcast" })
-      .textContent
-  ).toContain("Reviewer · does not advertise BTW");
+    within(composer()).getByRole("link", { name: "Reviewer · does not advertise BTW" })
+  ).toBeTruthy();
 
   await user.type(
     within(composer()).getByRole("combobox", { name: "Broadcast message" }),
@@ -342,26 +376,18 @@ test("AGT-12 the message box says what a pick writes there, in the broadcast box
   expect(hint?.textContent).toEndWith("The message goes to each agent you selected.");
 });
 
-test("AGT-13 a group's header says how many of its rows are selected, while any is", async () => {
+test("AGT-13 the selection's count shows once, in the bar, and no group header says one", async () => {
   const user = userEvent.setup();
   await draw();
-  // Each header's count of its selected rows, at its end (after its fold button), where it says one.
-  const counts = () =>
-    [...document.querySelectorAll("[data-slot=group-header] > button + *")].flatMap((end) => {
-      const said = /^(\d+) selected$/.exec(end.textContent ?? "");
-      return said === null ? [] : [Number(said[1])];
-    });
-  expect(counts()).toEqual([]);
+  const headers = () => [...document.querySelectorAll("[data-slot=group-header]")];
   await user.click(box("Planner"));
-  expect(counts()).toEqual([1]);
   await user.click(box("Reviewer"));
+  expect(within(bar() as HTMLElement).getByText("2 selected")).toBeTruthy();
+  expect(headers().some((header) => /selected/.test(header.textContent ?? ""))).toBe(false);
+  expect(counts()).toHaveLength(1);
   await user.click(box("Tester"));
-  expect(counts().reduce((sum, count) => sum + count, 0)).toBe(3);
-  await user.click(box("Reviewer"));
-  await user.click(box("Tester"));
-  expect(counts()).toEqual([1]);
-  await user.click(box("Planner"));
-  expect(counts()).toEqual([]);
+  expect(within(bar() as HTMLElement).getByText("3 selected")).toBeTruthy();
+  expect(counts()).toHaveLength(1);
 });
 
 test("AGT-14 Ctrl+A selects every matching row with nothing selected, and the bar's Select all once one is", async () => {
@@ -378,16 +404,13 @@ test("AGT-14 Ctrl+A selects every matching row with nothing selected, and the ba
   expect(selectedNames()).toEqual(["Planner", "Reviewer", "Tester"]);
 });
 
-test("AGT-15 the composer links each agent it names: on its chip, and in the Excluded and Aside lines", async () => {
+test("AGT-15 the composer links each agent it names: its chip's name, and in the Excluded and Aside lines", async () => {
   const user = userEvent.setup();
   await draw();
   await user.click(box("Reviewer"));
   const live = "/agents/reviewer-session/live";
-  expect(
-    within(composer())
-      .getByRole("link", { name: "Open live conversation with Reviewer" })
-      .getAttribute("href")
-  ).toBe(live);
+  const chips = within(screen.getByRole("list", { name: "Selected agents" }));
+  expect(chips.getByRole("link", { name: "Reviewer" }).getAttribute("href")).toBe(live);
   // The Aside line names the Reviewer, which takes Aside and not BTW.
   const aside = notice() as HTMLElement;
   expect(within(aside).getByRole("link", { name: "Reviewer" }).getAttribute("href")).toBe(live);
@@ -421,4 +444,41 @@ test("AGT-17 a send's row shows its message's first line, and gives a pointer th
   const first = await screen.findByText("Stand down.");
   await waitFor(() => first.getAttribute("title")?.includes("Then report status.") === true);
   expect(first.getAttribute("title")).toStartWith("Stand down.");
+});
+
+test("a send made while the next one is being written is a toast that links its broadcast, and leaves the strip", async () => {
+  const user = userEvent.setup();
+  const answer = Promise.withResolvers<void>();
+  const asked = broadcasts(async (input) => {
+    await answer.promise;
+    return json({
+      author: { id: "reader", kind: "user" },
+      body: input.body,
+      created_at: new Date(now).toISOString(),
+      delivery: input.delivery,
+      excluded: [],
+      id: "broadcast-9",
+      recipients: [{ session_id: "planner-session" }],
+    });
+  });
+  await draw();
+  const message = () => within(composer()).getByRole("combobox", { name: "Broadcast message" });
+  await user.click(box("Planner"));
+  await user.type(message(), "Stand down.");
+  await user.click(within(composer()).getByRole("button", { name: "Send to 1" }));
+  await waitFor(() => asked.length === 1);
+  // The next broadcast is begun before Dispatch answers, so the page stays when it does.
+  await user.click(box("Tester"));
+  await user.type(message(), "Report status.");
+  expect(await screen.findByRole("region", { name: "Sends" })).toBeTruthy();
+  await act(async () => answer.resolve());
+
+  const toast = await screen.findByTestId("notice");
+  expect(toast.textContent).toStartWith("Sent to 1 agent");
+  expect(within(toast).getByRole("link", { name: "Open" }).getAttribute("href")).toBe(
+    "/agents/broadcasts/broadcast-9"
+  );
+  await waitFor(() => screen.queryByRole("region", { name: "Sends" }) === null);
+  expect(where()).toStartWith("/agents ");
+  expect(message()).toHaveProperty("value", "Report status.");
 });

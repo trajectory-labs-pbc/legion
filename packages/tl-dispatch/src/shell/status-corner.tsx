@@ -87,7 +87,8 @@ function RefusedSignOut({
 export const TOAST_MS = 5000;
 
 /** The newest notice, such as a copy's confirmation (KB5): drawn in the status region, or as an
- *  alert when it says what failed (TO3). It goes after 5 s, held while the pointer is on it (TO2). */
+ *  alert when it says what failed (TO3). It goes after 5 s, or 8 s with an action, held while the
+ *  pointer is on it (TO2). */
 function NoticeLine({ failed }: { failed: boolean }): ReactNode {
   const current = useNotices((state) => state.current);
   const notice = current?.failed === failed ? current : undefined;
@@ -95,12 +96,16 @@ function NoticeLine({ failed }: { failed: boolean }): ReactNode {
   const [pointed, setPointed] = useState(false);
   useEffect(() => {
     if (notice === undefined || pointed) return;
-    const timer = setTimeout(() => dismiss(notice.id), TOAST_MS);
+    const timer = setTimeout(
+      () => dismiss(notice.id),
+      notice.action === undefined ? TOAST_MS : TOAST_WITH_ACTION_MS
+    );
     return () => clearTimeout(timer);
   }, [notice, pointed, dismiss]);
   if (notice === undefined) return null;
   return (
     <CornerLine
+      action={notice.action}
       danger={failed}
       data-testid="notice"
       key={notice.id}

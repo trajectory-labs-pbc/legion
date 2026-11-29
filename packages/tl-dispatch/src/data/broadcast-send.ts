@@ -1,11 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { api } from "@/upstream/api";
 import {
   type BroadcastCreated,
   type BroadcastExclusion,
-  type BroadcastRecipient,
   DELIVERY_CAPABILITIES,
   type MessageDeliveryMode,
 } from "@/upstream/contract";
@@ -17,11 +14,9 @@ import {
   broadcastRows,
   broadcastSendState,
   composedBroadcast,
-  deliveryOutcomeState,
   enqueueBroadcast,
   MODE_LABELS,
   matchingSelection,
-  selectionSummary,
 } from "@/upstream/logic/broadcasts";
 import { dispatchWritingBox } from "@/upstream/logic/refs";
 import {
@@ -69,7 +64,6 @@ export const BROADCAST_HINT = dispatchWritingBox("broadcast", "broadcast").hint;
 
 /** The broadcast a selection is waiting to become, as the composer draws it. */
 export interface Composer {
-  readonly heading: string;
   readonly recipients: readonly Recipient[];
   readonly draft: string;
   readonly setDraft: (draft: string) => void;
@@ -99,17 +93,16 @@ export interface AgentSelection {
   readonly clear: () => void;
   /** Whether every session the filters match is ticked. */
   readonly allMatching: boolean;
-  /** The bar's line, in upstream's words: how much of what the filters match is selected, then
-   *  the selected sessions a filter hides and those gone from the list, which a send still
-   *  names. */
+  /** The bar's line beside its count: the selected sessions a filter hides and those gone from
+   *  the list, which a send still names, so no part of the selection passes for all of it. */
   readonly summary: string;
 }
 
 /** One send in the strip, as its row draws it. */
 export interface SendRow {
   readonly id: number;
-  /** The row's words while its send is not made: queued, sending, still sending, or why it
-   *  ended. A made one's are `useSentLine`'s. */
+  /** The row's words: queued, sending, still sending, or why it ended. A made send leaves the
+   *  strip for a toast (`sentText`). */
   readonly line: string;
   readonly failed: boolean;
   /** A failed send Dispatch can no longer make on its own (interrupted by a reload, or its key
@@ -118,6 +111,21 @@ export interface SendRow {
   /** The message the row shows on one line: the body Dispatch stored, else the draft it holds. */
   readonly body: Body;
   readonly row: BroadcastSendRow;
+}
+
+/** What a made broadcast's toast says: how many it reached, and how many it left out. */
+export function sentText(created: BroadcastCreated): string {
+  const excluded = (created.excluded ?? []).length;
+  return `Sent to ${countOfAgents((created.recipients ?? []).length)}${excluded === 0 ? "" : `, ${excluded} excluded`}`;
+}
+
+/** The bar's line beside its count (`AgentSelection.summary`): the selected sessions an active
+ *  filter hides, then those gone from the list, as upstream counts them. */
+function selectionAside(selection: ReturnType<typeof matchingSelection>): string {
+  const parts: string[] = [];
+  if (selection.selectedHidden > 0) parts.push(`${selection.selectedHidden} outside the filter`);
+  if (selection.selectedGone > 0) parts.push(`${selection.selectedGone} no longer listed`);
+  return parts.join(" · ");
 }
 
 /** The broadcast to open once a send of this visit is made, with the sessions it left out. */
@@ -133,35 +141,6 @@ function endedReason(error: Error, count: string): string {
   if (error instanceof SendExpiredError) return `Sending to ${count} ended: ${error.message}`;
   if (error instanceof SendStoppedError) return `Stopped sending to ${count}: ${error.message}`;
   return `Could not send to ${count}: ${error.message}`;
-}
-
-/** How a made broadcast's deliveries stand, from each recipient's latest attempt. */
-function deliveriesText(states: readonly (string | undefined)[]): string {
-  const count = (wanted: string) => states.filter((state) => state === wanted).length;
-  if (count("pending") > 0) return ` — delivering to ${countOfAgents(count("pending"))}…`;
-  if (count("failed") > 0) return ` — not delivered to ${countOfAgents(count("failed"))}`;
-  if (count("queued") > 0) return ` — queued for ${countOfAgents(count("queued"))} not running`;
-  return " — delivered";
-}
-
-/** A made broadcast's line: how many it reached (`reached`, which links the broadcast), then how
- *  many it left out and how its deliveries stand (`rest`), read again as the live feed reports each
- *  delivery (`["broadcast"]`). */
-export function useSentLine(created: BroadcastCreated): { reached: string; rest: string } {
-  const read = useQuery({
-    initialData: created,
-    queryFn: () => api.getBroadcast(created.id),
-    queryKey: ["broadcast", created.id],
-  }).data;
-  const states = (read.recipients ?? []).map((recipient: BroadcastRecipient) => {
-    const state = (recipient.message.deliveries ?? []).at(-1)?.state;
-    return state === undefined ? undefined : deliveryOutcomeState(state);
-  });
-  const excluded = (created.excluded ?? []).length;
-  return {
-    reached: `Sent to ${countOfAgents((created.recipients ?? []).length)}`,
-    rest: `${excluded === 0 ? "" : `, ${excluded} excluded`}${deliveriesText(states)}`,
-  };
 }
 
 function sendRow(row: BroadcastSendRow): SendRow {
@@ -208,7 +187,9 @@ function sendRow(row: BroadcastSendRow): SendRow {
 export function useBroadcastSending(
   /** The sessions the list's filters match, a folded group's included. */
   matching: readonly string[],
-  onOpen: (opened: Opened) => void
+  onOpen: (opened: Opened) => void,
+  /** Says a made send the page does not open, as a toast that links its broadcast. */
+  onMade: (created: BroadcastCreated) => void
 ): {
   selection: AgentSelection;
   composer: Composer | undefined;
@@ -231,25 +212,39 @@ export function useBroadcastSending(
   const composing = draft.trim() !== "" || selected.size > 0;
   const composingNow = useRef(composing);
   const open = useRef(onOpen);
+  const made = useRef(onMade);
+  // Whether a made send was said in a toast: upstream's strip kept it listed, so after it no
+  // later send opens on its own.
+  const toasted = useRef(false);
   useLayoutEffect(() => {
     composingNow.current = composing;
     open.current = onOpen;
+    made.current = onMade;
   });
-  useEffect(() => {
+  // Before the paint, so a made send never draws in the strip on its way to its toast.
+  useLayoutEffect(() => {
     const [only, ...others] = rows;
     if (
-      only === undefined ||
-      others.length > 0 ||
-      only.status !== "sent" ||
-      only.submittedAt < openedAt ||
-      composingNow.current
+      only !== undefined &&
+      others.length === 0 &&
+      only.status === "sent" &&
+      only.submittedAt >= openedAt &&
+      !composingNow.current &&
+      !toasted.current
     ) {
+      // The exclusions travel with the move: they are a fact of this send, not of the broadcast.
+      open.current({ id: only.created.id, excluded: only.created.excluded ?? [] });
       return;
     }
-    // The exclusions travel with the move: they are a fact of this send, not of the broadcast.
-    open.current({ id: only.created.id, excluded: only.created.excluded ?? [] });
-  }, [openedAt, rows]);
-  // A sent row leaves with the page.
+    // Every other made send is a toast with a link to its broadcast, and leaves the strip (TO1).
+    for (const row of rows) {
+      if (row.status !== "sent") continue;
+      toasted.current = true;
+      made.current(row.created);
+      writes.letGo(row.id);
+    }
+  }, [openedAt, rows, writes]);
+  // A sent row leaves with the page, or at once as a toast.
   useEffect(
     () => () => {
       for (const row of broadcastRows(writes.rows())) {
@@ -286,7 +281,7 @@ export function useBroadcastSending(
       { ...composition, delivery },
       { agents, current, refilling }
     );
-    const { excluded, recipients, unchecked } = composed.plan;
+    const { excluded, unchecked } = composed.plan;
     const state = broadcastSendState(composed.plan, delivery, draft);
     const defaulted = composition.delivery === null;
     const asideOnly =
@@ -315,7 +310,6 @@ export function useBroadcastSending(
             )
           : undefined;
     composer = {
-      heading: `Broadcast to ${recipients.length} of ${selected.size} selected`,
       recipients: [...selected].map((sessionId) => {
         const agent = agents.find((candidate) => candidate.session_id === sessionId);
         const left = excluded.find((item) => item.sessionID === sessionId);
@@ -367,7 +361,7 @@ export function useBroadcastSending(
         setSelected((now) => new Set([...now, ...matchingAgents.map((a) => a.session_id)])),
       clear: () => setSelected(() => new Set()),
       allMatching: matched.state === "all",
-      summary: selectionSummary(matched),
+      summary: selectionAside(matched),
     },
     composer,
     sends: rows.map(sendRow),
