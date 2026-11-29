@@ -71,17 +71,10 @@ function shellBindings(): ShellBinding[] {
 
 /**
  * The fork's deliberate differences from upstream's global bindings, by upstream's binding id:
- * `/` joins Ctrl K as one search command, `[` also folds the sidebar, and two labels change.
+ * `[` also folds the sidebar, and three labels change.
  */
 const OURS: Readonly<Record<string, Partial<ShellBinding>>> = {
-  "global.search": { keys: ["$mod+k", "/"], label: "Search or run commands" },
-  "global.search-only": {
-    id: "global.search",
-    keys: ["$mod+k", "/"],
-    label: "Search or run commands",
-    inEditable: true,
-    palette: false,
-  },
+  "global.search": { label: "Search or run commands" },
   "global.help": { label: "Show keyboard shortcuts" },
   "global.inbox-drawer": { label: "Peek inbox" },
   "global.toggle-sidebar": { keys: ["Shift+S", "["] },

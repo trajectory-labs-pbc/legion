@@ -167,9 +167,7 @@ describe("HotkeyTooltip", () => {
         </HotkeyTooltip>
       </>
     );
-    expect(button(on.container)?.getAttribute("aria-keyshortcuts")).toMatch(
-      /^(Meta|Control)\+K \/$/
-    );
+    expect(button(on.container)?.getAttribute("aria-keyshortcuts")).toMatch(/^(Meta|Control)\+K$/);
     on.unmount();
     const off = mount(
       <>

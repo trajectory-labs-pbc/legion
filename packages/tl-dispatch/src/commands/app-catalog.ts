@@ -39,16 +39,18 @@ export const APP_CONTEXTS = [
     parent: null,
     scope: "global",
     commands: [
-      // Both keys open the same palette; a slash typed into a field stays a slash.
       {
         name: "search",
         label: "Search or run commands",
-        keys: ["$mod+k", "/"],
+        keys: ["$mod+k"],
         icon: SearchIcon,
         inEditable: true,
         // The palette does not list the key that opens it.
         hideFrom: ["palette"],
       },
+      // The page's search box where it has one, else the palette; a slash typed into a field
+      // stays a slash.
+      { name: "search-only", label: "Search", keys: ["/"], hideFrom: ["palette"] },
       {
         name: "help",
         label: "Show keyboard shortcuts",
