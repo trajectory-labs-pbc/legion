@@ -92,10 +92,6 @@ interface Finding {
   selector: string;
 }
 
-/** What axe leaves out of `region`: each `data-upstream-view` mark, and the region's own
- *  `exclude`. `forkViewsOf` names the fork marks in them that it reads again. */
-const leftOut = (region: Region) => [UPSTREAM_VIEW, ...(region.exclude ?? [])];
-
 /** An open ask of the person's, so the Inbox and its counts draw a row and not an empty state. */
 async function seedAsk(page: Page): Promise<void> {
   const issue = await runIssue(page, "axe issue");
@@ -460,8 +456,11 @@ async function inEachScheme(
 async function scan(page: Page, region: Region): Promise<Finding[]> {
   const findings: Finding[] = [];
   await inEachScheme(page, region, async (scheme) => {
-    const builder = new AxeBuilder({ page }).include(region.selector).withTags(AXE_TAGS);
-    for (const selector of leftOut(region)) builder.exclude(selector);
+    const builder = new AxeBuilder({ page })
+      .include(region.selector)
+      .exclude(UPSTREAM_VIEW)
+      .withTags(AXE_TAGS);
+    for (const selector of region.exclude ?? []) builder.exclude(selector);
     // Axe refuses an include that matches nothing.
     const forkViews = forkViewsOf(region);
     if ((await page.locator(forkViews).count()) > 0) builder.include(forkViews);
@@ -755,10 +754,15 @@ test.describe("signed out", () => {
 // the boundary's mark alone, and the first control passes, so it fails.
 const appendInput = (parent: Locator) =>
   parent.evaluate((at) => at.append(document.createElement("input")));
+/** The machine login page's section, in a fork mark inside the main region's upstream error
+ *  boundary. */
+const machineLoginSection = (page: Page) => heading(page, "Enter machine login code").locator("..");
+/** The live views' mark, the last child of main, which holds no fork mark. */
+const liveViewsMark = (page: Page) => page.locator(`${MAIN} > ${UPSTREAM_VIEW}`).last();
 
 test("an input without its label fails the scan in a fork region", async ({ page }) => {
   await openRegion(page, machineLogin);
-  await appendInput(heading(page, "Enter machine login code").locator(".."));
+  await appendInput(machineLoginSection(page));
   const findings = await scan(page, machineLogin);
   expect(findings.map(({ rule, impact, scheme }) => ({ rule, impact, scheme }))).toEqual([
     { rule: "label", impact: "critical", scheme: "light" },
@@ -770,18 +774,16 @@ test("an input without its label inside a `data-upstream-view` mark is left out"
   page,
 }) => {
   await openRegion(page, machineLogin);
-  // The live views' mark, the last child of main.
-  await appendInput(page.locator(`${MAIN} > ${UPSTREAM_VIEW}`).last());
+  await appendInput(liveViewsMark(page));
   await expect(page.locator(`${MAIN} ${UPSTREAM_VIEW} > input`)).toHaveCount(1);
   expect(await scan(page, machineLogin)).toEqual([]);
 });
 
 // The run's own controls for the walk and the widths, on the machine login page: a button with no
 // outline, a thin one or one in another colour fails the walk, and content wider than the window
-// fails the width check at each width. The buttons and the scrolling box go in the page's section,
-// which sits in a fork mark inside the main region's upstream error boundary, so the walk and the
-// width check prove they read a fork mark inside an upstream one.
-const machineLoginSection = (page: Page) => heading(page, "Enter machine login code").locator("..");
+// fails the width check at each width. The outline test's buttons and the scrolling box go in the
+// page's section, which sits in a fork mark inside the main region's upstream error boundary, so
+// the walk and the width check prove they read a fork mark inside an upstream one.
 
 test("a control without FO1's outline fails the Tab walk", async ({ page }) => {
   await openRegion(page, machineLogin);
@@ -833,22 +835,29 @@ test("a Tab loop that never comes back to the first stop fails the Tab walk", as
 
 /** Adds content 2000 px wide and 1 px high to `parent`, wider than each width the check reads.
  *  Content with no height adds nothing to scroll to. */
-const appendWide = (page: Page, parent: string) =>
-  page.locator(parent).evaluate((at) => {
+const appendWide = (parent: Locator) =>
+  parent.evaluate((at) => {
     const wide = document.createElement("div");
     wide.style.cssText = "width: 2000px; height: 1px";
     at.append(wide);
   });
 
-test("a box that scrolls sideways fails the width check", async ({ page }) => {
-  await openRegion(page, { ...machineLogin, viewport: PHONE });
-  await machineLoginSection(page).evaluate((at) => {
+/** Adds to `parent` a box named `testid` that scrolls sideways, holding that wide content. */
+async function appendScrollingBox(parent: Locator, testid: string): Promise<Locator> {
+  await parent.evaluate((at, name) => {
     const box = document.createElement("div");
-    box.dataset.testid = "wide-box";
+    box.dataset.testid = name;
     box.style.overflowX = "auto";
     at.append(box);
-  });
-  await appendWide(page, '[data-testid="wide-box"]');
+  }, testid);
+  const box = parent.locator(`[data-testid="${testid}"]`);
+  await appendWide(box);
+  return box;
+}
+
+test("a box that scrolls sideways fails the width check", async ({ page }) => {
+  await openRegion(page, { ...machineLogin, viewport: PHONE });
+  await appendScrollingBox(machineLoginSection(page), "wide-box");
   await hideLeftOut(page, machineLogin);
   expect(await wideBoxes(page)).toEqual([
     expect.stringMatching(/^div "wide-box" scrolls 2000 px in \d+ px$/),
@@ -859,19 +868,9 @@ test("a box that scrolls sideways in an upstream widget's mark is left out of th
   page,
 }) => {
   await openRegion(page, { ...machineLogin, viewport: PHONE });
-  // The live views' mark, the last child of main, which holds no fork mark.
-  await page
-    .locator(`${MAIN} > ${UPSTREAM_VIEW}`)
-    .last()
-    .evaluate((at) => {
-      const box = document.createElement("div");
-      box.dataset.testid = "wide-upstream-box";
-      box.style.overflowX = "auto";
-      at.append(box);
-    });
-  await appendWide(page, '[data-testid="wide-upstream-box"]');
+  const box = await appendScrollingBox(liveViewsMark(page), "wide-upstream-box");
   await hideLeftOut(page, machineLogin);
-  await expect(page.locator('[data-testid="wide-upstream-box"]')).toBeHidden();
+  await expect(box).toBeHidden();
   expect(await wideBoxes(page)).toEqual([]);
 });
 
@@ -895,7 +894,7 @@ test("a field's own value wider than the field passes the width check", async ({
 // check names the box that clips.
 test("content wider than the window fails the width check at each width", async ({ page }) => {
   await openRegion(page, { ...machineLogin, viewport: PHONE });
-  await appendWide(page, MAIN);
+  await appendWide(page.locator(MAIN));
   for (const viewport of WIDTHS) {
     await resize(page, machineLogin, viewport);
     await hideLeftOut(page, machineLogin);
