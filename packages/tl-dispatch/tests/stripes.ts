@@ -1,5 +1,5 @@
 /** SU2's stripe: a left edge that a colour sets apart from the others. */
-import { allSure, type ElementWords } from "./class-expressions";
+import { allSure, type ClassWord, type ElementWords } from "./class-expressions";
 import { variantOf } from "./class-words";
 import { type CssDeclaration, specificity, split, varNames } from "./css";
 
@@ -134,15 +134,11 @@ export function collectStripe(
  * in. With `bare`, a left width with no neutral colour draws one too: the edge then takes the
  * text's colour, as nothing in the app gives it the border's (the UI package's parts take it from
  * `data-slot`). A zero left width or a neutral left colour counts only among the `sure` words: one
- * that a condition holds may be absent. Nor does one that tailwind-merge drops: a merged reset that a
- * later merged left width follows, or a merged neutral left colour that a later merged colour for
- * every edge follows, of its variant and importance.
+ * that a condition holds may be absent. Nor does one that tailwind-merge drops: a reset that a later
+ * left width of its merging call follows, or a neutral left colour that a later colour for every
+ * edge of that call follows, of its variant and importance.
  */
-function stripeAt(
-  { words, sure, merged }: ElementWords,
-  stripes: StripeParts,
-  bare: boolean
-): number {
+function stripeAt(element: ElementWords, stripes: StripeParts, bare: boolean): number {
   const strong = (word: string) => stripes.important.has(word);
   const at = (word: string) => stripes.position.get(word) ?? -1;
   const weight = (word: string) => stripes.weight.get(word) ?? 0;
@@ -151,42 +147,52 @@ function stripeAt(
     if (weight(a) !== weight(b)) return weight(a) > weight(b);
     return at(a) > at(b);
   };
-  const colours = words.filter((word) => stripes.edgeColours.has(word));
-  // tailwind-merge drops a merged class that a later merged class of `group`, of its variant and
-  // importance, follows: under a condition too, as that class may be present.
-  const dropped = (word: string, group: Set<string>) =>
-    merged.includes(word) &&
-    words
-      .slice(words.indexOf(word) + 1)
+  const colours = element.map(({ word }) => word).filter((word) => stripes.edgeColours.has(word));
+  // tailwind-merge drops the class at `at` when a later class of its call in `group`, of its
+  // variant and importance, follows: under a condition too, as that class may be present.
+  const dropped = ({ word, merge }: ClassWord, at: number, group: Set<string>) =>
+    merge !== undefined &&
+    element
+      .slice(at + 1)
       .some(
         (later) =>
-          group.has(later) &&
-          merged.includes(later) &&
-          variantOf(later) === variantOf(word) &&
-          strong(later) === strong(word)
+          later.merge === merge &&
+          group.has(later.word) &&
+          variantOf(later.word) === variantOf(word) &&
+          strong(later.word) === strong(word)
       );
-  return words.findIndex((width) => {
+  return element.findIndex(({ word: width }) => {
     if (!stripes.leftWidths.has(width)) return false;
     const variant = variantOf(width);
-    const covers = (set: Set<string>, among: readonly string[], wins: (word: string) => boolean) =>
-      among.some((word) => set.has(word) && wins(word) && [variant, ""].includes(variantOf(word)));
+    const covers = (
+      set: Set<string>,
+      onlySure: boolean,
+      wins: (found: ClassWord, at: number) => boolean
+    ) =>
+      element.some(
+        (found, at) =>
+          (found.sure || !onlySure) &&
+          set.has(found.word) &&
+          wins(found, at) &&
+          [variant, ""].includes(variantOf(found.word))
+      );
     const widthTakenAway = covers(
       stripes.leftResets,
-      sure,
-      (reset) => !dropped(reset, stripes.leftWidths) && beats(reset, width)
+      true,
+      (reset, at) => !dropped(reset, at, stripes.leftWidths) && beats(reset.word, width)
     );
     const neutralLeftWins = covers(
       stripes.neutralLefts,
-      sure,
-      (left) =>
-        !dropped(left, stripes.edgeColours) &&
-        colours.every((colour) => colour === left || beats(left, colour))
+      true,
+      (left, at) =>
+        !dropped(left, at, stripes.edgeColours) &&
+        colours.every((colour) => colour === left.word || beats(left.word, colour))
     );
     if (widthTakenAway || neutralLeftWins) return false;
     if (colours.length > 0) return true;
     // A neutral edge under a condition counts, as on main: `cn("border-l-2", on && "border-border")`
     // is allowed.
-    return bare && !covers(stripes.neutralEdges, words, () => true);
+    return bare && !covers(stripes.neutralEdges, false, () => true);
   });
 }
 

@@ -3,21 +3,18 @@
 import ts from "typescript";
 import { literal } from "./typescript";
 
-/** The classes of one element, and of them, `sure`, those it has outside any condition: of a
- *  class expression, those that only the parts `passes` names hold; and `merged`, those that a
- *  `cn` or `twMerge` call holds, where tailwind-merge drops a class that a later one overrides. */
-export type ElementWords = {
-  words: readonly string[];
-  sure: readonly string[];
-  merged: readonly string[];
-};
+/** One class of an element: `sure` when the element has it outside any condition (of a class
+ *  expression, when only the parts `passes` names hold it), and `merge`, the number of the `cn` or
+ *  `twMerge` call that merges it, if any: tailwind-merge drops a class that a later class of the
+ *  same call overrides. */
+export type ClassWord = { word: string; sure: boolean; merge: number | undefined };
+
+/** The classes of one element, in order. */
+export type ElementWords = readonly ClassWord[];
 
 /** The words of an element that has each of them for sure, as a plain class list does. */
-export const allSure = (words: readonly string[]): ElementWords => ({
-  words,
-  sure: words,
-  merged: [],
-});
+export const allSure = (words: readonly string[]): ElementWords =>
+  words.map((word) => ({ word, sure: true, merge: undefined }));
 
 /** The words of every string literal under `node`, with the node that holds each. */
 export function classWords(node: ts.Node): { word: string; at: ts.Node }[] {
@@ -63,7 +60,10 @@ export function checkerOf(source: ts.SourceFile): ts.TypeChecker {
  *  `const TONE = { danger: "border-danger" }` does, none of them sure: a lookup gives one of them,
  *  and an object adds a key only on its condition.
  *  A string's words are sure only for a `const`: a `let` may change. */
-function constantWords(name: ts.Identifier, checker: ts.TypeChecker): ElementWords | undefined {
+function constantWords(
+  name: ts.Identifier,
+  checker: ts.TypeChecker
+): { words: string[]; sure: boolean } | undefined {
   const declarations = checker.getSymbolAtLocation(name)?.declarations ?? [];
   const words: string[] = [];
   let fixed = true;
@@ -78,7 +78,7 @@ function constantWords(name: ts.Identifier, checker: ts.TypeChecker): ElementWor
     words.push(...found);
     fixed &&= !lookup && (ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const) !== 0;
   }
-  return words.length === 0 ? undefined : { words, sure: fixed ? words : [], merged: [] };
+  return words.length === 0 ? undefined : { words, sure: fixed };
 }
 
 /** Whether a part of a class expression adds all that it holds: the expression itself, its `{}`,
@@ -93,32 +93,29 @@ const passes = (node: ts.Node) =>
   ts.isNonNullExpression(node) ||
   ts.isArrayLiteralExpression(node);
 
-/** The words of a class expression: its literals, and the variables that it names; of them,
- *  `sure`, those it adds outside any condition, and `merged`, those a merging call holds. */
+const isMergingCall = (node: ts.Node) =>
+  ts.isCallExpression(node) &&
+  ts.isIdentifier(node.expression) &&
+  MERGING_CALLS.has(node.expression.text);
+
+/** The words of a class expression: its literals, and the variables that it names; each sure when
+ *  it is added outside any condition, and merged by the outermost merging call that holds it. */
 export function expressionWords(node: ts.Node, checker: ts.TypeChecker): ElementWords {
-  const words: string[] = [];
-  const sure: string[] = [];
-  const merged: string[] = [];
-  const visit = (child: ts.Node, certain: boolean, merging: boolean) => {
-    const merges =
-      merging ||
-      (ts.isCallExpression(child) &&
-        ts.isIdentifier(child.expression) &&
-        MERGING_CALLS.has(child.expression.text));
+  const element: ClassWord[] = [];
+  let calls = 0;
+  const visit = (child: ts.Node, certain: boolean, outer: number | undefined) => {
+    const merge = outer ?? (isMergingCall(child) ? calls++ : undefined);
     const found =
       ts.isStringLiteralLike(child) || ts.isTemplateLiteralToken(child)
-        ? allSure(child.text.split(/\s+/))
+        ? { words: child.text.split(/\s+/), sure: true }
         : ts.isIdentifier(child)
           ? constantWords(child, checker)
           : undefined;
-    if (found !== undefined) {
-      words.push(...found.words);
-      if (certain) sure.push(...found.sure);
-      if (merges) merged.push(...found.words);
-    }
+    const sure = certain && found?.sure === true;
+    for (const word of found?.words ?? []) element.push({ word, sure, merge });
     const below = certain && passes(child);
-    ts.forEachChild(child, (grandchild) => visit(grandchild, below, merges));
+    ts.forEachChild(child, (grandchild) => visit(grandchild, below, merge));
   };
-  visit(node, true, false);
-  return { words, sure, merged };
+  visit(node, true, undefined);
+  return element;
 }

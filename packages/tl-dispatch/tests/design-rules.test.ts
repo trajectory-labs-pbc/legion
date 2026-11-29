@@ -529,6 +529,12 @@ const REFUSED: readonly [string, string, string][] = [
     '<p className={cn("border-l-4 border-l-border", "border-input", "border-primary")} />',
     "coloured left border",
   ],
+  // The outermost merging call merges what an inner one holds.
+  [
+    "tsx",
+    '<p className={cn(cn("border-l-4 border-l-border"), "border-primary")} />',
+    "coloured left border",
+  ],
   // A later left width drops a reset of its variant and importance the same way.
   ["tsx", '<p className={cn("border-l-0", "border-l border-primary")} />', "coloured left border"],
   ["tsx", '<p className={cn("border-l-0 border-l border-primary")} />', "coloured left border"],
