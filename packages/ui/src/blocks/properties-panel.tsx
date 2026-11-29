@@ -46,7 +46,7 @@ function PropertiesPanel({
 }
 
 /** One property: a 32 px row placed as a list row (GP2), with its label at the left and its value
- *  at the right, or a chip of the two below 1024 px. A value of strings and numbers is one line of
+ *  at the right, or a chip of the two below 1024 px, as wide as its text up to the line's width. A value of strings and numbers is one line of
  *  text, cut with its full text in a tooltip (LR1); a value that is a part of its own, such as a
  *  link or a picker, keeps to one line itself. A chip that starts the value is pulled left by
  *  its own padding, so its face sits where text would (GP2). A property a person can set
@@ -71,7 +71,7 @@ function Property({
       className={cn(
         "mx-inset flex h-row min-w-0 items-center gap-2 px-row-pad",
         !stacked &&
-          "max-lg:mx-0 max-lg:h-control-sm max-lg:gap-1.5 max-lg:rounded-badge max-lg:border max-lg:border-border max-lg:px-2"
+          "max-lg:mx-0 max-lg:h-control-sm max-lg:max-w-full max-lg:gap-1.5 max-lg:rounded-badge max-lg:border max-lg:border-border max-lg:px-2"
       )}
       data-slot="property"
     >
@@ -85,7 +85,12 @@ function Property({
         {label}
       </dt>
       <dd
-        className={cn(textVariants(), "flex min-w-0 flex-1 items-center gap-1.5 whitespace-nowrap")}
+        className={cn(
+          textVariants(),
+          "flex min-w-0 flex-1 items-center gap-1.5 whitespace-nowrap",
+          // A chip's value takes its text's width, not a share of a width it has none of.
+          !stacked && "max-lg:flex-initial"
+        )}
       >
         {empty ? (
           <span className="min-w-0 truncate text-muted-foreground">Add {label.toLowerCase()}</span>
