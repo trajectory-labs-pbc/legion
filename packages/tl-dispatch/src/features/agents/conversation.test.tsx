@@ -8,6 +8,7 @@ import { useRef } from "react";
 import {
   AGENT_LIST_REFILLING,
   LEFT_LIST_TEXT,
+  LEFT_LIST_WORDS,
   NOT_ANSWERING_EMPTY_TEXT,
   NOT_ANSWERING_NOTICE,
   NOTHING_YET_DESCRIPTION,
@@ -135,7 +136,9 @@ function responder(responding: boolean): void {
 }
 
 /** The header's dot, as a screen reader names it: whether the session runs, then the connection. */
-const presence = () => screen.queryByTestId("agent-presence")?.getAttribute("aria-label") ?? null;
+/** The bar's word on the connection, or null while it says nothing; and its tooltip. */
+const presence = () => screen.queryByTestId("agent-presence")?.textContent ?? null;
+const presenceTip = async () => (await tooltipOf(screen.getByTestId("agent-presence"))).text;
 
 /** The session answers with its replay: these frames, in order. */
 function replay(frames: readonly unknown[]): void {
@@ -498,26 +501,29 @@ describe("AgentConversation", () => {
     expect(deleted.closest("article")?.getAttribute("data-from")).toBe("other");
   });
 
-  test("LV-4 the header shows the connection as a small mark that names it, and no sentence", async () => {
+  test("LV-4 the header says nothing of a live connection, and a muted word otherwise, no dot", async () => {
     await draw(true);
-    expect(presence()).toBe("Running. Connection: Connecting to the session");
-    replay([]);
-    expect(presence()).toBe("Running. Connection: Live");
+    expect(presence()).toBe("Connecting…");
     const mark = screen.getByTestId("agent-presence");
     expect(mark.closest("[data-slot=record-header]")).not.toBeNull();
-    // Muted, never the bar's brightest mark (in dark the foreground is near white).
-    expect(mark.className.split(" ")).toContain("bg-muted-foreground");
-    expect(mark.textContent).toBe("");
+    expect(mark.className.split(" ")).toContain("text-muted-foreground");
+    expect(mark.querySelector(".rounded-full")).toBeNull();
+    expect(await presenceTip()).toBe(
+      "Running. Connection to the session's conversation: Connecting to the session"
+    );
+    replay([]);
+    expect(presence()).toBeNull();
   });
 
   test("LV-5 a listed session the list next leaves out reads not in the session list until listed again", async () => {
     const client = await draw(true);
     replay([]);
     await nextRegistryRead(client, () => json([]));
-    expect(presence()).toBe("Not running. Not in the session list");
+    expect(presence()).toBe("Offline");
+    expect(await presenceTip()).toBe(`Not running. ${LEFT_LIST_WORDS}`);
     expect(screen.getByTestId("agent-thread-empty").textContent).toBe(LEFT_LIST_TEXT);
     await nextRegistryRead(client, () => json([AGENT]));
-    expect(presence()).toBe("Running. Connection: Live");
+    expect(presence()).toBeNull();
   });
 
   test("LV-6 a session the list holds as unresponsive says when it was last seen, never beside Live", async () => {
@@ -527,9 +533,10 @@ describe("AgentConversation", () => {
       json([{ ...AGENT, state: "unresponsive", last_seen: Date.now() - 120_000 }])
     );
     expect(screen.getByTestId("agent-unresponsive").textContent).toStartWith("Last seen ");
-    // The dot says the run state alone, in the danger tone, and no connection beside it.
-    expect(presence()).toBe("Unresponsive");
-    expect(screen.getByTestId("agent-presence").className).toContain("bg-danger");
+    // The glyph before the name is the cross, and no connection word stands beside it.
+    const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(within(crumbs).getByRole("img", { name: "Unresponsive" })).toBeDefined();
+    expect(presence()).toBeNull();
   });
 
   test("LV-7 a failed read of the list says so, and leaves the list's last word standing", async () => {
@@ -543,7 +550,8 @@ describe("AgentConversation", () => {
     );
     expect(screen.getByTestId("agent-list-refilling").textContent).toBe(AGENT_LIST_REFILLING);
     expect(screen.getByTestId("agent-unresponsive")).toBeDefined();
-    expect(presence()).toBe("Running state unknown");
+    // The bar adds no word of its own: the line above the turns says the list is refilling.
+    expect(presence()).toBeNull();
     await nextRegistryRead(client, () => json({ code: "ENVOY_UNAVAILABLE", error: "down" }, 503));
     expect(screen.getByTestId("agent-list-unreachable").getAttribute("role")).toBe("alert");
     // Facts about the session are lines above the turns; the bar keeps the record's actions.
@@ -600,7 +608,7 @@ describe("AgentConversation", () => {
     expect(screen.getByTestId("agent-silence-line").textContent).toBe(NOT_ANSWERING_NOTICE);
     const first = sockets.latest();
     settle(() => first.restart());
-    expect(presence()).toBe("Running. Connection: Reconnecting");
+    expect(presence()).toBe("Reconnecting…");
     expect(screen.getByTestId("agent-silence-line").textContent).toBe(NOT_ANSWERING_NOTICE);
   });
 
@@ -608,7 +616,7 @@ describe("AgentConversation", () => {
     await draw(true, [storedRead("m1", { kind: "user", id: "reader" }, "Status?", Date.now())]);
     replay([]);
     responder(false);
-    expect(presence()).toBe("Running. Connection: Not answering");
+    expect(presence()).toBe("Offline");
     expect(screen.getAllByText(NOT_ANSWERING_NOTICE)).toHaveLength(1);
     expect(screen.queryByText(/Not answering/)).toBeNull();
     const header = document.querySelector("[data-slot=record-header]");
@@ -646,14 +654,15 @@ describe("AgentConversation", () => {
     await draw(true);
     const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(within(crumbs).getByRole("link", { name: "Agents" })).toBeDefined();
-    // The separator is a drawn chevron, so the words run together.
-    expect(crumbs.textContent).toBe("AgentsPlanner");
+    // The separator is a drawn chevron, so the words run together, with the connection's word
+    // while it connects.
+    expect(crumbs.textContent).toBe("AgentsPlannerConnecting…");
     // A chat is no document: no title block above the turns, at any scroll.
     expect(within(viewport()).queryByRole("heading")).toBeNull();
     expect(viewport().querySelector("[role=log]")?.previousElementSibling).toBeNull();
   });
 
-  test("LV-2 the bar's name has the list's group mark, a dot that says whether it runs, and links nowhere", async () => {
+  test("LV-2 the bar's name has the list's group mark, its word's tooltip says whether it runs, and it links nowhere", async () => {
     const client = await draw(true);
     const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
     const name = within(crumbs).getByText("Planner");
@@ -664,7 +673,8 @@ describe("AgentConversation", () => {
       step.querySelector("svg[role=img]:not([data-testid])")?.getAttribute("aria-label") ?? null;
     expect(glyph()).toBe("Active");
     expect(within(step).getByTestId("agent-presence")).toBeDefined();
-    // Upstream's agent name, over the same list, beside it: the dot says its mark's words first.
+    // Upstream's agent name, over the same list, beside it: the word's tooltip says its mark's
+    // words first, and the glyph matches its cross.
     const upstream = renderApp(
       <UpstreamAgentName kind="static" sessionId={SESSION} storedTitle={undefined} />,
       { client }
@@ -674,17 +684,17 @@ describe("AgentConversation", () => {
       within(upstream.container)
         .getByRole("img", { name: /^(Running|Unresponsive|Not running|Running state unknown)$/ })
         .getAttribute("aria-label");
-    const dotRunState = () => presence()?.split(". ")[0];
-    expect([upstreamMark(), dotRunState()]).toEqual(["Running", "Running"]);
+    const tipRunState = async () => (await presenceTip())?.split(". ")[0];
+    expect([upstreamMark(), await tipRunState()]).toEqual(["Running", "Running"]);
     await nextRegistryRead(client, () => json([{ ...AGENT, state: "unresponsive" }]));
-    expect([upstreamMark(), dotRunState(), glyph()]).toEqual([
-      "Unresponsive",
-      "Unresponsive",
-      "Unresponsive",
-    ]);
+    expect([upstreamMark(), glyph()]).toEqual(["Unresponsive", "Unresponsive"]);
     await nextRegistryRead(client, () => json([]));
     // A session the list no longer holds has no row, so no group mark.
-    expect([upstreamMark(), dotRunState(), glyph()]).toEqual(["Not running", "Not running", null]);
+    expect([upstreamMark(), await tipRunState(), glyph()]).toEqual([
+      "Not running",
+      "Not running",
+      null,
+    ]);
   });
 
   test("LV-3 the view in front names the tab after the agent, and a view behind leaves the tab alone", async () => {

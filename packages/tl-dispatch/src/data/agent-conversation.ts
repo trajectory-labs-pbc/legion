@@ -44,7 +44,7 @@ import { contextShare } from "@/upstream/logic/context";
 import { agentMessagesQuery } from "@/upstream/queries";
 
 import {
-  headerDot,
+  headerWord,
   type ListFact,
   livePresence,
   type Presence,
@@ -546,9 +546,8 @@ export function useAgentConversation(sessionId: string, front: boolean) {
     agentName,
     /** The session's row on the Agents page, whose group mark leads its name. */
     row,
-    /** Whether the session runs and the view's connection to it, which the dot after its name
-     *  says. */
-    dot: headerDot(runState, presence),
+    /** The bar's word on the view's connection after its name, none while it is live. */
+    word: headerWord(runState, presence),
     status: stream.status satisfies AgentStreamStatus,
     silence,
     listRead,
