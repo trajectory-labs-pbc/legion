@@ -1,6 +1,6 @@
 import { type BarPoint, BarSeries } from "@legion/ui/components/bar-series";
 import { Text } from "@legion/ui/components/text";
-import type { MouseEvent, ReactNode } from "react";
+import { Fragment, type MouseEvent, type ReactNode } from "react";
 
 import type { DeliveryDay } from "@/data/delivery";
 import { KeyTone, LEAST_BAR, PALE_TODAY } from "./measures";
@@ -48,24 +48,53 @@ function mergePoint(day: DeliveryDay): BarPoint {
   };
 }
 
+/** One value's merges a day, on a lane of its own: its key, its name, its colour's swatch and a
+ *  count for each day of the window. */
+export interface MergeLane {
+  readonly key: string;
+  readonly label: string;
+  readonly swatch: string;
+  readonly counts: readonly number[];
+}
+
+/** A lane's merges on a day. */
+function lanePoint(day: DeliveryDay, lane: MergeLane, at: number): BarPoint {
+  const merges = lane.counts[at] ?? 0;
+  const label = `${dayText(day.day)}: ${lane.label}, ${merges} merged${day.partial ? " (so far)" : ""}`;
+  if (merges === 0) return { kind: "empty", label, partial: day.partial };
+  return { kind: "neutral", label, partial: day.partial, value: merges };
+}
+
+/** The merged pull requests still waiting for production at a day's end, on a lane of their own
+ *  while the merges are split into lanes. */
+function waitingPoint(day: DeliveryDay): BarPoint {
+  const label = `${dayText(day.day)}: ${day.waiting} waiting for production at the day's end${day.partial ? " (so far)" : ""}`;
+  if (day.waiting === 0) return { kind: "empty", label, partial: day.partial };
+  return { kind: "neutral", label, partial: day.partial, value: day.waiting };
+}
+
 /**
  * The window's deploys and merges on one row of days, across the content's width, under a key of
  * its tones, today's pale bar among them, and the daily target in words: a lane of the deploys a day and a lane of the
  * merges, with what still waits for production behind them, each lane on its own largest day.
  * Each day's tooltip says what upstream's timeline showed at its instants: the pull requests
  * shipped, the failed runs by their step, the merges by repository and the rework. A click on a
- * day's column narrows the window to that day, in place of upstream's drag.
+ * day's column narrows the window to that day, in place of upstream's drag. With swimlanes
+ * (`lanes`), the merges split into one lane a value, each named with its colour, and what waits
+ * for production takes a lane of its own under them.
  */
 export function DeliveryTimeline({
   days,
   target,
   onDay,
+  lanes,
 }: {
   days: readonly DeliveryDay[];
   /** Deploys a day. */
   target: number;
-  /** A click on a day's column, in either lane, with the day. */
+  /** A click on a day's column, in any lane, with the day. */
   onDay: (day: string) => void;
+  lanes?: readonly MergeLane[];
 }): ReactNode {
   const first = days[0];
   const last = days.at(-1);
@@ -93,7 +122,7 @@ export function DeliveryTimeline({
         tone="muted"
       >
         <KeyTone swatch="bg-faint-foreground">Deployed or merged</KeyTone>
-        <KeyTone swatch="bg-track">Waiting for production</KeyTone>
+        {lanes === undefined ? <KeyTone swatch="bg-track">Waiting for production</KeyTone> : null}
         {PALE_TODAY}
         <span>Target {count(target, "deploy")} a day</span>
       </Text>
@@ -108,16 +137,51 @@ export function DeliveryTimeline({
           points={days.map((day) => deployPoint(day, target))}
         />
       )}
-      <Text size="caption" tone="muted">
-        Merges
-      </Text>
-      {lane(
-        <BarSeries
-          floor={1}
-          label="Merges and pull requests waiting for production, each day"
-          least={LEAST_BAR}
-          points={days.map(mergePoint)}
-        />
+      {lanes === undefined ? (
+        <>
+          <Text size="caption" tone="muted">
+            Merges
+          </Text>
+          {lane(
+            <BarSeries
+              floor={1}
+              label="Merges and pull requests waiting for production, each day"
+              least={LEAST_BAR}
+              points={days.map(mergePoint)}
+            />
+          )}
+        </>
+      ) : (
+        <>
+          {lanes.map((merges) => (
+            <Fragment key={merges.key}>
+              <Text className="max-w-40 truncate" size="caption" tone="muted">
+                <KeyTone round swatch={merges.swatch}>
+                  {merges.label}
+                </KeyTone>
+              </Text>
+              {lane(
+                <BarSeries
+                  floor={1}
+                  label={`Merges of ${merges.label}, each day`}
+                  least={LEAST_BAR}
+                  points={days.map((day, at) => lanePoint(day, merges, at))}
+                />
+              )}
+            </Fragment>
+          ))}
+          <Text size="caption" tone="muted">
+            Waiting
+          </Text>
+          {lane(
+            <BarSeries
+              floor={1}
+              label="Pull requests waiting for production, each day"
+              least={LEAST_BAR}
+              points={days.map(waitingPoint)}
+            />
+          )}
+        </>
       )}
       {first === undefined || last === undefined ? null : (
         <div

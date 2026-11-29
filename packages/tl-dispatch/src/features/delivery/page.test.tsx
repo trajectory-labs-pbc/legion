@@ -10,6 +10,7 @@ import type {
   DeliveryRun,
   DeliveryTimelineWithMeasures,
 } from "@/data/delivery";
+import { deliveryDisplay } from "@/data/delivery-display";
 import type { DeliverySettings } from "@/data/delivery-settings";
 import { useAddress } from "@/navigation/hooks";
 import { api } from "@/upstream/api";
@@ -339,7 +340,7 @@ describe("Delivery", () => {
 
   test("a measure with nothing measured says No data in muted body text, with no unit or p90", () => {
     renderApp(<DeliveryBody data={quiet} />);
-    for (const name of ["Merge to production", "Time to restore"]) {
+    for (const name of ["Merge to production", "Opened to merge"]) {
       const card = screen.getByRole("region", { name });
       const none = within(card).getByText("No data");
       expect(none.className.split(" ")).toEqual(
@@ -353,7 +354,9 @@ describe("Delivery", () => {
 
   test("no part of the page shrinks to fit its scrolling column, so the timeline keeps its height", () => {
     renderApp(<DeliveryBody data={quiet} />);
-    const column = screen.getByRole("group", { name: "Delivery measures" }).parentElement;
+    const column = screen
+      .getByRole("group", { name: "Delivery measures" })
+      .closest<HTMLElement>(".overflow-y-auto");
     expect(column?.className.split(" ")).toEqual(
       expect.arrayContaining(["overflow-y-auto", "*:shrink-0"])
     );
@@ -525,6 +528,515 @@ const saved: DeliverySettings = {
   updated_at: "2026-11-01T12:00:00Z",
   updated_by: { id: "alice@example.com", kind: "user" },
 };
+
+describe("Delivery's measures", () => {
+  const lead = (median: number, p90: number, max: number) => ({
+    max_minutes: max,
+    median_minutes: median,
+    p90_minutes: p90,
+  });
+  /** A window with every measure measured, Dispatch's flags among them. */
+  const measured: DeliveryTimelineWithMeasures = {
+    ...quiet,
+    measures: {
+      ...quiet.measures,
+      computed_at: "2026-11-01T15:04:00Z",
+      flags_source: "github",
+      measures: {
+        ...quiet.measures.measures,
+        change_failure_rate: {
+          per_deploy: {
+            confirmed: 1,
+            confirmed_or_pending: 3,
+            pending: 2,
+            rate: 0.0496,
+            rejected: 0,
+            reverts: 0,
+            total: 20,
+            upper_bound_rate: 0.15,
+          },
+          per_pr: { confirmed: 2, pending: 1, rate: 0.04, rejected: 3, reverts: 1, total: 50 },
+        },
+        daily: [
+          { ...day("2026-10-30", 0), concluded: 0, reached_production: 0 },
+          {
+            ...day("2026-10-31", 3),
+            cancelled: 1,
+            concluded: 4,
+            reached_production: 3,
+            run_success_rate: 0.75,
+          },
+          {
+            ...day("2026-11-01", 1, true),
+            cancelled: 0,
+            concluded: 2,
+            reached_production: 1,
+            run_success_rate: 0.5,
+          },
+        ],
+        deploy_frequency: {
+          deploys_with_prs: 3,
+          per_day: 2,
+          successful_deploys: 4,
+          with_prs_per_day: 1.5,
+        },
+        deploy_run_success: { cancelled: 1, concluded: 6, rate: 4 / 6, reached_production: 4 },
+        lead_time: {
+          first_commit_to_production: lead(300, 600, 900),
+          merge_to_production: lead(30, 40, 90),
+          opened_to_merge: lead(50, 80, 100),
+          opened_to_production: lead(120, 200, 400),
+        },
+        rework_share: 0.25,
+        time_to_restore: { median_minutes: 75 },
+      },
+      status: {
+        ...quiet.measures.status,
+        change_failure_rate: true,
+        change_failure_rate_upper_bound: false,
+        merge_to_production: false,
+        merge_to_production_median: true,
+        unowned_p0: false,
+      },
+      unowned_p0: Array.from({ length: 8 }, (_, index) => ({
+        key: `ACME-${index + 1}`,
+        title: `Outage ${index + 1}`,
+      })),
+    },
+  };
+  const card = (name: string) => screen.getByRole("region", { name });
+  /** Each definition's term and what it says, in order. */
+  const definitions = () =>
+    [...document.querySelectorAll('[data-slot="definitions"] [data-slot="metric-figure"]')].map(
+      (figure) => figure.textContent
+    );
+
+  test("DLV-25 the change failure rate is per deploy to two decimals, up to its upper bound with its own verdict, and each deploy's flags counted", () => {
+    renderApp(<DeliveryBody data={measured} />);
+    const rate = card("Change failure rate");
+    expect(within(rate).getByText("4.96%")).toBeDefined();
+    expect(within(rate).getByText("Met")).toBeDefined();
+    expect(rate.textContent).toContain(
+      "Up to 15.00% if every pending flag is confirmed, target missed. 1 deploy with a confirmed break; 2 more with only unreviewed flags."
+    );
+  });
+
+  test("DLV-25 with no flag source the card says flags arrive with flag confirmation", () => {
+    renderApp(<DeliveryBody data={quiet} />);
+    const rate = card("Change failure rate");
+    expect(within(rate).getByText("Flags arrive with flag confirmation")).toBeDefined();
+    expect(rate.textContent).not.toContain("Up to");
+  });
+
+  test("DLV-26 merge to production is judged for every change, with its max, and says whether its median meets the target", () => {
+    renderApp(<DeliveryBody data={measured} />);
+    const merge = card("Merge to production");
+    expect(within(merge).getByText("Missed")).toBeDefined();
+    expect(merge.textContent).toContain("Target under 45 min for every change");
+    expect(merge.textContent).toContain("p90 40 min, max 1.5 h");
+    expect(merge.textContent).toContain("Median target met");
+    expect(merge.textContent).toContain("Pull requests merged in the window and deployed");
+    expect(card("Opened to merge").textContent).toContain(
+      "Every pull request merged in the window"
+    );
+  });
+
+  test("DLV-27 the deploy runs say how many were cancelled and not counted", () => {
+    renderApp(<DeliveryBody data={measured} />);
+    expect(card("Run success").textContent).toContain("4 of 6 runs; 1 cancelled, not counted");
+  });
+
+  test("DLV-28 the P0 issues with no owner are counted on their target, as of the answer, the first six by key and the rest as a number", () => {
+    renderApp(<DeliveryBody data={measured} />);
+    const p0 = card("P0 issues with no owner");
+    expect(within(p0).getByText("8")).toBeDefined();
+    expect(within(p0).getByText("Missed")).toBeDefined();
+    expect(p0.textContent).toContain("Target 0");
+    expect(p0.textContent).toMatch(/No claim or route, as of \d/);
+    const links = within(p0).getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual([
+      "ACME-1",
+      "ACME-2",
+      "ACME-3",
+      "ACME-4",
+      "ACME-5",
+      "ACME-6",
+    ]);
+    expect(links[0]?.getAttribute("href")).toBe("/issues/ACME-1");
+    expect(within(p0).getByText("+2 more").getAttribute("title")).toBe("ACME-7, ACME-8");
+  });
+
+  test("DLV-29 a strip under the cards keeps five more measures in view, the fold closed", () => {
+    renderApp(<DeliveryBody data={measured} />);
+    const strip = screen.getByRole("list", { name: "Measures at a glance" });
+    expect(
+      within(strip)
+        .getAllByRole("listitem")
+        .map((stat) => stat.textContent)
+    ).toEqual([
+      "2.00 a dayDeploy frequency",
+      "30 minLead time, merge \u2192 production",
+      "4%Change failure rate, per pull request",
+      "1.3 hTime to restore",
+      "25%Rework share",
+    ]);
+  });
+
+  test("DLV-29 the folded definitions give both other lead times, both failure rates, the time to restore and the rework share", async () => {
+    renderApp(<DeliveryBody data={measured} />);
+    expect(definitions()).toEqual([]);
+    await userEvent.click(screen.getByRole("button", { name: "Definitions & alternatives" }));
+    expect(definitions()).toEqual([
+      "Deploy frequency2.00a day4 successful (3 shipped a pull request, 1.50 a day)",
+      "Lead time, merge \u2192 production30 minmedianp90 40 min, max 1.5 h",
+      "Lead time, first commit \u2192 production5.0 hmedianp90 10.0 h",
+      "Lead time, PR opened \u2192 production2.0 hmedianp90 3.3 h",
+      "Change failure rate, per pull request4%2 confirmed (1 reverts), 1 pending, 3 rejected of 50 pull requests. Incidents: no source yet.",
+      "Change failure rate, per deploy5%1 of 20 deploys; 15% if every pending flag is confirmed",
+      "Time to restore1.3 hmedianFrom a broken pull request's deploy to its fix's deploy",
+      "Rework share25%Of the merged pull requests in the filters and window",
+    ]);
+  });
+
+  test("DLV-30 the folded table counts each day's runs, newest first, the day still running marked", async () => {
+    renderApp(<DeliveryBody data={measured} />);
+    await userEvent.click(screen.getByRole("button", { name: "Definitions & alternatives" }));
+    const rows = within(screen.getByRole("table")).getAllByRole("row");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "DayDeploysConcluded runsReached productionRun successCancelled",
+      "2026-11-01 (so far)12150%0",
+      "2026-10-3134375%1",
+      "2026-10-30000n/a0",
+    ]);
+    const missed = [...screen.getByRole("table").querySelectorAll(".text-danger")].map(
+      (cell) => cell.textContent
+    );
+    expect(missed).toEqual(["3", "75%", "0"]);
+  });
+});
+
+describe("Delivery's display", () => {
+  const crew = {
+    created_at: range.from,
+    created_by: { id: "octocat", kind: "user" as const },
+    updated_by: { id: "octocat", kind: "user" as const },
+    id: "g1",
+    name: "Crew",
+    sessions: ["s1"],
+    updated_at: range.from,
+  };
+  /** The busy window, its merges by two authors and two parent agents, counted by the server. */
+  const shown: DeliveryTimelineWithMeasures = {
+    ...busy,
+    color_counts: {
+      author: { ana: 2, bo: 1 },
+      component: {},
+      parent_agent: { "group:g1": 1, s8: 1, s9: 1 },
+      priority: {},
+      repo: { api: 2, web: 1 },
+    },
+    prs: [
+      pr(1, "api", {
+        deployed_at: "2026-11-01T10:00:00Z",
+        deployed_status: "deployed",
+        parent_agent: "s9",
+      }),
+      pr(2, "web", { author: "bo", parent_agent: "group:g1" }),
+      pr(3, "api", { merged_at: "2026-11-02T08:00:00Z", parent_agent: "s8", rework: true }),
+    ],
+    session_groups: [crew],
+  };
+  const param = (name: string) => new URLSearchParams(searchNow() ?? "").getAll(name);
+  /** What the merges' key names, each with its swatch's colour. */
+  const key = () =>
+    [...document.querySelectorAll('[data-slot="delivery-merge-key"] > span')].map((entry) => [
+      entry.textContent,
+      entry.firstElementChild?.className.match(/bg-[a-z0-9-]+/)?.[0],
+    ]);
+  /** Each merge row's number with its dot's colour, newest first. */
+  const dots = () =>
+    within(screen.getByRole("region", { name: "Merges" }))
+      .getAllByRole("link")
+      .map((row) => [
+        row.textContent?.match(/#\d+/)?.[0],
+        row
+          .closest(".group\\/list-row")
+          ?.querySelector(".rounded-full")
+          ?.className.match(/bg-[a-z0-9-]+/)?.[0],
+      ]);
+
+  test("DLV-31 the Display menu writes the colour, the lanes and the chosen agents, and keeps the window and the filters", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const live = fakeDeliveryLive(client);
+    renderApp(
+      <>
+        <DeliveryPage />
+        <Address />
+      </>,
+      { client, path: "/delivery?window=7d&repo=api" }
+    );
+    live.answer(await live.subscription("timeline"), shown);
+    await screen.findByRole("region", { name: "Source freshness" });
+    try {
+      const display = () => userEvent.click(screen.getByRole("button", { name: "Display" }));
+      await display();
+      await userEvent.click(await screen.findByRole("menuitemradio", { name: "Parent agent" }));
+      expect(param("colorBy")).toEqual(["parentAgent"]);
+      await userEvent.click(screen.getByRole("menuitemcheckbox", { name: "Swimlanes" }));
+      expect(param("lanes")).toEqual(["1"]);
+      // The page draws what the address names: a lane a parent agent.
+      expect(
+        screen
+          .getAllByRole("img", { name: /^Merges of .*, each day$/ })
+          .map((lane) => lane.getAttribute("aria-label"))
+      ).toEqual(["Merges of s9, each day", "Merges of Crew, each day", "Merges of s8, each day"]);
+      await userEvent.click(screen.getByRole("menuitem", { name: /^Own colour and lane/ }));
+      const values = await screen.findAllByRole("menuitemcheckbox", { name: /^Crew|^s9/ });
+      expect(values.map((value) => value.textContent)).toEqual(["Crew1", "s91"]);
+      await userEvent.click(values[0] as HTMLElement);
+      expect(param("agents")).toEqual(["group:g1"]);
+      expect(param("window")).toEqual(["7d"]);
+      expect(param("repo")).toEqual(["api"]);
+      await userEvent.keyboard("{Escape}");
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+      // A filter keeps the display.
+      await userEvent.click(screen.getByRole("button", { name: /^Remove the filter Repository/ }));
+      expect(param("repo")).toEqual([]);
+      expect(param("colorBy")).toEqual(["parentAgent"]);
+      expect(param("lanes")).toEqual(["1"]);
+      expect(param("agents")).toEqual(["group:g1"]);
+      // Repository is the default, which the address does not name, nor lanes once off.
+      await display();
+      await userEvent.click(await screen.findByRole("menuitemradio", { name: "Repository" }));
+      await userEvent.click(screen.getByRole("menuitemcheckbox", { name: "Swimlanes" }));
+      expect(param("colorBy")).toEqual([]);
+      expect(param("lanes")).toEqual([]);
+    } finally {
+      live.stop();
+    }
+  });
+
+  test("DLV-32 each merge takes its value's colour, busiest first, under a key that names each", () => {
+    renderApp(<DeliveryBody data={shown} display={deliveryDisplay("colorBy=author")} />);
+    expect(key()).toEqual([
+      ["ana", "bg-chart-1"],
+      ["bo", "bg-chart-2"],
+    ]);
+    expect(dots()).toEqual([
+      ["#3", "bg-chart-1"],
+      ["#1", "bg-chart-1"],
+      ["#2", "bg-chart-2"],
+    ]);
+  });
+
+  test("DLV-32 a placeholder value is faint, as no value of its own", () => {
+    renderApp(<DeliveryBody data={shown} display={deliveryDisplay("colorBy=priority")} />);
+    expect(key()).toEqual([["No issue", "bg-faint-foreground"]]);
+  });
+
+  test("DLV-33 coloured by parent agent, the chosen ones take the colours and the rest share Other", () => {
+    renderApp(
+      <DeliveryBody data={shown} display={deliveryDisplay("colorBy=parentAgent&agents=group:g1")} />
+    );
+    expect(key()).toEqual([
+      ["Crew", "bg-chart-1"],
+      ["Other", "bg-muted-foreground"],
+    ]);
+    expect(dots().map(([, dot]) => dot)).toEqual([
+      "bg-muted-foreground",
+      "bg-muted-foreground",
+      "bg-chart-1",
+    ]);
+  });
+
+  test("DLV-34 with swimlanes, the days split the merges into one lane a value, and what waits takes its own", () => {
+    renderApp(<DeliveryBody data={shown} display={deliveryDisplay("lanes=1")} />);
+    expect(screen.queryByRole("img", { name: /^Merges and pull requests waiting/ })).toBeNull();
+    expect(pointsOf("Merges of api, each day")).toEqual([
+      "Nov 1: api, 1 merged",
+      "Nov 2: api, 1 merged (so far)",
+    ]);
+    expect(pointsOf("Merges of web, each day")).toEqual([
+      "Nov 1: web, 1 merged",
+      "Nov 2: web, 0 merged (so far)",
+    ]);
+    expect(pointsOf("Pull requests waiting for production, each day")).toEqual([
+      "Nov 1: 1 waiting for production at the day's end",
+      "Nov 2: 2 waiting for production at the day's end (so far)",
+    ]);
+    const lanes = within(screen.getByRole("region", { name: "Deploys and merges" }));
+    expect(lanes.getByText("api").firstElementChild?.className).toContain("bg-chart-1");
+  });
+});
+
+describe("Delivery's filters", () => {
+  /** A window whose pull requests the server counted under three facets. */
+  const counted: DeliveryTimelineWithMeasures = {
+    ...quiet,
+    facet_counts: {
+      parent_agent: { "group:g1": 2 },
+      repo: { "acme/gadgets": 1, "acme/widgets": 3 },
+      rework: { rework: 1, value: 3 },
+    },
+    session_groups: [
+      {
+        created_at: range.from,
+        created_by: { id: "octocat", kind: "user" },
+        updated_by: { id: "octocat", kind: "user" },
+        id: "g1",
+        name: "Crew",
+        sessions: ["s1"],
+        updated_at: range.from,
+      },
+    ],
+  };
+  const param = (name: string) => new URLSearchParams(searchNow() ?? "").getAll(name);
+
+  /** Draws Delivery at `path`, answered with `body`, beside the address. */
+  async function draw(path: string, body = counted) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const live = fakeDeliveryLive(client);
+    renderApp(
+      <>
+        <DeliveryPage />
+        <Address />
+      </>,
+      { client, path }
+    );
+    live.answer(await live.subscription("timeline"), body);
+    await screen.findByRole("region", { name: "Source freshness" });
+    return live;
+  }
+  async function openField(name: string) {
+    await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+    await screen.findByRole("menu");
+    await userEvent.click(screen.getByRole("menuitem", { name }));
+    return screen.findAllByRole("menuitemcheckbox");
+  }
+  const named = (items: readonly HTMLElement[], label: string) =>
+    items.find((entry) => entry.textContent?.startsWith(label)) as HTMLElement;
+
+  test("DLV-14 the search box writes `q`, and Dispatch is asked for the text once the typing rests", async () => {
+    const live = await draw("/delivery");
+    try {
+      const box = screen.getByRole("searchbox", { name: "Search pull requests" });
+      await userEvent.type(box, "fix");
+      expect(param("q")).toEqual(["fix"]);
+      await waitFor(() => expect(live.timelineQuery()).toBe("q=fix"));
+      // A search of spaces writes no `q` and asks for every pull request.
+      await userEvent.clear(box);
+      await userEvent.type(box, "  ");
+      expect(param("q")).toEqual([]);
+      await waitFor(() => expect(live.timelineQuery()).toBe(""));
+    } finally {
+      live.stop();
+    }
+  });
+
+  test("DLV-15 the Filter menu lists the facets the window has values for, each value with its count", async () => {
+    const live = await draw("/delivery");
+    try {
+      await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+      await screen.findByRole("menu");
+      expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+        "Rework",
+        "Deployed",
+        "Repository",
+        "Parent agent",
+        "Edit session groups…",
+      ]);
+      await userEvent.click(screen.getByRole("menuitem", { name: "Repository" }));
+      const repos = await screen.findAllByRole("menuitemcheckbox");
+      expect(repos.map((entry) => entry.textContent)).toEqual(["acme/widgets3", "acme/gadgets1"]);
+    } finally {
+      live.stop();
+    }
+  });
+
+  test("DLV-16 a tick writes the facet's key once for each value, and Dispatch reads it under its own name", async () => {
+    const live = await draw("/delivery");
+    try {
+      await userEvent.click(named(await openField("Repository"), "acme/widgets"));
+      // The menu stays open for the next value.
+      await userEvent.click(named(await screen.findAllByRole("menuitemcheckbox"), "acme/gadgets"));
+      expect(param("repo")).toEqual(["acme/widgets", "acme/gadgets"]);
+      await waitFor(() =>
+        expect(live.timelineQuery()).toBe("repo=acme%2Fwidgets&repo=acme%2Fgadgets")
+      );
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+      const crew = named(await openField("Parent agent"), "Crew");
+      await userEvent.click(crew);
+      expect(param("parentAgent")).toEqual(["group:g1"]);
+      await waitFor(() => expect(live.timelineQuery()).toContain("parent_agent=group%3Ag1"));
+    } finally {
+      live.stop();
+    }
+  });
+
+  test("DLV-18 each picked facet is a chip under the header, in words, and its \u00d7 removes it", async () => {
+    const live = await draw(
+      "/delivery?repo=acme%2Fwidgets&repo=acme%2Fgadgets&parentAgent=group%3Ag1"
+    );
+    try {
+      expect(
+        screen.getByRole("button", { name: "Remove the filter Parent agent is Crew" })
+      ).toBeDefined();
+      await userEvent.click(
+        screen.getByRole("button", {
+          name: "Remove the filter Repository is any of acme/widgets, acme/gadgets",
+        })
+      );
+      expect(param("repo")).toEqual([]);
+      expect(param("parentAgent")).toEqual(["group:g1"]);
+    } finally {
+      live.stop();
+    }
+  });
+
+  test("DLV-19 a window kept beside the filters: a preset keeps the facets, and a tick keeps the window", async () => {
+    const live = await draw("/delivery?window=7d&rework=rework");
+    try {
+      await userEvent.click(named(await openField("Repository"), "acme/widgets"));
+      expect(param("window")).toEqual(["7d"]);
+      expect(param("rework")).toEqual(["rework"]);
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+      await userEvent.click(screen.getByRole("button", { name: /^Window:/ }));
+      await userEvent.click(await screen.findByRole("menuitemradio", { name: "Last 28 days" }));
+      expect(param("window")).toEqual([]);
+      expect(param("rework")).toEqual(["rework"]);
+      expect(param("repo")).toEqual(["acme/widgets"]);
+    } finally {
+      live.stop();
+    }
+  });
+
+  test("DLV-20 the Filter menu opens the session groups under its facets, and the sheet closes", async () => {
+    const live = await draw("/delivery");
+    try {
+      await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+      await screen.findByRole("menu");
+      await userEvent.click(screen.getByRole("menuitem", { name: "Edit session groups\u2026" }));
+      const sheet = await screen.findByRole("dialog", { name: "Session groups" });
+      expect(within(sheet).getByRole("group", { name: "Crew" })).toBeDefined();
+      await userEvent.click(within(sheet).getByRole("button", { name: "Close session groups" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    } finally {
+      live.stop();
+    }
+  });
+
+  test("a window with merges, none of which match, says the filters left none", async () => {
+    const live = await draw("/delivery?q=nothing");
+    try {
+      expect(screen.getByText("No merge of this window matches the filters.")).toBeDefined();
+    } finally {
+      live.stop();
+    }
+  });
+});
 
 describe("Delivery before it is set up", () => {
   test("DLV-7 the page holds the settings form in the timeline's place, and a save brings the timeline", async () => {

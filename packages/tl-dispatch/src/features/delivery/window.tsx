@@ -9,7 +9,7 @@ import {
 import { Input } from "@legion/ui/components/input";
 import { Label } from "@legion/ui/components/label";
 import { Text } from "@legion/ui/components/text";
-import { CalendarDays, ChevronDownIcon } from "lucide-react";
+import { CalendarDays } from "lucide-react";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 
 import {
@@ -20,10 +20,10 @@ import {
   WINDOW_PRESETS,
   type WindowChoice,
   windowLastDay,
-  windowSearch,
 } from "@/data/delivery";
-import { useAddress, usePageNavigate } from "@/navigation/hooks";
-import { routes } from "@/navigation/routes";
+import { useAddress } from "@/navigation/hooks";
+import { HeaderButton } from "@/parts/view-header";
+import { useDeliveryAddress } from "./filters";
 
 const CUSTOM = "custom";
 
@@ -42,11 +42,10 @@ function windowText(choice: WindowChoice): string {
   return first === last ? dateText(first) : `${dateText(first)} – ${dateText(last)}`;
 }
 
-/** Writes a window into the address, as upstream does: in place, so Back leaves the page. */
+/** Writes a window into the address, as upstream does: in place, so Back leaves the page, and
+ *  the filters stay. */
 export function useSetWindow(): (choice: WindowChoice) => void {
-  const navigate = usePageNavigate();
-  return (choice) =>
-    navigate(routes.delivery.delivery, { search: windowSearch(choice), replace: true });
+  return useDeliveryAddress().setWindow;
 }
 
 /**
@@ -66,12 +65,16 @@ function DeliveryWindow({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button aria-label={`Window: ${text}`} size="sm" variant="outline" />}
-      >
-        <CalendarDays aria-hidden data-icon="inline-start" />
-        {text}
-        <ChevronDownIcon aria-hidden data-icon="inline-end" />
-      </DropdownMenuTrigger>
+        render={
+          <HeaderButton
+            aria-label={`Window: ${text}`}
+            icon={CalendarDays}
+            label={text}
+            short={text}
+            variant="outline"
+          />
+        }
+      />
       <DropdownMenuContent align="end">
         <DropdownMenuRadioGroup
           onValueChange={(picked) => {

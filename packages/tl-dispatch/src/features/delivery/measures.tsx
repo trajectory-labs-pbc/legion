@@ -63,10 +63,22 @@ export function dayPoints<Day extends { day: string; partial: boolean }>(
 }
 
 /** One tone of a chart's key: its swatch, then its word. */
-export function KeyTone({ swatch, children }: { swatch: string; children: ReactNode }): ReactNode {
+export function KeyTone({
+  swatch,
+  round = false,
+  children,
+}: {
+  swatch: string;
+  /** A dot, as a merge's colour is drawn, where a tone is a square. */
+  round?: boolean;
+  children: ReactNode;
+}): ReactNode {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden className={`size-2 shrink-0 ${swatch}`} />
+      <span
+        aria-hidden
+        className={`${round ? "size-2 shrink-0 rounded-full" : "size-2 shrink-0"} ${swatch}`}
+      />
       {children}
     </span>
   );
