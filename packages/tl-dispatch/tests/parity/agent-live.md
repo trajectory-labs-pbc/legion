@@ -2,7 +2,7 @@
 
 The list was read from upstream's code and tests at the prototype's head `498750d4e`. Each row of a rebuilt region gets a test whose name starts with its id.
 
-Summary: upstream's live view has 79 features here. The prototype has 35, has 19 partly, and is missing 25. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
+Summary: upstream's live view has 79 features here. The prototype has 39, has 19 partly, and is missing 21. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
 
 Short names in the table:
 - `AV/` is `dispatch/web/src/features/agent-view/`, and `CV/` is `dispatch/web/src/features/conversation/`.
@@ -54,16 +54,16 @@ Short names in the table:
 | LV-39 | turn | A refused send says why, with Retry and Discard | `CV/PendingSendTurn.tsx:54-74`; `ACP.test:1091,2600` | Has: the reason under the message, with Retry and Discard (`proto/data/held-send.ts`, `proto/parts/conversation/pending-send-line.tsx`) |
 | LV-40 | turn | A late send offers Stop trying | `CV/PendingSendTurn.tsx:109`; `ACP.test:1126` | Has: Stop trying, then Stopping… that takes no press |
 | LV-41 | turn | A waiting send offers Discard, and says when it waits on a sign-out in another tab | `CV/PendingSendTurn.tsx:76-103` | Has |
-| LV-42 | composer | A hint line under the box: how to open the pickers and who a pick tells | `AV/AgentThread.tsx:671`; `AV/AgentThread.refs.test:498` | Missing |
+| LV-42 | composer | A hint line under the box: how to open the pickers and who a pick tells | `AV/AgentThread.tsx:671`; `AV/AgentThread.refs.test:498` | Has: upstream's own line for this box, which the box names as its description |
 | LV-43 | triggers | `/` lists the session's own commands, filtered as typed, 50 at most, each description whole | `AV/AgentThread.tsx:331-430`; `ACP.test:1507,1595,1750` | Partly: as upstream, but a description longer than its row is cut, as every list row's is (LR3) |
 | LV-44 | triggers | `/` opens at the start, after a space or a line break, never inside a word | `AV/AgentThread.tsx:291`; `ACP.test:1690` | Has |
 | LV-45 | triggers | A pick writes `/name` at the start of a message and the bare name inside a sentence | `AV/AgentThread.tsx:317`; `ACP.test:1530,1709` | Has |
 | LV-46 | triggers | Commands only the terminal runs are listed last, marked "terminal only" | `AV/AgentThread.tsx:344,384` | Has |
 | LV-47 | triggers | No command list in BTW, or for a session that sent none | `ACP:295`; `ACP.test:1611` | Has |
-| LV-48 | triggers | `[[`, `@` and `#` open the reference picker over every kind | `AV/ReferenceTriggers.tsx`; `AV/AgentThread.refs.test:219,246` | Missing |
-| LV-49 | triggers | A row's parts open in the picker: an issue's blocks, an agent's documents | `AV/ReferenceTriggers.tsx:295`; `AV/AgentThread.refs.test:269,381,437` | Missing |
-| LV-50 | triggers | A picked agent is written as a mention; in a link's address, as a bare address | `AV/ReferenceTriggers.tsx:279`; `AV/AgentThread.refs.test:498,539` | Missing |
-| LV-51 | keys | In an open list: arrows move, Enter takes the row, Escape closes, ArrowRight and ArrowLeft open and close parts; safe during an input-method composition | `AV/AgentThread.tsx:363`; `ACP.test:1557`; `AV/AgentThread.refs.test:293,332,358,419,474` | Partly: in the `/` list; parts come with the reference pickers |
+| LV-48 | triggers | `[[`, `@` and `#` open the reference picker over every kind | `AV/ReferenceTriggers.tsx`; `AV/AgentThread.refs.test:219,246` | Partly: upstream's picker under its kinds' headings, but a row has no kind icon, an agent's row no running-state mark, and a search hit's words show as written rather than as plain text |
+| LV-49 | triggers | A row's parts open in the picker: an issue's blocks, an agent's documents | `AV/ReferenceTriggers.tsx:295`; `AV/AgentThread.refs.test:269,381,437` | Has: a Blocks or Documents control on the row, and ArrowRight and ArrowLeft |
+| LV-50 | triggers | A picked agent is written as a mention; in a link's address, as a bare address | `AV/ReferenceTriggers.tsx:279`; `AV/AgentThread.refs.test:498,539` | Has |
+| LV-51 | keys | In an open list: arrows move, Enter takes the row, Escape closes, ArrowRight and ArrowLeft open and close parts; safe during an input-method composition | `AV/AgentThread.tsx:363`; `ACP.test:1557`; `AV/AgentThread.refs.test:293,332,358,419,474` | Has, Safari's confirming Enter included |
 | LV-52 | settings | The session's model and thinking level under the box, as its settings frame reports them | `AV/SessionSettings.tsx:147`; `ACP.test:1837` | Has: in the composer's foot row, a menu or the value as text (`proto/data/session-settings.ts`) |
 | LV-53 | settings | A model picker, grouped by provider, and a thinking-level picker; a pick sends `/model` or `/effort` | `AV/SessionSettings.tsx:238-329`, `AV/use-session-switch.ts:33`; `ACP.test:2215` | Has: two menus in shadcn's Model Selector shape (`proto/parts/conversation/picker-menu.tsx`), sent through upstream's `useSessionSwitch` |
 | LV-54 | settings | While a switch waits, the pickers and Send hold, and the placeholder says so | `ACP:363,484`; `ACP.test:2252,2815` | Has |

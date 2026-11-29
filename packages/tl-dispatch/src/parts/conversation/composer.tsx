@@ -25,7 +25,7 @@ export interface ComposerList {
  * about what a send there does, such as a session that takes no message; `below` holds the lines
  * under it, such as where a switch of the session's model stands.
  *
- * A trigger typed in the box (`/`, `@`) opens `list` above it. The box keeps the focus and is the
+ * A trigger typed in the box (`/`, `@`, `#`, `[[`) opens `list` above it. The box keeps the focus and is the
  * list's combobox: `onKeyDown` sees each key first, and a key it handles (`preventDefault`) never
  * reaches Send. `onCaret` follows the caret, and `caret` moves it after an edit the box did not
  * type, such as a pick: a new `key` places it at `at`.
@@ -42,6 +42,7 @@ export function Composer({
   onKeyDown,
   onCaret,
   caret,
+  describedBy,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -55,6 +56,8 @@ export function Composer({
   onKeyDown?: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
   onCaret?: (caret: number) => void;
   caret?: { readonly at: number; readonly key: number };
+  /** The id of a line in `below` that describes the box, such as a hint. */
+  describedBy?: string;
 }): ReactNode {
   const field = useRef<HTMLTextAreaElement>(null);
   const key = caret?.key;
@@ -79,6 +82,7 @@ export function Composer({
               aria-activedescendant={list?.activeId}
               aria-autocomplete={onCaret === undefined ? undefined : "list"}
               aria-controls={list?.id}
+              aria-describedby={describedBy}
               aria-expanded={onCaret === undefined ? undefined : list !== undefined}
               aria-label={label}
               className="max-h-48 overflow-y-auto px-3 pt-3"

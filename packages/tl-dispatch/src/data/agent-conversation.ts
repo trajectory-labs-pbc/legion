@@ -29,6 +29,7 @@ import {
 } from "@/upstream/logic/agents";
 import { agentMessagesQuery } from "@/upstream/queries";
 
+import { type Edit, REFERENCE_HINT, useReferencePicker } from "./reference-picker";
 import { useSession } from "./session";
 import { useSessionSettings } from "./session-settings";
 import { useSlashCommands } from "./slash-commands";
@@ -300,9 +301,16 @@ export function useAgentConversation(sessionId: string, front: boolean) {
   // A pick's new caret, placed once the box holds the new text: a new key moves it.
   const [placed, setPlaced] = useState({ at: 0, key: 0 });
   const slash = useSlashCommands({ text: draft, caret, commands });
-  const write = (edit: { text: string; caret: number }) => {
+  const references = useReferencePicker({ text: draft, caret });
+  const write = (edit: Edit | undefined) => {
+    if (edit === undefined) return;
     setDraft(edit.text);
     setPlaced((previous) => ({ at: edit.caret, key: previous.key + 1 }));
+  };
+  /** Whether an open list took `key`, which then never reaches Send. */
+  const take = (taken: Edit | boolean) => {
+    if (typeof taken === "object") write(taken);
+    return taken !== false;
   };
 
   const turns = conversationTurns({
@@ -331,23 +339,30 @@ export function useAgentConversation(sessionId: string, front: boolean) {
       switching: settings.pending,
       commands: commands !== undefined,
     }),
-    /** The `/` list for the token the caret sits in, and the caret the box follows. */
+    /** The `/` list for the token the caret sits in. */
     slash: {
       rows: slash.rows,
       open: slash.open,
       active: slash.active,
       highlight: slash.highlight,
-      pick: (index: number) => {
-        const edit = slash.pick(index);
-        if (edit !== undefined) write(edit);
-      },
-      /** Whether the open list took `key`, which then never reaches Send. */
-      press: (key: string): boolean => {
-        const taken = slash.press(key);
-        if (typeof taken === "object") write(taken);
-        return taken !== false;
-      },
+      pick: (index: number) => write(slash.pick(index)),
     },
+    /** The reference picker `@`, `#` or `[[` opens at the caret. */
+    references: {
+      open: references.open,
+      rows: references.rows,
+      active: references.active,
+      notes: references.notes,
+      highlight: references.highlight,
+      openParts: references.openParts,
+      pick: (index: number) => write(references.pick(index)),
+    },
+    /** Whether the open list took `key`, which then never reaches Send. The box shows one list,
+     *  the reference picker where both would open. */
+    press: (key: string): boolean =>
+      take(references.open ? references.press(key) : slash.press(key)),
+    /** The line under the box: how each door opens, and who a pick tells. */
+    hint: REFERENCE_HINT,
     caret: { follow: setCaret, placed },
     /** Why the session takes no message, for a listed session whose list holds no mode. */
     noDelivery: warning,

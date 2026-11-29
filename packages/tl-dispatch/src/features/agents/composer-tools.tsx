@@ -1,5 +1,5 @@
 import { Text } from "@legion/ui/components/text";
-import type { KeyboardEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import type { useAgentConversation } from "@/data/agent-conversation";
 import type { SettingControl, SwitchRequest } from "@/data/session-settings";
@@ -81,9 +81,36 @@ export function ComposerTools({ conversation }: { conversation: Conversation }):
   );
 }
 
-/** The `/` list above the box while it is open, under the list id `id`. */
-export function slashList(conversation: Conversation, id: string): ComposerList | undefined {
-  const { slash } = conversation;
+/** The list above the box while one is open, under the list id `id`: the references `@`, `#` or
+ *  `[[` opened, else the `/` commands. */
+export function composerList(conversation: Conversation, id: string): ComposerList | undefined {
+  const { references, slash } = conversation;
+  if (references.open) {
+    return {
+      id,
+      activeId: references.rows.length === 0 ? undefined : triggerRowId(id, references.active),
+      element: (
+        <TriggerList
+          active={references.active}
+          id={id}
+          label="References"
+          notes={references.notes}
+          onHighlight={references.highlight}
+          onPick={references.pick}
+          rows={references.rows.map((row, index) => ({
+            id: row.id,
+            label: row.label,
+            description: row.detail,
+            group: row.group,
+            action:
+              row.parts === undefined
+                ? undefined
+                : { label: row.parts, onPress: () => references.openParts(index) },
+          }))}
+        />
+      ),
+    };
+  }
   if (!slash.open) return undefined;
   return {
     id,
@@ -106,30 +133,25 @@ export function slashList(conversation: Conversation, id: string): ComposerList 
   };
 }
 
-/** A key in the box: an open list takes the arrows, Enter, Tab and Escape before Send does.
- *  A key that is part of an input method's composition, or held with a modifier, is the box's. */
-export function listKeys(press: (key: string) => boolean) {
-  return (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    const modified = event.shiftKey || event.altKey || event.ctrlKey || event.metaKey;
-    if (event.nativeEvent.isComposing || modified) return;
-    if (press(event.key)) event.preventDefault();
-  };
-}
-
 /**
- * The lines under the box: where the latest switch stands, quoting the session's answer, and why
- * the session shows less than both pickers.
+ * The lines under the box: where the latest switch stands, quoting the session's answer, why the
+ * session shows less than both pickers, and the hint (`hint`, under the id the box names as its
+ * description): how each reference door opens and who a pick tells.
  */
 export function ComposerLines({
   status,
   notice,
+  hint,
 }: {
   status: Conversation["settings"]["status"];
   notice: string | undefined;
+  hint: { readonly id: string; readonly text: string };
 }): ReactNode {
-  if (status === undefined && notice === undefined) return null;
   return (
     <div className="flex flex-col gap-1 px-3">
+      <Text id={hint.id} size="caption" tone="muted">
+        {hint.text}
+      </Text>
       {status === undefined ? null : (
         <Text className="break-words whitespace-pre-wrap" role="status" size="caption" tone="muted">
           {status.words}

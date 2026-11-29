@@ -17,6 +17,7 @@ import {
   useAgentConversation,
 } from "@/data/agent-conversation";
 import { heldSendLine } from "@/data/held-send";
+import { listKeys } from "@/data/list-keys";
 import {
   Composer,
   Message,
@@ -28,7 +29,7 @@ import {
 import { Markdown } from "@/parts/markdown";
 import { AgentBreadcrumb, RecordCopies } from "@/parts/refs";
 
-import { ComposerLines, ComposerTools, listKeys, slashList } from "./composer-tools";
+import { ComposerLines, ComposerTools, composerList } from "./composer-tools";
 
 const STATUS_WORDS: Record<AgentStreamStatus, string> = {
   connecting: "Connecting",
@@ -139,6 +140,7 @@ export function AgentConversation({
 }): ReactNode {
   const conversation = useAgentConversation(sessionId, front);
   const listId = useId();
+  const hintId = useId();
   const now = new Date();
   const status = conversation.working ? "Working" : STATUS_WORDS[conversation.status];
   return (
@@ -178,6 +180,7 @@ export function AgentConversation({
       <Composer
         below={
           <ComposerLines
+            hint={{ id: hintId, text: conversation.hint }}
             notice={conversation.settings.notice}
             status={conversation.settings.status}
           />
@@ -201,10 +204,11 @@ export function AgentConversation({
           )
         }
         caret={conversation.caret.placed}
-        list={slashList(conversation, listId)}
+        describedBy={hintId}
+        list={composerList(conversation, listId)}
         onCaret={conversation.caret.follow}
         onChange={conversation.setDraft}
-        onKeyDown={listKeys(conversation.slash.press)}
+        onKeyDown={listKeys(conversation.press)}
         placeholder={conversation.placeholder}
         tools={<ComposerTools conversation={conversation} />}
         value={conversation.draft}
