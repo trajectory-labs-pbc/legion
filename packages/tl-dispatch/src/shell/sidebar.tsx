@@ -97,7 +97,10 @@ function IssueRows({
   );
 }
 
-/** A project's row shows its name; its key, a second form of the name, is in the tooltip. */
+/**
+ * A project's row shows its name; its key, a second form of the name, is in the tooltip. A name
+ * another listed project shares, or no name, shows the key in the row too, so no two rows read alike.
+ */
 function ProjectRows({
   items,
   onNavigate,
@@ -105,6 +108,8 @@ function ProjectRows({
   items: readonly SidebarItem[];
   onNavigate: (() => void) | undefined;
 }) {
+  const named = (text: string) =>
+    text !== "" && items.filter((item) => item.text === text).length === 1;
   return (
     <ul className="flex flex-col gap-0.5">
       {items.map((item) => (
@@ -121,6 +126,9 @@ function ProjectRows({
               }
             >
               <span className="truncate">{item.text}</span>
+              {named(item.text) ? null : (
+                <span className="shrink-0 text-muted-foreground">{item.key}</span>
+              )}
               <Count className="ml-auto" value={item.openAsks} />
             </NavRow>
           </LabelTooltip>

@@ -224,6 +224,30 @@ describe("the sidebar", () => {
     expect((await tooltipOf(row)).text).toBe("CORE");
   });
 
+  test("two projects that share a name, or one with none, show their keys in the row too", () => {
+    const data: SidebarData = {
+      destinations: [],
+      pinnedAgents: readOf([]),
+      inLiveView: false,
+      pinnedIssues: readOf([]),
+      projects: readOf([
+        PROJECT,
+        { ...PROJECT, key: "CORE2" },
+        { ...PROJECT, key: "OPS", text: "Ops" },
+        { ...PROJECT, key: "BARE", text: "" },
+      ]),
+    };
+    const container = mountView(data);
+    const text = (key: string) =>
+      container.querySelector(`a[href="/projects/${key}"]`)?.textContent ?? null;
+    expect([text("CORE"), text("CORE2"), text("OPS"), text("BARE")]).toEqual([
+      "CoreCORE",
+      "CoreCORE2",
+      "Ops",
+      "BARE",
+    ]);
+  });
+
   test("the Inbox counts the asks waiting on the reader, not the unread threads", async () => {
     const container = mount("/agents", {
       answer: inboxReads({ inbox: () => INBOX_TWO_FOR_READER, unread: 3 }),
