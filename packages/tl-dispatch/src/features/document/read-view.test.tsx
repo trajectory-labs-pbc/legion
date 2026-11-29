@@ -302,6 +302,40 @@ describe("DocumentReadView", () => {
     expect(sent[0]?.text).toMatch(plannerMention("Ask "));
   });
 
+  test("two open asks share one Send answer: a click answers the second, Ctrl+Enter the first", async () => {
+    const second: Ask = {
+      ...ASK,
+      anchor: null,
+      id: "0b7d5a52-6f10-4c39-9d7e-3a2f1c0000a2",
+      question: "Who reviews the release notes?",
+    };
+    answerReads([`/api/v1/asks/${second.id}`], () => json({ ask: second, ...thread }));
+    const sent: { url: string; text?: string; selected?: unknown }[] = [];
+    answerRequests(
+      http.post("/api/v1/asks/:id/answer", async ({ request }) => {
+        const body = (await request.json()) as { text?: string; selected?: unknown };
+        sent.push({ url: request.url, ...body });
+        return new Promise<Response>(() => {});
+      })
+    );
+    await draw(HANDBOOK, [ASK, second]);
+    const first = await screen.findByRole("region", { name: ASK.question });
+    const other = screen.getByRole("region", { name: second.question });
+    // Each ask draws its own disc on the one mounted command.
+    expect(within(first).getByRole("button", { name: "Send answer" })).toBeTruthy();
+    expect(within(other).getByRole("button", { name: "Send answer" })).toBeTruthy();
+    await userEvent.click(within(other).getByRole("radio", { name: /Rewrite/ }));
+    await userEvent.click(within(other).getByRole("button", { name: "Send answer" }));
+    await waitFor(() => sent.length === 1);
+    expect(sent[0]?.url).toEndWith(`/api/v1/asks/${second.id}/answer`);
+    await userEvent.click(within(first).getByRole("radio", { name: /Keep/ }));
+    await userEvent.type(within(first).getByRole("combobox", { name: "Note" }), "Still right");
+    await userEvent.keyboard("{Control>}{Enter}{/Control}");
+    await waitFor(() => sent.length === 2);
+    expect(sent[1]?.url).toEndWith(`/api/v1/asks/${ASK.id}/answer`);
+    expect(sent[1]?.text).toBe("Still right");
+  });
+
   test("Ctrl+Enter in the decline's note declines, as upstream's does", async () => {
     const { declined, note } = await openDecline();
     await userEvent.type(note, "Out of date");

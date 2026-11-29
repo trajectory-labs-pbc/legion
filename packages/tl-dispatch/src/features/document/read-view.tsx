@@ -18,7 +18,7 @@ import { Markdown } from "@/parts/markdown";
 import { PageFailure } from "@/parts/read-view";
 import { DocumentBreadcrumb, RecordCopies, recordHref } from "@/parts/refs";
 
-import { DocumentAsk } from "./ask";
+import { DocumentAsk, DocumentAsks } from "./ask";
 import { type DocumentSection, documentSections, sectionOf, withoutTitle } from "./sections";
 
 const useReadActions = defineActions(appCatalog, "document-read", (edit: () => void) => ({
@@ -143,23 +143,25 @@ export function DocumentReadView({ project, slug }: { project: string; slug: str
         }
         title={read.data.name}
       >
-        <article>
-          <OpenAsks asks={asksAt(-1)} />
-          {sections.map((section, index) => (
-            <div
-              className="scroll-mt-6"
-              // The sections come from the text, in its order, and have no other identity.
-              key={index}
-              ref={(element) => {
-                if (element === null) sectionElements.current.delete(index);
-                else sectionElements.current.set(index, element);
-              }}
-            >
-              <Markdown markdown={section.markdown} size="reading" />
-              <OpenAsks asks={asksAt(index)} />
-            </div>
-          ))}
-        </article>
+        <DocumentAsks>
+          <article>
+            <OpenAsks asks={asksAt(-1)} />
+            {sections.map((section, index) => (
+              <div
+                className="scroll-mt-6"
+                // The sections come from the text, in its order, and have no other identity.
+                key={index}
+                ref={(element) => {
+                  if (element === null) sectionElements.current.delete(index);
+                  else sectionElements.current.set(index, element);
+                }}
+              >
+                <Markdown markdown={section.markdown} size="reading" />
+                <OpenAsks asks={asksAt(index)} />
+              </div>
+            ))}
+          </article>
+        </DocumentAsks>
       </RecordView>
     </section>
   );
