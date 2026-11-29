@@ -4,11 +4,14 @@ import { describe, expect, it } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { compileToTables, mergeConfigs } from "cn/compiler";
+import { defaultConfig } from "cn/config";
+import { createCn } from "cn/engine";
 import postcss from "postcss";
 
 import { cn } from "#registry/legion/lib/utils";
 
-import { CN_TABLES, cnTablesSource } from "../../scripts/cn-tables";
+import { CN_TABLES, cnExtension, cnTablesSource } from "../../scripts/cn-tables";
 
 const src = join(import.meta.dirname, "..");
 
@@ -62,6 +65,22 @@ describe("cn", () => {
     TOKENS.filter(([, , namespace]) => namespace === "shadow")
   )("keeps %s beside a shadow colour", (token) => {
     expect(cn(token, "shadow-red-500")).toBe(`${token} shadow-red-500`);
+  });
+
+  // An alias named like one of Tailwind's sizes is still a token: cn knows `shadow-sm` and `h-10`,
+  // but not `shadow-1` or `h-sm`.
+  it("compiles an alias named like a size", () => {
+    const extension = cnExtension(
+      "@theme { --shadow-1: 0 0 1px; --radius-2: 2px; --spacing-sm: 4px; --z-index-sm: 5; }"
+    );
+    expect(extension.extend.theme).toEqual({ radius: ["2"], shadow: ["1"], spacing: ["sm"] });
+    expect(extension.extend.classGroups).toEqual({ z: [{ z: ["sm"] }] });
+    const compiled = compileToTables(mergeConfigs(defaultConfig(), extension));
+    const merge = createCn(compiled.tables, compiled.validatorImpls);
+    expect(merge("shadow-1", "shadow-red-500")).toBe("shadow-1 shadow-red-500");
+    expect(merge("rounded-2", "rounded-lg")).toBe("rounded-lg");
+    expect(merge("h-sm", "h-10")).toBe("h-10");
+    expect(merge("z-sm", "z-20")).toBe("z-20");
   });
 
   it("merges two token classes of one group", () => {
