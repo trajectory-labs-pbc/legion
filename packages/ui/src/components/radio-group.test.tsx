@@ -1,12 +1,9 @@
 import { describe, expect, it, vi } from "bun:test";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-
+import { targetSquareClass } from "#registry/legion/lib/target-styles";
 import { Label } from "#registry/legion/ui/label";
 import { RadioGroup, RadioGroupItem } from "#registry/legion/ui/radio-group";
-
-// The 24 px square on the control's centre that takes the pointer (PT2).
-const SQUARE = "after:absolute after:top-1/2 after:left-1/2 after:size-6 after:-translate-1/2";
 
 describe("RadioGroup", () => {
   it("takes one tab stop and moves the choice with the arrows", async () => {
@@ -47,6 +44,6 @@ describe("RadioGroup", () => {
       </RadioGroup>
     );
     const item = screen.getByRole("radio", { name: "Small" });
-    expect(item.className.split(" ")).toEqual(expect.arrayContaining(SQUARE.split(" ")));
+    expect(item.className.split(" ")).toEqual(expect.arrayContaining(targetSquareClass.split(" ")));
   });
 });

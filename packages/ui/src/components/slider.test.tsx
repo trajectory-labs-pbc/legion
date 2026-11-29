@@ -2,11 +2,8 @@ import { describe, expect, it } from "bun:test";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-
+import { targetSquareClass } from "#registry/legion/lib/target-styles";
 import { Slider } from "#registry/legion/ui/slider";
-
-// The 24 px square on the control's centre that takes the pointer (PT2).
-const SQUARE = "after:absolute after:top-1/2 after:left-1/2 after:size-6 after:-translate-1/2";
 
 describe("Slider", () => {
   // jsdom measures nothing, so Base UI keeps the thumbs hidden: Tab skips them and queries see no
@@ -71,7 +68,9 @@ describe("Slider", () => {
     const thumbs = [...container.querySelectorAll('[data-slot="slider-thumb"]')];
     expect(thumbs).toHaveLength(2);
     for (const thumb of thumbs) {
-      expect(thumb.className.split(" ")).toEqual(expect.arrayContaining(SQUARE.split(" ")));
+      expect(thumb.className.split(" ")).toEqual(
+        expect.arrayContaining(targetSquareClass.split(" "))
+      );
     }
   });
 });

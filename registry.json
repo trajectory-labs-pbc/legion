@@ -492,6 +492,11 @@
           "path": "packages/ui/src/components/checkbox.tsx",
           "type": "registry:ui",
           "target": "@ui/checkbox.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/target-styles.ts",
+          "type": "registry:lib",
+          "target": "@lib/target-styles.ts"
         }
       ]
     },
@@ -930,6 +935,11 @@
           "path": "packages/ui/src/components/radio-group.tsx",
           "type": "registry:ui",
           "target": "@ui/radio-group.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/target-styles.ts",
+          "type": "registry:lib",
+          "target": "@lib/target-styles.ts"
         }
       ]
     },
@@ -1030,6 +1040,11 @@
           "path": "packages/ui/src/components/slider.tsx",
           "type": "registry:ui",
           "target": "@ui/slider.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/target-styles.ts",
+          "type": "registry:lib",
+          "target": "@lib/target-styles.ts"
         }
       ]
     },
