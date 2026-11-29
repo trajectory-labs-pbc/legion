@@ -66,10 +66,9 @@ an app that adds or renames a token alias in its own theme compiles them again f
   `src/test/cn.test.ts` fails until you run it. Any other alias fails it too, naming the alias:
   name it `--<namespace>-<name>` with that namespace in the test's `GROUPS` and in `NAMESPACES`
   in `scripts/cn-tables.ts`, declare a base value on `:root` (as `theme.css` does `--radius`), or
-  remove it. A default, an
-  animation, a colour and a font family pass, as `cn` reads them without the theme, but the test
-  does not check their names: name no colour like one of Tailwind's sizes (`cn` reads
-  `--color-lg`'s `text-lg` as a size) and no font family like a weight (`--font-bold`'s
+  remove it. A default, a colour and a font family pass, as `cn` reads them without the theme,
+  but the test does not check their names: name no colour like one of Tailwind's sizes (`cn`
+  reads `--color-lg`'s `text-lg` as a size) and no font family like a weight (`--font-bold`'s
   `font-bold` as a weight).
 - Every style is a token of `src/styles/theme.css`, and the components name the token, so one
   edit there restyles every part that draws it: the colours (light in `:root`, dark in `.dark` and
