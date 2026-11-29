@@ -196,7 +196,7 @@ describe("the sidebar", () => {
     const lit: Record<string, (string | undefined)[]> = {};
     for (const page of drawn) {
       for (const route of Object.values(page.routes)) {
-        const path = route.path.replace(/:[^/]+/g, "x").replace("*", "x");
+        const path = route.path.replace(/:[^/]+/g, "x").replaceAll("*", "x");
         lit[path] = rowsOf(mount(path))
           .filter((row) => row.current === "page")
           .map((row) => row.label);
