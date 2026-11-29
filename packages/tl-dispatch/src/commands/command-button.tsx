@@ -11,6 +11,9 @@ export interface CommandButtonProps extends Omit<ButtonProps, "onClick" | "child
   label?: string;
   /** A disabled command hides its button unless this is set: a greyed primary looks broken. */
   showIfDisabled?: boolean;
+  /** A disabled command keeps its button in the tab order, refused (`aria-disabled`) rather than
+   *  `disabled`, so a keyboard reader still reaches it and hears why from its description. */
+  focusableWhenDisabled?: boolean;
   /** Where the tooltip opens; the top unless the button sits on an edge, as the sidebar's do. */
   tooltipSide?: HotkeyTooltipProps["side"];
   /** Shows the command's key after the label, so the button shows its key at rest: muted, or on
@@ -32,6 +35,7 @@ export function CommandButton({
   size,
   variant,
   showIfDisabled = false,
+  focusableWhenDisabled = false,
   tooltipSide,
   showKey = false,
   ...rest
@@ -44,12 +48,16 @@ export function CommandButton({
   const shown = label ?? view.label;
   const Icon = view.command.icon;
   const drawn = variant ?? commandButtonVariant(view, onlyIcon);
+  // The store runs no disabled command, so a refused button's press does nothing.
+  const refused = !view.enabled && focusableWhenDisabled;
   return (
     <HotkeyTooltip commandId={commandId} label={shown} side={tooltipSide}>
       <Button
         {...rest}
         aria-label={rest["aria-label"] ?? (onlyIcon ? shown : undefined)}
-        disabled={!view.enabled}
+        aria-disabled={refused || undefined}
+        data-disabled={refused ? "" : undefined}
+        disabled={!view.enabled && !refused}
         onClick={() => commandStore.run(commandId)}
         size={size}
         variant={drawn}

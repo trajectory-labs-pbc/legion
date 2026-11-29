@@ -21,17 +21,22 @@ export { LabelPill, StatusPill } from "@upstream-dispatch/components/Pill";
 export * as upstreamLiveView from "@upstream-dispatch/features/agent-view/AgentConversationPage";
 export { GrantsSection } from "@upstream-dispatch/features/credentials/GrantsSection";
 export { DeliverySettingsForm } from "@upstream-dispatch/features/delivery/DeliverySettingsForm";
+// The search palette's answers as the server reads them, and the attribute a document's block
+// carries, which the palette's scope reads at the cursor.
+export { BLOCK_ID_ATTRIBUTE } from "@upstream-dispatch/features/doc/block-id";
 export { answerDraft, setAnswerDraft } from "@upstream-dispatch/features/inbox/answer-drafts";
 export { isDecisionAsk } from "@upstream-dispatch/features/inbox/ask-decision";
 export { createDraftStore, DRAFT_KEPT_UNITS } from "@upstream-dispatch/features/inbox/draft-store";
 export { issueAsk } from "@upstream-dispatch/features/inbox/inbox-fixture";
 export { UnreadDot } from "@upstream-dispatch/features/project/UnreadDot";
 export { AgentName as UpstreamAgentName } from "@upstream-dispatch/features/refs/AgentName";
+export { warmMarkdownRenderer } from "@upstream-dispatch/features/refs/markdown-engine";
 // Functions of the reference preview's module; a widget file gives only marked components, or a name `UNMARKED` lists.
 export {
   closeRefPreview,
   referenceTriggerProps,
 } from "@upstream-dispatch/features/refs/RefPreview";
+export { searchAnswer } from "@upstream-dispatch/features/search/search-fixture";
 export { replyRow } from "@upstream-dispatch/features/threads/replies-fixture";
 export { useFootInset } from "@upstream-dispatch/hooks/useFootInset";
 export {

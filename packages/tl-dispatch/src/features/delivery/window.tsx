@@ -9,7 +9,7 @@ import {
 import { Input } from "@legion/ui/components/input";
 import { Label } from "@legion/ui/components/label";
 import { Text } from "@legion/ui/components/text";
-import { CalendarDays, ChevronDownIcon } from "lucide-react";
+import { CalendarDays } from "lucide-react";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 
 import {
@@ -22,6 +22,7 @@ import {
   windowLastDay,
 } from "@/data/delivery";
 import { useAddress } from "@/navigation/hooks";
+import { HeaderButton } from "@/parts/view-header";
 import { useDeliveryAddress } from "./filters";
 
 const CUSTOM = "custom";
@@ -83,12 +84,16 @@ function DeliveryWindow({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button aria-label={`Window: ${text}`} size="sm" variant="outline" />}
-      >
-        <CalendarDays aria-hidden data-icon="inline-start" />
-        {text}
-        <ChevronDownIcon aria-hidden data-icon="inline-end" />
-      </DropdownMenuTrigger>
+        render={
+          <HeaderButton
+            aria-label={`Window: ${text}`}
+            icon={CalendarDays}
+            label={text}
+            short={text}
+            variant="outline"
+          />
+        }
+      />
       <DropdownMenuContent align="end">
         <DropdownMenuRadioGroup
           onValueChange={(picked) => {

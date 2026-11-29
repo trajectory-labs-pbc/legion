@@ -130,10 +130,18 @@ describe("the Agents page", () => {
     expect(where()).toBe(`/agents/${AGENTS[0]?.session_id}/live`);
   });
 
-  test("its header links to the broadcasts sent from Dispatch", async () => {
+  test("its header is Agents with two views, Sessions shown and Broadcasts a tab to the other", async () => {
     await draw("/agents");
-    const link = screen.getByRole("link", { name: "Broadcasts" });
-    expect(link.getAttribute("href")).toBe("/agents/broadcasts");
+    expect(screen.getByRole("heading", { level: 1, name: "Agents" })).toBeTruthy();
+    const views = screen.getByRole("navigation", { name: "Agents views" });
+    const tabs = within(views).getAllByRole("link");
+    expect(tabs.map((tab) => [tab.textContent, tab.getAttribute("href")])).toEqual([
+      ["Sessions", "/agents"],
+      ["Broadcasts", "/agents/broadcasts"],
+    ]);
+    expect(tabs.map((tab) => tab.getAttribute("aria-current"))).toEqual(["page", null]);
+    // The view is a tab, not a control at the header's right.
+    expect(screen.getAllByRole("link", { name: "Broadcasts" })).toEqual([tabs[1]]);
   });
 
   test("a group's header shows its state as its rows draw it", async () => {

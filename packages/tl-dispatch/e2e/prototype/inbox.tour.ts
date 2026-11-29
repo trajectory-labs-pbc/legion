@@ -18,6 +18,7 @@ import {
 import { setPendingCredentialRequests } from "../../../dispatch/e2e/fake-broker-helpers";
 import { usesFakeBroker } from "../../../dispatch/e2e/harness-broker";
 import { expect, type Page, runName } from "../test";
+import { expectHeaderFits } from "./header-fit";
 import type { TourStop, TourSurface } from "./tour-stop";
 
 const PERSON = "alice";
@@ -121,7 +122,15 @@ export const tour: TourSurface = {
 
     const inbox = `/?${new URLSearchParams({ project })}`;
     return [
-      { name: "inbox", path: inbox, ready: inboxReady },
+      {
+        name: "inbox",
+        path: inbox,
+        ready: async (page) => {
+          await inboxReady(page);
+          // The search box's placeholder fits from 768 px; below, the box is its glyph.
+          await expectHeaderFits(page);
+        },
+      },
       {
         name: "inbox-pane",
         path: inbox,

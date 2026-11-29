@@ -69,4 +69,24 @@ describe("InputGroup", () => {
     await userEvent.click(screen.getByText("Markdown"));
     expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Note" }));
   });
+
+  it("is a header control's 28 px with size sm, and a form field's 32 px by default", () => {
+    render(
+      <>
+        <InputGroup aria-label="Form">
+          <InputGroupInput aria-label="Name" />
+        </InputGroup>
+        <InputGroup aria-label="Header" size="sm">
+          <InputGroupInput aria-label="Search" />
+        </InputGroup>
+      </>
+    );
+    const heights = (name: string) =>
+      screen
+        .getByRole("group", { name })
+        .className.split(" ")
+        .filter((token) => /^h-/.test(token));
+    expect(heights("Form")).toEqual(["h-8"]);
+    expect(heights("Header")).toEqual(["h-control-sm"]);
+  });
 });

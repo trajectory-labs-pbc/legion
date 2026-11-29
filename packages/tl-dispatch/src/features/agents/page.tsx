@@ -3,7 +3,6 @@ import { ListRow } from "@legion/ui/blocks/list-row";
 import { ListView } from "@legion/ui/blocks/list-view";
 import { SelectionBar } from "@legion/ui/blocks/selection-bar";
 import { EmptyState } from "@legion/ui/blocks/states";
-import { Button } from "@legion/ui/components/button";
 import { Checkbox } from "@legion/ui/components/checkbox";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
@@ -24,7 +23,6 @@ import {
 import { type AgentRowFacts, useAgentsList } from "@/data/agents";
 import { useBroadcastSending } from "@/data/broadcast-send";
 import { usePageNavigate, usePageSearch } from "@/navigation/hooks";
-import { PageLink } from "@/navigation/page-link";
 import { useNavigateWithState } from "@/navigation/page-state";
 import { routes } from "@/navigation/routes";
 import { GroupGlyph, StateMark } from "@/parts/agent-state";
@@ -38,6 +36,7 @@ import { BroadcastComposer, BroadcastSends } from "./broadcast-composer";
 import { AgentsFilterMenu } from "./filter-menu";
 import { AgentPeek } from "./peek";
 import { AgentsSearchBox } from "./search-box";
+import { agentsViews } from "./views";
 
 /** One agent's row: its state, its name, then what it works on (from 768 px) and when it last
  *  acted (LR2). Its box, at its left edge, ticks it for a broadcast (LR5, LR6); Shift with the
@@ -99,6 +98,20 @@ function AgentRow({
 
 const NO_FILTERS: AgentFilters = { groups: [], machines: [], roles: [], search: "" };
 
+/** A group header's end: how many of its rows are ticked, while any is, as upstream's
+ *  `(N, K selected)` says it beside the count. */
+function groupSelected(
+  rows: readonly AgentRowFacts[],
+  selected: ReadonlySet<string>
+): ReactNode | undefined {
+  const count = rows.filter((row) => selected.has(row.sessionId)).length;
+  return count === 0 ? undefined : (
+    <Text size="caption" tone="muted">
+      {count} selected
+    </Text>
+  );
+}
+
 /**
  * The Agents page: every live agent as a one-line row (its state, its name, what it works on and
  * when it last acted), in upstream's groups. It walks and opens as every list does (LR3, LR4):
@@ -130,6 +143,12 @@ export function AgentsListPage(): ReactNode {
     options[field].find((option) => option.value === value)?.label ?? value;
   const rows = groups.flatMap((group) => group.rows);
   const peekedRow = rows.find((row) => row.sessionId === item);
+  // Once a send of this visit is the only one made, its broadcast opens, as upstream's page does.
+  const openBroadcast = useNavigateWithState();
+  const sending = useBroadcastSending(
+    rows.map((row) => row.sessionId),
+    ({ id, excluded }) => openBroadcast(routes.agents.broadcast, { id }, { excluded })
+  );
   // The agents in upstream's groups, each under its header, which folds it; the folds are kept.
   const folds = useFoldGroups(
     "agents.state",
@@ -147,6 +166,7 @@ export function AgentsListPage(): ReactNode {
         ) : (
           <GroupGlyph group={group.group} />
         ),
+      end: groupSelected(group.rows, sending.selection.selected),
       title: group.label,
       rows: group.rows,
     })),
@@ -155,12 +175,6 @@ export function AgentsListPage(): ReactNode {
   );
   const peeked = peekedRow?.sessionId;
   const walk = folds.walk.map((agent) => agent.sessionId);
-  // Once a send of this visit is the only one made, its broadcast opens, as upstream's page does.
-  const openBroadcast = useNavigateWithState();
-  const sending = useBroadcastSending(
-    rows.map((row) => row.sessionId),
-    ({ id, excluded }) => openBroadcast(routes.agents.broadcast, { id }, { excluded })
-  );
   const { selection, composer } = sending;
   const selecting = selection.selected.size > 0;
   // The row a Shift+click extends from: the last one ticked.
@@ -246,11 +260,9 @@ export function AgentsListPage(): ReactNode {
               value={filters.search}
             />
             <AgentsFilterMenu filters={filters} onChange={filterBy} options={options} />
-            <Button render={<PageLink page={routes.agents.broadcasts} />} size="sm" variant="ghost">
-              Broadcasts
-            </Button>
           </>
         }
+        tabs={agentsViews("sessions")}
         title="Agents"
       />
       {AGENT_FILTER_FIELDS.every(({ of }) => of(filters).length === 0) ? null : (

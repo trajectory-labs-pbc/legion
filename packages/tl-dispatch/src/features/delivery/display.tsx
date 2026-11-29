@@ -1,4 +1,3 @@
-import { Button } from "@legion/ui/components/button";
 import { Count } from "@legion/ui/components/count";
 import {
   DropdownMenu,
@@ -26,6 +25,7 @@ import {
   type MergeColour,
 } from "@/data/delivery-display";
 import { FilterValues } from "@/parts/filter-menu";
+import { HeaderButton } from "@/parts/view-header";
 import { KeyTone } from "./measures";
 
 /** The series' colours, in the order values take them. */
@@ -100,10 +100,7 @@ export function DisplayMenu({
 }): ReactNode {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button data-hit-area size="sm" variant="ghost" />}>
-        <Settings2Icon aria-hidden data-icon="inline-start" />
-        Display
-      </DropdownMenuTrigger>
+      <DropdownMenuTrigger render={<HeaderButton icon={Settings2Icon} label="Display" />} />
       <DropdownMenuContent align="end" className="min-w-56">
         <DropdownMenuGroup>
           <DropdownMenuLabel>View</DropdownMenuLabel>

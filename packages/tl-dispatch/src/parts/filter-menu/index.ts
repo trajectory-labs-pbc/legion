@@ -5,4 +5,3 @@ export {
   type FilterOption,
   FilterValues,
 } from "./filter-menu";
-export { SearchBox } from "./search-box";

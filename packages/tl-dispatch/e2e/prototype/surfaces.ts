@@ -5,6 +5,8 @@ import { tour as conversation } from "./conversation.tour";
 import { tour as inbox } from "./inbox.tour";
 import { tour as machines } from "./machines.tour";
 import { tour as projects } from "./projects.tour";
+import { tour as search } from "./search.tour";
+import { tour as settings } from "./settings.tour";
 import type { TourSurface } from "./tour-stop";
 
 /** The frame around an empty Inbox: what a person sees before any record exists. */
@@ -28,4 +30,6 @@ export const SURFACES: readonly TourSurface[] = [
   conversation,
   broadcasts,
   machines,
+  search,
+  settings,
 ];

@@ -836,6 +836,55 @@
     "reason": "Settings' projects are the fork's settings section, with listbox pickers"
   },
   {
+    "file": "packages/dispatch/web/src/features/search/SearchPalette.tsx",
+    "part": "*",
+    "copy": "src/shell/search-palette.tsx",
+    "also": [
+      "src/features/search/palette-view.tsx",
+      "src/data/search-palette.ts",
+      "src/data/search-hit.ts"
+    ],
+    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
+    "sha256": "827cb8ca18ad4e347a6c5548363035fe2c0ae18dfa14f690d6b79d46107f8e39"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/search/SearchFilterBar.tsx",
+    "part": "*",
+    "copy": "src/features/search/palette-view.tsx",
+    "also": [
+      "src/data/search-filters.ts"
+    ],
+    "commit": "5f86d6c949f92ebc9ffe51f5c618d3b2af25e202",
+    "sha256": "48c450ab229efa7a058aa5a21c71c515355a99a980eeb3f32708613153d114c0"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/search/SearchOperators.tsx",
+    "part": "*",
+    "copy": "src/features/search/palette-view.tsx",
+    "also": [
+      "src/data/search-filters.ts"
+    ],
+    "commit": "5f86d6c949f92ebc9ffe51f5c618d3b2af25e202",
+    "sha256": "2da38af09156f9769e6d5bf30d50eb95e6010d4da71474ba94372964d0bf07a7"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/search/AskHitStatus.tsx",
+    "part": "*",
+    "copy": "src/features/search/palette-view.tsx",
+    "also": [
+      "src/data/search-hit.ts"
+    ],
+    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
+    "sha256": "62e21b1cf13b6114f483bdb8995f058a397f9307984db8c192b7080917d81cf7"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/search/useBarScope.tsx",
+    "part": "*",
+    "copy": "src/data/search-palette.ts",
+    "commit": "93785f3b6bc62170021021d2d02933efa7a10af4",
+    "sha256": "e99ca3ae4823b97a1fbd92ccf4b4ffa463c448288dce36e27bf228880ee7bbd0"
+  },
+  {
     "file": "packages/dispatch/web/src/features/delivery/SourceFreshness.tsx",
     "part": "*",
     "copy": "src/parts/source-freshness/source-freshness.tsx",

@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { useLocation, useMatch, useNavigate } from "react-router-dom";
 
+import { capSearchQuery } from "@/data/inbox/empty-list";
 import type { InboxListAddress } from "@/data/inbox/list";
 import {
   type PageAddress,
@@ -35,6 +36,12 @@ export function usePageNavigate(): PageNavigate {
         navigate(pageHref(page, target?.params, target?.search), { replace: target?.replace }),
     [navigate]
   );
+}
+
+/** Moves to an address that upstream wrote, such as a search hit's `href`. */
+export function useNavigateHref(): (href: string) => void {
+  const navigate = useNavigate();
+  return useCallback((href: string) => void navigate(href), [navigate]);
 }
 
 /** The params of the page the address is on. Called on another page, it throws. */
@@ -73,22 +80,43 @@ export function useInboxAddress(): InboxListAddress {
   return useMemo(() => inboxAddress(search), [search]);
 }
 
-/** The Inbox's open row (`?item=`), and the move that opens another or closes it, in place. */
-export function useInboxItem(): readonly [string | undefined, (item: string | undefined) => void] {
+/** One key of the address, and the move that sets it or, with undefined, removes it, in place. */
+function useAddressKey(
+  key: string
+): readonly [string | undefined, (value: string | undefined) => void] {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
-  const item = new URLSearchParams(search).get("item") ?? undefined;
-  const open = useCallback(
+  const value = new URLSearchParams(search).get(key) ?? undefined;
+  const write = useCallback(
     (next: string | undefined) => {
       const query = new URLSearchParams(search);
-      if (next === undefined) query.delete("item");
-      else query.set("item", next);
+      if (next === undefined) query.delete(key);
+      else query.set(key, next);
       const text = query.toString();
       navigate(text === "" ? pathname : `${pathname}?${text}`, { replace: true });
     },
-    [navigate, pathname, search]
+    [key, navigate, pathname, search]
   );
-  return [item, open];
+  return [value, write];
+}
+
+/** The Inbox's open row (`?item=`), and the move that opens another or closes it, in place. */
+export function useInboxItem(): readonly [string | undefined, (item: string | undefined) => void] {
+  return useAddressKey("item");
+}
+
+/**
+ * The Inbox's search text (`?q=`) as the address holds it, past the cap too (INB-12), and the
+ * move that writes what the box types: cut to the cap, over the address's entry (INB-18), and
+ * nothing at all when the cut text is the address's already (INB-71).
+ */
+export function useInboxSearch(): readonly [string, (typed: string) => void] {
+  const [q = "", write] = useAddressKey("q");
+  const type = (typed: string) => {
+    const next = capSearchQuery(typed);
+    if (next !== q) write(next === "" ? undefined : next);
+  };
+  return [q, type];
 }
 
 /** The address as text, for upstream's helpers that read it. */

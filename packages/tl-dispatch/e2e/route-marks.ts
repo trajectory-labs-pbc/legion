@@ -116,7 +116,8 @@ export function routeMarks(s: Seeded): Readonly<Record<string, RouteMark>> {
       mark: s.machineLogin ? heading("Enter machine login code", 2) : NOT_FOUND,
     },
     "/agents": { href: "/agents", mark: heading("Agents") },
-    "/agents/broadcasts": { href: "/agents/broadcasts", mark: heading("Broadcasts") },
+    // Agents' second view, under the same title as the first.
+    "/agents/broadcasts": { href: "/agents/broadcasts", mark: heading("Agents") },
     "/agents/broadcasts/:id": s.local
       ? { href: `/agents/broadcasts/${s.local.broadcast}`, mark: heading("Broadcast to 1 agent") }
       : {

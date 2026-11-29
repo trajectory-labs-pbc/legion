@@ -1,7 +1,7 @@
 import { Avatar, AvatarFallback } from "@legion/ui/components/avatar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@legion/ui/components/tooltip";
 import { BotIcon, FileTextIcon, FolderIcon, GitPullRequestIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 import { useAgentName } from "@/data/agents";
 import { referenceTriggerProps } from "@/navigation/references";
@@ -67,16 +67,76 @@ function RegistryName({ sessionId }: { sessionId: string }): ReactNode {
   return <RefWords>{useAgentName(sessionId)}</RefWords>;
 }
 
-/** An agent: its face and its name; it opens the agent's live view. */
+/** What an avatar ref's link element is given: its name, its kind, and its shape. */
+interface AvatarAnchor {
+  "aria-label": string;
+  className: string;
+  "data-ref": string;
+}
+
+/** The one form of an author at a row's end (RF1): their 24 px face alone, named in its tooltip,
+ *  a link above the row's click area (RF3). */
+function AvatarRef({
+  kind,
+  link,
+  face,
+  name,
+}: {
+  kind: string;
+  link: (anchor: AvatarAnchor) => ReactElement;
+  face: ReactNode;
+  name: string;
+}): ReactNode {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={link({
+          "aria-label": name,
+          className:
+            "relative flex size-6 rounded-full outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+          "data-ref": kind,
+        })}
+      >
+        <Avatar size="sm">
+          <AvatarFallback>{face}</AvatarFallback>
+        </Avatar>
+      </TooltipTrigger>
+      <TooltipContent>{name}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** An agent as an avatar ref: the agent glyph, named by the registry's title. */
+function AgentAvatar({ sessionId, name }: { sessionId: string; name?: string }): ReactNode {
+  const known = useAgentName(sessionId);
+  return (
+    <AvatarRef
+      face={<BotIcon className="size-3.5" />}
+      kind="agent"
+      link={(anchor) => <AgentLink {...anchor} sessionId={sessionId} />}
+      name={name ?? known}
+    />
+  );
+}
+
+/** An agent: its face and its name; it opens the agent's live view. `avatar` is its face alone,
+ *  as a person's is at a row's end. */
 export function AgentRef({
   sessionId,
   name,
+  variant,
   ...shape
-}: RefProps & { sessionId: string; name?: string }): ReactNode {
+}: Omit<RefProps, "variant"> & {
+  sessionId: string;
+  name?: string;
+  variant?: RefProps["variant"] | "avatar";
+}): ReactNode {
+  if (variant === "avatar") return <AgentAvatar name={name} sessionId={sessionId} />;
   return (
     <RefShape
       {...shape}
       kind="agent"
+      variant={variant}
       leading={
         <Face>
           <BotIcon className="size-3" />
@@ -105,23 +165,12 @@ export function PersonRef({
   const initial = login.charAt(0).toUpperCase();
   if (variant === "avatar") {
     return (
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <PersonLink
-              aria-label={login}
-              className="relative flex size-6 rounded-full outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-              data-ref="person"
-              login={login}
-            />
-          }
-        >
-          <Avatar size="sm">
-            <AvatarFallback>{initial}</AvatarFallback>
-          </Avatar>
-        </TooltipTrigger>
-        <TooltipContent>{login}</TooltipContent>
-      </Tooltip>
+      <AvatarRef
+        face={initial}
+        kind="person"
+        link={(anchor) => <PersonLink {...anchor} login={login} />}
+        name={login}
+      />
     );
   }
   return (
@@ -141,7 +190,10 @@ export function PersonRef({
 export function ActorRef({
   actor,
   ...shape
-}: RefProps & { actor: { kind: string; id: string } }): ReactNode {
+}: Omit<RefProps, "variant"> & {
+  actor: { kind: string; id: string };
+  variant?: RefProps["variant"] | "avatar";
+}): ReactNode {
   return actor.kind === "session" ? (
     <AgentRef {...shape} sessionId={actor.id} />
   ) : (

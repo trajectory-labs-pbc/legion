@@ -6,7 +6,7 @@ import { cn } from "@legion/ui/lib/utils";
 import { InboxIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
-import { credentialsHoldEmptyList } from "@/data/inbox/empty-list";
+import { credentialsHoldEmptyList, SEARCH_QUERY_MAX } from "@/data/inbox/empty-list";
 import { useInboxFolds } from "@/data/inbox/folds";
 import { type InboxList, useInboxList } from "@/data/inbox/list";
 import {
@@ -18,12 +18,12 @@ import {
 import { type InboxListRow, type RowOwner, rowFacts, rowOwner } from "@/data/inbox/row";
 import { useSecretRequests } from "@/data/inbox/secret-requests";
 import { useSession } from "@/data/session";
-import { useInboxAddress, useInboxItem, usePageNavigate } from "@/navigation/hooks";
+import { useInboxAddress, useInboxItem, useInboxSearch, usePageNavigate } from "@/navigation/hooks";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
 import { useUnfoldNamedRow } from "@/parts/fold-group";
 import { useRecordList } from "@/parts/record-list";
-import { ViewHeader } from "@/parts/view-header";
+import { HeaderSearch, ViewHeader } from "@/parts/view-header";
 import { emptyList } from "./empty-list";
 import { InboxGroups, type ListCursor } from "./list";
 import { InboxListBoundary } from "./list-states";
@@ -68,6 +68,8 @@ export function InboxView(): ReactNode {
   const session = useSession();
   const navigate = usePageNavigate();
   const [item, openItem] = useInboxItem();
+  // The header's box, which `/` focuses (KC1): it narrows the list by the address's `?q=`.
+  const [searchText, typeSearch] = useInboxSearch();
   const [folded, toggleFold] = useInboxFolds(address.group);
   const [shown, setShown] = useState<Shown>();
 
@@ -172,11 +174,21 @@ export function InboxView(): ReactNode {
       <ViewHeader
         count={count}
         end={
-          oldest === undefined ? undefined : (
-            <Text className="shrink-0" size="caption" tone="muted">
-              Oldest <Time now={new Date(data?.now ?? Date.now())} value={new Date(oldest)} />
-            </Text>
-          )
+          <>
+            {oldest === undefined ? null : (
+              <Text className="shrink-0" size="caption" tone="muted">
+                Oldest <Time now={new Date(data?.now ?? Date.now())} value={new Date(oldest)} />
+              </Text>
+            )}
+            <HeaderSearch
+              label="Search asks"
+              onChange={typeSearch}
+              placeholder="Issue, title, question or author"
+              title={`At most ${SEARCH_QUERY_MAX} characters`}
+              value={searchText}
+              wide
+            />
+          </>
         }
         tabs={TABS}
         title="Inbox"

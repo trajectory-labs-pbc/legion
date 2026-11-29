@@ -30,7 +30,8 @@ import {
 } from "@/data/delivery-filters";
 import { useAddress, usePageNavigate } from "@/navigation/hooks";
 import { routes } from "@/navigation/routes";
-import { FilterMenu, SearchBox } from "@/parts/filter-menu";
+import { FilterMenu } from "@/parts/filter-menu";
+import { HeaderSearch } from "@/parts/view-header";
 
 const ICONS: Record<DeliveryFacetKey, LucideIcon> = {
   rework: RotateCcwIcon,
@@ -102,10 +103,11 @@ export function DeliveryFilterControls({
 }): ReactNode {
   return (
     <>
-      <SearchBox
-        fields={SEARCH_FIELDS}
+      <HeaderSearch
         label="Search pull requests"
         onChange={(search) => onChange({ ...filters, search })}
+        placeholder="Search"
+        title={SEARCH_FIELDS}
         value={filters.search}
       />
       <FilterMenu

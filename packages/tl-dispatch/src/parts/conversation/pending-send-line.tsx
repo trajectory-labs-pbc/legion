@@ -1,12 +1,12 @@
 import { Button } from "@legion/ui/components/button";
 import { Text } from "@legion/ui/components/text";
 import type { ReactNode } from "react";
+import { StopTrying } from "./stop-trying";
 
 /**
  * The line under a person's message not yet made: where it stands, and the controls that act on
  * it. A failure reads in the danger colour; any other state is a status a screen reader announces.
- * Stop trying, once pressed, stays in place as Stopping… and takes no press while the attempt
- * already out settles (`loading` keeps its focus, where `disabled` would drop it).
+ * Stop trying, once pressed, reads Stopping… and takes no press (`StopTrying`).
  */
 export function PendingSendLine({
   text,
@@ -38,11 +38,7 @@ export function PendingSendLine({
           Discard
         </Button>
       )}
-      {stop === undefined ? null : (
-        <Button loading={stop.stopping} onClick={stop.onStop} size="xs" variant="outline">
-          {stop.stopping ? "Stopping…" : "Stop trying"}
-        </Button>
-      )}
+      {stop === undefined ? null : <StopTrying {...stop} />}
     </div>
   );
 }

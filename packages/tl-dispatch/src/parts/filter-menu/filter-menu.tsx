@@ -1,4 +1,3 @@
-import { Button } from "@legion/ui/components/button";
 import { Count } from "@legion/ui/components/count";
 import {
   DropdownMenu,
@@ -16,6 +15,7 @@ import { ListFilterIcon, type LucideIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import type { CommandId } from "@/commands/app-catalog";
 import { HotkeyTooltip } from "@/commands/hotkey-tooltip";
+import { HeaderButton } from "@/parts/view-header";
 
 /** A field's values past this many get a box that narrows them, as forty machines or a window's
  *  sessions cannot be read in a list that does not search. */
@@ -130,10 +130,7 @@ export function FilterMenu({
   };
   const chosen = fields.find((field) => field.id === fieldId);
   const trigger = (
-    <DropdownMenuTrigger render={<Button data-hit-area size="sm" variant="ghost" />}>
-      <ListFilterIcon aria-hidden data-icon="inline-start" />
-      Filter
-    </DropdownMenuTrigger>
+    <DropdownMenuTrigger render={<HeaderButton icon={ListFilterIcon} label="Filter" />} />
   );
   return (
     <DropdownMenu onOpenChange={show} open={shown}>

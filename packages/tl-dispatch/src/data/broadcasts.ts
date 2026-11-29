@@ -53,15 +53,24 @@ export interface Body {
   readonly tree: DisplayTree | undefined;
 }
 
+/** A broadcast's title, on its page and in its peek: whom it went to. */
+export const broadcastTitle = (recipients: number) =>
+  `Broadcast to ${recipients} ${recipients === 1 ? "agent" : "agents"}`;
+
 /** One sent broadcast as its row draws it. */
 export interface BroadcastRowFacts {
   readonly id: string;
+  /** "Broadcast to 3 agents". */
+  readonly title: string;
   readonly author: Actor;
   /** The mode it went in, in upstream's words. */
   readonly mode: string;
   readonly at: Date;
   /** "2 of 3 answered". */
   readonly answered: string;
+  /** How many of its recipients answered, of how many. */
+  readonly replies: number;
+  readonly recipients: number;
   readonly body: Body;
 }
 
@@ -71,10 +80,13 @@ const answeredWords = (answered: number, recipients: number) =>
 function rowFacts(sent: BroadcastSummary): BroadcastRowFacts {
   return {
     id: sent.id,
+    title: broadcastTitle(sent.recipients),
     author: sent.author,
     mode: capabilityLabel(sent.delivery),
     at: new Date(sent.created_at),
     answered: answeredWords(sent.replies, sent.recipients),
+    replies: sent.replies,
+    recipients: sent.recipients,
     body: { markdown: sent.body, tree: sent.body_tree },
   };
 }
@@ -95,6 +107,13 @@ export function useBroadcastLine(body: Body): { line: string; reads: ReactNode }
   const plain = usePlainHeadline(body.tree, body.markdown, { firstLine: true });
   const fallback = body.markdown.split("\n").find((line) => line.trim() !== "") ?? "";
   return { line: plain.text?.text ?? fallback.trim(), reads: plain.reads };
+}
+
+/** A broadcast's whole message as plain text, its references read as names, for a pointer reader
+ *  of its one-line row, as upstream's `fullTitle` is. `reads` draws nothing. */
+export function useBroadcastText(body: Body): { text: string | undefined; reads: ReactNode } {
+  const plain = usePlainHeadline(body.tree, body.markdown);
+  return { text: plain.text?.text, reads: plain.reads };
 }
 
 /** What became of one recipient's copy, in a word for its mark. */
