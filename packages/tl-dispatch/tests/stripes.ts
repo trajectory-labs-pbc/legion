@@ -94,16 +94,12 @@ export function collectStripe(
     (colouredEdge(property, value) ? stripes.edgeColours : stripes.neutralEdges).add(name);
   }
   if (property === "border-color") {
-    const { sides, left: at } = sidesOf(value);
-    const left = sides[at] ?? value;
-    const others = sides.filter((_, index) => index !== at);
-    if (sides.length > 1 && !colouredEdge(property, left)) {
-      stripes.neutralLefts.add(name);
-      const coloured = others.some((side) => colouredEdge(property, side));
-      (coloured ? stripes.edgeColours : stripes.neutralEdges).add(name);
-    } else {
-      (colouredEdge(property, value) ? stripes.edgeColours : stripes.neutralEdges).add(name);
-    }
+    // Each side is read alone: a neutral left value is a neutral left colour, and any coloured
+    // side colours an edge.
+    const { sides, left } = sidesOf(value);
+    if (!colouredEdge(property, sides[left] ?? "")) stripes.neutralLefts.add(name);
+    const coloured = sides.some((side) => colouredEdge(property, side));
+    (coloured ? stripes.edgeColours : stripes.neutralEdges).add(name);
   }
   if (LEFT_COLOUR.test(property) && !colouredEdge(property, value)) {
     stripes.neutralLefts.add(name);

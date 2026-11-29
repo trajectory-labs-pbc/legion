@@ -310,6 +310,17 @@ const REFUSED: readonly [string, string, string][] = [
     ".r { border-width: 0\n0\n0\n4px; border-color: var(--primary); }",
     "coloured left border",
   ],
+  // A `border-color` is read side by side: a text-coloured left value beside a neutral one colours it.
+  [
+    "css",
+    ".r { border-left-width: 4px; border-color: var(--border) currentcolor; }",
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    '<p className="[border-width:0_0_0_4px] [border-color:var(--border)_currentcolor]">',
+    "coloured left border",
+  ],
 ];
 
 const ALLOWED: readonly [string, string][] = [
@@ -417,6 +428,11 @@ const ALLOWED: readonly [string, string][] = [
   ["tsx", '<p className="md:border-l-4 md:border-l-border border-primary">'],
   // A tab parts a left shorthand's tokens, so its zero width is read.
   ["css", ".r { border-color: var(--primary); border-left: 0\tsolid; }"],
+  // A later neutral box colour sets the left edge too, as CSS has it.
+  [
+    "css",
+    ".r { border-left-width: 4px; border-color: var(--primary); border-color: var(--border); }",
+  ],
 ];
 
 /** Controls whose path decides: each file, its text, and the rules it breaks, none if allowed. */
