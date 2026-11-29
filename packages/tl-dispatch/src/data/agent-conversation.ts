@@ -50,6 +50,7 @@ import {
   type SilenceTexts,
   silenceTexts,
 } from "./agent-presence";
+import { type DraftPick, keptPicks, writtenPicks } from "./draft-picks";
 import { type Edit, REFERENCE_HINT, useReferencePicker } from "./reference-picker";
 import { useSession } from "./session";
 import { useSessionSettings } from "./session-settings";
@@ -480,8 +481,12 @@ export function useAgentConversation(sessionId: string, front: boolean) {
 
   const views = useLiveViews();
   const [draft, setDraftState] = useState(() => views.draft(sessionId));
-  const setDraft = (text: string) => {
+  // The draft's picks from the reference picker: the box shows their words, a send their Markdown.
+  // A pick whose words the person edits away is dropped with them.
+  const [picks, setPicks] = useState<readonly DraftPick[]>([]);
+  const setDraft = (text: string, added?: DraftPick) => {
     setDraftState(text);
+    setPicks((held) => keptPicks(text, added === undefined ? held : [...held, added]));
     views.setDraft(sessionId, text);
   };
   const commands = offeredCommands(sessionCommands(stream.conversation), mode);
@@ -489,10 +494,10 @@ export function useAgentConversation(sessionId: string, front: boolean) {
   // A pick's new caret, placed once the box holds the new text: a new key moves it.
   const [placed, setPlaced] = useState({ at: 0, key: 0 });
   const slash = useSlashCommands({ text: draft, caret, commands });
-  const references = useReferencePicker({ text: draft, caret });
+  const references = useReferencePicker({ text: draft, caret, picks });
   const write = (edit: Edit | undefined) => {
     if (edit === undefined) return;
-    setDraft(edit.text);
+    setDraft(edit.text, edit.pick);
     setPlaced((previous) => ({ at: edit.caret, key: previous.key + 1 }));
   };
   /** Whether an open list took `key`, which then never reaches Send. */
@@ -533,7 +538,7 @@ export function useAgentConversation(sessionId: string, front: boolean) {
     storedFault: readFailureOf(stored) ?? refreshFailureOf(stored),
     turns,
     draft,
-    setDraft,
+    setDraft: (text: string) => setDraft(text),
     /** The modes the session takes, the one a send goes in, and the person's pick. */
     delivery: { modes, mode, pick: setPicked },
     placeholder: composerPlaceholder({
@@ -580,7 +585,7 @@ export function useAgentConversation(sessionId: string, front: boolean) {
     canSend: draft.trim() !== "" && !settings.pending,
     /** Sends the draft as one message of its own, behind any still being tried. */
     send: () => {
-      const body = draft.trim();
+      const body = writtenPicks(draft, picks).trim();
       if (body === "" || settings.pending) return;
       sends.send(["agent-live", sessionId], body, mode);
       setDraft("");

@@ -25,12 +25,7 @@ export function PendingSendLine({
 }): ReactNode {
   return (
     <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
-      <Text
-        className={failed ? "text-danger" : undefined}
-        role={failed ? undefined : "status"}
-        size="caption"
-        tone={failed ? undefined : "muted"}
-      >
+      <Text role={failed ? undefined : "status"} size="caption" tone={failed ? "danger" : "muted"}>
         {text}
       </Text>
       {onRetry === undefined ? null : (

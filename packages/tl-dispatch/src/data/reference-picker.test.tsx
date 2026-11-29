@@ -7,6 +7,7 @@ import { mount } from "../../tests/mount";
 import { answerReads, json } from "../../tests/network";
 import { settle, sleep } from "../../tests/react";
 import { signedInClient } from "../../tests/writes";
+import type { DraftPick } from "./draft-picks";
 import { referenceNotes, referenceRows, useReferencePicker } from "./reference-picker";
 
 const SOON = { timeout: 2_000 };
@@ -42,14 +43,14 @@ const shot = {
 
 /** The picker over `text` with the caret at its end, with the registry, the people and the
  *  planner's documents answered, and a search that finds nothing. */
-function mountPicker(text: string) {
+function mountPicker(text: string, picks: readonly DraftPick[] = []) {
   answerReads(["/api/v1/agents"], () => json([planner]));
   answerReads(["/api/v1/users"], () => json({ users: [{ login: "alice" }] }));
   answerReads(["/api/v1/agents/planner-session/artifacts"], () => json([shot]));
   answerReads(["/api/v1/search/results"], () => json({ results: [] }));
   let picker: ReturnType<typeof useReferencePicker> | undefined;
   function Probe() {
-    picker = useReferencePicker({ text, caret: text.length });
+    picker = useReferencePicker({ text, caret: text.length, picks });
     return null;
   }
   mount(
@@ -118,13 +119,23 @@ describe("useReferencePicker", () => {
     await settleSearch();
   });
 
-  test("LV-50 a picked agent is written as a mention", async () => {
+  test("LV-50 a picked agent reads as its name in the box, and holds its mention for the send", async () => {
     const picker = mountPicker("ask @pl");
     await waitFor(() => expect(labels(picker())).toEqual(["Agents: Planner"]), SOON);
     expect(picker().press("Enter")).toEqual({
-      text: "ask [@Planner](dispatch://agent/planner-session)",
-      caret: "ask [@Planner](dispatch://agent/planner-session)".length,
+      text: "ask @Planner ",
+      caret: "ask @Planner ".length,
+      pick: { shown: "@Planner", written: "[@Planner](dispatch://agent/planner-session)" },
     });
+    await settleSearch();
+  });
+
+  test("LV-50 the picker never opens over a name it has written", async () => {
+    const written = "[@Planner](dispatch://agent/planner-session)";
+    const picker = mountPicker("ask @Planner", [{ shown: "@Planner", written }]);
+    const typed = mountPicker("ask @Planner");
+    await waitFor(() => expect(labels(typed())).toEqual(["Agents: Planner"]), SOON);
+    expect(picker().open).toBe(false);
     await settleSearch();
   });
 

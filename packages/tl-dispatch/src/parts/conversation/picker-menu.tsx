@@ -9,8 +9,15 @@ import {
   DropdownMenuTrigger,
 } from "@legion/ui/components/dropdown-menu";
 import { InputGroupButton } from "@legion/ui/components/input-group";
+import { Text } from "@legion/ui/components/text";
 import { ChevronDownIcon } from "lucide-react";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type ReactNode, useId } from "react";
+
+import { LabelTooltip } from "@/commands/hotkey-tooltip";
+
+/** What a picker's menu says while a switch is out, and why no value takes a pick. */
+export const HELD_TEXT =
+  "Waiting for the session to answer the last switch. Pick again once it does.";
 
 /** One value a picker offers, and the word a person reads it by. */
 export interface PickerOption<Value extends string> {
@@ -28,8 +35,9 @@ export interface PickerOptionGroup<Value extends string> {
  * A menu in the composer's foot row, in shadcn's Model Selector shape: its trigger names the value
  * in force, and the menu lists the values offered, grouped under their headings. A pick of a value
  * other than the one in force hands it to `onPick`. While `held` (a switch is out), the menu still
- * opens and its keys still move, but no value takes a pick. The arrows move through the values,
- * Enter picks one, and Escape or leaving closes the menu with no change.
+ * opens and its keys still move, but no value takes a pick, and its first line says why. The
+ * arrows move through the values, Enter picks one, and Escape or leaving closes the menu with no
+ * change.
  */
 export function PickerMenu<Value extends string>({
   name,
@@ -48,6 +56,7 @@ export function PickerMenu<Value extends string>({
   held?: boolean;
   onPick: (value: Value) => void;
 }): ReactNode {
+  const heldId = useId();
   const options = groups.flatMap((group) => group.options);
   const current = options.find((option) => option.value === value)?.label ?? value ?? empty ?? "";
   return (
@@ -57,10 +66,24 @@ export function PickerMenu<Value extends string>({
           <InputGroupButton aria-label={`${name}: ${current}`} className="max-w-56" size="sm" />
         }
       >
-        <span className="truncate">{current}</span>
+        {/* On the value, not the trigger: a tooltip on the menu's own trigger re-renders the menu. */}
+        <LabelTooltip label={name}>
+          <span className="truncate">{current}</span>
+        </LabelTooltip>
         <ChevronDownIcon aria-hidden />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
+      <DropdownMenuContent align="start" aria-describedby={held ? heldId : undefined}>
+        {held ? (
+          <Text
+            className="max-w-64 px-2 py-1.5"
+            id={heldId}
+            render={<p />}
+            size="caption"
+            tone="muted"
+          >
+            {HELD_TEXT}
+          </Text>
+        ) : null}
         <DropdownMenuRadioGroup
           onValueChange={(picked) => {
             const option = options.find((candidate) => candidate.value === picked);

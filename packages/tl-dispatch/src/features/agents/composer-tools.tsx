@@ -1,17 +1,20 @@
 import { Text } from "@legion/ui/components/text";
+import { TriggerList, triggerRowId } from "@legion/ui/components/trigger-list";
 import type { ReactNode } from "react";
+
+import { LabelTooltip } from "@/commands/hotkey-tooltip";
 
 import type { useAgentConversation } from "@/data/agent-conversation";
 import type { SettingControl, SwitchRequest } from "@/data/session-settings";
-import {
-  ComposerHelp,
-  type ComposerList,
-  PickerMenu,
-  TriggerList,
-  triggerRowId,
-} from "@/parts/conversation";
+import { ComposerHelp, type ComposerList, PickerMenu } from "@/parts/conversation";
 
 type Conversation = ReturnType<typeof useAgentConversation>;
+
+/** The key that lists a reference row's parts, as its control does (upstream's picker keys). */
+export const PARTS_KEY = "Right arrow";
+
+/** The tooltip of the machine's name in the row under the box. */
+export const MACHINE_LABEL = "The machine this session runs on";
 
 /** One of the session's settings: its picker, or its value as text. */
 function Setting({
@@ -32,9 +35,11 @@ function Setting({
   if (control === undefined) return null;
   if (control.kind === "text") {
     return (
-      <Text className="max-w-56 truncate px-2" size="caption" title={name} tone="muted">
-        {control.text}
-      </Text>
+      <LabelTooltip label={name}>
+        <Text className="max-w-56 truncate px-2" size="caption" tone="muted">
+          {control.text}
+        </Text>
+      </LabelTooltip>
     );
   }
   return (
@@ -85,7 +90,7 @@ export function ComposerTools({ conversation }: { conversation: Conversation }):
         onPick={settings.pick}
       />
       <span className="ml-auto flex items-center gap-1">
-        <ComposerHelp />
+        <ComposerHelp hint={conversation.hint} />
       </span>
     </>
   );
@@ -104,17 +109,16 @@ function PlaceLine({ place }: { place: Conversation["place"] }): ReactNode {
   }
   return (
     <span className="flex min-w-0 items-baseline gap-3">
-      <Text
-        className="shrink-0"
-        size="caption"
-        title="The machine this session runs on"
-        tone="muted"
-      >
-        {place.host}
-      </Text>
-      <Text className="min-w-0 truncate" size="caption" title={place.dir} tone="muted">
-        {place.dir}
-      </Text>
+      <LabelTooltip label={MACHINE_LABEL}>
+        <Text className="shrink-0" size="caption" tone="muted">
+          {place.host}
+        </Text>
+      </LabelTooltip>
+      <LabelTooltip label={place.dir}>
+        <Text className="min-w-0 truncate" size="caption" tone="muted">
+          {place.dir}
+        </Text>
+      </LabelTooltip>
     </span>
   );
 }
@@ -143,7 +147,7 @@ export function composerList(conversation: Conversation, id: string): ComposerLi
             action:
               row.parts === undefined
                 ? undefined
-                : { label: row.parts, onPress: () => references.openParts(index) },
+                : { label: row.parts, key: PARTS_KEY, onPress: () => references.openParts(index) },
           }))}
         />
       ),
@@ -172,9 +176,10 @@ export function composerList(conversation: Conversation, id: string): ComposerLi
 }
 
 /**
- * The lines under the box: where the session runs, the hint (`hint`, under the id the box names
- * as its description) on how each reference door opens and who a pick tells, where the latest
- * switch stands, quoting the session's answer, and why the session shows less than both pickers.
+ * The lines under the box: where the session runs, where the latest switch stands, quoting the
+ * session's answer, and why the session shows less than both pickers. The hint on how each
+ * reference door opens and who a pick tells (`hint`) is hidden here, under the id the box names
+ * as its description; the help panel shows it.
  */
 export function ComposerLines({
   status,
@@ -188,11 +193,11 @@ export function ComposerLines({
   place: Conversation["place"];
 }): ReactNode {
   return (
-    <div className="flex flex-col gap-1 px-3">
+    <div className="flex flex-col gap-1">
       <PlaceLine place={place} />
-      <Text id={hint.id} size="caption" tone="muted">
+      <span className="sr-only" id={hint.id}>
         {hint.text}
-      </Text>
+      </span>
       {status === undefined ? null : (
         <Text className="break-words whitespace-pre-wrap" role="status" size="caption" tone="muted">
           {status.words}

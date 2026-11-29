@@ -1,4 +1,5 @@
 import { Button } from "@legion/ui/components/button";
+import { Kbd } from "@legion/ui/components/kbd";
 import {
   Popover,
   PopoverContent,
@@ -7,15 +8,17 @@ import {
   PopoverTrigger,
 } from "@legion/ui/components/popover";
 import { Text } from "@legion/ui/components/text";
+import { CircleHelp } from "lucide-react";
 import type { ReactNode } from "react";
+
+import { LabelTooltip } from "@/commands/hotkey-tooltip";
+
+/** The question mark's name, said on hover, on focus and to a screen reader. */
+export const HELP_LABEL = "What the message box does";
 
 /** A prefix a person types at the start of a message, as the panel shows it. */
 function Prefix({ children }: { children: string }): ReactNode {
-  return (
-    <Text className="font-mono text-foreground" render={<code />} size="caption" weight="medium">
-      {children}
-    </Text>
-  );
+  return <Kbd>{children}</Kbd>;
 }
 
 /**
@@ -24,26 +27,27 @@ function Prefix({ children }: { children: string }): ReactNode {
  * (`MessageBoxHelp.tsx`). Escape or a press outside closes the panel and puts the focus back on
  * the question mark.
  */
-export function ComposerHelp(): ReactNode {
+export function ComposerHelp({
+  hint,
+}: {
+  /** How each reference door opens and who a pick tells, the box's own hint. */
+  hint: string;
+}): ReactNode {
   return (
     <Popover>
-      <PopoverTrigger
-        render={
-          <Button
-            aria-label="What the message box does"
-            size="icon-sm"
-            title="What the message box does"
-            variant="ghost"
-          />
-        }
-      >
-        ?
-      </PopoverTrigger>
+      <LabelTooltip label={HELP_LABEL}>
+        <PopoverTrigger render={<Button aria-label={HELP_LABEL} size="icon-sm" variant="ghost" />}>
+          <CircleHelp aria-hidden />
+        </PopoverTrigger>
+      </LabelTooltip>
       <PopoverContent align="end" className="flex w-80 flex-col gap-2" side="top">
         <PopoverHeader>
           <PopoverTitle>The message box</PopoverTitle>
         </PopoverHeader>
         <ul className="flex flex-col gap-1">
+          <Text render={<li />} size="caption" tone="muted">
+            {hint}
+          </Text>
           <Text render={<li />} size="caption" tone="muted">
             <Prefix>!</Prefix> at the start of a message runs the rest as a shell command in this
             session, and its output lands in the conversation. The command runs in the session's own

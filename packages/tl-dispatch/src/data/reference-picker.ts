@@ -6,12 +6,41 @@ import {
   REF_PICKER_PARTS_WORDS,
   REF_PICKER_PARTY_WORDS,
   REF_PICKER_WORDS,
+  type RefPickerInsertion,
 } from "@/upstream/logic/refs";
+import { type DraftPick, maskedPicks } from "./draft-picks";
 
-/** A pick's new message and where its caret goes. */
+/** A pick's new message and where its caret goes, and the pick the message now holds, whose
+ *  readable words a send writes back as the pick's Markdown. */
 export interface Edit {
   readonly text: string;
   readonly caret: number;
+  readonly pick?: DraftPick;
+}
+
+/** The text before a caret that stands in a link's address the person is writing, as upstream's
+ *  picker reads it: there a pick completes their Markdown, so it is written as it is. */
+const IN_ADDRESS = /\]\([^\s)]*$/u;
+
+/** `insertion` written into `text` as the person reads it: a mention as its words (`@Planner`) and
+ *  any other row as its label, then a space, so the box shows no Markdown; the Markdown upstream
+ *  writes goes to the send through the pick. A pick in a link's address is written as it is. */
+function readableEdit(
+  text: string,
+  insertion: RefPickerInsertion,
+  row: ReferenceRow | undefined
+): Edit {
+  const shown = insertion.link?.words ?? row?.label;
+  if (shown === undefined || IN_ADDRESS.test(text.slice(0, insertion.start))) {
+    return applyInsertion(text, insertion);
+  }
+  const after = text.slice(insertion.end);
+  const words = /^\s/u.test(after) ? shown : `${shown} `;
+  return {
+    text: text.slice(0, insertion.start) + words + after,
+    caret: insertion.start + words.length,
+    pick: { shown, written: insertion.text },
+  };
 }
 
 /** One row of the reference list: its words, where or what it is, its kind's heading, and the
@@ -77,10 +106,19 @@ export function referenceNotes(
  * opens on `@`, `#` or `[[` and lists every kind Dispatch holds. Its keys are upstream's: the
  * arrows move, Enter or Tab picks, Escape closes, ArrowRight lists the highlighted row's parts and
  * ArrowLeft closes them. A pick of an agent or a role writes its mention; any other row, or a pick
- * inside a link's address, writes the bare address.
+ * inside a link's address, writes the bare address. The box shows a pick's readable words
+ * (`readableEdit`), and the picker reads the draft with the words of `picks` blanked out.
  */
-export function useReferencePicker({ text, caret }: { text: string; caret: number }) {
-  const picker = useRefPicker({ text, caret });
+export function useReferencePicker({
+  text,
+  caret,
+  picks = [],
+}: {
+  text: string;
+  caret: number;
+  picks?: readonly DraftPick[];
+}) {
+  const picker = useRefPicker({ text: maskedPicks(text, picks), caret });
   const rows = referenceRows(picker);
   const at = (index: number) => rows[index]?.id;
   const active = rows.findIndex((row) => row.id === picker.activeId);
@@ -100,13 +138,14 @@ export function useReferencePicker({ text, caret }: { text: string; caret: numbe
     pick: (index: number): Edit | undefined => {
       const id = at(index);
       const insertion = id === undefined ? undefined : picker.take(id);
-      return insertion === undefined ? undefined : applyInsertion(text, insertion);
+      return insertion === undefined ? undefined : readableEdit(text, insertion, rows[index]);
     },
     /** Handles `key` for the open list, or gives back false for the box to handle it. */
     press: (key: string): Edit | boolean => {
+      const highlighted = rows.find((row) => row.id === picker.activeId);
       const result = picker.pressKey(key);
       if (result.action === "ignored") return false;
-      return result.action === "took" ? applyInsertion(text, result.insertion) : true;
+      return result.action === "took" ? readableEdit(text, result.insertion, highlighted) : true;
     },
   };
 }
