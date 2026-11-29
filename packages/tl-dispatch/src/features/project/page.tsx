@@ -31,20 +31,20 @@ interface IssuesAddress {
   peek: (key: string | undefined) => void;
 }
 
-/** How much of the project is done: "8 of 17 done" beside a bar of the same share. Both show at
- *  every width; below 640 px the bar is half as wide, so the header keeps room for its tabs. */
+/** How much of the project is done: "8 of 17 done" beside a bar of the same share. Below 768 px
+ *  the words show alone, so the header keeps room for its title and its tabs. */
 function Progress({ issues }: { issues: readonly IssueSummary[] }): ReactNode {
   const done = issues.filter((issue) => issue.status === "done").length;
   const total = issues.length;
   const share = total === 0 ? 0 : Math.round((done / total) * 100);
   return (
-    <span className="flex items-center gap-2">
+    <span className="flex shrink-0 items-center gap-2">
       <span
         aria-label={`${done} of ${total} done`}
         aria-valuemax={total}
         aria-valuemin={0}
         aria-valuenow={done}
-        className="flex h-1.5 w-24 overflow-hidden bg-track max-sm:w-12"
+        className="flex h-1.5 w-24 overflow-hidden bg-track max-md:hidden"
         role="progressbar"
       >
         <span className="block bg-foreground" style={{ width: `${share}%` }} />
