@@ -67,13 +67,13 @@ an app that adds or renames a token alias in its own theme compiles them again f
   as the test cannot check how `cn` reads its classes. For such an alias:
   - give it a name in a namespace `cn` reads, `--<namespace>-<name>`, with that namespace in
     `GROUPS` in `src/test/cn.test.ts` and in `NAMESPACES` in `scripts/cn-tables.ts`;
-  - a bare alias: when a part draws Tailwind's own class from it (such as `rounded` from
-    `--radius`, `shadow`, `opacity`, `blur`, or `z` from `--z-index`), name it as above, as that
-    class takes its value only from `@theme` (on `:root` it draws Tailwind's default or nothing,
-    and the guard no longer sees the alias); otherwise, when every reader takes it through
-    `var()` (other aliases, or Tailwind's own classes, as `h-10` takes `--spacing`), put it on
-    `:root`. `theme.css` keeps `--radius` there, as no part draws a bare `rounded`
-    (`styles.test.ts` refuses its 0.25rem corner);
+  - any other alias: if a part draws the class Tailwind names after it (such as `rounded` for
+    `--radius`, `shadow`, `opacity`, `blur`, or `z` for `--z-index`), name it as above, as that
+    class takes its value only from `@theme`: on `:root` it draws Tailwind's default or nothing,
+    and the guard misses the alias; else, if every reader takes it through `var()` (other
+    aliases, or a class like `h-10`, which takes `--spacing`), put it on `:root`, as
+    `theme.css` does `--layer-raised` and `--radius` (no part draws plain `rounded`;
+    `styles.test.ts` refuses its 0.25rem corner);
   - or remove it.
 
   A default, a colour and a font family pass, as `cn` reads them without the theme. The guard
