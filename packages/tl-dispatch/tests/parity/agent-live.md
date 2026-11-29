@@ -60,7 +60,7 @@ Short names in the table:
 | LV-30 | Tool call | "(no arguments)" for a call with none |  | Prototype: Has. Upstream: `AV/AgentThread.tsx:96` |
 | LV-31 | Composer | A message box that grows, Enter sends, a Send button | untested | Prototype: Has. Upstream: `AV/AgentThread.tsx:633-656`; `ACP.test:2517` |
 | LV-32 | Composer | Send works while the session is mid-turn | untested | Prototype: Has. Upstream: `ACP.test:2490,2517` |
-| LV-33 | Composer | With an empty box, a press on Send is refused and says "Type a message first." | untested | Prototype: Partly: Send is greyed, with no reason. Upstream: `AV/AgentThread.tsx:514-522`; `ACP.test:2546,3242` |
+| LV-33 | Composer | With an empty box, a press on Send is refused and says "Type a message first." | untested | Prototype: Partly: Send is greyed while the box is empty, as a chat's Send is, so no press reaches a refusal and "Type a message first." is never said. Upstream: `AV/AgentThread.tsx:514-522`; `ACP.test:2546,3242` |
 | LV-34 | Composer | The placeholder names the agent, the delivery mode and "/ for commands" |  | Prototype: Has: "Message <name> — delivered as <mode>, / for commands…" where the session lists commands. Upstream: `ACP:483-487` |
 | LV-35 | Composer | The draft stays with its session, across a move to another and a sleep | untested | Prototype: Has (`proto/data/agent-conversation.ts:206`). Upstream: `AV/AgentRuntimeThread.tsx:264`; `ACP.test:2773,2793` |
 | LV-36 | Composer | Delivery mode picker: Send, Aside, BTW, narrowed to what the session takes |  | Prototype: Has: a menu in the composer's foot row (`proto/parts/conversation/picker-menu.tsx`). Upstream: `ACP:204-215,510`; `ACP.test:865,2897` |
