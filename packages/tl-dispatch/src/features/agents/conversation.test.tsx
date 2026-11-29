@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { QueryClient } from "@tanstack/react-query";
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import type { Agent } from "@/upstream/contract";
 import { appKeymap } from "@/upstream/keys";
@@ -72,6 +73,21 @@ async function draw(front: boolean): Promise<QueryClient> {
   return client;
 }
 
+/** The session answers with its replay: these frames, in order. */
+function replay(frames: readonly unknown[]): void {
+  const socket = sockets.latest();
+  settle(() => {
+    socket.open();
+    const { sub } = socket.subscribed("agent");
+    socket.receive({ type: "agent", sub, event: "replay", data: { frames } });
+  });
+}
+
+/** A frame carrying one message of the session's own. */
+function messageFrame(seq: number, message: Record<string, unknown>) {
+  return { v: 1, kind: "message", seq, message };
+}
+
 describe("AgentConversation", () => {
   test("while its stream connects with no turns, it shows still turns, not Nothing yet", async () => {
     await draw(true);
@@ -80,12 +96,7 @@ describe("AgentConversation", () => {
     ).toBeDefined();
     expect(screen.queryByText("Nothing yet")).toBeNull();
     // Once the session answers with no turns, the conversation is empty, and says so.
-    const socket = sockets.latest();
-    settle(() => {
-      socket.open();
-      const { sub } = socket.subscribed("agent");
-      socket.receive({ type: "agent", sub, event: "replay", data: { frames: [] } });
-    });
+    replay([]);
     expect(screen.getByText("Nothing yet")).toBeDefined();
     expect(
       screen.queryByRole("status", { name: "Loading the conversation with Planner" })
@@ -106,5 +117,29 @@ describe("AgentConversation", () => {
     press(appKeymap, ".", { ctrlKey: true });
     await settle(() => Promise.resolve());
     expect(copied).toEqual([SESSION]);
+  });
+
+  test("LV-27 a turn's reasoning is drawn, and its steps share one trace", async () => {
+    await draw(true);
+    replay([
+      messageFrame(1, {
+        id: "a1",
+        role: "assistant",
+        at: Date.now(),
+        streaming: false,
+        parts: [
+          { type: "reasoning", text: "The cache key holds the commit." },
+          { type: "tool-call", toolCallId: "t1", toolName: "status", argsText: "{}" },
+          { type: "text", text: "Key the cache on the lockfile." },
+        ],
+      }),
+    ]);
+    const thought = screen.getByRole("button", { name: "Thought" });
+    const tool = screen.getByRole("button", { name: /status/ });
+    const trace = thought.closest('[data-slot="trace"]');
+    expect(trace).not.toBeNull();
+    expect(trace?.contains(tool)).toBe(true);
+    await userEvent.click(thought);
+    expect(await screen.findByText("The cache key holds the commit.")).toBeDefined();
   });
 });
