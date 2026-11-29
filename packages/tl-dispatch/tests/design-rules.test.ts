@@ -433,6 +433,9 @@ const ALLOWED: readonly [string, string][] = [
     "css",
     ".r { border-left-width: 4px; border-color: var(--primary); border-color: var(--border); }",
   ],
+  // A later one-value `border-width` gives every edge one width, as the `border` shorthand does.
+  ["css", ".a { border-left-width: 4px; border-width: 1px; border-color: var(--primary); }"],
+  ["css", ".a { border-left-width: 4px; border-width: 0; border-color: var(--primary); }"],
 ];
 
 /** Controls whose path decides: each file, its text, and the rules it breaks, none if allowed. */

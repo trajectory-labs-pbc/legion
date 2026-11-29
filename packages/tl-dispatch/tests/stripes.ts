@@ -45,14 +45,13 @@ function leftWidthOf(value: string): boolean {
   return width !== undefined && width !== sides[right] && !ZERO.test(width);
 }
 
-/** The classes that draw a left edge, those that take its width away, those that give every edge
- *  one width, those that colour every edge, those that give the left edge a neutral colour and
- *  those that give every edge one; the classes whose declarations are important; and each one's
- *  position in the CSS, where of two equal declarations for one edge the later wins. */
+/** The classes that draw a left edge, those that take its width away (a zero left width, or one
+ *  width for every edge), those that colour every edge, those that give the left edge a neutral
+ *  colour and those that give every edge one; the classes whose declarations are important; and
+ *  each one's position in the CSS, where of two equal declarations for one edge the later wins. */
 export const noStripes = () => ({
   leftWidths: new Set<string>(),
   zeroLefts: new Set<string>(),
-  resets: new Set<string>(),
   edgeColours: new Set<string>(),
   neutralLefts: new Set<string>(),
   neutralEdges: new Set<string>(),
@@ -74,7 +73,10 @@ export function collectStripe(
   if (LEFT_WIDTH.test(property)) {
     (ZERO.test(value) ? stripes.zeroLefts : stripes.leftWidths).add(name);
   }
-  if (property === "border-width" && leftWidthOf(value)) stripes.leftWidths.add(name);
+  // A `border-width` with no left width of its own gives the left edge the right edge's.
+  if (property === "border-width") {
+    (leftWidthOf(value) ? stripes.leftWidths : stripes.zeroLefts).add(name);
+  }
   if (LEFT_SHORTHAND.test(property)) {
     // A left shorthand with no width gives the left edge `medium`, and one with no colour the text's;
     // a `none` or `hidden` style gives it no width at all.
@@ -90,7 +92,7 @@ export function collectStripe(
     }
   }
   if (property === "border") {
-    stripes.resets.add(name);
+    stripes.zeroLefts.add(name);
     (colouredEdge(property, value) ? stripes.edgeColours : stripes.neutralEdges).add(name);
   }
   if (property === "border-color") {
@@ -109,8 +111,8 @@ export function collectStripe(
 /**
  * The position among `words`, the classes of one element, of the left width that draws a stripe,
  * or -1. A left width draws one beside a colour for every edge, unless a zero left width, a
- * `border` shorthand (which gives every edge one width) or a neutral left colour of its variant,
- * or of none, beats it. Of two declarations for one edge, the important one wins, as CSS has it,
+ * `border` or `border-width` that gives every edge one width, or a neutral left colour of its
+ * variant, or of none, beats it. Of two declarations for one edge, the important one wins, as CSS has it,
  * and of two equally important ones the later in the CSS: a stylesheet's order, or the order
  * Tailwind compiles the classes in. With `bare`, a left width with no neutral colour draws one
  * too: the edge then takes the text's colour, as nothing in the app gives it the border's (the UI
@@ -126,9 +128,7 @@ function stripeAt(words: readonly string[], stripes: StripeParts, bare: boolean)
     const variant = variantOf(width);
     const covers = (set: Set<string>, wins: (word: string) => boolean) =>
       words.some((word) => set.has(word) && wins(word) && [variant, ""].includes(variantOf(word)));
-    const widthTakenAway =
-      covers(stripes.zeroLefts, (zero) => beats(zero, width)) ||
-      covers(stripes.resets, (reset) => beats(reset, width));
+    const widthTakenAway = covers(stripes.zeroLefts, (zero) => beats(zero, width));
     const neutralLeftWins = covers(stripes.neutralLefts, (left) =>
       colours.every((colour) => colour === left || beats(left, colour))
     );
