@@ -321,23 +321,33 @@ describe("AgentConversation", () => {
     expect(await screen.findByText("One. Two. Three.")).toBeDefined();
   });
 
-  test("LV-18 someone else's message is unboxed text under their face, name and issue", async () => {
+  test("LV-18 someone else's message is unboxed text under their face, name and issue chip", async () => {
     const at = Date.now() - 60_000;
+    answerReads(["/api/v1/issues/ACME-7"], () =>
+      json({ key: "ACME-7", status: "in_progress", title: "Fix the flaky suite" })
+    );
     await draw(true, [
       storedRead("m1", bob, "Ship it once review passes.", at, { issue_key: "ACME-7" }),
       storedRead("m2", { kind: "user", id: "reader" }, "Hold until Monday.", at + 1_000),
     ]);
-    const theirs = (await screen.findByText("Ship it once review passes.")).closest("article");
-    expect(theirs?.getAttribute("data-from")).toBe("other");
-    expect(theirs?.querySelector("header")?.textContent).toContain("bob");
+    const theirs = (await screen.findByText("Ship it once review passes.")).closest(
+      "article"
+    ) as HTMLElement;
+    expect(theirs.getAttribute("data-from")).toBe("other");
+    const line = theirs.querySelector("header") as HTMLElement;
+    expect(line.textContent).toContain("bob");
     // A person's face is their initial; only the reader's own turn is a box.
-    expect(theirs?.querySelector("header [data-slot=avatar]")?.textContent).toBe("B");
-    expect(theirs?.querySelector(".border, .bg-muted")).toBeNull();
-    expect(theirs?.querySelector("header")?.textContent).toContain("ACME-7");
-    // The issue is a ref to it, as every issue is.
-    expect(
-      within(theirs?.querySelector("header") as HTMLElement).getByRole("link", { name: /ACME-7/ })
-    ).toBeDefined();
+    expect(line.querySelector("[data-slot=avatar]")?.textContent).toBe("B");
+    for (const part of [theirs, line.nextElementSibling]) {
+      expect(part?.className).not.toMatch(/\b(border|bg-muted)\b/);
+    }
+    // The issue is a chip, as Linear's: its status glyph, its key and its title, a link to it.
+    const chip = await waitForExpectation(() =>
+      within(line).getByRole("link", { name: /ACME-7.*Fix the flaky suite/ })
+    );
+    expect(chip.getAttribute("data-ref")).toBe("issue");
+    expect(within(chip).getByRole("img", { name: "Status: In progress" })).toBeDefined();
+    expect(chip.className).toContain("border");
     const mine = (await screen.findByText("Hold until Monday.")).closest("article");
     expect(mine?.getAttribute("data-from")).toBe("person");
     expect(mine?.querySelector(".bg-muted")).not.toBeNull();

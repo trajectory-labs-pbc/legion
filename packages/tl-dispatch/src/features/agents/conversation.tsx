@@ -37,6 +37,7 @@ import {
   type RunState,
 } from "@/data/agent-presence";
 import { heldSendLine } from "@/data/held-send";
+import { useIssue } from "@/data/issues";
 import { listKeys } from "@/data/list-keys";
 import { ReadFailure } from "@/data/read-failure";
 import {
@@ -141,6 +142,22 @@ function HeldSendState({
   );
 }
 
+/** The issue a turn was sent on, as a quiet chip: its status glyph, its key and its title, from
+ *  the issue's own read, which upstream's events keep fresh. Until it answers, the key alone. */
+function TurnIssue({ issueKey }: { issueKey: string }): ReactNode {
+  const read = useIssue(issueKey);
+  const issue = read.state === "ready" ? read.data : undefined;
+  return (
+    <IssueRef
+      className="border border-border first:ml-0"
+      issueKey={issueKey}
+      status={issue?.status}
+      title={issue?.title}
+      variant="chip"
+    />
+  );
+}
+
 /** The turn's line about itself: the model that wrote it, cut to the line and whole in a tooltip
  *  (LV-24), "writing…" while it writes (LV-25), that the session replied through Dispatch
  *  (LV-19), the issue someone else sent it on (LV-18), and that it was edited (LV-23). */
@@ -153,8 +170,8 @@ function Byline({ turn }: { turn: Turn }): ReactNode {
         </Text>
       ) : null}
       {turn.issue === undefined ? null : (
-        <Text className="shrink-0" size="caption">
-          <IssueRef issueKey={turn.issue} />
+        <Text className="min-w-0" size="caption">
+          <TurnIssue issueKey={turn.issue} />
         </Text>
       )}
       {turn.edited === true ? (

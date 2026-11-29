@@ -139,6 +139,38 @@
   text-decoration-color: var(--foreground);
 }
 
+/* An issue a chat turn names: a quiet chip, its key muted before its title. Upstream draws a
+   resolved issue reference as its key in a bold span, then the title; until it resolves, or for
+   any other reference, the link stays a link. */
+[data-from] .tl-markdown .dispatch-markdown a[data-dispatch-ref]:has(> span.font-semibold) {
+  display: inline-flex;
+  align-items: baseline;
+  gap: calc(var(--spacing) * 1.5);
+  max-width: 100%;
+  padding-inline: calc(var(--spacing) * 1.5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--muted);
+  text-decoration: none;
+}
+
+[data-from] .tl-markdown .dispatch-markdown a[data-dispatch-ref]:has(> span.font-semibold):hover {
+  background: var(--secondary);
+}
+
+[data-from="person"]
+  .tl-markdown
+  .dispatch-markdown
+  a[data-dispatch-ref]:has(> span.font-semibold) {
+  background: var(--card);
+}
+
+[data-from] .tl-markdown .dispatch-markdown a[data-dispatch-ref] > span.font-semibold {
+  color: var(--muted-foreground);
+  font-weight: var(--font-weight-normal);
+  font-variant-numeric: tabular-nums;
+}
+
 .tl-markdown .dispatch-markdown hr {
   border-color: var(--border);
   margin-block: calc(var(--spacing) * 8);
