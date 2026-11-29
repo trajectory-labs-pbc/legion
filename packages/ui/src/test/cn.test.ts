@@ -21,7 +21,7 @@ const GROUPS = new Map([
   ["z-index", ["z", "20"]],
   ["transition-duration", ["duration", "300"]],
   ["opacity", ["opacity", "40"]],
-  ["radius", ["rounded", "lg"]],
+  ["radius", ["rounded", "2xl"]],
   ["shadow", ["shadow", "lg"]],
   ["spacing", ["h", "10"]],
 ] as const);
