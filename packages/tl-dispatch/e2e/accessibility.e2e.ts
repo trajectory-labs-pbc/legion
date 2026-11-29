@@ -456,13 +456,12 @@ const CONTROLS = [
   "[role=treeitem]",
   '[tabindex]:not([tabindex="-1"])',
 ].join(", ");
-/** PT2's holders (keyboard-and-feedback.md). HTML lets a `button` take the link, tree row or option
- *  role, not the row, region, group or tab panel role. */
+/** PT2's holders (keyboard-and-feedback.md). An option is none: it holds no control. HTML lets a
+ *  `button` take the link or tree row role, not the row, region, group or tab panel role. */
 const HOLDERS = [
   "a[href]:not([role])",
   "[role=link]",
   "[role=treeitem]",
-  "[role=option]",
   "[role=row]",
   `:not(${NATIVE_CONTROLS}):is([tabindex]:not([role]), [role=region], [role=group], [role=tabpanel])`,
 ].join(", ");
