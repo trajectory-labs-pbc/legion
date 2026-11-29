@@ -2,13 +2,15 @@ import { FilterChip, FilterChips } from "@legion/ui/blocks/filter-chips";
 import { ListRow } from "@legion/ui/blocks/list-row";
 import { ListView } from "@legion/ui/blocks/list-view";
 import { EmptyState } from "@legion/ui/blocks/states";
+import { Button } from "@legion/ui/components/button";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
-import { BotIcon } from "lucide-react";
+import { BotIcon, MegaphoneIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { type AgentRowFacts, useAgentsList } from "@/data/agents";
 import { usePageNavigate, usePageSearch } from "@/navigation/hooks";
+import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
 import { GroupGlyph, StateMark } from "@/parts/agent-state";
 import { useFoldGroups } from "@/parts/fold-group";
@@ -166,7 +168,16 @@ export function AgentsListPage(): ReactNode {
 
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      <ViewHeader count={list.state === "ready" ? rows.length : undefined} title="Agents" />
+      <ViewHeader
+        count={list.state === "ready" ? rows.length : undefined}
+        end={
+          <Button render={<PageLink page={routes.agents.broadcasts} />} size="sm" variant="ghost">
+            <MegaphoneIcon />
+            Broadcasts
+          </Button>
+        }
+        title="Agents"
+      />
       {machines.length === 0 ? null : (
         <FilterChips>
           <FilterChip
