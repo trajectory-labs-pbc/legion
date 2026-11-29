@@ -18,7 +18,8 @@ const NAMESPACES = {
   shadow: { theme: "shadow" },
   spacing: { theme: "spacing" },
 } as const satisfies Record<string, { theme: string } | { classGroup: string }>;
-const ALIAS = new RegExp(`^--(${Object.keys(NAMESPACES).join("|")})-(.+)$`);
+// A reset (`--shadow-*: initial`) clears a namespace and names no class.
+const ALIAS = new RegExp(`^--(${Object.keys(NAMESPACES).join("|")})-([^*]+)$`);
 
 /** The theme's own token classes, read from `theme.css`'s `@theme` blocks, as cn's extension. */
 export function cnExtension(css = readFileSync(join(src, "styles", "theme.css"), "utf8")) {
