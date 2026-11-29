@@ -4,6 +4,8 @@ import { describe, expect, it } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import postcss from "postcss";
+
 import { cn } from "#registry/legion/lib/utils";
 
 import { CN_TABLES, cnTablesSource } from "../../scripts/cn-tables";
@@ -23,15 +25,19 @@ const GROUPS = new Map([
 // Tailwind's own sizes, which cn knows without the theme: a T-shirt size or a number.
 const TAILWIND_SIZE = /^(\d+(\.\d+)?)?(xs|sm|md|lg|xl)$|^\d+(\.\d+)?$/;
 
-// The theme's own token classes: every alias in its `@theme` block that is not one of Tailwind's
+// The theme's own token classes: every alias in its `@theme` blocks that is not one of Tailwind's
 // sizes, as a layer, a fade, the disabled look, a corner, a shadow or a row height. Each holds
 // its class, a size of its group and its namespace.
-const theme = readFileSync(join(src, "styles/theme.css"), "utf8");
-const themeStart = theme.indexOf("@theme inline {");
-const themeBlock = theme.slice(themeStart, theme.indexOf("\n}", themeStart));
+const aliases: string[] = [];
+postcss.parse(readFileSync(join(src, "styles/theme.css"), "utf8")).walkAtRules("theme", (block) => {
+  block.walkDecls((decl) => {
+    aliases.push(decl.prop);
+  });
+});
 const TOKENS = [...GROUPS].flatMap(([namespace, [prefix, size]]) =>
-  [...themeBlock.matchAll(new RegExp(`--${namespace}-([\\w-]+)\\s*:`, "g"))]
-    .map((match) => match[1] ?? "")
+  aliases
+    .filter((alias) => alias.startsWith(`--${namespace}-`))
+    .map((alias) => alias.slice(`--${namespace}-`.length))
     .filter((name) => !TAILWIND_SIZE.test(name))
     .map((name) => [`${prefix}-${name}`, `${prefix}-${size}`, namespace] as const)
 );
