@@ -323,6 +323,11 @@
   }
 }
 
+/* A scroller whose code keeps the reader's place itself, so the browser's anchoring stays out. */
+@utility overflow-anchor-none {
+  overflow-anchor: none;
+}
+
 /* A scroller whose centred column lines up with a centred box outside it: the bar's room is kept
    on both edges, drawn or not, so the column's centre stays the page's. */
 @utility scrollbar-gutter-both {
@@ -333,9 +338,4 @@
    `svg`, its shapes take it. */
 @utility icon-stroke {
   stroke-width: var(--icon-stroke);
-}
-
-/* A scroller whose code keeps the reader's place itself, so the browser's anchoring stays out. */
-@utility overflow-anchor-none {
-  overflow-anchor: none;
 }
