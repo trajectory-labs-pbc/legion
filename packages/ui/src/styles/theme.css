@@ -14,6 +14,9 @@
 @theme inline {
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* A code block in a chat turn: 13 px on a 20 px line, a step under the turn's 14 px. */
+  --text-code: 0.8125rem;
+  --text-code--line-height: calc(var(--spacing) * 5);
   /* Every corner is a step of the one --radius. */
   --radius-sm: calc(var(--radius) * 0.5);
   --radius-md: calc(var(--radius) * 0.75);

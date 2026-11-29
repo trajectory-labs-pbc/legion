@@ -264,7 +264,7 @@ describe("AgentConversation", () => {
     expect(first.closest("article")?.contains(models[0] ?? null)).toBe(true);
   });
 
-  test("LV-25 a turn still streaming says writing… on its line, and stops once it settles", async () => {
+  test("LV-25 a turn still streaming says Writing… on its line, and stops once it settles", async () => {
     await draw(true);
     const turn = (streaming: boolean) =>
       messageFrame(1, {
@@ -275,7 +275,7 @@ describe("AgentConversation", () => {
         parts: [{ type: "text", text: "Looking." }],
       });
     replay([turn(true)]);
-    expect(screen.getByTestId("agent-message-writing").textContent).toBe("writing…");
+    expect(screen.getByTestId("agent-message-writing").textContent).toBe("Writing…");
     replay([turn(false)]);
     expect(screen.queryByTestId("agent-message-writing")).toBeNull();
   });
@@ -505,7 +505,8 @@ describe("AgentConversation", () => {
     expect(presence()).toBe("Running. Connection: Live");
     const mark = screen.getByTestId("agent-presence");
     expect(mark.closest("[data-slot=record-header]")).not.toBeNull();
-    expect(mark.className).toContain("bg-foreground");
+    // Muted, never the bar's brightest mark (in dark the foreground is near white).
+    expect(mark.className.split(" ")).toContain("bg-muted-foreground");
     expect(mark.textContent).toBe("");
   });
 
@@ -1240,7 +1241,7 @@ describe("AgentConversation", () => {
           parts: [{ type: "text", text: "Working on it" }],
         }),
       ]);
-      expect(screen.getByText("writing…")).toBeDefined();
+      expect(screen.getByText("Writing…")).toBeDefined();
       await sendText("Also lint.");
       await waitForExpectation(() => expect(posted).toHaveLength(1));
       expect(posted[0]).toMatchObject({ body: "Also lint.", delivery: "steer" });
