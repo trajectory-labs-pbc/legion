@@ -51,7 +51,7 @@ import {
   TurnMarkdown,
   TurnsSkeleton,
 } from "@/parts/conversation";
-import { AgentBreadcrumb, IssueRef, RecordCopies } from "@/parts/refs";
+import { ActorFace, AgentBreadcrumb, IssueRef, RecordCopies } from "@/parts/refs";
 import { ForkView } from "@/upstream/mark";
 import { ErrorBoundary, useDocumentTitle, useFootInset } from "@/upstream/shell";
 
@@ -149,7 +149,7 @@ function Byline({ turn }: { turn: Turn }): ReactNode {
     <>
       {turn.viaDispatch === true ? (
         <Text className="shrink-0" data-testid="agent-dispatch-reply" size="caption" tone="muted">
-          Reply via Dispatch
+          via Dispatch
         </Text>
       ) : null}
       {turn.issue === undefined ? null : (
@@ -198,7 +198,14 @@ function TurnView({ turn, now, sends }: { turn: Turn; now: Date; sends: Sends })
   return (
     <Message
       byline={<Byline turn={turn} />}
-      card={turn.viaDispatch === true}
+      face={
+        turn.from === "person" ? undefined : (
+          <ActorFace
+            kind={turn.from === "agent" ? "agent" : (turn.authorKind ?? "person")}
+            name={turn.author}
+          />
+        )
+      }
       from={turn.from}
       id={turn.key}
       name={turn.author}

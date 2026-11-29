@@ -318,7 +318,7 @@ describe("AgentConversation", () => {
     expect(await screen.findByText("One. Two. Three.")).toBeDefined();
   });
 
-  test("LV-18 someone else's message is theirs, at the left with its author and issue", async () => {
+  test("LV-18 someone else's message is unboxed text under their face, name and issue", async () => {
     const at = Date.now() - 60_000;
     await draw(true, [
       storedRead("m1", bob, "Ship it once review passes.", at, { issue_key: "ACME-7" }),
@@ -327,6 +327,9 @@ describe("AgentConversation", () => {
     const theirs = (await screen.findByText("Ship it once review passes.")).closest("article");
     expect(theirs?.getAttribute("data-from")).toBe("other");
     expect(theirs?.querySelector("header")?.textContent).toContain("bob");
+    // A person's face is their initial; only the reader's own turn is a box.
+    expect(theirs?.querySelector("header [data-slot=avatar]")?.textContent).toBe("B");
+    expect(theirs?.querySelector(".border, .bg-muted")).toBeNull();
     expect(theirs?.querySelector("header")?.textContent).toContain("ACME-7");
     // The issue is a ref to it, as every issue is.
     expect(
@@ -334,16 +337,20 @@ describe("AgentConversation", () => {
     ).toBeDefined();
     const mine = (await screen.findByText("Hold until Monday.")).closest("article");
     expect(mine?.getAttribute("data-from")).toBe("person");
+    expect(mine?.querySelector(".bg-muted")).not.toBeNull();
   });
 
-  test("LV-19 the session's reply through Dispatch is a card labelled as one", async () => {
+  test("LV-19 the session's reply through Dispatch is its turn, its line saying via Dispatch", async () => {
     await draw(true, [storedRead("r1", planner, "Merged.", Date.now() - 60_000)]);
     const reply = (await screen.findByText("Merged.")).closest("article");
     expect(reply?.getAttribute("data-from")).toBe("agent");
-    expect(reply?.querySelector('[data-testid="agent-dispatch-reply"]')?.textContent).toBe(
-      "Reply via Dispatch"
+    const line = reply?.querySelector("header");
+    expect(line?.querySelector('[data-testid="agent-dispatch-reply"]')?.textContent).toBe(
+      "via Dispatch"
     );
-    expect(reply?.querySelector(".border")).not.toBeNull();
+    // The agent's face leads the line, and the turn has no box.
+    expect(line?.querySelector("[data-slot=avatar] svg")).not.toBeNull();
+    expect(reply?.querySelector(".border")).toBeNull();
   });
 
   test("LV-21 a `!command`'s report shows once, the session's repeat of it nowhere", async () => {
