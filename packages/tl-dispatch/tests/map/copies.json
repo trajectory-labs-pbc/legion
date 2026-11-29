@@ -474,7 +474,10 @@
     "part": "*",
     "copy": "src/features/machine-login/machine-logins.tsx",
     "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "0ee3aa5cad6b6d25af2c57c3ce8d3b0a8d436a154d6f744363ea6a482221bd78"
+    "sha256": "0ee3aa5cad6b6d25af2c57c3ce8d3b0a8d436a154d6f744363ea6a482221bd78",
+    "also": [
+      "src/features/settings/revocable.tsx"
+    ]
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/pending.ts",
@@ -720,5 +723,23 @@
     "sha256": "af788fb1f5411f01dcbe6f13c4baf8a7bab640eb6c356456a6a49fef5d3237ef",
     "outcome": "ported",
     "reason": "Settings is the fork's page of sections"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/credentials/GrantsSection.tsx",
+    "part": "*",
+    "copy": "src/features/settings/credentials.tsx",
+    "commit": "bd374655e19871003121807fbdaf0ab473590464",
+    "sha256": "dd91aa54534dcd51d9923a39b30557bf96c7bb31845c129784f5270eec81f3f7",
+    "outcome": "ported",
+    "reason": "Live grants is a fork settings section over the fork's revocable table"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/credentials/SignInsSection.tsx",
+    "part": "*",
+    "copy": "src/features/settings/credentials.tsx",
+    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
+    "sha256": "beace998298d8a7a8eb3016e3e44bbc81b390c8db9e505a43193973215b94d33",
+    "outcome": "ported",
+    "reason": "Sign-ins is a fork settings section over the fork's revocable table; Revoke asks in a dialog"
   }
 ]

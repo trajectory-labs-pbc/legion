@@ -21,4 +21,5 @@ export { credentialCapabilitiesQuery } from "@upstream-dispatch/features/credent
 export { credentialGrantsQuery } from "@upstream-dispatch/features/credentials/grants";
 export { machineLoginsQuery } from "@upstream-dispatch/features/credentials/machineLogins";
 export { credentialPendingQuery } from "@upstream-dispatch/features/credentials/pending";
+export { signInsQuery } from "@upstream-dispatch/features/credentials/signins";
 export { agentsQuery } from "@upstream-dispatch/features/refs/agent-registry";

@@ -40,6 +40,7 @@ export type {
   MyAnswerRow,
   MyRepliesResponse,
   MyReplyRow,
+  PersonSignInResp,
   Priorities,
   PriorityRow,
   Project,

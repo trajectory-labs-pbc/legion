@@ -66,10 +66,12 @@ export const sharedViews: Readonly<Record<string, readonly string[]>> = {
 export const replacedViews: readonly string[] = [
   "features/credentials/CredentialDecisionButtons.tsx",
   "features/credentials/CredentialRecordFacts.tsx",
+  "features/credentials/GrantsSection.tsx",
   "features/credentials/MachineLoginPage.tsx",
   "features/credentials/MachineLoginRoute.tsx",
   "features/credentials/MachineLoginsSection.tsx",
   "features/credentials/RevocableList.tsx",
+  "features/credentials/SignInsSection.tsx",
   "features/issue-page/IssuePagePreference.tsx",
   "features/settings/SettingsPage.tsx",
   "features/shell/NotFoundPage.tsx",

@@ -12,11 +12,10 @@ import {
   AgentTokensSection,
   ArchitectureSourcesSection,
   DeliverySettingsForm,
-  GrantsSection,
   LegionDaemonsSection,
   ProjectsSection,
-  SignInsSection,
 } from "@/upstream/views/settings";
+import { GrantsSection, SignInsSection } from "./credentials";
 
 /** The one control that turns the new issue page on or off for the reader, in this browser. */
 function IssuePagePreference(): ReactNode {
