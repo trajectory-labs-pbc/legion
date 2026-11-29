@@ -112,17 +112,12 @@ describe("NavigationPanel", () => {
     expect(await iconButtonsOf(wide)).toEqual(["Search", "New issue", "Hide sidebar"]);
   });
 
-  test("when the account menu's code fails, the name row shows the name and a Reload icon, not an error card", async () => {
-    const container = mount(
-      <div className="flex h-11 items-center gap-1">
-        <AccountMenuFailed />
-      </div>
-    );
-    const row = container.querySelector("div.h-11");
-    expect(row?.textContent).toBe("Dispatch");
-    expect(row?.querySelector("h2")).toBeNull();
-    expect(row?.querySelector('[role="alert"]')).toBeNull();
-    expect(await iconButtonNames(row)).toEqual(["Could not load the account menu. Reload"]);
+  test("AccountMenuFailed draws the name and a Reload icon, with no heading and no alert", async () => {
+    const container = mount(<AccountMenuFailed />);
+    expect(container.textContent).toBe("Dispatch");
+    expect(container.querySelector("h2")).toBeNull();
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(await iconButtonNames(container)).toEqual(["Could not load the account menu. Reload"]);
   });
 
   test("the account is the app's name at the top, and the panel ends with its navigation", () => {
