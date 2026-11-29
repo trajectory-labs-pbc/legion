@@ -286,6 +286,13 @@ const REFUSED: readonly [string, string, string][] = [
   // width of a variant Tailwind puts after the shorthand.
   ["tsx", '<p className="!border-l-4 [border:solid_var(--primary)]">', "coloured left border"],
   ["tsx", '<p className="md:border-l-4 [border:solid_var(--primary)]">', "coloured left border"],
+  // In a class list, of two equal declarations for one edge the later in the compiled CSS wins:
+  // Tailwind puts `[border-color:...]` before `border-primary`.
+  [
+    "tsx",
+    '<p className="border-l-4 [border-color:var(--primary)_var(--border)] border-primary">',
+    "coloured left border",
+  ],
 ];
 
 const ALLOWED: readonly [string, string][] = [
