@@ -55,15 +55,4 @@ function ErrorState(props: StateMessageProps) {
   return <StateMessage role="alert" slot="error-state" {...props} />;
 }
 
-/** A view whose read is under way: still, with no spinner and no shimmer. `children` is the
- *  view's own placeholder, such as its rows or its frame; `label` is what a reader hears. The
- *  caller waits about 200 ms before it draws this (ES4), so a quick read draws none. */
-function LoadingState({ label, children }: { label: string; children?: ReactNode }) {
-  return (
-    <div aria-label={label} className="w-full" data-slot="loading-state" role="status">
-      {children}
-    </div>
-  );
-}
-
-export { EmptyState, ErrorState, LoadingState, type StateMessageProps };
+export { EmptyState, ErrorState, type StateMessageProps };

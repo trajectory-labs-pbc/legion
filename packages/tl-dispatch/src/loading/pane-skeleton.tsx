@@ -1,4 +1,4 @@
-import { LoadingState } from "@legion/ui/blocks/states";
+import { LoadingState } from "@legion/ui/blocks/loading-state";
 import { Skeleton } from "@legion/ui/components/skeleton";
 import type { ReactNode } from "react";
 

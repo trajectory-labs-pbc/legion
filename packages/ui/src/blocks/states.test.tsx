@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { render, screen } from "@testing-library/react";
 
-import { EmptyState, ErrorState, LoadingState } from "#registry/legion/blocks/states";
+import { EmptyState, ErrorState } from "#registry/legion/blocks/states";
 
 describe("EmptyState", () => {
   it("shows a muted icon, a one-line title, one sentence and its one action, across the width", () => {
@@ -52,19 +52,5 @@ describe("ErrorState", () => {
     const alert = screen.getByRole("alert");
     expect(alert.textContent).toContain("Something went wrong");
     expect(alert.contains(screen.getByRole("button", { name: "Retry" }))).toBe(true);
-  });
-});
-
-describe("LoadingState", () => {
-  it("is a status named by its label, around its still placeholder", () => {
-    render(
-      <LoadingState label="Loading the list">
-        <div data-testid="rows" />
-      </LoadingState>
-    );
-    const status = screen.getByRole("status", { name: "Loading the list" });
-    expect(status.hasAttribute("aria-busy")).toBe(false);
-    expect(status.contains(screen.getByTestId("rows"))).toBe(true);
-    expect(status.querySelector("[data-slot=spinner]")).toBeNull();
   });
 });

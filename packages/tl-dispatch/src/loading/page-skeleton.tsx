@@ -1,6 +1,6 @@
 import { GroupHeaderSkeleton, ListRowSkeleton } from "@legion/ui/blocks/list-row-skeleton";
+import { LoadingState } from "@legion/ui/blocks/loading-state";
 import { RecordFrameSkeleton } from "@legion/ui/blocks/record-header";
-import { LoadingState } from "@legion/ui/blocks/states";
 import { Skeleton } from "@legion/ui/components/skeleton";
 import { useHeaderStart } from "@legion/ui/lib/header-start";
 import { headerBarClass } from "@legion/ui/lib/header-styles";

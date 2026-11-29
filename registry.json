@@ -1455,6 +1455,18 @@
       ]
     },
     {
+      "name": "loading-state",
+      "type": "registry:block",
+      "dependencies": [],
+      "files": [
+        {
+          "path": "packages/ui/src/blocks/loading-state.tsx",
+          "type": "registry:component",
+          "target": "@components/loading-state.tsx"
+        }
+      ]
+    },
+    {
       "name": "message-page",
       "type": "registry:block",
       "dependencies": ["class-variance-authority@0.7.1", "cn@0.2.6"],
