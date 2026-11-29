@@ -44,6 +44,7 @@ import { contextShare } from "@/upstream/logic/context";
 import { agentMessagesQuery } from "@/upstream/queries";
 
 import {
+  headerDot,
   type ListFact,
   livePresence,
   type Presence,
@@ -51,6 +52,7 @@ import {
   type SilenceTexts,
   silenceTexts,
 } from "./agent-presence";
+import { useAgentRow } from "./agents";
 import { type DraftPick, keptPicks, writtenPicks } from "./draft-picks";
 import { type Edit, REFERENCE_HINT, useReferencePicker } from "./reference-picker";
 import { useSession } from "./session";
@@ -473,7 +475,8 @@ export function useAgentConversation(sessionId: string, front: boolean) {
   const agentName = text.sessionText(sessionId, undefined);
   const list = useAgents(true, true);
   const runState: RunState = useAgentRegistry(true).state(sessionId);
-  const agent = list.agents.find((row) => row.session_id === sessionId);
+  const row = useAgentRow(sessionId);
+  const agent = list.agents.find((listed) => listed.session_id === sessionId);
   const [picked, setPicked] = useState<MessageDeliveryMode | null>(null);
   const { modes, mode, noDelivery } = deliveryChoice({
     capabilities: agent === undefined ? undefined : (agent.capabilities ?? []),
@@ -541,10 +544,12 @@ export function useAgentConversation(sessionId: string, front: boolean) {
   });
   return {
     agentName,
-    /** Whether the session runs, which the mark beside its name shows. */
-    runState,
+    /** The session's row on the Agents page, whose group mark leads its name. */
+    row,
+    /** Whether the session runs and the view's connection to it, which the dot after its name
+     *  says. */
+    dot: headerDot(runState, presence),
     status: stream.status satisfies AgentStreamStatus,
-    presence,
     silence,
     listRead,
     /** When the session was last seen, while the list holds it as having missed its heartbeats. */

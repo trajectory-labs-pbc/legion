@@ -85,6 +85,18 @@ export function useAgentsList(): Read<readonly AgentGroupRows[]> {
   return { state: "ready", data: groups, refreshError: read.refreshError };
 }
 
+/** One session's row as the Agents page draws it, from the same read and rules, so its group
+ *  mark is the same wherever it shows; undefined while the list is not read or does not hold it. */
+export function useAgentRow(sessionId: string): AgentRowFacts | undefined {
+  const list = useAgentsList();
+  if (list.state !== "ready") return undefined;
+  for (const group of list.data) {
+    const row = group.rows.find((candidate) => candidate.sessionId === sessionId);
+    if (row !== undefined) return row;
+  }
+  return undefined;
+}
+
 /** An agent's name as the registry knows it, else its short session id. */
 export function useAgentName(sessionId: string): string {
   return useAgentText().sessionText(sessionId, undefined);

@@ -3,7 +3,6 @@ import { RecordHeader } from "@legion/ui/blocks/record-header";
 import { EmptyState } from "@legion/ui/blocks/states";
 import { Alert, AlertTitle } from "@legion/ui/components/alert";
 import { Button } from "@legion/ui/components/button";
-import { StateGlyph, type StateShape } from "@legion/ui/components/state-glyph";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
 import { Trace } from "@legion/ui/components/trace";
@@ -28,13 +27,10 @@ import {
 } from "@/data/agent-conversation";
 import {
   AGENT_LIST_REFILLING,
+  type HeaderDot,
   NOTHING_YET_DESCRIPTION,
   NOTHING_YET_TITLE,
-  PRESENCE,
-  type Presence,
   type PresenceView,
-  RUN_STATE_LABEL,
-  type RunState,
 } from "@/data/agent-presence";
 import { heldSendLine } from "@/data/held-send";
 import { useIssue } from "@/data/issues";
@@ -63,6 +59,7 @@ import {
   ComposerTools,
   composerList,
 } from "./composer-tools";
+import { StateMark } from "./state-mark";
 
 const STATE_WORDS: Record<TurnState, string> = {
   queued: "Queued",
@@ -279,18 +276,18 @@ const DOT_TONE: Record<PresenceView["tone"], string> = {
   failed: "bg-danger",
 };
 
-/** The view's connection to the session, as a small dot after the agent's name in the bar, its
- *  title in a tooltip (LV-4, LV-5). The dot is the foreground's when live and takes a colour only
- *  when the connection failed. The bar says no sentence: the line above the turns says why it is
+/** Whether the session runs, in upstream's words (LV-2), and the view's connection to it (LV-4,
+ *  LV-5), as a small dot after the agent's name in the bar, its words in a tooltip. The dot is the
+ *  foreground's when live and takes a colour only when the connection failed or the session
+ *  missed its heartbeats. The bar says no sentence: the line above the turns says why it is
  *  silent. */
-function PresenceMark({ presence }: { presence: Presence }): ReactNode {
-  const view = PRESENCE[presence];
+function PresenceMark({ dot }: { dot: HeaderDot }): ReactNode {
   return (
-    <LabelTooltip label={view.title}>
+    <LabelTooltip label={dot.title}>
       <span className="flex size-5 shrink-0 items-center justify-center">
         <span
-          aria-label={view.kind === "connection" ? `Connection: ${view.label}` : view.label}
-          className={cn("size-2 rounded-full", DOT_TONE[view.tone])}
+          aria-label={dot.label}
+          className={cn("size-2 rounded-full", DOT_TONE[dot.tone])}
           data-testid="agent-presence"
           role="img"
         />
@@ -328,26 +325,6 @@ function ListReadNote({ read }: { read: Exclude<ListRead, "current"> }): ReactNo
     <Alert data-testid="agent-list-unreachable" size="compact" variant="danger">
       <AlertTitle>Could not check the live session list — Envoy listener unreachable.</AlertTitle>
     </Alert>
-  );
-}
-
-/** The running states in the Agents list's glyphs: a pie while it runs, the cross when it missed
- *  its heartbeats, the dashed ring of a session not heard from, and a dot in it while unknown. */
-const RUN_STATE_SHAPE: Record<RunState, StateShape> = {
-  running: { kind: "pie", level: 2 },
-  unresponsive: { kind: "cross" },
-  "not-running": { kind: "dashed" },
-  unknown: { kind: "dashed-dot" },
-};
-
-/** Whether the agent runs, beside its name: a glyph that names its state (LV-2). */
-function RunStateMark({ state }: { state: RunState }): ReactNode {
-  return (
-    <StateGlyph
-      data-run-state={state}
-      label={RUN_STATE_LABEL[state]}
-      shape={RUN_STATE_SHAPE[state]}
-    />
   );
 }
 
@@ -471,12 +448,10 @@ export function AgentConversation({
             breadcrumb={
               <AgentBreadcrumb
                 name={conversation.agentName}
-                presence={
-                  conversation.presence === undefined ? null : (
-                    <PresenceMark presence={conversation.presence} />
-                  )
+                presence={<PresenceMark dot={conversation.dot} />}
+                state={
+                  conversation.row === undefined ? null : <StateMark agent={conversation.row} />
                 }
-                state={<RunStateMark state={conversation.runState} />}
               />
             }
             end={
