@@ -47,12 +47,12 @@ export async function tooltipOf(element: Element) {
 export async function iconButtonNames(
   row: Element | null | undefined,
   skip: (button: HTMLButtonElement) => boolean = () => false
-): Promise<(string | null)[]> {
-  const names: (string | null)[] = [];
+): Promise<string[]> {
+  const names: string[] = [];
   for (const button of row?.querySelectorAll("button") ?? []) {
     if (skip(button)) continue;
-    const name = button.getAttribute("aria-label");
-    expect(name).toBeTruthy();
+    const name = button.getAttribute("aria-label") ?? "";
+    expect(name).not.toBe("");
     expect(button.textContent).toBe("");
     expect(button.querySelector("svg")).not.toBeNull();
     const tooltip = await tooltipOf(button);

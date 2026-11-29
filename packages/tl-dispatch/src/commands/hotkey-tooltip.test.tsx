@@ -1,7 +1,7 @@
 import { describe, expect, jest, spyOn, test } from "bun:test";
 import { act, createRef } from "react";
 import { mount } from "../../tests/mount";
-import { settle } from "../../tests/react";
+import { iconButtonNames, settle } from "../../tests/react";
 import { specsFor } from "../../tests/specs";
 import { realClock, tick } from "../../tests/upstream";
 import { appCatalog } from "./app-catalog";
@@ -158,20 +158,6 @@ describe("LabelIconButton", () => {
     expect(control?.getAttribute("aria-label")).toBe("Close navigation");
     expect(control?.textContent).toBe("");
     expect(ref.current).toBe(control);
-    jest.useFakeTimers();
-    try {
-      settle(() => {
-        control?.dispatchEvent(
-          new PointerEvent("pointerenter", { bubbles: true, pointerType: "mouse" })
-        );
-        control?.dispatchEvent(new MouseEvent("mouseenter", { bubbles: true }));
-        control?.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
-      });
-      await tick(600);
-      const popup = document.querySelector('[data-slot="tooltip-content"]');
-      expect(popup?.textContent).toBe("Close navigation");
-    } finally {
-      realClock();
-    }
+    expect(await iconButtonNames(view.container)).toEqual(["Close navigation"]);
   });
 });

@@ -103,6 +103,14 @@ const OUT = { rows: undefined, fault: undefined };
 const faultOf = (retry: () => void) => ({ retrying: false, retry });
 const failedRead = (retry: () => void) => ({ rows: undefined, fault: faultOf(retry) });
 const PROJECT = { key: "CORE", text: "Core", openAsks: 0, current: false };
+/** A sidebar that lists only these projects. */
+const withProjects = (projects: readonly (typeof PROJECT)[]): SidebarData => ({
+  destinations: [],
+  pinnedAgents: readOf([]),
+  inLiveView: false,
+  pinnedIssues: readOf([]),
+  projects: readOf(projects),
+});
 
 const destination = (name: NavName, count?: SidebarData["destinations"][number]["count"]) => {
   const { label, icon, route } = NAV_DESTINATIONS[name];
@@ -210,36 +218,24 @@ describe("the sidebar", () => {
   });
 
   test("a project's row shows its name once, and its key in the tooltip", async () => {
-    const data: SidebarData = {
-      destinations: [],
-      pinnedAgents: readOf([]),
-      inLiveView: false,
-      pinnedIssues: readOf([]),
-      projects: readOf([PROJECT]),
-    };
-    const container = mountView(data);
+    const container = mountView(withProjects([PROJECT]));
     const row = container.querySelector<HTMLElement>('a[href="/projects/CORE"]');
     if (row === null) throw new Error("no project row");
     expect(row.textContent).toBe("Core");
     expect((await tooltipOf(row)).text).toBe("CORE");
   });
 
-  test("two projects that share a name, or one with none, show their keys in the row too", async () => {
-    const data: SidebarData = {
-      destinations: [],
-      pinnedAgents: readOf([]),
-      inLiveView: false,
-      pinnedIssues: readOf([]),
-      projects: readOf([
+  test("two projects that share a name, or one with none, show their keys in the row, not a tooltip", async () => {
+    const container = mountView(
+      withProjects([
         PROJECT,
         { ...PROJECT, key: "CORE2" },
         { ...PROJECT, key: "OPS", text: "Ops" },
         { ...PROJECT, key: "BARE", text: "" },
         // Named as the nameless project's key reads: both rows show their keys.
         { ...PROJECT, key: "LOUD", text: "BARE" },
-      ]),
-    };
-    const container = mountView(data);
+      ])
+    );
     const text = (key: string) =>
       container.querySelector(`a[href="/projects/${key}"]`)?.textContent ?? null;
     expect([text("CORE"), text("CORE2"), text("OPS"), text("BARE"), text("LOUD")]).toEqual([
