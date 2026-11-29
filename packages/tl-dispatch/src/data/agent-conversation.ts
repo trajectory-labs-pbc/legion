@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import {
+  type Agent,
   type AgentStreamCommand,
   type AgentStreamMessage,
   type AgentStreamToolResult,
@@ -29,6 +30,7 @@ import {
 } from "@/upstream/logic/agents";
 import { agentMessagesQuery } from "@/upstream/queries";
 
+import { contextWindow } from "./context-window";
 import { type Edit, REFERENCE_HINT, useReferencePicker } from "./reference-picker";
 import { useSession } from "./session";
 import { useSessionSettings } from "./session-settings";
@@ -257,6 +259,21 @@ export function composerPlaceholder({
     : `Message ${agentName} — delivered as ${MODE_LABELS[mode]}${commands ? ", / for commands" : ""}…`;
 }
 
+/** Where the session runs, as the row under upstream's box shows it: the machine and the working
+ *  directory of a session the live list holds; that it may have ended, for one a current list
+ *  does not hold; and nothing while the list is not current, since its absence says nothing. */
+export type SessionPlace =
+  | { readonly kind: "listed"; readonly host: string; readonly dir: string }
+  | { readonly kind: "unlisted" };
+
+export function sessionPlace(
+  agent: Pick<Agent, "host" | "dir"> | undefined,
+  current: boolean
+): SessionPlace | undefined {
+  if (agent !== undefined) return { kind: "listed", host: agent.host, dir: agent.dir };
+  return current ? { kind: "unlisted" } : undefined;
+}
+
 /** The commands `/` lists: the session's own, but none in a BTW, a side question the session
  *  answers rather than input it runs, and none for a session that sent no list. */
 export function offeredCommands(
@@ -363,6 +380,10 @@ export function useAgentConversation(sessionId: string, front: boolean) {
       take(references.open ? references.press(key) : slash.press(key)),
     /** The line under the box: how each door opens, and who a pick tells. */
     hint: REFERENCE_HINT,
+    /** The machine and directory the session runs in, or that it may have ended. */
+    place: sessionPlace(agent, agents.current),
+    /** How full the session's context window is, from its newest figures. */
+    context: contextWindow(stream.conversation.context),
     caret: { follow: setCaret, placed },
     /** Why the session takes no message, for a listed session whose list holds no mode. */
     noDelivery: warning,

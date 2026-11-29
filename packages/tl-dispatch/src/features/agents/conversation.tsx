@@ -182,6 +182,7 @@ export function AgentConversation({
           <ComposerLines
             hint={{ id: hintId, text: conversation.hint }}
             notice={conversation.settings.notice}
+            place={conversation.place}
             status={conversation.settings.status}
           />
         }

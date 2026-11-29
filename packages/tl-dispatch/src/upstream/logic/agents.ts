@@ -1,5 +1,6 @@
 // Upstream's reading of agents and their conversations: the groups of the Agents page, the order
 // inside a group, what waits on the reader, and a session's conversation as the stream holds it.
+export { type ContextUsage, contextShare } from "@upstream-dispatch/components/ContextRing";
 export {
   type AgentConversation,
   type SessionSettingsView,

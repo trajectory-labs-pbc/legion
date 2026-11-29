@@ -12,6 +12,7 @@ describe("ComposerLines", () => {
       <ComposerLines
         hint={HINT}
         notice={undefined}
+        place={undefined}
         status={{
           words: "The session answered: ",
           reply: { body: "Model set to anthropic/opus.", id: "m2", tree: undefined },
@@ -28,6 +29,7 @@ describe("ComposerLines", () => {
       <ComposerLines
         hint={HINT}
         notice="This session switches its model and thinking level only at its own terminal."
+        place={undefined}
         status={undefined}
       />
     );
@@ -46,6 +48,7 @@ describe("ComposerLines", () => {
         <ComposerLines
           hint={{ id: "hint", text: REFERENCE_HINT }}
           notice={undefined}
+          place={undefined}
           status={undefined}
         />
       </>
@@ -53,5 +56,30 @@ describe("ComposerLines", () => {
     expect(screen.getByRole("textbox", { name: "Message" })).toHaveAccessibleDescription(
       "Type @ for an agent, a role or a person, # for an issue, [[ for anything else. A picked agent or role gets a link, and a picked person shows as a name without one. Nobody you pick is told. The message goes to this agent."
     );
+  });
+
+  test("LV-59 LV-60 the row under the box names the machine, and the directory whole in its title", () => {
+    mount(
+      <ComposerLines
+        hint={HINT}
+        notice={undefined}
+        place={{ kind: "listed", host: "build-host", dir: "/workspaces/planner" }}
+        status={undefined}
+      />
+    );
+    expect(screen.getByTitle("The machine this session runs on").textContent).toBe("build-host");
+    expect(screen.getByTitle("/workspaces/planner").textContent).toBe("/workspaces/planner");
+  });
+
+  test("LV-61 a session the live list no longer holds may have ended", () => {
+    mount(
+      <ComposerLines
+        hint={HINT}
+        notice={undefined}
+        place={{ kind: "unlisted" }}
+        status={undefined}
+      />
+    );
+    expect(screen.getByText("Not in the live session list — it may have ended.")).toBeDefined();
   });
 });

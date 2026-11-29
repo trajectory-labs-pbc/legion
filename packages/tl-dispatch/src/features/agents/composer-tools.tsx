@@ -3,7 +3,14 @@ import type { ReactNode } from "react";
 
 import type { useAgentConversation } from "@/data/agent-conversation";
 import type { SettingControl, SwitchRequest } from "@/data/session-settings";
-import { type ComposerList, PickerMenu, TriggerList, triggerRowId } from "@/parts/conversation";
+import {
+  ComposerHelp,
+  type ComposerList,
+  ContextMeter,
+  PickerMenu,
+  TriggerList,
+  triggerRowId,
+} from "@/parts/conversation";
 
 type Conversation = ReturnType<typeof useAgentConversation>;
 
@@ -49,10 +56,11 @@ function Setting({
 /**
  * The composer's foot-row controls before Send, as shadcn's Model Selector sets them: how a
  * message is delivered, then the session's model and its thinking level, each a menu where the
- * session takes a switch from here and its value alone where it does not.
+ * session takes a switch from here and its value alone where it does not. Beside Send stand how
+ * full the context window is and the question mark that says what the box does.
  */
 export function ComposerTools({ conversation }: { conversation: Conversation }): ReactNode {
-  const { delivery, settings } = conversation;
+  const { context, delivery, settings } = conversation;
   return (
     <>
       <PickerMenu
@@ -77,7 +85,39 @@ export function ComposerTools({ conversation }: { conversation: Conversation }):
         name="Thinking level"
         onPick={settings.pick}
       />
+      <span className="ml-auto flex items-center gap-1">
+        {context === undefined ? null : <ContextMeter {...context} />}
+        <ComposerHelp />
+      </span>
     </>
+  );
+}
+
+/** The row of facts under the box: the machine and the working directory the session runs in,
+ *  or that a current list no longer holds it. */
+function PlaceLine({ place }: { place: Conversation["place"] }): ReactNode {
+  if (place === undefined) return null;
+  if (place.kind === "unlisted") {
+    return (
+      <Text size="caption" tone="muted">
+        Not in the live session list — it may have ended.
+      </Text>
+    );
+  }
+  return (
+    <span className="flex min-w-0 items-baseline gap-3">
+      <Text
+        className="shrink-0"
+        size="caption"
+        title="The machine this session runs on"
+        tone="muted"
+      >
+        {place.host}
+      </Text>
+      <Text className="min-w-0 truncate" size="caption" title={place.dir} tone="muted">
+        {place.dir}
+      </Text>
+    </span>
   );
 }
 
@@ -134,21 +174,24 @@ export function composerList(conversation: Conversation, id: string): ComposerLi
 }
 
 /**
- * The lines under the box: where the latest switch stands, quoting the session's answer, why the
- * session shows less than both pickers, and the hint (`hint`, under the id the box names as its
- * description): how each reference door opens and who a pick tells.
+ * The lines under the box: where the session runs, the hint (`hint`, under the id the box names
+ * as its description) on how each reference door opens and who a pick tells, where the latest
+ * switch stands, quoting the session's answer, and why the session shows less than both pickers.
  */
 export function ComposerLines({
   status,
   notice,
   hint,
+  place,
 }: {
   status: Conversation["settings"]["status"];
   notice: string | undefined;
   hint: { readonly id: string; readonly text: string };
+  place: Conversation["place"];
 }): ReactNode {
   return (
     <div className="flex flex-col gap-1 px-3">
+      <PlaceLine place={place} />
       <Text id={hint.id} size="caption" tone="muted">
         {hint.text}
       </Text>

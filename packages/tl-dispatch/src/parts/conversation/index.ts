@@ -1,4 +1,6 @@
 export { Composer, type ComposerList } from "./composer";
+export { ComposerHelp } from "./composer-help";
+export { ContextMeter } from "./context-meter";
 export { JumpToLatest } from "./jump-to-latest";
 export { Message } from "./message";
 export { MessageList } from "./message-list";

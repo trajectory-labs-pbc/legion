@@ -9,6 +9,7 @@ import {
   conversationTurns,
   deliveryChoice,
   offeredCommands,
+  sessionPlace,
 } from "./agent-conversation";
 
 const SESSION = "s-1";
@@ -182,5 +183,20 @@ describe("deliveryChoice", () => {
     expect(deliveryChoice({ capabilities: [], current: false, picked: null }).warning).toBe(
       undefined
     );
+  });
+});
+
+describe("sessionPlace", () => {
+  test("LV-59 LV-60 a listed session shows its machine and its working directory", () => {
+    expect(sessionPlace({ host: "build-host", dir: "/workspaces/planner" }, true)).toEqual({
+      kind: "listed",
+      host: "build-host",
+      dir: "/workspaces/planner",
+    });
+  });
+
+  test("LV-61 a session a current list does not hold may have ended; a stale list says nothing", () => {
+    expect(sessionPlace(undefined, true)).toEqual({ kind: "unlisted" });
+    expect(sessionPlace(undefined, false)).toBeUndefined();
   });
 });

@@ -2,7 +2,7 @@
 
 The list was read from upstream's code and tests at the prototype's head `498750d4e`. Each row of a rebuilt region gets a test whose name starts with its id.
 
-Summary: upstream's live view has 79 features here. The prototype has 39, has 19 partly, and is missing 21. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
+Summary: upstream's live view has 79 features here. The prototype has 44, has 19 partly, and is missing 16. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
 
 Short names in the table:
 - `AV/` is `dispatch/web/src/features/agent-view/`, and `CV/` is `dispatch/web/src/features/conversation/`.
@@ -71,12 +71,12 @@ Short names in the table:
 | LV-56 | settings | A notice saying why a session offers no picker | `AV/conversation.ts:386`; `AV/conversation.test:794-851` | Has: a line under the box |
 | LV-57 | settings | A refused or stopped switch says so above the thread | `ACP:454`; `ACP.test:2327,2359,2383` | Has: a danger alert above the box rather than above the thread |
 | LV-58 | keys | Picker keys: arrows step, Enter picks, leaving drops the step | `AV/SessionSettings.tsx:87`; `AV/SessionSettings.test:213-384` | Has: the menu's own keys (arrows move, Enter picks, Escape closes with no change) |
-| LV-59 | composer | The machine the session runs on, in the row under the box | `ACP:538`; `ACP.test:3102` | Missing |
-| LV-60 | composer | The session's working directory, in that row | `ACP:549`; `ACP.test:3102` | Missing |
-| LV-61 | composer | "Not in the live session list — it may have ended", in that row | `ACP:528`; `ACP.test:1200` | Missing |
-| LV-62 | settings | Context ring: how full the window is, with a panel of the tokens, the window and a warning from 80% | `dispatch/web/src/components/ContextRing.tsx`; `ACP.test:3126-3188` | Missing |
-| LV-63 | composer | A `?` help panel: what `!` does, where `/` runs, what is kept; Escape or a press outside closes it | `AV/MessageBoxHelp.tsx`; `AV/MessageBoxHelp.test:17,48,68` | Missing |
-| LV-64 | composer | `!` at the start runs the rest as a shell command in the session | `AV/MessageBoxHelp.tsx:67`, `AV/AgentRuntimeThread.tsx:52` | Partly: the text goes as typed, so the session runs it; nothing says so, and its report doubles (LV-21) |
+| LV-59 | composer | The machine the session runs on, in the row under the box | `ACP:538`; `ACP.test:3102` | Has: in the line under the box |
+| LV-60 | composer | The session's working directory, in that row | `ACP:549`; `ACP.test:3102` | Has: in that line, cut to fit, whole in its title |
+| LV-61 | composer | "Not in the live session list — it may have ended", in that row | `ACP:528`; `ACP.test:1200` | Has: in that line, only from a current list |
+| LV-62 | settings | Context ring: how full the window is, with a panel of the tokens, the window and a warning from 80% | `dispatch/web/src/components/ContextRing.tsx`; `ACP.test:3126-3188` | Has, in shadcn's Context shape: a button with the share rather than a ring, beside Send |
+| LV-63 | composer | A `?` help panel: what `!` does, where `/` runs, what is kept; Escape or a press outside closes it | `AV/MessageBoxHelp.tsx`; `AV/MessageBoxHelp.test:17,48,68` | Has: in the foot row beside Send, in upstream's words |
+| LV-64 | composer | `!` at the start runs the rest as a shell command in the session | `AV/MessageBoxHelp.tsx:67`, `AV/AgentRuntimeThread.tsx:52` | Partly: the text goes as typed, so the session runs it, and the `?` panel says so; its report doubles (LV-21) |
 | LV-65 | scroll | The view follows the live end while the reader is there | `AV/use-live-follow.ts`; `AV/use-live-follow.test:261,273` | Has |
 | LV-66 | scroll | A scroll back stops the following, also while a turn streams | `AV/use-live-follow.test:287,472` | Has |
 | LV-67 | scroll | "Jump to latest" with a count of the new turns | `AV/AgentThread.tsx:600-609`; `AV/use-live-follow.test:328,370` | Partly: the button, with no count |
