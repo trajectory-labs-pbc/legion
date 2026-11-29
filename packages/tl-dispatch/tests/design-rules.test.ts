@@ -1,5 +1,6 @@
-import { beforeAll, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { EXEMPT } from "./design-config";
+import { type AllowedControl, controlTests, type RefusedControl } from "./design-rows";
 import {
   compiledDeclarations,
   type DesignViolation,
@@ -11,8 +12,7 @@ import {
 } from "./design-rules";
 import { sourceFiles, uiSourceFiles } from "./source";
 
-/** Each control is a file of its own; one compile checks them all, and each test reads its file. */
-const REFUSED: readonly [string, string, string][] = [
+const REFUSED: readonly RefusedControl[] = [
   ["tsx", '<p className="bg-[red]">', "raw colour"],
   ["tsx", '<p className="bg-[color:#123456]">', "raw colour"],
   ["tsx", '<p className="shadow-[0_0_0_1px_#123456]">', "raw colour"],
@@ -569,7 +569,7 @@ const REFUSED: readonly [string, string, string][] = [
   ],
 ];
 
-const ALLOWED: readonly [string, string][] = [
+const ALLOWED: readonly AllowedControl[] = [
   ["tsx", '<p className="text-foreground bg-card border-border bg-card/50 hover:bg-muted">'],
   ["tsx", '<p className="rounded-md rounded-t-lg rounded-none">'],
   ["tsx", '<span className="size-2 rounded-full bg-primary">'],
@@ -839,13 +839,6 @@ const PLACED: readonly [string, string, readonly string[]][] = [
   ],
 ];
 
-const controlPath = (index: number, extension: string) =>
-  `src/${extension === "css" ? "shell" : "features/x"}/control-${index}.${extension}`;
-
-let found: DesignViolation[] = [];
-const rulesOf = (path: string) =>
-  found.filter((violation) => violation.file === path).map((violation) => violation.rule);
-
 const MAPS_UPSTREAM = {
   path: "src/features/x/x.tsx",
   text: 'export const page = { server: "upstream" };\n<p className="text-sky-700" />;',
@@ -855,16 +848,10 @@ const LINES = {
   text: `"${"✓".repeat(10)}";\n<p className="text-sky-700" />\n;`,
 };
 
-beforeAll(async () => {
-  const controls = [...REFUSED, ...ALLOWED].map(([extension, text], index) => ({
-    path: controlPath(index, extension),
-    text,
-  }));
-  const placed = PLACED.map(([path, text]) => ({ path, text }));
-  found = await designViolations([...controls, ...placed, MAPS_UPSTREAM, LINES]);
-});
-
 describe("design rules", () => {
+  const placed = PLACED.map(([path, text]) => ({ path, text }));
+  const { found, rulesOf } = controlTests("x", REFUSED, ALLOWED, [...placed, MAPS_UPSTREAM, LINES]);
+
   // One compile reads both packages; of the UI package's files, the suite checks the stripe rule
   // and the row heights.
   test("the app's own files keep them, the exempt files aside, and the UI draws no stripe and keeps its row tokens", async () => {
@@ -944,25 +931,13 @@ describe("design rules", () => {
   });
 
   test("a class's violation names the line it is on, past multi-byte text", () => {
-    const line = found.find(
+    const line = found().find(
       (violation) => violation.file === LINES.path && violation.text === "text-sky-700"
     )?.line;
     expect(line).toBe(2);
   });
 
-  test.each(
-    REFUSED.map((control, index) => [index, ...control] as const)
-  )("refuses control %d (%s): %s", (index, extension, _text, rule) => {
-    expect(rulesOf(controlPath(index, extension)).join("\n")).toContain(rule);
-  });
-
   test.each(PLACED)("%s: %s", (path, _text, rules) => {
     expect(rulesOf(path)).toEqual([...rules]);
-  });
-
-  test.each(
-    ALLOWED.map((control, index) => [REFUSED.length + index, ...control] as const)
-  )("allows control %d (%s): %s", (index, extension) => {
-    expect(rulesOf(controlPath(index, extension))).toEqual([]);
   });
 });
