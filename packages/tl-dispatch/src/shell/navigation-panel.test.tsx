@@ -6,7 +6,7 @@ import { act, type ReactNode } from "react";
 import { GlobalCommands } from "../../tests/global-shell";
 import { MemoryNavigationProvider } from "../../tests/navigation";
 import { holdShellReads } from "../../tests/network";
-import { render, settle, tooltipOf } from "../../tests/react";
+import { iconButtonNames, render, settle } from "../../tests/react";
 import { shellChunksArrive } from "../../tests/shell-chunks";
 import { NavigationPanel } from "./navigation-panel";
 
@@ -40,22 +40,11 @@ const buttonNamed = (container: HTMLElement, name: string) =>
 
 const ACCOUNT = "Dispatch, signed in as reader";
 
-/** The names of the name row's buttons besides the account's menu, each held to be an icon whose
- *  tooltip says its name. */
-async function iconButtonsOf(container: HTMLElement) {
+/** The name row's icon buttons, the account's menu excepted. */
+function iconButtonsOf(container: HTMLElement) {
   const row = buttonNamed(container, "Search")?.parentElement;
   expect(row?.className).toContain("h-11");
-  const names: (string | null)[] = [];
-  for (const button of row?.querySelectorAll("button") ?? []) {
-    if (button.getAttribute("aria-haspopup") === "menu") continue;
-    const name = button.getAttribute("aria-label");
-    expect(name).toBeTruthy();
-    expect(button.textContent).toBe("");
-    const tooltip = await tooltipOf(button);
-    expect(tooltip.text).toBe(`${name}${tooltip.keys.join("")}`);
-    names.push(name);
-  }
-  return names;
+  return iconButtonNames(row, (button) => button.getAttribute("aria-haspopup") === "menu");
 }
 
 /** Opens the account's menu, drawn in a portal on the body, and gives its Sign out. */

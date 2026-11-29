@@ -5,7 +5,7 @@ import { GlobalCommands } from "../../tests/global-shell";
 import { INBOX_TWO_FOR_READER, inboxReads, unasked } from "../../tests/inbox";
 import { MemoryNavigationProvider } from "../../tests/navigation";
 import { answerShellReads, json, waitFor } from "../../tests/network";
-import { render, settle, tooltipOf } from "../../tests/react";
+import { iconButtonNames, render, settle, tooltipOf } from "../../tests/react";
 import { CompactHeader } from "./compact-header";
 
 const PEEK = "Peek inbox";
@@ -144,17 +144,7 @@ describe("CompactHeader", () => {
     );
     const menu = container.querySelector<HTMLButtonElement>('button[aria-label="Menu"]');
     // Each button at the bar's right is an icon whose tooltip says its name.
-    const names: (string | null)[] = [];
-    for (const button of menu?.parentElement?.querySelectorAll("button") ?? []) {
-      const name = button.getAttribute("aria-label");
-      expect(name).toBeTruthy();
-      expect(button.textContent).toBe("");
-      expect(button.querySelector("svg")).not.toBeNull();
-      const tooltip = await tooltipOf(button);
-      expect(tooltip.text).toBe(`${name}${tooltip.keys.join("")}`);
-      names.push(name);
-    }
-    expect(names).toEqual([PEEK, "Menu"]);
+    expect(await iconButtonNames(menu?.parentElement)).toEqual([PEEK, "Menu"]);
     expect(menu?.getAttribute("aria-expanded")).toBe("true");
     settle(() => menu?.click());
     expect(opened).toBe(1);
