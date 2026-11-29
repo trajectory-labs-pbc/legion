@@ -135,8 +135,9 @@
 }
 
 /* The margin's one line is its sheet's left border: upstream's resize handle, 4 px left of it,
-   draws a second at rest. The handle keeps its cursor and its focus ring. */
-[data-testid="desktop-margin-shell"] > hr[aria-orientation="vertical"] {
+   draws a second at rest. The handle keeps its cursor and its focus ring. The selector outweighs
+   repaint.css's rule that gives upstream's slate edges the theme's border. */
+[data-testid="desktop-margin-shell"] > hr[aria-orientation="vertical"][aria-controls] {
   border-left-color: transparent;
 }
 
