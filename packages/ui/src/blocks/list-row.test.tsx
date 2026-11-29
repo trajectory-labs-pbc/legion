@@ -47,6 +47,24 @@ describe("ListRow", () => {
     );
   });
 
+  it("centres its trailing part on the row, outside the content and above its click area", () => {
+    const { container } = render(
+      <ListRow
+        description="Line two"
+        // biome-ignore lint/a11y/useAnchorContent: the row gives the link its content
+        render={<a href="/row" />}
+        title="Line one"
+        trailing={<button type="button">Act</button>}
+      />
+    );
+    const trailing = screen.getByRole("button", { name: "Act" }).parentElement;
+    expect(trailing?.parentElement).toBe(rowOf(container));
+    expect(trailing?.className.split(" ")).toEqual(
+      expect.arrayContaining(["relative", "items-center", "shrink-0"])
+    );
+    expect(screen.getByRole("link").contains(trailing ?? null)).toBe(false);
+  });
+
   it("takes its caller's marks, as an option too", () => {
     const { container } = render(
       <ListRow aria-selected data-highlighted="" data-selected="" role="option" title="Title" />

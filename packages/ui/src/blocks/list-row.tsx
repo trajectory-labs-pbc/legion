@@ -23,6 +23,10 @@ interface ListRowProps extends Omit<ComponentProps<"div">, "children" | "title">
   end?: ReactNode;
   /** At the right of line two. */
   descriptionEnd?: ReactNode;
+  /** At the row's right, outside its content and centred on its height: a control and what it
+   *  needs beside it, such as the time. It sits above the content's click area, so the pointer
+   *  reaches it. */
+  trailing?: ReactNode;
   /** The row's content, which the whole row opens: a link or a button (LR4). */
   render?: useRender.RenderProp;
   /** Whether the list's one highlight is on this row (LR3). A list that passes it fills a row
@@ -68,6 +72,7 @@ function ListRow({
   selecting = false,
   end,
   descriptionEnd,
+  trailing,
   render,
   highlighted,
   className,
@@ -141,6 +146,9 @@ function ListRow({
         </span>
       ) : null}
       {content}
+      {isDrawn(trailing) ? (
+        <span className="relative flex shrink-0 items-center gap-2">{trailing}</span>
+      ) : null}
     </div>
   );
 }

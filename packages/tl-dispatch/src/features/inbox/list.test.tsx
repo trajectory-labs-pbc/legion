@@ -17,6 +17,7 @@ import { press } from "../../../tests/keymap";
 import { answerReads, json, readFailed, waitFor } from "../../../tests/network";
 import { settle } from "../../../tests/react";
 import { answerRequests } from "../../../tests/upstream";
+import { setWidth } from "../../../tests/viewport";
 import { signedInClient } from "../../../tests/writes";
 import { InboxPage } from "./page";
 
@@ -204,6 +205,25 @@ describe("the new Inbox's list", () => {
         firstGroup ? part.compareDocumentPosition(firstGroup) & Node.DOCUMENT_POSITION_FOLLOWING : 0
       ).toBeTruthy();
     }
+  });
+
+  test("a request's time comes before its action, on one line beside the row's two", async () => {
+    await draw("/", ASKS, [], [PENDING_CREDENTIAL_REQUEST]);
+    const review = await screen.findByRole("link", { name: /^Review on the broker/ });
+    const trailing = review.parentElement;
+    expect(trailing?.parentElement?.getAttribute("data-slot")).toBe("list-row");
+    expect(trailing?.firstElementChild?.getAttribute("data-slot")).toBe("time");
+    expect(review.textContent).toContain("Review on the broker");
+  });
+
+  test("below 768 px a request's action is its glyph alone, so the name keeps the width", async () => {
+    setWidth(390);
+    await draw("/", ASKS, [], [PENDING_CREDENTIAL_REQUEST]);
+    const review = await screen.findByRole("link", { name: /^Review on the broker/ });
+    expect(review.getAttribute("data-variant")).toBe("ghost");
+    expect(review.getAttribute("data-size")).toBe("icon-sm");
+    expect(review.hasAttribute("data-hit-area")).toBe(true);
+    expect(review.querySelector(".sr-only")?.textContent).toBe("Review on the broker");
   });
 
   test("an expired request offers Dismiss, which dismisses it", async () => {
