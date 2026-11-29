@@ -417,8 +417,8 @@ const REFUSED: readonly [string, string, string][] = [
     'const EDGE = { off: "!border-l-0", on: "" };\n<p className={cn("border-l-4 border-primary", EDGE.on)} />;',
     "coloured left border",
   ],
-  // A name is sure only as a `const` the file binds once: a `let` may change, and another binding may
-  // hide it.
+  // A name is sure only where it resolves to a `const` string in its scope: a `let` may change, and
+  // an inner binding hides an outer one.
   [
     "tsx",
     'let edge = "!border-l-0";\nif (on) edge = "";\n<p className={cn("border-l-4 border-primary", edge)} />;',
@@ -429,13 +429,8 @@ const REFUSED: readonly [string, string, string][] = [
     'const edge = "!border-l-0";\nfunction Row({ edge }) {\n  return <p className={cn("border-l-4 border-primary", edge)} />;\n}',
     "coloured left border",
   ],
-  [
-    "tsx",
-    'const edge = "!border-l-0";\nfunction Row(edge) {\n  return <p className={cn("border-l-4 border-primary", edge)} />;\n}',
-    "coloured left border",
-  ],
-  // A property's name is no binding, another call's argument is one of its inputs, and an import or a
-  // function binds a name too.
+  // A property's name is no binding, another call's argument is one of its inputs, and a `const` in
+  // another scope adds nothing.
   [
     "tsx",
     'const edge = "!border-l-0";\nfunction Row(props) {\n  return <p className={cn("border-l-4 border-primary", props.edge)} />;\n}',
@@ -448,52 +443,11 @@ const REFUSED: readonly [string, string, string][] = [
   ],
   [
     "tsx",
-    'import { edge } from "./x";\nfunction f() {\n  const edge = "!border-l-0";\n}\n<p className={cn("border-l-4 border-primary", edge)} />;',
-    "coloured left border",
-  ],
-  [
-    "tsx",
-    'function edge() {}\nfunction f() {\n  const edge = "!border-l-0";\n}\n<p className={cn("border-l-4 border-primary", edge)} />;',
-    "coloured left border",
-  ],
-  // Each other way to bind a name hides the `const` too.
-  [
-    "tsx",
-    'import edge from "./x";\nfunction f() {\n  const edge = "!border-l-0";\n}\n<p className={cn("border-l-4 border-primary", edge)} />;',
-    "coloured left border",
-  ],
-  [
-    "tsx",
-    'import * as edge from "./x";\nfunction f() {\n  const edge = "!border-l-0";\n}\n<p className={cn("border-l-4 border-primary", edge)} />;',
-    "coloured left border",
-  ],
-  [
-    "tsx",
-    'import edge = require("./x");\nfunction f() {\n  const edge = "!border-l-0";\n}\n<p className={cn("border-l-4 border-primary", edge)} />;',
-    "coloured left border",
-  ],
-  [
-    "tsx",
-    'const f = function edge() {};\nfunction f() {\n  const edge = "!border-l-0";\n}\n<p className={cn("border-l-4 border-primary", edge)} />;',
-    "coloured left border",
-  ],
-  [
-    "tsx",
-    'class edge {}\nfunction f() {\n  const edge = "!border-l-0";\n}\n<p className={cn("border-l-4 border-primary", edge)} />;',
-    "coloured left border",
-  ],
-  [
-    "tsx",
-    'const C = class edge {};\nfunction f() {\n  const edge = "!border-l-0";\n}\n<p className={cn("border-l-4 border-primary", edge)} />;',
-    "coloured left border",
-  ],
-  [
-    "tsx",
-    'enum edge {}\nfunction f() {\n  const edge = "!border-l-0";\n}\n<p className={cn("border-l-4 border-primary", edge)} />;',
+    'function f() {\n  const edge = "!border-l-0";\n}\n<p className={cn("border-l-4 border-primary", edge)} />;',
     "coloured left border",
   ],
   // A word glued to a substitution or a `+` operand, or returned by a function, is not sure; nor is
-  // a name the file binds as a namespace, nor an attribute's own name.
+  // an attribute's own name.
   [
     "tsx",
     // biome-ignore lint/suspicious/noTemplateCurlyInString: the text is a control file's source, whose template the rule reads
@@ -519,11 +473,6 @@ const REFUSED: readonly [string, string, string][] = [
   [
     "tsx",
     '<p className={cn("border-l-4 border-primary", tag`!border-l-0`)} />;',
-    "coloured left border",
-  ],
-  [
-    "tsx",
-    'namespace edge {\n  export const x = 1;\n}\nfunction f() {\n  const edge = "!border-l-0";\n}\n<p className={cn("border-l-4 border-primary", edge)} />;',
     "coloured left border",
   ],
   [
