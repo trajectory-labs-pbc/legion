@@ -337,7 +337,7 @@ describe("DropdownMenu's drawn rows", () => {
     openMenu(
       <>
         <DropdownMenuItem>
-          <span data-icon="inline-start" />
+          <span className="size-4" data-icon="inline-start" />
           Assign to me
         </DropdownMenuItem>
         <DropdownMenuItem>Rename</DropdownMenuItem>
@@ -484,7 +484,6 @@ describe("DropdownMenu's drawn rows", () => {
     loadDrawnCss();
     const checkboxCheck = styleOf(checkbox.firstElementChild, "checkbox check");
     const radioCheck = styleOf(radio.firstElementChild, "radio check");
-    const radioRow = styleOf(radio, "radio row");
     expect({
       checkboxRow: getComputedStyle(checkbox).position,
       checkboxCheck: [
@@ -493,7 +492,7 @@ describe("DropdownMenu's drawn rows", () => {
         checkboxCheck.insetInlineEnd,
       ],
       radioCheck: [radioCheck.position, radioCheck.insetInlineStart, radioCheck.insetInlineEnd],
-      radioRow: [radioRow.position, radioRow.paddingInlineEnd],
+      radioRow: [getComputedStyle(radio).position, getComputedStyle(radio).paddingInlineEnd],
       shortcutStart: styleOf(rename.querySelector('[data-slot="kbd-sequence"]'), "shortcut")
         .marginInlineStart,
       chevronStart: styleOf(moveTo.lastElementChild, "chevron").marginInlineStart,
