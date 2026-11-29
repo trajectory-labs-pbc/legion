@@ -52,7 +52,7 @@ export function Message({
         <div
           className={cn(
             "flex min-w-0 flex-col gap-2",
-            card && "rounded-md border border-border p-3"
+            card && "rounded-lg border border-border p-4"
           )}
         >
           {children}
@@ -68,7 +68,7 @@ export function Message({
         data-from="other"
         data-message-id={id}
       >
-        <div className="flex max-w-[85%] min-w-0 flex-col gap-2 rounded-md border border-border p-3">
+        <div className="flex max-w-5/6 min-w-0 flex-col gap-2 rounded-lg border border-border p-4">
           <header className="flex min-w-0 items-center gap-2">
             <Text className="shrink-0" size="caption" weight="medium">
               {name}
@@ -91,7 +91,7 @@ export function Message({
       data-from="person"
       data-message-id={id}
     >
-      <div className="flex max-w-[85%] min-w-0 flex-col gap-2 rounded-md bg-muted p-3">
+      <div className="flex max-w-5/6 min-w-0 flex-col gap-2 rounded-md bg-muted p-3">
         {children}
       </div>
       <footer className="flex items-center gap-2">
