@@ -434,6 +434,64 @@ const REFUSED: readonly [string, string, string][] = [
     'const edge = "!border-l-0";\nfunction Row(edge) {\n  return <p className={cn("border-l-4 border-primary", edge)} />;\n}',
     "coloured left border",
   ],
+  // A property's name is no binding, another call's argument is one of its inputs, and an import or a
+  // function binds a name too.
+  [
+    "tsx",
+    'const edge = "!border-l-0";\nfunction Row(props) {\n  return <p className={cn("border-l-4 border-primary", props.edge)} />;\n}',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    'const edge = "!border-l-0";\n<p className={cn("border-l-4 border-primary", pick(state, edge))} />;',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    'import { edge } from "./x";\nfunction f() {\n  const edge = "!border-l-0";\n}\n<p className={cn("border-l-4 border-primary", edge)} />;',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    'function edge() {}\nfunction f() {\n  const edge = "!border-l-0";\n}\n<p className={cn("border-l-4 border-primary", edge)} />;',
+    "coloured left border",
+  ],
+  // Each other way to bind a name hides the `const` too.
+  [
+    "tsx",
+    'import edge from "./x";\nfunction f() {\n  const edge = "!border-l-0";\n}\n<p className={cn("border-l-4 border-primary", edge)} />;',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    'import * as edge from "./x";\nfunction f() {\n  const edge = "!border-l-0";\n}\n<p className={cn("border-l-4 border-primary", edge)} />;',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    'import edge = require("./x");\nfunction f() {\n  const edge = "!border-l-0";\n}\n<p className={cn("border-l-4 border-primary", edge)} />;',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    'const f = function edge() {};\nfunction f() {\n  const edge = "!border-l-0";\n}\n<p className={cn("border-l-4 border-primary", edge)} />;',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    'class edge {}\nfunction f() {\n  const edge = "!border-l-0";\n}\n<p className={cn("border-l-4 border-primary", edge)} />;',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    'const C = class edge {};\nfunction f() {\n  const edge = "!border-l-0";\n}\n<p className={cn("border-l-4 border-primary", edge)} />;',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    'enum edge {}\nfunction f() {\n  const edge = "!border-l-0";\n}\n<p className={cn("border-l-4 border-primary", edge)} />;',
+    "coloured left border",
+  ],
 ];
 
 const ALLOWED: readonly [string, string][] = [
@@ -559,6 +617,11 @@ const ALLOWED: readonly [string, string][] = [
   ["tsx", 'const OFF = "!border-l-0";\n<p className={cn("border-l-4 border-primary", OFF)} />;'],
   // An array that `cn()` takes whole gives every value.
   ["tsx", '<p className={cn(["border-l-4 border-primary", "!border-l-0"])} />'],
+  // A class call inside a class call adds what it holds.
+  [
+    "tsx",
+    'const OFF = "!border-l-0";\n<p className={cn("border-l-4 border-primary", cn(OFF))} />;',
+  ],
 ];
 
 /** Controls whose path decides: each file, its text, and the rules it breaks, none if allowed. */

@@ -521,15 +521,29 @@ function isClassExpression(node: ts.Node): boolean {
   );
 }
 
-/** How many times the file binds each name: as a variable, a parameter or a destructured one. */
+/** Whether `node` declares the name it holds: a variable, a parameter, a destructured name, an
+ *  import, or a function, class or enum. */
+const binds = (node: ts.Node): node is ts.NamedDeclaration =>
+  ts.isVariableDeclaration(node) ||
+  ts.isParameter(node) ||
+  ts.isBindingElement(node) ||
+  ts.isImportClause(node) ||
+  ts.isImportSpecifier(node) ||
+  ts.isNamespaceImport(node) ||
+  ts.isImportEqualsDeclaration(node) ||
+  ts.isFunctionDeclaration(node) ||
+  ts.isFunctionExpression(node) ||
+  ts.isClassDeclaration(node) ||
+  ts.isClassExpression(node) ||
+  ts.isEnumDeclaration(node);
+
+/** How many times the file binds each name. */
 function bindings(source: ts.SourceFile): Map<string, number> {
   const counts = new Map<string, number>();
   const visit = (node: ts.Node) => {
-    if (
-      (ts.isVariableDeclaration(node) || ts.isParameter(node) || ts.isBindingElement(node)) &&
-      ts.isIdentifier(node.name)
-    ) {
-      counts.set(node.name.text, (counts.get(node.name.text) ?? 0) + 1);
+    const name = binds(node) ? node.name : undefined;
+    if (name !== undefined && ts.isIdentifier(name)) {
+      counts.set(name.text, (counts.get(name.text) ?? 0) + 1);
     }
     ts.forEachChild(node, visit);
   };
@@ -579,12 +593,22 @@ const CONDITIONS = new Set<ts.SyntaxKind>([
 ]);
 
 /** Whether what `node` holds is added only on some condition: a branch of `?:`, `&&`, `||` or
- *  `??`, an object's keys and values, as `cn()` takes them, or a lookup, which gives one value. */
+ *  `??`, an object's keys and values, as `cn()` takes them, a lookup, which gives one value, or a
+ *  call other than a class call, whose arguments are only its inputs. */
 const conditional = (node: ts.Node) =>
   ts.isConditionalExpression(node) ||
   ts.isObjectLiteralExpression(node) ||
   ts.isElementAccessExpression(node) ||
+  (ts.isCallExpression(node) && !isClassExpression(node)) ||
   (ts.isBinaryExpression(node) && CONDITIONS.has(node.operatorToken.kind));
+
+/** Whether `node` is a name that refers to a binding, not a property's name, as `edge` is in
+ *  `props.edge`. */
+const reference = (node: ts.Identifier) =>
+  !(
+    (ts.isPropertyAccessExpression(node.parent) && node.parent.name === node) ||
+    (ts.isQualifiedName(node.parent) && node.parent.right === node)
+  );
 
 /** The words of a class expression: its literals, and the file's constants that it names; and of
  *  them, `sure`, those it adds outside any condition. */
@@ -598,7 +622,7 @@ function expressionWords(
     const found =
       ts.isStringLiteralLike(child) || ts.isTemplateLiteralToken(child)
         ? allSure(child.text.split(/\s+/))
-        : ts.isIdentifier(child)
+        : ts.isIdentifier(child) && reference(child)
           ? constants.get(child.text)
           : undefined;
     if (found !== undefined) {
