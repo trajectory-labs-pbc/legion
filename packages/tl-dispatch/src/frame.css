@@ -125,6 +125,12 @@
   }
 }
 
+/* The margin's one line is its sheet's left border: upstream's resize handle, 4 px left of it,
+   draws a second at rest. The handle keeps its cursor and its focus ring. */
+[data-testid="desktop-margin-shell"] > hr[aria-orientation="vertical"] {
+  border-left-color: transparent;
+}
+
 /* Upstream's sticky margin sheet stays under the panel's top border, or its stuck top row. */
 @media (min-width: 80rem) {
   [data-testid="content-panel"] [data-testid="margin-sheet"] {

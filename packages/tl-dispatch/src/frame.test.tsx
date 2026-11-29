@@ -5,7 +5,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type CssDeclaration, parseCss, specificity, split } from "../tests/css";
 import { render } from "../tests/react";
 import { PACKAGE_ROOT, UPSTREAM_WEB } from "../tests/source";
-import { DeliverySettingsForm, railBg, railBorder, railText } from "../tests/upstream";
+import {
+  borderDefault,
+  DeliverySettingsForm,
+  railBg,
+  railBorder,
+  railText,
+} from "../tests/upstream";
 import { setWidth } from "../tests/viewport";
 
 // frame.css answers upstream's markup, so these tests draw upstream's own Delivery settings form
@@ -190,6 +196,30 @@ test("the folded margin's rail sits on the canvas, not in upstream's dark naviga
   };
   expect(draw(false)).toEqual(["rgb(2, 6, 23)", "rgb(241, 245, 249)"]);
   expect(draw(true)).toEqual(["rgb(250, 249, 247)", "rgb(93, 92, 89)"]);
+});
+
+test("the margin has one line at its left: the resize handle beside the sheet's border draws none", () => {
+  // Stand-ins for upstream's border utilities, which load no Tailwind here.
+  const UPSTREAM = `.border-l { border-left-style: solid; border-left-width: 1px; }
+.${borderDefault.split(" ")[0]} { border-color: rgb(226, 232, 240); }`;
+  const draw = (frame: boolean) => {
+    const style = document.createElement("style");
+    style.textContent = frame ? `${UPSTREAM}\n${FRAME_CSS}` : UPSTREAM;
+    document.head.append(style);
+    const shell = document.body.appendChild(document.createElement("div"));
+    shell.dataset.testid = "desktop-margin-shell";
+    const handle = shell.appendChild(document.createElement("hr"));
+    handle.setAttribute("aria-orientation", "vertical");
+    handle.className = `border-0 border-l ${borderDefault}`;
+    const sheet = shell.appendChild(document.createElement("div"));
+    sheet.className = `border-l ${borderDefault}`;
+    const colors = [handle, sheet].map((part) => getComputedStyle(part).borderLeftColor);
+    shell.remove();
+    style.remove();
+    return colors;
+  };
+  expect(draw(false)).toEqual(["rgb(226, 232, 240)", "rgb(226, 232, 240)"]);
+  expect(draw(true)).toEqual(["transparent", "rgb(226, 232, 240)"]);
 });
 
 /** Loads `css` at `width`, and puts the document back after the test. */
