@@ -21,6 +21,7 @@ export type {
   AskRead,
   AskUrgency,
   AuthenticatedUser,
+  BroadcastCreated,
   BroadcastExclusion,
   BroadcastRead,
   BroadcastRecipient,

@@ -61,6 +61,8 @@ type PageLinkProps<Path extends string, Search extends string> = Omit<ComponentP
     page: RoutePath<Path, Search>;
     search?: PageSearch<Search>;
     replace?: boolean;
+    /** What the move hands the page beside its address, which it reads with `usePageState`. */
+    state?: unknown;
   };
 
 /** The first reads of the route the router opens at `pathname`, or none when it declares none. */

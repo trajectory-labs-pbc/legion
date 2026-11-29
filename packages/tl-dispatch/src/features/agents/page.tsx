@@ -1,12 +1,16 @@
 import { FilterChip, FilterChips } from "@legion/ui/blocks/filter-chips";
 import { ListRow } from "@legion/ui/blocks/list-row";
 import { ListView } from "@legion/ui/blocks/list-view";
+import { SelectionBar } from "@legion/ui/blocks/selection-bar";
 import { EmptyState } from "@legion/ui/blocks/states";
 import { Button } from "@legion/ui/components/button";
+import { Checkbox } from "@legion/ui/components/checkbox";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
 import { BotIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
+
+import { CommandButton } from "@/commands/command-button";
 
 import {
   AGENT_FILTER_FIELDS,
@@ -18,8 +22,10 @@ import {
   useAgentFilters,
 } from "@/data/agent-filters";
 import { type AgentRowFacts, useAgentsList } from "@/data/agents";
+import { useBroadcastSending } from "@/data/broadcast-send";
 import { usePageNavigate, usePageSearch } from "@/navigation/hooks";
 import { PageLink } from "@/navigation/page-link";
+import { useNavigateWithState } from "@/navigation/page-state";
 import { routes } from "@/navigation/routes";
 import { GroupGlyph, StateMark } from "@/parts/agent-state";
 import { useFoldGroups } from "@/parts/fold-group";
@@ -28,29 +34,38 @@ import { ReadView } from "@/parts/read-view";
 import { useRecordList } from "@/parts/record-list";
 import { AgentLink } from "@/parts/refs";
 import { ViewHeader } from "@/parts/view-header";
+import { BroadcastComposer, BroadcastSends } from "./broadcast-composer";
 import { AgentsFilterMenu } from "./filter-menu";
 import { AgentPeek } from "./peek";
 import { AgentsSearchBox } from "./search-box";
 
 /** One agent's row: its state, its name, then what it works on (from 768 px) and when it last
- *  acted (LR2). */
+ *  acted (LR2). Its box, at its left edge, ticks it for a broadcast (LR5, LR6); Shift with the
+ *  click ticks every row from the last one ticked. */
 function AgentRow({
   agent,
   now,
   highlighted,
   current,
+  selected,
+  selecting,
   onHighlight,
+  onSelect,
 }: {
   agent: AgentRowFacts;
   now: Date;
   highlighted: boolean;
   current: boolean;
+  selected: boolean;
+  selecting: boolean;
   onHighlight: (sessionId: string) => void;
+  onSelect: (sessionId: string, on: boolean, extend: boolean) => void;
 }): ReactNode {
   return (
     <ListRow
       aria-current={current ? "true" : undefined}
       data-record-id={agent.sessionId}
+      data-selected={selected ? "" : undefined}
       end={
         <>
           <Text className="max-w-64 truncate max-md:hidden" size="caption" tone="muted">
@@ -63,6 +78,20 @@ function AgentRow({
       leading={<StateMark agent={agent} />}
       onPointerMove={() => onHighlight(agent.sessionId)}
       render={<AgentLink sessionId={agent.sessionId} />}
+      select={
+        <Checkbox
+          aria-label={`Select ${agent.name}`}
+          checked={selected}
+          onCheckedChange={(on, details) =>
+            onSelect(
+              agent.sessionId,
+              on,
+              details.event instanceof MouseEvent && details.event.shiftKey
+            )
+          }
+        />
+      }
+      selecting={selecting}
       title={agent.name}
     />
   );
@@ -125,8 +154,30 @@ export function AgentsListPage(): ReactNode {
     item
   );
   const peeked = peekedRow?.sessionId;
+  const walk = folds.walk.map((agent) => agent.sessionId);
+  // Once a send of this visit is the only one made, its broadcast opens, as upstream's page does.
+  const openBroadcast = useNavigateWithState();
+  const sending = useBroadcastSending(
+    rows.map((row) => row.sessionId),
+    ({ id, excluded }) => openBroadcast(routes.agents.broadcast, { id }, { excluded })
+  );
+  const { selection, composer } = sending;
+  const selecting = selection.selected.size > 0;
+  // The row a Shift+click extends from: the last one ticked.
+  const anchor = useRef<string | undefined>(undefined);
+  const select = (sessionId: string, on: boolean, extend: boolean) => {
+    const from = anchor.current === undefined ? -1 : walk.indexOf(anchor.current);
+    const to = walk.indexOf(sessionId);
+    selection.set(
+      extend && from !== -1 && to !== -1
+        ? walk.slice(Math.min(from, to), Math.max(from, to) + 1)
+        : [sessionId],
+      on
+    );
+    anchor.current = sessionId;
+  };
   const { highlighted, highlight } = useRecordList({
-    ids: folds.walk.map((agent) => agent.sessionId),
+    ids: walk,
     peeked,
     onOpen: (sessionId) => navigate(routes.agents.live, { params: { sessionId } }),
     onPeek: (sessionId) =>
@@ -138,6 +189,7 @@ export function AgentsListPage(): ReactNode {
         replace: true,
       }),
     clearFilters: filtering(filters) ? clearFilters : undefined,
+    selection,
   });
 
   const now = new Date();
@@ -173,6 +225,9 @@ export function AgentsListPage(): ReactNode {
               highlighted={agent.sessionId === highlighted}
               now={now}
               onHighlight={highlight}
+              onSelect={select}
+              selected={selection.selected.has(agent.sessionId)}
+              selecting={selecting}
             />
           ))}
         />
@@ -215,7 +270,41 @@ export function AgentsListPage(): ReactNode {
         </FilterChips>
       )}
       <div className="relative flex min-h-0 flex-1">
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{body}</div>
+        {/* The list's column: the rows, then the sends and the composer at its foot, then the
+            selection bar (LR5), in a place of its height so it covers no row. */}
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{body}</div>
+          {sending.sends.length === 0 && composer === undefined ? null : (
+            <div className="border-t border-border">
+              {sending.sends.length === 0 ? null : (
+                <BroadcastSends
+                  onDiscard={sending.discard}
+                  onRestore={sending.restore}
+                  onRetry={sending.retry}
+                  onStop={sending.stop}
+                  restoreRefusal={sending.restoreRefusal}
+                  sends={sending.sends}
+                />
+              )}
+              {composer === undefined ? null : (
+                <BroadcastComposer
+                  composer={composer}
+                  onDeselect={(sessionId) => selection.set([sessionId], false)}
+                />
+              )}
+            </div>
+          )}
+          {selecting ? (
+            <div className="relative h-11 shrink-0">
+              <SelectionBar count={selection.selected.size} message={selection.summary}>
+                {selection.allMatching ? null : (
+                  <CommandButton commandId="record-list.select-all" size="sm" variant="ghost" />
+                )}
+                <CommandButton commandId="record-list.close-peek" size="sm" variant="ghost" />
+              </SelectionBar>
+            </div>
+          ) : null}
+        </div>
         {peekedRow === undefined ? null : <AgentPeek agent={peekedRow} />}
       </div>
     </section>
