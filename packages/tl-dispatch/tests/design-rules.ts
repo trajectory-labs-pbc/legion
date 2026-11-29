@@ -288,16 +288,19 @@ export async function compiledDeclarations(classes: readonly string[]): Promise<
   return parseCss(compiler.build([...classes])).declarations;
 }
 
-/** The class a compiled declaration came from: the innermost selector naming a scanned class. */
+/** The class a compiled declaration came from: of the scanned classes the innermost selector that
+ *  names one names, the longest. A variant's class holds the class its variant names, so
+ *  `.group .\[\.group_\&\]\:\!border-l-0` is `[.group_&]:!border-l-0`'s, not `group`'s. */
 function sourceClass(
   context: readonly string[],
   classes: ReadonlyMap<string, unknown>
 ): string | undefined {
   for (const prelude of [...context].reverse()) {
-    for (const match of prelude.matchAll(/\.((?:\\[0-9a-f]{1,6}\s?|\\.|[\w-])+)/gi)) {
-      const name = unescapeCss(match[1] as string);
-      if (classes.has(name)) return name;
-    }
+    const [longest] = [...prelude.matchAll(/\.((?:\\[0-9a-f]{1,6}\s?|\\.|[\w-])+)/gi)]
+      .map((match) => unescapeCss(match[1] as string))
+      .filter((name) => classes.has(name))
+      .sort((a, b) => b.length - a.length);
+    if (longest !== undefined) return longest;
   }
   return undefined;
 }

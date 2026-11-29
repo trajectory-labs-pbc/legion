@@ -242,6 +242,22 @@ const REFUSED: readonly [string, string, string][] = [
     ".a { border-width: 0 0 0 4px !important; border-color: var(--primary); }",
     "coloured left border",
   ],
+  // A class whose variant names `group` sets that edge on itself, not on the `group` element.
+  [
+    "tsx",
+    '<p className="group border-l-4 border-primary"><i className="[.group_&]:!border-l-0" /></p>',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    '<p className="group border-l-4 border-primary"><i className="in-[.group]:!border-l-0" /></p>',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    '<p className="group border-l-4 border-primary"><i className="[.group_&]:border-l-border" /></p>',
+    "coloured left border",
+  ],
 ];
 
 const ALLOWED: readonly [string, string][] = [
@@ -299,6 +315,8 @@ const ALLOWED: readonly [string, string][] = [
     "css",
     ".a { border-width: 0 0 0 4px; border-left-width: 0 !important; border-color: var(--primary); }",
   ],
+  // A variant that names `group` gives no element a left edge of its own.
+  ["tsx", '<p className="in-[.group]:!border-l-0">'],
   // Dividers between children, a coloured box whose left edge is neutral, a neutral shorthand.
   ["tsx", '<div className="flex divide-x border border-primary">'],
   ["tsx", '<div className="flex divide-y divide-primary border-l-2 border-border">'],
