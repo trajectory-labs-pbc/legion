@@ -22,7 +22,7 @@ Linear publishes no pixel sizes for its app; a size here is this app's choice, a
 
 **FR9** The account is a menu on the app's name, at the sidebar's top: it names who is signed in, then the person's page and Sign out. The sidebar has no footer. A section with no rows is not drawn. Linear: the workspace menu. Pages: the shell. Check: the navigation panel tests; the sidebar test for empty sections.
 
-**FR10** A sidebar row shows its subject's name once. A second form of the name, such as a project's key, goes in the row's tooltip; a project row whose name another project's row also shows, or that has no name, shows the key in the row instead. Linear: a team row shows the team's name. Pages: the shell. Check: reviewer; the sidebar test for a project's row holds today's case.
+**FR10** A sidebar row shows its subject's name once. A second form of the name, such as a project's key, goes in the row's tooltip; a project row whose name another project's row also shows, or that has no name, shows the key in the row instead. Linear: a team row shows the team's name. Pages: the shell. Check: reviewer; the sidebar's two project-row tests hold today's cases.
 
 **FR11** Besides the account menu on the app's name (FR9), each button in the sidebar's name row and at the right of the narrow top bar is an icon button with a tooltip that names it. Linear: the sidebar's icon buttons. Pages: the shell. Check: the navigation panel and compact header tests walk every button in each row, skip the account's, and read its text, its name and its tooltip.
 
