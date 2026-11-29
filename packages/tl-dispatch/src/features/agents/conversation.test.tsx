@@ -14,6 +14,7 @@ import {
 import { REFERENCE_HINT } from "@/data/reference-picker";
 import type { Agent } from "@/upstream/contract";
 import { appKeymap } from "@/upstream/keys";
+import { KeymapProvider } from "@/upstream/shell";
 import { renderApp } from "../../../tests/app";
 import { press } from "../../../tests/keymap";
 import { answerReads, json, waitFor } from "../../../tests/network";
@@ -77,15 +78,21 @@ afterEach(() => {
 });
 
 /** The conversation with the planner, drawn as the shell draws it, `front` or behind the page.
- *  Dispatch keeps the `stored` messages for it, and its stream has not answered yet. */
-async function draw(front: boolean, stored: readonly unknown[] = []): Promise<QueryClient> {
+ *  Dispatch keeps the `stored` messages for it, and its stream has not answered yet. With `keys`,
+ *  the window's keys reach the key engine, as the signed-in shell binds them. */
+async function draw(
+  front: boolean,
+  stored: readonly unknown[] = [],
+  keys = false
+): Promise<QueryClient> {
   answerReads(["/api/v1/agents"], () => agentsAnswer());
   answerReads([`/api/v1/agents/${SESSION}/messages`], () => storedAnswer(stored));
   answerReads(["/api/v1/inbox", "/api/v1/me/replies"], () => json([]));
   answerReads(["/api/v1/me/agents/state"], () => json({}));
   const client = signedInClient();
+  const view = <AgentConversation front={front} sessionId={SESSION} />;
   mounted.push(
-    renderApp(<AgentConversation front={front} sessionId={SESSION} />, {
+    renderApp(keys ? <KeymapProvider>{view}</KeymapProvider> : view, {
       client,
       path: `/agents/${SESSION}/live`,
     })
@@ -632,7 +639,7 @@ describe("AgentConversation", () => {
 
     test("LV-51 an open list takes the arrows and Enter from the box, and Escape closes it", async () => {
       answerSends(({ body }) => json(storedRead("m1", bob, body, Date.now()).message));
-      await draw(true);
+      await draw(true, [], true);
       replay([commands]);
       const field = box() as HTMLTextAreaElement;
       await userEvent.type(field, "/");
@@ -650,6 +657,30 @@ describe("AgentConversation", () => {
       await userEvent.keyboard("{Escape}");
       expect(screen.queryByRole("listbox")).toBeNull();
       expect(field.value).toBe("/");
+    });
+
+    test("LV-31 Enter sends the message and empties the box, and Shift+Enter starts a new line", async () => {
+      answerSends(({ body }) => json(storedRead("m1", bob, body, Date.now()).message));
+      await draw(true, [], true);
+      replay([]);
+      const field = box() as HTMLTextAreaElement;
+      await userEvent.type(field, "Ship it.{Shift>}{Enter}{/Shift}Then lint.");
+      expect(field.value).toBe("Ship it.\nThen lint.");
+      expect(posted).toEqual([]);
+      await userEvent.keyboard("{Enter}");
+      await waitForExpectation(() => expect(posted).toHaveLength(1));
+      expect(posted[0]?.body).toBe("Ship it.\nThen lint.");
+      expect(field.value).toBe("");
+    });
+
+    test("LV-64 a line starting with `!` goes to the session as typed, for it to run", async () => {
+      answerSends(({ body }) => json(storedRead("m1", bob, body, Date.now()).message));
+      await draw(true);
+      replay([]);
+      await userEvent.type(box(), "!git status");
+      await userEvent.click(screen.getByRole("button", { name: /^Send message/ }));
+      await waitForExpectation(() => expect(posted).toHaveLength(1));
+      expect(posted[0]?.body).toBe("!git status");
     });
 
     test("LV-42 the box is described by the hint under it", async () => {

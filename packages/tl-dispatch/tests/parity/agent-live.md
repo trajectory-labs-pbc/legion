@@ -2,7 +2,7 @@
 
 The list was read from upstream's code and tests at the prototype's head `498750d4e`. Each row of a rebuilt region gets a test whose name starts with its id.
 
-Summary: upstream's live view has 79 features here. The prototype has 67, has 9 partly, and is missing 3. What it lacks is the pin, the tab's name and floating notices kept clear of the composer (LV-8, LV-3, LV-71).
+Summary: upstream's live view has 79 features here. The prototype has 68, has 8 partly, and is missing 3. What it lacks is the pin, the tab's name and floating notices kept clear of the composer (LV-8, LV-3, LV-71).
 
 Short names in the table:
 - `AV/` is `dispatch/web/src/features/agent-view/`, and `CV/` is `dispatch/web/src/features/conversation/`.
@@ -58,7 +58,7 @@ Short names in the table:
 | LV-28 | Tool call | A tool call folded by default: its name and running, done or failed; it opens to its arguments and result |  | Prototype: Has: a `Tool` step on the turn's trace, folded, its title saying what ran (`proto/parts/conversation/tool.tsx`). Upstream: `AV/AgentThread.tsx:68-106`; `AV/conversation.test:68` |
 | LV-29 | Tool call | A failed call is marked |  | Prototype: Has: Failed to run in the title, and the line's error mark. Upstream: `AV/AgentThread.tsx:74,84` |
 | LV-30 | Tool call | "(no arguments)" for a call with none |  | Prototype: Has. Upstream: `AV/AgentThread.tsx:96` |
-| LV-31 | Composer | A message box that grows, Enter sends, a Send button | untested | Prototype: Has. Upstream: `AV/AgentThread.tsx:633-656`; `ACP.test:2517` |
+| LV-31 | Composer | A message box that grows, Enter sends, a Send button |  | Prototype: Has: the box grows to a limit, Enter sends through upstream's key engine, Shift+Enter starts a line, and Send stands at the right. Upstream: `AV/AgentThread.tsx:633-656`; `ACP.test:2517` |
 | LV-32 | Composer | Send works while the session is mid-turn | untested | Prototype: Has. Upstream: `ACP.test:2490,2517` |
 | LV-33 | Composer | With an empty box, a press on Send is refused and says "Type a message first." | untested | Prototype: Partly: Send is greyed while the box is empty, as a chat's Send is, so no press reaches a refusal and "Type a message first." is never said. Upstream: `AV/AgentThread.tsx:514-522`; `ACP.test:2546,3242` |
 | LV-34 | Composer | The placeholder names the agent, the delivery mode and "/ for commands" |  | Prototype: Has: "Message <name> — delivered as <mode>, / for commands…" where the session lists commands. Upstream: `ACP:483-487` |
@@ -91,7 +91,7 @@ Short names in the table:
 | LV-61 | Composer | "Not in the live session list — it may have ended", in that row |  | Prototype: Has: in that line, only from a current list. Upstream: `ACP:528`; `ACP.test:1200` |
 | LV-62 | Settings | Context ring: how full the window is, with a panel of the tokens, the window and a warning from 80% |  | Prototype: Has: a ring with the share in the header, in shadcn's Context shape: a hover card with the tokens, the window, a bar and upstream's words, in the danger colour from 80%. Upstream: `dispatch/web/src/components/ContextRing.tsx`; `ACP.test:3126-3188` |
 | LV-63 | Composer | A `?` help panel: what `!` does, where `/` runs, what is kept; Escape or a press outside closes it |  | Prototype: Has: in the foot row beside Send, in upstream's words. Upstream: `AV/MessageBoxHelp.tsx`; `AV/MessageBoxHelp.test:17,48,68` |
-| LV-64 | Composer | `!` at the start runs the rest as a shell command in the session | untested | Prototype: Partly: the text goes as typed, so the session runs it, and the `?` panel says so; its report doubles (LV-21). Upstream: `AV/MessageBoxHelp.tsx:67`, `AV/AgentRuntimeThread.tsx:52` |
+| LV-64 | Composer | `!` at the start runs the rest as a shell command in the session |  | Prototype: Has: the line goes as typed and the session runs it; its report takes over the message (LV-21), and the `?` panel says so (LV-63). Upstream: `AV/MessageBoxHelp.tsx:67`, `AV/AgentRuntimeThread.tsx:52` |
 | LV-65 | Scroll | The view follows the live end while the reader is there | untested | Prototype: Has, through upstream's `useLiveFollow`. Upstream: `AV/use-live-follow.ts`; `AV/use-live-follow.test:261,273` |
 | LV-66 | Scroll | A scroll back stops the following, also while a turn streams | untested | Prototype: Has, through upstream's `useLiveFollow`. Upstream: `AV/use-live-follow.test:287,472` |
 | LV-67 | Scroll | "Jump to latest" with a count of the new turns |  | Prototype: Has: "Jump to latest · N new", counted by upstream's `useLiveFollow`. Upstream: `AV/AgentThread.tsx:600-609`; `AV/use-live-follow.test:328,370` |
