@@ -23,8 +23,9 @@ const GROUPS = new Map([
   ["shadow", ["shadow", "lg"]],
   ["spacing", ["h", "10"]],
 ] as const);
-// The aliases cn reads right without the theme: a colour, a font family, a default and an animation
-// (cn takes any `animate-*` value).
+// The aliases cn reads right without the theme: a colour or a font family not named like one of
+// Tailwind's sizes (a `--color-lg` draws a colour `text-lg` that cn reads as a size), a default
+// and an animation (cn takes any `animate-*` value).
 const READ_WITHOUT_THE_THEME = [/^--color-/, /^--font-(?!weight-)/, /^--default-/, /^--animate-/];
 // Every alias in the theme's `@theme` blocks.
 const aliases: string[] = [];

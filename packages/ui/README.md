@@ -64,9 +64,10 @@ an app that adds or renames a token alias in its own theme compiles them again f
   compiles the theme's token classes into `src/lib/cn-tables.ts`, which `cn` (`src/lib/utils.ts`)
   reads, so a caller's class of the same group replaces a part's token class.
   `src/test/cn.test.ts` fails until you run it. Any other alias fails it too, naming the alias,
-  except a colour, a font family, a default and an animation: `cn` cannot merge its classes, so
-  name it `--<namespace>-<name>` with that namespace in the test's `GROUPS` and in `NAMESPACES` in
-  `scripts/cn-tables.ts`, or remove it.
+  except a default, an animation, and a colour or font family not named like one of Tailwind's
+  sizes (a `--color-lg` draws a colour `text-lg` that `cn` reads as a size): `cn` cannot merge its
+  classes, so name it `--<namespace>-<name>` with that namespace in the test's `GROUPS` and in
+  `NAMESPACES` in `scripts/cn-tables.ts`, or remove it.
 - Every style is a token of `src/styles/theme.css`, and the components name the token, so one
   edit there restyles every part that draws it: the colours (light in `:root`, dark in `.dark` and
   in the `prefers-color-scheme: dark` block, which must match; a `.light` class on the root keeps
