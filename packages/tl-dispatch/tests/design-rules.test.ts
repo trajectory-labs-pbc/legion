@@ -502,36 +502,6 @@ const REFUSED: readonly RefusedControl[] = [
   ["tsx", '<p className="border-x-4 border-r-0 border-primary" />;', "coloured left border"],
   ["css", ".r { border-inline: 4px solid; border-color: var(--primary); }", "coloured left border"],
   ["css", ".r { border-inline-width: 4px; border-color: var(--primary); }", "coloured left border"],
-  // `cn` merges its classes: a later colour for every edge drops a neutral left colour, even
-  // under a condition (`keeps` in stripes.ts).
-  [
-    "tsx",
-    '<p className={cn("border-l-4 border-l-border", "border-primary")} />',
-    "coloured left border",
-  ],
-  [
-    "tsx",
-    '<p className={cn("border-l-4 border-l-border", c && "border-primary")} />',
-    "coloured left border",
-  ],
-  [
-    "tsx",
-    '<p className={cn("border-l-4 border-l-border", "border-input", "border-primary")} />',
-    "coloured left border",
-  ],
-  // The outermost merging call merges what an inner one holds.
-  [
-    "tsx",
-    '<p className={cn(cn("border-l-4 border-l-border"), "border-primary")} />',
-    "coloured left border",
-  ],
-  // A later left width drops a reset the same way.
-  ["tsx", '<p className={cn("border-l-0", "border-l border-primary")} />', "coloured left border"],
-  [
-    "tsx",
-    '<p className={cn("border-l-[0px]", "border-l-4 border-primary")} />',
-    "coloured left border",
-  ],
   // A two- or three-value `border-width` gives the left edge the right edge's width. A reset of the
   // right edge is not read, as for `border-inline`, so where the top edge's width differs, that
   // width counts as the left edge's: a right reset would leave it to the left alone.
@@ -689,24 +659,6 @@ const ALLOWED: readonly AllowedControl[] = [
   ["tsx", '<p className={cn("border-l-4 border-primary", "!border-l-0" as const)} />;'],
   ["tsx", '<p className={cn("border-l-4 border-primary", "!border-l-0" satisfies string)} />;'],
   ["tsx", 'const OFF = "!border-l-0";\n<p className={cn("border-l-4 border-primary", OFF!)} />;'],
-  // `cn` keeps a neutral left colour that no later colour of its variant and importance follows.
-  ["tsx", '<p className={cn("border-l-4 border-primary", "border-l-border")} />'],
-  ["tsx", '<p className={cn("md:border-l-4 md:border-l-border", "border-primary")} />'],
-  ["tsx", '<p className={cn("border-l-4 !border-l-border", "border-primary")} />'],
-  ["tsx", '<p className={cn("!border-l-0", "border-l-4 border-primary")} />'],
-  // Only the words a merging call holds are merged: `clsx` merges nothing.
-  [
-    "tsx",
-    '<p className={clsx("border-l-4 border-l-border", on && cn("p-2"), "border-primary")} />',
-  ],
-  ["tsx", '<p className={clsx(cn("border-l-4 border-l-border"), "border-primary")} />'],
-  // Each call merges its own words, and a later copy of a word stays where an earlier copy is
-  // dropped.
-  ["tsx", '<p className={clsx(cn("border-l-4 border-l-border"), cn("border-primary"))} />'],
-  [
-    "tsx",
-    '<p className={cn("border-l-4 border-l-border", "border-primary", "border-l-border")} />',
-  ],
   ["jsx", 'const OFF = "!border-l-0";\n<p className={cn("border-l-4 border-primary", OFF)} />;'],
 ];
 

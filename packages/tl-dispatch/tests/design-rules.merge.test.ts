@@ -4,6 +4,36 @@ import { type AllowedControl, controlTests, type RefusedControl } from "./design
 // A `cn` call gives the element the classes cn keeps, so each row here reads as cn's output does
 // as a plain class list.
 const REFUSED: readonly RefusedControl[] = [
+  // `cn` merges its classes: a later colour for every edge drops a neutral left colour, even
+  // under a condition (`keeps` in stripes.ts).
+  [
+    "tsx",
+    '<p className={cn("border-l-4 border-l-border", "border-primary")} />',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    '<p className={cn("border-l-4 border-l-border", c && "border-primary")} />',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    '<p className={cn("border-l-4 border-l-border", "border-input", "border-primary")} />',
+    "coloured left border",
+  ],
+  // The outermost merging call merges what an inner one holds.
+  [
+    "tsx",
+    '<p className={cn(cn("border-l-4 border-l-border"), "border-primary")} />',
+    "coloured left border",
+  ],
+  // A later left width drops a reset the same way.
+  ["tsx", '<p className={cn("border-l-0", "border-l border-primary")} />', "coloured left border"],
+  [
+    "tsx",
+    '<p className={cn("border-l-[0px]", "border-l-4 border-primary")} />',
+    "coloured left border",
+  ],
   // cn reads a class's modifiers in any order: the later colour drops the neutral left colour.
   [
     "tsx",
@@ -24,6 +54,24 @@ const REFUSED: readonly RefusedControl[] = [
 ];
 
 const ALLOWED: readonly AllowedControl[] = [
+  // `cn` keeps a neutral left colour that no later colour of its variant and importance follows.
+  ["tsx", '<p className={cn("border-l-4 border-primary", "border-l-border")} />'],
+  ["tsx", '<p className={cn("md:border-l-4 md:border-l-border", "border-primary")} />'],
+  ["tsx", '<p className={cn("border-l-4 !border-l-border", "border-primary")} />'],
+  ["tsx", '<p className={cn("!border-l-0", "border-l-4 border-primary")} />'],
+  // Only the words a merging call holds are merged: `clsx` merges nothing.
+  [
+    "tsx",
+    '<p className={clsx("border-l-4 border-l-border", on && cn("p-2"), "border-primary")} />',
+  ],
+  ["tsx", '<p className={clsx(cn("border-l-4 border-l-border"), "border-primary")} />'],
+  // Each call merges its own words, and a later copy of a word stays where an earlier copy is
+  // dropped.
+  ["tsx", '<p className={clsx(cn("border-l-4 border-l-border"), cn("border-primary"))} />'],
+  [
+    "tsx",
+    '<p className={cn("border-l-4 border-l-border", "border-primary", "border-l-border")} />',
+  ],
   // cn keeps a reset that a later class of another group follows, and the reset wins in the CSS.
   ["tsx", '<p className={cn("border-l-0", "border-s-4 border-primary")} />'],
   ["tsx", '<p className={cn("border-l-0 border-s-4 border-primary")} />'],
