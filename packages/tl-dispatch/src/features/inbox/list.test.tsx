@@ -75,6 +75,8 @@ const listFailure = () => {
   if (failure === null) throw new Error("the list drew no failure");
   return failure;
 };
+/** The failed list's Retry. */
+const listRetry = () => within(listFailure()).getByRole("button", { name: "Retry" });
 /** How many of the asked requests went to `path`. */
 const requestsTo = (asked: readonly string[], path: string) =>
   asked.filter((url) => pathOf(url) === path).length;
@@ -225,7 +227,7 @@ describe("the new Inbox's failed list", () => {
     expect(failure.textContent).toContain("Could not load your inbox.");
     const threadsBefore = requestsTo(asked, "/api/v1/me/replies");
     const asksBefore = requestsTo(asked, "/api/v1/inbox");
-    await userEvent.click(within(failure).getByRole("button", { name: "Retry" }));
+    await userEvent.click(listRetry());
     await waitFor(() => requestsTo(asked, "/api/v1/me/replies") > threadsBefore);
     await settle(async () => {});
     // The refused asks read is not asked again.
@@ -242,8 +244,7 @@ describe("the new Inbox's failed list", () => {
     settle(() => void client.refetchQueries({ queryKey: inboxQuery().queryKey }));
     await waitFor(() => client.isFetching({ queryKey: inboxQuery().queryKey }) > 0);
     await settle(async () => {});
-    const retry = within(listFailure()).getByRole("button", { name: "Retry" });
-    expect(retry.getAttribute("aria-busy")).toBeNull();
+    expect(listRetry().getAttribute("aria-busy")).toBeNull();
   });
 
   test("Retry shows busy while a read it asks is out", async () => {
@@ -253,9 +254,8 @@ describe("the new Inbox's failed list", () => {
       replies: () => (held ? undefined : readFailed()),
     });
     held = true;
-    const retry = () => within(listFailure()).getByRole("button", { name: "Retry" });
-    await userEvent.click(retry());
-    await waitFor(() => retry().getAttribute("aria-busy") === "true");
+    await userEvent.click(listRetry());
+    await waitFor(() => listRetry().getAttribute("aria-busy") === "true");
   });
 
   test("a Retry answered by a refusal hands its focus to the failure's title", async () => {
@@ -264,9 +264,8 @@ describe("the new Inbox's failed list", () => {
       inbox: () => readRefused(403),
       replies: () => (threadsDown ? readFailed() : [UNREAD_THREAD]),
     });
-    const retry = within(listFailure()).getByRole("button", { name: "Retry" });
     threadsDown = false;
-    await userEvent.click(retry);
+    await userEvent.click(listRetry());
     await waitFor(() => listFailure().querySelector("button") === null);
     await settle(async () => {});
     expect(document.activeElement?.textContent).toBe("You cannot see your inbox.");
