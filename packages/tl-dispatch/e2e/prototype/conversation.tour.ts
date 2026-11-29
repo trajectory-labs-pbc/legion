@@ -341,6 +341,24 @@ export const tour: TourSurface = {
         },
       },
       {
+        // The same document with an option picked: the row it marks and the Send disc it arms.
+        name: "document-picked",
+        path: `/projects/${key}/documents/${document.artifact.slug}`,
+        ready: async (page) => {
+          await expect(page.getByTestId("document-read-view")).toBeVisible();
+          await expect(
+            page.getByTestId("document-read-view").getByRole("radio", { name: /Keep 600 s/ })
+          ).toBeVisible();
+        },
+        open: async (page) => {
+          const ask = page.locator('[data-slot="document-ask"]');
+          await ask.getByRole("radio", { name: /Keep 600 s/ }).click();
+          await expect(ask.getByRole("radio", { name: /Keep 600 s/ })).toBeChecked();
+          await expect(ask.locator("label[data-picked]")).toHaveCount(1);
+          await ask.scrollIntoViewIfNeeded();
+        },
+      },
+      {
         // The same document at the end of its text: below 1280 px its last line clears the folded
         // margin sheet's bar.
         name: "document-end",

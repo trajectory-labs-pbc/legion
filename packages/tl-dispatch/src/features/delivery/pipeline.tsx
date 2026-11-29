@@ -26,6 +26,7 @@ import {
   ExternalLink,
   Figure,
   minutesText,
+  PALE_TODAY,
   percentText,
 } from "./measures";
 
@@ -119,26 +120,31 @@ export function PipelineBody({ data }: { data: DeliveryPipelineResponse }): Reac
   const { targets } = data;
   return (
     <div className="flex flex-col gap-6 overflow-y-auto px-gutter py-6">
-      <MetricGrid label="Pipeline measures">
-        <LeadTimeCard
-          target={targets.opened_to_merge_median_minutes}
-          timing={data.opened_to_merge}
-          title="Opened to merge"
-        />
-        <LeadTimeCard
-          target={targets.merge_to_production_minutes}
-          timing={data.merge_to_production}
-          title="Merge to production"
-        />
-        <TimingCard timing={data.pr_checks.run} title="PR checks" />
-        <TimingCard timing={data.production_apply} title="Production apply" />
-        {data.staging_apply === null ? null : (
-          <TimingCard timing={data.staging_apply} title="Staging apply" />
-        )}
-        {data.staging_e2e === null ? null : (
-          <TimingCard timing={data.staging_e2e} title="Staging end-to-end" />
-        )}
-      </MetricGrid>
+      <div className="flex flex-col gap-3">
+        <MetricGrid label="Pipeline measures">
+          <LeadTimeCard
+            target={targets.opened_to_merge_median_minutes}
+            timing={data.opened_to_merge}
+            title="Opened to merge"
+          />
+          <LeadTimeCard
+            target={targets.merge_to_production_minutes}
+            timing={data.merge_to_production}
+            title="Merge to production"
+          />
+          <TimingCard timing={data.pr_checks.run} title="PR checks" />
+          <TimingCard timing={data.production_apply} title="Production apply" />
+          {data.staging_apply === null ? null : (
+            <TimingCard timing={data.staging_apply} title="Staging apply" />
+          )}
+          {data.staging_e2e === null ? null : (
+            <TimingCard timing={data.staging_e2e} title="Staging end-to-end" />
+          )}
+        </MetricGrid>
+        <Text data-slot="pipeline-key" render={<p />} size="caption" tone="muted">
+          {PALE_TODAY}
+        </Text>
+      </div>
       <RowSection empty="No job failed in these seven days." title="Failing jobs">
         {(data.pr_checks.failing_jobs ?? []).map((job) => (
           <ListRow

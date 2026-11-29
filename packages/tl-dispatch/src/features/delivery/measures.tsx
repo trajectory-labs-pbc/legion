@@ -62,6 +62,22 @@ export function dayPoints<Day extends { day: string; partial: boolean }>(
   });
 }
 
+/** One tone of a chart's key: its swatch, then its word. */
+export function KeyTone({ swatch, children }: { swatch: string; children: ReactNode }): ReactNode {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span aria-hidden className={`size-2 shrink-0 ${swatch}`} />
+      {children}
+    </span>
+  );
+}
+
+/** The key's word for the day still running, which BarSeries fades to 40 %, as upstream's partial
+ *  bar. */
+export const PALE_TODAY = (
+  <KeyTone swatch="bg-faint-foreground opacity-40">Pale: today, so far</KeyTone>
+);
+
 /** The fewest pixels a day with a count above 0 is high, so one deploy is a bar, not a dash. */
 export const LEAST_BAR = 4;
 

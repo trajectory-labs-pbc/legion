@@ -3,7 +3,7 @@ import { Text } from "@legion/ui/components/text";
 import type { MouseEvent, ReactNode } from "react";
 
 import type { DeliveryDay } from "@/data/delivery";
-import { LEAST_BAR } from "./measures";
+import { KeyTone, LEAST_BAR, PALE_TODAY } from "./measures";
 
 const DAY_TEXT = new Intl.DateTimeFormat("en-US", {
   month: "short",
@@ -29,16 +29,6 @@ function deployPoint(day: DeliveryDay, target: number): BarPoint {
   const label = `${dayText(day.day)}: ${count(day.deploys, "deploy")}, target ${target}, ${count(day.shipped, "pull request")} shipped${failed}${day.partial ? " (so far)" : ""}`;
   if (day.deploys === 0) return { kind: "empty", label, partial: day.partial };
   return { kind: "neutral", label, partial: day.partial, value: day.deploys };
-}
-
-/** One tone of the chart's key: its swatch, then its word. */
-function KeyTone({ swatch, children }: { swatch: string; children: ReactNode }): ReactNode {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden className={`size-2 shrink-0 ${swatch}`} />
-      {children}
-    </span>
-  );
 }
 
 /** A day's merges, by repository, with the merged pull requests still waiting for production at
@@ -104,8 +94,7 @@ export function DeliveryTimeline({
       >
         <KeyTone swatch="bg-faint-foreground">Deployed or merged</KeyTone>
         <KeyTone swatch="bg-track">Waiting for production</KeyTone>
-        {/* BarSeries fades the day still running to 40 %, as upstream's partial bar. */}
-        <KeyTone swatch="bg-faint-foreground opacity-40">Pale: today, so far</KeyTone>
+        {PALE_TODAY}
         <span>Target {count(target, "deploy")} a day</span>
       </Text>
       <Text size="caption" tone="muted">
