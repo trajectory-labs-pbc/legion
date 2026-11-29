@@ -1,8 +1,15 @@
 import { useAgentPinWrite, useLiveViewPins, usePinsMigration } from "@/data/agent-pins";
 import { useRecordRecents } from "@/data/recents";
+import { lazyOverlay } from "@/loading/lazy-region";
 import { AgentRegistryPoller } from "@/upstream/shell";
-import { InboxDrawer } from "@/upstream/widgets/inbox-drawer";
 import { RefPreviewHost, useNoEmptyRefPreviews } from "@/upstream/widgets/ref-preview";
+
+// Upstream's whole Inbox, which closed draws nothing: it loads the first time it opens.
+const InboxDrawer = lazyOverlay(
+  "the Inbox drawer",
+  () => import("@/upstream/widgets/inbox-drawer"),
+  "InboxDrawer"
+);
 
 /** What runs behind every page: the recents, the pinned agents, the registry read, the inbox
  *  drawer and the reference previews. */
