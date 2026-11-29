@@ -100,6 +100,8 @@ export interface Turn {
   readonly model?: string;
   /** The agent is still writing this turn. */
   readonly writing?: boolean;
+  /** Whether someone else's message came from an agent's session or from a person. */
+  readonly authorKind?: "agent" | "person";
   /** The issue someone else's message was sent on. */
   readonly issue?: string;
   /** The session's reply through Dispatch, not a turn it streamed. */
@@ -250,7 +252,12 @@ export function conversationTurns({
   const whose = (actor: Actor, issue: string | null) =>
     isViewer(actor, viewer)
       ? ({ from: "person", author: "You" } as const)
-      : ({ from: "other", author: nameOf(actor), ...(issue === null ? {} : { issue }) } as const);
+      : ({
+          from: "other",
+          author: nameOf(actor),
+          authorKind: actor.kind === "session" ? "agent" : "person",
+          ...(issue === null ? {} : { issue }),
+        } as const);
   const streamed = conversation.messages.map((message): Turn => {
     const base = {
       at: new Date(message.at),

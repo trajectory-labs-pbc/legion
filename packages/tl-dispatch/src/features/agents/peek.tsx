@@ -8,7 +8,7 @@ import { Message } from "@/parts/conversation";
 import { Markdown } from "@/parts/markdown";
 import { ReadView } from "@/parts/read-view";
 import { Peek } from "@/parts/record-list";
-import { RecordCopies } from "@/parts/refs";
+import { ActorFace, RecordCopies } from "@/parts/refs";
 
 /** The last messages with the reader, compact as a chat's turns are (TY9). */
 function PeekMessages({ agent }: { agent: AgentRowFacts }): ReactNode {
@@ -29,6 +29,11 @@ function PeekMessages({ agent }: { agent: AgentRowFacts }): ReactNode {
       {(messages) =>
         messages.map((message) => (
           <Message
+            face={
+              message.from === "agent" ? (
+                <ActorFace kind="agent" name={message.author} />
+              ) : undefined
+            }
             from={message.from}
             key={message.key}
             name={message.author}

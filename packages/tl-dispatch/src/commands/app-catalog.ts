@@ -4,11 +4,12 @@ import {
   AtSignIcon,
   CheckCheckIcon,
   ChevronsDownIcon,
+  CopyIcon,
   CornerDownLeftIcon,
   EyeIcon,
   FileTextIcon,
   FolderIcon,
-  HashIcon,
+  IdCardIcon,
   KeyboardIcon,
   KeyRoundIcon,
   LinkIcon,
@@ -21,7 +22,6 @@ import {
   SearchIcon,
   SendIcon,
   SquareArrowOutUpRightIcon,
-  TypeIcon,
   XIcon,
 } from "lucide-react";
 import { navCommandDefinitions } from "./destinations";
@@ -192,11 +192,11 @@ export const APP_CONTEXTS = [
     scope: "global",
     commands: [
       { name: "copy-link", label: "Copy link", keys: ["$mod+<"], icon: LinkIcon },
-      { name: "copy-id", label: "Copy ID", keys: ["$mod+.", "Shift+Y"], icon: HashIcon },
+      { name: "copy-id", label: "Copy ID", keys: ["$mod+.", "Shift+Y"], icon: IdCardIcon },
       // Upstream's copy of the `dispatch://` reference, which agents read.
       { name: "copy-reference", label: "Copy reference", keys: ["y"], icon: AtSignIcon },
       // Upstream's copy of an agent session's title.
-      { name: "copy-title", label: "Copy title", icon: TypeIcon },
+      { name: "copy-title", label: "Copy title", icon: CopyIcon },
     ],
   },
 ] as const satisfies readonly CommandContext[];

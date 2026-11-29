@@ -1,20 +1,18 @@
 import { Text } from "@legion/ui/components/text";
-import { cn } from "cn";
 import type { ReactNode } from "react";
 
 /**
- * One turn of a conversation. The agent's turn is full-width text under a small line with its
- * name, time and `byline`, framed as a card when it is a `card`; the reader's is a quiet bubble
- * at the right, with its state and time under it, and its name at its head when it is `named`;
- * someone else's is a framed card at the left, its author's name and `byline` at its head.
+ * One turn of a conversation. The agent's turn and someone else's are text on the panel, with no
+ * box, under one line: the author's face and name, then the time, the `byline` and the `state`.
+ * Only the reader's own turn is a quiet bubble, at the right, with its state and time under it, and its name at its head when it is `named`.
  */
 export function Message({
   id,
   from,
   name,
+  face,
   time,
   byline,
-  card = false,
   named = false,
   state,
   children,
@@ -23,13 +21,13 @@ export function Message({
   id?: string;
   from: "agent" | "person" | "other";
   name: string;
+  /** The author's 16 px face before the name, on a turn that is not the reader's. */
+  face?: ReactNode;
   /** The turn's time, drawn small beside the name. */
   time?: ReactNode;
   /** What else the turn's line says of it: the model that wrote it, that it is writing, the issue
    *  it was sent on, that it was edited. */
   byline?: ReactNode;
-  /** Frames the agent's turn, for a reply it sent another way than its stream. */
-  card?: boolean;
   /** Draws the reader's name at the head of their bubble, as on a message not yet made. */
   named?: boolean;
   /** A person's turn that has not reached the agent yet: queued, sending, not sent. */
@@ -37,53 +35,24 @@ export function Message({
   /** The turn's parts: text, tool calls, a question. */
   children: ReactNode;
 }): ReactNode {
-  if (from === "agent") {
+  if (from !== "person") {
     return (
       <article
         aria-label={name}
         className="flex min-w-0 flex-col gap-2"
-        data-from="agent"
+        data-from={from}
         data-message-id={id}
       >
         <header className="flex min-w-0 items-center gap-2">
+          {face}
           <Text className="shrink-0" size="caption" weight="medium">
             {name}
           </Text>
           {time}
           {byline}
-        </header>
-        <div
-          className={cn(
-            "flex min-w-0 flex-col gap-2",
-            card && "rounded-lg border border-border p-4"
-          )}
-        >
-          {children}
-        </div>
-      </article>
-    );
-  }
-  if (from === "other") {
-    return (
-      <article
-        aria-label={name}
-        className="flex min-w-0 flex-col items-start gap-1"
-        data-from="other"
-        data-message-id={id}
-      >
-        <div className="flex max-w-5/6 min-w-0 flex-col gap-2 rounded-lg border border-border p-4">
-          <header className="flex min-w-0 items-center gap-2">
-            <Text className="shrink-0" size="caption" weight="medium">
-              {name}
-            </Text>
-            {byline}
-          </header>
-          {children}
-        </div>
-        <footer className="flex items-center gap-2">
           {state}
-          {time}
-        </footer>
+        </header>
+        <div className="flex min-w-0 flex-col gap-2">{children}</div>
       </article>
     );
   }

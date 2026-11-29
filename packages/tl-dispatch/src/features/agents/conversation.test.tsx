@@ -7,7 +7,6 @@ import { useRef } from "react";
 import {
   AGENT_LIST_REFILLING,
   LEFT_LIST_TEXT,
-  LEFT_LIST_WORDS,
   NOT_ANSWERING_EMPTY_TEXT,
   NOT_ANSWERING_NOTICE,
   NOTHING_YET_DESCRIPTION,
@@ -133,8 +132,8 @@ function responder(responding: boolean): void {
   });
 }
 
-/** The header's presence words, as a reader sees them. */
-const presence = () => screen.queryByTestId("agent-presence")?.textContent ?? null;
+/** The header's presence mark, as a screen reader names it. */
+const presence = () => screen.queryByTestId("agent-presence")?.getAttribute("aria-label") ?? null;
 
 /** The session answers with its replay: these frames, in order. */
 function replay(frames: readonly unknown[]): void {
@@ -320,7 +319,7 @@ describe("AgentConversation", () => {
     expect(await screen.findByText("One. Two. Three.")).toBeDefined();
   });
 
-  test("LV-18 someone else's message is theirs, at the left with its author and issue", async () => {
+  test("LV-18 someone else's message is unboxed text under their face, name and issue", async () => {
     const at = Date.now() - 60_000;
     await draw(true, [
       storedRead("m1", bob, "Ship it once review passes.", at, { issue_key: "ACME-7" }),
@@ -329,6 +328,9 @@ describe("AgentConversation", () => {
     const theirs = (await screen.findByText("Ship it once review passes.")).closest("article");
     expect(theirs?.getAttribute("data-from")).toBe("other");
     expect(theirs?.querySelector("header")?.textContent).toContain("bob");
+    // A person's face is their initial; only the reader's own turn is a box.
+    expect(theirs?.querySelector("header [data-slot=avatar]")?.textContent).toBe("B");
+    expect(theirs?.querySelector(".border, .bg-muted")).toBeNull();
     expect(theirs?.querySelector("header")?.textContent).toContain("ACME-7");
     // The issue is a ref to it, as every issue is.
     expect(
@@ -336,16 +338,20 @@ describe("AgentConversation", () => {
     ).toBeDefined();
     const mine = (await screen.findByText("Hold until Monday.")).closest("article");
     expect(mine?.getAttribute("data-from")).toBe("person");
+    expect(mine?.querySelector(".bg-muted")).not.toBeNull();
   });
 
-  test("LV-19 the session's reply through Dispatch is a card labelled as one", async () => {
+  test("LV-19 the session's reply through Dispatch is its turn, its line saying via Dispatch", async () => {
     await draw(true, [storedRead("r1", planner, "Merged.", Date.now() - 60_000)]);
     const reply = (await screen.findByText("Merged.")).closest("article");
     expect(reply?.getAttribute("data-from")).toBe("agent");
-    expect(reply?.querySelector('[data-testid="agent-dispatch-reply"]')?.textContent).toBe(
-      "Reply via Dispatch"
+    const line = reply?.querySelector("header");
+    expect(line?.querySelector('[data-testid="agent-dispatch-reply"]')?.textContent).toBe(
+      "via Dispatch"
     );
-    expect(reply?.querySelector(".border")).not.toBeNull();
+    // The agent's face leads the line, and the turn has no box.
+    expect(line?.querySelector("[data-slot=avatar] svg")).not.toBeNull();
+    expect(reply?.querySelector(".border")).toBeNull();
   });
 
   test("LV-21 a `!command`'s report shows once, the session's repeat of it nowhere", async () => {
@@ -387,16 +393,15 @@ describe("AgentConversation", () => {
     expect(deleted.closest("article")?.getAttribute("data-from")).toBe("other");
   });
 
-  test("LV-4 the header shows the connection as a dot and words, with a title naming it", async () => {
+  test("LV-4 the header shows the connection as a small mark that names it, and no sentence", async () => {
     await draw(true);
     expect(presence()).toBe("Connection: Connecting to the session");
     replay([]);
     expect(presence()).toBe("Connection: Live");
-    expect(
-      screen
-        .getByTitle("Connection to the session's conversation: Live")
-        .querySelector(".bg-foreground")
-    ).not.toBeNull();
+    const mark = screen.getByTestId("agent-presence");
+    expect(mark.closest("[data-slot=record-header]")).not.toBeNull();
+    expect(mark.className).toContain("bg-foreground");
+    expect(mark.textContent).toBe("");
   });
 
   test("LV-5 a listed session the list next leaves out reads not in the session list until listed again", async () => {
@@ -404,7 +409,7 @@ describe("AgentConversation", () => {
     replay([]);
     await nextRegistryRead(client, () => json([]));
     expect(presence()).toBe("Not in the session list");
-    expect(screen.getByTitle(LEFT_LIST_WORDS)).toBeDefined();
+    expect(screen.getByTestId("agent-thread-empty").textContent).toBe(LEFT_LIST_TEXT);
     await nextRegistryRead(client, () => json([AGENT]));
     expect(presence()).toBe("Connection: Live");
   });
@@ -415,9 +420,7 @@ describe("AgentConversation", () => {
     await nextRegistryRead(client, () =>
       json([{ ...AGENT, state: "unresponsive", last_seen: Date.now() - 120_000 }])
     );
-    expect(screen.getByTestId("agent-unresponsive").textContent).toStartWith(
-      "Unresponsive · seen "
-    );
+    expect(screen.getByTestId("agent-unresponsive").textContent).toStartWith("Last seen ");
     expect(presence()).toBeNull();
   });
 
@@ -491,6 +494,17 @@ describe("AgentConversation", () => {
     settle(() => first.restart());
     expect(presence()).toBe("Connection: Reconnecting");
     expect(screen.getByTestId("agent-silence-line").textContent).toBe(NOT_ANSWERING_NOTICE);
+  });
+
+  test("LV-13 a session that is not answering says so once: one line above the turns, a mark in the bar", async () => {
+    await draw(true, [storedRead("m1", { kind: "user", id: "reader" }, "Status?", Date.now())]);
+    replay([]);
+    responder(false);
+    expect(presence()).toBe("Connection: Not answering");
+    expect(screen.getAllByText(NOT_ANSWERING_NOTICE)).toHaveLength(1);
+    expect(screen.queryByText(/Not answering/)).toBeNull();
+    const header = document.querySelector("[data-slot=record-header]");
+    expect(header?.textContent).not.toContain("answering");
   });
 
   test("LV-62 the header shows how full the context window is, and drops it when the session clears it", async () => {
@@ -1179,6 +1193,8 @@ describe("AgentConversation", () => {
       );
       const other = await screen.findByRole("combobox", { name: "Message Reviewer" });
       expect((other as HTMLTextAreaElement).value).toBe("");
+      // The turns' skeleton waits 200 ms before it draws; let that wait end inside act.
+      await sleep(250);
       mounted.pop()?.unmount();
       mounted.push(
         renderApp(<AgentConversation front sessionId={SESSION} />, {
@@ -1188,6 +1204,7 @@ describe("AgentConversation", () => {
       );
       await screen.findByRole("heading", { name: "Planner" });
       expect((box() as HTMLTextAreaElement).value).toBe("Half a thought");
+      await sleep(250);
     });
 
     test("LV-42 the box is described by the hint, which the help panel shows and the lines under the box hide", async () => {
