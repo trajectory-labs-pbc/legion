@@ -328,6 +328,10 @@ describe("AgentConversation", () => {
     expect(theirs?.getAttribute("data-from")).toBe("other");
     expect(theirs?.querySelector("header")?.textContent).toContain("bob");
     expect(theirs?.querySelector("header")?.textContent).toContain("ACME-7");
+    // The issue is a ref to it, as every issue is.
+    expect(
+      within(theirs?.querySelector("header") as HTMLElement).getByRole("link", { name: /ACME-7/ })
+    ).toBeDefined();
     const mine = (await screen.findByText("Hold until Monday.")).closest("article");
     expect(mine?.getAttribute("data-from")).toBe("person");
   });

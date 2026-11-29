@@ -67,7 +67,8 @@ export function Tool({
             <WrenchIcon />
           </TraceIcon>
           <TraceTitle>
-            {STATE_WORDS[state]} <span className="font-mono text-foreground">{name}</span> {summary}
+            {STATE_WORDS[state]} <span className="font-mono text-foreground">{name}</span>{" "}
+            <span className="font-mono">{summary}</span>
           </TraceTitle>
         </TraceLine>
       </TraceCollapsibleTrigger>

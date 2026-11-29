@@ -51,7 +51,7 @@ import {
   TurnMarkdown,
   TurnsSkeleton,
 } from "@/parts/conversation";
-import { AgentBreadcrumb, RecordCopies } from "@/parts/refs";
+import { AgentBreadcrumb, IssueRef, RecordCopies } from "@/parts/refs";
 import { ForkView } from "@/upstream/mark";
 import { ErrorBoundary, useDocumentTitle, useFootInset } from "@/upstream/shell";
 
@@ -153,8 +153,8 @@ function Byline({ turn }: { turn: Turn }): ReactNode {
         </Text>
       ) : null}
       {turn.issue === undefined ? null : (
-        <Text className="shrink-0" size="caption" tone="muted">
-          {turn.issue}
+        <Text className="shrink-0" size="caption">
+          <IssueRef issueKey={turn.issue} />
         </Text>
       )}
       {turn.edited === true ? (
@@ -185,7 +185,7 @@ function DeletedLine({
   now: Date;
 }): ReactNode {
   return (
-    <Text className="italic" data-testid="agent-message-deleted" size="body" tone="muted">
+    <Text data-testid="agent-message-deleted" size="body" tone="muted">
       {deleted.by === undefined
         ? POST_MARK_WORDS.deleted
         : `${POST_MARK_WORDS.deleted_by} ${deleted.by}`}{" "}
