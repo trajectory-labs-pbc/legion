@@ -506,16 +506,16 @@ async function targetFaults(control: Locator): Promise<{ misses: string[]; meets
   await control.scrollIntoViewIfNeeded();
   return control.evaluate(
     (element, { controls, holders, small, target: side }) => {
-      // A small control's target is its square, or for cut text a band as wide as the text; any
-      // other control's target, and a control not drawn, is its box.
+      // A small control's target is its square, or for cut text a band as wide as the text, even
+      // where upstream's floor makes the button taller; any other control's target, and a control
+      // not drawn, is its box.
       const drawn = (box: DOMRect) => box.width > 1 && box.height > 1;
       const targetOf = (at: Element) => {
         const box = at.getBoundingClientRect();
         if (!at.matches(small) || !drawn(box)) return box;
-        const width = at.matches('[data-slot="truncated-text"]')
-          ? box.width
-          : Math.max(box.width, side);
-        const height = Math.max(box.height, side);
+        const band = at.matches('[data-slot="truncated-text"]');
+        const width = band ? box.width : Math.max(box.width, side);
+        const height = band ? side : Math.max(box.height, side);
         return new DOMRect(
           box.left + (box.width - width) / 2,
           box.top + (box.height - height) / 2,
