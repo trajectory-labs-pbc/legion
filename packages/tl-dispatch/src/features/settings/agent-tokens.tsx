@@ -255,7 +255,7 @@ function LostMintNote({ list, replaceAsk }: { list: AgentTokens; replaceAsk: Ask
     );
   }
   return (
-    <Alert variant="warning">
+    <Alert>
       <AlertTitle>
         Token “{lost.label}” was made, but Dispatch lost its answer, so it may take a moment to
         appear. Its value is shown only once and was lost with the answer, so revoke it and mint
