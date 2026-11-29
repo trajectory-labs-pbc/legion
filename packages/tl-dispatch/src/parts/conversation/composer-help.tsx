@@ -1,4 +1,5 @@
 import { Button } from "@legion/ui/components/button";
+import { Kbd } from "@legion/ui/components/kbd";
 import {
   Popover,
   PopoverContent,
@@ -16,11 +17,7 @@ export const HELP_LABEL = "What the message box does";
 
 /** A prefix a person types at the start of a message, as the panel shows it. */
 function Prefix({ children }: { children: string }): ReactNode {
-  return (
-    <Text className="font-mono text-foreground" render={<code />} size="caption" weight="medium">
-      {children}
-    </Text>
-  );
+  return <Kbd>{children}</Kbd>;
 }
 
 /**

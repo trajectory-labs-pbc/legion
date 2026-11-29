@@ -49,7 +49,7 @@ export function Context({
         render={
           <Button
             aria-label={`Context window, ${share} percent used`}
-            className={cn("tabular-nums", near && "text-danger")}
+            className="tabular-nums"
             data-near={near ? "" : undefined}
             data-testid="session-context-ring"
             size="sm"
@@ -67,6 +67,7 @@ export function Context({
             strokeWidth="2.5"
           />
           <path
+            className={near ? "stroke-danger" : undefined}
             d={FROM_TWELVE}
             stroke="currentColor"
             strokeDasharray={`${((CIRCUMFERENCE * share) / 100).toFixed(2)} ${CIRCUMFERENCE.toFixed(2)}`}
@@ -74,7 +75,7 @@ export function Context({
             strokeWidth="2.5"
           />
         </svg>
-        {share}%
+        <Text tone={near ? "danger" : undefined}>{share}%</Text>
       </HoverCardTrigger>
       <HoverCardContent className="flex flex-col gap-3" data-testid="session-context-panel">
         <div className="flex items-center justify-between gap-3">

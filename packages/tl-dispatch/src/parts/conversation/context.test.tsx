@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { Context } from "./context";
@@ -24,7 +24,8 @@ describe("Context", () => {
   test("LV-62 from 80 percent the ring warns, and the card says the window is nearly full", async () => {
     render(<Context contextWindow={200_000} share={80} tokens={160_000} />);
     const ring = screen.getByRole("button", { name: "Context window, 80 percent used" });
-    expect(ring.className).toContain("text-danger");
+    expect(within(ring).getByText("80%").className).toContain("text-danger");
+    expect(ring.querySelector("path")?.getAttribute("class")).toBe("stroke-danger");
     await userEvent.tab();
     expect((await screen.findByTestId("session-context-panel")).textContent).toContain(
       "This window is nearly full."
