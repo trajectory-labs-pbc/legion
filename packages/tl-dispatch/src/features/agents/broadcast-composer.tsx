@@ -1,14 +1,14 @@
 import { Button } from "@legion/ui/components/button";
 import { Heading } from "@legion/ui/components/heading";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupTextarea,
-} from "@legion/ui/components/input-group";
+import { InputGroup, InputGroupAddon, InputGroupTextarea } from "@legion/ui/components/input-group";
 import { Text } from "@legion/ui/components/text";
 import { CornerDownRightIcon, XIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
+
+import { defineActions } from "@/commands/actions";
+import { appCatalog } from "@/commands/app-catalog";
+import { CommandButton } from "@/commands/command-button";
+import { useRegisterCommands } from "@/commands/use-register-commands";
 
 import {
   type BroadcastCreated,
@@ -21,6 +21,10 @@ import { useBroadcastLine } from "@/data/broadcasts";
 import { useReferenceDraft } from "@/data/reference-draft";
 import { PickerMenu, useReferenceField } from "@/parts/conversation";
 import { BroadcastLink } from "@/parts/refs";
+
+const useBroadcastActions = defineActions(appCatalog, "broadcast", (composer: Composer) => ({
+  send: { enabled: composer.refusal === undefined, run: composer.send },
+}));
 
 /**
  * The broadcast a selection is waiting to become, at the foot of the Agents list: who it goes to,
@@ -35,6 +39,7 @@ export function BroadcastComposer({
   composer: Composer;
   onDeselect: (sessionId: string) => void;
 }): ReactNode {
+  useRegisterCommands(appCatalog, "broadcast", useBroadcastActions(composer));
   const draft = useReferenceDraft({ value: composer.draft, onChange: composer.setDraft });
   const { list, field } = useReferenceField(draft);
   const lineId = useId();
@@ -88,7 +93,9 @@ export function BroadcastComposer({
               onPick={composer.setDelivery}
               value={composer.delivery}
             />
-            <InputGroupButton
+            {/* The composer's round Send (SU6), named by what it sends: "Send to N", or why
+                nobody is reached. Greyed while it refuses, the line under the box saying why. */}
+            <CommandButton
               aria-describedby={
                 composer.refusal === undefined
                   ? undefined
@@ -96,14 +103,14 @@ export function BroadcastComposer({
                     ? lineId
                     : refusalId
               }
-              aria-disabled={composer.refusal === undefined ? undefined : true}
-              className="ml-auto"
-              onClick={composer.send}
-              size="sm"
+              className="ml-auto size-7 rounded-full disabled:bg-avatar disabled:opacity-100"
+              commandId="broadcast.send"
+              data-hit-area
+              label={composer.sendLabel}
+              showIfDisabled
+              size="icon-sm"
               variant="default"
-            >
-              {composer.sendLabel}
-            </InputGroupButton>
+            />
           </InputGroupAddon>
         </InputGroup>
       </div>
