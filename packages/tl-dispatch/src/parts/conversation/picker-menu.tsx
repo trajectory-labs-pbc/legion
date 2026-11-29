@@ -10,7 +10,7 @@ import {
 } from "@legion/ui/components/dropdown-menu";
 import { InputGroupButton } from "@legion/ui/components/input-group";
 import { Text } from "@legion/ui/components/text";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon, type LucideIcon } from "lucide-react";
 import { Fragment, type ReactNode, useId } from "react";
 
 import { LabelTooltip } from "@/commands/hotkey-tooltip";
@@ -41,6 +41,7 @@ export interface PickerOptionGroup<Value extends string> {
  */
 export function PickerMenu<Value extends string>({
   name,
+  icon: Icon,
   value,
   empty,
   groups,
@@ -49,6 +50,8 @@ export function PickerMenu<Value extends string>({
 }: {
   /** What the picker sets, as its trigger's name begins: "Model". */
   name: string;
+  /** A glyph the trigger leads with, before the value. */
+  icon?: LucideIcon;
   value: Value | undefined;
   /** What the trigger says while no value is in force: "model default". */
   empty?: string;
@@ -66,6 +69,7 @@ export function PickerMenu<Value extends string>({
           <InputGroupButton aria-label={`${name}: ${current}`} className="max-w-56" size="sm" />
         }
       >
+        {Icon === undefined ? null : <Icon aria-hidden data-icon="inline-start" />}
         {/* On the value, not the trigger: a tooltip on the menu's own trigger re-renders the menu. */}
         <LabelTooltip label={name}>
           <span className="truncate">{current}</span>

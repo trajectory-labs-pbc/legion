@@ -1132,11 +1132,12 @@ describe("AgentConversation", () => {
       expect(posted[0]).toMatchObject({ body: "Also lint.", delivery: "steer" });
     });
 
-    test("LV-31 Send is an arrow named Send message, the foot row's one filled control, with the help beside it", async () => {
+    test("LV-31 Send is a round arrow named Send message, the foot row's one filled control, with the help beside it", async () => {
       await draw(true);
       replay([]);
       const send = screen.getByRole("button", { name: "Send message" });
       expect(send.textContent).toBe("");
+      expect(send.className.split(" ")).toContain("rounded-full");
       expect(send.querySelector("svg.lucide-arrow-up")).not.toBeNull();
       const row = send.closest('[data-slot="input-group-addon"]');
       const buttons = [...(row?.querySelectorAll("button") ?? [])];
@@ -1173,6 +1174,18 @@ describe("AgentConversation", () => {
       expect(tokens.filter((token) => token === "bg-field" || token === "border-input")).toEqual(
         []
       );
+    });
+
+    test("LV-36 the delivery menu leads the foot row, a quiet control led by its glyph", async () => {
+      await draw(true);
+      replay([]);
+      const row = screen
+        .getByRole("button", { name: "Send message" })
+        .closest('[data-slot="input-group-addon"]');
+      const first = row?.querySelector("button");
+      expect(first?.getAttribute("aria-label")).toMatch(/^Delivery mode: /);
+      expect(first?.getAttribute("data-variant")).toBe("ghost");
+      expect(first?.firstElementChild?.matches("svg.lucide-corner-down-right")).toBe(true);
     });
 
     test("LV-33 with an empty box Send is greyed and sends nothing", async () => {

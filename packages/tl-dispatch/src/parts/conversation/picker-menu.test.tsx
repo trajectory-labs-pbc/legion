@@ -1,6 +1,7 @@
 import { describe, expect, mock, test } from "bun:test";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { CornerDownRightIcon } from "lucide-react";
 
 import { mount } from "../../../tests/mount";
 import { tooltipOf } from "../../../tests/react";
@@ -49,6 +50,23 @@ describe("PickerMenu", () => {
     const items = await screen.findAllByRole("menuitemradio");
     expect(items.map((item) => item.textContent)).toEqual(["Send", "BTW"]);
     expect(items[0]?.getAttribute("aria-checked")).toBe("true");
+  });
+
+  test("LV-36 its trigger leads with the glyph it is given, before the value and the chevron", () => {
+    mount(
+      <PickerMenu
+        groups={MODES}
+        icon={CornerDownRightIcon}
+        name="Delivery mode"
+        onPick={() => undefined}
+        value="steer"
+      />
+    );
+    const trigger = screen.getByRole("button", { name: "Delivery mode: Send" });
+    const svgs = [...trigger.querySelectorAll("svg")].map((svg) => svg.getAttribute("class"));
+    expect(trigger.firstElementChild?.matches("svg.lucide-corner-down-right")).toBe(true);
+    expect(svgs).toHaveLength(2);
+    expect(svgs[1]).toContain("lucide-chevron-down");
   });
 
   test("LV-36 picking a mode hands it to the composer", async () => {

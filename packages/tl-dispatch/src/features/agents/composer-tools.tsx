@@ -1,5 +1,6 @@
 import { Text } from "@legion/ui/components/text";
 import { TriggerList, triggerRowId } from "@legion/ui/components/trigger-list";
+import { CornerDownRightIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { LabelTooltip } from "@/commands/hotkey-tooltip";
@@ -58,10 +59,10 @@ function Setting({
 }
 
 /**
- * The composer's foot-row controls before Send, as shadcn's Model Selector sets them: how a
- * message is delivered, then the session's model and its thinking level, each a menu where the
- * session takes a switch from here and its value alone where it does not. Beside Send stands the
- * question mark that says what the box does.
+ * The composer's foot-row controls before Send, as shadcn's Model Selector sets them: at the left
+ * how a message is delivered, a quiet menu led by its glyph, then the session's model and its
+ * thinking level, each a menu where the session takes a switch from here and its value alone where
+ * it does not. At the right, beside Send, stands the question mark that says what the box does.
  */
 export function ComposerTools({ conversation }: { conversation: Conversation }): ReactNode {
   const { delivery, settings } = conversation;
@@ -69,6 +70,7 @@ export function ComposerTools({ conversation }: { conversation: Conversation }):
     <>
       <PickerMenu
         groups={[{ label: "Deliver as", options: delivery.modes }]}
+        icon={CornerDownRightIcon}
         name="Delivery mode"
         onPick={delivery.pick}
         value={delivery.mode}
