@@ -529,7 +529,7 @@ const REFUSED: readonly [string, string, string][] = [
     '<p className={cn("border-l-4 border-l-border", "border-input", "border-primary")} />',
     "coloured left border",
   ],
-  // So does a later left width a reset of its variant and importance.
+  // A later left width drops a reset of its variant and importance the same way.
   ["tsx", '<p className={cn("border-l-0", "border-l border-primary")} />', "coloured left border"],
   ["tsx", '<p className={cn("border-l-0 border-l border-primary")} />', "coloured left border"],
   [
@@ -704,6 +704,7 @@ const ALLOWED: readonly [string, string][] = [
     "tsx",
     '<p className={clsx("border-l-4 border-l-border", on && cn("p-2"), "border-primary")} />',
   ],
+  ["tsx", '<p className={clsx(cn("border-l-4 border-l-border"), "border-primary")} />'],
   ["jsx", 'const OFF = "!border-l-0";\n<p className={cn("border-l-4 border-primary", OFF)} />;'],
 ];
 

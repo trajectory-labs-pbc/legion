@@ -4,16 +4,20 @@ import ts from "typescript";
 import { literal } from "./typescript";
 
 /** The classes of one element, and of them, `sure`, those it has outside any condition: of a
- *  class expression, those that only the parts `passes` names hold. With `merges`, a `cn` or
- *  `twMerge` call joins them, which drops a class that a later class of its group overrides. */
+ *  class expression, those that only the parts `passes` names hold; and `merged`, those that a
+ *  `cn` or `twMerge` call holds, where tailwind-merge drops a class that a later one overrides. */
 export type ElementWords = {
   words: readonly string[];
   sure: readonly string[];
-  merges?: boolean;
+  merged: readonly string[];
 };
 
 /** The words of an element that has each of them for sure, as a plain class list does. */
-export const allSure = (words: readonly string[]): ElementWords => ({ words, sure: words });
+export const allSure = (words: readonly string[]): ElementWords => ({
+  words,
+  sure: words,
+  merged: [],
+});
 
 /** The words of every string literal under `node`, with the node that holds each. */
 export function classWords(node: ts.Node): { word: string; at: ts.Node }[] {
@@ -74,7 +78,7 @@ function constantWords(name: ts.Identifier, checker: ts.TypeChecker): ElementWor
     words.push(...found);
     fixed &&= !lookup && (ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const) !== 0;
   }
-  return words.length === 0 ? undefined : { words, sure: fixed ? words : [] };
+  return words.length === 0 ? undefined : { words, sure: fixed ? words : [], merged: [] };
 }
 
 /** Whether a part of a class expression adds all that it holds: the expression itself, its `{}`,
@@ -90,19 +94,17 @@ const passes = (node: ts.Node) =>
   ts.isArrayLiteralExpression(node);
 
 /** The words of a class expression: its literals, and the variables that it names; of them,
- *  `sure`, those it adds outside any condition; and whether a merging call holds any of them. */
+ *  `sure`, those it adds outside any condition, and `merged`, those a merging call holds. */
 export function expressionWords(node: ts.Node, checker: ts.TypeChecker): ElementWords {
   const words: string[] = [];
   const sure: string[] = [];
-  let merges = false;
-  const visit = (child: ts.Node, certain: boolean) => {
-    if (
-      ts.isCallExpression(child) &&
-      ts.isIdentifier(child.expression) &&
-      MERGING_CALLS.has(child.expression.text)
-    ) {
-      merges = true;
-    }
+  const merged: string[] = [];
+  const visit = (child: ts.Node, certain: boolean, merging: boolean) => {
+    const merges =
+      merging ||
+      (ts.isCallExpression(child) &&
+        ts.isIdentifier(child.expression) &&
+        MERGING_CALLS.has(child.expression.text));
     const found =
       ts.isStringLiteralLike(child) || ts.isTemplateLiteralToken(child)
         ? allSure(child.text.split(/\s+/))
@@ -112,10 +114,11 @@ export function expressionWords(node: ts.Node, checker: ts.TypeChecker): Element
     if (found !== undefined) {
       words.push(...found.words);
       if (certain) sure.push(...found.sure);
+      if (merges) merged.push(...found.words);
     }
     const below = certain && passes(child);
-    ts.forEachChild(child, (grandchild) => visit(grandchild, below));
+    ts.forEachChild(child, (grandchild) => visit(grandchild, below, merges));
   };
-  visit(node, true);
-  return { words, sure, merges };
+  visit(node, true, false);
+  return { words, sure, merged };
 }

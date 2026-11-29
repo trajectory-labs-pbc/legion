@@ -134,10 +134,12 @@ export function collectStripe(
  * in. With `bare`, a left width with no neutral colour draws one too: the edge then takes the
  * text's colour, as nothing in the app gives it the border's (the UI package's parts take it from
  * `data-slot`). A zero left width or a neutral left colour counts only among the `sure` words: one
- * that a condition holds may be absent.
+ * that a condition holds may be absent. Nor does one that tailwind-merge drops: a merged reset that a
+ * later merged left width follows, or a merged neutral left colour that a later merged colour for
+ * every edge follows, of its variant and importance.
  */
 function stripeAt(
-  { words, sure, merges = false }: ElementWords,
+  { words, sure, merged }: ElementWords,
   stripes: StripeParts,
   bare: boolean
 ): number {
@@ -150,28 +152,35 @@ function stripeAt(
     return at(a) > at(b);
   };
   const colours = words.filter((word) => stripes.edgeColours.has(word));
-  // tailwind-merge drops a class for the left edge's colour that a later colour for every edge, of
-  // its variant and importance, follows: under a condition too, as that colour may be present.
-  const dropped = (left: string) =>
-    merges &&
+  // tailwind-merge drops a merged class that a later merged class of `group`, of its variant and
+  // importance, follows: under a condition too, as that class may be present.
+  const dropped = (word: string, group: Set<string>) =>
+    merged.includes(word) &&
     words
-      .slice(words.indexOf(left) + 1)
+      .slice(words.indexOf(word) + 1)
       .some(
-        (colour) =>
-          stripes.edgeColours.has(colour) &&
-          variantOf(colour) === variantOf(left) &&
-          strong(colour) === strong(left)
+        (later) =>
+          group.has(later) &&
+          merged.includes(later) &&
+          variantOf(later) === variantOf(word) &&
+          strong(later) === strong(word)
       );
   return words.findIndex((width) => {
     if (!stripes.leftWidths.has(width)) return false;
     const variant = variantOf(width);
     const covers = (set: Set<string>, among: readonly string[], wins: (word: string) => boolean) =>
       among.some((word) => set.has(word) && wins(word) && [variant, ""].includes(variantOf(word)));
-    const widthTakenAway = covers(stripes.leftResets, sure, (reset) => beats(reset, width));
+    const widthTakenAway = covers(
+      stripes.leftResets,
+      sure,
+      (reset) => !dropped(reset, stripes.leftWidths) && beats(reset, width)
+    );
     const neutralLeftWins = covers(
       stripes.neutralLefts,
       sure,
-      (left) => !dropped(left) && colours.every((colour) => colour === left || beats(left, colour))
+      (left) =>
+        !dropped(left, stripes.edgeColours) &&
+        colours.every((colour) => colour === left || beats(left, colour))
     );
     if (widthTakenAway || neutralLeftWins) return false;
     if (colours.length > 0) return true;
