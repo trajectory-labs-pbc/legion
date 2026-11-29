@@ -1,6 +1,6 @@
 // Upstream's tests of Settings' Agent tokens, against the rebuilt section. Changed from upstream:
 // Revoke and the lost mint's replacement ask in a dialog rather than the browser's confirm, the
-// scope boxes are the fork's checkboxes, and a lost mint's note is a warning alert.
+// scope boxes are the fork's checkboxes, and a lost mint's note is a plain status alert.
 import { afterEach, expect, jest, type Mock, spyOn, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
