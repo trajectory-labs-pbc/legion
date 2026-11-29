@@ -20,7 +20,7 @@ import { KeymapProvider } from "@/upstream/shell";
 import { renderApp, Sidebar } from "../../../tests/app";
 import { press } from "../../../tests/keymap";
 import { answerReads, holdReads, json, waitFor } from "../../../tests/network";
-import { settle, tooltipOf } from "../../../tests/react";
+import { settle, sleep, tooltipOf } from "../../../tests/react";
 import {
   installTranscriptGeometry,
   TURN_HEIGHT,
@@ -914,6 +914,47 @@ describe("AgentConversation", () => {
       await userEvent.type(box(), text);
       await userEvent.click(screen.getByRole("button", { name: /^Send message/ }));
     }
+
+    test("LV-50 a picked agent reads as its name in the box, and the send carries its mention", async () => {
+      answerReads(["/api/v1/users"], () => json({ users: [] }));
+      answerReads(["/api/v1/search/results"], () => json({ results: [] }));
+      answerSends(({ body }) => json(storedRead("m1", bob, body, Date.now()).message));
+      await draw(true);
+      replay([]);
+      const field = box() as HTMLTextAreaElement;
+      await userEvent.type(field, "ask @pl");
+      const list = await screen.findByRole("listbox");
+      await userEvent.click(await within(list).findByRole("option", { name: /^Planner/ }));
+      expect(field.value).toBe("ask @Planner ");
+      expect(screen.queryByRole("listbox")).toBeNull();
+      await userEvent.type(field, "the plan");
+      await userEvent.click(screen.getByRole("button", { name: /^Send message/ }));
+      await waitForExpectation(() =>
+        expect(posted.map(({ body }) => body)).toEqual([
+          `ask [@Planner](dispatch://agent/${SESSION}) the plan`,
+        ])
+      );
+      await sleep(200);
+    });
+
+    test("LV-50 a picked name the person edits goes as typed, even once typed back", async () => {
+      answerReads(["/api/v1/users"], () => json({ users: [] }));
+      answerReads(["/api/v1/search/results"], () => json({ results: [] }));
+      answerSends(({ body }) => json(storedRead("m1", bob, body, Date.now()).message));
+      await draw(true);
+      replay([]);
+      const field = box() as HTMLTextAreaElement;
+      await userEvent.type(field, "ask @pl");
+      const list = await screen.findByRole("listbox");
+      await userEvent.click(await within(list).findByRole("option", { name: /^Planner/ }));
+      await userEvent.type(field, "{Backspace}{Backspace}{Backspace}er");
+      expect(field.value).toBe("ask @Planner");
+      await userEvent.click(screen.getByRole("button", { name: /^Send message/ }));
+      await waitForExpectation(() =>
+        expect(posted.map(({ body }) => body)).toEqual(["ask @Planner"])
+      );
+      await sleep(200);
+    });
 
     test("LV-34 the box names the agent and its mode, and the slash once the session lists commands", async () => {
       await draw(true);
