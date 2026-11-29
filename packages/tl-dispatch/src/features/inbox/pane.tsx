@@ -18,7 +18,6 @@ import { type InboxListRow, type RowOwner, rowFacts, rowOwner } from "@/data/inb
 import { usePlainRowText } from "@/data/inbox/row-words";
 import { Markdown } from "@/parts/markdown";
 import { PriorityBars } from "@/parts/priority";
-import { KeyHint } from "@/parts/record-list";
 import { ActorRef, IssueRef } from "@/parts/refs";
 
 import { OwnerRef } from "./owner-ref";
@@ -168,16 +167,14 @@ function AskPane({ row, onAnswered }: { row: AskRow; onAnswered: (id: string) =>
               </Button>
             </>
           ) : (
-            <>
-              <KeyHint commandId="inbox-ask.answer" />
-              <CommandButton
-                commandId="inbox-ask.answer"
-                loading={answer.sending}
-                showIfDisabled
-                size="sm"
-                variant="default"
-              />
-            </>
+            <CommandButton
+              commandId="inbox-ask.answer"
+              loading={answer.sending}
+              showIfDisabled
+              showKey
+              size="sm"
+              variant="default"
+            />
           )}
         </>
       }
@@ -246,15 +243,13 @@ function ThreadPane({ row }: { row: ThreadRow }) {
     <PaneFrame
       actions={
         owner === undefined ? undefined : (
-          <>
-            <KeyHint commandId="record-list.open-page" />
-            <CommandButton
-              commandId="record-list.open-page"
-              label={OPEN_OWNER[owner.kind]}
-              size="sm"
-              variant="outline"
-            />
-          </>
+          <CommandButton
+            commandId="record-list.open-page"
+            label={OPEN_OWNER[owner.kind]}
+            showKey
+            size="sm"
+            variant="outline"
+          />
         )
       }
       kind={facts.kindLabel}

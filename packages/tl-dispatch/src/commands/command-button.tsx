@@ -1,4 +1,5 @@
 import { Button, type ButtonProps } from "@legion/ui/components/button";
+import { cn } from "@legion/ui/lib/utils";
 import type { CommandId } from "./app-catalog";
 import { type CommandView, commandStore } from "./command-store";
 import { HotkeyTooltip, type HotkeyTooltipProps } from "./hotkey-tooltip";
@@ -12,7 +13,8 @@ export interface CommandButtonProps extends Omit<ButtonProps, "onClick" | "child
   showIfDisabled?: boolean;
   /** Where the tooltip opens; the top unless the button sits on an edge, as the sidebar's do. */
   tooltipSide?: HotkeyTooltipProps["side"];
-  /** Shows the command's key after the label, muted, so the button shows its key at rest; a
+  /** Shows the command's key after the label, so the button shows its key at rest: muted, or on
+   *  a primary button in the label's colour, since the muted tone does not reach 3:1 on it. A
    *  touch screen has no keys, so it shows none there. */
   showKey?: boolean;
 }
@@ -41,6 +43,7 @@ export function CommandButton({
   const onlyIcon = size?.startsWith("icon") ?? false;
   const shown = label ?? view.label;
   const Icon = view.command.icon;
+  const drawn = variant ?? commandButtonVariant(view, onlyIcon);
   return (
     <HotkeyTooltip commandId={commandId} label={shown} side={tooltipSide}>
       <Button
@@ -49,7 +52,7 @@ export function CommandButton({
         disabled={!view.enabled}
         onClick={() => commandStore.run(commandId)}
         size={size}
-        variant={variant ?? commandButtonVariant(view, onlyIcon)}
+        variant={drawn}
       >
         {Icon === undefined ? null : (
           <Icon aria-hidden data-icon={onlyIcon ? undefined : "inline-start"} />
@@ -59,7 +62,7 @@ export function CommandButton({
           // The tooltip names the key to a screen reader; here it is for the eye.
           <span
             aria-hidden
-            className="text-muted-foreground pointer-coarse:hidden"
+            className={cn(drawn !== "default" && "text-muted-foreground", "pointer-coarse:hidden")}
             data-slot="button-key"
           >
             {steps.map((step) => step.join("")).join(" then ")}
