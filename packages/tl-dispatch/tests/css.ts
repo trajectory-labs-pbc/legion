@@ -112,10 +112,11 @@ export function split(text: string, separator: string): string[] {
 
 /** A selector's specificity as one number: ids, then classes, then elements. `:where()` adds
  *  nothing, and `:is()`, `:not()` and `:has()` add their heaviest argument. An escaped character,
- *  as Tailwind's `\[` or `\:` in a class name, is part of the name. An argument whose parentheses
- *  do not balance, as a quoted `(` leaves it, ends with the selector. */
+ *  as Tailwind's `\[` or `\:` in a class name, is part of the name, and a quoted value's text,
+ *  as `[title="("]` holds, is not read. An argument whose parentheses do not balance ends with
+ *  the selector. */
 export function specificity(selector: string): number {
-  let rest = selector.replace(new RegExp(ESCAPE, "g"), "x");
+  let rest = selector.replace(new RegExp(ESCAPE, "g"), "x").replace(/"[^"]*"|'[^']*'/g, '""');
   let total = 0;
   for (let call = /:(where|is|not|has)\(/.exec(rest); call !== null; ) {
     const start = call.index + call[0].length;
