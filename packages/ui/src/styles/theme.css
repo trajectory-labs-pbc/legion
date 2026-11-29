@@ -125,7 +125,9 @@
      shape on a highlighted or open row. */
   --avatar: #dcdbd6;
   --muted-foreground: #5d5c59;
-  --faint-foreground: #6f6e6b;
+  /* Faint text, a step quieter than muted-foreground (1.16:1): 4.5:1 or more on a card (5.74)
+     and each row fill, the band 5.08, the highlight 4.99 and an open row 4.59. */
+  --faint-foreground: #676663;
   /* A priority's unfilled bars: far from the filled bars, and visible on each row fill. */
   --track: #a3a19c;
   /* The highlight step: 1.3:1 or more on a popover, with text at 4.5:1 or more on it. */
@@ -152,7 +154,8 @@
   --sidebar-accent-foreground: #141414;
   --sidebar-border: #dddcd8;
   --sidebar-ring: #ee6018;
-  --danger: #c32b21;
+  /* Louder on a card (5.80:1) than faint-foreground, so a neutral bar stays the quieter. */
+  --danger: #c12a20;
   --danger-tint: #fce8e6;
   --danger-border: #f3b7b0;
   /* A bar's second value, behind the bar: 1.8:1 or more on each row fill and from the bar. */
@@ -160,7 +163,8 @@
   --warning: #965e00;
   --warning-tint: #fef7e0;
   --warning-border: #f5dfa0;
-  --success: #167834;
+  /* Louder on a card (5.81:1) than faint-foreground, so a neutral bar stays the quieter. */
+  --success: #137531;
   --success-tint: #e6f4ea;
   --success-border: #a8d5b5;
   --success-faint: #6fb383;
@@ -195,7 +199,9 @@
   /* An avatar's and a disc's fill: 1.1:1 or more from a card and each row fill. */
   --avatar: #36342f;
   --muted-foreground: #a6a29a;
-  --faint-foreground: #908d86;
+  /* Faint text, a step quieter than muted-foreground (1.19:1): 4.5:1 or more on a card (5.75)
+     and each row fill, the band 5.13, the highlight 4.99 and an open row 4.60. */
+  --faint-foreground: #97948d;
   --track: #615f59;
   --accent: #383630;
   --accent-foreground: #f5f4f2;
@@ -256,7 +262,9 @@
     /* An avatar's and a disc's fill: 1.1:1 or more from a card and each row fill. */
     --avatar: #36342f;
     --muted-foreground: #a6a29a;
-    --faint-foreground: #908d86;
+    /* Faint text, a step quieter than muted-foreground (1.19:1): 4.5:1 or more on a card
+       (5.75) and each row fill, the band 5.13, the highlight 4.99 and an open row 4.60. */
+    --faint-foreground: #97948d;
     --track: #615f59;
     --accent: #383630;
     --accent-foreground: #f5f4f2;

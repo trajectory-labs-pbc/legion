@@ -548,6 +548,10 @@ const TEXT_PAIRS: readonly (readonly [string, string])[] = [
   ["faint-foreground", "popover"],
   ["faint-foreground", "sidebar"],
   ["faint-foreground", "background"],
+  // A row's time or count, on each row fill: the group band, the highlight and an open row.
+  ["faint-foreground", "muted"],
+  ["faint-foreground", "secondary"],
+  ["faint-foreground", "row-selected"],
   ["muted-foreground", "sidebar-accent"],
 ];
 
