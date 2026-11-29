@@ -40,10 +40,8 @@ import {
   deliveryFilters,
   facetPicked,
 } from "@/data/delivery-filters";
-import { DEFAULT_SORT, type DeliverySort, deliveryRows, sortedRows } from "@/data/delivery-list";
 import { useAddress } from "@/navigation/hooks";
 import { DeliverySettingsForm } from "@/parts/delivery-settings";
-import { useRecordList } from "@/parts/record-list";
 import { PullRequestLink, PullRequestRef } from "@/parts/refs";
 import { SourceFreshness } from "@/parts/source-freshness";
 import { useDocumentTitle } from "@/upstream/shell";
@@ -221,10 +219,6 @@ function DetailButton({ label, onClick }: { label: string; onClick: () => void }
   );
 }
 
-/** A run's and a merge's ids in the page's record list, which walks the runs, then the merges. */
-const runRecord = (id: number) => `run:${id}`;
-const prRecord = (id: string) => `pr:${id}`;
-
 /** A merged pull request as one row: the colour of its value for the display's facet, its number
  *  and title, then its repository, whether it reached production, and when it merged. Below
  *  768 px the end keeps one part, the time, else the state, so the title keeps its room. The row
@@ -233,16 +227,11 @@ function MergeRow({
   pr,
   colour,
   now,
-  highlighted,
-  onHighlight,
   onDetail,
 }: {
   pr: DeliveryPR;
   colour: MergeColour;
   now: Date;
-  /** The keys' highlight is on it. */
-  highlighted: boolean;
-  onHighlight: (record: string) => void;
   onDetail: (detail: DeliveryDetail) => void;
 }): ReactNode {
   const deployed = pr.deployed_status.replace("_", " ");
@@ -263,10 +252,7 @@ function MergeRow({
           {pr.merged_at === null ? null : <Time now={now} value={new Date(pr.merged_at)} />}
         </span>
       }
-      data-record-id={prRecord(pr.id)}
-      highlighted={highlighted}
       leading={<MergeDot colour={colour} />}
-      onPointerMove={() => onHighlight(prRecord(pr.id))}
       render={<PullRequestLink url={pr.url} />}
       trailing={
         <DetailButton
@@ -306,15 +292,10 @@ function runText(run: DeliveryRun, outcome: RunOutcome): string {
 function RunRow({
   run,
   now,
-  highlighted,
-  onHighlight,
   onDetail,
 }: {
   run: DeliveryRun;
   now: Date;
-  /** The keys' highlight is on it. */
-  highlighted: boolean;
-  onHighlight: (record: string) => void;
   onDetail: (detail: DeliveryDetail) => void;
 }): ReactNode {
   const outcome = runOutcome(run);
@@ -328,10 +309,7 @@ function RunRow({
           <Time now={now} value={new Date(run.started_at)} />
         </span>
       }
-      data-record-id={runRecord(run.id)}
-      highlighted={highlighted}
       leading={<StateGlyph {...RUN_GLYPHS[outcome]} />}
-      onPointerMove={() => onHighlight(runRecord(run.id))}
       render={<ExternalLink href={run.url} />}
       trailing={
         <DetailButton
@@ -416,24 +394,6 @@ export function DeliveryBody({
   const days = deliveryDays(data);
   const [detail, setDetail] = useState<DeliveryDetail | null>(null);
   const list = display.mode === "list";
-  // The list's sort is the page's, so the keys walk the rows in the order the list draws them.
-  const [sort, setSort] = useState<DeliverySort>(DEFAULT_SORT);
-  const listRows = list ? sortedRows(deliveryRows(data), sort) : [];
-  // The keys walk the runs, then the merges, in the order drawn, and Enter opens one's details.
-  const records = new Map<string, DeliveryDetail>([
-    ...runs.map((run) => [runRecord(run.id), { kind: "run", id: run.id }] as const),
-    ...(list ? listRows.map((row) => row.pr) : merges).map(
-      (pr) => [prRecord(pr.id), { kind: "pr", id: pr.id }] as const
-    ),
-  ]);
-  const { highlighted, highlight } = useRecordList({
-    ids: [...records.keys()],
-    peeked: undefined,
-    onOpen: (record) => setDetail(records.get(record) ?? null),
-    onPeek: () => undefined,
-    // The details open from Enter; no row has a page of its own to open.
-    hasPage: () => false,
-  });
   const timeline = !list && (prs.length > 0 || (data.runs ?? []).length > 0);
   // The key of the merges' colours, with the timeline while it shows, else over the rows.
   const mergeKey = (
@@ -483,14 +443,7 @@ export function DeliveryBody({
         ) : (
           <div className="-mx-gutter">
             {runs.map((run) => (
-              <RunRow
-                highlighted={highlighted === runRecord(run.id)}
-                key={run.id}
-                now={now}
-                onDetail={setDetail}
-                onHighlight={highlight}
-                run={run}
-              />
+              <RunRow key={run.id} now={now} onDetail={setDetail} run={run} />
             ))}
           </div>
         )}
@@ -516,25 +469,18 @@ export function DeliveryBody({
               <DeliveryList
                 colourKey={(row) => mergeValue(row.pr, display)}
                 colourOf={colourOf}
+                data={data}
                 empty={empty}
-                highlighted={highlighted}
                 onDetail={setDetail}
-                onHighlight={highlight}
-                onSort={setSort}
-                recordOf={(row) => prRecord(row.pr.id)}
-                rows={listRows}
-                sort={sort}
               />
             ) : (
               <div className="-mx-gutter">
                 {merges.map((pr) => (
                   <MergeRow
                     colour={colourOf(mergeValue(pr, display))}
-                    highlighted={highlighted === prRecord(pr.id)}
                     key={pr.id}
                     now={now}
                     onDetail={setDetail}
-                    onHighlight={highlight}
                     pr={pr}
                   />
                 ))}

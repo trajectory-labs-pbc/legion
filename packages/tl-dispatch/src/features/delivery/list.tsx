@@ -10,14 +10,18 @@ import {
 } from "@legion/ui/components/table";
 import { Text } from "@legion/ui/components/text";
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
+import type { DeliveryTimelineWithMeasures } from "@/data/delivery";
 import type { MergeColour } from "@/data/delivery-display";
 import {
+  DEFAULT_SORT,
   type DeliveryListRow,
   type DeliverySort,
   type DeliverySortId,
+  deliveryRows,
   nextSort,
+  sortedRows,
 } from "@/data/delivery-list";
 import type { DeliveryDetail } from "./details";
 import { MergeDot } from "./display";
@@ -79,33 +83,20 @@ function SortHead({
 }
 
 /** A merge's cells, beside its value's colour: its PR opens its detail, and a deployed one's
- *  state opens the run that shipped it. The keys' highlight fills it, and the pointer moves the
- *  highlight to it. */
+ *  state opens the run that shipped it. */
 function ListRow({
   row,
   colour,
-  record,
-  highlighted,
-  onHighlight,
   onDetail,
 }: {
   row: DeliveryListRow;
   colour: MergeColour;
-  /** Its id in the page's record list. */
-  record: string;
-  highlighted: boolean;
-  onHighlight: (record: string) => void;
   onDetail: (detail: DeliveryDetail) => void;
 }): ReactNode {
   const { pr } = row;
   const runId = pr.deploy_run;
   return (
-    <TableRow
-      // The highlight alone fills the row, as `ListRow`'s does: the pointer moves it.
-      className={highlighted ? "bg-secondary" : "in-data-[slot=table-body]:hover:bg-transparent"}
-      data-record-id={record}
-      onPointerMove={() => onHighlight(record)}
-    >
+    <TableRow>
       <TableCell>
         <MergeDot colour={colour} />
       </TableCell>
@@ -172,37 +163,26 @@ function ListRow({
 /**
  * The window's merges as upstream's list: a table a person sorts by any column, the newest merge
  * first until they do, each merge in its value's colour. A merge's PR opens its detail, and a
- * deployed one's state opens the run that shipped it. The sort is the page's state, as upstream's
- * is the list's, not the address's.
+ * deployed one's state opens the run that shipped it. The sort is the list's own, as upstream's
+ * is, not the address's.
  */
 export function DeliveryList({
-  rows,
-  sort,
-  onSort,
+  data,
   colourOf,
   colourKey,
-  recordOf,
-  highlighted,
-  onHighlight,
   onDetail,
   empty,
 }: {
-  /** The merges, in `sort`'s order. */
-  rows: readonly DeliveryListRow[];
-  sort: DeliverySort;
-  onSort: (sort: DeliverySort) => void;
+  data: DeliveryTimelineWithMeasures;
   colourOf: (value: string) => MergeColour;
   /** A merge's value for the display's facet. */
   colourKey: (row: DeliveryListRow) => string;
-  /** A merge's id in the page's record list. */
-  recordOf: (row: DeliveryListRow) => string;
-  /** The record the keys' highlight is on. */
-  highlighted: string | undefined;
-  onHighlight: (record: string) => void;
   onDetail: (detail: DeliveryDetail) => void;
   /** What the list says with no merge. */
   empty: string;
 }): ReactNode {
+  const [sort, setSort] = useState<DeliverySort>(DEFAULT_SORT);
+  const rows = sortedRows(deliveryRows(data), sort);
   if (rows.length === 0) {
     return (
       <Text render={<p />} tone="muted">
@@ -218,7 +198,7 @@ export function DeliveryList({
             <span className="sr-only">Colour</span>
           </TableHead>
           {COLUMNS.map((column) => (
-            <SortHead column={column} key={column.id} onSort={onSort} sort={sort} />
+            <SortHead column={column} key={column.id} onSort={setSort} sort={sort} />
           ))}
         </TableRow>
       </TableHeader>
@@ -226,11 +206,8 @@ export function DeliveryList({
         {rows.map((row) => (
           <ListRow
             colour={colourOf(colourKey(row))}
-            highlighted={recordOf(row) === highlighted}
             key={row.pr.id}
             onDetail={onDetail}
-            onHighlight={onHighlight}
-            record={recordOf(row)}
             row={row}
           />
         ))}

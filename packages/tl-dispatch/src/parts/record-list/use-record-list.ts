@@ -48,13 +48,13 @@ function stepped(ids: readonly string[], from: string | undefined, step: 1 | -1)
 }
 
 const useRecordListActions = defineActions(appCatalog, "record-list", (list: ListState) => {
-  const reach = (id: string | undefined) => {
+  const move = (step: 1 | -1) => () => {
+    const id = stepped(list.ids, list.highlighted, step);
     if (id === undefined) return;
     list.setHighlighted(id);
     // An open peek follows the highlight.
     if (list.peeked !== undefined) list.onPeek(id);
   };
-  const move = (step: 1 | -1) => () => reach(stepped(list.ids, list.highlighted, step));
   const { highlighted, selection } = list;
   // Shift with an arrow ticks the row the highlight leaves and the one it reaches.
   const extend = (step: 1 | -1) => () => {
@@ -70,8 +70,6 @@ const useRecordListActions = defineActions(appCatalog, "record-list", (list: Lis
   return {
     next: { enabled: list.ids.length > 0, run: move(1) },
     previous: { enabled: list.ids.length > 0, run: move(-1) },
-    first: { enabled: list.ids.length > 0, run: () => reach(list.ids[0]) },
-    last: { enabled: list.ids.length > 0, run: () => reach(list.ids.at(-1)) },
     open: {
       enabled: highlighted !== undefined,
       run: list.enterPeeks === true ? () => list.onPeek(highlighted) : openPage,
@@ -124,8 +122,8 @@ const useRecordListActions = defineActions(appCatalog, "record-list", (list: Lis
 });
 
 /**
- * One highlight for the pointer and the keys (LR3), which `j` and `k` move, Home and End take to
- * the list's ends, Enter opens and the peek follows. No row is highlighted when the list opens, unless the peek names one. A list that
+ * One highlight for the pointer and the keys (LR3), which `j` and `k` move, Enter opens and the
+ * peek follows. No row is highlighted when the list opens, unless the peek names one. A list that
  * passes `selection` takes the selection's keys too (LR5).
  */
 export function useRecordList(list: RecordList): {
