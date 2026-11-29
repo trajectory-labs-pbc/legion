@@ -206,7 +206,9 @@ export function InboxView({ parts: { BlockedOnYou } }: { parts: UpstreamInboxPar
           <div
             className={cn(
               "flex min-h-0",
-              paneBeside ? "w-3/5 shrink-0" : "absolute inset-y-0 right-0 z-20 w-120 max-w-full",
+              paneBeside
+                ? "w-3/5 shrink-0"
+                : "absolute inset-y-0 right-0 z-20 w-120 max-w-full max-md:w-full",
               panelMotion
             )}
           >

@@ -54,14 +54,18 @@ function PaneFrame({
   return (
     <Pane
       aria-label="Reading pane"
-      className="flex-1"
+      // As wide as its column and no wider, so a phone's sheet keeps every part on the screen.
+      className="min-w-0 flex-1"
       close={<CommandButton commandId="record-list.close-peek" size="icon-sm" />}
       context={
-        <>
-          {owner}
-          {owner === undefined ? null : " · "}
-          {kind}
-        </>
+        // One line: the owner shrinks and is cut, and the kind stays whole after it.
+        <span className="flex min-w-0 items-center" data-slot="pane-context">
+          {owner === undefined ? null : <span className="flex min-w-0 truncate">{owner}</span>}
+          <span className="shrink-0 whitespace-pre">
+            {owner === undefined ? null : " · "}
+            {kind}
+          </span>
+        </span>
       }
       foot={actions}
       properties={<PropertiesPanel stacked>{properties}</PropertiesPanel>}

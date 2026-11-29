@@ -78,6 +78,22 @@ describe("the Inbox's reading pane", () => {
     expect(openRow()?.textContent).toContain("Which release path?");
   });
 
+  test("on a phone the pane is a sheet as wide as the screen, its bar on one line", async () => {
+    setWidth(390);
+    await draw(`/?item=${ASKS[0]?.id}`);
+    const shown = pane();
+    if (shown === null) throw new Error("no reading pane");
+    expect(shown.className.split(" ")).toEqual(expect.arrayContaining(["min-w-0", "flex-1"]));
+    expect(shown.parentElement?.className.split(" ")).toEqual(
+      expect.arrayContaining(["max-w-full", "max-md:w-full"])
+    );
+    const context = shown.querySelector<HTMLElement>('[data-slot="pane-context"]');
+    const [owner, kind] = [...(context?.children ?? [])];
+    expect(owner?.className.split(" ")).toEqual(expect.arrayContaining(["min-w-0", "truncate"]));
+    expect(kind?.className.split(" ")).toContain("shrink-0");
+    expect(kind?.textContent).toBe(" · Question");
+  });
+
   test("j moves the open row and the pane follows; Escape closes it", async () => {
     await draw(`/?item=${ASKS[0]?.id}`);
     expect(pane()).not.toBeNull();
