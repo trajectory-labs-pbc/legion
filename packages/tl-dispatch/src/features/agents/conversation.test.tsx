@@ -13,9 +13,9 @@ import {
 } from "@/data/agent-presence";
 import type { Agent } from "@/upstream/contract";
 import { appKeymap } from "@/upstream/keys";
-import { renderApp } from "../../../tests/app";
+import { renderApp, Sidebar } from "../../../tests/app";
 import { press } from "../../../tests/keymap";
-import { answerReads, json, waitFor } from "../../../tests/network";
+import { answerReads, holdReads, json, waitFor } from "../../../tests/network";
 import { settle } from "../../../tests/react";
 import {
   installTranscriptGeometry,
@@ -24,7 +24,7 @@ import {
   VIEWPORT_HEIGHT,
   viewport,
 } from "../../../tests/transcript-geometry";
-import { answerRequests, installFakeLiveSockets } from "../../../tests/upstream";
+import { answerRequests, installFakeLiveSockets, UpstreamAgentName } from "../../../tests/upstream";
 import { signedInClient } from "../../../tests/writes";
 import { AgentConversation } from "./conversation";
 
@@ -48,6 +48,8 @@ let sockets: ReturnType<typeof installFakeLiveSockets>;
 let agentsAnswer: () => Response = () => json([AGENT]);
 /** What the read of the messages Dispatch keeps answers, given what the test keeps. */
 let storedAnswer: (stored: readonly unknown[]) => Response = (stored) => json(stored);
+/** The reader's own state of each session, as its read answers it; a pin written changes it. */
+let agentStates: Record<string, { pinned_at?: string; unread_replies: number }> = {};
 let copied: string[] = [];
 const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
 const mounted: { unmount(): void }[] = [];
@@ -56,6 +58,7 @@ beforeEach(() => {
   sockets = installFakeLiveSockets();
   agentsAnswer = () => json([AGENT]);
   storedAnswer = (stored) => json(stored);
+  agentStates = {};
   copied = [];
   Object.defineProperty(navigator, "clipboard", {
     configurable: true,
@@ -81,7 +84,7 @@ async function draw(front: boolean, stored: readonly unknown[] = []): Promise<Qu
   answerReads(["/api/v1/agents"], () => agentsAnswer());
   answerReads([`/api/v1/agents/${SESSION}/messages`], () => storedAnswer(stored));
   answerReads(["/api/v1/inbox", "/api/v1/me/replies"], () => json([]));
-  answerReads(["/api/v1/me/agents/state"], () => json({}));
+  answerReads(["/api/v1/me/agents/state"], () => json(agentStates));
   const client = signedInClient();
   mounted.push(
     renderApp(<AgentConversation front={front} sessionId={SESSION} />, {
@@ -426,6 +429,86 @@ describe("AgentConversation", () => {
       { v: 1, kind: "context-cleared", seq: 2 },
     ]);
     expect(screen.queryByTestId("session-context-ring")).toBeNull();
+  });
+
+  test("LV-2 the title names the agent with a mark for whether it runs, and links nowhere", async () => {
+    const client = await draw(true);
+    const heading = screen.getByRole("heading", { name: "Planner" });
+    expect(heading.querySelector("a")).toBeNull();
+    // Upstream's agent name, over the same list, beside it: each mark reads as upstream's does.
+    mounted.push(
+      renderApp(<UpstreamAgentName kind="static" sessionId={SESSION} storedTitle={undefined} />, {
+        client,
+      })
+    );
+    const marks = () =>
+      screen
+        .getAllByRole("img", { name: /^(Running|Unresponsive|Not running|Running state unknown)$/ })
+        .map((mark) => mark.getAttribute("aria-label"));
+    expect(marks()).toEqual(["Running", "Running"]);
+    await nextRegistryRead(client, () => json([{ ...AGENT, state: "unresponsive" }]));
+    expect(marks()).toEqual(["Unresponsive", "Unresponsive"]);
+    await nextRegistryRead(client, () => json([]));
+    expect(marks()).toEqual(["Not running", "Not running"]);
+  });
+
+  test("LV-3 the view in front names the tab after the agent, and a view behind leaves the tab alone", async () => {
+    document.title = "Inbox · Dispatch";
+    const client = await draw(false);
+    expect(document.title).toBe("Inbox · Dispatch");
+    mounted.pop()?.unmount();
+    await settle(async () => {
+      mounted.push(
+        renderApp(<AgentConversation front sessionId={SESSION} />, {
+          client,
+          path: `/agents/${SESSION}/live`,
+        })
+      );
+    });
+    expect(document.title).toBe("Planner · Dispatch");
+  });
+
+  test("LV-8 the header pins the agent and the rail lists it; pressed again, it unpins it", async () => {
+    const written: unknown[] = [];
+    answerRequests(
+      http.put(`/api/v1/me/agents/${SESSION}/state`, async ({ request }) => {
+        const body = (await request.json()) as { pinned: boolean };
+        written.push(body);
+        agentStates = {
+          [SESSION]: body.pinned
+            ? { pinned_at: new Date().toISOString(), unread_replies: 0 }
+            : { unread_replies: 0 },
+        };
+        return json(agentStates[SESSION]);
+      })
+    );
+    const client = await draw(true);
+    // The rail's other sections, which this test does not read.
+    holdReads(
+      "/api/v1/issues",
+      "/api/v1/credential-requests",
+      "/api/v1/priorities",
+      "/api/v1/projects"
+    );
+    mounted.push(
+      renderApp(<Sidebar user={{ kind: "user", login: "reader", event_head: "0" }} />, { client })
+    );
+    const railRow = () => screen.queryByRole("button", { name: "Unpin Planner from the sidebar" });
+    const pin = screen.getByRole("button", { name: "Pin Planner" });
+    expect(pin.getAttribute("aria-pressed")).toBe("false");
+    expect(railRow()).toBeNull();
+
+    await userEvent.click(pin);
+    await waitFor(() => railRow() !== null);
+    const unpin = screen.getByRole("button", { name: "Unpin Planner" });
+    expect(unpin.getAttribute("aria-pressed")).toBe("true");
+
+    await userEvent.click(unpin);
+    await waitFor(() => railRow() === null);
+    expect(screen.getByRole("button", { name: "Pin Planner" }).getAttribute("aria-pressed")).toBe(
+      "false"
+    );
+    expect(written).toEqual([{ pinned: true }, { pinned: false }]);
   });
 
   describe("scroll", () => {

@@ -34,7 +34,11 @@ export {
 export { useNeedsYouCount } from "@upstream-dispatch/features/inbox/BlockedOnYou";
 export { useFoldedGroups } from "@upstream-dispatch/features/inbox/preferences";
 export { useAgentText } from "@upstream-dispatch/features/refs/AgentName";
-export { useRegistryPolling } from "@upstream-dispatch/features/refs/agent-registry";
+export {
+  type AgentState,
+  useAgentRegistry,
+  useRegistryPolling,
+} from "@upstream-dispatch/features/refs/agent-registry";
 export { usePlainHeadline } from "@upstream-dispatch/features/refs/plain-text";
 export { readRecents, useRecordRecents } from "@upstream-dispatch/features/search/recents";
 export type { UnsentChange } from "@upstream-dispatch/features/shell/sign-in-channel";

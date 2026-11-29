@@ -2,16 +2,18 @@ import { RecordHeader } from "@legion/ui/blocks/record-header";
 import { RecordTitle } from "@legion/ui/blocks/record-view";
 import { EmptyState } from "@legion/ui/blocks/states";
 import { Alert, AlertTitle } from "@legion/ui/components/alert";
+import { Button } from "@legion/ui/components/button";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
 import { Trace } from "@legion/ui/components/trace";
 import { TruncatedText } from "@legion/ui/components/truncated-text";
 import { cn } from "cn";
-import { MessagesSquareIcon } from "lucide-react";
+import { MessagesSquareIcon, PinIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { defineActions } from "@/commands/actions";
 import { appCatalog } from "@/commands/app-catalog";
+import { LabelTooltip } from "@/commands/hotkey-tooltip";
 import { useRegisterCommands } from "@/commands/use-register-commands";
 import {
   type ListRead,
@@ -22,6 +24,7 @@ import {
   useAgentConversation,
   useTranscriptFollow,
 } from "@/data/agent-conversation";
+import { useAgentPin } from "@/data/agent-pins";
 import {
   AGENT_LIST_REFILLING,
   NOTHING_YET_DESCRIPTION,
@@ -29,6 +32,8 @@ import {
   PRESENCE,
   type Presence,
   type PresenceView,
+  RUN_STATE_LABEL,
+  type RunState,
 } from "@/data/agent-presence";
 import { heldSendLine } from "@/data/held-send";
 import {
@@ -44,6 +49,7 @@ import {
 } from "@/parts/conversation";
 import { Markdown } from "@/parts/markdown";
 import { AgentBreadcrumb, RecordCopies } from "@/parts/refs";
+import { useDocumentTitle } from "@/upstream/shell";
 
 const STATE_WORDS: Record<TurnState, string> = {
   queued: "Queued",
@@ -275,6 +281,45 @@ function ListReadNote({ read }: { read: Exclude<ListRead, "current"> }): ReactNo
   );
 }
 
+/** Filled, ringed, hollow and dashed: the running states read apart without colour. */
+const RUN_STATE_MARK: Record<RunState, string> = {
+  running: "bg-success",
+  unresponsive: "border-2 border-danger",
+  "not-running": "border-2 border-muted-foreground",
+  unknown: "border border-dashed border-muted-foreground",
+};
+
+/** Whether the agent runs, beside its name: a mark that names its state (LV-2). */
+function RunStateMark({ state }: { state: RunState }): ReactNode {
+  return (
+    <span
+      aria-label={RUN_STATE_LABEL[state]}
+      className={cn("size-2.5 shrink-0 rounded-full", RUN_STATE_MARK[state])}
+      data-run-state={state}
+      role="img"
+      title={RUN_STATE_LABEL[state]}
+    />
+  );
+}
+
+/** The pin on the agent: pressed, it lists the agent in the rail; pressed again, it takes it out. */
+function AgentPin({ sessionId, name }: { sessionId: string; name: string }): ReactNode {
+  const { pinned, toggle } = useAgentPin(sessionId);
+  return (
+    <LabelTooltip label={pinned ? "Unpin agent" : "Pin agent"}>
+      <Button
+        aria-label={`${pinned ? "Unpin" : "Pin"} ${name}`}
+        aria-pressed={pinned}
+        onClick={toggle}
+        size="icon-sm"
+        variant="ghost"
+      >
+        <PinIcon aria-hidden className={pinned ? "fill-current" : undefined} />
+      </Button>
+    </LabelTooltip>
+  );
+}
+
 /**
  * The live conversation with one agent: its turns as the session streams them beside what
  * Dispatch keeps, and the message box at the foot. The shell keeps the view mounted while it
@@ -290,6 +335,8 @@ export function AgentConversation({
   front: boolean;
 }): ReactNode {
   const conversation = useAgentConversation(sessionId, front);
+  // Only the view in front names the tab: one left behind keeps its place, not the tab.
+  useDocumentTitle(`${conversation.agentName} · Dispatch`, front);
   const follow = useTranscriptFollow({
     sessionId,
     front,
@@ -336,6 +383,7 @@ export function AgentConversation({
             {conversation.listRead === "current" ? null : (
               <ListReadNote read={conversation.listRead} />
             )}
+            <AgentPin name={conversation.agentName} sessionId={sessionId} />
             {front ? <RecordCopies id={sessionId} title={conversation.agentName} /> : null}
           </>
         }
@@ -344,7 +392,12 @@ export function AgentConversation({
         follow={follow}
         label={`Conversation with ${conversation.agentName}`}
         notice={lines.length === 0 ? undefined : lines}
-        title={<RecordTitle>{conversation.agentName}</RecordTitle>}
+        title={
+          // The agent's own conversation: its name, with its running state, links nowhere.
+          <RecordTitle leading={<RunStateMark state={conversation.runState} />}>
+            {conversation.agentName}
+          </RecordTitle>
+        }
         viewportRef={follow.viewportRef}
       >
         {conversation.turns.length === 0 &&
