@@ -670,54 +670,66 @@ test("a region, a group, a tab panel, a link, a tree row, an option or a grid ro
   page,
 }) => {
   const checkbox = '<span data-slot="checkbox" role="checkbox" aria-checked="false"></span>';
-  // The first button, the summary and the select sit at tabindex 0, and the second button has the
-  // group role, so only the native-control guard in HOLDERS keeps each from being a holder. The
-  // last two `role="button"` divs, one not drawn and one not visible, show that a control holding
-  // one is judged before the drawn and visibility skips.
+  // Each case is a holder (`null`) or the start of the meet it must report. The first button, the
+  // summary and the select sit at tabindex 0, and the second button has the group role, so only
+  // the native-control guard in HOLDERS keeps each from being a holder. The last two
+  // `role="button"` divs, one not drawn and one not visible, show that a control holding one is
+  // judged before the drawn and visibility skips.
+  const cases: [html: string, meet: RegExp | null][] = [
+    [
+      `<section aria-label="Scroll" tabindex="0" style="overflow: auto">${checkbox}</section>`,
+      null,
+    ],
+    [
+      `<section role="region" aria-label="Scroll" tabindex="0" style="overflow: auto">${checkbox}</section>`,
+      null,
+    ],
+    [`<div role="tabpanel" tabindex="0">${checkbox}</div>`, null],
+    [`<div role="group" tabindex="0">${checkbox}</div>`, null],
+    [`<a href="#g" role="group">${checkbox}</a>`, null],
+    [`<div role="treeitem" aria-selected="false" tabindex="0">${checkbox}</div>`, null],
+    [`<a href="#row">${checkbox}</a>`, null],
+    [`<div role="link" tabindex="0">${checkbox}</div>`, null],
+    [
+      `<div role="listbox"><div role="option" aria-selected="false" tabindex="-1">${checkbox}</div></div>`,
+      null,
+    ],
+    [`<div role="grid"><div role="row" tabindex="0">${checkbox}</div></div>`, null],
+    [
+      `<button type="button" tabindex="0">${checkbox}</button>`,
+      /^<button type="button" tabindex="0"/,
+    ],
+    [
+      `<button type="button" role="group">${checkbox}</button>`,
+      /^<button type="button" role="group"/,
+    ],
+    [`<details open><summary tabindex="0">${checkbox}</summary></details>`, /^<summary/],
+    [`<select tabindex="0" size="4">${checkbox}</select>`, /^<select/],
+    [`<div role="button" tabindex="0">${checkbox}</div>`, /^<div role="button"/],
+    [`<a href="#menu" role="menuitem">${checkbox}</a>`, /^<a href="#menu" role="menuitem"/],
+    [
+      `<div role="button" tabindex="0" style="display: contents">${checkbox}</div>`,
+      /^<div role="button" tabindex="0" style="display: contents"/,
+    ],
+    [
+      '<div role="button" style="visibility: hidden"><span data-slot="checkbox" role="checkbox" aria-checked="false" style="visibility: visible"></span></div>',
+      /^<div role="button" style="visibility: hidden"/,
+    ],
+  ];
   await page.setContent(`
     <style>[data-slot="checkbox"] { display: block; width: 16px; height: 16px; margin: 20px; }</style>
-    <section aria-label="Scroll" tabindex="0" style="overflow: auto">${checkbox}</section>
-    <section role="region" aria-label="Scroll" tabindex="0" style="overflow: auto">${checkbox}</section>
-    <div role="tabpanel" tabindex="0">${checkbox}</div>
-    <div role="group" tabindex="0">${checkbox}</div>
-    <a href="#g" role="group">${checkbox}</a>
-    <div role="treeitem" aria-selected="false" tabindex="0">${checkbox}</div>
-    <a href="#row">${checkbox}</a>
-    <div role="link" tabindex="0">${checkbox}</div>
-    <div role="listbox"><div role="option" aria-selected="false" tabindex="-1">${checkbox}</div></div>
-    <div role="grid"><div role="row" tabindex="0">${checkbox}</div></div>
-    <button type="button" tabindex="0">${checkbox}</button>
-    <button type="button" role="group">${checkbox}</button>
-    <details open><summary tabindex="0">${checkbox}</summary></details>
-    <select tabindex="0" size="4">${checkbox}</select>
-    <div role="button" tabindex="0">${checkbox}</div>
-    <a href="#menu" role="menuitem">${checkbox}</a>
-    <div role="button" tabindex="0" style="display: contents">${checkbox}</div>
-    <div role="button" style="visibility: hidden">
-      <span data-slot="checkbox" role="checkbox" aria-checked="false" style="visibility: visible"></span>
-    </div>
+    ${cases.map(([html]) => html).join("\n")}
   `);
   const controls = page.locator('[data-slot="checkbox"]');
-  const meets: string[][] = [];
-  for (const control of await controls.all()) meets.push((await targetFaults(control)).meets);
-  expect(meets).toEqual([
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [expect.stringMatching(/^<button type="button" tabindex="0"/)],
-    [expect.stringMatching(/^<button type="button" role="group"/)],
-    [expect.stringMatching(/^<summary/)],
-    [expect.stringMatching(/^<select/)],
-    [expect.stringMatching(/^<div role="button"/)],
-    [expect.stringMatching(/^<a href="#menu" role="menuitem"/)],
-    [expect.stringMatching(/^<div role="button" tabindex="0" style="display: contents"/)],
-    [expect.stringMatching(/^<div role="button" style="visibility: hidden"/)],
-  ]);
+  await expect(controls).toHaveCount(cases.length);
+  const found: { html: string; meets: string[] }[] = [];
+  for (const [index, [html]] of cases.entries()) {
+    found.push({ html, meets: (await targetFaults(controls.nth(index))).meets });
+  }
+  expect(found).toEqual(
+    cases.map(([html, meet]) => ({
+      html,
+      meets: meet === null ? [] : [expect.stringMatching(meet)],
+    }))
+  );
 });
