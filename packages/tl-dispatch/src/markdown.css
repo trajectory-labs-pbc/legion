@@ -45,6 +45,16 @@
   margin-block: calc(var(--spacing) * 3);
 }
 
+/* A chat turn's prose: its paragraphs and list items on a 22 px line, 12 px apart as above. A
+   step of the turn's trace keeps its own caption line. */
+[data-from] .tl-markdown .dispatch-markdown :where(p, li) {
+  line-height: calc(var(--spacing) * 5.5);
+}
+
+[data-from] [data-slot="trace-collapsible-content"] .tl-markdown .dispatch-markdown :where(p, li) {
+  line-height: inherit;
+}
+
 .tl-markdown .dispatch-markdown > :first-child {
   margin-top: 0;
 }
