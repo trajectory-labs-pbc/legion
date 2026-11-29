@@ -10,5 +10,10 @@ export {
 } from "@upstream-dispatch/features/agents/agent-groups";
 export { tallyBySession } from "@upstream-dispatch/features/agents/ask-tally";
 export { orderAgents } from "@upstream-dispatch/features/agents/logic/agent-order";
+export {
+  deliveryModesOf,
+  MODE_LABELS,
+  noDeliveryLine,
+} from "@upstream-dispatch/features/conversation/delivery";
 export type { HeldSend } from "@upstream-dispatch/features/conversation/held-sends";
 export { waitingOnYou } from "@upstream-dispatch/features/inbox/BlockedOnYou";

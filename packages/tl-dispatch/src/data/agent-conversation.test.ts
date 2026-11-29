@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import type { Message } from "@/upstream/contract";
 import type { AgentConversation } from "@/upstream/logic/agents";
 
-import { argumentSummary, conversationTurns } from "./agent-conversation";
+import { argumentSummary, conversationTurns, deliveryChoice } from "./agent-conversation";
 
 const SESSION = "s-1";
 
@@ -97,5 +97,53 @@ describe("argumentSummary", () => {
     expect(argumentSummary('{"count":2,"query":"open\\nasks"}')).toBe("open asks");
     expect(argumentSummary("not json")).toBe("not json");
     expect(argumentSummary(JSON.stringify({ text: "x".repeat(200) })).length).toBe(80);
+  });
+});
+
+describe("deliveryChoice", () => {
+  const values = (choice: ReturnType<typeof deliveryChoice>) =>
+    choice.modes.map((option) => option.label);
+
+  test("LV-36 offers the modes the session lists, in Send, Aside, BTW order, the first picked", () => {
+    const choice = deliveryChoice({ capabilities: ["btw", "steer"], current: true, picked: null });
+    expect(values(choice)).toEqual(["Send", "BTW"]);
+    expect(choice.mode).toBe("steer");
+  });
+
+  test("LV-36 offers every mode while the session list is not current, rather than an old list's", () => {
+    const choice = deliveryChoice({ capabilities: ["btw"], current: false, picked: null });
+    expect(values(choice)).toEqual(["Send", "Aside", "BTW"]);
+  });
+
+  test("LV-36 a session a current list does not hold gets Aside alone", () => {
+    const choice = deliveryChoice({ capabilities: undefined, current: true, picked: null });
+    expect(values(choice)).toEqual(["Aside"]);
+  });
+
+  test("LV-36 a pick holds while the session offers it, and falls back when it stops", () => {
+    expect(
+      deliveryChoice({ capabilities: ["steer", "btw"], current: true, picked: "btw" }).mode
+    ).toBe("btw");
+    expect(
+      deliveryChoice({ capabilities: ["steer", "aside"], current: true, picked: "btw" }).mode
+    ).toBe("steer");
+  });
+
+  test("LV-11 a listed session with no mode gets Aside alone and a warning that says why", () => {
+    const choice = deliveryChoice({ capabilities: ["files"], current: true, picked: null });
+    expect(values(choice)).toEqual(["Aside"]);
+    expect(choice.warning).toStartWith("This session advertises no delivery mode");
+  });
+
+  test("LV-11 no warning for a session that takes a mode, one the list lacks, or an old list", () => {
+    expect(deliveryChoice({ capabilities: ["aside"], current: true, picked: null }).warning).toBe(
+      undefined
+    );
+    expect(deliveryChoice({ capabilities: undefined, current: true, picked: null }).warning).toBe(
+      undefined
+    );
+    expect(deliveryChoice({ capabilities: [], current: false, picked: null }).warning).toBe(
+      undefined
+    );
   });
 });
