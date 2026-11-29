@@ -204,7 +204,7 @@ const columnsOf = (name: string) => [
 ];
 
 describe("Delivery", () => {
-  test("the runs are rows under the days, the failed first, each opening its run", () => {
+  test("DLV-6 the runs are rows under the days, the failed first, each opening its run", () => {
     // A run still going on the second day is the newest, and still comes after the failed one.
     const running = run(12, "2026-11-02T08:30:00Z", {
       completed_at: null,
@@ -227,13 +227,13 @@ describe("Delivery", () => {
     expect(rows[0]?.getAttribute("target")).toBe("_blank");
   });
 
-  test("a window with no run says so under Runs", () => {
+  test("DLV-6 a window with no run says so under Runs", () => {
     renderApp(<DeliveryBody data={quiet} />);
     const runs = screen.getByRole("region", { name: "Runs" });
     expect(within(runs).getByText("No deploy ran in this window.")).toBeTruthy();
   });
 
-  test("a click on a day, in either lane, narrows the window to that whole UTC day", () => {
+  test("DLV-5 a click on a day, in either lane, narrows the window to that whole UTC day", () => {
     withAddress(<DeliveryBody data={busy} />, "/delivery?window=7d");
     const deploys = columnsOf("Deploys and failed runs, each day");
     fireEvent.click(deploys[1]?.firstElementChild ?? document.body);
@@ -372,7 +372,7 @@ const pickWindow = async (user: UserEvent, now: string, name: string) => {
 };
 
 describe("Delivery's window", () => {
-  test("a preset writes `window`, and the 28 days, the default, writes nothing", async () => {
+  test("DLV-1 a preset writes `window`, and the 28 days, the default, writes nothing", async () => {
     const user = userEvent.setup();
     withAddress(<WindowControl />, "/delivery");
     await pickWindow(user, "Last 28 days", "Last 7 days");
@@ -384,7 +384,7 @@ describe("Delivery's window", () => {
     expect(searchNow()).toBe("");
   });
 
-  test("a custom range writes `from` and `to` as whole UTC days, its last day included", async () => {
+  test("DLV-2 a custom range writes `from` and `to` as whole UTC days, its last day included", async () => {
     const user = userEvent.setup();
     withAddress(<WindowControl />, "/delivery?window=14d");
     expect(screen.queryByRole("form", { name: "Custom range" })).toBeNull();
@@ -398,7 +398,7 @@ describe("Delivery's window", () => {
     expect(await screen.findByRole("button", { name: "Window: Nov 1 – Nov 7" })).toBeTruthy();
   });
 
-  test("a range named by the address is the control's, its fields filled with its days", async () => {
+  test("DLV-3 a range named by the address is the control's, its fields filled with its days", async () => {
     const user = userEvent.setup();
     withAddress(<WindowControl />, "/delivery?from=2026-11-03T00:00:00Z&to=2026-11-04T00:00:00Z");
     await user.click(screen.getByRole("button", { name: "Window: Nov 3" }));
@@ -410,7 +410,7 @@ describe("Delivery's window", () => {
     expect(within(form).getByLabelText("To").getAttribute("value")).toBe("2026-11-03");
   });
 
-  test("a range that ends before it starts, or spans over 84 days, is refused and not written", async () => {
+  test("DLV-4 a range that ends before it starts, or spans over 84 days, is refused and not written", async () => {
     const user = userEvent.setup();
     withAddress(<WindowControl />, "/delivery?window=7d");
     await pickWindow(user, "Last 7 days", "Custom range…");
