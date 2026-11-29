@@ -8,8 +8,8 @@ const NAME = cn(
   "flex h-control-sm shrink-0 items-center truncate px-2"
 );
 
-/** The app's name at the top of the sidebar, the drawer and the narrow header: a link home. */
-export function AppName({ className, onClick }: { className?: string; onClick?: () => void }) {
+/** The app's name in the narrow header: a link home. */
+export function AppName({ className }: { className?: string }) {
   return (
     <PageLink
       className={cn(
@@ -17,7 +17,6 @@ export function AppName({ className, onClick }: { className?: string; onClick?: 
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
         className
       )}
-      onClick={onClick}
       page={inbox.routes.home}
     >
       Dispatch
@@ -25,7 +24,8 @@ export function AppName({ className, onClick }: { className?: string; onClick?: 
   );
 }
 
-/** The app's name as text, where a link would read before sign-in is known. */
+/** The app's name as text: where a link would read before sign-in is known, and in the account
+ *  menu's place while its code loads. */
 export function AppNameText() {
   return <span className={NAME}>Dispatch</span>;
 }

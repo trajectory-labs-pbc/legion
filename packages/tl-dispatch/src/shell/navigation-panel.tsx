@@ -1,12 +1,14 @@
 import { Button } from "@legion/ui/components/button";
 import type { AuthenticatedUser } from "@upstream-dispatch/api/types";
-import { XIcon } from "lucide-react";
+import { CircleAlertIcon, XIcon } from "lucide-react";
 import type { RefObject } from "react";
 import { CommandButton } from "@/commands/command-button";
 import { LabelTooltip } from "@/commands/hotkey-tooltip";
 import { lazyRegion } from "@/loading/lazy-region";
 import { AppNameText } from "./app-name";
 import { Sidebar } from "./sidebar";
+
+const RELOAD = "Could not load the account menu. Reload";
 
 /** The sidebar's contents: the name row (the account's menu, search, new issue), then the destinations. */
 export function NavigationPanel({
@@ -66,10 +68,24 @@ export function NavigationPanel({
   );
 }
 
-// The name shows while the menu's code loads, so the row does not move.
+// While the menu's code loads, the name stands in its place. If it fails to load, the name stays
+// with one small Reload beside it, so the row keeps its height.
 const AccountMenu = lazyRegion(
   "the account menu",
   () => import("./account-menu"),
   "AccountMenu",
-  <AppNameText />
+  <AppNameText />,
+  <>
+    <AppNameText />
+    <LabelTooltip label={RELOAD} side="bottom">
+      <Button
+        aria-label={RELOAD}
+        onClick={() => window.location.reload()}
+        size="icon-sm"
+        variant="quiet-danger"
+      >
+        <CircleAlertIcon aria-hidden />
+      </Button>
+    </LabelTooltip>
+  </>
 );

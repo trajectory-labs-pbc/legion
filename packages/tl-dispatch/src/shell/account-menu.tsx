@@ -36,13 +36,18 @@ export function AccountMenu({
         aria-label={`Dispatch, signed in as ${login}`}
         disabled={pending}
         render={
-          <Button className="min-w-0 justify-start" loading={pending} size="sm" variant="ghost" />
+          <Button
+            className="min-w-0 justify-start pl-2"
+            loading={pending}
+            size="sm"
+            variant="ghost"
+          />
         }
       >
         <span className={headingVariants({ className: "truncate", size: "group" })}>Dispatch</span>
         <ChevronsUpDownIcon aria-hidden data-icon="inline-end" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-56" side="bottom">
+      <DropdownMenuContent align="start" className="min-w-56">
         <DropdownMenuGroup>
           <DropdownMenuLabel className="truncate">Signed in as {login}</DropdownMenuLabel>
           <DropdownMenuItem

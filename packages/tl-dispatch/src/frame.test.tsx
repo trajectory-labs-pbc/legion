@@ -230,7 +230,7 @@ describe("the folded margin sheet beside the sidebar", () => {
   const leftOf = (width: number, options?: { sidebar?: boolean; expanded?: boolean }) =>
     placeAt(width, options).left;
 
-  test("from 768 to 1279 px it starts at the sidebar's edge, so the account at its foot stays in view", () => {
+  test("from 768 to 1279 px it starts at the sidebar's edge, so its bar leaves the sidebar's last rows in view", () => {
     for (const width of [768, 1024, 1279]) {
       const { left, sidebar } = placeAt(width);
       expect(left).not.toBe("");

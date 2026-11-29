@@ -52,6 +52,36 @@ describe("lazyRegion", () => {
     expect(alert?.textContent).toContain("chunk gone");
   });
 
+  test("a chunk that fails online draws the region's own failure, if it has one, and no error card", async () => {
+    quietConsoleError();
+    network(true);
+    const Lazy = lazyRegion(
+      "the account menu",
+      (): Promise<{ Piece: typeof Piece }> => Promise.reject(new Error("chunk gone")),
+      "Piece",
+      null,
+      <p data-failed="">failed</p>
+    );
+    const view = render(<Lazy word="piece" />);
+    await flush();
+    expect(view.container.querySelector("[data-failed]")?.textContent).toBe("failed");
+    expect(view.container.querySelector('[role="alert"]')).toBeNull();
+    expect(view.container.querySelector("h2")).toBeNull();
+  });
+
+  test("draws its fallback until the chunk arrives", async () => {
+    const Lazy = lazyRegion(
+      "the account menu",
+      (): Promise<{ Piece: typeof Piece }> => new Promise(() => {}),
+      "Piece",
+      <p data-waiting="">Dispatch</p>
+    );
+    const view = render(<Lazy word="piece" />);
+    await flush();
+    expect(view.container.querySelector("[data-waiting]")?.textContent).toBe("Dispatch");
+    expect(view.container.querySelector("[data-piece]")).toBeNull();
+  });
+
   test("a chunk that fails offline loads when the network returns", async () => {
     const { reconnect } = network(false);
     let tries = 0;

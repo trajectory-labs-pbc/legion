@@ -36,8 +36,8 @@
   --sidebar-width: calc(var(--spacing) * 60);
 }
 
-/* Beside the sidebar, upstream's folded margin sheet starts at the sidebar's edge, so its bar
-   leaves the account at the sidebar's foot in view. Open, it is a dialog over the whole page. */
+/* Beside the sidebar, upstream's folded margin sheet starts at the sidebar's edge, so its 64 px bar
+   does not cover the sidebar's last rows. Open, it is a dialog over the whole page. */
 @media (min-width: 768px) and (max-width: 1279px) {
   :root:has([data-testid="sidebar"]) [data-testid="margin-sheet"][data-expanded="false"] {
     left: var(--sidebar-width);
