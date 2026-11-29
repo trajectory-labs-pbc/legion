@@ -6,6 +6,7 @@ export {
   useLiveViews,
   useMountedLiveViews,
 } from "@upstream-dispatch/features/agent-view/live-views";
+export { useSessionSwitch } from "@upstream-dispatch/features/agent-view/use-session-switch";
 export {
   type AgentStreamStatus,
   useAgentStream,

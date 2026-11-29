@@ -19,7 +19,6 @@ import {
 import { heldSendLine } from "@/data/held-send";
 import {
   Composer,
-  DeliveryModePicker,
   Message,
   MessageList,
   PendingSendLine,
@@ -28,6 +27,8 @@ import {
 } from "@/parts/conversation";
 import { Markdown } from "@/parts/markdown";
 import { AgentBreadcrumb, RecordCopies } from "@/parts/refs";
+
+import { ComposerLines, ComposerTools } from "./composer-tools";
 
 const STATUS_WORDS: Record<AgentStreamStatus, string> = {
   connecting: "Connecting",
@@ -142,7 +143,7 @@ export function AgentConversation({
   return (
     <section className="flex min-h-0 flex-1 flex-col" data-testid="fork-agent-conversation">
       {front ? (
-        <ConversationCommands canSend={conversation.draft.trim() !== ""} send={conversation.send} />
+        <ConversationCommands canSend={conversation.canSend} send={conversation.send} />
       ) : null}
       <RecordHeader
         breadcrumb={<AgentBreadcrumb name={conversation.agentName} />}
@@ -174,23 +175,33 @@ export function AgentConversation({
         )}
       </MessageList>
       <Composer
+        below={
+          <ComposerLines
+            notice={conversation.settings.notice}
+            status={conversation.settings.status}
+          />
+        }
         label={`Message ${conversation.agentName}`}
         notice={
-          conversation.noDelivery === undefined ? undefined : (
-            <Alert size="compact" variant="warning">
-              <AlertTitle>{conversation.noDelivery}</AlertTitle>
-            </Alert>
+          conversation.noDelivery === undefined &&
+          conversation.settings.refusal === undefined ? undefined : (
+            <>
+              {conversation.noDelivery === undefined ? null : (
+                <Alert size="compact" variant="warning">
+                  <AlertTitle>{conversation.noDelivery}</AlertTitle>
+                </Alert>
+              )}
+              {conversation.settings.refusal === undefined ? null : (
+                <Alert size="compact" variant="danger">
+                  <AlertTitle>{conversation.settings.refusal}</AlertTitle>
+                </Alert>
+              )}
+            </>
           )
         }
         onChange={conversation.setDraft}
-        placeholder={`Message ${conversation.agentName} — delivered as ${conversation.delivery.label}…`}
-        tools={
-          <DeliveryModePicker
-            mode={conversation.delivery.mode}
-            modes={conversation.delivery.modes}
-            onPick={conversation.delivery.pick}
-          />
-        }
+        placeholder={conversation.placeholder}
+        tools={<ComposerTools conversation={conversation} />}
         value={conversation.draft}
       />
     </section>

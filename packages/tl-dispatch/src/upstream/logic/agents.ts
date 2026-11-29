@@ -1,7 +1,16 @@
 // Upstream's reading of agents and their conversations: the groups of the Agents page, the order
 // inside a group, what waits on the reader, and a session's conversation as the stream holds it.
-export type { AgentConversation } from "@upstream-dispatch/features/agent-view/conversation";
+export {
+  type AgentConversation,
+  type SessionSettingsView,
+  sessionSettingsView,
+} from "@upstream-dispatch/features/agent-view/conversation";
 export { storedMessages } from "@upstream-dispatch/features/agent-view/stored-messages";
+export {
+  type SwitchRequest,
+  type SwitchStatus,
+  switchMessageInput,
+} from "@upstream-dispatch/features/agent-view/use-session-switch";
 export {
   AGENT_GROUP_LABELS,
   AGENT_GROUPS,

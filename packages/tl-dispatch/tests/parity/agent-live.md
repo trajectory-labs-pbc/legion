@@ -2,7 +2,7 @@
 
 The list was read from upstream's code and tests at the prototype's head `498750d4e`. Each row of a rebuilt region gets a test whose name starts with its id.
 
-Summary: upstream's live view has 79 features here. The prototype has 24, has 17 partly, and is missing 38. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
+Summary: upstream's live view has 79 features here. The prototype has 30, has 18 partly, and is missing 31. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
 
 Short names in the table:
 - `AV/` is `dispatch/web/src/features/agent-view/`, and `CV/` is `dispatch/web/src/features/conversation/`.
@@ -64,13 +64,13 @@ Short names in the table:
 | LV-49 | triggers | A row's parts open in the picker: an issue's blocks, an agent's documents | `AV/ReferenceTriggers.tsx:295`; `AV/AgentThread.refs.test:269,381,437` | Missing |
 | LV-50 | triggers | A picked agent is written as a mention; in a link's address, as a bare address | `AV/ReferenceTriggers.tsx:279`; `AV/AgentThread.refs.test:498,539` | Missing |
 | LV-51 | keys | In an open list: arrows move, Enter takes the row, Escape closes, ArrowRight and ArrowLeft open and close parts; safe during an input-method composition | `AV/AgentThread.tsx:363`; `ACP.test:1557`; `AV/AgentThread.refs.test:293,332,358,419,474` | Missing |
-| LV-52 | settings | The session's model and thinking level under the box, as its settings frame reports them | `AV/SessionSettings.tsx:147`; `ACP.test:1837` | Missing |
-| LV-53 | settings | A model picker, grouped by provider, and a thinking-level picker; a pick sends `/model` or `/effort` | `AV/SessionSettings.tsx:238-329`, `AV/use-session-switch.ts:33`; `ACP.test:2215` | Missing |
-| LV-54 | settings | While a switch waits, the pickers and Send hold, and the placeholder says so | `ACP:363,484`; `ACP.test:2252,2815` | Missing |
-| LV-55 | settings | A line on the latest switch: the session's reply, its refusal, or no answer after 30 s | `AV/use-session-switch.ts:132-150`; `AV/use-session-switch.test:98-232` | Missing |
-| LV-56 | settings | A notice saying why a session offers no picker | `AV/conversation.ts:386`; `AV/conversation.test:794-851` | Missing |
-| LV-57 | settings | A refused or stopped switch says so above the thread | `ACP:454`; `ACP.test:2327,2359,2383` | Missing |
-| LV-58 | keys | Picker keys: arrows step, Enter picks, leaving drops the step | `AV/SessionSettings.tsx:87`; `AV/SessionSettings.test:213-384` | Missing |
+| LV-52 | settings | The session's model and thinking level under the box, as its settings frame reports them | `AV/SessionSettings.tsx:147`; `ACP.test:1837` | Has: in the composer's foot row, a menu or the value as text (`proto/data/session-settings.ts`) |
+| LV-53 | settings | A model picker, grouped by provider, and a thinking-level picker; a pick sends `/model` or `/effort` | `AV/SessionSettings.tsx:238-329`, `AV/use-session-switch.ts:33`; `ACP.test:2215` | Has: two menus in shadcn's Model Selector shape (`proto/parts/conversation/picker-menu.tsx`), sent through upstream's `useSessionSwitch` |
+| LV-54 | settings | While a switch waits, the pickers and Send hold, and the placeholder says so | `ACP:363,484`; `ACP.test:2252,2815` | Has |
+| LV-55 | settings | A line on the latest switch: the session's reply, its refusal, or no answer after 30 s | `AV/use-session-switch.ts:132-150`; `AV/use-session-switch.test:98-232` | Partly: the line and its timeout are upstream's; the session's reply is quoted as plain text, not drawn as Markdown |
+| LV-56 | settings | A notice saying why a session offers no picker | `AV/conversation.ts:386`; `AV/conversation.test:794-851` | Has: a line under the box |
+| LV-57 | settings | A refused or stopped switch says so above the thread | `ACP:454`; `ACP.test:2327,2359,2383` | Has: a danger alert above the box rather than above the thread |
+| LV-58 | keys | Picker keys: arrows step, Enter picks, leaving drops the step | `AV/SessionSettings.tsx:87`; `AV/SessionSettings.test:213-384` | Has: the menu's own keys (arrows move, Enter picks, Escape closes with no change) |
 | LV-59 | composer | The machine the session runs on, in the row under the box | `ACP:538`; `ACP.test:3102` | Missing |
 | LV-60 | composer | The session's working directory, in that row | `ACP:549`; `ACP.test:3102` | Missing |
 | LV-61 | composer | "Not in the live session list — it may have ended", in that row | `ACP:528`; `ACP.test:1200` | Missing |

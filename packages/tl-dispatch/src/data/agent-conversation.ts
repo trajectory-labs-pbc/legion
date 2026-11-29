@@ -28,6 +28,7 @@ import {
 import { agentMessagesQuery } from "@/upstream/queries";
 
 import { useSession } from "./session";
+import { useSessionSettings } from "./session-settings";
 
 export type { AgentStreamStatus } from "@/upstream/data-hooks";
 
@@ -233,6 +234,22 @@ export function deliveryChoice({
   };
 }
 
+/** What the empty box says, as upstream's live view words it: who a message goes to and as what,
+ *  or, while a switch of the session's model waits for its answer, that Send holds for it. */
+export function composerPlaceholder({
+  agentName,
+  mode,
+  switching,
+}: {
+  agentName: string;
+  mode: MessageDeliveryMode;
+  switching: boolean;
+}): string {
+  return switching
+    ? "Waiting for the session to answer the switch…"
+    : `Message ${agentName} — delivered as ${MODE_LABELS[mode]}…`;
+}
+
 /**
  * A session's live conversation and the person's sends to it: upstream's live stream, the
  * messages Dispatch keeps, and the session's held sends. The draft is the live view's, so it
@@ -254,6 +271,8 @@ export function useAgentConversation(sessionId: string, front: boolean) {
     current: agents.current,
     picked,
   });
+
+  const settings = useSessionSettings({ sessionId, agentName, stream, stored: stored.data });
 
   const views = useLiveViews();
   const [draft, setDraftState] = useState(() => views.draft(sessionId));
@@ -281,15 +300,21 @@ export function useAgentConversation(sessionId: string, front: boolean) {
     draft,
     setDraft,
     /** The modes the session takes, the one a send goes in, and the person's pick. */
-    delivery: { modes, mode, pick: setPicked, label: MODE_LABELS[mode] },
+    delivery: { modes, mode, pick: setPicked },
+    placeholder: composerPlaceholder({ agentName, mode, switching: settings.pending }),
     /** Why the session takes no message, for a listed session whose list holds no mode. */
     noDelivery: warning,
     /** Retry, Discard and Stop trying of a message not yet made (`Turn.held`). */
     sends: { retry: sends.retry, discard: sends.discard, stop: sends.stop },
+    /** The session's model and thinking level, and the switch of them. */
+    settings,
+    /** Whether Send takes the draft: it holds while a switch waits for the session's answer, so
+     *  the next message reaches the session after the switch. */
+    canSend: draft.trim() !== "" && !settings.pending,
     /** Sends the draft as one message of its own, behind any still being tried. */
     send: () => {
       const body = draft.trim();
-      if (body === "") return;
+      if (body === "" || settings.pending) return;
       sends.send(["agent-live", sessionId], body, mode);
       setDraft("");
     },

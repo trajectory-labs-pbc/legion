@@ -1,0 +1,90 @@
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@legion/ui/components/dropdown-menu";
+import { InputGroupButton } from "@legion/ui/components/input-group";
+import { ChevronDownIcon } from "lucide-react";
+import { Fragment, type ReactNode } from "react";
+
+/** One value a picker offers, and the word a person reads it by. */
+export interface PickerOption<Value extends string> {
+  readonly value: Value;
+  readonly label: string;
+}
+
+/** A run of a picker's values under one heading: a provider's models, say. */
+export interface PickerOptionGroup<Value extends string> {
+  readonly label: string | undefined;
+  readonly options: readonly PickerOption<Value>[];
+}
+
+/**
+ * A menu in the composer's foot row, in shadcn's Model Selector shape: its trigger names the value
+ * in force, and the menu lists the values offered, grouped under their headings. A pick of a value
+ * other than the one in force hands it to `onPick`. While `held` (a switch is out), the menu still
+ * opens and its keys still move, but no value takes a pick. The arrows move through the values,
+ * Enter picks one, and Escape or leaving closes the menu with no change.
+ */
+export function PickerMenu<Value extends string>({
+  name,
+  value,
+  empty,
+  groups,
+  held = false,
+  onPick,
+}: {
+  /** What the picker sets, as its trigger's name begins: "Model". */
+  name: string;
+  value: Value | undefined;
+  /** What the trigger says while no value is in force: "model default". */
+  empty?: string;
+  groups: readonly PickerOptionGroup<Value>[];
+  held?: boolean;
+  onPick: (value: Value) => void;
+}): ReactNode {
+  const options = groups.flatMap((group) => group.options);
+  const current = options.find((option) => option.value === value)?.label ?? value ?? empty ?? "";
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <InputGroupButton aria-label={`${name}: ${current}`} className="max-w-56" size="sm" />
+        }
+      >
+        <span className="truncate">{current}</span>
+        <ChevronDownIcon aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        <DropdownMenuRadioGroup
+          onValueChange={(picked) => {
+            const option = options.find((candidate) => candidate.value === picked);
+            if (option !== undefined && option.value !== value) onPick(option.value);
+          }}
+          value={value ?? ""}
+        >
+          {groups.map((group, index) => (
+            <Fragment key={group.label ?? `group-${index}`}>
+              {index > 0 ? <DropdownMenuSeparator /> : null}
+              <DropdownMenuGroup>
+                {group.label === undefined ? null : (
+                  <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
+                )}
+                {group.options.map((option) => (
+                  <DropdownMenuRadioItem disabled={held} key={option.value} value={option.value}>
+                    {option.label}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuGroup>
+            </Fragment>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

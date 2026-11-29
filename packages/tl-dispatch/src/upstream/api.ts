@@ -3,6 +3,7 @@
 export type { WriteBounds } from "@upstream-dispatch/api/client";
 export {
   ApiError,
+  agentMessageRequest,
   api,
   apiErrorMessage,
   isDeliveryNotConfigured,
