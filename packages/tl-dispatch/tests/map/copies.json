@@ -565,5 +565,133 @@
     ],
     "commit": "0297a21a3b079d12048d560307c5ca9f15628a7f",
     "sha256": "21f44fce3891f21138db334cd11896283689a3a4d861edc75a187c379807e21d"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/agent-view/AgentThread.tsx",
+    "part": "SHOWN_COMMANDS",
+    "copy": "src/data/slash-commands.ts",
+    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
+    "sha256": "791643698a5e6ef690f8705dbc8a63bffa049b81d2c794c0606dd619e7df7295"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/agent-view/AgentThread.tsx",
+    "part": "SKILL_PREFIX",
+    "copy": "src/data/slash-commands.ts",
+    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
+    "sha256": "da396dc529bf62c26b638b80c6969ed4c904d134f787e96fbf30755556d6fd34"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/agent-view/AgentThread.tsx",
+    "part": "slashAtCaret",
+    "copy": "src/data/slash-commands.ts",
+    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
+    "sha256": "bc36f72e8c6906d07583242cc76340c537b5b7b3e8f79de39050b6667ae675d4"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/agent-view/AgentThread.tsx",
+    "part": "slashFormatter",
+    "copy": "src/data/slash-commands.ts",
+    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
+    "sha256": "07f932fa7e01f992b2d15c6ffdd1c98b68775a29347c2e8966db6eeb46210d27"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/agent-view/AgentThread.tsx",
+    "part": "matchingCommands",
+    "copy": "src/data/slash-commands.ts",
+    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
+    "sha256": "1a61dc0f86ae55d7fe4faf567041eb7e43730fbefd6ee504851b908016cf20f2"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/agent-view/AgentThread.tsx",
+    "part": "SlashCommands",
+    "copy": "src/data/slash-commands.ts",
+    "also": [
+      "src/features/agents/composer-tools.tsx"
+    ],
+    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
+    "sha256": "e0577f3863837cbabe9dd4f7068fd7ee8e8e7f4f1ec748699ed5fabf70772a23"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/agent-view/AgentThread.tsx",
+    "part": "CommandItem",
+    "copy": "src/features/agents/composer-tools.tsx",
+    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
+    "sha256": "9c6bc10d13e3d862904901d4825691a9a7a2cf79b7c651fb0bc01442c17030d6"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/agent-view/MessageBoxHelp.tsx",
+    "part": "*",
+    "copy": "src/parts/conversation/composer-help.tsx",
+    "commit": "dcfe2235ced1a52a23ffbd136c9ccde5990ea52e",
+    "sha256": "57f39b26ca194af87fb5649d29d6e75b91867a12046e95a7cbe97856c851c71a"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/refs/RefPickerList.tsx",
+    "part": "RefPickerNotes",
+    "copy": "src/data/reference-picker.ts",
+    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
+    "sha256": "bcb84267929566f0dc359a06ea081e2c88a90742b2279403ed250ed272d7f450"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/agent-view/SessionSettings.tsx",
+    "part": "withCurrent",
+    "copy": "src/data/session-settings.ts",
+    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
+    "sha256": "5c7b180ee882ef468acb0d6789107d4b046761a1e0e8677319b0a639e139aad1"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/agent-view/SessionSettings.tsx",
+    "part": "modelOptions",
+    "copy": "src/data/session-settings.ts",
+    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
+    "sha256": "7fe22779760ab6ac81b441407296326e76cdde6d0f088461dc7a50de540324f6"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/agent-view/SessionSettings.tsx",
+    "part": "SessionSettings",
+    "copy": "src/data/session-settings.ts",
+    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
+    "sha256": "299e2818c3c5d83730a07531909e7a16ebc113f0a93a22736186f47cae77a217"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/agent-view/SessionSettings.tsx",
+    "part": "SessionSwitchLines",
+    "copy": "src/features/agents/composer-tools.tsx",
+    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
+    "sha256": "093aa5752be18223df560264415b9b4873d3e46587e0f68e1c426a37cfed5835"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/conversation/PendingSendTurn.tsx",
+    "part": "PendingSendTurn",
+    "copy": "src/data/held-send.ts",
+    "also": [
+      "src/parts/conversation/pending-send-line.tsx"
+    ],
+    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
+    "sha256": "6a9fef5aedb282497ca83d7a58437405ec7f678ecd25d3d2c0be83de785ad836"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/agent-view/AgentConversationPage.tsx",
+    "part": "MODE_ORDER",
+    "copy": "src/data/agent-conversation.ts",
+    "commit": "bcc5d7e66dce573d06f577d8fc0e8101f328259d",
+    "sha256": "8ea7c40d059995dc36475fb2c118b3091342801ad54ca98b858bd53cb394237a"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/agent-view/AgentConversationPage.tsx",
+    "part": "deliveryModes",
+    "copy": "src/data/agent-conversation.ts",
+    "commit": "bcc5d7e66dce573d06f577d8fc0e8101f328259d",
+    "sha256": "1e43646fea833282faa68d0995f08f921c350ed94a71227735141046443a8b21"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/agent-view/AgentConversationPage.tsx",
+    "part": "AgentConversationPage",
+    "copy": "src/data/agent-conversation.ts",
+    "also": [
+      "src/features/agents/composer-tools.tsx"
+    ],
+    "commit": "bcc5d7e66dce573d06f577d8fc0e8101f328259d",
+    "sha256": "fa90c44b0131d87c903e9d9004ae775a045f8d7e94c10f885d96fc1aa2e8fbae"
   }
 ]
