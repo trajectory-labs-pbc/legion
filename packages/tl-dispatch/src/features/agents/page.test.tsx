@@ -320,6 +320,30 @@ describe("the Agents page's other filters from the address", () => {
   });
 });
 
+describe("the Agents page's search box", () => {
+  const box = () => screen.getByRole("searchbox", { name: "Search agents" }) as HTMLInputElement;
+  const query = () => new URLSearchParams(where()?.split("?")[1]).get("q");
+
+  test("shows the address's ?q=, and what is typed narrows the list and is written to ?q=", async () => {
+    await draw("/agents?q=lap", {}, "Reviewer");
+    expect(box().value).toBe("lap");
+    await userEvent.type(box(), "top");
+    expect(query()).toBe("laptop");
+    expect(document.querySelectorAll("[data-slot=list-row]")).toHaveLength(1);
+    await userEvent.clear(box());
+    expect(where()).toBe("/agents");
+    expect(document.querySelectorAll("[data-slot=list-row]")).toHaveLength(2);
+  });
+
+  test("a key typed in it is text, not a command: F opens no menu", async () => {
+    await draw("/agents");
+    await userEvent.type(box(), "f");
+    expect(query()).toBe("f");
+    // The menu opens a frame after its key, so the wait gives it that frame.
+    expect(await screen.findByRole("menu", {}, { timeout: 300 }).catch(() => null)).toBeNull();
+  });
+});
+
 describe("the Agents page's Filter menu", () => {
   const machineParam = () => new URLSearchParams(where()?.split("?")[1]).get("machine");
   /** The menu's Machine field, opened. */

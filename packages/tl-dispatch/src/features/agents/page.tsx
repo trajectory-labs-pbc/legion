@@ -27,6 +27,7 @@ import { AgentLink } from "@/parts/refs";
 import { ViewHeader } from "@/parts/view-header";
 import { AgentsFilterMenu } from "./filter-menu";
 import { AgentPeek } from "./peek";
+import { AgentsSearchBox } from "./search-box";
 
 /** One agent's row: its state, its name, then what it works on (from 768 px) and when it last
  *  acted (LR2). */
@@ -99,7 +100,8 @@ const NO_FILTERS: AgentFilters = { groups: [], machines: [], roles: [], search: 
  * `j` and `k` move the highlight, Enter and `o` open the conversation, the peek shows beside the
  * list in `?item=`, and Escape closes it. Upstream's filters narrow it from the address: the
  * groups, machines and roles picked (`?group=`, `?machine=`, `?role=`) and the words searched
- * (`?q=`). A machine's page and a `dispatch://role/` reference link here with one picked. Each
+ * (`?q=`, the header's search box). A machine's page and a `dispatch://role/` reference link here
+ * with one picked. Each
  * picked field is a chip under the header (LR9) that its × removes, and Escape with no peek open
  * removes them all. The header's Filter menu (F) ticks and unticks machines.
  */
@@ -207,11 +209,17 @@ export function AgentsListPage(): ReactNode {
       <ViewHeader
         count={list.state === "ready" ? rows.length : undefined}
         end={
-          <AgentsFilterMenu
-            hosts={options.machine.map(({ value, count }) => ({ host: value, count }))}
-            onChange={(machines) => filterBy({ ...filters, machines })}
-            selected={filters.machines}
-          />
+          <>
+            <AgentsSearchBox
+              onChange={(search) => filterBy({ ...filters, search })}
+              value={filters.search}
+            />
+            <AgentsFilterMenu
+              hosts={options.machine.map(({ value, count }) => ({ host: value, count }))}
+              onChange={(machines) => filterBy({ ...filters, machines })}
+              selected={filters.machines}
+            />
+          </>
         }
         title="Agents"
       />
