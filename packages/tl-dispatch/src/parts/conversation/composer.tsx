@@ -78,7 +78,7 @@ export function Composer({
         {notice}
         <div className="relative">
           {list?.element}
-          {/* One rounded box on the card fill, its 1 px edge the border's colour until the field
+          {/* One box on the card fill, at the large corner, its 1 px edge the border's colour until the field
               takes the focus, and then the focus colour, not an outline around the whole row. */}
           <InputGroup className="rounded-xl border-border bg-card" edgeFocus>
             <InputGroupTextarea
@@ -108,7 +108,7 @@ export function Composer({
               {/* The row's one filled control, a round arrow named "Send message"; greyed while the
                   box is empty, as a chat's Send is, rather than gone. */}
               <CommandButton
-                className="rounded-full"
+                className="size-7 rounded-full"
                 commandId="conversation.send"
                 showIfDisabled
                 size="icon-sm"

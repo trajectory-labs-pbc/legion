@@ -73,7 +73,7 @@ export function PickerMenu<Value extends string>({
         render={
           <InputGroupButton
             aria-label={`${name}: ${current}`}
-            className={quiet ? "max-w-56 font-normal text-muted-foreground" : "max-w-56"}
+            className={quiet ? "max-w-56 text-muted-foreground" : "max-w-56"}
             size={quiet ? "xs" : "sm"}
           />
         }
