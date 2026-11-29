@@ -15,8 +15,8 @@
 // the pages the fork draws, at 390, 768 and 1440 px, each fits the window, and no box in it scrolls
 // or clips content wider than itself, as `wideBoxes` reads it (FR4). The walk reads the marks as
 // the scan does: an element is upstream's when its nearest mark is a `data-upstream-view` one, and
-// the fork's under a nearer `data-fork-view` mark or under none. The width check hides what
-// `hideLeftOut` names.
+// the fork's under a nearer `data-fork-view` mark or under none. The width check reads each page
+// without what `hideLeftOut` hides.
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator } from "@playwright/test";
 
@@ -772,13 +772,16 @@ test("an input without its label inside a `data-upstream-view` mark is left out"
 });
 
 // The run's own controls for the walk and the widths, on the machine login page: each test's name
-// says what the check does with what the test adds. The outline tests' buttons and the scrolling
-// box go in the page's section, which sits in a fork mark inside the main region's upstream error
-// boundary, so the walk and the width check prove they read a fork mark inside an upstream one.
+// says what the check does with what the test adds. Unless a test names another place, what it
+// adds goes in the page's section, which sits in a fork mark inside the main region's upstream
+// error boundary, so the walk and the width check prove they read a fork mark inside an upstream
+// one.
 
-/** Adds a button named `name` to `parent`, with `outline` as its own outline and `className` as
- *  its classes. */
-const appendButton = (parent: Locator, name: string, outline?: string, className?: string) =>
+const appendButton = (
+  parent: Locator,
+  name: string,
+  { outline, className }: { outline?: string; className?: string } = {}
+) =>
   parent.evaluate(
     (at, made) => {
       const button = document.createElement("button");
@@ -792,9 +795,10 @@ const appendButton = (parent: Locator, name: string, outline?: string, className
 
 test("a control without FO1's outline fails the Tab walk", async ({ page }) => {
   await openRegion(page, machineLogin);
-  await appendButton(machineLoginSection(page), "No outline", "none");
-  await appendButton(machineLoginSection(page), "Thin outline", "1px solid var(--focus)");
-  await appendButton(machineLoginSection(page), "Other colour", "2px solid rgb(0, 128, 0)");
+  const section = machineLoginSection(page);
+  await appendButton(section, "No outline", { outline: "none" });
+  await appendButton(section, "Thin outline", { outline: "1px solid var(--focus)" });
+  await appendButton(section, "Other colour", { outline: "2px solid rgb(0, 128, 0)" });
   const unmarked = await walk(page, machineLogin);
   expect(unmarked.map(({ scheme, name }) => ({ scheme, name }))).toEqual([
     { scheme: "light", name: 'button "No outline"' },
@@ -810,22 +814,20 @@ test("a control without FO1's outline in an upstream widget's mark is left out o
   page,
 }) => {
   await openRegion(page, machineLogin);
-  await appendButton(liveViewsMark(page), "Upstream control", "none");
+  await appendButton(liveViewsMark(page), "Upstream control", { outline: "none" });
   expect(await walk(page, machineLogin)).toEqual([]);
 });
 
 // packages/ui's ListRow draws FO1's outline on its `::before`, over the whole row, and none on the
-// row itself: the button takes the classes of ListRow's content, and `relative` from its row.
+// row itself: the button takes ListRow content's outline classes, and `relative` from its row.
 test("a control that draws FO1's outline on its `::before` passes the Tab walk", async ({
   page,
 }) => {
   await openRegion(page, machineLogin);
-  await appendButton(
-    machineLoginSection(page),
-    "Outline before",
-    undefined,
-    "relative outline-none before:absolute before:inset-0 focus-visible:before:outline-2 focus-visible:before:-outline-offset-2 focus-visible:before:outline-focus"
-  );
+  await appendButton(machineLoginSection(page), "Outline before", {
+    className:
+      "relative outline-none before:absolute before:inset-0 focus-visible:before:outline-2 focus-visible:before:-outline-offset-2 focus-visible:before:outline-focus",
+  });
   expect(await walk(page, machineLogin)).toEqual([]);
 });
 
@@ -836,8 +838,15 @@ test("a control whose `::before` outline is not drawn fails the Tab walk", async
     content:
       '.before-hidden::before, .before-empty::before { content: ""; position: absolute; inset: 0; outline: 2px solid var(--focus); } .before-hidden::before { display: none; } .before-empty::before { inset: auto; width: 0; height: 0; }',
   });
-  await appendButton(machineLoginSection(page), "Hidden before", "none", "relative before-hidden");
-  await appendButton(machineLoginSection(page), "Empty before", "none", "relative before-empty");
+  const section = machineLoginSection(page);
+  await appendButton(section, "Hidden before", {
+    outline: "none",
+    className: "relative before-hidden",
+  });
+  await appendButton(section, "Empty before", {
+    outline: "none",
+    className: "relative before-empty",
+  });
   const unmarked = await walk(page, machineLogin);
   expect(unmarked.map(({ scheme, name }) => ({ scheme, name }))).toEqual([
     { scheme: "light", name: 'button "Hidden before"' },
