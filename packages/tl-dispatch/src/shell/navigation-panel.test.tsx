@@ -6,7 +6,7 @@ import { act, type ReactNode } from "react";
 import { GlobalCommands } from "../../tests/global-shell";
 import { MemoryNavigationProvider } from "../../tests/navigation";
 import { holdShellReads } from "../../tests/network";
-import { render, settle } from "../../tests/react";
+import { render, settle, tooltipOf } from "../../tests/react";
 import { shellChunksArrive } from "../../tests/shell-chunks";
 import { NavigationPanel } from "./navigation-panel";
 
@@ -39,6 +39,24 @@ const buttonNamed = (container: HTMLElement, name: string) =>
   );
 
 const ACCOUNT = "Dispatch, signed in as reader";
+
+/** The names of the name row's buttons besides the account's menu, each held to be an icon whose
+ *  tooltip says its name. */
+async function iconButtonsOf(container: HTMLElement) {
+  const row = buttonNamed(container, "Search")?.parentElement;
+  expect(row?.className).toContain("h-11");
+  const names: (string | null)[] = [];
+  for (const button of row?.querySelectorAll("button") ?? []) {
+    if (button.getAttribute("aria-haspopup") === "menu") continue;
+    const name = button.getAttribute("aria-label");
+    expect(name).toBeTruthy();
+    expect(button.textContent).toBe("");
+    const tooltip = await tooltipOf(button);
+    expect(tooltip.text).toBe(`${name}${tooltip.keys.join("")}`);
+    names.push(name);
+  }
+  return names;
+}
 
 /** Opens the account's menu, drawn in a portal on the body, and gives its Sign out. */
 async function openAccount(container: HTMLElement) {
@@ -106,15 +124,9 @@ describe("NavigationPanel", () => {
     expect(await openAccount(busy)).toBeUndefined();
   });
 
-  test("wide, its name row offers search, new issue and hiding the sidebar, as icons", () => {
+  test("wide, its name row offers search, new issue and hiding the sidebar, as icons", async () => {
     const wide = mount(panel({}));
-    const row = buttonNamed(wide, "Search")?.parentElement;
-    for (const name of ["Search", "New issue", "Hide sidebar"]) {
-      const button = buttonNamed(wide, name);
-      expect(button?.parentElement).toBe(row);
-      expect(button?.textContent).toBe("");
-    }
-    expect(row?.className).toContain("h-11");
+    expect(await iconButtonsOf(wide)).toEqual(["Search", "New issue", "Hide sidebar"]);
   });
 
   test("the account is the app's name at the top, and the panel ends with its navigation", () => {
@@ -140,12 +152,10 @@ describe("NavigationPanel", () => {
     expect(buttonNamed(container, ACCOUNT)?.getAttribute("aria-haspopup")).toBe("menu");
   });
 
-  test("in a drawer, Close ends it, and there is no sidebar to hide", () => {
+  test("in a drawer, Close ends it, and there is no sidebar to hide", async () => {
     let closed = 0;
     const narrow = mount(panel({}, true, () => (closed += 1)));
-    expect(buttonNamed(narrow, "Hide sidebar")).toBeUndefined();
-    // An icon, as the row's other buttons are.
-    expect(buttonNamed(narrow, "Close navigation")?.textContent).toBe("");
+    expect(await iconButtonsOf(narrow)).toEqual(["Search", "New issue", "Close navigation"]);
     settle(() => buttonNamed(narrow, "Close navigation")?.click());
     expect(closed).toBe(1);
   });

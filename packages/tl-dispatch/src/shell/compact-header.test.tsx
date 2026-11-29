@@ -137,14 +137,24 @@ describe("CompactHeader", () => {
     expect(count()?.textContent).toBe("3");
   });
 
-  test("Menu, an icon as Peek is, says whether the navigation is open and opens it", () => {
+  test("Menu, an icon as Peek is, says whether the navigation is open and opens it", async () => {
     let opened = 0;
     const container = mount(
-      <CompactHeader navigationOpen onInbox onOpenNavigation={() => (opened += 1)} />
+      <CompactHeader navigationOpen onInbox={false} onOpenNavigation={() => (opened += 1)} />
     );
     const menu = container.querySelector<HTMLButtonElement>('button[aria-label="Menu"]');
-    expect(menu?.textContent).toBe("");
-    expect(menu?.querySelector("svg")).not.toBeNull();
+    // Each button at the bar's right is an icon whose tooltip says its name.
+    const names: (string | null)[] = [];
+    for (const button of menu?.parentElement?.querySelectorAll("button") ?? []) {
+      const name = button.getAttribute("aria-label");
+      expect(name).toBeTruthy();
+      expect(button.textContent).toBe("");
+      expect(button.querySelector("svg")).not.toBeNull();
+      const tooltip = await tooltipOf(button);
+      expect(tooltip.text).toBe(`${name}${tooltip.keys.join("")}`);
+      names.push(name);
+    }
+    expect(names).toEqual([PEEK, "Menu"]);
     expect(menu?.getAttribute("aria-expanded")).toBe("true");
     settle(() => menu?.click());
     expect(opened).toBe(1);

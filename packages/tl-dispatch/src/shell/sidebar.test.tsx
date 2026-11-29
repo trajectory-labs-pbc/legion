@@ -205,25 +205,22 @@ describe("the sidebar", () => {
     ]);
   });
 
-  test("each page the app draws marks one row: one with no row of its own marks its owner's", () => {
+  test("each page the fork draws but not-found marks one destination row; one with none of its own marks its owner's", () => {
     const drawn = pages.filter((page: Page) => page.server === "fork" && page !== notFound);
-    expect(drawn.length).toBeGreaterThan(0);
+    const lit: Record<string, (string | undefined)[]> = {};
     for (const page of drawn) {
       for (const route of Object.values(page.routes)) {
         const path = route.path.replace(/:[^/]+/g, "x").replace("*", "x");
-        const lit = rowsOf(mount(path)).filter((row) => row.current === "page");
-        expect({ path, lit: lit.map((row) => row.label) }).toEqual({
-          path,
-          lit: [expect.any(String)],
-        });
+        lit[path] = rowsOf(mount(path))
+          .filter((row) => row.current === "page")
+          .map((row) => row.label);
         for (const view of mounted.splice(0)) view.unmount();
       }
     }
-    expect(
-      rowsOf(mount("/credentials/machine"))
-        .filter((row) => row.current === "page")
-        .map((row) => row.label)
-    ).toEqual(["Machines"]);
+    expect(lit["/credentials/machine"]).toEqual(["Machines"]);
+    for (const [path, labels] of Object.entries(lit)) {
+      expect({ path, labels }).toEqual({ path, labels: [expect.any(String)] });
+    }
   });
 
   test("a project's row shows its name once, and its key in the tooltip", async () => {
