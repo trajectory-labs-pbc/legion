@@ -78,7 +78,8 @@ export function Composer({
         {notice}
         <div className="relative">
           {list?.element}
-          <InputGroup>
+          {/* One 1 px edge that takes the focus colour, not an outline around the whole row. */}
+          <InputGroup edgeFocus>
             <InputGroupTextarea
               aria-activedescendant={list?.activeId}
               aria-autocomplete={onCaret === undefined ? undefined : "list"}

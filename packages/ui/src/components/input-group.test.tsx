@@ -36,6 +36,27 @@ describe("InputGroup", () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
+  it("draws its field's focus on its own 1 px edge with edgeFocus, not as the offset outline", () => {
+    render(
+      <>
+        <InputGroup aria-label="Edge" edgeFocus>
+          <InputGroupTextarea aria-label="Message" />
+        </InputGroup>
+        <InputGroup aria-label="Outline">
+          <InputGroupTextarea aria-label="Note" />
+        </InputGroup>
+      </>
+    );
+    const focusTokens = (name: string) =>
+      screen
+        .getByRole("group", { name })
+        .className.split(" ")
+        .filter((token) => token.includes(":focus-visible]:"))
+        .map((token) => token.slice(token.lastIndexOf("]:") + 2));
+    expect(focusTokens("Edge")).toEqual(["outline-1", "-outline-offset-1", "outline-focus"]);
+    expect(focusTokens("Outline")).toEqual(["outline-2", "outline-offset-2", "outline-focus"]);
+  });
+
   it("focuses its field when its addon text is pressed", async () => {
     render(
       <InputGroup>

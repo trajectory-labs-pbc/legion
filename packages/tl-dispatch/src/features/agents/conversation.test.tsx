@@ -1136,6 +1136,19 @@ describe("AgentConversation", () => {
       expect((await tooltipOf(send)).text).toContain("Send message");
     });
 
+    test("LV-31 the box draws its focus on its own 1 px edge, not around the whole row", async () => {
+      await draw(true);
+      const group = box().closest('[data-slot="input-group"]');
+      const focus = (group?.className.split(" ") ?? []).filter((token) =>
+        token.includes(":focus-visible]:")
+      );
+      expect(focus.map((token) => token.slice(token.lastIndexOf("]:") + 2))).toEqual([
+        "outline-1",
+        "-outline-offset-1",
+        "outline-focus",
+      ]);
+    });
+
     test("LV-33 with an empty box Send is greyed and sends nothing", async () => {
       answerSends(({ body }) => json(storedRead("m1", bob, body, Date.now()).message));
       await draw(true);
