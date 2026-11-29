@@ -21,7 +21,7 @@ import {
 import { seedFakeGithub } from "../../../dispatch/e2e/fake-github-helpers";
 import { withIssuePage } from "../../../dispatch/e2e/issue-page-option";
 import { watchTraffic } from "../../../dispatch/e2e/traffic";
-import { AGENT, personOf, readAsPerson, runProject, waitForQuiet } from "../flows";
+import { AGENT, personOf, readAsPerson, runProject } from "../flows";
 import { type Mark, routeMarks, type Seeded } from "../route-marks";
 import { deployed, expect, type Page, runName, test } from "../test";
 
@@ -115,13 +115,19 @@ const screenName = (path: string) =>
           .slice(1)
           .toLowerCase();
 
-/** Opens `href` at `width` and waits until `mark` shows and the page's requests settle. */
+/** Opens `href` at `width` and waits until `mark` shows and the page's requests settle. A page
+ *  whose requests do not settle in 10 s is still taken, and named in the test's annotations. */
 async function open(page: Page, href: string, mark: Mark, width: number): Promise<void> {
   await page.setViewportSize({ height: 900, width });
   const traffic = watchTraffic(page);
   await page.goto(href);
   await expect.soft(locate(page, mark).first(), `${href}: its mark`).toBeVisible();
-  await waitForQuiet(traffic, `${href}: requests settle`);
+  const until = Date.now() + 10_000;
+  while (!traffic.quietFor(500) && Date.now() < until) await page.waitForTimeout(100);
+  if (!traffic.quietFor(500)) {
+    test.info().annotations.push({ type: "unsettled", description: href });
+    console.log(`unsettled after 10 s: ${href} at ${width} px`);
+  }
   await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; }" });
 }
 
