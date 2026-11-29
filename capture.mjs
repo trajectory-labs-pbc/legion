@@ -1,13 +1,16 @@
 // Draws the probe's three HTML files with the package's built stylesheet, then screenshots and
-// measures them in light and dark at 960 px and 1400 px. Steps, from the repository root after
-// `bun install`:
-//   1. mkdir -p /tmp/loading-capture/shot /tmp/loading-capture/pw/node_modules, and copy this file
-//      to /tmp/loading-capture/shot/capture.mjs;
-//   2. copy capture.probe.test.tsx into packages/tl-dispatch/src/features/machine-login/, run
-//      `bun test ./src/features/machine-login/capture.probe.test.tsx` from packages/tl-dispatch,
+// measures them in light and dark at 960 px and 1400 px. The steps need the three installs under
+// "Install" in packages/tl-dispatch/README.md: at the repository root, in packages/ui and in
+// packages/tl-dispatch. Both files are only on the screenshots ref, so first run
+// `git fetch origin pr-screenshots/loading`. Steps, from the repository root unless one says otherwise:
+//   1. mkdir -p /tmp/loading-capture/shot /tmp/loading-capture/pw/node_modules, then
+//      git show origin/pr-screenshots/loading:capture.mjs > /tmp/loading-capture/shot/capture.mjs;
+//   2. git show origin/pr-screenshots/loading:capture.probe.test.tsx >
+//      packages/tl-dispatch/src/features/machine-login/capture.probe.test.tsx, then from
+//      packages/tl-dispatch run `bun test ./src/features/machine-login/capture.probe.test.tsx`,
 //      which writes /tmp/loading-capture/shot/*.html, then delete the copy;
 //   3. from packages/tl-dispatch: bunx vite build --outDir /tmp/loading-capture/dist --emptyOutDir;
-//   4. cp -rL node_modules/.bun/playwright-core@1.64.1/node_modules/playwright-core
+//   4. from the repository root: cp -rL node_modules/.bun/playwright-core@1.64.1/node_modules/playwright-core
 //      /tmp/loading-capture/pw/node_modules/ (the root install's copy; bun.lock pins 1.64.1);
 //   5. docker run --rm --network none --cpus 2 --memory 4g -v /tmp/loading-capture:/tmp/loading-capture
 //      mcr.microsoft.com/playwright:v1.64.1-noble node /tmp/loading-capture/shot/capture.mjs
