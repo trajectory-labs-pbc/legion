@@ -20,17 +20,20 @@ import {
   TableRow,
 } from "@legion/ui/components/table";
 import { textVariants } from "@legion/ui/lib/typography";
-import { Fragment, type ReactNode, useRef, useState } from "react";
+import { cn } from "@legion/ui/lib/utils";
+import { Fragment, type ReactNode, type RefObject, useRef, useState } from "react";
 import { ReadFailure, readFailureOf, refreshFailureOf } from "@/data/read-failure";
-import { type Revocable, type Revoke, refusedNote } from "@/data/settings";
+import { type Revocable, type Revoke, refusedNote } from "@/data/revocable";
 import { WriteFailure } from "@/data/write-failure";
 import { TableSkeleton } from "@/loading/table-skeleton";
 import { type FocusFallback, firstUsable, useFocusKeeper } from "@/upstream/shell";
 
-/** One column: its header, and what a row shows under it. The first column names the row. */
+/** One column: its header, what a row shows under it, and the cell's own classes, such as a
+ *  width. The first column names the row. */
 export interface RevocableColumn<Row> {
   header: string;
   cell: (row: Row) => ReactNode;
+  className?: string;
 }
 
 /** What a Revoke asks before it sends. */
@@ -44,11 +47,11 @@ const MUTED = textVariants({ tone: "muted" });
 const rowOf = (revoke: HTMLElement | null | undefined) => Number(revoke?.dataset.rowRevoke ?? 0);
 
 /** Where the focus goes once a revoked row takes its Revoke away: the Revoke now drawn in row `at`
- *  (the next row's), else the nearest one before it. */
-function afterRevoke(root: HTMLElement | null, at = 0) {
+ *  (the next row's), else the nearest one before it, else `above`. */
+function afterRevoke(root: HTMLElement | null, above: HTMLElement | null, at = 0) {
   const revokes = [...(root?.querySelectorAll<HTMLElement>("[data-row-revoke]") ?? [])];
   const before = revokes.filter((revoke) => rowOf(revoke) < at).reverse();
-  return firstUsable(...revokes.filter((revoke) => rowOf(revoke) >= at), ...before);
+  return firstUsable(...revokes.filter((revoke) => rowOf(revoke) >= at), ...before, above);
 }
 
 /** A row's Revoke: it waits while another row's revoke is out, and asks first when `ask` is set. */
@@ -95,9 +98,10 @@ function RevokeButton<Row>({
  * (SU3). Every Revoke waits while one revoke is out; a refused revoke says why under its row, and
  * goes once that row leaves the list. A row nobody may revoke shows why (`unrevocable`) where its
  * Revoke would be, so the page offers no button that can only fail. When a revoked row goes, the
- * focus moves to the next row's Revoke, else the one before it.
+ * focus moves to the next row's Revoke, else the one before it, else to `above`.
  */
 export function RevocableTable<Row>({
+  above,
   columns,
   empty,
   list,
@@ -107,6 +111,8 @@ export function RevocableTable<Row>({
   rowName,
   unrevocable,
 }: {
+  /** Where the focus goes once the last Revoke has gone, such as a control above the table. */
+  above?: RefObject<HTMLElement | null>;
   columns: readonly RevocableColumn<Row>[];
   /** The one row of an empty list. */
   empty: string;
@@ -129,7 +135,7 @@ export function RevocableTable<Row>({
     // The gone row keeps its Revoke, which names the place it stood in.
     ({ lost, root: region }) => {
       const gone = lost.closest("tr")?.querySelector<HTMLElement>("[data-row-revoke]");
-      return afterRevoke(region, rowOf(gone));
+      return afterRevoke(region, above?.current ?? null, rowOf(gone));
     },
   ];
   useFocusKeeper(root, fallbacks);
@@ -138,6 +144,31 @@ export function RevocableTable<Row>({
   const fault = readFailureOf(read);
   const refreshFault = refreshFailureOf(read);
   const headings = columns.map((column) => column.header);
+  // Mounted from the first draw, and kept by its key once the rows come, so the rows' triggers
+  // mount on a dialog whose state holds still.
+  const dialog =
+    ask === undefined || question === undefined ? null : (
+      <AlertDialog handle={ask} key="question">
+        {({ payload: row }) =>
+          row === undefined ? null : (
+            <AlertDialogContent
+              finalFocus={() => listed(row) || afterRevoke(root.current, above?.current ?? null)}
+            >
+              <AlertDialogHeader>
+                <AlertDialogTitle>{question(row).title}</AlertDialogTitle>
+                <AlertDialogDescription>{question(row).description}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={() => revoke.send(row)} variant="destructive">
+                  Revoke
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          )
+        }
+      </AlertDialog>
+    );
   if (read.data === undefined) {
     return (
       <div ref={root}>
@@ -146,6 +177,7 @@ export function RevocableTable<Row>({
         ) : (
           <ReadFailure fault={fault} noun={noun} />
         )}
+        {dialog}
       </div>
     );
   }
@@ -186,8 +218,14 @@ export function RevocableTable<Row>({
                       <TableCell
                         className={textVariants(
                           index === 0
-                            ? { className: "whitespace-normal", weight: "medium" }
-                            : { className: "whitespace-normal", tone: "muted" }
+                            ? {
+                                className: cn("whitespace-normal", column.className),
+                                weight: "medium",
+                              }
+                            : {
+                                className: cn("whitespace-normal", column.className),
+                                tone: "muted",
+                              }
                         )}
                         key={column.header}
                       >
@@ -229,26 +267,7 @@ export function RevocableTable<Row>({
           )}
         </TableBody>
       </Table>
-      {ask === undefined || question === undefined ? null : (
-        <AlertDialog handle={ask}>
-          {({ payload: row }) =>
-            row === undefined ? null : (
-              <AlertDialogContent finalFocus={() => listed(row) || afterRevoke(root.current)}>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>{question(row).title}</AlertDialogTitle>
-                  <AlertDialogDescription>{question(row).description}</AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={() => revoke.send(row)} variant="destructive">
-                    Revoke
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            )
-          }
-        </AlertDialog>
-      )}
+      {dialog}
     </div>
   );
 }

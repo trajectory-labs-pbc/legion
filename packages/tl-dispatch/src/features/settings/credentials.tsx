@@ -8,8 +8,8 @@ import {
   useGrants,
   useSignIns,
 } from "@/data/settings";
+import { type RevocableColumn, RevocableTable } from "@/parts/revocable";
 import { Timestamp } from "@/upstream/widgets/timestamp";
-import { type RevocableColumn, RevocableTable } from "./revocable";
 
 const SUBLINE = textVariants({ className: "block", size: "caption", tone: "muted" });
 
