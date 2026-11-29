@@ -1,15 +1,15 @@
-import {
-  awaitsDecision,
-  type CredentialRequests,
-  capSearchQuery,
-  searchWords,
-} from "@/upstream/logic/inbox";
+import { awaitsDecision, type CredentialRequests, capSearchQuery } from "@/upstream/logic/inbox";
 
 export { type InboxRoute, isOwnList } from "@/upstream/logic/inbox";
 
-/** The words the search box narrows the list by, as upstream reads `?q=`. */
+/** The words the search box narrows the list by, as upstream reads `?q=`. Upstream's
+ *  `searchWords`, copied (copies.json): its module would bring the Agents filters into the entry. */
 export const searchWordsOf = (q: string | undefined): readonly string[] =>
-  searchWords(capSearchQuery(q ?? ""));
+  capSearchQuery(q ?? "")
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
 
 /**
  * Whether the credential requests keep the list from saying it is empty: while they load, after

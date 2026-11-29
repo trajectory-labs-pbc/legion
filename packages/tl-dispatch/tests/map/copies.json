@@ -576,6 +576,13 @@
     "sha256": "21f44fce3891f21138db334cd11896283689a3a4d861edc75a187c379807e21d"
   },
   {
+    "file": "packages/dispatch/web/src/features/agents/agent-search.ts",
+    "part": "searchWords",
+    "copy": "src/data/inbox/empty-list.ts",
+    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
+    "sha256": "f16d24a01cdac6f287f41df32e1c0d0ae54a8b16d2fa092b41460245763f30f0"
+  },
+  {
     "file": "packages/dispatch/web/src/features/agent-view/AgentThread.tsx",
     "part": "SHOWN_COMMANDS",
     "copy": "src/data/slash-commands.ts",
