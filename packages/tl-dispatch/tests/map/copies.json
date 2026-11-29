@@ -449,6 +449,20 @@
     "sha256": "1e7494f36794a443a5fc61757a31225075414f583a129ed91f006ac534bd3ac5"
   },
   {
+    "file": "packages/dispatch/web/src/features/agents/BroadcastPage.tsx",
+    "part": "*",
+    "copy": "src/features/agents/broadcast-page.tsx",
+    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
+    "sha256": "b266e3b0ad590eb3592e1ade0e757df08bd0bf4f48b774b6f420042818704a2b"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/agents/BroadcastsPage.tsx",
+    "part": "*",
+    "copy": "src/features/agents/broadcasts-page.tsx",
+    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
+    "sha256": "ef1ab5c5907108ee8b2f8cd255426f6e644df46025a036919ebf91b6d37f51cf"
+  },
+  {
     "file": "packages/dispatch/web/src/features/credentials/MachineLoginPage.tsx",
     "part": "*",
     "copy": "src/features/machine-login/machine-login-page.tsx",
@@ -474,7 +488,10 @@
     "part": "*",
     "copy": "src/features/machine-login/machine-logins.tsx",
     "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "0ee3aa5cad6b6d25af2c57c3ce8d3b0a8d436a154d6f744363ea6a482221bd78"
+    "sha256": "0ee3aa5cad6b6d25af2c57c3ce8d3b0a8d436a154d6f744363ea6a482221bd78",
+    "also": [
+      "src/features/settings/revocable.tsx"
+    ]
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/pending.ts",
@@ -758,5 +775,111 @@
     "copy": "src/data/search-palette.ts",
     "commit": "93785f3b6bc62170021021d2d02933efa7a10af4",
     "sha256": "e99ca3ae4823b97a1fbd92ccf4b4ffa463c448288dce36e27bf228880ee7bbd0"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/issue-page/IssuePagePreference.tsx",
+    "part": "*",
+    "copy": "src/features/settings/page.tsx",
+    "commit": "85757219c48ef3c9a444ccf84ded7805798eda50",
+    "sha256": "7d28cbf3672b371fca6c0708dedfde5073ffa792b9228f5101fc6149a1b012f0",
+    "outcome": "ported",
+    "reason": "Settings' Preview section is the fork's SettingsRow with a switch"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/settings/SettingsPage.tsx",
+    "part": "*",
+    "copy": "src/features/settings/page.tsx",
+    "commit": "85f90626dfd3e8e4f81f46036e9673933f771411",
+    "sha256": "af788fb1f5411f01dcbe6f13c4baf8a7bab640eb6c356456a6a49fef5d3237ef",
+    "outcome": "ported",
+    "reason": "Settings is the fork's page of sections"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/credentials/GrantsSection.tsx",
+    "part": "*",
+    "copy": "src/features/settings/credentials.tsx",
+    "commit": "bd374655e19871003121807fbdaf0ab473590464",
+    "sha256": "dd91aa54534dcd51d9923a39b30557bf96c7bb31845c129784f5270eec81f3f7",
+    "outcome": "ported",
+    "reason": "Live grants is a fork settings section over the fork's revocable table"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/credentials/SignInsSection.tsx",
+    "part": "*",
+    "copy": "src/features/settings/credentials.tsx",
+    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
+    "sha256": "beace998298d8a7a8eb3016e3e44bbc81b390c8db9e505a43193973215b94d33",
+    "outcome": "ported",
+    "reason": "Sign-ins is a fork settings section over the fork's revocable table; Revoke asks in a dialog"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/delivery/DeliverySettingsForm.tsx",
+    "part": "*",
+    "copy": "src/features/settings/delivery-form.tsx",
+    "also": [
+      "src/data/delivery-settings.ts"
+    ],
+    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
+    "sha256": "fd8d3902d32ea8a921b9444125de133748f8a464e4e1566094e64da476c9e2c0",
+    "outcome": "ported",
+    "reason": "Settings' delivery form is the fork's settings rows, one a setting"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/settings/ArchitectureSourcesSection.tsx",
+    "part": "*",
+    "copy": "src/features/settings/architecture.tsx",
+    "also": [
+      "src/data/architecture-sources.ts",
+      "src/features/settings/failed-write.tsx"
+    ],
+    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
+    "sha256": "432d2ae05d2691387242d8993a99441023321ac5caf012d9e183073801e6e32b",
+    "outcome": "ported",
+    "reason": "Settings' architecture sources are the fork's settings section, table and form"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/settings/ProjectSelect.tsx",
+    "part": "*",
+    "copy": "src/features/settings/project-select.tsx",
+    "commit": "85f90626dfd3e8e4f81f46036e9673933f771411",
+    "sha256": "fc5595c53f4d353aee2cf008e0aa451cce555fbc3977fd544e30db13dc797300",
+    "outcome": "ported",
+    "reason": "The project picker is the fork's listbox Select"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/settings/LegionDaemonsSection.tsx",
+    "part": "*",
+    "copy": "src/features/settings/legion.tsx",
+    "also": [
+      "src/data/legion-daemons.ts"
+    ],
+    "commit": "85f90626dfd3e8e4f81f46036e9673933f771411",
+    "sha256": "5a9c7302529cadffe3d587f7b43d15ef4fa3a9ef0727cbb5ebd1c136dfc421a9",
+    "outcome": "ported",
+    "reason": "Settings' Legion daemons are the fork's settings section, table and form"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/settings/AgentTokensSection.tsx",
+    "part": "*",
+    "copy": "src/features/settings/agent-tokens.tsx",
+    "also": [
+      "src/data/agent-tokens.ts"
+    ],
+    "commit": "46dfeeae528974d753967848b5f7174d42398044",
+    "sha256": "b6ed63598fe7da81a07815e731d2f7fa8248f2447ed4177c88c6151b6c6678a4",
+    "outcome": "ported",
+    "reason": "Settings' agent tokens are the fork's settings section, with dialogs for its confirms"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/settings/ProjectsSection.tsx",
+    "part": "*",
+    "copy": "src/features/settings/projects.tsx",
+    "also": [
+      "src/data/projects-settings.ts"
+    ],
+    "commit": "682306b0fc4b4045e98375690ac70bc9015945b4",
+    "sha256": "1a81f6fc9805a8bf84d0aa4f24e600fb4d30933f1aab111171d4c9df8b2fa8bd",
+    "outcome": "ported",
+    "reason": "Settings' projects are the fork's settings section, with listbox pickers"
   }
 ]

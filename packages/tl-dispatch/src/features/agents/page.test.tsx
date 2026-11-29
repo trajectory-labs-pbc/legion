@@ -130,6 +130,12 @@ describe("the Agents page", () => {
     expect(where()).toBe(`/agents/${AGENTS[0]?.session_id}/live`);
   });
 
+  test("its header links to the broadcasts sent from Dispatch", async () => {
+    await draw("/agents");
+    const link = screen.getByRole("link", { name: "Broadcasts" });
+    expect(link.getAttribute("href")).toBe("/agents/broadcasts");
+  });
+
   test("a group's header shows its state as its rows draw it", async () => {
     await draw("/agents");
     const header = document.querySelector("[data-slot=group-header]");

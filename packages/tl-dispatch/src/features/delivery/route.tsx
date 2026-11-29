@@ -4,8 +4,10 @@ import { pageRoute } from "@/navigation/page-route";
 import { routes } from "@/navigation/routes";
 import type { AppPage } from "@/shell/page-layout";
 
-const DeliveryPage = lazyNamed(() => import("./page"), "DeliveryPage");
-const PipelinePage = lazyNamed(() => import("./page"), "PipelinePage");
+// One import for both pages: each import names the chunk's dependencies again in the entry.
+const page = () => import("./page");
+const DeliveryPage = lazyNamed(page, "DeliveryPage");
+const PipelinePage = lazyNamed(page, "PipelinePage");
 
 export const delivery = {
   id: "delivery",

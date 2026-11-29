@@ -158,6 +158,11 @@ export const APP_CONTEXTS = [
       // The key engine reads no Space, so the peek takes the palette until it does.
       { name: "peek", label: "Peek row", icon: PanelRightOpenIcon },
       { name: "close-peek", label: "Close peek", keys: ["Escape"], icon: XIcon },
+      // A list that selects (LR5); Escape, above, clears the selection first.
+      { name: "select", label: "Select row", keys: ["x"] },
+      { name: "extend-down", label: "Select next row too", keys: ["Shift+ArrowDown"] },
+      { name: "extend-up", label: "Select previous row too", keys: ["Shift+ArrowUp"] },
+      { name: "select-all", label: "Select all", keys: ["$mod+a"] },
     ],
   },
   {

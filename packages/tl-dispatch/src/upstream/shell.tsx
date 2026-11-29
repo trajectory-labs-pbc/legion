@@ -68,4 +68,5 @@ export {
 } from "@upstream-dispatch/features/shell/useDialog";
 export { useDocumentTitle } from "@upstream-dispatch/features/shell/useDocumentTitle";
 export { useKeyboardFit } from "@upstream-dispatch/features/shell/useKeyboardFit";
+export { type CopyStatus, useCopyFeedback } from "@upstream-dispatch/hooks/useCopyFeedback";
 export { DOCUMENT_SCROLL_ATTRIBUTE, useFootInset } from "@upstream-dispatch/hooks/useFootInset";

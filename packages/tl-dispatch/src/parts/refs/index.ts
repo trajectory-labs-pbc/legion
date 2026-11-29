@@ -1,9 +1,11 @@
 export {
   AgentBreadcrumb,
+  BroadcastBreadcrumb,
   DocumentBreadcrumb,
   MachineBreadcrumb,
   PriorityBreadcrumb,
 } from "./breadcrumb";
+export { BroadcastLink } from "./broadcast-link";
 export {
   AgentLink,
   AskLink,

@@ -41,7 +41,6 @@ export const sharedViews: Readonly<Record<string, readonly string[]>> = {
   pages: [
     "features/architecture/ComponentPicker.tsx",
     "features/credentials/RevocableList.tsx",
-    "features/delivery/DeliverySettingsForm.tsx",
     "features/inbox/BlockedOnYou.tsx",
     "features/inbox/Inbox.tsx",
     "features/issue-page/margin-slot.tsx",
@@ -64,17 +63,29 @@ export const sharedViews: Readonly<Record<string, readonly string[]>> = {
  * upstream change to it stops the sync until it is ported or closed.
  */
 export const replacedViews: readonly string[] = [
+  "features/agents/BroadcastPage.tsx",
+  "features/agents/BroadcastsPage.tsx",
   "features/credentials/CredentialDecisionButtons.tsx",
   "features/credentials/CredentialRecordFacts.tsx",
+  "features/credentials/GrantsSection.tsx",
   "features/credentials/MachineLoginPage.tsx",
   "features/credentials/MachineLoginRoute.tsx",
   "features/credentials/MachineLoginsSection.tsx",
   "features/credentials/RevocableList.tsx",
+  "features/credentials/SignInsSection.tsx",
+  "features/delivery/DeliverySettingsForm.tsx",
+  "features/issue-page/IssuePagePreference.tsx",
   "features/search/AskHitStatus.tsx",
   "features/search/SearchFilterBar.tsx",
   "features/search/SearchOperators.tsx",
   "features/search/SearchPalette.tsx",
   "features/search/useBarScope.tsx",
+  "features/settings/AgentTokensSection.tsx",
+  "features/settings/ArchitectureSourcesSection.tsx",
+  "features/settings/LegionDaemonsSection.tsx",
+  "features/settings/ProjectSelect.tsx",
+  "features/settings/ProjectsSection.tsx",
+  "features/settings/SettingsPage.tsx",
   "features/shell/NotFoundPage.tsx",
   "features/sidebar/Sidebar.tsx",
 ];
