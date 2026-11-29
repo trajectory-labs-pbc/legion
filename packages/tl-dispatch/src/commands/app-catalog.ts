@@ -13,6 +13,7 @@ import {
   KeyboardIcon,
   KeyRoundIcon,
   LinkIcon,
+  ListFilterIcon,
   LogOutIcon,
   PanelLeftIcon,
   PanelRightIcon,
@@ -156,6 +157,21 @@ export const APP_CONTEXTS = [
       // The key engine reads no Space, so the peek takes the palette until it does.
       { name: "peek", label: "Peek row", icon: PanelRightOpenIcon },
       { name: "close-peek", label: "Close peek", keys: ["Escape"], icon: XIcon },
+    ],
+  },
+  {
+    // The Agents list's own, in its page's scope: its Filter menu, which Linear opens with F.
+    name: "agents",
+    parent: "global",
+    scope: "agents",
+    commands: [
+      {
+        name: "filter",
+        label: "Filter",
+        keys: ["f"],
+        icon: ListFilterIcon,
+        group: COMMAND_GROUPS.list,
+      },
     ],
   },
   {

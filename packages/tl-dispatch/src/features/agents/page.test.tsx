@@ -256,3 +256,54 @@ describe("the Agents page's machine filter", () => {
     expect(where()).toBe("/agents");
   });
 });
+
+describe("the Agents page's Filter menu", () => {
+  const machineParam = () => new URLSearchParams(where()?.split("?")[1]).get("machine");
+  /** The menu's Machine field, opened. */
+  async function openMachines() {
+    await screen.findByRole("menu");
+    await userEvent.click(screen.getByRole("menuitem", { name: "Machine" }));
+    return screen.findAllByRole("menuitemcheckbox");
+  }
+  const named = (items: readonly HTMLElement[], host: string) =>
+    items.find((entry) => entry.textContent?.startsWith(host)) as HTMLElement;
+
+  test("F opens it, Machine lists every host with its agents, and each tick adds a host to ?machine=", async () => {
+    await draw("/agents");
+    await userEvent.keyboard("f");
+    const hosts = await openMachines();
+    expect(hosts.map((entry) => entry.textContent)).toEqual(["build-host1", "laptop-21"]);
+    await userEvent.click(named(hosts, "build-host"));
+    expect(machineParam()).toBe("build-host");
+    // The menu stays open for the next host.
+    await userEvent.click(named(await screen.findAllByRole("menuitemcheckbox"), "laptop-2"));
+    expect(machineParam()).toBe("build-host,laptop-2");
+  });
+
+  test("its button opens it too, and a ticked host unticks out of the filter", async () => {
+    await draw("/agents?machine=build-host,laptop-2");
+    await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+    const hosts = await openMachines();
+    expect(named(hosts, "build-host").getAttribute("aria-checked")).toBe("true");
+    await userEvent.click(named(hosts, "build-host"));
+    expect(machineParam()).toBe("laptop-2");
+  });
+
+  test("a host the filter names that no agent runs on is listed, so it can be unticked", async () => {
+    await draw("/agents?machine=nowhere", {}, "No agents match the filter");
+    await userEvent.keyboard("f");
+    const hosts = await openMachines();
+    expect(named(hosts, "nowhere").getAttribute("aria-checked")).toBe("true");
+    await userEvent.click(named(hosts, "nowhere"));
+    expect(where()).toBe("/agents");
+  });
+
+  test("Escape in the menu closes the menu and keeps the filter", async () => {
+    await draw("/agents?machine=build-host");
+    await userEvent.keyboard("f");
+    await screen.findByRole("menu");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => screen.queryByRole("menu") === null);
+    expect(machineParam()).toBe("build-host");
+  });
+});
