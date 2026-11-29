@@ -59,11 +59,13 @@ an app that adds or renames a token alias in its own theme compiles them again f
 - After you change a component's imports or the stylesheet, run `bun run registry` to rewrite
   `registry.json`. A test fails while the file differs from what the script writes.
 - `bun run registry:validate` runs `shadcn registry validate` on it. A test runs the same check.
-- After you add or rename a token alias in `src/styles/theme.css`'s `@theme` block (a layer, a
+- After you add or rename a token alias in `src/styles/theme.css`'s `@theme` blocks (a layer, a
   fade, the disabled look, a corner, a shadow or a row height), run `bun run cn-tables`. It
   compiles the theme's token classes into `src/lib/cn-tables.ts`, which `cn` (`src/lib/utils.ts`)
   reads, so a caller's class of the same group replaces a part's token class.
-  `src/test/cn.test.ts` fails until you run it.
+  `src/test/cn.test.ts` fails until you run it. An alias in a namespace the script does not know
+  fails it too, naming the alias: add the namespace to `NAMESPACES` in `scripts/cn-tables.ts` and
+  to the test's `GROUPS`.
 - Every style is a token of `src/styles/theme.css`, and the components name the token, so one
   edit there restyles every part that draws it: the colours (light in `:root`, dark in `.dark` and
   in the `prefers-color-scheme: dark` block, which must match; a `.light` class on the root keeps
