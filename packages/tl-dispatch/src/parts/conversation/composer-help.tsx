@@ -8,6 +8,7 @@ import {
   PopoverTrigger,
 } from "@legion/ui/components/popover";
 import { Text } from "@legion/ui/components/text";
+import { CircleHelp } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { LabelTooltip } from "@/commands/hotkey-tooltip";
@@ -31,7 +32,7 @@ export function ComposerHelp(): ReactNode {
     <Popover>
       <LabelTooltip label={HELP_LABEL}>
         <PopoverTrigger render={<Button aria-label={HELP_LABEL} size="icon-sm" variant="ghost" />}>
-          ?
+          <CircleHelp aria-hidden />
         </PopoverTrigger>
       </LabelTooltip>
       <PopoverContent align="end" className="flex w-80 flex-col gap-2" side="top">

@@ -21,9 +21,11 @@ async function openHelp() {
 }
 
 describe("ComposerHelp", () => {
-  test("LV-63 the question mark's tooltip says what it opens", async () => {
+  test("LV-63 the help button draws an icon, and its tooltip says what it opens", async () => {
     mount(<ComposerHelp />);
     const button = screen.getByRole("button", { name: HELP_LABEL });
+    expect(button.textContent).toBe("");
+    expect(button.querySelector("svg.lucide")).not.toBeNull();
     expect(button.hasAttribute("title")).toBe(false);
     expect((await tooltipOf(button)).text).toBe(HELP_LABEL);
   });

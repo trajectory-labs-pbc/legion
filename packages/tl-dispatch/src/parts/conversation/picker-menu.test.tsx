@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 
 import { mount } from "../../../tests/mount";
 import { tooltipOf } from "../../../tests/react";
-import { PickerMenu } from "./picker-menu";
+import { HELD_TEXT, PickerMenu } from "./picker-menu";
 
 const MODES = [
   {
@@ -67,7 +67,8 @@ describe("PickerMenu", () => {
       within(screen.getByRole("group", { name: provider }))
         .getAllByRole("menuitemradio")
         .map((item) => item.textContent);
-    await screen.findByRole("menu");
+    expect(await screen.findByRole("menu")).not.toHaveAccessibleDescription();
+    expect(screen.queryByText(HELD_TEXT)).toBeNull();
     expect(models("anthropic")).toEqual(["anthropic/opus", "anthropic/sonnet"]);
     expect(models("openai")).toEqual(["openai/gpt"]);
     // An id no provider names stands first, under no heading.
@@ -84,10 +85,11 @@ describe("PickerMenu", () => {
     expect(onPick).not.toHaveBeenCalled();
   });
 
-  test("LV-54 while a switch is out the menu opens but takes no pick", async () => {
+  test("LV-54 while a switch is out the menu opens, says why, and takes no pick", async () => {
     const onPick = mock((_model: string) => undefined);
     mount(<PickerMenu groups={MODELS} held name="Model" onPick={onPick} value="anthropic/opus" />);
     await userEvent.click(screen.getByRole("button", { name: "Model: anthropic/opus" }));
+    expect(await screen.findByRole("menu")).toHaveAccessibleDescription(HELD_TEXT);
     await userEvent.click(await screen.findByRole("menuitemradio", { name: "openai/gpt" }));
     expect(onPick).not.toHaveBeenCalled();
   });
