@@ -9,7 +9,7 @@ import {
 import { BrainIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
-import { Markdown } from "@/parts/markdown";
+import { TurnMarkdown } from "./turn-markdown";
 
 /**
  * The agent's reasoning as one step of its turn's trace (LV-27): "Thinking" with a spinner while
@@ -31,7 +31,7 @@ export function Reasoning({ text, thinking }: { text: string; thinking: boolean 
     <TraceCollapsible onOpenChange={(next) => setOpen(next)} open={open ?? thinking}>
       <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
       <TraceCollapsibleContent className="italic" data-testid="agent-reasoning">
-        <Markdown markdown={text} softBreaks="line" surface="agent-turn-reasoning" />
+        <TurnMarkdown surface="agent-turn-reasoning" text={text} />
       </TraceCollapsibleContent>
     </TraceCollapsible>
   );

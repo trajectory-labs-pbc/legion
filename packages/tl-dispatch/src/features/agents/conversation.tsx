@@ -45,11 +45,11 @@ import {
   PendingSendLine,
   Reasoning,
   Tool,
+  TurnMarkdown,
   TurnsSkeleton,
 } from "@/parts/conversation";
-import { Markdown } from "@/parts/markdown";
 import { AgentBreadcrumb, RecordCopies } from "@/parts/refs";
-import { useDocumentTitle } from "@/upstream/shell";
+import { ErrorBoundary, useDocumentTitle } from "@/upstream/shell";
 
 import { ComposerLines, ComposerTools, composerList } from "./composer-tools";
 
@@ -207,7 +207,7 @@ function TurnView({ turn, now, sends }: { turn: Turn; now: Date; sends: Sends })
       {turn.deleted === undefined ? null : <DeletedLine deleted={turn.deleted} now={now} />}
       {partRuns(turn.parts).map((run) =>
         "text" in run ? (
-          <Markdown key={run.key} markdown={run.text} />
+          <TurnMarkdown key={run.key} surface="agent-turn-text" text={run.text} />
         ) : (
           <Trace key={run.key}>
             {run.steps.map((step) => (
@@ -404,26 +404,30 @@ export function AgentConversation({
         }
         viewportRef={follow.viewportRef}
       >
-        {conversation.turns.length === 0 &&
-        conversation.status === "connecting" &&
-        conversation.silence === undefined ? (
-          <TurnsSkeleton label={`Loading the conversation with ${conversation.agentName}`} />
-        ) : conversation.turns.length === 0 ? (
-          // The empty slot says why it is empty (LV-12): the session's silence, or nothing yet.
-          <EmptyState
-            description={
-              <span data-testid="agent-thread-empty">
-                {conversation.silence?.empty ?? NOTHING_YET_DESCRIPTION}
-              </span>
-            }
-            icon={<MessagesSquareIcon />}
-            title={NOTHING_YET_TITLE}
-          />
-        ) : (
-          conversation.turns.map((turn) => (
-            <TurnView key={turn.key} now={now} sends={conversation.sends} turn={turn} />
-          ))
-        )}
+        {/* A turn this build cannot draw costs the turns only: the title, the header and the
+            message box stay, so the reader still knows whose conversation it is and can write. */}
+        <ErrorBoundary region="this conversation" resetKey={sessionId}>
+          {conversation.turns.length === 0 &&
+          conversation.status === "connecting" &&
+          conversation.silence === undefined ? (
+            <TurnsSkeleton label={`Loading the conversation with ${conversation.agentName}`} />
+          ) : conversation.turns.length === 0 ? (
+            // The empty slot says why it is empty (LV-12): the session's silence, or nothing yet.
+            <EmptyState
+              description={
+                <span data-testid="agent-thread-empty">
+                  {conversation.silence?.empty ?? NOTHING_YET_DESCRIPTION}
+                </span>
+              }
+              icon={<MessagesSquareIcon />}
+              title={NOTHING_YET_TITLE}
+            />
+          ) : (
+            conversation.turns.map((turn) => (
+              <TurnView key={turn.key} now={now} sends={conversation.sends} turn={turn} />
+            ))
+          )}
+        </ErrorBoundary>
       </MessageList>
       <Composer
         below={

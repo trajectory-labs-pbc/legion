@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import type { QueryClient } from "@tanstack/react-query";
 import { screen, waitFor as waitForExpectation, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -11,6 +11,7 @@ import {
   NOT_ANSWERING_NOTICE,
   NOTHING_YET_DESCRIPTION,
 } from "@/data/agent-presence";
+import * as conversationParts from "@/parts/conversation";
 import type { Agent } from "@/upstream/contract";
 import { appKeymap } from "@/upstream/keys";
 import { renderApp, Sidebar } from "../../../tests/app";
@@ -24,7 +25,13 @@ import {
   VIEWPORT_HEIGHT,
   viewport,
 } from "../../../tests/transcript-geometry";
-import { answerRequests, installFakeLiveSockets, UpstreamAgentName } from "../../../tests/upstream";
+import {
+  answerRequests,
+  installFakeLiveSockets,
+  nextFrame,
+  quietConsoleError,
+  UpstreamAgentName,
+} from "../../../tests/upstream";
 import { signedInClient } from "../../../tests/writes";
 import { AgentConversation } from "./conversation";
 
@@ -258,6 +265,46 @@ describe("AgentConversation", () => {
     expect(screen.getByTestId("agent-message-writing").textContent).toBe("writing…");
     replay([turn(false)]);
     expect(screen.queryByTestId("agent-message-writing")).toBeNull();
+  });
+
+  test("LV-26 a single newline in a turn's text is a line break", async () => {
+    await draw(true);
+    replay([
+      messageFrame(1, {
+        id: "a1",
+        role: "assistant",
+        at: Date.now(),
+        streaming: false,
+        parts: [{ type: "text", text: "First, check the config.\nThen, verify the credentials." }],
+      }),
+    ]);
+    const paragraph = (await screen.findByText(/First, check the config\./)).closest("p");
+    expect(paragraph?.textContent).toContain("Then, verify the credentials.");
+    expect(paragraph?.querySelector("br")).not.toBeNull();
+  });
+
+  test("LV-26 a streamed turn's text is read once per frame, not once per delta", async () => {
+    await draw(true);
+    const growing = (seq: number, text: string) =>
+      messageFrame(seq, {
+        id: "a1",
+        role: "assistant",
+        at: Date.now(),
+        streaming: true,
+        parts: [{ type: "text", text }],
+      });
+    replay([growing(1, "One.")]);
+    expect(screen.getByText("One.")).toBeDefined();
+    const socket = sockets.latest();
+    settle(() => {
+      const { sub } = socket.subscribed("agent");
+      socket.receive({ type: "agent", sub, event: "frame", data: growing(2, "One. Two.") });
+      socket.receive({ type: "agent", sub, event: "frame", data: growing(3, "One. Two. Three.") });
+    });
+    // No frame has been painted since the deltas came: the turn still reads as it did.
+    expect(screen.getByText("One.")).toBeDefined();
+    await settle(nextFrame);
+    expect(screen.getByText("One. Two. Three.")).toBeDefined();
   });
 
   test("LV-18 someone else's message is theirs, at the left with its author and issue", async () => {
@@ -509,6 +556,33 @@ describe("AgentConversation", () => {
       "false"
     );
     expect(written).toEqual([{ pinned: true }, { pinned: false }]);
+  });
+
+  test("LV-76 a turn that cannot be drawn costs the turns only: the title, header and message box stay", async () => {
+    await draw(true);
+    quietConsoleError();
+    const drawing = spyOn(conversationParts, "TurnMarkdown").mockImplementation(() => {
+      throw new Error("this build cannot draw the turn");
+    });
+    try {
+      replay([
+        messageFrame(1, {
+          id: "a1",
+          role: "assistant",
+          at: Date.now(),
+          streaming: false,
+          parts: [{ type: "text", text: "Looking." }],
+        }),
+      ]);
+      expect(screen.getByRole("alert").textContent).toContain(
+        "Something went wrong in this conversation."
+      );
+      expect(screen.getByRole("heading", { name: "Planner" })).toBeDefined();
+      expect(screen.getByRole("button", { name: "Pin Planner" })).toBeDefined();
+      expect(screen.getByRole("combobox", { name: "Message Planner" })).toBeDefined();
+    } finally {
+      drawing.mockRestore();
+    }
   });
 
   describe("scroll", () => {

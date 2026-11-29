@@ -54,6 +54,8 @@ import { useSessionSettings } from "./session-settings";
 import { useSlashCommands } from "./slash-commands";
 
 export type { AgentStreamStatus } from "@/upstream/data-hooks";
+// A streamed turn's text, read once per frame: the conversation's Markdown parses no more often.
+export { useFrameCoalesced } from "@/upstream/data-hooks";
 /** The words a corrected message is marked with: "edited", "Deleted", "Deleted by". */
 export { POST_MARK_WORDS } from "@/upstream/logic/agents";
 
