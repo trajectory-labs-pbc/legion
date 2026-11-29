@@ -33,13 +33,13 @@ describe("Peek", () => {
     ).toEqual(["Close peek"]);
     const foot = peek.querySelector("[data-slot=pane-foot]");
     const buttons = [...(foot?.querySelectorAll("button") ?? [])];
-    expect(buttons.map((button) => button.textContent)).toEqual(["Open issue"]);
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]?.querySelector("span")?.textContent).toBe("Open issue");
     expect(buttons[0]?.dataset.variant).toBe("outline");
     expect(buttons[0]?.dataset.size).toBe("sm");
-    const hint = foot?.querySelector("[data-slot=kbd-sequence]");
-    expect(hint?.textContent).toBe("O");
-    // A touch screen has no key to press.
-    expect(hint?.classList.contains("pointer-coarse:hidden")).toBe(true);
+    // Its key sits inside it, after the label, and nothing beside it.
+    expect(buttons[0]?.querySelector("[data-slot=button-key]")?.textContent).toBe("O");
+    expect(foot?.children).toHaveLength(1);
   });
 
   test("from 1280 px it is a column beside the list, not over it, so the list's rows end where it starts", () => {
