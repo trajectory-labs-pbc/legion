@@ -1211,16 +1211,24 @@ describe("AgentConversation", () => {
       ]);
     });
 
-    test("LV-31 the box is one rounded box on the card fill, its edge the border's 1 px", async () => {
+    test("LV-31 the box is one rounded box on the muted fill, its edge the border's 1 px", async () => {
       await draw(true);
       const group = box().closest('[data-slot="input-group"]');
       const tokens = group?.className.split(" ") ?? [];
       expect(tokens).toEqual(
-        expect.arrayContaining(["rounded-xl", "border", "border-border", "bg-card"])
+        expect.arrayContaining(["rounded-xl", "border", "border-border", "bg-muted"])
       );
-      expect(tokens.filter((token) => token === "bg-field" || token === "border-input")).toEqual(
-        []
-      );
+      expect(
+        tokens.filter((token) => ["bg-field", "bg-card", "border-input"].includes(token))
+      ).toEqual([]);
+    });
+
+    test("LV-31 a quiet control in the box hovers on the accent step, which reads on its fill", async () => {
+      await draw(true);
+      const row = box()
+        .closest('[data-slot="input-group"]')
+        ?.querySelector('[data-slot="input-group-addon"]');
+      expect(row?.className.split(" ")).toContain("[&_[data-variant=ghost]:hover]:bg-accent");
     });
 
     test("LV-36 the delivery menu leads the foot row, a quiet control led by its glyph", async () => {
@@ -1248,6 +1256,24 @@ describe("AgentConversation", () => {
       expect(posted).toEqual([]);
       await userEvent.type(box(), "Go.");
       expect(send()).toBeEnabled();
+    });
+
+    test("LV-33 with an empty box Send is a muted disc that keeps its shape, its arrow at full strength", async () => {
+      await draw(true);
+      replay([]);
+      const send = screen.getByRole("button", { name: /^Send message/ });
+      expect(send).toBeDisabled();
+      const tokens = send.className.split(" ");
+      expect(tokens).toEqual(
+        expect.arrayContaining([
+          "disabled:bg-avatar",
+          "disabled:text-muted-foreground",
+          "disabled:opacity-100",
+        ])
+      );
+      expect(
+        tokens.filter((token) => ["disabled:bg-muted", "disabled:opacity-50"].includes(token))
+      ).toEqual([]);
     });
 
     test("LV-35 the draft stays with its session, across a move to another and back", async () => {
