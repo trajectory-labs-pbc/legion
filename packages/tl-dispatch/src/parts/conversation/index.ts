@@ -9,4 +9,5 @@ export { PickerMenu, type PickerOption, type PickerOptionGroup } from "./picker-
 export { Reasoning } from "./reasoning";
 export { Tool, type ToolState } from "./tool";
 export { TriggerList, type TriggerNote, type TriggerRow, triggerRowId } from "./trigger-list";
+export { TurnMarkdown } from "./turn-markdown";
 export { TurnsSkeleton } from "./turns-skeleton";

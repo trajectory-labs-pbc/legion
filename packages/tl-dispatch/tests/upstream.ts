@@ -3,6 +3,7 @@
 export { DISPATCH_HREF_REFERENCES } from "@legion/contracts";
 export { quietConsoleError } from "@upstream-dispatch/__tests__/act-warnings";
 export { onFakeClock, realClock, settle, tick } from "@upstream-dispatch/__tests__/fake-clock";
+export { nextFrame } from "@upstream-dispatch/__tests__/frames";
 export { keyedAttempt } from "@upstream-dispatch/__tests__/keyed-attempt";
 export { installFakeLiveSockets } from "@upstream-dispatch/__tests__/live-socket-harness";
 export { answerRequests } from "@upstream-dispatch/__tests__/network";
@@ -20,6 +21,7 @@ export { isDecisionAsk } from "@upstream-dispatch/features/inbox/ask-decision";
 export { createDraftStore, DRAFT_KEPT_UNITS } from "@upstream-dispatch/features/inbox/draft-store";
 export { issueAsk } from "@upstream-dispatch/features/inbox/inbox-fixture";
 export { UnreadDot } from "@upstream-dispatch/features/project/UnreadDot";
+export { AgentName as UpstreamAgentName } from "@upstream-dispatch/features/refs/AgentName";
 // Functions of the reference preview's module; a widget file gives only marked components, or a name `UNMARKED` lists.
 export {
   closeRefPreview,

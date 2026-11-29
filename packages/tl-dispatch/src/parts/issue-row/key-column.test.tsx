@@ -5,7 +5,9 @@ import { KEY_SLOT, useKeyColumn } from "./key-column";
 
 // The test DOM lays nothing out: a key box is 8 px for each character of its key until the list
 // gives it a width.
-const measure = HTMLElement.prototype.getBoundingClientRect;
+// The measure is Element's. Restoring it by assignment would leave an own copy on HTMLElement that
+// hides a later file's spy on Element, so the restore removes what the stub added.
+const own = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "getBoundingClientRect");
 beforeEach(() => {
   HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
     const width =
@@ -16,7 +18,8 @@ beforeEach(() => {
   };
 });
 afterEach(() => {
-  HTMLElement.prototype.getBoundingClientRect = measure;
+  if (own === undefined) Reflect.deleteProperty(HTMLElement.prototype, "getBoundingClientRect");
+  else Object.defineProperty(HTMLElement.prototype, "getBoundingClientRect", own);
 });
 
 function Keys({ keys }: { keys: readonly string[] }) {

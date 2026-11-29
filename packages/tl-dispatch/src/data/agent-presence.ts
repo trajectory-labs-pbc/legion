@@ -1,4 +1,4 @@
-import type { AgentStreamStatus } from "@/upstream/data-hooks";
+import type { AgentState, AgentStreamStatus } from "@/upstream/data-hooks";
 
 /** What the header says while the live session list refills. */
 export { AGENT_LIST_REFILLING } from "@/upstream/api";
@@ -40,6 +40,18 @@ export const LEFT_LIST_TEXT = `${LEFT_LIST_WORDS}.`;
 export const NOTHING_YET_TITLE = "Nothing yet";
 export const NOTHING_YET_DESCRIPTION = "This session's next turn appears here as it happens.";
 export const NOTHING_YET_TEXT = `${NOTHING_YET_TITLE}. ${NOTHING_YET_DESCRIPTION}`;
+
+/** Whether the session runs, by upstream's registry rule (`useAgentRegistry`): listed and
+ *  heard, listed but past its heartbeats, not listed, or not known while the list cannot be read. */
+export type RunState = AgentState;
+
+/** The words of each running state, as upstream's agent name reads its mark. */
+export const RUN_STATE_LABEL: Record<RunState, string> = {
+  "not-running": "Not running",
+  running: "Running",
+  unknown: "Running state unknown",
+  unresponsive: "Unresponsive",
+};
 
 /** What the transcript says of a silent session: in its empty slot, and above its turns. */
 export interface SilenceTexts {

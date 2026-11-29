@@ -2,7 +2,7 @@
 
 The list was read from upstream's code and tests at the prototype's head `498750d4e`. Each row of a rebuilt region gets a test whose name starts with its id.
 
-Summary: upstream's live view has 79 features here. The prototype has 68, has 8 partly, and is missing 3. What it lacks is the pin, the tab's name and floating notices kept clear of the composer (LV-8, LV-3, LV-71).
+Summary: upstream's live view has 79 features here. The prototype has 73, has 5 partly, and is missing 1. What it lacks is floating notices kept clear of the composer (LV-71).
 
 Short names in the table:
 - `AV/` is `dispatch/web/src/features/agent-view/`, and `CV/` is `dispatch/web/src/features/conversation/`.
@@ -29,13 +29,13 @@ Short names in the table:
 | ID | Region | Item | Mark | Note |
 | --- | --- | --- | --- | --- |
 | LV-1 | Header | A way back to the Agents list | untested | Prototype: Has: the "Agents" breadcrumb. Upstream: `ACP:387`; `ACP.test:3081` |
-| LV-2 | Header | The agent's name with its running-state mark, linking nowhere | untested | Prototype: Partly: the name as plain text, no state mark. Upstream: `ACP:392`; `ACP.test:487` |
-| LV-3 | Header | The browser tab is named after the agent, by the view in front only | untested | Prototype: Missing. Upstream: `ACP:242`; `AV/MountedLiveViews.test:367` |
+| LV-2 | Header | The agent's name with its running-state mark, linking nowhere |  | Prototype: Has: the name in the title, with a mark by upstream's registry rule (`useAgentRegistry`) in upstream's words, linking nowhere. Upstream: `ACP:392`; `ACP.test:487` |
+| LV-3 | Header | The browser tab is named after the agent, by the view in front only |  | Prototype: Has: upstream's `useDocumentTitle`, by the view in front only. Upstream: `ACP:242`; `AV/MountedLiveViews.test:367` |
 | LV-4 | Presence | Connection presence as a dot and words, with a title: Connecting to the session, Live, Not answering, Reconnecting, unavailable |  | Prototype: Has: a dot and upstream's words in the header, titled with the connection. Upstream: `ACP:75-90,395`; `ACP.test:1302` |
 | LV-5 | Presence | "Not in the session list" once the registry drops a session the view saw listed |  | Prototype: Has: "Not in the session list", titled with what the list shows, once the view saw it listed. Upstream: `ACP:114,255`; `ACP.test:2047` |
 | LV-6 | Presence | Unresponsive note with when the session was last seen; never "Live" beside it |  | Prototype: Has: "Unresponsive · seen <time>" with upstream's title, and no Live beside it. Upstream: `ACP:425`; `ACP.test:1976,2100` |
 | LV-7 | Presence | The session list's own read state: loading, refilling, listener unreachable |  | Prototype: Has: refilling, loading and listener-unreachable notes in the header. Upstream: `ACP:409-419`; `ACP.test:1200` |
-| LV-8 | Header | Pin and unpin the agent; the rail lists it | untested | Prototype: Missing. Upstream: `ACP:431`; `ACP.test:2997,3021` |
+| LV-8 | Header | Pin and unpin the agent; the rail lists it |  | Prototype: Has: upstream's pin (`useAgentPinWrite`), from the header; the rail lists it. Upstream: `ACP:431`; `ACP.test:2997,3021` |
 | LV-9 | Transcript | "Could not load your messages with this session" when the stored read fails |  | Prototype: Has: the line above the turns. Upstream: `ACP:438` |
 | LV-10 | Transcript | "This Dispatch cannot reach the session's conversation" when the stream is refused |  | Prototype: Has: the line above the turns, and the header's presence. Upstream: `ACP:443`; `ACP.test:1365` |
 | LV-11 | Composer | A warning that the session advertises no delivery mode, and why |  | Prototype: Has: a notice above the box, said only of a session a current list holds (`proto/data/agent-conversation.ts`, `deliveryChoice`). Upstream: `ACP:449`, `CV/delivery.ts:90`; `ACP.test:1159` |
@@ -53,7 +53,7 @@ Short names in the table:
 | LV-23 | Turn | Edited mark, and a deleted line in place of a deleted message |  | Prototype: Has: "edited" on the turn's line, and "Deleted by <name> · <time>" in place of the text. Upstream: `AV/AgentThread.tsx:149-165`; `ACP.test:2951` |
 | LV-24 | Turn | The model that wrote a turn, above it |  | Prototype: Has: the model on the turn's line, cut to it and whole in a tooltip. Upstream: `AV/AgentThread.tsx:251`; `ACP.test:1262` |
 | LV-25 | Turn | "writing…" on a turn still streaming |  | Prototype: Has: "writing…" on the turn's line while it streams. Upstream: `AV/AgentThread.tsx:260`; `AV/conversation.test:105` |
-| LV-26 | Turn | Markdown formats as it streams, once per frame; a single newline is a line break | untested | Prototype: Partly: Markdown, with no line-break rule and a parse per delta. Upstream: `AV/AgentThread.tsx:120`, `AV/useFrameCoalesced.ts` |
+| LV-26 | Turn | Markdown formats as it streams, once per frame; a single newline is a line break |  | Prototype: Has: a single newline is a line break, and the text is read once per frame by upstream's `useFrameCoalesced`. Upstream: `AV/AgentThread.tsx:120`, `AV/useFrameCoalesced.ts` |
 | LV-27 | Reasoning | Reasoning drawn, muted and italic |  | Prototype: Has: a `Reasoning` step on the turn's trace, open while it is written, then Thought; muted and italic (`proto/parts/conversation/reasoning.tsx`). Upstream: `AV/AgentThread.tsx:124` |
 | LV-28 | Tool call | A tool call folded by default: its name and running, done or failed; it opens to its arguments and result |  | Prototype: Has: a `Tool` step on the turn's trace, folded, its title saying what ran (`proto/parts/conversation/tool.tsx`). Upstream: `AV/AgentThread.tsx:68-106`; `AV/conversation.test:68` |
 | LV-29 | Tool call | A failed call is marked |  | Prototype: Has: Failed to run in the title, and the line's error mark. Upstream: `AV/AgentThread.tsx:74,84` |
@@ -103,7 +103,7 @@ Short names in the table:
 | LV-73 | Live views | Coming back to a lingering view costs no new watch | untested | Prototype: Has. Upstream: `AV/MountedLiveViews.test:284` |
 | LV-74 | Live views | Only the view in front marks replies read, and a failed read mark is retried | untested | Prototype: Has. Upstream: `ACP:311`; `ACP.test:375,406`; `AV/MountedLiveViews.test:328` |
 | LV-75 | Live views | A view that throws takes only itself down | untested | Prototype: Has. Upstream: `AV/MountedLiveViews.test:392` |
-| LV-76 | Live views | A conversation that cannot be drawn costs the thread only: the header and the composer stay | untested | Prototype: Partly: one boundary around the whole view. Upstream: `AV/AgentConversationPage.boundary.test:94`, `AV/AgentThread.tsx:540` |
+| LV-76 | Live views | A conversation that cannot be drawn costs the thread only: the header and the composer stay |  | Prototype: Has: upstream's boundary around the turns alone; the title, header and message box stay. Upstream: `AV/AgentConversationPage.boundary.test:94`, `AV/AgentThread.tsx:540` |
 | LV-77 | Live views | An unsent draft, or a pin, keeps a sleeping view's entry | untested | Prototype: Has, through the registry. Upstream: `AV/live-views.test:103,122` |
 | LV-78 | Live views | The rail's row says live, live 30s or asleep | untested | Prototype: Has, on the sidebar's pinned row. Upstream: `AV/live-views.ts:143` |
 | LV-79 | Live views | The stream connects, goes live on the session's answer and reconnects; two views share one socket | untested | Prototype: Has, through upstream's hook. Upstream: `AV/useAgentStream.ts`; `ACP.test:1302,1405` |
@@ -117,6 +117,6 @@ Three of the examples to check are not upstream features, so they are no gap:
 
 The prototype also shows a time on each turn, which upstream does not.
 
-## The missing features that matter most to a person
+## What is still missing
 
-1. **No pin, and the tab is not named** (LV-8, LV-3).
+One feature: floating notices that keep clear of the composer and of Jump to latest (LV-71). The partly rebuilt rows say what each lacks in its note.

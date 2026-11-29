@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import type { QueryClient } from "@tanstack/react-query";
 import { screen, waitFor as waitForExpectation, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -12,12 +12,13 @@ import {
   NOTHING_YET_DESCRIPTION,
 } from "@/data/agent-presence";
 import { REFERENCE_HINT } from "@/data/reference-picker";
+import * as conversationParts from "@/parts/conversation";
 import type { Agent } from "@/upstream/contract";
 import { appKeymap } from "@/upstream/keys";
 import { KeymapProvider } from "@/upstream/shell";
-import { renderApp } from "../../../tests/app";
+import { renderApp, Sidebar } from "../../../tests/app";
 import { press } from "../../../tests/keymap";
-import { answerReads, json, waitFor } from "../../../tests/network";
+import { answerReads, holdReads, json, waitFor } from "../../../tests/network";
 import { settle } from "../../../tests/react";
 import {
   installTranscriptGeometry,
@@ -26,7 +27,13 @@ import {
   VIEWPORT_HEIGHT,
   viewport,
 } from "../../../tests/transcript-geometry";
-import { answerRequests, installFakeLiveSockets } from "../../../tests/upstream";
+import {
+  answerRequests,
+  installFakeLiveSockets,
+  nextFrame,
+  quietConsoleError,
+  UpstreamAgentName,
+} from "../../../tests/upstream";
 import { signedInClient } from "../../../tests/writes";
 import { AgentConversation } from "./conversation";
 
@@ -50,6 +57,8 @@ let sockets: ReturnType<typeof installFakeLiveSockets>;
 let agentsAnswer: () => Response = () => json([AGENT]);
 /** What the read of the messages Dispatch keeps answers, given what the test keeps. */
 let storedAnswer: (stored: readonly unknown[]) => Response = (stored) => json(stored);
+/** The reader's own state of each session, as its read answers it; a pin written changes it. */
+let agentStates: Record<string, { pinned_at?: string; unread_replies: number }> = {};
 let copied: string[] = [];
 const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
 const mounted: { unmount(): void }[] = [];
@@ -58,6 +67,7 @@ beforeEach(() => {
   sockets = installFakeLiveSockets();
   agentsAnswer = () => json([AGENT]);
   storedAnswer = (stored) => json(stored);
+  agentStates = {};
   copied = [];
   Object.defineProperty(navigator, "clipboard", {
     configurable: true,
@@ -88,7 +98,7 @@ async function draw(
   answerReads(["/api/v1/agents"], () => agentsAnswer());
   answerReads([`/api/v1/agents/${SESSION}/messages`], () => storedAnswer(stored));
   answerReads(["/api/v1/inbox", "/api/v1/me/replies"], () => json([]));
-  answerReads(["/api/v1/me/agents/state"], () => json({}));
+  answerReads(["/api/v1/me/agents/state"], () => json(agentStates));
   const client = signedInClient();
   const view = <AgentConversation front={front} sessionId={SESSION} />;
   mounted.push(
@@ -265,6 +275,46 @@ describe("AgentConversation", () => {
     expect(screen.queryByTestId("agent-message-writing")).toBeNull();
   });
 
+  test("LV-26 a single newline in a turn's text is a line break", async () => {
+    await draw(true);
+    replay([
+      messageFrame(1, {
+        id: "a1",
+        role: "assistant",
+        at: Date.now(),
+        streaming: false,
+        parts: [{ type: "text", text: "First, check the config.\nThen, verify the credentials." }],
+      }),
+    ]);
+    const paragraph = (await screen.findByText(/First, check the config\./)).closest("p");
+    expect(paragraph?.textContent).toContain("Then, verify the credentials.");
+    expect(paragraph?.querySelector("br")).not.toBeNull();
+  });
+
+  test("LV-26 a streamed turn's text is read once per frame, not once per delta", async () => {
+    await draw(true);
+    const growing = (seq: number, text: string) =>
+      messageFrame(seq, {
+        id: "a1",
+        role: "assistant",
+        at: Date.now(),
+        streaming: true,
+        parts: [{ type: "text", text }],
+      });
+    replay([growing(1, "One.")]);
+    expect(screen.getByText("One.")).toBeDefined();
+    const socket = sockets.latest();
+    settle(() => {
+      const { sub } = socket.subscribed("agent");
+      socket.receive({ type: "agent", sub, event: "frame", data: growing(2, "One. Two.") });
+      socket.receive({ type: "agent", sub, event: "frame", data: growing(3, "One. Two. Three.") });
+    });
+    // No frame has been painted since the deltas came: the turn still reads as it did.
+    expect(screen.getByText("One.")).toBeDefined();
+    await settle(nextFrame);
+    expect(screen.getByText("One. Two. Three.")).toBeDefined();
+  });
+
   test("LV-18 someone else's message is theirs, at the left with its author and issue", async () => {
     const at = Date.now() - 60_000;
     await draw(true, [
@@ -434,6 +484,113 @@ describe("AgentConversation", () => {
       { v: 1, kind: "context-cleared", seq: 2 },
     ]);
     expect(screen.queryByTestId("session-context-ring")).toBeNull();
+  });
+
+  test("LV-2 the title names the agent with a mark for whether it runs, and links nowhere", async () => {
+    const client = await draw(true);
+    const heading = screen.getByRole("heading", { name: "Planner" });
+    expect(heading.querySelector("a")).toBeNull();
+    // Upstream's agent name, over the same list, beside it: each mark reads as upstream's does.
+    mounted.push(
+      renderApp(<UpstreamAgentName kind="static" sessionId={SESSION} storedTitle={undefined} />, {
+        client,
+      })
+    );
+    const marks = () =>
+      screen
+        .getAllByRole("img", { name: /^(Running|Unresponsive|Not running|Running state unknown)$/ })
+        .map((mark) => mark.getAttribute("aria-label"));
+    expect(marks()).toEqual(["Running", "Running"]);
+    await nextRegistryRead(client, () => json([{ ...AGENT, state: "unresponsive" }]));
+    expect(marks()).toEqual(["Unresponsive", "Unresponsive"]);
+    await nextRegistryRead(client, () => json([]));
+    expect(marks()).toEqual(["Not running", "Not running"]);
+  });
+
+  test("LV-3 the view in front names the tab after the agent, and a view behind leaves the tab alone", async () => {
+    document.title = "Inbox · Dispatch";
+    const client = await draw(false);
+    expect(document.title).toBe("Inbox · Dispatch");
+    mounted.pop()?.unmount();
+    await settle(async () => {
+      mounted.push(
+        renderApp(<AgentConversation front sessionId={SESSION} />, {
+          client,
+          path: `/agents/${SESSION}/live`,
+        })
+      );
+    });
+    expect(document.title).toBe("Planner · Dispatch");
+  });
+
+  test("LV-8 the header pins the agent and the rail lists it; pressed again, it unpins it", async () => {
+    const written: unknown[] = [];
+    answerRequests(
+      http.put(`/api/v1/me/agents/${SESSION}/state`, async ({ request }) => {
+        const body = (await request.json()) as { pinned: boolean };
+        written.push(body);
+        agentStates = {
+          [SESSION]: body.pinned
+            ? { pinned_at: new Date().toISOString(), unread_replies: 0 }
+            : { unread_replies: 0 },
+        };
+        return json(agentStates[SESSION]);
+      })
+    );
+    const client = await draw(true);
+    // The rail's other sections, which this test does not read.
+    holdReads(
+      "/api/v1/issues",
+      "/api/v1/credential-requests",
+      "/api/v1/priorities",
+      "/api/v1/projects"
+    );
+    mounted.push(
+      renderApp(<Sidebar user={{ kind: "user", login: "reader", event_head: "0" }} />, { client })
+    );
+    const railRow = () => screen.queryByRole("button", { name: "Unpin Planner from the sidebar" });
+    const pin = screen.getByRole("button", { name: "Pin Planner" });
+    expect(pin.getAttribute("aria-pressed")).toBe("false");
+    expect(railRow()).toBeNull();
+
+    await userEvent.click(pin);
+    await waitFor(() => railRow() !== null);
+    const unpin = screen.getByRole("button", { name: "Unpin Planner" });
+    expect(unpin.getAttribute("aria-pressed")).toBe("true");
+
+    await userEvent.click(unpin);
+    await waitFor(() => railRow() === null);
+    expect(screen.getByRole("button", { name: "Pin Planner" }).getAttribute("aria-pressed")).toBe(
+      "false"
+    );
+    expect(written).toEqual([{ pinned: true }, { pinned: false }]);
+  });
+
+  test("LV-76 a turn that cannot be drawn costs the turns only: the title, header and message box stay", async () => {
+    await draw(true);
+    quietConsoleError();
+    const drawing = spyOn(conversationParts, "TurnMarkdown").mockImplementation(() => {
+      throw new Error("this build cannot draw the turn");
+    });
+    try {
+      replay([
+        messageFrame(1, {
+          id: "a1",
+          role: "assistant",
+          at: Date.now(),
+          streaming: false,
+          parts: [{ type: "text", text: "Looking." }],
+        }),
+      ]);
+      expect(screen.getByRole("alert").textContent).toContain(
+        "Something went wrong in this conversation."
+      );
+      expect(screen.getByRole("heading", { name: "Planner" })).toBeDefined();
+      expect(screen.getByRole("button", { name: "Pin Planner" })).toBeDefined();
+      expect(screen.getByRole("combobox", { name: "Message Planner" })).toBeDefined();
+    } finally {
+      drawing.mockRestore();
+    }
   });
 
   describe("scroll", () => {
