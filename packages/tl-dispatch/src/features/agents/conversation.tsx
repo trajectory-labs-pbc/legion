@@ -29,6 +29,7 @@ import {
   type PresenceView,
 } from "@/data/agent-presence";
 import {
+  Context,
   Message,
   MessageBox,
   MessageList,
@@ -284,6 +285,7 @@ export function AgentConversation({
         breadcrumb={<AgentBreadcrumb name={conversation.agentName} />}
         end={
           <>
+            {conversation.context === undefined ? null : <Context {...conversation.context} />}
             {conversation.presence === undefined ? null : (
               <PresenceMark presence={conversation.presence} />
             )}

@@ -406,4 +406,17 @@ describe("AgentConversation", () => {
     expect(presence()).toBe("Connection: Reconnecting");
     expect(screen.getByTestId("agent-silence-line").textContent).toBe(NOT_ANSWERING_NOTICE);
   });
+
+  test("LV-62 the header shows how full the context window is, and drops it when the session clears it", async () => {
+    await draw(true);
+    replay([{ v: 1, kind: "context", seq: 1, tokens: 68_000, contextWindow: 200_000 }]);
+    expect(screen.getByTestId("session-context-ring").getAttribute("aria-label")).toBe(
+      "Context window, 34 percent used"
+    );
+    replay([
+      { v: 1, kind: "context", seq: 1, tokens: 68_000, contextWindow: 200_000 },
+      { v: 1, kind: "context-cleared", seq: 2 },
+    ]);
+    expect(screen.queryByTestId("session-context-ring")).toBeNull();
+  });
 });

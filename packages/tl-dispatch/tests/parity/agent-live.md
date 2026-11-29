@@ -2,7 +2,7 @@
 
 The list was read from upstream's code and tests at the prototype's head `498750d4e`. Each row of a rebuilt region gets a test whose name starts with its id.
 
-Summary: upstream's live view has 79 features here. The prototype has 38, has 9 partly, and is missing 32. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
+Summary: upstream's live view has 79 features here. The prototype has 39, has 9 partly, and is missing 31. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
 
 Short names in the table:
 - `AV/` is `dispatch/web/src/features/agent-view/`, and `CV/` is `dispatch/web/src/features/conversation/`.
@@ -74,7 +74,7 @@ Short names in the table:
 | LV-59 | composer | The machine the session runs on, in the row under the box | `ACP:538`; `ACP.test:3102` | Missing |
 | LV-60 | composer | The session's working directory, in that row | `ACP:549`; `ACP.test:3102` | Missing |
 | LV-61 | composer | "Not in the live session list — it may have ended", in that row | `ACP:528`; `ACP.test:1200` | Missing |
-| LV-62 | settings | Context ring: how full the window is, with a panel of the tokens, the window and a warning from 80% | `dispatch/web/src/components/ContextRing.tsx`; `ACP.test:3126-3188` | Missing |
+| LV-62 | settings | Context ring: how full the window is, with a panel of the tokens, the window and a warning from 80% | `dispatch/web/src/components/ContextRing.tsx`; `ACP.test:3126-3188` | Has: a ring with the share in the header, in shadcn's Context shape: a hover card with the tokens, the window, a bar and upstream's words, warning from 80% |
 | LV-63 | composer | A `?` help panel: what `!` does, where `/` runs, what is kept; Escape or a press outside closes it | `AV/MessageBoxHelp.tsx`; `AV/MessageBoxHelp.test:17,48,68` | Missing |
 | LV-64 | composer | `!` at the start runs the rest as a shell command in the session | `AV/MessageBoxHelp.tsx:67`, `AV/AgentRuntimeThread.tsx:52` | Partly: the text goes as typed, so the session runs it; nothing says so, and its report doubles (LV-21) |
 | LV-65 | scroll | The view follows the live end while the reader is there | `AV/use-live-follow.ts`; `AV/use-live-follow.test:261,273` | Has |
@@ -109,7 +109,6 @@ The prototype also shows a time on each turn, which upstream does not.
 3. **No `/` commands** (LV-43 to LV-47). The session's commands and skills cannot be found from the box.
 4. **No reference pickers** (LV-48 to LV-51, LV-42). `[[`, `@` and `#` do nothing, so an issue, a document or an agent cannot be named by picking.
 5. **No model or thinking-level switch, and neither is shown** (LV-52 to LV-58).
-6. **No context ring** (LV-62): nothing says how full the session's window is.
-7. **Scroll loses the reader** (LV-67 to LV-70): no count of new turns, no return to the end after a send, and the place is lost on a reconnect or a sleep.
-8. **No pin, and the tab is not named** (LV-8, LV-3).
-9. **Nothing says where the session runs** (LV-59, LV-60), and there is no help for `!` and `/` (LV-63).
+6. **Scroll loses the reader** (LV-67 to LV-70): no count of new turns, no return to the end after a send, and the place is lost on a reconnect or a sleep.
+7. **No pin, and the tab is not named** (LV-8, LV-3).
+8. **Nothing says where the session runs** (LV-59, LV-60), and there is no help for `!` and `/` (LV-63).

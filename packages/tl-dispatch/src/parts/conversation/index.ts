@@ -1,3 +1,4 @@
+export { Context } from "./context";
 export { JumpToLatest } from "./jump-to-latest";
 export { Message } from "./message";
 export { MessageBox } from "./message-box";
