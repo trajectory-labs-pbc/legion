@@ -497,7 +497,8 @@ interface Stop {
   /** Its outline, or its `::before`'s when it has none: style, width and colour. */
   outline: string;
   /** FO1's outline shows on it, or on its `::before` when it has none: 2 px, in the `--focus`
-   *  colour, with the control drawn, and the `::before` too when the outline is there. */
+   *  colour, with the control drawn, and, when the outline is on the `::before`, that `::before`
+   *  drawn and at least as wide and high as the control, so the outline goes round it. */
   outlined: boolean;
 }
 
@@ -553,12 +554,13 @@ function readStop({
   const onBefore = own.outlineStyle === "none" && before.content !== "none";
   const style = onBefore ? before : own;
   const box = element.getBoundingClientRect();
+  // Half a pixel for the rounding between the computed size and the box.
   const beforeDrawn =
     before.display !== "none" &&
     before.visibility === "visible" &&
     Number(before.opacity) > 0 &&
-    Number.parseFloat(before.width) > 0 &&
-    Number.parseFloat(before.height) > 0;
+    Number.parseFloat(before.width) >= box.width - 0.5 &&
+    Number.parseFloat(before.height) >= box.height - 0.5;
   return {
     passed,
     inRegion:
@@ -831,29 +833,30 @@ test("a control that draws FO1's outline on its `::before` passes the Tab walk",
   expect(await walk(page, machineLogin)).toEqual([]);
 });
 
-// A `::before` that carries FO1's outline but is not drawn, hidden or with no box, shows nothing.
-test("a control whose `::before` outline is not drawn fails the Tab walk", async ({ page }) => {
+// A `::before` that carries FO1's outline but is hidden, or too small to surround the control,
+// shows no outline round it: Chromium draws a 1 px `::before`'s outline as a dot.
+test("a control whose `::before` is hidden or too small to surround it fails the Tab walk", async ({
+  page,
+}) => {
   await openRegion(page, machineLogin);
   await page.addStyleTag({
     content:
-      '.before-hidden::before, .before-empty::before { content: ""; position: absolute; inset: 0; outline: 2px solid var(--focus); } .before-hidden::before { display: none; } .before-empty::before { inset: auto; width: 0; height: 0; }',
+      'button[class*="before-"]::before { content: ""; position: absolute; inset: 0; outline: 2px solid var(--focus); } button.before-hidden::before { display: none; } button.before-invisible::before { visibility: hidden; } button.before-clear::before { opacity: 0; } button.before-small::before { inset: auto; width: 1px; height: 1px; }',
   });
   const section = machineLoginSection(page);
-  await appendButton(section, "Hidden before", {
-    outline: "none",
-    className: "relative before-hidden",
-  });
-  await appendButton(section, "Empty before", {
-    outline: "none",
-    className: "relative before-empty",
-  });
+  const names = ["hidden", "invisible", "clear", "small"];
+  for (const name of names) {
+    await appendButton(section, `Before ${name}`, {
+      outline: "none",
+      className: `relative before-${name}`,
+    });
+  }
   const unmarked = await walk(page, machineLogin);
-  expect(unmarked.map(({ scheme, name }) => ({ scheme, name }))).toEqual([
-    { scheme: "light", name: 'button "Hidden before"' },
-    { scheme: "light", name: 'button "Empty before"' },
-    { scheme: "dark", name: 'button "Hidden before"' },
-    { scheme: "dark", name: 'button "Empty before"' },
-  ]);
+  expect(unmarked.map(({ scheme, name }) => ({ scheme, name }))).toEqual(
+    (["light", "dark"] as const).flatMap((scheme) =>
+      names.map((name) => ({ scheme, name: `button "Before ${name}"` }))
+    )
+  );
 });
 
 test("a Tab loop that never comes back to the first stop fails the Tab walk", async ({ page }) => {
