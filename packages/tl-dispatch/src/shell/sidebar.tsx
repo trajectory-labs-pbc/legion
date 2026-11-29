@@ -115,15 +115,12 @@ function ProjectRows({
   return (
     <ul className="flex flex-col gap-0.5">
       {items.map((item) => {
-        // Where the row puts its key, decided once, the first case winning.
         const keyPlace =
-          item.text === ""
-            ? "row"
-            : item.text === item.key
-              ? "none"
-              : repeated.has(item.text)
-                ? "row"
-                : "tooltip";
+          item.text === item.key
+            ? "none"
+            : item.text === "" || repeated.has(item.text)
+              ? "row"
+              : "tooltip";
         return (
           <li key={item.key}>
             <LabelTooltip label={keyPlace === "tooltip" ? item.key : undefined} side="right">
