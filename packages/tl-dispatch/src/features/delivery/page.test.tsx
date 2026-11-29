@@ -386,6 +386,13 @@ const idle: DeliveryPipelineResponse = {
 };
 
 describe("Pipeline", () => {
+  test("one key under the cards names the pale bar of the day still running", () => {
+    renderApp(<PipelineBody data={idle} />);
+    const key = document.querySelector('[data-slot="pipeline-key"]');
+    expect(key?.textContent).toBe("Pale: today, so far");
+    expect(key?.querySelector("span[aria-hidden]")?.className).toContain("opacity-40");
+  });
+
   test("a card with no day to draw keeps its chart slot empty, like every card beside it", () => {
     renderApp(<PipelineBody data={idle} />);
     const cards = within(screen.getByRole("group", { name: "Pipeline measures" })).getAllByRole(

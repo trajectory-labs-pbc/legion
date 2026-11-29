@@ -370,6 +370,15 @@ describe("DocumentReadView", () => {
     expect(words?.textContent).toContain("Edit document");
   });
 
+  test("an ask's options and its answer box are one form, 12 px apart, as in the Inbox pane", async () => {
+    await draw(HANDBOOK, [ASK]);
+    const form = document.querySelector('[data-slot="document-ask"] form');
+    expect(form).not.toBeNull();
+    if (form === null) return;
+    expect(await restingValue(form, ["display"])).toBe("flex");
+    expect(await restingValue(form, ["gap", "row-gap"])).toBe("calc(var(--spacing) * 3)");
+  });
+
   test("a link in the text is underlined at rest", async () => {
     await draw(HANDBOOK);
     const link = screen.getByRole("link", { name: "install guide" });
