@@ -80,6 +80,7 @@ function BarSeries({
   points,
   floor,
   target,
+  least = 1,
   size = "default",
   label,
   className,
@@ -90,6 +91,8 @@ function BarSeries({
   floor: number;
   /** Where the dashed line is drawn. */
   target?: number;
+  /** The fewest units a bar above 0 is high, so a small count stays a bar; 1 by default. */
+  least?: number;
   size?: keyof typeof SIZES;
   /** The name a reader hears. */
   label: string;
@@ -105,9 +108,10 @@ function BarSeries({
     points.flatMap((p) => (p.kind === "empty" ? [] : [p.value, p.behind?.value ?? 0])),
     height
   );
-  // A bar reaches from its value to the floor, and is never less than one unit high.
+  // A bar reaches from its value to the floor, and is never less than one unit high, nor less
+  // than `least` units for a value above 0.
   const bar = (x: number, value: number, fill: string) => {
-    const top = Math.min(y(value), height - 1);
+    const top = Math.min(y(value), height - (value > 0 ? least : 1));
     return <rect className={fill} height={height - top} width={barWidth - 2} x={x + 1} y={top} />;
   };
   return (

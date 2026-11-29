@@ -12,6 +12,7 @@ import {
   liveWindow,
   PLACEHOLDER_LABELS,
   readWindow,
+  utcDate,
   type WaitingMerge,
   type WindowChoice,
   waitingSeries,
@@ -31,7 +32,6 @@ export type {
 } from "@/upstream/contract";
 export {
   customRange,
-  lastUtcDate,
   PRESET_LABELS,
   utcDate,
   WINDOW_PRESETS,
@@ -55,6 +55,12 @@ export function windowSearch(choice: WindowChoice): {
 } {
   if (choice.kind === "custom") return { from: choice.from, to: choice.to };
   return choice.preset === DEFAULT_WINDOW_PRESET ? {} : { window: choice.preset };
+}
+
+/** The last UTC day a window's exclusive end `to` holds any of, as a date input's value: the
+ *  day before a midnight end, else the day the end falls in, as the server's days end. */
+export function windowLastDay(to: string): string {
+  return utcDate(new Date(Date.parse(to) - 1).toISOString());
 }
 
 /** The window of one whole UTC day, `YYYY-MM-DD`; null for a value that is not a date. */
