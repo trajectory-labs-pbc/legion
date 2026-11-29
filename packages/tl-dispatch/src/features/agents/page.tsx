@@ -8,6 +8,15 @@ import { Time } from "@legion/ui/components/time";
 import { BotIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import {
+  AGENT_FILTER_FIELDS,
+  type AgentFilterField,
+  type AgentFilters,
+  agentFilterSearch,
+  agentFiltersOf,
+  filtering,
+  useAgentFilters,
+} from "@/data/agent-filters";
 import { type AgentRowFacts, useAgentsList } from "@/data/agents";
 import { usePageNavigate, usePageSearch } from "@/navigation/hooks";
 import { PageLink } from "@/navigation/page-link";
@@ -19,7 +28,9 @@ import { ReadView } from "@/parts/read-view";
 import { useRecordList } from "@/parts/record-list";
 import { AgentLink } from "@/parts/refs";
 import { ViewHeader } from "@/parts/view-header";
+import { AgentsFilterMenu } from "./filter-menu";
 import { AgentPeek } from "./peek";
+import { AgentsSearchBox } from "./search-box";
 
 /** One agent's row: its state, its name, then what it works on (from 768 px) and when it last
  *  acted (LR2). */
@@ -57,34 +68,37 @@ function AgentRow({
   );
 }
 
-/** The hosts `?machine=` names, by commas, as upstream writes the filter. */
-function machinesOf(value: string | undefined): readonly string[] {
-  return (value ?? "").split(",").filter((host) => host !== "");
-}
+const NO_FILTERS: AgentFilters = { groups: [], machines: [], roles: [], search: "" };
 
 /**
  * The Agents page: every live agent as a one-line row (its state, its name, what it works on and
  * when it last acted), in upstream's groups. It walks and opens as every list does (LR3, LR4):
  * `j` and `k` move the highlight, Enter and `o` open the conversation, the peek shows beside the
- * list in `?item=`, and Escape closes it. `?machine=`, which a machine's page links to, narrows
- * the list to the sessions on those hosts, a chip under the header (LR9) that its × removes, as
- * Escape does with no peek open.
+ * list in `?item=`, and Escape closes it. Upstream's filters narrow it from the address: the
+ * groups, machines and roles picked (`?group=`, `?machine=`, `?role=`) and the words searched
+ * (`?q=`, the header's search box). A machine's page and a `dispatch://role/` reference link here
+ * with one picked. Each picked field is a chip under the header (LR9) that its × removes, and
+ * Escape with no peek open removes them all. The header's Filter menu (F) ticks and unticks the
+ * values of each field.
  */
 export function AgentsListPage(): ReactNode {
   const list = useAgentsList();
   const navigate = usePageNavigate();
-  const { item, machine } = usePageSearch(routes.agents.list);
-  const machines = machinesOf(machine);
-  const groups = (list.state === "ready" ? list.data : [])
-    .map((group) =>
-      machines.length === 0
-        ? group
-        : { ...group, rows: group.rows.filter((row) => machines.includes(row.host)) }
-    )
-    .filter((group) => group.rows.length > 0);
-  // Removing the filter keeps the peek.
-  const clearFilters = () =>
-    navigate(routes.agents.list, { search: item === undefined ? {} : { item } });
+  const { item, ...search } = usePageSearch(routes.agents.list);
+  const filters = agentFiltersOf(search);
+  const { shown: groups, options } = useAgentFilters(
+    list.state === "ready" ? list.data : [],
+    filters
+  );
+  // A change of the filters keeps the peek, and like upstream's it writes over the address.
+  const filterBy = (next: AgentFilters) =>
+    navigate(routes.agents.list, {
+      search: { ...(item === undefined ? {} : { item }), ...agentFilterSearch(next) },
+      replace: true,
+    });
+  const clearFilters = () => filterBy({ ...NO_FILTERS });
+  const labelOf = (field: AgentFilterField, value: string) =>
+    options[field].find((option) => option.value === value)?.label ?? value;
   const rows = groups.flatMap((group) => group.rows);
   const peekedRow = rows.find((row) => row.sessionId === item);
   // The agents in upstream's groups, each under its header, which folds it; the folds are kept.
@@ -118,19 +132,19 @@ export function AgentsListPage(): ReactNode {
     onPeek: (sessionId) =>
       navigate(routes.agents.list, {
         search: {
-          ...(machine === undefined ? {} : { machine }),
+          ...agentFilterSearch(filters),
           ...(sessionId === undefined ? {} : { item: sessionId }),
         },
         replace: true,
       }),
-    clearFilters: machines.length === 0 ? undefined : clearFilters,
+    clearFilters: filtering(filters) ? clearFilters : undefined,
   });
 
   const now = new Date();
   const body = (
     <ReadView
       empty={
-        machines.length === 0 ? (
+        !filtering(filters) ? (
           <EmptyState
             description="An agent shows here once its session is running."
             icon={<BotIcon />}
@@ -138,7 +152,7 @@ export function AgentsListPage(): ReactNode {
           />
         ) : (
           <EmptyState
-            description="No live session runs on the machine the filter names."
+            description="No live session matches every filter."
             icon={<BotIcon />}
             title="No agents match the filter"
           />
@@ -171,20 +185,33 @@ export function AgentsListPage(): ReactNode {
       <ViewHeader
         count={list.state === "ready" ? rows.length : undefined}
         end={
-          <Button render={<PageLink page={routes.agents.broadcasts} />} size="sm" variant="ghost">
-            Broadcasts
-          </Button>
+          <>
+            <AgentsSearchBox
+              onChange={(search) => filterBy({ ...filters, search })}
+              value={filters.search}
+            />
+            <AgentsFilterMenu filters={filters} onChange={filterBy} options={options} />
+            <Button render={<PageLink page={routes.agents.broadcasts} />} size="sm" variant="ghost">
+              Broadcasts
+            </Button>
+          </>
         }
         title="Agents"
       />
-      {machines.length === 0 ? null : (
+      {AGENT_FILTER_FIELDS.every(({ of }) => of(filters).length === 0) ? null : (
         <FilterChips>
-          <FilterChip
-            field="Machine"
-            onRemove={clearFilters}
-            operator={machines.length === 1 ? "is" : "is any of"}
-            value={machines.join(", ")}
-          />
+          {AGENT_FILTER_FIELDS.map(({ field, name, of, with: put }) => {
+            const picked = of(filters);
+            return picked.length === 0 ? null : (
+              <FilterChip
+                field={name}
+                key={field}
+                onRemove={() => filterBy(put(filters, []))}
+                operator={picked.length === 1 ? "is" : "is any of"}
+                value={picked.map((value) => labelOf(field, value)).join(", ")}
+              />
+            );
+          })}
         </FilterChips>
       )}
       <div className="relative flex min-h-0 flex-1">

@@ -159,6 +159,15 @@ export const APP_CONTEXTS = [
     ],
   },
   {
+    // The Agents list's own, in its page's scope: its Filter menu, which Linear opens with F. Its
+    // icon is drawn by the menu's button alone: the catalog loads with the entry, which has no
+    // room for one more icon.
+    name: "agents",
+    parent: "global",
+    scope: "agents",
+    commands: [{ name: "filter", label: "Filter", keys: ["f"], group: COMMAND_GROUPS.list }],
+  },
+  {
     // The live conversation with an agent. Registered only by the conversation in front, in the
     // document scope, where no upstream page binds Enter.
     name: "conversation",
