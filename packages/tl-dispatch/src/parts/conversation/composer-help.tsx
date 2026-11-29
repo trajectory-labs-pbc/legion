@@ -27,7 +27,12 @@ function Prefix({ children }: { children: string }): ReactNode {
  * (`MessageBoxHelp.tsx`). Escape or a press outside closes the panel and puts the focus back on
  * the question mark.
  */
-export function ComposerHelp(): ReactNode {
+export function ComposerHelp({
+  hint,
+}: {
+  /** How each reference door opens and who a pick tells, the box's own hint. */
+  hint: string;
+}): ReactNode {
   return (
     <Popover>
       <LabelTooltip label={HELP_LABEL}>
@@ -40,6 +45,9 @@ export function ComposerHelp(): ReactNode {
           <PopoverTitle>The message box</PopoverTitle>
         </PopoverHeader>
         <ul className="flex flex-col gap-1">
+          <Text render={<li />} size="caption" tone="muted">
+            {hint}
+          </Text>
           <Text render={<li />} size="caption" tone="muted">
             <Prefix>!</Prefix> at the start of a message runs the rest as a shell command in this
             session, and its output lands in the conversation. The command runs in the session's own

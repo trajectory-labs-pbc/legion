@@ -1190,9 +1190,13 @@ describe("AgentConversation", () => {
       expect((box() as HTMLTextAreaElement).value).toBe("Half a thought");
     });
 
-    test("LV-42 the box is described by the hint under it", async () => {
+    test("LV-42 the box is described by the hint, which the help panel shows and the lines under the box hide", async () => {
       await draw(true);
       expect(box()).toHaveAccessibleDescription(REFERENCE_HINT);
+      expect(screen.getByText(REFERENCE_HINT).className).toBe("sr-only");
+      await userEvent.click(screen.getByRole("button", { name: HELP_LABEL }));
+      const panel = await screen.findByRole("dialog", { name: "The message box" });
+      expect(within(panel).getByText(REFERENCE_HINT)).toBeDefined();
     });
 
     test("LV-48 `@` opens the reference picker over the session list", async () => {
