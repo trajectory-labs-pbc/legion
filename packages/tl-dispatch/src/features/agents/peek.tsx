@@ -1,17 +1,20 @@
 import { PropertiesPanel, Property } from "@legion/ui/blocks/properties-panel";
 import { Text } from "@legion/ui/components/text";
+import { textVariants } from "@legion/ui/lib/typography";
+import { cn } from "@legion/ui/lib/utils";
 import type { ReactNode } from "react";
 
-import { type AgentRowFacts, useAgentPeek } from "@/data/agents";
-import { Message } from "@/parts/conversation";
-import { Markdown } from "@/parts/markdown";
+import { useAgentPeekTurns } from "@/data/agent-conversation";
+import type { AgentRowFacts } from "@/data/agents";
+import { Message, TurnMarkdown } from "@/parts/conversation";
 import { ReadView } from "@/parts/read-view";
 import { Peek } from "@/parts/record-list";
 import { ActorFace, RecordCopies } from "@/parts/refs";
 
-/** The last messages with the reader, compact as a chat's turns are (TY9). */
-function PeekMessages({ agent }: { agent: AgentRowFacts }): ReactNode {
-  const read = useAgentPeek(agent.sessionId, agent.name);
+/** The conversation's last turns as a small chat, oldest first: the agent's text on the pane and
+ *  the reader's in a bubble, the chat's own parts at 14 px, compact as a chat's turns are (TY9). */
+function PeekTurns({ agent }: { agent: AgentRowFacts }): ReactNode {
+  const read = useAgentPeekTurns(agent.sessionId, agent.name);
   const now = new Date();
   return (
     <ReadView
@@ -20,36 +23,48 @@ function PeekMessages({ agent }: { agent: AgentRowFacts }): ReactNode {
           No messages between you and this agent yet.
         </Text>
       }
-      isEmpty={(messages) => messages.length === 0}
+      isEmpty={(turns) => turns.length === 0}
       kind="pane"
       noun="the messages"
       read={read}
     >
-      {(messages) =>
-        messages.map((message) => (
-          <Message
-            face={
-              message.from === "agent" ? (
-                <ActorFace kind="agent" name={message.author} />
-              ) : undefined
-            }
-            from={message.from}
-            key={message.key}
-            name={message.author}
-            time={{ at: message.at, now }}
-          >
-            <Markdown markdown={message.text} />
-          </Message>
-        ))
-      }
+      {(turns) => (
+        <div
+          className={cn(textVariants({ size: "body" }), "flex flex-col gap-4")}
+          data-slot="peek-turns"
+        >
+          {turns.map((turn) => (
+            <Message
+              face={
+                turn.from === "person" ? undefined : (
+                  <ActorFace
+                    kind={turn.from === "agent" ? "agent" : (turn.authorKind ?? "person")}
+                    name={turn.author}
+                  />
+                )
+              }
+              from={turn.from}
+              key={turn.key}
+              name={turn.author}
+              time={{ at: turn.at, now }}
+            >
+              {turn.parts.map((part) =>
+                part.kind === "text" ? (
+                  <TurnMarkdown key={part.key} surface="agent-turn-text" text={part.text} />
+                ) : null
+              )}
+            </Message>
+          ))}
+        </div>
+      )}
     </ReadView>
   );
 }
 
 /**
- * A peek at one agent over the list (IV3): what it works on and its last messages with the
- * reader, with the way into its conversation. Its bar holds upstream's copies of a session, its ID
- * and its title (RF4). The list keeps its keys while it shows.
+ * A peek at one agent over the list (IV3): what it works on and its last turns, with the way
+ * into its conversation. Its bar holds upstream's copies of a session, its ID and its title
+ * (RF4). The list keeps its keys while it shows.
  */
 export function AgentPeek({ agent }: { agent: AgentRowFacts }) {
   return (
@@ -66,7 +81,7 @@ export function AgentPeek({ agent }: { agent: AgentRowFacts }) {
       }
       title={agent.name}
     >
-      <PeekMessages agent={agent} />
+      <PeekTurns agent={agent} />
     </Peek>
   );
 }

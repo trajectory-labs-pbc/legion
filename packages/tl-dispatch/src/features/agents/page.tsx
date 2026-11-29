@@ -1,49 +1,22 @@
 import { ListRow } from "@legion/ui/blocks/list-row";
 import { ListView } from "@legion/ui/blocks/list-view";
 import { EmptyState } from "@legion/ui/blocks/states";
-import { StateGlyph, type StateShape } from "@legion/ui/components/state-glyph";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
 import { BotIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { type AgentGroup, type AgentRowFacts, useAgentsList } from "@/data/agents";
+import { type AgentRowFacts, useAgentsList } from "@/data/agents";
 import { usePageNavigate, usePageSearch } from "@/navigation/hooks";
 import { routes } from "@/navigation/routes";
 import { useFoldGroups } from "@/parts/fold-group";
-import { NeedsYouMark } from "@/parts/needs-you";
 import { ReadView } from "@/parts/read-view";
 import { useRecordList } from "@/parts/record-list";
 import { AgentLink } from "@/parts/refs";
 import { ViewHeader } from "@/parts/view-header";
 
 import { AgentPeek } from "./peek";
-
-/** Each group's glyph and its name: working, idle, gone quiet. */
-const GROUP_SHAPES: Record<
-  Exclude<AgentGroup, "needs-you">,
-  { shape: StateShape; label: string }
-> = {
-  active: { shape: { kind: "pie", level: 2 }, label: "Active" },
-  idle: { shape: { kind: "empty" }, label: "Idle" },
-  quiet: { shape: { kind: "dashed" }, label: "Quiet" },
-};
-
-/** The agent's state in the row's 16 px leading slot (LR2): what waits on the reader is the
- *  one mark, at the slot's size. */
-function StateMark({ agent }: { agent: AgentRowFacts }): ReactNode {
-  if (agent.unresponsive) return <StateGlyph label="Unresponsive" shape={{ kind: "cross" }} />;
-  if (agent.group === "needs-you") {
-    return <NeedsYouMark count={agent.needsYou} size="slot" />;
-  }
-  return <GroupGlyph group={agent.group} />;
-}
-
-/** A group's state, as its rows and its header draw it (LR7). */
-function GroupGlyph({ group }: { group: Exclude<AgentGroup, "needs-you"> }): ReactNode {
-  const { shape, label } = GROUP_SHAPES[group];
-  return <StateGlyph label={label} shape={shape} />;
-}
+import { GroupGlyph, StateMark } from "./state-mark";
 
 /** One agent's row: its state, its name, then what it works on (from 768 px) and when it last
  *  acted (LR2). */

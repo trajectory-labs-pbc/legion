@@ -89,6 +89,25 @@ export const PRESENCE: Record<Presence, PresenceView> = {
   unavailable: connection("This session's conversation is unavailable", "failed"),
 };
 
+/** The header's dot: whether the session runs, in upstream's words, then the view's connection
+ *  to it, in one name and one tooltip. */
+export interface HeaderDot {
+  readonly label: string;
+  readonly title: string;
+  readonly tone: PresenceView["tone"];
+}
+
+/** The dot's words and tone: the run state alone where no presence stands, and the danger tone
+ *  while the list holds the session as having missed its heartbeats. */
+export function headerDot(runState: RunState, presence: Presence | undefined): HeaderDot {
+  const run = RUN_STATE_LABEL[runState];
+  const tone = runState === "unresponsive" ? "failed" : undefined;
+  if (presence === undefined) return { label: run, title: run, tone: tone ?? "waiting" };
+  const view = PRESENCE[presence];
+  const said = view.kind === "connection" ? `Connection: ${view.label}` : view.label;
+  return { label: `${run}. ${said}`, title: `${run}. ${view.title}`, tone: tone ?? view.tone };
+}
+
 /**
  * What the header's presence says, or undefined for none. A refusal, a lost socket and the
  * relay's Not answering stand as they are. Over a connection that stands, a session the list no
