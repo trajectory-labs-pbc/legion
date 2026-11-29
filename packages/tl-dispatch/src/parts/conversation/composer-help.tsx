@@ -39,7 +39,9 @@ export function ComposerHelp({
   return (
     <Popover>
       <LabelTooltip label={HELP_LABEL}>
-        <PopoverTrigger render={<Button aria-label={HELP_LABEL} size="icon-sm" variant="ghost" />}>
+        <PopoverTrigger
+          render={<Button aria-label={HELP_LABEL} data-hit-area size="icon-sm" variant="ghost" />}
+        >
           <CircleHelp aria-hidden />
         </PopoverTrigger>
       </LabelTooltip>
