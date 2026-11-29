@@ -8,16 +8,6 @@ const SKELETON_DELAY_MS = 200;
 /** The least time a skeleton stays once shown, so it does not flash. */
 const SKELETON_HOLD_MS = 300;
 
-/** Whether a view that is still loading may draw its skeleton yet (rule ES4). */
-export function useSkeletonDue(): boolean {
-  const [due, setDue] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setDue(true), SKELETON_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, []);
-  return due;
-}
-
 /**
  * Whether a wait shows its skeleton: once `waiting` has lasted 200 ms, and from then on until the
  * wait ends or 300 ms have passed, whichever comes last.

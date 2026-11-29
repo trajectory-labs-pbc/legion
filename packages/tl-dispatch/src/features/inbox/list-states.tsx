@@ -6,13 +6,12 @@ import { isDrawn } from "@legion/ui/lib/utils";
 import type { ReactNode } from "react";
 
 import type { Read, ReadFault } from "@/data/read";
-import { useSkeletonDue } from "@/loading/page-skeleton";
+import { useSkeleton } from "@/loading/page-skeleton";
 
 const ROWS = [0, 1, 2, 3, 4, 5];
 
-/** The list while it loads: nothing for a moment, then still two-line rows (INB-28). */
+/** The list while it loads: still two-line rows (INB-28). */
 function InboxLoading(): ReactNode {
-  if (!useSkeletonDue()) return null;
   return (
     <LoadingState label="Loading your inbox">
       {ROWS.map((row) => (
@@ -50,6 +49,7 @@ function InboxFailed({ fault }: { fault: ReadFault }): ReactNode {
 
 /**
  * The list's part for its read: loading, failed, `empty` when it draws something, else the rows.
+ * A loading list draws nothing for 200 ms, then its skeleton, held as rule ES4 says.
  * No `empty` is a list with rows, or one that does not say it is empty (INB-34).
  */
 export function InboxListBoundary({
@@ -61,8 +61,9 @@ export function InboxListBoundary({
   empty?: ReactNode;
   children: ReactNode;
 }): ReactNode {
+  const skeleton = useSkeleton(read.state === "loading");
   const state =
-    read.state === "loading"
+    read.state === "loading" || skeleton
       ? "loading"
       : read.state === "error"
         ? "failed"
@@ -73,7 +74,7 @@ export function InboxListBoundary({
     <ReadBoundary
       empty={empty}
       failed={read.state === "error" ? <InboxFailed fault={read} /> : null}
-      loading={<InboxLoading />}
+      loading={skeleton ? <InboxLoading /> : null}
       state={state}
     >
       {children}
