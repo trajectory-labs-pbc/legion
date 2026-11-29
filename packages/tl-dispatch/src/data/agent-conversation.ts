@@ -37,6 +37,7 @@ import { agentMessagesQuery } from "@/upstream/queries";
 import { useSession } from "./session";
 
 export type { AgentStreamStatus } from "@/upstream/data-hooks";
+export { POST_MARK_WORDS } from "@/upstream/logic/agents";
 
 /** One part of a turn: its text, its reasoning, or a tool call with what it returned. */
 export type TurnPart =

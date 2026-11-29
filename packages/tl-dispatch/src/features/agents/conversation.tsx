@@ -14,6 +14,7 @@ import { appCatalog } from "@/commands/app-catalog";
 import { useRegisterCommands } from "@/commands/use-register-commands";
 import {
   type AgentStreamStatus,
+  POST_MARK_WORDS,
   type Turn,
   type TurnPart,
   type TurnState,
@@ -32,7 +33,6 @@ import {
 } from "@/parts/conversation";
 import { Markdown } from "@/parts/markdown";
 import { AgentBreadcrumb, RecordCopies } from "@/parts/refs";
-import { POST_MARK_WORDS } from "@/upstream/logic/agents";
 
 const STATUS_WORDS: Record<AgentStreamStatus, string> = {
   connecting: "Connecting",
