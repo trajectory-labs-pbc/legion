@@ -496,9 +496,10 @@ interface Stop {
   name: string;
   /** In the region, not in what it leaves out, and the fork's by its nearest mark. */
   inRegion: boolean;
-  /** Its outline: style, width and colour. */
+  /** Its outline, or its `::before`'s when it has none: style, width and colour. */
   outline: string;
-  /** FO1's outline shows on it: 2 px, in the `--focus` colour, on a box that is drawn. */
+  /** FO1's outline shows on it or on its `::before`: 2 px, in the `--focus` colour, on a box that
+   *  is drawn. */
   outlined: boolean;
 }
 
@@ -548,7 +549,10 @@ function readStop({
     return { passed, inRegion: false, name: "nothing", outline: "", outlined: false };
   }
   const label = element.getAttribute("aria-label") ?? element.textContent?.trim().slice(0, 40);
-  const style = getComputedStyle(element);
+  // A control with no outline of its own may draw FO1's on its `::before`, as ListRow does.
+  const own = getComputedStyle(element);
+  const before = getComputedStyle(element, "::before");
+  const style = own.outlineStyle === "none" && before.content !== "none" ? before : own;
   const box = element.getBoundingClientRect();
   return {
     passed,
@@ -799,6 +803,26 @@ test("a control without FO1's outline in an upstream widget's mark is left out o
   await liveViewsMark(page).evaluate((at) => {
     const button = document.createElement("button");
     button.textContent = "Upstream control";
+    button.style.outline = "none";
+    at.append(button);
+  });
+  expect(await walk(page, machineLogin)).toEqual([]);
+});
+
+// packages/ui's ListRow draws FO1's outline on its `::before`, over the whole row, and none on the
+// row itself.
+test("a control that draws FO1's outline on its `::before` passes the Tab walk", async ({
+  page,
+}) => {
+  await openRegion(page, machineLogin);
+  await page.addStyleTag({
+    content:
+      '.outline-before { position: relative; } .outline-before:focus-visible::before { content: ""; position: absolute; inset: 0; outline: 2px solid var(--focus); outline-offset: -2px; }',
+  });
+  await machineLoginSection(page).evaluate((at) => {
+    const button = document.createElement("button");
+    button.textContent = "Outline before";
+    button.className = "outline-before";
     button.style.outline = "none";
     at.append(button);
   });
