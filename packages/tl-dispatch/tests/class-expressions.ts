@@ -56,7 +56,8 @@ export function checkerOf(source: ts.SourceFile): ts.TypeChecker {
 
 /** What a name adds: the strings of the variable it resolves to, as `const ACCENT =
  *  "border-primary"` gives one. An object or an array gives the strings it holds, as
- *  `const TONE = { danger: "border-danger" }` does, none of them sure: a name of it is looked up.
+ *  `const TONE = { danger: "border-danger" }` does, none of them sure: a lookup gives one of them,
+ *  and an object adds a key only on its condition.
  *  A string's words are sure only for a `const`: a `let` may change. */
 function constantWords(name: ts.Identifier, checker: ts.TypeChecker): ElementWords | undefined {
   const declarations = checker.getSymbolAtLocation(name)?.declarations ?? [];

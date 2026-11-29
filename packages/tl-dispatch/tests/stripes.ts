@@ -50,9 +50,10 @@ function leftWidthOf(value: string): boolean {
   return width !== undefined && (width !== sides[right] || width !== sides[0]) && !ZERO.test(width);
 }
 
-/** The classes that draw a left edge, those that take its width away (a zero left width, or one
- *  width for every edge), those that colour every edge, those that give the left edge a neutral
- *  colour and those that give every edge one; the classes whose declarations are important; and
+/** The classes that draw a left edge, those that take its width away (a zero left width, a
+ *  `border` shorthand, a `border-width` whose left width is the top and right edges', or a left
+ *  shorthand that draws no edge), those that colour an edge, those that give the left edge a
+ *  neutral colour and those that give every edge one; the classes whose declarations are important; and
  *  each one's selector weight and position in the CSS, where of two equally important declarations
  *  for one edge the heavier selector wins, and of two equally heavy ones the later. */
 export const noStripes = () => ({
@@ -124,8 +125,9 @@ export function collectStripe(
 
 /**
  * The position among an element's words of the left width that draws a stripe, or -1. A left width
- * draws one beside a colour for every edge, unless a zero left width, a `border` or `border-width`
- * that gives every edge one width, or a neutral left colour of its variant, or of none, beats it.
+ * draws one beside a class that colours an edge, unless a zero left width, a `border` shorthand, a
+ * `border-width` whose left width is the top and right edges', or a neutral left colour of its
+ * variant, or of none, beats it.
  * Of two declarations for one edge, the important one wins, as CSS has it; of two equally
  * important ones, the one whose selector is heavier, as a `:hover` one is; and of two equally
  * heavy ones the later in the CSS: a stylesheet's order, or the order Tailwind compiles the classes
