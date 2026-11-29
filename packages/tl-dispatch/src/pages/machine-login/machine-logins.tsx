@@ -128,7 +128,7 @@ function RevokeQuestionDialog({
             <AlertDialogHeader>
               <AlertDialogTitle>Revoke {machineName(login)}?</AlertDialogTitle>
               <AlertDialogDescription>
-                {revokeOutcome(login)} Its credential is {login.credential_id}.
+                {revokeOutcome(login)} The login's credential is {login.credential_id}.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -265,7 +265,7 @@ export const MachineLogins = memo(function MachineLogins({
     <section aria-labelledby="machine-logins-heading" className="space-y-3" ref={section}>
       <div className="space-y-1">
         <Heading id="machine-logins-heading" size="section">
-          Logged in
+          Live logins
         </Heading>
         <Collapsible onOpenChange={setHowOpen} open={howOpen}>
           <CollapsibleTrigger ref={howTrigger} render={<Button size="sm" variant="link" />}>

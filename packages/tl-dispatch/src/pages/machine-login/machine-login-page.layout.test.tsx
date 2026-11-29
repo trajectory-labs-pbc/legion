@@ -60,7 +60,7 @@ test("the page's one h1 names what it holds, and no heading under it says it aga
   const titles = screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent);
   expect(titles).toEqual(["Machine logins"]);
   const sections = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-  expect(sections).toEqual(["Log in a machine", "Logged in"]);
+  expect(sections).toEqual(["Log in a machine", "Live logins"]);
   // The looked-up login ranks under its section.
   expect(
     screen.getByRole("heading", {
@@ -211,7 +211,7 @@ test("the policy text folds behind a marked trigger, and only the question's Rev
   stub();
   renderPage();
   const user = userEvent.setup();
-  const section = within(await screen.findByRole("region", { name: "Logged in" }));
+  const section = within(await screen.findByRole("region", { name: "Live logins" }));
   const revoke = await section.findByRole("button", {
     name: "Revoke the machine login for devbox.example.com, credential cred-devbox",
   });
