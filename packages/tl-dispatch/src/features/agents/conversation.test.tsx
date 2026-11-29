@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { QueryClient } from "@tanstack/react-query";
-import { screen, waitFor as waitForExpectation } from "@testing-library/react";
+import { screen, waitFor as waitForExpectation, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 import {
@@ -535,6 +535,123 @@ describe("AgentConversation", () => {
       await screen.findByText("Message 5.");
       expect(turnAtTop()).toBe("dispatch:m2");
       expect(jump()).not.toBeNull();
+    });
+  });
+
+  describe("composer", () => {
+    /** The session's own commands and its reported settings, as its replay ends with them. */
+    const commands = {
+      v: 1,
+      kind: "commands",
+      seq: 3,
+      commands: [
+        { name: "compact", description: "Compact the context", source: "builtin" },
+        { name: "model", description: "Switch the model", source: "builtin" },
+      ],
+    };
+    const settings = {
+      v: 1,
+      kind: "settings",
+      seq: 2,
+      reported: true,
+      model: "anthropic/opus",
+      models: ["anthropic/opus", "openai/gpt"],
+      thinking: null,
+    };
+    const box = () => screen.getByRole("combobox", { name: "Message Planner" });
+    /** What the reader's sends to the session carried, in order. */
+    let posted: { body: string }[] = [];
+
+    /** Each send to the session is answered by `answer`, given what it carried. */
+    function answerSends(answer: (body: { body: string }) => Response): void {
+      posted = [];
+      answerRequests(
+        http.post(`/api/v1/agents/${SESSION}/messages`, async ({ request }) => {
+          const body = (await request.json()) as { body: string };
+          posted.push(body);
+          return answer(body);
+        })
+      );
+    }
+
+    test("LV-34 the box names the agent and its mode, and the slash once the session lists commands", async () => {
+      await draw(true);
+      expect(box().getAttribute("placeholder")).toMatch(/^Message Planner — delivered as \w+…$/);
+      replay([commands]);
+      expect(box().getAttribute("placeholder")).toMatch(
+        /^Message Planner — delivered as \w+, \/ for commands…$/
+      );
+    });
+
+    test("LV-39 a send Dispatch refuses says why under the message, and Discard takes it away", async () => {
+      answerSends(() => json({ code: "COMMENT_INPUT", error: "the body is too long" }, 400));
+      await draw(true);
+      replay([]);
+      await userEvent.type(box(), "Ship it.");
+      await userEvent.click(screen.getByRole("button", { name: /^Send message/ }));
+      await screen.findByText("Could not send: the body is too long");
+      expect(posted.map(({ body }) => body)).toEqual(["Ship it."]);
+      await userEvent.click(screen.getByRole("button", { name: "Discard" }));
+      await waitForExpectation(() =>
+        expect(screen.queryByText("Could not send: the body is too long")).toBeNull()
+      );
+    });
+
+    test("LV-45 `/` lists the session's commands above the box, and a pick writes /name", async () => {
+      await draw(true);
+      replay([commands]);
+      await userEvent.type(box(), "/co");
+      const list = screen.getByRole("listbox");
+      expect(
+        within(list)
+          .getAllByRole("option")
+          .map((row) => row.textContent)
+      ).toEqual([expect.stringContaining("compact")]);
+      await userEvent.click(within(list).getByRole("option"));
+      expect((box() as HTMLTextAreaElement).value).toBe("/compact ");
+      expect(screen.queryByRole("listbox")).toBeNull();
+    });
+
+    test("LV-48 `@` opens the reference picker over the session list", async () => {
+      answerReads(["/api/v1/users"], () => json({ users: [{ login: "alice" }] }));
+      answerReads(["/api/v1/search/results"], () => json({ results: [] }));
+      await draw(true);
+      replay([]);
+      await userEvent.type(box(), "@Pla");
+      const list = await screen.findByRole("listbox");
+      await waitForExpectation(() =>
+        expect(
+          within(list)
+            .getAllByRole("option")
+            .map((row) => row.textContent)
+        ).toContainEqual(expect.stringContaining("Planner"))
+      );
+      await userEvent.keyboard("{Escape}");
+      expect(screen.queryByRole("listbox")).toBeNull();
+    });
+
+    test("LV-53 a model picked under the box is sent as /model, and the line says it switches", async () => {
+      answerSends(({ body }) => json(storedRead("switch-1", bob, body, Date.now()).message));
+      await draw(true);
+      replay([settings, commands]);
+      await userEvent.click(screen.getByRole("button", { name: "Model: anthropic/opus" }));
+      await userEvent.click(screen.getByRole("menuitemradio", { name: "openai/gpt" }));
+      await screen.findByText("Switching model to openai/gpt…");
+      expect(posted.map(({ body }) => body)).toEqual(["/model openai/gpt"]);
+    });
+
+    test("LV-59 the row under the box names the machine the listed session runs on", async () => {
+      await draw(true);
+      expect(screen.getByTitle("The machine this session runs on").textContent).toBe("build-host");
+      expect(screen.getByTitle(AGENT.dir).textContent).toBe(AGENT.dir);
+    });
+
+    test("LV-63 the `?` beside Send opens what the box does, and Escape closes it", async () => {
+      await draw(true);
+      await userEvent.click(screen.getByRole("button", { name: "What the message box does" }));
+      expect(await screen.findByText("The message box")).toBeDefined();
+      await userEvent.keyboard("{Escape}");
+      await waitForExpectation(() => expect(screen.queryByText("The message box")).toBeNull());
     });
   });
 });
