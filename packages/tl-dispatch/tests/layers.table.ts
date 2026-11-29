@@ -209,6 +209,7 @@ export const BREAKS: Partial<Record<Rule, Readonly<Record<string, readonly strin
     "src/features/inbox/route.tsx": ["@/upstream/queries"],
     "src/features/issue/route.tsx": ["@/upstream/queries"],
     "src/features/priorities/route.tsx": ["@/upstream/queries"],
+    "src/features/machines/route.tsx": ["@/upstream/queries"],
     "src/features/machine-login/decision-buttons.tsx": [
       "@/upstream/api",
       "@/upstream/contract",
