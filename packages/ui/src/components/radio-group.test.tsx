@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "bun:test";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+
 import { targetSquareClass } from "#registry/legion/lib/target-styles";
 import { Label } from "#registry/legion/ui/label";
 import { RadioGroup, RadioGroupItem } from "#registry/legion/ui/radio-group";
@@ -35,8 +36,6 @@ describe("RadioGroup", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "After" }));
   });
 
-  // happy-dom lays nothing out, so the classes stand for the target: a 24 px square on the
-  // centre, which the 1 px border does not shrink.
   it("takes the pointer across a 24 px square around each 16 px item", () => {
     render(
       <RadioGroup aria-label="Size">

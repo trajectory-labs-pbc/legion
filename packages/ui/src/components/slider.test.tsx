@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
+
 import { targetSquareClass } from "#registry/legion/lib/target-styles";
 import { Slider } from "#registry/legion/ui/slider";
 
@@ -60,8 +61,6 @@ describe("Slider", () => {
     expect(thumb.getAttribute("aria-label")).toBe("Speed");
   });
 
-  // happy-dom lays nothing out, so the classes stand for the target: a 24 px square on the
-  // centre, which the 1 px border does not shrink.
   // Base UI places the thumb with `position: absolute`, which the square is set against.
   it("takes the pointer across a 24 px square around each 16 px thumb", () => {
     const { container } = render(<Slider defaultValue={[20, 80]} />);
