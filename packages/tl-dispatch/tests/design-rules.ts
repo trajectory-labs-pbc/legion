@@ -532,21 +532,43 @@ function stringConstants(source: ts.SourceFile): Map<string, string> {
   return constants;
 }
 
-/** The words of a class expression: its literals, and the file's constants that it names. */
-function expressionWords(node: ts.Node, constants: ReadonlyMap<string, string>): string[] {
+const CONDITIONS = new Set<ts.SyntaxKind>([
+  ts.SyntaxKind.AmpersandAmpersandToken,
+  ts.SyntaxKind.BarBarToken,
+  ts.SyntaxKind.QuestionQuestionToken,
+]);
+
+/** Whether what `node` holds is added only on some condition: a branch of `?:`, `&&`, `||` or
+ *  `??`, or an object's keys and values, as `cn()` takes them. */
+const conditional = (node: ts.Node) =>
+  ts.isConditionalExpression(node) ||
+  ts.isObjectLiteralExpression(node) ||
+  (ts.isBinaryExpression(node) && CONDITIONS.has(node.operatorToken.kind));
+
+/** The words of a class expression: its literals, and the file's constants that it names; and of
+ *  them, `sure`, those it adds on every branch. */
+function expressionWords(
+  node: ts.Node,
+  constants: ReadonlyMap<string, string>
+): { words: string[]; sure: string[] } {
   const words: string[] = [];
-  const visit = (child: ts.Node) => {
+  const sure: string[] = [];
+  const visit = (child: ts.Node, certain: boolean) => {
     const text =
       ts.isStringLiteralLike(child) || ts.isTemplateLiteralToken(child)
         ? child.text
         : ts.isIdentifier(child)
           ? constants.get(child.text)
           : undefined;
-    if (text !== undefined) words.push(...text.split(/\s+/));
-    ts.forEachChild(child, visit);
+    if (text !== undefined) {
+      words.push(...text.split(/\s+/));
+      if (certain) sure.push(...text.split(/\s+/));
+    }
+    const below = certain && !conditional(child);
+    ts.forEachChild(child, (grandchild) => visit(grandchild, below));
   };
-  visit(node);
-  return words;
+  visit(node, true);
+  return { words, sure };
 }
 
 const HEIGHT = /^(min-h|h|size)-(.+)$/;
@@ -606,8 +628,9 @@ function scriptViolations(
     const opens = mayStripe && !inClass && isClassExpression(node);
     const row = !inRow && isRowElement(node);
     if (row) inRow = true;
-    if (opens && drawsStripe(expressionWords(node, constants), stripes, bare)) {
-      refuse(node, node.getText(), RULES.stripe);
+    if (opens) {
+      const { words, sure } = expressionWords(node, constants);
+      if (drawsStripe(words, stripes, bare, sure)) refuse(node, node.getText(), RULES.stripe);
     }
     if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
       const utilities = node.text.split(/\s+/).map(utilityOf);

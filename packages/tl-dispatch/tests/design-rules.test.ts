@@ -353,6 +353,47 @@ const REFUSED: readonly [string, string, string][] = [
     '<p className="border-l-4 border-l-border hover:border-primary">',
     "coloured left border",
   ],
+  // What one branch of a class expression adds cannot take away what every branch draws.
+  [
+    "tsx",
+    '<p className={cn("border-l-4 border-primary", c && "!border-l-0")} />',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    '<p className={cn("border-l-4 border-primary", c || "!border-l-0")} />',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    '<p className={cn("border-l-4 border-primary", c ?? "!border-l-0")} />',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    '<p className={cn("border-l-4 border-primary", c ? "!border-l-0" : "")} />',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    '<p className={c ? "border-l-4 border-primary" : "!border-l-0"} />',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    '<p className={cn("border-l-4 border-primary", { "!border-l-0": on })} />',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    '<p className={cn("border-l-4 border-primary", c && "[border:solid_var(--border)]")} />',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    '<p className={cn("border-l-4 border-primary", c && "border-l-border")} />',
+    "coloured left border",
+  ],
 ];
 
 const ALLOWED: readonly [string, string][] = [
@@ -472,6 +513,8 @@ const ALLOWED: readonly [string, string][] = [
   ["css", ".r { border-inline: 4px solid; border-color: var(--primary); }"],
   ["css", ".r { border-inline-width: 4px; border-color: var(--primary); }"],
   ["css", ".r { border-color: var(--primary); border-left: 4px; }"],
+  // A reset outside any condition counts.
+  ["tsx", '<p className={cn("border-l-4 border-primary", c && "pl-2", "!border-l-0")} />'],
 ];
 
 /** Controls whose path decides: each file, its text, and the rules it breaks, none if allowed. */
