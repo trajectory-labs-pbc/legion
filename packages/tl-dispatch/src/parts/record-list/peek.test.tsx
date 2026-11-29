@@ -39,6 +39,14 @@ describe("Peek", () => {
     expect(foot?.querySelector("[data-slot=kbd-sequence]")?.textContent).toBe("O");
   });
 
+  test("from 1280 px it is a column beside the list, not over it, so the list's rows end where it starts", () => {
+    const peek = draw(<List onOpen={() => undefined} onPeek={() => undefined} />);
+    const classes = peek.className.split(" ");
+    expect(classes).toContain("xl:static");
+    expect(classes).toContain("xl:shrink-0");
+    expect(classes).toContain("w-120");
+  });
+
   test("Open opens the row's page and Close closes the peek, through the list's commands", () => {
     const opened: string[] = [];
     let closed = 0;
