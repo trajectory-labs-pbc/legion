@@ -75,24 +75,33 @@ export function collectStripe(
 
 /**
  * The position among `words`, the classes of one element, of the left width that draws a stripe,
- * or -1. A left width draws one beside a colour for every edge, unless a neutral left colour of
- * its variant, or of none, overrides it. Two cases read the important mark, as CSS does: an
- * important zero left width takes a normal width away, and a normal neutral left colour loses to
- * an important colour for every edge. With `bare`, a left width with no neutral colour draws one
- * too: the edge then takes the text's colour, as nothing in the app gives it the border's (the UI
- * package's parts take it from `data-slot`).
+ * or -1. A left width draws one beside a colour for every edge, unless a zero left width or a
+ * neutral left colour of its variant, or of none, beats it. Of two declarations for one edge, the
+ * important one wins, as CSS has it. Of two equally important ones, with `ordered` (a stylesheet,
+ * whose words are positions) the later wins; in a class list the order is Tailwind's, which puts
+ * `border-l-0` before `border-l-4` and `border-color` before `border-left-color`. With `bare`, a
+ * left width with no neutral colour draws one too: the edge then takes the text's colour, as
+ * nothing in the app gives it the border's (the UI package's parts take it from `data-slot`).
  */
-function stripeAt(words: readonly string[], stripes: StripeParts, bare: boolean): number {
+function stripeAt(
+  words: readonly string[],
+  stripes: StripeParts,
+  bare: boolean,
+  ordered = false
+): number {
   const strong = (word: string) => stripes.important.has(word);
+  const beats = (a: string, b: string, tie: boolean) =>
+    strong(a) !== strong(b) ? strong(a) : ordered ? Number(a) > Number(b) : tie;
   const colours = words.filter((word) => stripes.edgeColours.has(word));
-  const strongColour = colours.some(strong);
   return words.findIndex((width) => {
     if (!stripes.leftWidths.has(width)) return false;
     const variant = variantOf(width);
     const covers = (set: Set<string>, wins: (word: string) => boolean) =>
       words.some((word) => set.has(word) && wins(word) && [variant, ""].includes(variantOf(word)));
-    const widthTakenAway = !strong(width) && covers(stripes.zeroLefts, strong);
-    const neutralLeftWins = covers(stripes.neutralLefts, (word) => strong(word) || !strongColour);
+    const widthTakenAway = covers(stripes.zeroLefts, (zero) => beats(zero, width, false));
+    const neutralLeftWins = covers(stripes.neutralLefts, (left) =>
+      colours.every((colour) => beats(left, colour, true))
+    );
     if (widthTakenAway || neutralLeftWins) return false;
     if (colours.length > 0) return true;
     return bare && !covers(stripes.neutralEdges, () => true);
@@ -120,7 +129,7 @@ export function stylesheetStripes(declarations: readonly CssDeclaration[]): CssD
       collectStripe(stripes, `${index}`, declaration);
       return `${index}`;
     });
-    const width = rule[stripeAt(words, stripes, false)];
+    const width = rule[stripeAt(words, stripes, false, true)];
     return width === undefined ? [] : [width];
   });
 }

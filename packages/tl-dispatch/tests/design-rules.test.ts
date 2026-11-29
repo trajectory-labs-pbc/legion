@@ -258,6 +258,22 @@ const REFUSED: readonly [string, string, string][] = [
     '<p className="group border-l-4 border-primary"><i className="[.group_&]:border-l-border" /></p>',
     "coloured left border",
   ],
+  // In a stylesheet, of two declarations of equal importance for one edge, the later wins.
+  [
+    "css",
+    ".row { border-left-width: 4px; border-left-color: var(--border); border-color: var(--primary); }",
+    "coloured left border",
+  ],
+  [
+    "css",
+    ".row { border-left-width: 4px; border-left-color: var(--border) !important; border-color: var(--primary) !important; }",
+    "coloured left border",
+  ],
+  [
+    "css",
+    ".a { border-left-width: 0 !important; border-left-width: 4px !important; border-color: var(--primary); }",
+    "coloured left border",
+  ],
 ];
 
 const ALLOWED: readonly [string, string][] = [
@@ -314,6 +330,21 @@ const ALLOWED: readonly [string, string][] = [
   [
     "css",
     ".a { border-width: 0 0 0 4px; border-left-width: 0 !important; border-color: var(--primary); }",
+  ],
+  // Of two declarations of equal importance for one edge, the later wins: in a stylesheet by
+  // its order, in a class list by Tailwind's (`border-color` before `border-left-color`).
+  [
+    "css",
+    ".a { border-left-width: 4px !important; border-left-width: 0 !important; border-color: var(--primary); }",
+  ],
+  [
+    "css",
+    ".row { border-left-width: 4px; border-color: var(--primary); border-left-color: var(--border); }",
+  ],
+  ["tsx", '<p className="border-l-4 !border-l-border !border-primary">'],
+  [
+    "css",
+    ".a { border-left-width: 4px; border-color: var(--primary) !important; border-left-color: var(--border) !important; }",
   ],
   // A variant that names `group` gives no element a left edge of its own.
   ["tsx", '<p className="in-[.group]:!border-l-0">'],
