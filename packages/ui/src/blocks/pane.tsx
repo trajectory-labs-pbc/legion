@@ -19,6 +19,7 @@ function Pane({
   leading,
   properties,
   foot,
+  textAtFoot = false,
   children,
   className,
   ...props
@@ -37,6 +38,8 @@ function Pane({
   properties?: ReactNode;
   /** The record's primary action and what goes with it, at the right. */
   foot?: ReactNode;
+  /** `children` sit at the body's foot when they are shorter than it, as a chat's newest turn does. */
+  textAtFoot?: boolean;
   children?: ReactNode;
 }) {
   return (
@@ -74,7 +77,10 @@ function Pane({
           </div>
           {properties}
           {isDrawn(children) ? (
-            <div className={cn(textBoxClass, "px-gutter")} data-slot="pane-text">
+            <div
+              className={cn(textBoxClass, "px-gutter", textAtFoot && "flex-1 justify-end")}
+              data-slot="pane-text"
+            >
               {children}
             </div>
           ) : null}

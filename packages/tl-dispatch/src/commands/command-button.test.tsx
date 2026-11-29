@@ -54,6 +54,24 @@ describe("CommandButton", () => {
     expect(search?.dataset.variant).toBe("ghost");
   });
 
+  test("with showKey, the button shows its key after the label, muted, for the eye alone", () => {
+    const { container } = mount(
+      <>
+        <Shell fired={[]} />
+        <CommandButton commandId="global.create" showKey />
+        <CommandButton commandId="global.search" />
+      </>
+    );
+    const [create, search] = container.querySelectorAll("button");
+    const key = create?.querySelector<HTMLElement>("[data-slot=button-key]");
+    expect(key?.textContent).toBe("C");
+    expect(key?.getAttribute("aria-hidden")).toBe("true");
+    expect(key?.classList.contains("text-muted-foreground")).toBe(true);
+    // A touch screen has no key to press.
+    expect(key?.classList.contains("pointer-coarse:hidden")).toBe(true);
+    expect(search?.querySelector("[data-slot=button-key]")).toBeNull();
+  });
+
   test("a label replaces the catalog's and keeps the command's run", () => {
     const fired: string[] = [];
     const { container } = mount(

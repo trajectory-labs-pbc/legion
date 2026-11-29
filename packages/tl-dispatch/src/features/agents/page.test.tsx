@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
 
@@ -85,10 +85,10 @@ function Where() {
 }
 const where = () => screen.getByRole("status").textContent;
 
-async function draw(path: string) {
+async function draw(path: string, states: Record<string, { unread_replies: number }> = {}) {
   answerReads(["/api/v1/agents"], () => json(AGENTS));
   answerReads(["/api/v1/inbox", "/api/v1/me/replies"], () => json([]));
-  answerReads(["/api/v1/me/agents/state"], () => json({}));
+  answerReads(["/api/v1/me/agents/state"], () => json(states));
   // The peek's last messages.
   answerReads(
     AGENTS.map(({ session_id }) => `/api/v1/agents/${session_id}/messages`),
@@ -164,6 +164,8 @@ describe("the Agents page", () => {
       },
     ]);
     const peek = screen.getByTestId("agent-peek");
+    // A turn's text is read once per animation frame, so it lands a frame after the replay.
+    await within(peek).findByText("It waited on a lock.");
     const turns = [...peek.querySelectorAll("article")];
     expect(turns.map((turn) => [turn.dataset.from, turn.textContent?.includes("lock")])).toEqual([
       ["person", false],
@@ -175,5 +177,22 @@ describe("the Agents page", () => {
     // Its tool call is the conversation's; the peek shows the text alone.
     expect(turns[1]?.textContent).not.toContain("status");
     expect(peek.querySelector("[data-slot=peek-turns]")?.classList.contains("text-sm")).toBe(true);
+    // The turns sit at the body's foot, the newest above the Open button.
+    expect(peek.querySelector("[data-slot=pane-text]")?.classList.contains("justify-end")).toBe(
+      true
+    );
+    // What the registry says of it is named for what it is: a role and a directory.
+    const properties = [...peek.querySelectorAll("[data-slot=property] dt")].map(
+      (term) => term.textContent
+    );
+    expect(properties).toEqual(["Directory"]);
+  });
+
+  test("the Needs you band carries its rows' mark, their sum, so every band's name starts on one edge", async () => {
+    const session = AGENTS[0]?.session_id ?? "";
+    await draw("/agents", { [session]: { unread_replies: 2 } });
+    const [band] = document.querySelectorAll("[data-slot=group-header]");
+    expect(band?.textContent).toContain("Needs you");
+    expect(band?.querySelector("[data-slot=attention-mark]")?.textContent).toBe("2");
   });
 });
