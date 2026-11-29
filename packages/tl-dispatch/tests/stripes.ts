@@ -7,9 +7,9 @@ import { type CssDeclaration, specificity, split, varNames } from "./css";
 const NEUTRAL_EDGE = new Set(["--border", "--sidebar-border", "--input", "--muted"]);
 const LEFT_EDGE = /^border-(left|inline-start|inline)(-color)?$/;
 const LEFT_COLOUR = /^border-(left|inline-start|inline)-color$/;
-// `border-inline` and its width set the right edge as they set the left one.
-const LEFT_WIDTH = /^border-(left|inline-start)-width$/;
-const LEFT_SHORTHAND = /^border-(left|inline-start)$/;
+// `border-inline` and its width set the left edge too; a right-edge reset is not read.
+const LEFT_WIDTH = /^border-(left|inline-start|inline)-width$/;
+const LEFT_SHORTHAND = /^border-(left|inline-start|inline)$/;
 const WIDTH_TOKEN = /^(thin|medium|thick|[\d.]+[a-z%]*|var\(--[\w-]+-width(,.*)?\))$/i;
 const STYLE_TOKEN = /^(none|hidden|dotted|dashed|solid|double|groove|ridge|inset|outset)$/i;
 const ZERO = /^0(px)?$/;

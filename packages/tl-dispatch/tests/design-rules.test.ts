@@ -537,6 +537,21 @@ const REFUSED: readonly [string, string, string][] = [
     'const EDGE = { "!border-l-0": on };\n<p className={cn("border-l-4 border-primary", EDGE)} />;',
     "coloured left border",
   ],
+  // `border-inline` and its width set the left edge, and a reset of the right edge is not read, so
+  // they count as a left edge, as on main.
+  [
+    "css",
+    ".r { border-style: solid; border-inline-width: 4px; border-right-width: 0; border-color: var(--primary); }",
+    "coloured left border",
+  ],
+  [
+    "css",
+    ".r { border-inline: 4px solid; border-right-width: 0; border-color: var(--primary); }",
+    "coloured left border",
+  ],
+  ["tsx", '<p className="border-x-4 border-r-0 border-primary" />;', "coloured left border"],
+  ["css", ".r { border-inline: 4px solid; border-color: var(--primary); }", "coloured left border"],
+  ["css", ".r { border-inline-width: 4px; border-color: var(--primary); }", "coloured left border"],
 ];
 
 const ALLOWED: readonly [string, string][] = [
@@ -652,9 +667,7 @@ const ALLOWED: readonly [string, string][] = [
   // A later one-value `border-width` gives every edge one width, as the `border` shorthand does.
   ["css", ".a { border-left-width: 4px; border-width: 1px; border-color: var(--primary); }"],
   ["css", ".a { border-left-width: 4px; border-width: 0; border-color: var(--primary); }"],
-  // `border-inline` sets the right edge as the left one; a left shorthand with no style draws no edge.
-  ["css", ".r { border-inline: 4px solid; border-color: var(--primary); }"],
-  ["css", ".r { border-inline-width: 4px; border-color: var(--primary); }"],
+  // A left shorthand with no style draws no edge.
   ["css", ".r { border-color: var(--primary); border-left: 4px; }"],
   // A reset outside any condition counts.
   ["tsx", '<p className={cn("border-l-4 border-primary", c && "pl-2", "!border-l-0")} />'],
