@@ -504,9 +504,10 @@ async function cutRows(page: Page): Promise<Locator> {
 async function targetFaults(control: Locator): Promise<{ misses: string[]; meets: string[] }> {
   await control.scrollIntoViewIfNeeded();
   return control.evaluate(
-    (element, { controls, holders, small, target: side }) => {
-      // A small control's target is its square, or for cut text a band as wide as the text, even
-      // where upstream's floor makes the button taller; any other control's target, and a control
+    (element, { controls, holders, small, side }) => {
+      // A small control's target is its square, or for cut text the band PT2 names, as wide as
+      // the text. Below 1280 px upstream's floor makes that button 44 px tall, but its target, for
+      // misses and meets alike, stays the 24 px band. Any other control's target, and a control
       // not drawn, is its box.
       const drawn = (box: DOMRect) => box.width > 1 && box.height > 1;
       const targetOf = (at: Element) => {
@@ -558,7 +559,7 @@ async function targetFaults(control: Locator): Promise<{ misses: string[]; meets
       });
       return { misses, meets };
     },
-    { controls: CONTROLS, holders: HOLDERS, small: SMALL_CONTROLS, target: TARGET }
+    { controls: CONTROLS, holders: HOLDERS, small: SMALL_CONTROLS, side: TARGET }
   );
 }
 
