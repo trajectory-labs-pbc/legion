@@ -6,11 +6,11 @@ import { type CssDeclaration, specificity, split, varNames } from "./css";
 /** The colours a left edge may take: the theme's neutral borders, the muted fill that a row
  *  card's edge takes, or none. */
 const NEUTRAL_EDGE = new Set(["--border", "--sidebar-border", "--input", "--muted"]);
-const LEFT_EDGE = /^border-(left|inline-start|inline)(-color)?$/;
-const LEFT_COLOUR = /^border-(left|inline-start|inline)-color$/;
 // `border-inline` and its width set the left edge too; a right-edge reset is not read.
-const LEFT_WIDTH = /^border-(left|inline-start|inline)-width$/;
-const LEFT_SHORTHAND = /^border-(left|inline-start|inline)$/;
+const LEFT = "border-(?:left|inline-start|inline)";
+const LEFT_SHORTHAND = new RegExp(`^${LEFT}$`);
+const LEFT_COLOUR = new RegExp(`^${LEFT}-color$`);
+const LEFT_WIDTH = new RegExp(`^${LEFT}-width$`);
 const WIDTH_TOKEN = /^(thin|medium|thick|[\d.]+[a-z%]*|var\(--[\w-]+-width(,.*)?\))$/i;
 const STYLE_TOKEN = /^(none|hidden|dotted|dashed|solid|double|groove|ridge|inset|outset)$/i;
 const ZERO = /^0(px)?$/;
@@ -18,7 +18,7 @@ const ZERO = /^0(px)?$/;
 /** Whether a left edge's colour, or its shorthand's, is coloured: a left edge may take only a
  *  neutral colour. */
 export const colouredLeft = (property: string, value: string) =>
-  LEFT_EDGE.test(property) && colouredEdge(property, value);
+  (LEFT_SHORTHAND.test(property) || LEFT_COLOUR.test(property)) && colouredEdge(property, value);
 
 /** Whether an edge's colour, or a border shorthand's, is other than a neutral border or none. A
  *  shorthand's `*-width` token is its width, as `var(--border-width)` is. */
@@ -57,7 +57,7 @@ function leftWidthOf(value: string): boolean {
  *  for one edge the heavier selector wins, and of two equally heavy ones the later. */
 export const noStripes = () => ({
   leftWidths: new Set<string>(),
-  zeroLefts: new Set<string>(),
+  leftResets: new Set<string>(),
   edgeColours: new Set<string>(),
   neutralLefts: new Set<string>(),
   neutralEdges: new Set<string>(),
@@ -82,11 +82,11 @@ export function collectStripe(
   }
   if (important) stripes.important.add(name);
   if (LEFT_WIDTH.test(property)) {
-    (ZERO.test(value) ? stripes.zeroLefts : stripes.leftWidths).add(name);
+    (ZERO.test(value) ? stripes.leftResets : stripes.leftWidths).add(name);
   }
   // A `border-width` with no left width of its own gives the left edge the right edge's.
   if (property === "border-width") {
-    (leftWidthOf(value) ? stripes.leftWidths : stripes.zeroLefts).add(name);
+    (leftWidthOf(value) ? stripes.leftWidths : stripes.leftResets).add(name);
   }
   if (LEFT_SHORTHAND.test(property)) {
     // A left shorthand with no width gives the left edge `medium`, and one with no colour the text's;
@@ -95,7 +95,7 @@ export function collectStripe(
     const width = tokens.find((token) => WIDTH_TOKEN.test(token)) ?? "medium";
     const style = tokens.find((token) => STYLE_TOKEN.test(token)) ?? "none";
     const drawn = !/^(none|hidden)$/i.test(style) && !ZERO.test(width);
-    (drawn ? stripes.leftWidths : stripes.zeroLefts).add(name);
+    (drawn ? stripes.leftWidths : stripes.leftResets).add(name);
     const colour = tokens.find(
       (token) => !WIDTH_TOKEN.test(token) && (token === "transparent" || varNames(token).length > 0)
     );
@@ -106,7 +106,7 @@ export function collectStripe(
     }
   }
   if (property === "border") {
-    stripes.zeroLefts.add(name);
+    stripes.leftResets.add(name);
     (colouredEdge(property, value) ? stripes.edgeColours : stripes.neutralEdges).add(name);
   }
   if (property === "border-color") {
@@ -165,7 +165,7 @@ function stripeAt(
     const variant = variantOf(width);
     const covers = (set: Set<string>, among: readonly string[], wins: (word: string) => boolean) =>
       among.some((word) => set.has(word) && wins(word) && [variant, ""].includes(variantOf(word)));
-    const widthTakenAway = covers(stripes.zeroLefts, sure, (zero) => beats(zero, width));
+    const widthTakenAway = covers(stripes.leftResets, sure, (reset) => beats(reset, width));
     const neutralLeftWins = covers(
       stripes.neutralLefts,
       sure,

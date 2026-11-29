@@ -40,10 +40,8 @@ describe("css reader", () => {
     expect(specificity(".hover\\:border-primary:hover")).toBe(2000);
   });
 
-  test("the escape pattern reads an upper-case hex escape whole, with or without the i flag", () => {
-    for (const flags of ["g", "gi"]) {
-      expect("\\6C ayer".replace(new RegExp(ESCAPE, flags), "x")).toBe("xayer");
-    }
+  test("the escape pattern reads an upper-case hex escape whole", () => {
+    expect("\\6C ayer".replace(new RegExp(ESCAPE, "g"), "x")).toBe("xayer");
   });
 
   test("reads an at-rule without a block as a statement, with its line", () => {

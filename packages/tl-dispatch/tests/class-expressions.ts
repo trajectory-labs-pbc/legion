@@ -68,13 +68,9 @@ function constantWords(name: ts.Identifier, checker: ts.TypeChecker): ElementWor
     const lookup =
       value !== undefined &&
       (ts.isObjectLiteralExpression(value) || ts.isArrayLiteralExpression(value));
-    const text = lookup
-      ? classWords(value)
-          .map(({ word }) => word)
-          .join(" ")
-      : literal(value);
-    if (text === undefined) continue;
-    words.push(...text.split(/\s+/));
+    const found = lookup ? classWords(value).map(({ word }) => word) : literal(value)?.split(/\s+/);
+    if (found === undefined) continue;
+    words.push(...found);
     fixed &&= !lookup && (ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const) !== 0;
   }
   return words.length === 0 ? undefined : { words, sure: fixed ? words : [] };
