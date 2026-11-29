@@ -21,13 +21,14 @@ import {
   runOutcome,
   runsFailedFirst,
   useDeliveryTimeline,
-  useTimelineAnsweredAt,
 } from "@/data/delivery";
+import { deliveryFacetFields, facetPicked } from "@/data/delivery-filters";
 import { useAddress } from "@/navigation/hooks";
 import { DeliverySettingsForm } from "@/parts/delivery-settings";
 import { PullRequestLink, PullRequestRef } from "@/parts/refs";
 import { SourceFreshness } from "@/parts/source-freshness";
 import { useDocumentTitle } from "@/upstream/shell";
+import { DeliveryFilterChips, DeliveryFilterControls, useDeliveryAddress } from "./filters";
 import {
   ChartSlot,
   countPoints,
@@ -237,9 +238,15 @@ function RunRow({ run, now }: { run: DeliveryRun; now: Date }): ReactNode {
 }
 
 /** The window's measures, its days of deploys and merges, its runs, failed first, and its merges,
- *  newest first. The days show only when the window has a merge or a run to draw, and a click on
- *  one narrows the window to it. */
-export function DeliveryBody({ data }: { data: DeliveryTimelineWithMeasures }): ReactNode {
+ *  newest first, each as the filters leave them (`filtered`, when any is set). The days show only
+ *  when the window has a merge or a run to draw, and a click on one narrows the window to it. */
+export function DeliveryBody({
+  data,
+  filtered = false,
+}: {
+  data: DeliveryTimelineWithMeasures;
+  filtered?: boolean;
+}): ReactNode {
   const [now] = useState(() => new Date());
   const setWindow = useSetWindow();
   const runs = runsFailedFirst(data);
@@ -287,7 +294,9 @@ export function DeliveryBody({ data }: { data: DeliveryTimelineWithMeasures }): 
         </Heading>
         {merges.length === 0 ? (
           <Text render={<p />} tone="muted">
-            Nothing merged in this window.
+            {filtered
+              ? "No merge of this window matches the filters."
+              : "Nothing merged in this window."}
           </Text>
         ) : (
           <div className="-mx-gutter">
@@ -323,25 +332,53 @@ function DeliverySetUp(): ReactNode {
   );
 }
 
+/** No facet counts: the Filter menu's fields before the timeline is answered, which list only
+ *  the values the address picks. */
+const NO_FACETS = {
+  components: null,
+  facet_counts: null,
+  issue_titles: null,
+  session_groups: null,
+};
+
 /** `/delivery`: the window's measures on their targets, the timeline of its merges and deploys,
  *  and its runs and merges as rows. `window`, or `from` and `to`, name the window as upstream reads
- *  and writes them, and the header's control sets it; until Delivery is set up, the page holds the
- *  settings form and no window. */
+ *  and writes them, and the header's control sets it. The header's search box and Filter menu
+ *  narrow every part to the pull requests that match, as upstream's facets do (`q` and each
+ *  facet's key, once for each value), and each picked facet is a chip under the header. Until
+ *  Delivery is set up, the page holds the settings form and no window or filter. */
 export function DeliveryPage(): ReactNode {
   useDocumentTitle("Delivery · Dispatch");
   const { search } = useAddress();
-  const read = useDeliveryTimeline(search);
-  const answeredAt = useTimelineAnsweredAt(search);
+  const { read, answeredAt } = useDeliveryTimeline(search);
+  const { filters, setFilters } = useDeliveryAddress();
+  const fields = deliveryFacetFields(read.state === "ready" ? read.data : NO_FACETS, filters);
   const { control, range } = useWindowControl();
   const notSetUp = isNotSetUp(read);
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      <DeliveryHeader current="delivery" end={notSetUp ? null : control} />
+      <DeliveryHeader
+        current="delivery"
+        end={
+          notSetUp ? null : (
+            <>
+              <DeliveryFilterControls fields={fields} filters={filters} onChange={setFilters} />
+              {control}
+            </>
+          )
+        }
+      />
       {notSetUp ? null : range}
+      {notSetUp ? null : (
+        <DeliveryFilterChips fields={fields} filters={filters} onChange={setFilters} />
+      )}
       <DeliveryRead noun="the delivery timeline" read={read} setUp={<DeliverySetUp />}>
         {(data) => (
           <>
-            <DeliveryBody data={data} />
+            <DeliveryBody
+              data={data}
+              filtered={facetPicked(filters) || filters.search.trim() !== ""}
+            />
             <SourceFreshness freshness={data.freshness} readAtMs={answeredAt} />
           </>
         )}

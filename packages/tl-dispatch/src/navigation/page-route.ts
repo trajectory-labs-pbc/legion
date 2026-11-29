@@ -6,6 +6,12 @@ import { fillPath, type PathParams } from "./path";
 /** The search keys a page reads, each optional. */
 export type PageSearch<Search extends string> = { readonly [Key in Search]?: string };
 
+/** The search keys a move writes: a list writes its key once for each value, in its order, as a
+ *  repeatable filter is written (`?repo=a&repo=b`). */
+export type PageSearchValues<Search extends string> = {
+  readonly [Key in Search]?: string | readonly string[];
+};
+
 /** A read a page makes first, which a link may start before the page opens. */
 export interface Prefetch {
   start(client: PrefetchClient): Promise<void>;
@@ -71,13 +77,14 @@ export function pageRoute<
 export function pageHref<Path extends string, Search extends string>(
   page: RoutePath<Path, Search>,
   params?: PathParams<Path>,
-  search?: PageSearch<Search>
+  search?: PageSearchValues<Search>
 ): string {
   const path = fillPath(page.path, params ?? {});
   const query = new URLSearchParams();
   for (const key of page.search ?? []) {
     const value = search?.[key];
-    if (value !== undefined) query.set(key, value);
+    if (typeof value === "string") query.set(key, value);
+    else for (const one of value ?? []) query.append(key, one);
   }
   const text = query.toString();
   return text === "" ? path : `${path}?${text}`;

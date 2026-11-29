@@ -10,6 +10,7 @@ This list holds the window, the timeline's ways to reach a day and a run, and th
 | Timeline | yes |
 | Setup | yes |
 | Freshness | yes |
+| Filters | yes |
 
 | ID | Region | Item | Mark | Note |
 | --- | --- | --- | --- | --- |
@@ -26,3 +27,9 @@ This list holds the window, the timeline's ways to reach a day and a run, and th
 | DLV-11 | Freshness | While the page's live socket is open, the reconciled and event sources say Live, aged by the last change; while it is lost they say Reconnecting, in red. | | |
 | DLV-12 | Freshness | The pull requests GitHub can no longer give are counted on a red row of their own. | | |
 | DLV-13 | Freshness | The Pipeline page shows the same line from its own answer. | | |
+| DLV-14 | Filters | The search box finds pull requests by title or id: it writes `?q=` as it is typed, and Dispatch is asked once the typing rests; a search of spaces writes none. | | |
+| DLV-15 | Filters | Nine facets narrow the window (Rework, Deployed, Repository, Parent agent, Session, Dispatch issue, Priority, Component, Author), each value with the count Dispatch gives it, Rework and Deployed in their order and the rest busiest first; a facet with no value in the window and none picked is left out, and a picked value the window lacks stays listed. | changed | Upstream draws the nine as a column of pickers beside the chart, each with its own search box. The fork lists them in one Filter menu in the header, as the Agents page does: a field opens its values, and a field of more than seven values gets the box that narrows them. |
+| DLV-16 | Filters | A picked value writes its facet's key once for each value (`?repo=a&repo=b`), and Dispatch reads the timeline with the facet applied under its own parameter (`parent_agent` for Parent agent). | | |
+| DLV-17 | Filters | A value reads in words: a placeholder by its cause (No issue, No priority, No component, No session), an issue with its title, a component by its title with how many sub-components picking it includes, and a session group by its name. | | |
+| DLV-18 | Filters | What is picked is shown, and can be cleared one facet at a time. | changed | Upstream's picker says how many values it holds and is cleared value by value; the fork names each picked facet in a chip under the header, its values in words, and the chip's × clears the facet. |
+| DLV-19 | Filters | A change of window keeps the filters, and a change of filter keeps the window. | | |

@@ -1,13 +1,23 @@
 // Upstream's delivery logic, unchanged. Only src/data reads it.
 
 export { colorKeyFor } from "@upstream-dispatch/features/delivery/lib/colorScale";
-export type { Filters } from "@upstream-dispatch/features/delivery/lib/facets";
-export { PLACEHOLDER_LABELS } from "@upstream-dispatch/features/delivery/lib/facets";
+export {
+  DEPLOYED_LABELS,
+  type DeployedFacet,
+  FACET_KEYS,
+  FACET_PARAMS,
+  type FacetKey,
+  type Filters,
+  PLACEHOLDER_LABELS,
+  REWORK_LABELS,
+  type ReworkFacet,
+} from "@upstream-dispatch/features/delivery/lib/facets";
 export {
   type DeliveryFreshness,
   type FreshnessRow,
   sourceFreshness,
 } from "@upstream-dispatch/features/delivery/lib/freshness";
+export { parentAgentLabel } from "@upstream-dispatch/features/delivery/lib/parentAgent";
 export {
   type WaitingMerge,
   waitingSeries,

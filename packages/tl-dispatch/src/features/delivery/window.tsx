@@ -20,10 +20,9 @@ import {
   WINDOW_PRESETS,
   type WindowChoice,
   windowLastDay,
-  windowSearch,
 } from "@/data/delivery";
-import { useAddress, usePageNavigate } from "@/navigation/hooks";
-import { routes } from "@/navigation/routes";
+import { useAddress } from "@/navigation/hooks";
+import { useDeliveryAddress } from "./filters";
 
 const CUSTOM = "custom";
 
@@ -42,11 +41,10 @@ function windowText(choice: WindowChoice): string {
   return first === last ? dateText(first) : `${dateText(first)} – ${dateText(last)}`;
 }
 
-/** Writes a window into the address, as upstream does: in place, so Back leaves the page. */
+/** Writes a window into the address, as upstream does: in place, so Back leaves the page, and
+ *  the filters stay. */
 export function useSetWindow(): (choice: WindowChoice) => void {
-  const navigate = usePageNavigate();
-  return (choice) =>
-    navigate(routes.delivery.delivery, { search: windowSearch(choice), replace: true });
+  return useDeliveryAddress().setWindow;
 }
 
 /**

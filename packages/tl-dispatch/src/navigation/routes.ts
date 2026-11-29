@@ -79,7 +79,24 @@ export const routes = {
     settings: routePath({ path: "/settings" }),
   },
   delivery: {
-    delivery: routePath({ path: "/delivery", search: ["window", "from", "to"] }),
+    delivery: routePath({
+      path: "/delivery",
+      search: [
+        "window",
+        "from",
+        "to",
+        "q",
+        "repo",
+        "parentAgent",
+        "session",
+        "issue",
+        "priority",
+        "component",
+        "author",
+        "rework",
+        "deployed",
+      ],
+    }),
     pipeline: routePath({ path: "/pipeline", search: ["at"] }),
   },
   "machine-login": {

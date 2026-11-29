@@ -844,5 +844,16 @@
     ],
     "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
     "sha256": "ba157f6595b52c97c4ed8cee4d83f9542e8e658b35383b87b1aa94fbcc0ece72"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/delivery/FacetPanel.tsx",
+    "part": "*",
+    "copy": "src/features/delivery/filters.tsx",
+    "also": [
+      "src/data/delivery-filters.ts",
+      "src/parts/filter-menu/filter-menu.tsx"
+    ],
+    "commit": "1ffc8dec7e789c9cb2374f10a8d69069edff73ed",
+    "sha256": "ef9bb6429acf8ff73c3b96a03e97f8f3b5eaa0fdea48c134207ea661b1957481"
   }
 ]

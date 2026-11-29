@@ -526,6 +526,158 @@ const saved: DeliverySettings = {
   updated_by: { id: "alice@example.com", kind: "user" },
 };
 
+describe("Delivery's filters", () => {
+  /** A window whose pull requests the server counted under three facets. */
+  const counted: DeliveryTimelineWithMeasures = {
+    ...quiet,
+    facet_counts: {
+      parent_agent: { "group:g1": 2 },
+      repo: { "acme/gadgets": 1, "acme/widgets": 3 },
+      rework: { rework: 1, value: 3 },
+    },
+    session_groups: [
+      {
+        created_at: range.from,
+        created_by: { id: "octocat", kind: "user" },
+        updated_by: { id: "octocat", kind: "user" },
+        id: "g1",
+        name: "Crew",
+        sessions: ["s1"],
+        updated_at: range.from,
+      },
+    ],
+  };
+  const param = (name: string) => new URLSearchParams(searchNow() ?? "").getAll(name);
+
+  /** Draws Delivery at `path`, answered with `body`, beside the address. */
+  async function draw(path: string, body = counted) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const live = fakeDeliveryLive(client);
+    renderApp(
+      <>
+        <DeliveryPage />
+        <Address />
+      </>,
+      { client, path }
+    );
+    live.answer(await live.subscription("timeline"), body);
+    await screen.findByRole("region", { name: "Source freshness" });
+    return live;
+  }
+  async function openField(name: string) {
+    await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+    await screen.findByRole("menu");
+    await userEvent.click(screen.getByRole("menuitem", { name }));
+    return screen.findAllByRole("menuitemcheckbox");
+  }
+  const named = (items: readonly HTMLElement[], label: string) =>
+    items.find((entry) => entry.textContent?.startsWith(label)) as HTMLElement;
+
+  test("DLV-14 the search box writes `q`, and Dispatch is asked for the text once the typing rests", async () => {
+    const live = await draw("/delivery");
+    try {
+      const box = screen.getByRole("searchbox", { name: "Search pull requests" });
+      await userEvent.type(box, "fix");
+      expect(param("q")).toEqual(["fix"]);
+      await waitFor(() => expect(live.timelineQuery()).toBe("q=fix"));
+      // A search of spaces writes no `q` and asks for every pull request.
+      await userEvent.clear(box);
+      await userEvent.type(box, "  ");
+      expect(param("q")).toEqual([]);
+      await waitFor(() => expect(live.timelineQuery()).toBe(""));
+    } finally {
+      live.stop();
+    }
+  });
+
+  test("DLV-15 the Filter menu lists the facets the window has values for, each value with its count", async () => {
+    const live = await draw("/delivery");
+    try {
+      await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+      await screen.findByRole("menu");
+      expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+        "Rework",
+        "Deployed",
+        "Repository",
+        "Parent agent",
+      ]);
+      await userEvent.click(screen.getByRole("menuitem", { name: "Repository" }));
+      const repos = await screen.findAllByRole("menuitemcheckbox");
+      expect(repos.map((entry) => entry.textContent)).toEqual(["acme/widgets3", "acme/gadgets1"]);
+    } finally {
+      live.stop();
+    }
+  });
+
+  test("DLV-16 a tick writes the facet's key once for each value, and Dispatch reads it under its own name", async () => {
+    const live = await draw("/delivery");
+    try {
+      await userEvent.click(named(await openField("Repository"), "acme/widgets"));
+      // The menu stays open for the next value.
+      await userEvent.click(named(await screen.findAllByRole("menuitemcheckbox"), "acme/gadgets"));
+      expect(param("repo")).toEqual(["acme/widgets", "acme/gadgets"]);
+      await waitFor(() =>
+        expect(live.timelineQuery()).toBe("repo=acme%2Fwidgets&repo=acme%2Fgadgets")
+      );
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+      const crew = named(await openField("Parent agent"), "Crew");
+      await userEvent.click(crew);
+      expect(param("parentAgent")).toEqual(["group:g1"]);
+      await waitFor(() => expect(live.timelineQuery()).toContain("parent_agent=group%3Ag1"));
+    } finally {
+      live.stop();
+    }
+  });
+
+  test("DLV-18 each picked facet is a chip under the header, in words, and its \u00d7 removes it", async () => {
+    const live = await draw(
+      "/delivery?repo=acme%2Fwidgets&repo=acme%2Fgadgets&parentAgent=group%3Ag1"
+    );
+    try {
+      expect(
+        screen.getByRole("button", { name: "Remove the filter Parent agent is Crew" })
+      ).toBeDefined();
+      await userEvent.click(
+        screen.getByRole("button", {
+          name: "Remove the filter Repository is any of acme/widgets, acme/gadgets",
+        })
+      );
+      expect(param("repo")).toEqual([]);
+      expect(param("parentAgent")).toEqual(["group:g1"]);
+    } finally {
+      live.stop();
+    }
+  });
+
+  test("DLV-19 a window kept beside the filters: a preset keeps the facets, and a tick keeps the window", async () => {
+    const live = await draw("/delivery?window=7d&rework=rework");
+    try {
+      await userEvent.click(named(await openField("Repository"), "acme/widgets"));
+      expect(param("window")).toEqual(["7d"]);
+      expect(param("rework")).toEqual(["rework"]);
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+      await userEvent.click(screen.getByRole("button", { name: /^Window:/ }));
+      await userEvent.click(await screen.findByRole("menuitemradio", { name: "Last 28 days" }));
+      expect(param("window")).toEqual([]);
+      expect(param("rework")).toEqual(["rework"]);
+      expect(param("repo")).toEqual(["acme/widgets"]);
+    } finally {
+      live.stop();
+    }
+  });
+
+  test("a window with merges, none of which match, says the filters left none", async () => {
+    const live = await draw("/delivery?q=nothing");
+    try {
+      expect(screen.getByText("No merge of this window matches the filters.")).toBeDefined();
+    } finally {
+      live.stop();
+    }
+  });
+});
+
 describe("Delivery before it is set up", () => {
   test("DLV-7 the page holds the settings form in the timeline's place, and a save brings the timeline", async () => {
     const user = userEvent.setup();
