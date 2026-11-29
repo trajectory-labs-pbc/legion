@@ -4,17 +4,15 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { REFERENCE_HINT } from "@/data/reference-picker";
 import { mount } from "../../../tests/mount";
 import { tooltipOf } from "../../../tests/react";
-import { ComposerLines, MACHINE_LABEL, PARTS_KEY } from "./composer-tools";
+import { ComposerLines, ComposerStatus, MACHINE_LABEL, PARTS_KEY } from "./composer-tools";
 
 const HINT = { id: "hint", text: "Pick with @" };
 
-describe("ComposerLines", () => {
+describe("ComposerLines and ComposerStatus", () => {
   test("LV-55 the line on the latest switch quotes the session's answer, as a status", () => {
     mount(
-      <ComposerLines
-        hint={HINT}
+      <ComposerStatus
         notice={undefined}
-        place={undefined}
         status={{
           words: "The session answered: ",
           reply: { body: "Model set to anthropic/opus.", id: "m2", tree: undefined },
@@ -28,10 +26,8 @@ describe("ComposerLines", () => {
 
   test("LV-56 the notice says why a session offers no picker", () => {
     mount(
-      <ComposerLines
-        hint={HINT}
+      <ComposerStatus
         notice="This session switches its model and thinking level only at its own terminal."
-        place={undefined}
         status={undefined}
       />
     );
@@ -47,12 +43,7 @@ describe("ComposerLines", () => {
     mount(
       <>
         <textarea aria-describedby="hint" aria-label="Message" />
-        <ComposerLines
-          hint={{ id: "hint", text: REFERENCE_HINT }}
-          notice={undefined}
-          place={undefined}
-          status={undefined}
-        />
+        <ComposerLines hint={{ id: "hint", text: REFERENCE_HINT }} place={undefined} />
       </>
     );
     expect(screen.getByRole("textbox", { name: "Message" })).toHaveAccessibleDescription(
@@ -64,9 +55,7 @@ describe("ComposerLines", () => {
     mount(
       <ComposerLines
         hint={HINT}
-        notice={undefined}
         place={{ kind: "listed", host: "build-host", dir: "/workspaces/planner" }}
-        status={undefined}
       />
     );
 
@@ -82,15 +71,21 @@ describe("ComposerLines", () => {
     expect((await tooltipOf(dir)).text).toBe("/workspaces/planner");
   });
 
-  test("LV-61 a session the live list no longer holds may have ended", () => {
+  test("LV-52 the caption line holds the place at its left and the settings at its right", () => {
     mount(
       <ComposerLines
         hint={HINT}
-        notice={undefined}
-        place={{ kind: "unlisted" }}
-        status={undefined}
+        place={{ kind: "listed", host: "build-host", dir: "/workspaces/planner" }}
+        settings={<span>anthropic/opus</span>}
       />
     );
+    const line = screen.getByText("build-host").closest('[data-slot="composer-caption"]');
+    const settings = within(line as HTMLElement).getByText("anthropic/opus").parentElement;
+    expect(settings?.className.split(" ")).toContain("ml-auto");
+  });
+
+  test("LV-61 a session the live list no longer holds may have ended", () => {
+    mount(<ComposerLines hint={HINT} place={{ kind: "unlisted" }} />);
     expect(screen.getByText("Not in the live session list — it may have ended.")).toBeDefined();
   });
 });

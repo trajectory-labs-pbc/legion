@@ -32,8 +32,9 @@ export interface PickerOptionGroup<Value extends string> {
 }
 
 /**
- * A menu in the composer's foot row, in shadcn's Model Selector shape: its trigger names the value
- * in force, and the menu lists the values offered, grouped under their headings. A pick of a value
+ * A menu in the composer's foot row or in the line under the box, in shadcn's Model Selector
+ * shape: its trigger names the value in force, and the menu lists the values offered, grouped
+ * under their headings. A pick of a value
  * other than the one in force hands it to `onPick`. While `held` (a switch is out), the menu still
  * opens and its keys still move, but no value takes a pick, and its first line says why. The
  * arrows move through the values, Enter picks one, and Escape or leaving closes the menu with no
@@ -42,6 +43,7 @@ export interface PickerOptionGroup<Value extends string> {
 export function PickerMenu<Value extends string>({
   name,
   icon: Icon,
+  quiet = false,
   value,
   empty,
   groups,
@@ -52,6 +54,9 @@ export function PickerMenu<Value extends string>({
   name: string;
   /** A glyph the trigger leads with, before the value. */
   icon?: LucideIcon;
+  /** A small muted trigger with no chevron, for a caption line: the value alone, as a chat names
+   *  its model under the box. */
+  quiet?: boolean;
   value: Value | undefined;
   /** What the trigger says while no value is in force: "model default". */
   empty?: string;
@@ -66,7 +71,11 @@ export function PickerMenu<Value extends string>({
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <InputGroupButton aria-label={`${name}: ${current}`} className="max-w-56" size="sm" />
+          <InputGroupButton
+            aria-label={`${name}: ${current}`}
+            className={quiet ? "max-w-56 font-normal text-muted-foreground" : "max-w-56"}
+            size={quiet ? "xs" : "sm"}
+          />
         }
       >
         {Icon === undefined ? null : <Icon aria-hidden data-icon="inline-start" />}
@@ -74,7 +83,7 @@ export function PickerMenu<Value extends string>({
         <LabelTooltip label={name}>
           <span className="truncate">{current}</span>
         </LabelTooltip>
-        <ChevronDownIcon aria-hidden />
+        {quiet ? null : <ChevronDownIcon aria-hidden />}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" aria-describedby={held ? heldId : undefined}>
         {held ? (

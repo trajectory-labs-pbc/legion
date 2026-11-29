@@ -53,19 +53,19 @@ function Setting({
       held={held}
       name={name}
       onPick={(value) => onPick({ kind, value })}
+      quiet
       value={control.value}
     />
   );
 }
 
 /**
- * The composer's foot-row controls before Send, as shadcn's Model Selector sets them: at the left
- * how a message is delivered, a quiet menu led by its glyph, then the session's model and its
- * thinking level, each a menu where the session takes a switch from here and its value alone where
- * it does not. At the right, beside Send, stands the question mark that says what the box does.
+ * The composer's foot-row controls before Send: at the left how a message is delivered, a quiet
+ * menu led by its glyph, as a chat's tool menu sits; at the right, beside Send, the question mark
+ * that says what the box does.
  */
 export function ComposerTools({ conversation }: { conversation: Conversation }): ReactNode {
-  const { delivery, settings } = conversation;
+  const { delivery } = conversation;
   return (
     <>
       <PickerMenu
@@ -75,6 +75,19 @@ export function ComposerTools({ conversation }: { conversation: Conversation }):
         onPick={delivery.pick}
         value={delivery.mode}
       />
+      <span className="ml-auto flex items-center gap-1">
+        <ComposerHelp hint={conversation.hint} />
+      </span>
+    </>
+  );
+}
+
+/** The session's model and thinking level, as the caption line's right end shows them: each a
+ *  quiet menu where the session takes a switch from here, and its value alone where it does not. */
+export function ComposerSettings({ conversation }: { conversation: Conversation }): ReactNode {
+  const { settings } = conversation;
+  return (
+    <>
       <Setting
         control={settings.controls.model}
         empty="no model selected"
@@ -91,9 +104,6 @@ export function ComposerTools({ conversation }: { conversation: Conversation }):
         name="Thinking level"
         onPick={settings.pick}
       />
-      <span className="ml-auto flex items-center gap-1">
-        <ComposerHelp hint={conversation.hint} />
-      </span>
     </>
   );
 }
@@ -178,28 +188,46 @@ export function composerList(conversation: Conversation, id: string): ComposerLi
 }
 
 /**
- * The lines under the box: where the session runs, where the latest switch stands, quoting the
- * session's answer, and why the session shows less than both pickers. The hint on how each
- * reference door opens and who a pick tells (`hint`) is hidden here, under the id the box names
- * as its description; the help panel shows it.
+ * The one caption line under the box, as a chat's sits: where the session runs at its left, and
+ * the session's settings (`settings`) at its right. The hint on how each reference door opens and
+ * who a pick tells (`hint`) is hidden here, under the id the box names as its description; the
+ * help panel shows it.
  */
 export function ComposerLines({
-  status,
-  notice,
   hint,
   place,
+  settings,
 }: {
-  status: Conversation["settings"]["status"];
-  notice: string | undefined;
   hint: { readonly id: string; readonly text: string };
   place: Conversation["place"];
+  settings?: ReactNode;
 }): ReactNode {
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex min-w-0 items-center gap-3" data-slot="composer-caption">
       <PlaceLine place={place} />
       <span className="sr-only" id={hint.id}>
         {hint.text}
       </span>
+      <span className="ml-auto flex shrink-0 items-center">{settings}</span>
+    </div>
+  );
+}
+
+/**
+ * The lines above the box on the session's settings: where the latest switch stands, quoting the
+ * session's answer, and why the session shows less than both pickers. They stand over the box, as
+ * its other notices do, so the line under it stays one.
+ */
+export function ComposerStatus({
+  status,
+  notice,
+}: {
+  status: Conversation["settings"]["status"];
+  notice: string | undefined;
+}): ReactNode {
+  if (status === undefined && notice === undefined) return null;
+  return (
+    <div className="flex flex-col gap-1">
       {status === undefined ? null : (
         <Text className="break-words whitespace-pre-wrap" role="status" size="caption" tone="muted">
           {status.words}

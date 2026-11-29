@@ -55,7 +55,13 @@ import { ActorFace, AgentBreadcrumb, IssueRef, RecordCopies } from "@/parts/refs
 import { ForkView } from "@/upstream/mark";
 import { ErrorBoundary, useDocumentTitle, useFootInset } from "@/upstream/shell";
 
-import { ComposerLines, ComposerTools, composerList } from "./composer-tools";
+import {
+  ComposerLines,
+  ComposerSettings,
+  ComposerStatus,
+  ComposerTools,
+  composerList,
+} from "./composer-tools";
 
 const STATE_WORDS: Record<TurnState, string> = {
   queued: "Queued",
@@ -487,28 +493,28 @@ export function AgentConversation({
           below={
             <ComposerLines
               hint={{ id: hintId, text: conversation.hint }}
-              notice={conversation.settings.notice}
               place={conversation.place}
-              status={conversation.settings.status}
+              settings={<ComposerSettings conversation={conversation} />}
             />
           }
           label={`Message ${conversation.agentName}`}
           notice={
-            conversation.noDelivery === undefined &&
-            conversation.settings.refusal === undefined ? undefined : (
-              <>
-                {conversation.noDelivery === undefined ? null : (
-                  <Alert size="compact">
-                    <AlertTitle>{conversation.noDelivery}</AlertTitle>
-                  </Alert>
-                )}
-                {conversation.settings.refusal === undefined ? null : (
-                  <Alert size="compact" variant="danger">
-                    <AlertTitle>{conversation.settings.refusal}</AlertTitle>
-                  </Alert>
-                )}
-              </>
-            )
+            <>
+              {conversation.noDelivery === undefined ? null : (
+                <Alert size="compact">
+                  <AlertTitle>{conversation.noDelivery}</AlertTitle>
+                </Alert>
+              )}
+              {conversation.settings.refusal === undefined ? null : (
+                <Alert size="compact" variant="danger">
+                  <AlertTitle>{conversation.settings.refusal}</AlertTitle>
+                </Alert>
+              )}
+              <ComposerStatus
+                notice={conversation.settings.notice}
+                status={conversation.settings.status}
+              />
+            </>
           }
           caret={conversation.caret.placed}
           describedBy={hintId}

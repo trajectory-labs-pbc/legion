@@ -1269,6 +1269,48 @@ describe("AgentConversation", () => {
       expect(posted.map(({ body }) => body)).toEqual(["/model openai/gpt"]);
     });
 
+    test("LV-52 the model and thinking stand quiet at the right of the one line under the box", async () => {
+      await draw(true);
+      replay([settings, commands]);
+      const model = await screen.findByRole("button", { name: "Model: anthropic/opus" });
+      expect(model.closest('[data-slot="input-group"]')).toBeNull();
+      const caption = model.closest('[data-slot="composer-caption"]') as HTMLElement;
+      expect(within(caption).getByText("build-host")).toBeDefined();
+      expect(within(caption).getByText("no adjustable thinking")).toBeDefined();
+      expect(model.getAttribute("data-size")).toBe("xs");
+      expect(model.className.split(" ")).toContain("text-muted-foreground");
+      expect(model.querySelector("svg.lucide-chevron-down")).toBeNull();
+      const composer = caption.closest('[data-slot="composer"]') as HTMLElement;
+      const group = composer.querySelector('[data-slot="input-group"]') as HTMLElement;
+      // Under the box: what follows the box's own wrapper in the composer's column.
+      const under: (string | null)[] = [];
+      for (let next = group.parentElement?.nextElementSibling; next; next = next.nextElementSibling)
+        under.push(next.getAttribute("data-slot"));
+      expect(under).toEqual(["composer-caption"]);
+    });
+
+    test("LV-56 the notice why a picker is missing stands above the box", async () => {
+      await draw(true);
+      replay([settings, commands]);
+      const group = box().closest('[data-slot="input-group"]') as HTMLElement;
+      const notice = await screen.findByText(
+        "This session switches its model and thinking level only at its own terminal."
+      );
+      expect(notice.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    test("LV-55 the line on the latest switch stands above the box", async () => {
+      answerSends(({ body }) => json(storedRead("switch-1", bob, body, Date.now()).message));
+      await draw(true);
+      replay([settings, commands]);
+      const group = box().closest('[data-slot="input-group"]') as HTMLElement;
+      await userEvent.click(await screen.findByRole("button", { name: "Model: anthropic/opus" }));
+      await userEvent.click(screen.getByRole("menuitemradio", { name: "openai/gpt" }));
+      const status = await screen.findByRole("status");
+      expect(status.textContent).toBe("Switching model to openai/gpt…");
+      expect(status.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
     test("LV-52 a setting shown as text names what it sets in its tooltip", async () => {
       await draw(true);
       replay([settings, commands]);

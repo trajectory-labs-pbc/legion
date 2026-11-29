@@ -69,6 +69,22 @@ describe("PickerMenu", () => {
     expect(svgs[1]).toContain("lucide-chevron-down");
   });
 
+  test("LV-52 a quiet picker is a small muted trigger, the value alone with no chevron", () => {
+    mount(
+      <PickerMenu
+        groups={MODELS}
+        name="Model"
+        onPick={() => undefined}
+        quiet
+        value="anthropic/opus"
+      />
+    );
+    const trigger = screen.getByRole("button", { name: "Model: anthropic/opus" });
+    expect(trigger.getAttribute("data-size")).toBe("xs");
+    expect(trigger.className.split(" ")).toContain("text-muted-foreground");
+    expect(trigger.querySelector("svg")).toBeNull();
+  });
+
   test("LV-36 picking a mode hands it to the composer", async () => {
     const onPick = mock((_mode: string) => undefined);
     mount(<PickerMenu groups={MODES} name="Delivery mode" onPick={onPick} value="steer" />);
