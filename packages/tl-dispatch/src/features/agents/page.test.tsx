@@ -212,7 +212,7 @@ describe("the Agents page's machine filter", () => {
   const rowTitles = () =>
     [...document.querySelectorAll("[data-slot=list-row]")].map((row) => row.textContent ?? "");
 
-  test("?machine= lists only that host's agents, under a chip that names the filter", async () => {
+  test("AGT-1 ?machine= lists only that host's agents, under a chip that names the filter", async () => {
     await draw("/agents?machine=build-host");
     const titles = rowTitles();
     expect(titles.some((title) => title.includes("Planner"))).toBe(true);
@@ -221,7 +221,7 @@ describe("the Agents page's machine filter", () => {
     expect(chip?.textContent).toBe("Machineisbuild-host");
   });
 
-  test("?machine= takes upstream's comma list, and a host with no agent shows the filter's empty state", async () => {
+  test("AGT-1 ?machine= takes upstream's comma list, and a host with no agent shows the filter's empty state", async () => {
     await draw("/agents?machine=build-host,laptop-2");
     expect(rowTitles()).toHaveLength(2);
     expect(document.querySelector("[data-slot=filter-chip]")?.textContent).toContain("is any of");
@@ -269,14 +269,14 @@ describe("the Agents page's other filters from the address", () => {
     [...document.querySelectorAll("[data-slot=filter-chip]")].map((chip) => chip.textContent);
   const shows = (title: string) => rowTitles().some((row) => row?.includes(title));
 
-  test("?role= lists only that role's holders, under a Role chip", async () => {
+  test("AGT-2 ?role= lists only that role's holders, under a Role chip", async () => {
     await draw("/agents?role=planner");
     expect(shows("Planner")).toBe(true);
     expect(shows("Reviewer")).toBe(false);
     expect(chips()).toEqual(["Roleisplanner"]);
   });
 
-  test("?group= lists only the groups it names, its chip reading each by its label", async () => {
+  test("AGT-3 ?group= lists only the groups it names, its chip reading each by its label", async () => {
     const planner = AGENTS[0]?.session_id ?? "";
     await draw("/agents?group=needs-you", { [planner]: { unread_replies: 1 } });
     expect(shows("Planner")).toBe(true);
@@ -284,7 +284,7 @@ describe("the Agents page's other filters from the address", () => {
     expect(chips()).toEqual(["GroupisNeeds you"]);
   });
 
-  test("?q= keeps the agents that hold every word, in the machine, the session or an open ask's issue", async () => {
+  test("AGT-4 ?q= keeps the agents that hold every word, in the machine, the session or an open ask's issue", async () => {
     await draw("/agents?q=laptop", {}, "Reviewer");
     expect(shows("Reviewer")).toBe(true);
     expect(shows("Planner")).toBe(false);
@@ -325,7 +325,7 @@ describe("the Agents page's search box", () => {
   const box = () => screen.getByRole("searchbox", { name: "Search agents" }) as HTMLInputElement;
   const query = () => new URLSearchParams(where()?.split("?")[1]).get("q");
 
-  test("shows the address's ?q=, and what is typed narrows the list and is written to ?q=", async () => {
+  test("AGT-5 shows the address's ?q=, and what is typed narrows the list and is written to ?q=", async () => {
     await draw("/agents?q=lap", {}, "Reviewer");
     expect(box().value).toBe("lap");
     await userEvent.type(box(), "top");
@@ -343,6 +343,13 @@ describe("the Agents page's search box", () => {
     // The menu opens a frame after its key, so the wait gives it that frame.
     expect(await screen.findByRole("menu", {}, { timeout: 300 }).catch(() => null)).toBeNull();
   });
+
+  test("AGT-9 / on the list leaves the box alone: it is the palette's key", async () => {
+    await draw("/agents");
+    await userEvent.keyboard("/");
+    expect(document.activeElement).not.toBe(box());
+    expect(box().value).toBe("");
+  });
 });
 
 describe("the Agents page's Filter menu", () => {
@@ -358,7 +365,7 @@ describe("the Agents page's Filter menu", () => {
   const named = (items: readonly HTMLElement[], host: string) =>
     items.find((entry) => entry.textContent?.startsWith(host)) as HTMLElement;
 
-  test("F opens it, Machine lists every host with its agents, and each tick adds a host to ?machine=", async () => {
+  test("AGT-6 F opens it, Machine lists every host with its agents, and each tick adds a host to ?machine=", async () => {
     await draw("/agents");
     await userEvent.keyboard("f");
     const hosts = await openMachines();
@@ -379,7 +386,7 @@ describe("the Agents page's Filter menu", () => {
     expect(machineParam()).toBe("laptop-2");
   });
 
-  test("a host the filter names that no agent runs on is listed, so it can be unticked", async () => {
+  test("AGT-7 a host the filter names that no agent runs on is listed, so it can be unticked", async () => {
     await draw("/agents?machine=nowhere", {}, "No agents match the filter");
     await userEvent.keyboard("f");
     const hosts = await openMachines();
@@ -397,7 +404,7 @@ describe("the Agents page's Filter menu", () => {
     expect(machineParam()).toBe("build-host");
   });
 
-  test("Group lists upstream's four groups with their agents, and a tick writes ?group=", async () => {
+  test("AGT-6 Group lists upstream's four groups with their agents, and a tick writes ?group=", async () => {
     await draw("/agents");
     await userEvent.keyboard("f");
     const groups = await openField("Group");
@@ -411,7 +418,7 @@ describe("the Agents page's Filter menu", () => {
     expect(param("group")).toBe("active");
   });
 
-  test("Role lists the roles live agents hold, and a tick writes ?role=", async () => {
+  test("AGT-6 Role lists the roles live agents hold, and a tick writes ?role=", async () => {
     await draw("/agents");
     await userEvent.keyboard("f");
     const roles = await openField("Role");
@@ -420,7 +427,7 @@ describe("the Agents page's Filter menu", () => {
     expect(param("role")).toBe("planner");
   });
 
-  test("a long list of values has a box over it that narrows it, and a short one has none", async () => {
+  test("AGT-8 a long list of values has a box over it that narrows it, and a short one has none", async () => {
     const many = Array.from({ length: 9 }, (_, index) => ({
       ...agent(`host-session-${index}`, `Worker ${index}`),
       host: `host-${index}`,
