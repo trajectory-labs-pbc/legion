@@ -1,5 +1,5 @@
 import { GroupHeader } from "@legion/ui/blocks/group-header";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 
 import {
   groupGlyphField,
@@ -17,7 +17,7 @@ import { List, type ListGroup } from "@/parts/list";
 import { NeedsYouMark } from "@/parts/needs-you";
 import { PriorityBars } from "@/parts/priority";
 import { OwnerRef } from "./owner-ref";
-import { InboxRowView, KindGlyph } from "./row";
+import { InboxRowView, KindGlyph, RowSelectBox } from "./row";
 
 /** Where the list's pointer and keys stand: the highlighted row, the open one, and the folds. */
 export interface ListCursor {
@@ -27,6 +27,11 @@ export interface ListCursor {
   onOpen: (id: string) => void;
   folded: ReadonlySet<string>;
   onFold: (key: string) => void;
+  /** The marked rows, by id, which each row's box shows (LR6). */
+  marked: ReadonlySet<string>;
+  /** Whether a mark is on the page, so each row shows its box. */
+  selecting: boolean;
+  onMark: (id: string, on: boolean) => void;
 }
 
 /** The glyph a group's rows share, as its rows would draw it (LR7): an urgency's or a
@@ -106,6 +111,7 @@ function PlainInboxRow({
   const { title, preview, reads } = usePlainRowText(row);
   const owner = rowOwner(row);
   const open = cursor.open === facts.id;
+  const marked = cursor.marked.has(facts.id);
   return (
     <>
       {reads}
@@ -114,6 +120,7 @@ function PlainInboxRow({
         highlighted={cursor.highlighted === facts.id}
         data-inbox-row={facts.id}
         data-record-id={facts.id}
+        data-selected={marked ? "" : undefined}
         facts={facts}
         now={now}
         onPointerMove={() => {
@@ -123,6 +130,15 @@ function PlainInboxRow({
         owner={owner === undefined ? undefined : <OwnerRef owner={owner} plain />}
         preview={preview}
         render={<button onClick={() => cursor.onOpen(facts.id)} type="button" />}
+        // The box sits beside the row's button, so its click marks the row and opens nothing.
+        select={
+          <RowSelectBox
+            checked={marked}
+            onCheckedChange={(on) => cursor.onMark(facts.id, on)}
+            rowTitle={title}
+          />
+        }
+        selecting={cursor.selecting}
         title={title}
         urgencyShown={urgencyShown}
       />
@@ -138,16 +154,17 @@ export function InboxGroups({
   list,
   grouping,
   cursor,
+  pages,
+  onShowMore,
 }: {
   list: InboxList;
   grouping: InboxGrouping;
   cursor: ListCursor;
+  /** How many pages each group draws, by its key; a group starts on its first. */
+  pages: ReadonlyMap<string, number>;
+  onShowMore: (key: string) => void;
 }): ReactNode {
   const now = new Date(list.now);
-  // How many pages each group draws; a group starts on its first.
-  const [pages, setPages] = useState<ReadonlyMap<string, number>>(() => new Map());
-  const showMore = (key: string) =>
-    setPages((current) => new Map(current).set(key, (current.get(key) ?? 1) + 1));
   const groups = list.groups.map((group): ListGroup => {
     const open = !cursor.folded.has(group.key) || group.label === undefined;
     const { drawn, held } = pageOfRows(open ? group.rows : [], pages.get(group.key) ?? 1);
@@ -185,9 +202,9 @@ export function InboxGroups({
           : {
               count: nextPageSize(held),
               within: group.label,
-              onShowMore: () => showMore(group.key),
+              onShowMore: () => onShowMore(group.key),
             },
     };
   });
-  return <List groups={groups} label="Inbox" onShowMore={showMore} />;
+  return <List groups={groups} label="Inbox" onShowMore={onShowMore} />;
 }

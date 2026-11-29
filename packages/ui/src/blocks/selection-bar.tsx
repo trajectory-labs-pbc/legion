@@ -10,10 +10,13 @@ import { textVariants } from "#registry/legion/lib/typography";
  *  bar moves no row. It fades in (MO2). */
 function SelectionBar({
   count,
+  label = `${count} selected`,
   message,
   children,
 }: {
   count: number;
+  /** What the bar says in the count's place, such as "Every row selected". */
+  label?: string;
   message?: ReactNode;
   /** The actions, each with its key. */
   children: ReactNode;
@@ -21,7 +24,7 @@ function SelectionBar({
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset's legend cannot sit in a flex row
     <div
-      aria-label={`${count} selected`}
+      aria-label={label}
       className={cn(
         "absolute inset-x-0 bottom-0 z-10 flex h-11 items-center gap-3 border-t border-border bg-card px-gutter",
         panelMotion
@@ -30,7 +33,7 @@ function SelectionBar({
       role="group"
     >
       <span className={cn(textVariants({ weight: "medium" }), "shrink-0 tabular-nums")}>
-        {count} selected
+        {label}
       </span>
       <span className={cn(textVariants(), "min-w-0 truncate")} role="status">
         {message}

@@ -38,4 +38,15 @@ describe("SelectionBar", () => {
     expect(screen.getByRole("status")).toBe(status);
     expect(status.textContent).toBe("");
   });
+
+  it("says its caller's label in the count's place, and is named by it", () => {
+    render(
+      <SelectionBar count={40} label="Every row selected">
+        <button type="button">Dismiss</button>
+      </SelectionBar>
+    );
+    expect(screen.getByRole("group", { name: "Every row selected" }).textContent).toBe(
+      "Every row selectedDismiss"
+    );
+  });
 });

@@ -14,6 +14,7 @@ import {
   isOwnList,
   LATER_GROUP_KEY,
   matchesInboxSearch,
+  rowId,
   sectionOf,
   sectionTitles,
   sortRows,
@@ -37,6 +38,9 @@ export const NEEDS_YOU_GROUP_KEY = "needs-you";
 /** The list as the view draws it: its groups, and whether it is the reader's own. */
 export interface InboxList {
   groups: readonly InboxGroup[];
+  /** Every row the two reads answered, before the address narrows them: a mark whose row is not
+   *  among these drops out (INB-98). */
+  answered: readonly InboxListRow[];
   own: boolean;
   /** The signed-in person's login. */
   viewer: string;
@@ -59,6 +63,20 @@ export function pageOfRows<Row>(
 ): { drawn: readonly Row[]; held: number } {
   const drawn = rows.slice(0, pages * GROUP_PAGE);
   return { drawn, held: rows.length - drawn.length };
+}
+
+/** The ids of the rows the list draws: an open group's first `pages` pages, by its key. */
+export function drawnIds(
+  list: InboxList,
+  folded: ReadonlySet<string>,
+  pages: ReadonlyMap<string, number>
+): ReadonlySet<string> {
+  const ids = new Set<string>();
+  for (const group of list.groups) {
+    if (folded.has(group.key) && group.label !== undefined) continue;
+    for (const row of pageOfRows(group.rows, pages.get(group.key) ?? 1).drawn) ids.add(rowId(row));
+  }
+  return ids;
 }
 
 /** How many rows the next Show more draws: a page, or the rest. */
@@ -150,12 +168,17 @@ export function inboxList({
       )
   );
   const sorted = sortRows(narrowed, address.sort ?? "newest", viewer);
+  const answered: InboxListRow[] = [
+    ...asks.map((ask) => ({ kind: "ask" as const, ask })),
+    ...threadRows,
+  ];
   const context = { now, titles: sectionTitles(selection, viewer), viewer };
   return {
     groups:
       address.group === "needs-you"
         ? needsYouGroups(sorted, context)
         : group(sorted, address.group, context),
+    answered,
     own: isOwnList(selection, viewer),
     viewer,
     words,

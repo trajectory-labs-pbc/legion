@@ -17,6 +17,7 @@ import {
 } from "@/data/inbox/reads";
 import { type InboxListRow, type RowOwner, rowFacts, rowOwner } from "@/data/inbox/row";
 import { useSecretRequests } from "@/data/inbox/secret-requests";
+import { useInboxMarks } from "@/data/inbox/selection";
 import { useSession } from "@/data/session";
 import { useInboxAddress, useInboxItem, useInboxSearch, usePageNavigate } from "@/navigation/hooks";
 import { PageLink } from "@/navigation/page-link";
@@ -29,6 +30,7 @@ import { InboxGroups, type ListCursor } from "./list";
 import { InboxListBoundary } from "./list-states";
 import { InboxPane } from "./pane";
 import { SecretRequests } from "./secret-requests";
+import { InboxSelectionBar } from "./selection-bar";
 
 const TABS = [
   { label: "Open", link: <PageLink page={routes.inbox.home} />, current: true },
@@ -72,6 +74,10 @@ export function InboxView(): ReactNode {
   const [searchText, typeSearch] = useInboxSearch();
   const [folded, toggleFold] = useInboxFolds(address.group);
   const [shown, setShown] = useState<Shown>();
+  // How many pages each group draws; a group starts on its first.
+  const [pages, setPages] = useState<ReadonlyMap<string, number>>(() => new Map());
+  const showMore = (key: string) =>
+    setPages((current) => new Map(current).set(key, (current.get(key) ?? 1) + 1));
 
   const data = list.state === "ready" ? list.data : undefined;
   // `?item=` naming a row in a folded band opens that band, as upstream's Inbox does (LR7).
@@ -87,6 +93,7 @@ export function InboxView(): ReactNode {
   );
   const rows = walkOrder(data, folded);
   const order = [...rows.keys()];
+  const marks = useInboxMarks({ list: data, folded, pages, filters: address.filters });
   const openRow = item === undefined ? undefined : rows.get(item);
   const openIndex = item === undefined ? -1 : order.indexOf(item);
   // An answered row leaves the list at once; the pane keeps it until the answer lands.
@@ -114,6 +121,13 @@ export function InboxView(): ReactNode {
     enterPeeks: true,
     onPeek: openItem,
     hasPage: (id) => ownerOf(id) !== undefined,
+    // `x`, Shift with an arrow, `$mod+a` and Escape (LR5).
+    selection: {
+      selected: marks.drawnMarks,
+      set: marks.set,
+      selectAll: marks.selectAll,
+      clear: marks.clearSelection,
+    },
     onOpen: (id) => {
       const owner = ownerOf(id);
       if (owner?.kind === "issue") navigate(routes.issue.issue, { params: { key: owner.key } });
@@ -136,6 +150,9 @@ export function InboxView(): ReactNode {
     onOpen: open,
     folded,
     onFold: toggleFold,
+    marked: marks.marked,
+    selecting: marks.drawnMarks.size > 0,
+    onMark: (id, on) => marks.set([id], on),
   };
   // Once the answer lands, the row below takes the answered row's place, else the row above.
   const onAnswered = () => {
@@ -195,29 +212,58 @@ export function InboxView(): ReactNode {
       />
       <div className="relative flex min-h-0 flex-1">
         <div
-          className="flex min-h-0 min-w-75 flex-1 flex-col overflow-y-auto lg:w-2/5 lg:flex-none"
+          className="flex min-h-0 min-w-75 flex-1 flex-col lg:w-2/5 lg:flex-none"
           data-slot="inbox-list"
         >
-          <SecretRequests now={new Date(data?.now ?? Date.now())} read={secrets} />
-          {address.show === "dismissed" ? null : (
-            <InboxListBoundary
-              empty={
-                empty === undefined ? null : (
-                  <EmptyState
-                    description={empty.sentence}
-                    icon={<InboxIcon />}
-                    title={empty.title}
+          <div
+            className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+            data-slot="inbox-list-scroll"
+          >
+            {marks.dismissWrite.refusal === undefined ? null : (
+              <Text
+                className="px-gutter py-2"
+                render={<p />}
+                role="alert"
+                size="caption"
+                tone="danger"
+              >
+                {marks.dismissWrite.refusal}
+              </Text>
+            )}
+            <SecretRequests now={new Date(data?.now ?? Date.now())} read={secrets} />
+            {address.show === "dismissed" ? null : (
+              <InboxListBoundary
+                empty={
+                  empty === undefined ? null : (
+                    <EmptyState
+                      description={empty.sentence}
+                      icon={<InboxIcon />}
+                      title={empty.title}
+                    />
+                  )
+                }
+                grouped={address.group !== "none"}
+                read={list}
+              >
+                {data === undefined ? null : (
+                  <InboxGroups
+                    cursor={cursor}
+                    grouping={address.group}
+                    list={data}
+                    onShowMore={showMore}
+                    pages={pages}
                   />
-                )
-              }
-              grouped={address.group !== "none"}
-              read={list}
-            >
-              {data === undefined ? null : (
-                <InboxGroups cursor={cursor} grouping={address.group} list={data} />
-              )}
-            </InboxListBoundary>
-          )}
+                )}
+              </InboxListBoundary>
+            )}
+          </div>
+          {/* The selection bar (R6), in a place of its height at the column's foot, so the list
+              scrolls its last row above it. */}
+          {marks.barShown ? (
+            <div className="relative h-11 shrink-0" data-slot="inbox-selection-place">
+              <InboxSelectionBar marks={marks} />
+            </div>
+          ) : null}
         </div>
         {paneRow === undefined ? (
           // The split view's right part while no row is open; it draws from 1024 px only.
