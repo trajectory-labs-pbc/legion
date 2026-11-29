@@ -449,6 +449,20 @@
     "sha256": "1e7494f36794a443a5fc61757a31225075414f583a129ed91f006ac534bd3ac5"
   },
   {
+    "file": "packages/dispatch/web/src/features/agents/BroadcastPage.tsx",
+    "part": "*",
+    "copy": "src/features/agents/broadcast-page.tsx",
+    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
+    "sha256": "b266e3b0ad590eb3592e1ade0e757df08bd0bf4f48b774b6f420042818704a2b"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/agents/BroadcastsPage.tsx",
+    "part": "*",
+    "copy": "src/features/agents/broadcasts-page.tsx",
+    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
+    "sha256": "ef1ab5c5907108ee8b2f8cd255426f6e644df46025a036919ebf91b6d37f51cf"
+  },
+  {
     "file": "packages/dispatch/web/src/features/credentials/MachineLoginPage.tsx",
     "part": "*",
     "copy": "src/features/machine-login/machine-login-page.tsx",

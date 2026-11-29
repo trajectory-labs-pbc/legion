@@ -14,6 +14,10 @@ export {
 } from "@upstream-dispatch/features/agent-view/useAgentStream";
 export { useFrameCoalesced } from "@upstream-dispatch/features/agent-view/useFrameCoalesced";
 export {
+  type BroadcastComposition,
+  useBroadcastComposition,
+} from "@upstream-dispatch/features/agents/broadcast-composition";
+export {
   legacyPinnedIds,
   pinnedAgentSessions,
   useAgentPinWrite,
@@ -23,6 +27,7 @@ export {
   totalUnreadReplies,
   unreadRepliesLabel,
   useMarkRepliesRead,
+  useMarkShownRepliesRead,
 } from "@upstream-dispatch/features/agents/unread";
 export {
   draftStoresSignedIn,
