@@ -99,7 +99,8 @@ function IssueRows({
 
 /**
  * A project's row shows its name; its key, a second form of the name, is in the tooltip. A name
- * another listed project shares, or no name, shows the key in the row too, so no two rows read alike.
+ * another listed project shares, or no name, shows the key in the row instead, so no two rows read
+ * alike.
  */
 function ProjectRows({
   items,
@@ -113,28 +114,36 @@ function ProjectRows({
   const repeated = new Set(shown.filter((text, index) => shown.indexOf(text) !== index));
   return (
     <ul className="flex flex-col gap-0.5">
-      {items.map((item) => (
-        <li key={item.key}>
-          <LabelTooltip label={item.key} side="right">
-            <NavRow
-              aria-current={item.current ? "page" : undefined}
-              render={
-                <PageLink
-                  onClick={onNavigate}
-                  page={routes.project.overview}
-                  params={{ key: item.key }}
-                />
-              }
-            >
-              {item.text === "" ? null : <span className="truncate">{item.text}</span>}
-              {item.text === "" || repeated.has(item.text) ? (
-                <span className="shrink-0 text-muted-foreground">{item.key}</span>
-              ) : null}
-              <Count className="ml-auto" value={item.openAsks} />
-            </NavRow>
-          </LabelTooltip>
-        </li>
-      ))}
+      {items.map((item) => {
+        const keyShown = item.text === "" || repeated.has(item.text);
+        const row = (
+          <NavRow
+            aria-current={item.current ? "page" : undefined}
+            render={
+              <PageLink
+                onClick={onNavigate}
+                page={routes.project.overview}
+                params={{ key: item.key }}
+              />
+            }
+          >
+            {item.text === "" ? null : <span className="truncate">{item.text}</span>}
+            {keyShown ? <span className="shrink-0 text-muted-foreground">{item.key}</span> : null}
+            <Count className="ml-auto" value={item.openAsks} />
+          </NavRow>
+        );
+        return (
+          <li key={item.key}>
+            {keyShown ? (
+              row
+            ) : (
+              <LabelTooltip label={item.key} side="right">
+                {row}
+              </LabelTooltip>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }

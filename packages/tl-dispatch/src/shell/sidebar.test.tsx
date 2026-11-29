@@ -224,7 +224,7 @@ describe("the sidebar", () => {
     expect((await tooltipOf(row)).text).toBe("CORE");
   });
 
-  test("two projects that share a name, or one with none, show their keys in the row too", () => {
+  test("two projects that share a name, or one with none, show their keys in the row too", async () => {
     const data: SidebarData = {
       destinations: [],
       pinnedAgents: readOf([]),
@@ -251,6 +251,17 @@ describe("the sidebar", () => {
     ]);
     // No empty name before the key, so the key starts where other rows' names do.
     expect(container.querySelectorAll('a[href="/projects/BARE"] span')).toHaveLength(1);
+    // A row that shows its key has no tooltip to say it again.
+    const tooltip = async (key: string) => {
+      const row = container.querySelector(`a[href="/projects/${key}"]`);
+      if (row === null) throw new Error(`no row for ${key}`);
+      return (await tooltipOf(row)).text;
+    };
+    expect([await tooltip("OPS"), await tooltip("CORE"), await tooltip("BARE")]).toEqual([
+      "OPS",
+      undefined,
+      undefined,
+    ]);
   });
 
   test("the Inbox counts the asks waiting on the reader, not the unread threads", async () => {
