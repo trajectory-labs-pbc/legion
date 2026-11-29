@@ -1,7 +1,11 @@
-// FR3 and TY1 on a drawn header: the title shows whole, and each control at its right is 28 px.
+// FR3 and TY1 on a drawn header: the title shows whole, each control at its right is 28 px, and an
+// empty field's placeholder fits its box.
 import { expect, type Page } from "../test";
 
-/** The view header's title fits its box, and its buttons and fields are at most 28 px high. */
+/**
+ * The view header's title fits its box, its buttons and fields are at most 28 px high, and the
+ * placeholder of each empty field in it shows whole.
+ */
 export async function expectHeaderFits(page: Page): Promise<void> {
   const header = page.locator("[data-slot=view-header]").first();
   const width = page.viewportSize()?.width;
@@ -14,5 +18,21 @@ export async function expectHeaderFits(page: Page): Promise<void> {
     if (box === null) continue;
     const name = (await control.getAttribute("aria-label")) ?? (await control.textContent());
     expect(box.height, `"${name}" in the header at ${width} px`).toBeLessThanOrEqual(28.5);
+  }
+  for (const field of await header.locator("input[placeholder]").all()) {
+    if (!(await field.isVisible())) continue;
+    // The placeholder's drawn width, in the field's own font, against the room inside its padding.
+    const fit = await field.evaluate((input: HTMLInputElement) => {
+      const style = getComputedStyle(input);
+      const context = document.createElement("canvas").getContext("2d");
+      if (context === null || input.value !== "") return undefined;
+      context.font = style.font;
+      const room =
+        input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      return { text: context.measureText(input.placeholder).width, room };
+    });
+    if (fit === undefined) continue;
+    const name = await field.getAttribute("aria-label");
+    expect(fit.text, `"${name}"'s placeholder at ${width} px`).toBeLessThanOrEqual(fit.room);
   }
 }

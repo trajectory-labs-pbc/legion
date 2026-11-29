@@ -165,7 +165,7 @@ Pinned by name: none.
 
 | ID | Region | Item | Mark | Note |
 | --- | --- | --- | --- | --- |
-| INB-67 | Search | A search box above the Filter bar ("Issue, title, question or author") narrows the list as the reader types; its tooltip says "At most 1000 characters". | changed | R9: the search box is the first item of the filter row, and `/` moves the focus to it. |
+| INB-67 | Search | A search box above the Filter bar ("Issue, title, question or author") narrows the list as the reader types; its tooltip says "At most 1000 characters". | changed | R9: the search box is at the header's right, before any Filter button, and `/` moves the focus to it. |
 | INB-68 | Search | Every typed word must match, in any order and any case; an empty query matches every row. | | |
 | INB-69 | Search | An ask matches on its issue key, issue title, the document name only where it has no issue, the question (an approval's generated prefix included) and the author as the ask carries it. | | |
 | INB-70 | Search | A Reply row matches on its issue, document (no issue), subject and last writer; an Agent row matches on the session id and its known name. | | |

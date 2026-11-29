@@ -365,6 +365,8 @@ describe("the new Inbox's search box", () => {
     expect(box().closest("header")?.textContent).toContain("Inbox");
     expect(box().placeholder).toBe("Issue, title, question or author");
     expect(box().title).toBe(`At most ${SEARCH_QUERY_MAX} characters`);
+    // The wide field, so the placeholder's four fields fit at a desktop's width.
+    expect(box().closest("[data-slot=input-group]")?.classList.contains("w-64")).toBe(true);
     await screen.findByText("Which release path?");
     await userEvent.type(box(), "retry");
     expect(where()).toBe("/?q=retry");
@@ -373,6 +375,26 @@ describe("the new Inbox's search box", () => {
     await userEvent.clear(box());
     expect(where()).toBe("/");
     expect(questions().length).toBeGreaterThan(1);
+  });
+
+  test("INB-68 every typed word must match, in any order and any case", async () => {
+    await draw("/");
+    await screen.findByText("Which release path?");
+    await userEvent.type(box(), "FIXED Retry");
+    expect(questions()).toHaveLength(1);
+    expect(questions()[0]).toContain("Is the retry fixed?");
+    // A word no field of the row holds.
+    await userEvent.type(box(), " zebra");
+    expect(questions()).toHaveLength(0);
+  });
+
+  test("INB-338 the search narrows only the rows: the credential requests stay", async () => {
+    await draw("/", ASKS, [], [PENDING_CREDENTIAL_REQUEST]);
+    await screen.findByRole("link", { name: /^Review on the broker/ });
+    await userEvent.type(box(), "retry");
+    expect(questions().filter((row) => row?.includes("Is the retry fixed?"))).toHaveLength(1);
+    expect(questions().filter((row) => row?.includes("Which release path?"))).toHaveLength(0);
+    expect(screen.getByRole("link", { name: /^Review on the broker/ })).toBeTruthy();
   });
 
   test("INB-12 the box shows the address's ?q= as it is, past the cap too", async () => {

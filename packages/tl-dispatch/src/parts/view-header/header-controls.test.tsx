@@ -53,6 +53,25 @@ function seen(element: Element): string {
 }
 
 describe("a header's controls from 768 px", () => {
+  test("the search field is 192 px, or 256 px with wide, for a placeholder that names several fields", () => {
+    const field = (wide: boolean, label: string) => (
+      <HeaderSearch label={label} onChange={() => undefined} placeholder="" value="" wide={wide} />
+    );
+    mount(
+      <>
+        {field(false, "Narrow")}
+        {field(true, "Wide")}
+      </>
+    );
+    const widthOf = (name: string) =>
+      [
+        ...(screen.getByRole("searchbox", { name }).closest("[data-slot=input-group]")?.classList ??
+          []),
+      ].filter((token) => token.startsWith("w-"));
+    expect(widthOf("Narrow")).toEqual(["w-48"]);
+    expect(widthOf("Wide")).toEqual(["w-64"]);
+  });
+
   test("a header button shows its glyph then its words, 28 px", () => {
     mount(<Header />);
     const filter = screen.getByRole("button", { name: "Filter" });
