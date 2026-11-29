@@ -1,4 +1,4 @@
-/** The parts of a class word: its utility, its variants and its important mark. */
+// The parts of a class word: its utility, its variants and its important mark.
 
 /** A class without its variants and its important mark: `md:!h-10` gives `h-10`. */
 export function utilityOf(word: string): string {

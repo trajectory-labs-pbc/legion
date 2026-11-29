@@ -37,25 +37,17 @@ function leftWidthOf(value: string): boolean {
 /** The classes that draw a left edge, those that take its width away, those that give every edge
  *  one width, those that colour every edge, those that give the left edge a neutral colour and
  *  those that give every edge one; and the classes whose declarations are important. */
-export interface StripeParts {
-  leftWidths: Set<string>;
-  zeroLefts: Set<string>;
-  resets: Set<string>;
-  edgeColours: Set<string>;
-  neutralLefts: Set<string>;
-  neutralEdges: Set<string>;
-  important: Set<string>;
-}
-
-export const noStripes = (): StripeParts => ({
-  leftWidths: new Set(),
-  zeroLefts: new Set(),
-  resets: new Set(),
-  edgeColours: new Set(),
-  neutralLefts: new Set(),
-  neutralEdges: new Set(),
-  important: new Set(),
+export const noStripes = () => ({
+  leftWidths: new Set<string>(),
+  zeroLefts: new Set<string>(),
+  resets: new Set<string>(),
+  edgeColours: new Set<string>(),
+  neutralLefts: new Set<string>(),
+  neutralEdges: new Set<string>(),
+  important: new Set<string>(),
 });
+
+export type StripeParts = ReturnType<typeof noStripes>;
 
 /** Records what `name`, a class or a stylesheet declaration, gives the element's own edges, from
  *  one of its declarations. */
@@ -160,10 +152,10 @@ export function stylesheetStripes(declarations: readonly CssDeclaration[]): CssD
     // A declaration's word is its position, which has no variant: every declaration of a rule
     // applies to the element as an unvarianted class does.
     const stripes = noStripes();
-    const words = rule.map((declaration, index) => {
+    rule.forEach((declaration, index) => {
       collectStripe(stripes, `${index}`, declaration);
-      return `${index}`;
     });
+    const words = rule.map((_, index) => `${index}`);
     const width = rule[stripeAt(words, stripes, false, true)];
     return width === undefined ? [] : [width];
   });
