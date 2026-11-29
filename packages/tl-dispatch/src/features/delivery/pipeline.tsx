@@ -1,5 +1,5 @@
 import { ListRow } from "@legion/ui/blocks/list-row";
-import { MetricCard, MetricFigure, MetricGrid } from "@legion/ui/blocks/metric-grid";
+import { MetricCard, MetricGrid } from "@legion/ui/blocks/metric-grid";
 import { Heading } from "@legion/ui/components/heading";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
@@ -20,6 +20,7 @@ import {
   DeliveryRead,
   dayPoints,
   ExternalLink,
+  Figure,
   minutesText,
   percentText,
 } from "./measures";
@@ -37,7 +38,7 @@ function LeadTimeCard({
   const median = timing.total.median_minutes;
   return (
     <MetricCard detail={`Target ${minutesText(target)}`} title={title}>
-      <MetricFigure
+      <Figure
         secondary={`${timing.total.n} pull requests, p90 ${minutesText(timing.total.p90_minutes)}`}
         unit="median"
         value={minutesText(median)}
@@ -55,15 +56,18 @@ function LeadTimeCard({
   );
 }
 
-/** A workflow's or a job's card: its median duration, how many runs passed, a bar a day. */
+/** A workflow's or a job's card: its median duration, how many runs passed, a bar a day. With no
+ *  run its line says so, not a share of nothing. */
 function TimingCard({ title, timing }: { title: string; timing: DeliveryTiming }): ReactNode {
   const { total } = timing;
   return (
     <MetricCard
-      detail={`${percentText(total.success_rate)} of ${total.n} runs passed`}
+      detail={
+        total.n === 0 ? "No runs" : `${percentText(total.success_rate)} of ${total.n} runs passed`
+      }
       title={title}
     >
-      <MetricFigure
+      <Figure
         secondary={`p90 ${minutesText(total.p90_minutes)}`}
         unit="median"
         value={minutesText(total.median_minutes)}
@@ -106,7 +110,7 @@ function RowSection({
 }
 
 /** The week's lead times, its workflows' durations, and its failing and slowest jobs. */
-function PipelineBody({ data }: { data: DeliveryPipelineResponse }): ReactNode {
+export function PipelineBody({ data }: { data: DeliveryPipelineResponse }): ReactNode {
   const now = new Date(data.computed_at);
   const { targets } = data;
   return (

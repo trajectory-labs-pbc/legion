@@ -1,5 +1,5 @@
 import { ListRow } from "@legion/ui/blocks/list-row";
-import { MetricCard, MetricFigure, MetricGrid } from "@legion/ui/blocks/metric-grid";
+import { MetricCard, MetricGrid } from "@legion/ui/blocks/metric-grid";
 import { Heading } from "@legion/ui/components/heading";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
@@ -22,10 +22,12 @@ import { PullRequestLink, PullRequestRef } from "@/parts/refs";
 import { useDocumentTitle } from "@/upstream/shell";
 import { DeliveryTimeline, type TimelineSelection } from "@/upstream/widgets/delivery-timeline";
 import {
+  ChartSlot,
   DayBars,
   DeliveryHeader,
   DeliveryRead,
   dayPoints,
+  Figure,
   minutesText,
   percentText,
   Verdict,
@@ -45,7 +47,8 @@ const SERIES_NAMES = ["1", "2", "3", "4", "5"] as const;
 /** The same tokens as classes, for the dots drawn in the page's own markup. */
 const SERIES_DOTS = ["bg-chart-1", "bg-chart-2", "bg-chart-3", "bg-chart-4", "bg-chart-5"];
 
-/** The six measures of the window, each judged on its target. */
+/** The six measures of the window, each judged on its target. Four have no day series, and keep
+ *  an empty chart slot so each row's cards line up. */
 function Measures({ data }: { data: DeliveryTimelineWithMeasures }): ReactNode {
   const { measures, status, targets } = data.measures;
   const daily = measures.daily;
@@ -56,7 +59,7 @@ function Measures({ data }: { data: DeliveryTimelineWithMeasures }): ReactNode {
         end={<Verdict met={status.deploys_per_day} />}
         title="Deploys"
       >
-        <MetricFigure
+        <Figure
           secondary={`${measures.deploy_frequency.successful_deploys} deploys`}
           unit="a day"
           value={measures.deploy_frequency.per_day.toFixed(1)}
@@ -76,7 +79,7 @@ function Measures({ data }: { data: DeliveryTimelineWithMeasures }): ReactNode {
         end={<Verdict met={status.deploy_run_success} />}
         title="Run success"
       >
-        <MetricFigure
+        <Figure
           secondary={`${measures.deploy_run_success.reached_production} of ${measures.deploy_run_success.concluded} runs`}
           value={percentText(measures.deploy_run_success.rate)}
         />
@@ -97,35 +100,39 @@ function Measures({ data }: { data: DeliveryTimelineWithMeasures }): ReactNode {
         end={<Verdict met={status.merge_to_production_median} />}
         title="Merge to production"
       >
-        <MetricFigure
+        <Figure
           secondary={`p90 ${minutesText(measures.lead_time.merge_to_production.p90_minutes)}`}
           unit="median"
           value={minutesText(measures.lead_time.merge_to_production.median_minutes)}
         />
+        <ChartSlot />
       </MetricCard>
       <MetricCard
         detail={`Target ${minutesText(targets.opened_to_merge_median_minutes)}`}
         end={<Verdict met={status.opened_to_merge} />}
         title="Opened to merge"
       >
-        <MetricFigure
+        <Figure
           secondary={`p90 ${minutesText(measures.lead_time.opened_to_merge.p90_minutes)}`}
           unit="median"
           value={minutesText(measures.lead_time.opened_to_merge.median_minutes)}
         />
+        <ChartSlot />
       </MetricCard>
       <MetricCard
         detail={`Target under ${percentText(targets.change_failure_rate)}`}
         end={<Verdict met={status.change_failure_rate} />}
         title="Change failure rate"
       >
-        <MetricFigure
+        <Figure
           secondary={`${measures.change_failure_rate.per_deploy.confirmed} of ${measures.change_failure_rate.per_deploy.total} deploys`}
           value={percentText(measures.change_failure_rate.per_deploy.rate)}
         />
+        <ChartSlot />
       </MetricCard>
       <MetricCard title="Time to restore">
-        <MetricFigure unit="median" value={minutesText(measures.time_to_restore.median_minutes)} />
+        <Figure unit="median" value={minutesText(measures.time_to_restore.median_minutes)} />
+        <ChartSlot />
       </MetricCard>
     </MetricGrid>
   );
