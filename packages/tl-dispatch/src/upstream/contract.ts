@@ -38,6 +38,7 @@ export type {
   IssuePriority,
   IssueSummary,
   LauncherCredentialResp,
+  LegionSetting,
   Message,
   MessageRead,
   MyAnswerRow,

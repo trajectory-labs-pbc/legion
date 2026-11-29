@@ -74,6 +74,7 @@ export const replacedViews: readonly string[] = [
   "features/delivery/DeliverySettingsForm.tsx",
   "features/issue-page/IssuePagePreference.tsx",
   "features/settings/ArchitectureSourcesSection.tsx",
+  "features/settings/LegionDaemonsSection.tsx",
   "features/settings/ProjectSelect.tsx",
   "features/settings/SettingsPage.tsx",
   "features/shell/NotFoundPage.tsx",

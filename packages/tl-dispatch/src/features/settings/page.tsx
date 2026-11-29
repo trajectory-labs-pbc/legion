@@ -8,14 +8,11 @@ import type { ReactNode } from "react";
 import { useHasBroker } from "@/data/settings";
 import { ViewHeader } from "@/parts/view-header";
 import { useDocumentTitle, useIssuePageChoice } from "@/upstream/shell";
-import {
-  AgentTokensSection,
-  LegionDaemonsSection,
-  ProjectsSection,
-} from "@/upstream/views/settings";
+import { AgentTokensSection, ProjectsSection } from "@/upstream/views/settings";
 import { ArchitectureSourcesSection } from "./architecture";
 import { GrantsSection, SignInsSection } from "./credentials";
 import { DeliverySettingsForm } from "./delivery-form";
+import { LegionDaemonsSection } from "./legion";
 
 /** The one control that turns the new issue page on or off for the reader, in this browser. */
 function IssuePagePreference(): ReactNode {

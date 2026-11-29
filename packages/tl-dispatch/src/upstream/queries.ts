@@ -9,6 +9,7 @@ export {
   inboxQuery,
   inboxThreadsQuery,
   issueQuery,
+  legionDaemonQuery,
   myRepliesCountQuery,
   nextOffsetPage,
   prioritiesQuery,

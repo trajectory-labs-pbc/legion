@@ -775,5 +775,17 @@
     "sha256": "fc5595c53f4d353aee2cf008e0aa451cce555fbc3977fd544e30db13dc797300",
     "outcome": "ported",
     "reason": "The project picker is the fork's listbox Select"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/settings/LegionDaemonsSection.tsx",
+    "part": "*",
+    "copy": "src/features/settings/legion.tsx",
+    "also": [
+      "src/data/legion-daemons.ts"
+    ],
+    "commit": "85f90626dfd3e8e4f81f46036e9673933f771411",
+    "sha256": "5a9c7302529cadffe3d587f7b43d15ef4fa3a9ef0727cbb5ebd1c136dfc421a9",
+    "outcome": "ported",
+    "reason": "Settings' Legion daemons are the fork's settings section, table and form"
   }
 ]

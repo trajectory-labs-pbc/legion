@@ -4,3 +4,7 @@ export {
   ownerRepoPattern,
   wholeValue,
 } from "@upstream-dispatch/features/settings/classes";
+export {
+  type LegionDaemons,
+  useLegionDaemons,
+} from "@upstream-dispatch/features/settings/useLegionDaemons";
