@@ -529,6 +529,14 @@ const REFUSED: readonly [string, string, string][] = [
     '<p className={cn("border-l-4 border-l-border", "border-input", "border-primary")} />',
     "coloured left border",
   ],
+  // So does a later left width a reset of its variant and importance.
+  ["tsx", '<p className={cn("border-l-0", "border-l border-primary")} />', "coloured left border"],
+  ["tsx", '<p className={cn("border-l-0 border-l border-primary")} />', "coloured left border"],
+  [
+    "tsx",
+    '<p className={cn("border-l-[0px]", "border-l-4 border-primary")} />',
+    "coloured left border",
+  ],
   // A two- or three-value `border-width` gives the left edge the right edge's width. A reset of the
   // right edge is not read, as for `border-inline`, so where the top edge's width differs, that
   // width counts as the left edge's: a right reset would leave it to the left alone.
@@ -690,6 +698,12 @@ const ALLOWED: readonly [string, string][] = [
   ["tsx", '<p className={cn("border-l-4 border-primary", "border-l-border")} />'],
   ["tsx", '<p className={cn("md:border-l-4 md:border-l-border", "border-primary")} />'],
   ["tsx", '<p className={cn("border-l-4 !border-l-border", "border-primary")} />'],
+  ["tsx", '<p className={cn("!border-l-0", "border-l-4 border-primary")} />'],
+  // Only the words a merging call holds are merged: `clsx` merges nothing.
+  [
+    "tsx",
+    '<p className={clsx("border-l-4 border-l-border", on && cn("p-2"), "border-primary")} />',
+  ],
   ["jsx", 'const OFF = "!border-l-0";\n<p className={cn("border-l-4 border-primary", OFF)} />;'],
 ];
 
