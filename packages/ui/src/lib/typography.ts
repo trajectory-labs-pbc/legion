@@ -6,6 +6,8 @@ import { cva, type VariantProps } from "class-variance-authority";
 const TONE = {
   default: "",
   muted: "text-muted-foreground",
+  // A failure said in words: a refused send, a read that failed.
+  danger: "text-danger",
 } as const;
 
 export type Tone = keyof typeof TONE;

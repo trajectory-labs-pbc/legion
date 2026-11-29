@@ -193,11 +193,7 @@ function TurnView({ turn, now, sends }: { turn: Turn; now: Date; sends: Sends })
         turn.held !== undefined ? (
           <HeldSendState held={turn.held} sends={sends} />
         ) : turn.state === undefined ? undefined : (
-          <Text
-            className={turn.state === "not-sent" ? "text-danger" : undefined}
-            size="caption"
-            tone={turn.state === "not-sent" ? undefined : "muted"}
-          >
+          <Text size="caption" tone={turn.state === "not-sent" ? "danger" : "muted"}>
             {STATE_WORDS[turn.state]}
           </Text>
         )
@@ -277,7 +273,7 @@ function ListReadNote({ read }: { read: Exclude<ListRead, "current"> }): ReactNo
     );
   }
   return (
-    <Text className="text-danger" data-testid="agent-list-unreachable" size="caption">
+    <Text data-testid="agent-list-unreachable" size="caption" tone="danger">
       Could not check the live session list — Envoy listener unreachable.
     </Text>
   );
@@ -359,12 +355,12 @@ export function AgentConversation({
   // session's silence above the turns it still shows (LV-9, LV-10, LV-13).
   const lines = [
     conversation.storedFailed ? (
-      <Text className="text-danger" key="stored">
+      <Text key="stored" tone="danger">
         Could not load your messages with this session.
       </Text>
     ) : null,
     conversation.status === "unavailable" ? (
-      <Text className="text-danger" data-testid="agent-stream-unavailable" key="stream">
+      <Text data-testid="agent-stream-unavailable" key="stream" tone="danger">
         This Dispatch cannot reach the session's conversation.
       </Text>
     ) : null,
