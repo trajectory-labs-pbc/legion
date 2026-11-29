@@ -1,5 +1,16 @@
-import type { CredentialPendingResponse, InboxRow, MyRepliesResponse } from "@/upstream/contract";
-import type { CredentialRequests } from "@/upstream/logic/inbox";
+import type {
+  CredentialPendingResponse,
+  CredentialPendingRow,
+  InboxRow,
+  MyRepliesResponse,
+} from "@/upstream/contract";
+import {
+  awaitsDecision,
+  type CredentialRequests,
+  compareTimestamps,
+  isTimestamp,
+  waitingOnYou,
+} from "@/upstream/logic/inbox";
 import {
   credentialPendingQuery,
   inboxQuery,
@@ -56,4 +67,27 @@ export function credentialRequestsOf(
   if (read.state === "loading") return { requests: [], status: "loading" };
   if (read.state === "error") return { requests: [], status: "failed" };
   return { requests: read.data?.pending ?? [], status: "listed" };
+}
+
+/**
+ * When the oldest thing waiting on the reader began to wait: their own waiting asks and the
+ * credential requests they may still decide, as upstream's banner counted them. An expired request
+ * waits on nobody, and a time that cannot be read is never the oldest (INB-95). Undefined when
+ * nothing waits, or no time can be read.
+ */
+export function oldestWaiting(
+  asks: readonly InboxRow[],
+  requests: readonly CredentialPendingRow[],
+  viewer: string | undefined
+): string | undefined {
+  const since = [
+    ...waitingOnYou(asks, viewer).map((ask) => ask.created_at),
+    ...requests.filter(awaitsDecision).map((request) => request.requested_at),
+  ];
+  return since
+    .filter(isTimestamp)
+    .reduce<string | undefined>(
+      (earlier, at) => (earlier === undefined || compareTimestamps(at, earlier) < 0 ? at : earlier),
+      undefined
+    );
 }

@@ -19,8 +19,6 @@ describe("the Inbox page", () => {
     // Each read of the list has landed once it says what an empty list says.
     expect(await screen.findByText("Nothing needs you")).toBeDefined();
     expect(screen.getByRole("navigation", { name: "Inbox views" })).toBeDefined();
-    // Only Blocked on you is upstream's, and it has nothing to draw here.
-    const marks = [...document.querySelectorAll("[data-upstream-view]")];
-    expect(marks.map((mark) => mark.childElementCount)).toEqual([0]);
+    expect(document.querySelectorAll("[data-upstream-view]")).toHaveLength(0);
   });
 });

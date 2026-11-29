@@ -113,7 +113,6 @@ export const EAGER: Readonly<Record<string, string>> = {
   "src/features/inbox/page.tsx": "the home page draws at first paint, with no loading fallback",
   "src/features/machine-login/page.tsx":
     "upstream draws it at first paint; a lazy page would show the skeleton first",
-  "src/upstream/views/inbox/parts.tsx": "the home page hands Blocked on you to its lazy view",
 };
 
 /**

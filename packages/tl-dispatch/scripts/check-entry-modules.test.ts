@@ -39,9 +39,11 @@ describe("the page modules that load before first paint", () => {
 
   test("name the seam view whose upstream module loads, once EAGER leaves the view out", () => {
     const view = "src/upstream/views/inbox/parts.tsx";
-    expect(eagerPages(entry([UPSTREAM_BLOCKED]))).toEqual([]);
-    const { [view]: _, ...eager } = EAGER;
-    expect(eagerPages(entry([UPSTREAM_BLOCKED]), eager)).toEqual([
+    const seams = new Map([[UPSTREAM_BLOCKED, view]]);
+    expect(
+      eagerPages(entry([UPSTREAM_BLOCKED]), { ...EAGER, [view]: "drawn first" }, seams)
+    ).toEqual([]);
+    expect(eagerPages(entry([UPSTREAM_BLOCKED]), EAGER, seams)).toEqual([
       `${UPSTREAM_BLOCKED}, the upstream view of ${view}`,
     ]);
   });
