@@ -52,7 +52,7 @@ Each value is a variable on `:root`; the class names it.
 - The one exception is the drawer: while a finger drags it, `data-swiping:duration-0` stops its fade.
 - The fade's curve is Tailwind's default.
 - A disabled control dims to `opacity-disabled`. Its variant may also set `pointer-events-none` or `cursor-not-allowed`, and nothing else. The primary button also takes `bg-muted` and `text-muted-foreground` when disabled: at half opacity alone its fill reads brighter than the button beside it in dark. Only `packages/ui`'s style test checks the disabled look. tl-dispatch's `repaint.css` gives upstream's disabled primary button the same muted pair, and keeps upstream's disabled pager button at full opacity with the faint text, so that its edge stays.
-- `cn` does not know these classes, so it does not merge them: a `className` of `z-*`, `duration-*` or `opacity-*` on a part that sets one of them adds a second class and does not replace it.
+- `packages/ui/src/lib/utils.ts`'s `cn` knows these classes, and every part merges with it: a `className` of `z-*`, `duration-*` or `opacity-*` on a part that sets one of them replaces it, as it replaced a number. Merge with that `cn`, not the `cn` package's own, which keeps both classes.
 
 ## Text
 
