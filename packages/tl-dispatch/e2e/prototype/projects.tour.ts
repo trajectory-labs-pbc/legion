@@ -163,7 +163,7 @@ async function seed(): Promise<TourStop[]> {
       name: "project",
       path: `/projects/${PROJECT}/issues`,
       ready: async (page) => {
-        await expect(page.getByRole("progressbar", { name: /of 16 done/ })).toBeVisible();
+        await expect(page.getByText(/of 16 done/)).toBeVisible();
         await rowOf(first)(page);
       },
     },
