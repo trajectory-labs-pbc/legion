@@ -134,7 +134,8 @@ export const tour: TourSurface = {
         path: "/agents",
         ready: async (page) => {
           await expect(page.getByRole("heading", { level: 1, name: "Agents" })).toBeVisible();
-          await expect(page.getByRole("checkbox", { name: "Select Indexer" })).toBeAttached();
+          // A row's box is hidden until a selection exists, so the row's link is what shows.
+          await expect(page.getByRole("link", { name: /^Indexer / })).toBeVisible();
         },
         open: composeOverASend,
       },
