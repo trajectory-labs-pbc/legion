@@ -98,9 +98,8 @@ function IssueRows({
 }
 
 /**
- * A project's row shows its name; its key, a second form of the name, is in the tooltip. A name
- * another listed project shares, or no name, shows the key in the row instead, so no two rows read
- * alike.
+ * A project's row shows its name; its key, a second form of the name, is in the tooltip. A row whose
+ * name another project's row also shows, or that has no name, shows the key in the row instead.
  */
 function ProjectRows({
   items,
