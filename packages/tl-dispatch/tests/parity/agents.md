@@ -20,4 +20,4 @@ The list was read from upstream's `features/agents/AgentsPage.tsx`, `agent-searc
 | AGT-6 | Filters | Group, Machine and Role each list their values and take several at once. | changed | The fork's three fields share one Filter menu (`f`), as Linear's, where upstream draws a multi-select for each; each value adds how many live agents hold it. |
 | AGT-7 | Filters | A value the address names that no live agent holds is listed, so it can be unticked. | | |
 | AGT-8 | Filters | A box over a field's values narrows them by what is typed, and says "No machine matches that." when nothing does. | changed | The fork draws the box only over a list of more than seven values; a shorter one is read at a glance. |
-| AGT-9 | Keys | `/` moves the focus to the search box. | changed | `/` stays the palette key on every page, beside `$mod+k`; the search box is reached with a click or Tab. |
+| AGT-9 | Keys | `/` moves the focus to the search box; off the page it opens the palette. | | |
