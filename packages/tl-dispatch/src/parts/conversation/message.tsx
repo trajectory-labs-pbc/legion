@@ -3,12 +3,14 @@ import type { ReactNode } from "react";
 
 /**
  * One turn of a conversation. The agent's turn is full-width text under a small line with its
- * name and time; the person's is a quiet bubble at the right, with its state and time under it.
+ * name, time and `byline`; the person's is a quiet bubble at the right, with its state and time
+ * under it.
  */
 export function Message({
   from,
   name,
   time,
+  byline,
   state,
   children,
 }: {
@@ -16,6 +18,8 @@ export function Message({
   name: string;
   /** The turn's time, drawn small beside the name. */
   time?: ReactNode;
+  /** What else the agent's line says of the turn: the model that wrote it, that it is writing. */
+  byline?: ReactNode;
   /** A person's turn that has not reached the agent yet: queued, sending, not sent. */
   state?: ReactNode;
   /** The turn's parts: text, tool calls, a question. */
@@ -24,11 +28,12 @@ export function Message({
   if (from === "agent") {
     return (
       <article aria-label={name} className="flex min-w-0 flex-col gap-2" data-from="agent">
-        <header className="flex items-center gap-2">
-          <Text size="caption" weight="medium">
+        <header className="flex min-w-0 items-center gap-2">
+          <Text className="shrink-0" size="caption" weight="medium">
             {name}
           </Text>
           {time}
+          {byline}
         </header>
         <div className="flex min-w-0 flex-col gap-2">{children}</div>
       </article>

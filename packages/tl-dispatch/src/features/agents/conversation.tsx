@@ -4,6 +4,7 @@ import { EmptyState } from "@legion/ui/blocks/states";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
 import { Trace } from "@legion/ui/components/trace";
+import { TruncatedText } from "@legion/ui/components/truncated-text";
 import { MessagesSquareIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -85,9 +86,30 @@ function StepView({ step }: { step: Step }): ReactNode {
   );
 }
 
+/** The agent's line about its turn (LV-24, LV-25): the model that wrote it, cut to the line and
+ *  whole in a tooltip, and "writing…" while it writes. */
+function Byline({ turn }: { turn: Turn }): ReactNode {
+  if (turn.model === undefined && turn.writing !== true) return null;
+  return (
+    <>
+      {turn.model === undefined ? null : (
+        <Text className="min-w-0" data-testid="agent-message-model" size="caption" tone="muted">
+          <TruncatedText text={turn.model} />
+        </Text>
+      )}
+      {turn.writing === true ? (
+        <Text className="shrink-0" data-testid="agent-message-writing" size="caption" tone="muted">
+          writing…
+        </Text>
+      ) : null}
+    </>
+  );
+}
+
 function TurnView({ turn, now }: { turn: Turn; now: Date }): ReactNode {
   return (
     <Message
+      byline={<Byline turn={turn} />}
       from={turn.from}
       name={turn.author}
       state={

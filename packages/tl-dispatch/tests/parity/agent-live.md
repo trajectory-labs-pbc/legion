@@ -2,7 +2,7 @@
 
 The list was read from upstream's code and tests at the prototype's head `498750d4e`. Each row of a rebuilt region gets a test whose name starts with its id.
 
-Summary: upstream's live view has 79 features here. The prototype has 21, has 17 partly, and is missing 41. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
+Summary: upstream's live view has 79 features here. The prototype has 23, has 16 partly, and is missing 40. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
 
 Short names in the table:
 - `AV/` is `dispatch/web/src/features/agent-view/`, and `CV/` is `dispatch/web/src/features/conversation/`.
@@ -36,8 +36,8 @@ Short names in the table:
 | LV-21 | turn | A `!command` report takes over the person's message, and the session's repeat of it is not drawn | `AV/AgentRuntimeThread.tsx:65,175`; `ACP.test:623,657` | Missing: the repeat shows |
 | LV-22 | turn | A picture in a person's message shows once; the stream's `[image]` line is accounted for | `AV/conversation.ts:441-531`; `ACP.test:783,830` | Partly: pictures draw through upstream's Markdown; no placeholder rule |
 | LV-23 | turn | Edited mark, and a deleted line in place of a deleted message | `AV/AgentThread.tsx:149-165`; `ACP.test:2951` | Missing: a deleted message is an empty bubble |
-| LV-24 | turn | The model that wrote a turn, above it | `AV/AgentThread.tsx:251`; `ACP.test:1262` | Missing |
-| LV-25 | turn | "writing…" on a turn still streaming | `AV/AgentThread.tsx:260`; `AV/conversation.test:105` | Partly: the header says "Working"; nothing on the turn |
+| LV-24 | turn | The model that wrote a turn, above it | `AV/AgentThread.tsx:251`; `ACP.test:1262` | Has: the model on the turn's line, cut to it and whole in a tooltip |
+| LV-25 | turn | "writing…" on a turn still streaming | `AV/AgentThread.tsx:260`; `AV/conversation.test:105` | Has: "writing…" on the turn's line while it streams |
 | LV-26 | turn | Markdown formats as it streams, once per frame; a single newline is a line break | `AV/AgentThread.tsx:120`, `AV/useFrameCoalesced.ts` | Partly: Markdown, with no line-break rule and a parse per delta |
 | LV-27 | reasoning | Reasoning drawn, muted and italic | `AV/AgentThread.tsx:124` | Has: a `Reasoning` step on the turn's trace, open while it is written, then Thought; muted and italic (`proto/parts/conversation/reasoning.tsx`) |
 | LV-28 | tool call | A tool call folded by default: its name and running, done or failed; it opens to its arguments and result | `AV/AgentThread.tsx:68-106`; `AV/conversation.test:68` | Has: a `Tool` step on the turn's trace, folded, its title saying what ran (`proto/parts/conversation/tool.tsx`) |
@@ -111,10 +111,9 @@ The prototype also shows a time on each turn, which upstream does not.
 5. **No model or thinking-level switch, and neither is shown** (LV-52 to LV-58).
 6. **A silent session looks like a quiet one** (LV-5, LV-6, LV-12, LV-13). The view says "Nothing yet" for a session that has ended, missed its heartbeats or cannot stream.
 7. **Who said what is lost** (LV-18, LV-19, LV-23). Another person's or agent's message is drawn as the reader's own; a Dispatch reply is unlabelled; a deleted message is an empty bubble.
-8. **No per-turn model, no "writing…" on the turn** (LV-24, LV-25).
-9. **No context ring** (LV-62): nothing says how full the session's window is.
-10. **Scroll loses the reader** (LV-67 to LV-70): no count of new turns, no return to the end after a send, and the place is lost on a reconnect or a sleep.
-11. **No pin, and the tab is not named** (LV-8, LV-3).
-12. **Nothing says where the session runs** (LV-59, LV-60), and there is no help for `!` and `/` (LV-63).
+8. **No context ring** (LV-62): nothing says how full the session's window is.
+9. **Scroll loses the reader** (LV-67 to LV-70): no count of new turns, no return to the end after a send, and the place is lost on a reconnect or a sleep.
+10. **No pin, and the tab is not named** (LV-8, LV-3).
+11. **Nothing says where the session runs** (LV-59, LV-60), and there is no help for `!` and `/` (LV-63).
 
 Two more are about what the transcript may be trusted for, not about a control: a `!` command's report shows twice (LV-21), and a streamed turn with a forged tag can hide a person's stored message (LV-20).

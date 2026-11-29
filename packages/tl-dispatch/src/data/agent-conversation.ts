@@ -54,6 +54,10 @@ export interface Turn {
   readonly at: Date;
   readonly parts: readonly TurnPart[];
   readonly state?: TurnState;
+  /** The `provider/model` that wrote the agent's streamed turn, when its host reported one. */
+  readonly model?: string;
+  /** The agent is still writing this turn. */
+  readonly writing?: boolean;
 }
 
 /** What the turns read of a message Dispatch keeps. */
@@ -156,6 +160,10 @@ export function conversationTurns({
       author: message.role === "assistant" ? agentName : "You",
       at: new Date(message.at),
       parts: streamedParts(message, conversation.results),
+      ...(message.role === "assistant" && message.model !== undefined
+        ? { model: message.model }
+        : {}),
+      ...(message.role === "assistant" && message.streaming ? { writing: true } : {}),
     })
   );
   const working = conversation.messages.find(

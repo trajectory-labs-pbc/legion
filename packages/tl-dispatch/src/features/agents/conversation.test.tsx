@@ -142,4 +142,45 @@ describe("AgentConversation", () => {
     await userEvent.click(thought);
     expect(await screen.findByText("The cache key holds the commit.")).toBeDefined();
   });
+
+  test("LV-24 the model that wrote an agent's turn shows on its line, and a turn with none shows none", async () => {
+    await draw(true);
+    replay([
+      messageFrame(1, {
+        id: "a1",
+        role: "assistant",
+        at: Date.now() - 2_000,
+        streaming: false,
+        model: "anthropic/claude-opus-5",
+        parts: [{ type: "text", text: "First." }],
+      }),
+      messageFrame(2, {
+        id: "a2",
+        role: "assistant",
+        at: Date.now() - 1_000,
+        streaming: false,
+        parts: [{ type: "text", text: "Second." }],
+      }),
+    ]);
+    const models = screen.getAllByTestId("agent-message-model");
+    expect(models.map((model) => model.textContent)).toEqual(["anthropic/claude-opus-5"]);
+    const first = await screen.findByText("First.");
+    expect(first.closest("article")?.contains(models[0] ?? null)).toBe(true);
+  });
+
+  test("LV-25 a turn still streaming says writing… on its line, and stops once it settles", async () => {
+    await draw(true);
+    const turn = (streaming: boolean) =>
+      messageFrame(1, {
+        id: "a1",
+        role: "assistant",
+        at: Date.now(),
+        streaming,
+        parts: [{ type: "text", text: "Looking." }],
+      });
+    replay([turn(true)]);
+    expect(screen.getByTestId("agent-message-writing").textContent).toBe("writing…");
+    replay([turn(false)]);
+    expect(screen.queryByTestId("agent-message-writing")).toBeNull();
+  });
 });
