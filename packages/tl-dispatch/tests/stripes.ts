@@ -120,7 +120,9 @@ export function collectStripe(
 }
 
 /** The classes of one element, and of them, `sure`, those it has outside any condition: of a
- *  class expression, the words that no `?:`, `&&`, `||`, `??`, object or lookup holds. */
+ *  class expression, the words that only parentheses, `as`, `satisfies`, `!`, arrays and class
+ *  calls hold, not a branch, an object, a lookup, another call, a function, a template with a
+ *  substitution or a `+`. */
 export type ElementWords = { words: readonly string[]; sure: readonly string[] };
 
 /** The words of an element that has each of them for sure, as a plain class list does. */

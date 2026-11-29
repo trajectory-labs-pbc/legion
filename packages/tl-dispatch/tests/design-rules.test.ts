@@ -492,6 +492,51 @@ const REFUSED: readonly [string, string, string][] = [
     'enum edge {}\nfunction f() {\n  const edge = "!border-l-0";\n}\n<p className={cn("border-l-4 border-primary", edge)} />;',
     "coloured left border",
   ],
+  // A word glued to a substitution or a `+` operand, or returned by a function, is not sure; nor is
+  // a name the file binds as a namespace, nor an attribute's own name.
+  [
+    "tsx",
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: the text is a control file's source, whose template the rule reads
+    '<p className={cn("border-l-4 border-primary", `${hover ? "hover:" : ""}!border-l-0`)} />;',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    '<p className={"border-l-4 border-primary " + mod + "!border-l-0"} />;',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: the text is a control file's source, whose template the rule reads
+    'const OFF = "!border-l-0";\n<p className={cn("border-l-4 border-primary", `md:${OFF}`)} />;',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    '<p className={cn("border-l-4 border-primary", () => "!border-l-0")} />;',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    '<p className={cn("border-l-4 border-primary", tag`!border-l-0`)} />;',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    'namespace edge {\n  export const x = 1;\n}\nfunction f() {\n  const edge = "!border-l-0";\n}\n<p className={cn("border-l-4 border-primary", edge)} />;',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    'const className = "!border-l-0";\n<p className="border-l-4 border-primary" />;',
+    "coloured left border",
+  ],
+  // A name of an object constant gives its keys, each added on a condition.
+  [
+    "tsx",
+    'const EDGE = { "!border-l-0": on };\n<p className={cn("border-l-4 border-primary", EDGE)} />;',
+    "coloured left border",
+  ],
 ];
 
 const ALLOWED: readonly [string, string][] = [
@@ -622,6 +667,11 @@ const ALLOWED: readonly [string, string][] = [
     "tsx",
     'const OFF = "!border-l-0";\n<p className={cn("border-l-4 border-primary", cn(OFF))} />;',
   ],
+  // Parentheses, `as`, `satisfies` and `!` add what they hold.
+  ["tsx", '<p className={cn("border-l-4 border-primary", ("!border-l-0"))} />;'],
+  ["tsx", '<p className={cn("border-l-4 border-primary", "!border-l-0" as const)} />;'],
+  ["tsx", '<p className={cn("border-l-4 border-primary", "!border-l-0" satisfies string)} />;'],
+  ["tsx", 'const OFF = "!border-l-0";\n<p className={cn("border-l-4 border-primary", OFF!)} />;'],
 ];
 
 /** Controls whose path decides: each file, its text, and the rules it breaks, none if allowed. */

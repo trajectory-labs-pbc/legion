@@ -521,115 +521,69 @@ function isClassExpression(node: ts.Node): boolean {
   );
 }
 
-/** Whether `node` declares the name it holds: a variable, a parameter, a destructured name, an
- *  import, or a function, class or enum. */
-const binds = (node: ts.Node): node is ts.NamedDeclaration =>
-  ts.isVariableDeclaration(node) ||
-  ts.isParameter(node) ||
-  ts.isBindingElement(node) ||
-  ts.isImportClause(node) ||
-  ts.isImportSpecifier(node) ||
-  ts.isNamespaceImport(node) ||
-  ts.isImportEqualsDeclaration(node) ||
-  ts.isFunctionDeclaration(node) ||
-  ts.isFunctionExpression(node) ||
-  ts.isClassDeclaration(node) ||
-  ts.isClassExpression(node) ||
-  ts.isEnumDeclaration(node);
-
-/** How many times the file binds each name. */
-function bindings(source: ts.SourceFile): Map<string, number> {
-  const counts = new Map<string, number>();
-  const visit = (node: ts.Node) => {
-    const name = binds(node) ? node.name : undefined;
-    if (name !== undefined && ts.isIdentifier(name)) {
-      counts.set(name.text, (counts.get(name.text) ?? 0) + 1);
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
-  return counts;
+/** A checker over `source` alone, so a name resolves in its own scope. */
+function checkerOf(source: ts.SourceFile): ts.TypeChecker {
+  const host = ts.createCompilerHost({});
+  host.getSourceFile = (path) => (path === source.fileName ? source : undefined);
+  const options = { noLib: true, noResolve: true, types: [] };
+  return ts.createProgram({ rootNames: [source.fileName], options, host }).getTypeChecker();
 }
 
-/** The file's string constants by name, as `const ACCENT = "border-primary"` gives one, with the
- *  words a name of it adds. An object or an array gives the strings it holds, as
- *  `const TONE = { danger: "border-danger" }` does, none of them sure: a name of it is looked up. A
- *  string's words are sure only for a `const` that the file binds once: a `let` may change, and
- *  another binding of the name may be the one a class expression names. */
-function stringConstants(source: ts.SourceFile): Map<string, ElementWords> {
-  const constants = new Map<string, ElementWords>();
-  const counts = bindings(source);
-  const visit = (node: ts.Node) => {
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
-      const name = node.name.text;
-      const value = node.initializer;
-      const lookup =
-        value !== undefined &&
-        (ts.isObjectLiteralExpression(value) || ts.isArrayLiteralExpression(value));
-      const text = lookup
-        ? classWords(value)
-            .map(({ word }) => word)
-            .join(" ")
-        : literal(value);
-      const fixed =
-        !lookup &&
-        (ts.getCombinedNodeFlags(node) & ts.NodeFlags.Const) !== 0 &&
-        counts.get(name) === 1;
-      if (text !== undefined) {
-        const words = [...(constants.get(name)?.words ?? []), ...text.split(/\s+/)];
-        constants.set(name, { words, sure: fixed ? words : [] });
-      }
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
-  return constants;
+/** What a name adds: the strings of the variable it resolves to, as `const ACCENT =
+ *  "border-primary"` gives one. An object or an array gives the strings it holds, as
+ *  `const TONE = { danger: "border-danger" }` does, none of them sure: a name of it is looked up.
+ *  A string's words are sure only for a `const`: a `let` may change. */
+function constantWords(name: ts.Identifier, checker: ts.TypeChecker): ElementWords | undefined {
+  const declarations = checker.getSymbolAtLocation(name)?.declarations ?? [];
+  const words: string[] = [];
+  let fixed = true;
+  for (const declaration of declarations) {
+    if (!ts.isVariableDeclaration(declaration)) continue;
+    const value = declaration.initializer;
+    const lookup =
+      value !== undefined &&
+      (ts.isObjectLiteralExpression(value) || ts.isArrayLiteralExpression(value));
+    const text = lookup
+      ? classWords(value)
+          .map(({ word }) => word)
+          .join(" ")
+      : literal(value);
+    if (text === undefined) continue;
+    words.push(...text.split(/\s+/));
+    fixed &&= !lookup && (ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const) !== 0;
+  }
+  return words.length === 0 ? undefined : { words, sure: fixed ? words : [] };
 }
 
-const CONDITIONS = new Set<ts.SyntaxKind>([
-  ts.SyntaxKind.AmpersandAmpersandToken,
-  ts.SyntaxKind.BarBarToken,
-  ts.SyntaxKind.QuestionQuestionToken,
-]);
+/** Whether a part of a class expression adds all that it holds: the expression itself, its `{}`,
+ *  parentheses, `as`, `satisfies`, `!` and an array. Any other part is a condition: a branch, an
+ *  object, a lookup, another call, a function, a template with a substitution or a `+`. */
+const passes = (node: ts.Node) =>
+  isClassExpression(node) ||
+  ts.isJsxExpression(node) ||
+  ts.isParenthesizedExpression(node) ||
+  ts.isAsExpression(node) ||
+  ts.isSatisfiesExpression(node) ||
+  ts.isNonNullExpression(node) ||
+  ts.isArrayLiteralExpression(node);
 
-/** Whether what `node` holds is added only on some condition: a branch of `?:`, `&&`, `||` or
- *  `??`, an object's keys and values, as `cn()` takes them, a lookup, which gives one value, or a
- *  call other than a class call, whose arguments are only its inputs. */
-const conditional = (node: ts.Node) =>
-  ts.isConditionalExpression(node) ||
-  ts.isObjectLiteralExpression(node) ||
-  ts.isElementAccessExpression(node) ||
-  (ts.isCallExpression(node) && !isClassExpression(node)) ||
-  (ts.isBinaryExpression(node) && CONDITIONS.has(node.operatorToken.kind));
-
-/** Whether `node` is a name that refers to a binding, not a property's name, as `edge` is in
- *  `props.edge`. */
-const reference = (node: ts.Identifier) =>
-  !(
-    (ts.isPropertyAccessExpression(node.parent) && node.parent.name === node) ||
-    (ts.isQualifiedName(node.parent) && node.parent.right === node)
-  );
-
-/** The words of a class expression: its literals, and the file's constants that it names; and of
- *  them, `sure`, those it adds outside any condition. */
-function expressionWords(
-  node: ts.Node,
-  constants: ReadonlyMap<string, ElementWords>
-): ElementWords {
+/** The words of a class expression: its literals, and the variables that it names; and of them,
+ *  `sure`, those it adds outside any condition. */
+function expressionWords(node: ts.Node, checker: ts.TypeChecker): ElementWords {
   const words: string[] = [];
   const sure: string[] = [];
   const visit = (child: ts.Node, certain: boolean) => {
     const found =
       ts.isStringLiteralLike(child) || ts.isTemplateLiteralToken(child)
         ? allSure(child.text.split(/\s+/))
-        : ts.isIdentifier(child) && reference(child)
-          ? constants.get(child.text)
+        : ts.isIdentifier(child)
+          ? constantWords(child, checker)
           : undefined;
     if (found !== undefined) {
       words.push(...found.words);
       if (certain) sure.push(...found.sure);
     }
-    const below = certain && !conditional(child);
+    const below = certain && passes(child);
     ts.forEachChild(child, (grandchild) => visit(grandchild, below));
   };
   visit(node, true);
@@ -683,7 +637,7 @@ function scriptViolations(
 
   // Only a file that names a left-width class can draw a stripe.
   const mayStripe = [...stripes.leftWidths].some((name) => file.text.includes(name));
-  const constants = mayStripe ? stringConstants(source) : new Map<string, ElementWords>();
+  let checker: ts.TypeChecker | undefined;
   // The UI package's parts take the border's colour from `data-slot`; the app's elements do not.
   const bare = !file.path.startsWith("../");
   // Inside a class expression, the expression is judged whole; outside, each literal is.
@@ -694,7 +648,8 @@ function scriptViolations(
     const row = !inRow && isRowElement(node);
     if (row) inRow = true;
     if (opens) {
-      if (drawsStripe(expressionWords(node, constants), stripes, bare)) {
+      checker ??= checkerOf(source);
+      if (drawsStripe(expressionWords(node, checker), stripes, bare)) {
         refuse(node, node.getText(), RULES.stripe);
       }
     }
