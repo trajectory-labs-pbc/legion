@@ -99,7 +99,8 @@ function IssueRows({
 
 /**
  * A project's row shows its name; its key, a second form of the name, is in the tooltip. A row whose
- * name another project's row also shows, or that has no name, shows the key in the row instead.
+ * name another project's row also shows, or that has no name, shows the key in the row instead. A
+ * row whose name is its key has no tooltip.
  */
 function ProjectRows({
   items,
@@ -117,7 +118,10 @@ function ProjectRows({
         const keyShown = item.text === "" || repeated.has(item.text);
         return (
           <li key={item.key}>
-            <LabelTooltip label={keyShown ? undefined : item.key} side="right">
+            <LabelTooltip
+              label={keyShown || item.text === item.key ? undefined : item.key}
+              side="right"
+            >
               <NavRow
                 aria-current={item.current ? "page" : undefined}
                 render={
