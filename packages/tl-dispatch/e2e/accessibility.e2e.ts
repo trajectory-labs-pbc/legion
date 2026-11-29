@@ -425,12 +425,8 @@ test("an input without its label inside an upstream widget's wrapper is left out
   expect(await scan(page, machineLogin)).toEqual([]);
 });
 
-// The pointer targets (PT2). The pointer reaches each small control across the 24 px square on its
-// centre, and its target meets no other control's: another small control's target, or the box of
-// any other control that does not hold it. A control that holds it meets it unless it is a holder,
-// drawn or not. Probes hit the pseudo-element that grows the target, which no bounding box
-// reports. The four slots are PT2's controls other than IE1's glyphs; the app draws only the
-// truncated-text one today.
+// The pointer targets (PT2); `targetFaults` says what breaks one. The four slots are PT2's controls
+// other than IE1's glyphs; the app draws only the truncated-text one today.
 const SMALL_CONTROLS = [
   '[data-slot="checkbox"]',
   '[data-slot="radio-group-item"]',
@@ -441,9 +437,7 @@ const SMALL_CONTROLS = [
 const TARGET = 24;
 const NATIVE_CONTROLS = "button, input, select, textarea, summary";
 /** Every control a pointer can use: a link, a native control, an element with one of these roles,
- *  or an element whose `tabindex` is anything but `-1`. A `tabindex="-1"` element that is no link,
- *  no native control and has none of these roles (the main region, a popup) is not a control; a
- *  roving item at `tabindex="-1"` counts by one of these roles. */
+ *  or an element whose `tabindex` is anything but `-1`. */
 const CONTROLS = [
   "a[href]",
   NATIVE_CONTROLS,
@@ -542,8 +536,8 @@ async function targetFaults(control: Locator): Promise<{ misses: string[]; meets
         })
       );
       const slider = element.closest('[data-slot="slider"]');
-      // Base UI draws its hidden inputs at 1 px, but below 1280 px upstream's stylesheet floors an
-      // input at 44 px, so the drawn test alone does not drop them. Only an input: a visible
+      // Base UI gives its hidden inputs a 1 px box, but below 1280 px upstream's stylesheet floors
+      // an input at 44 px, so the drawn test alone does not drop them. Only an input: a visible
       // button can carry the same two attributes.
       const others = document.querySelectorAll(
         `:is(${controls}, ${small}):not(input[aria-hidden="true"][tabindex="-1"])`
@@ -583,7 +577,7 @@ test("each small control takes the pointer across its whole target, and its targ
 /** How far the edge of a small control's target is from its middle line. */
 const EDGE = TARGET / 2;
 
-/** A 2 px box, for an element drawn in a small control's target. */
+/** A 2 px box, for an element placed in a small control's target. */
 const TINY = "display: block; width: 2px; height: 2px; padding: 0; border: 0";
 
 /** Draws `html` fixed at `dy` px below the middle of `control`, at its centre line. */
@@ -607,7 +601,7 @@ test("a small control with no band misses the pointer at its square's edges", as
   expect((await targetFaults(control)).misses.length).toBeGreaterThan(0);
 });
 
-test("a control whose box sits in a small control's target meets it, unless it is not drawn or not visible", async ({
+test('a control whose box sits in a small control\'s target meets it, unless it is not drawn, not visible or a Base UI hidden input (an input `aria-hidden` at `tabindex="-1"`)', async ({
   page,
 }) => {
   const control = (await cutRows(page)).first();
@@ -617,7 +611,7 @@ test("a control whose box sits in a small control's target meets it, unless it i
     `<button aria-hidden="true" tabindex="-1" style="${TINY}"></button>`
   );
   await drawBelow(control, -EDGE + 5, `<button style="${TINY}; visibility: hidden"></button>`);
-  // 1 px, as Base UI draws its focus guards.
+  // 1 px, as Base UI's focus guards are.
   await drawBelow(control, -EDGE + 9, `<button style="${TINY}; width: 1px; height: 1px"></button>`);
   await drawBelow(control, EDGE - 9, `<input tabindex="-1" style="${TINY}">`);
   await drawBelow(control, EDGE - 5, `<input aria-hidden="true" style="${TINY}">`);
@@ -678,8 +672,8 @@ test("a region, a group, a tab panel, a link, a tree row, an option or a grid ro
   const checkbox = '<span data-slot="checkbox" role="checkbox" aria-checked="false"></span>';
   // The first button, the summary and the select sit at tabindex 0, and the second button has the
   // group role, so only the native-control guard in HOLDERS keeps each from being a holder. The
-  // last two `role="button"` divs, one not drawn and one hidden, show that a control holding one is
-  // judged before the drawn and visibility skips.
+  // last two `role="button"` divs, one not drawn and one not visible, show that a control holding
+  // one is judged before the drawn and visibility skips.
   await page.setContent(`
     <style>[data-slot="checkbox"] { display: block; width: 16px; height: 16px; margin: 20px; }</style>
     <section aria-label="Scroll" tabindex="0" style="overflow: auto">${checkbox}</section>
