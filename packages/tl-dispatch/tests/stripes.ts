@@ -7,9 +7,11 @@ import { type CssDeclaration, split, varNames } from "./css";
 const NEUTRAL_EDGE = new Set(["--border", "--sidebar-border", "--input", "--muted"]);
 const LEFT_EDGE = /^border-(left|inline-start|inline)(-color)?$/;
 const LEFT_COLOUR = /^border-(left|inline-start|inline)-color$/;
-const LEFT_WIDTH = /^border-(left|inline-start|inline)-width$/;
-const LEFT_SHORTHAND = /^border-(left|inline-start|inline)$/;
-const WIDTH_TOKEN = /^(thin|medium|thick|[\d.]+[a-z%]*|var\(--[\w-]+-width\))$/i;
+// `border-inline` and its width set the right edge as they set the left one.
+const LEFT_WIDTH = /^border-(left|inline-start)-width$/;
+const LEFT_SHORTHAND = /^border-(left|inline-start)$/;
+const WIDTH_TOKEN = /^(thin|medium|thick|[\d.]+[a-z%]*|var\(--[\w-]+-width(,.*)?\))$/i;
+const STYLE_TOKEN = /^(none|hidden|dotted|dashed|solid|double|groove|ridge|inset|outset)$/i;
 const ZERO = /^0(px)?$/;
 
 /** Whether a left edge's colour, or its shorthand's, is coloured: a left edge may take only a
@@ -79,15 +81,18 @@ export function collectStripe(
   }
   if (LEFT_SHORTHAND.test(property)) {
     // A left shorthand with no width gives the left edge `medium`, and one with no colour the text's;
-    // a `none` or `hidden` style gives it no width at all.
+    // no style, or a `none` or `hidden` one, gives it no width at all.
     const tokens = partsOf(value);
     const width = tokens.find((token) => WIDTH_TOKEN.test(token)) ?? "medium";
-    const hidden = tokens.some((token) => /^(none|hidden)$/i.test(token));
-    (hidden || ZERO.test(width) ? stripes.zeroLefts : stripes.leftWidths).add(name);
+    const style = tokens.find((token) => STYLE_TOKEN.test(token)) ?? "none";
+    const drawn = !/^(none|hidden)$/i.test(style) && !ZERO.test(width);
+    (drawn ? stripes.leftWidths : stripes.zeroLefts).add(name);
     const colour = tokens.find(
       (token) => !WIDTH_TOKEN.test(token) && (token === "transparent" || varNames(token).length > 0)
     );
-    if (colour !== undefined && !colouredEdge(property, colour)) {
+    if (colour === undefined) {
+      if (drawn) stripes.edgeColours.add(name);
+    } else if (!colouredEdge(property, colour)) {
       stripes.neutralLefts.add(name);
     }
   }

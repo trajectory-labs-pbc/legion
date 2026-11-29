@@ -321,6 +321,14 @@ const REFUSED: readonly [string, string, string][] = [
     '<p className="[border-width:0_0_0_4px] [border-color:var(--border)_currentcolor]">',
     "coloured left border",
   ],
+  // A left shorthand's width may be a width token with a fallback, and with no colour its edge takes
+  // the text's.
+  [
+    "css",
+    ".r { border-color: var(--primary); border-left: var(--border-width, 4px) solid; }",
+    "coloured left border",
+  ],
+  ["css", ".r { border-left: 4px solid; }", "coloured left border"],
 ];
 
 const ALLOWED: readonly [string, string][] = [
@@ -436,6 +444,10 @@ const ALLOWED: readonly [string, string][] = [
   // A later one-value `border-width` gives every edge one width, as the `border` shorthand does.
   ["css", ".a { border-left-width: 4px; border-width: 1px; border-color: var(--primary); }"],
   ["css", ".a { border-left-width: 4px; border-width: 0; border-color: var(--primary); }"],
+  // `border-inline` sets the right edge as the left one; a left shorthand with no style draws no edge.
+  ["css", ".r { border-inline: 4px solid; border-color: var(--primary); }"],
+  ["css", ".r { border-inline-width: 4px; border-color: var(--primary); }"],
+  ["css", ".r { border-color: var(--primary); border-left: 4px; }"],
 ];
 
 /** Controls whose path decides: each file, its text, and the rules it breaks, none if allowed. */
