@@ -51,6 +51,18 @@ const REFUSED: readonly RefusedControl[] = [
     '<p className={cn("border-l-4 border-primary", c && "border-0")} />',
     "coloured left border",
   ],
+  // A copy under a condition leaves the sure copy where cn would put it: a later colour drops a
+  // neutral left colour, and a later width a reset.
+  [
+    "tsx",
+    '<p className={cn("border-l-4 border-l-border", "border-primary", c && "border-l-border")} />',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    '<p className={cn("border-l-0", "border-l-4 border-primary", c && "border-l-0")} />',
+    "coloured left border",
+  ],
 ];
 
 const ALLOWED: readonly AllowedControl[] = [
@@ -95,6 +107,17 @@ const ALLOWED: readonly AllowedControl[] = [
     "tsx",
     '<p className={cn(c && "border-l-border", "border-l-4 border-primary border-l-border")} />',
   ],
+  // A later copy under a condition leaves the sure copy in place, so cn keeps the class either way.
+  [
+    "tsx",
+    '<p className={cn("border-l-4 border-primary border-l-border", c && "border-l-border")} />',
+  ],
+  ["tsx", '<p className={cn("border-l-4 border-primary !border-l-0", c && "!border-l-0")} />'],
+  [
+    "tsx",
+    '<p className={clsx("border-l-4 border-primary", cn("!border-l-0", c && "!border-l-0"))} />',
+  ],
+  ["tsx", '<p className={cn("border-s-4 border-primary border-l-0", c && "border-l-0")} />'],
 ];
 
 describe("design rules on classes cn merges", () => {
