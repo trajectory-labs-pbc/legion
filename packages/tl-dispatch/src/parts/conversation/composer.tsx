@@ -48,7 +48,8 @@ export function Composer({
   onChange: (value: string) => void;
   label: string;
   placeholder: string;
-  /** The foot row's controls before Send: the delivery mode, the model and thinking level. */
+  /** The foot row's controls before Send: the delivery mode, the model and thinking level. The
+   *  last of them takes the row's free space (`ml-auto`), so Send stays at its right end. */
   tools?: ReactNode;
   notice?: ReactNode;
   below?: ReactNode;
@@ -72,7 +73,7 @@ export function Composer({
     onCaret?.(event.currentTarget.selectionStart);
   return (
     // On the turns' measure: the box's edges line up with the text above it (IV2).
-    <div className="px-gutter pb-6" data-slot="composer">
+    <div className="px-gutter pt-2 pb-6" data-slot="composer">
       <div className="mx-auto flex w-full max-w-180 flex-col gap-2">
         {notice}
         <div className="relative">
@@ -104,7 +105,6 @@ export function Composer({
               {tools}
               {/* Greyed while the box is empty, as a chat's Send is, rather than gone. */}
               <CommandButton
-                className="ml-auto"
                 commandId="conversation.send"
                 showIfDisabled
                 size="sm"

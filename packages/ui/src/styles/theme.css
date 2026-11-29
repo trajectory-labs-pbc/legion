@@ -322,3 +322,9 @@
     display: none;
   }
 }
+
+/* A scroller whose centred column lines up with a centred box outside it: the bar's room is kept
+   on both edges, drawn or not, so the column's centre stays the page's. */
+@utility scrollbar-gutter-both {
+  scrollbar-gutter: stable both-edges;
+}

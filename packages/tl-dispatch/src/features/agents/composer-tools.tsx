@@ -192,7 +192,7 @@ export function ComposerLines({
   place: Conversation["place"];
 }): ReactNode {
   return (
-    <div className="flex flex-col gap-1 px-3">
+    <div className="flex flex-col gap-1">
       <PlaceLine place={place} />
       <Text id={hint.id} size="caption" tone="muted">
         {hint.text}

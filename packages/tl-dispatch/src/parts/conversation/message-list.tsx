@@ -42,9 +42,10 @@ export function MessageList({
         </div>
       )}
       {/* No overflow anchoring: every adjustment is the follow's own, so none reaches it as a
-          scroll the reader made. Its first child is what the follow measures. */}
+          scroll the reader made. Its first child is what the follow measures. The bar's room on
+          both edges keeps the turns over the box, which has no bar. */}
       <div
-        className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]"
+        className="scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]"
         data-testid="conversation-viewport"
         ref={viewportRef}
       >
