@@ -670,11 +670,11 @@ test("a region, a group, a tab panel, a link, a tree row, an option or a grid ro
   page,
 }) => {
   const checkbox = '<span data-slot="checkbox" role="checkbox" aria-checked="false"></span>';
-  // Each case is a holder (`null`) or the start of the meet it must report. The first button, the
-  // summary and the select sit at tabindex 0, and the second button has the group role, so only
-  // the native-control guard in HOLDERS keeps each from being a holder. The last two
-  // `role="button"` divs, one not drawn and one not visible, show that a control holding one is
-  // judged before the drawn and visibility skips.
+  // Each case is a holder (`null`) or the start of the meet it must report. An option holds no
+  // control (PT2). The first button, the summary and the select sit at tabindex 0, and the next
+  // two buttons have the group and row roles, so only the native-control guard in HOLDERS keeps
+  // each from being a holder. The last two `role="button"` divs, one not drawn and one not
+  // visible, show that a control holding one is judged before the drawn and visibility skips.
   const cases: [html: string, meet: RegExp | null][] = [
     [
       `<section aria-label="Scroll" tabindex="0" style="overflow: auto">${checkbox}</section>`,
@@ -690,11 +690,11 @@ test("a region, a group, a tab panel, a link, a tree row, an option or a grid ro
     [`<div role="treeitem" aria-selected="false" tabindex="0">${checkbox}</div>`, null],
     [`<a href="#row">${checkbox}</a>`, null],
     [`<div role="link" tabindex="0">${checkbox}</div>`, null],
+    [`<div role="grid"><div role="row" tabindex="0">${checkbox}</div></div>`, null],
     [
       `<div role="listbox"><div role="option" aria-selected="false" tabindex="-1">${checkbox}</div></div>`,
-      null,
+      /^<div role="option"/,
     ],
-    [`<div role="grid"><div role="row" tabindex="0">${checkbox}</div></div>`, null],
     [
       `<button type="button" tabindex="0">${checkbox}</button>`,
       /^<button type="button" tabindex="0"/,
@@ -703,6 +703,7 @@ test("a region, a group, a tab panel, a link, a tree row, an option or a grid ro
       `<button type="button" role="group">${checkbox}</button>`,
       /^<button type="button" role="group"/,
     ],
+    [`<button type="button" role="row">${checkbox}</button>`, /^<button type="button" role="row"/],
     [`<details open><summary tabindex="0">${checkbox}</summary></details>`, /^<summary/],
     [`<select tabindex="0" size="4">${checkbox}</select>`, /^<select/],
     [`<div role="button" tabindex="0">${checkbox}</div>`, /^<div role="button"/],
