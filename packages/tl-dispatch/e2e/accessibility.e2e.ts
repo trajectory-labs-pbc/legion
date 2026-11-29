@@ -666,7 +666,7 @@ test("a small control whose square meets a small control's band meets it", async
   expect(await targetFaults(control)).toEqual({ misses: [], meets: [expect.any(String)] });
 });
 
-test("a region, a group, a tab panel, a link, a tree row, an option or a grid row holds a small control, and any other control that holds one meets it", async ({
+test("a region, a group, a tab panel, a link, a tree row or a grid row holds a small control, and any other control, an option too, that holds one meets it", async ({
   page,
 }) => {
   const checkbox = '<span data-slot="checkbox" role="checkbox" aria-checked="false"></span>';
