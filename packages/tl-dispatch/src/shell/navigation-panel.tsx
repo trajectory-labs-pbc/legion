@@ -1,12 +1,14 @@
 import { Button } from "@legion/ui/components/button";
 import type { AuthenticatedUser } from "@upstream-dispatch/api/types";
+import { XIcon } from "lucide-react";
 import type { RefObject } from "react";
 import { CommandButton } from "@/commands/command-button";
+import { LabelTooltip } from "@/commands/hotkey-tooltip";
 import { lazyRegion } from "@/loading/lazy-region";
-import { AppName } from "./app-name";
+import { AppNameText } from "./app-name";
 import { Sidebar } from "./sidebar";
 
-/** The sidebar's contents: the name row with search and new issue, the destinations, and the account. */
+/** The sidebar's contents: the name row (the account's menu, search, new issue), then the destinations. */
 export function NavigationPanel({
   closeButtonRef,
   compact,
@@ -22,7 +24,9 @@ export function NavigationPanel({
   return (
     <>
       <div className="flex h-11 shrink-0 items-center gap-1">
-        <AppName className="mr-auto" onClick={onClose} />
+        <div className="mr-auto flex min-w-0">
+          <AccountMenu login={user.login} onNavigate={compact ? onClose : undefined} />
+        </div>
         <CommandButton
           commandId="global.search"
           label="Search"
@@ -36,15 +40,17 @@ export function NavigationPanel({
           tooltipSide="bottom"
         />
         {compact ? (
-          <Button
-            aria-label="Close navigation"
-            onClick={onClose}
-            ref={closeButtonRef}
-            size="sm"
-            variant="ghost"
-          >
-            Close
-          </Button>
+          <LabelTooltip label="Close navigation" side="bottom">
+            <Button
+              aria-label="Close navigation"
+              onClick={onClose}
+              ref={closeButtonRef}
+              size="icon-sm"
+              variant="ghost"
+            >
+              <XIcon aria-hidden />
+            </Button>
+          </LabelTooltip>
         ) : (
           <CommandButton
             commandId="global.toggle-sidebar"
@@ -56,14 +62,14 @@ export function NavigationPanel({
         )}
       </div>
       <Sidebar onNavigate={compact ? onClose : undefined} peek={!compact} user={user} />
-      <div className="mt-auto pt-4">
-        {/* The row keeps its height while the menu's code loads. */}
-        <div className="min-h-control-sm">
-          <AccountMenu login={user.login} onNavigate={compact ? onClose : undefined} />
-        </div>
-      </div>
     </>
   );
 }
 
-const AccountMenu = lazyRegion("the account menu", () => import("./account-menu"), "AccountMenu");
+// The name shows while the menu's code loads, so the row does not move.
+const AccountMenu = lazyRegion(
+  "the account menu",
+  () => import("./account-menu"),
+  "AccountMenu",
+  <AppNameText />
+);

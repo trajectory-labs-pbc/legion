@@ -112,7 +112,7 @@ const onInbox = {
   ready: (page: Page) => [heading(page, "Inbox"), page.getByText(ASK).first()],
 };
 async function signOutFromMenu(page: Page): Promise<void> {
-  await page.getByRole("button", { name: /^Signed in as / }).click();
+  await page.getByRole("button", { name: /^Dispatch, signed in as / }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
 }
 
@@ -120,7 +120,7 @@ const machineLogin: Region = {
   name: "machine login page",
   href: "/credentials/machine",
   selector: MAIN,
-  ready: (page) => [heading(page, "Enter machine login code")],
+  ready: (page) => [heading(page, "Machine logins")],
 };
 
 const regions: readonly Region[] = [
@@ -132,7 +132,7 @@ const regions: readonly Region[] = [
     name: "account menu",
     selector: '[role="menu"]',
     open: async (page) => {
-      await page.getByRole("button", { name: /^Signed in as / }).click();
+      await page.getByRole("button", { name: /^Dispatch, signed in as / }).click();
       await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
     },
   },

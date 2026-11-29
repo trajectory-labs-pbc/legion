@@ -1,6 +1,6 @@
 import { Button } from "@legion/ui/components/button";
 import { Card } from "@legion/ui/components/card";
-import { SurfaceTitle } from "@legion/ui/components/heading";
+import { Heading, HeadingSection, SurfaceTitle } from "@legion/ui/components/heading";
 import { Input } from "@legion/ui/components/input";
 import { Label } from "@legion/ui/components/label";
 import { textVariants } from "@legion/ui/lib/typography";
@@ -50,7 +50,7 @@ function Decision({
 /** The person types the code a machine printed, then approves or denies that machine's login. */
 export function MachineLoginPage(): ReactNode {
   const { code, typeCode, lookUp, lookup, approve, deny, submitGuard, view } = useMachineLogin();
-  useDocumentTitle("Machine login · Dispatch");
+  useDocumentTitle("Machine logins · Dispatch");
   const codeField = useRef<HTMLInputElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const result = useRef<HTMLDivElement>(null);
@@ -74,73 +74,81 @@ export function MachineLoginPage(): ReactNode {
   return (
     <section className="max-w-180 space-y-8">
       <SurfaceTitle className="text-balance" size="page">
-        Enter machine login code
+        Machine logins
       </SurfaceTitle>
-      <form
-        className="flex flex-wrap items-end gap-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          lookUp();
-        }}
-      >
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="machine-code">Code shown on the machine</Label>
-          <Input
-            autoComplete="off"
-            className="font-mono"
-            id="machine-code"
-            onChange={(event) => typeCode(event.target.value)}
-            placeholder="XXXX-XXXX"
-            ref={codeField}
-            value={code}
-          />
-        </div>
-        <Button
-          disabled={code.trim() === ""}
-          loading={lookup.isPending}
-          type="submit"
-          variant={lookUpLeads ? "default" : "outline"}
+      <section aria-labelledby="machine-code-heading" className="space-y-3">
+        <Heading id="machine-code-heading" size="section">
+          Log in a machine
+        </Heading>
+        <form
+          className="flex flex-wrap items-end gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            lookUp();
+          }}
         >
-          Look up
-        </Button>
-      </form>
-      {lookup.isError ? (
-        <WriteFailure
-          anew="Look up sends the code in the field as a new lookup."
-          error={lookup.error}
-          refused={(error) => apiErrorMessage(error, "Could not look up that code.")}
-          what="the lookup of that code"
-        />
-      ) : null}
-      {view === undefined ? null : (
-        <Card className="px-4" ref={card}>
-          <RecordFacts record={view.record} />
-          {view.record.state === "expired" ? (
-            <p className={textVariants({ weight: "medium" })}>
-              This login expired before anyone decided it.
-            </p>
-          ) : view.decided !== null ? (
-            <div
-              className="rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-              ref={result}
-              tabIndex={-1}
-            >
-              <Decision
-                credentialId={view.decided.credential_id}
-                event={view.decided.event}
-                host={view.record.identifiers?.[0] ?? ""}
-                service={view.record.service}
-              />
-            </div>
-          ) : view.record.state === "pending" ? (
-            <DecisionButtons
-              approve={approvable ? approve : undefined}
-              deny={deny}
-              submitGuard={submitGuard}
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="machine-code">Code shown on the machine</Label>
+            <Input
+              autoComplete="off"
+              className="font-mono"
+              id="machine-code"
+              onChange={(event) => typeCode(event.target.value)}
+              placeholder="XXXX-XXXX"
+              ref={codeField}
+              value={code}
             />
-          ) : null}
-        </Card>
-      )}
+          </div>
+          <Button
+            disabled={code.trim() === ""}
+            loading={lookup.isPending}
+            type="submit"
+            variant={lookUpLeads ? "default" : "outline"}
+          >
+            Look up
+          </Button>
+        </form>
+        {lookup.isError ? (
+          <WriteFailure
+            anew="Look up sends the code in the field as a new lookup."
+            error={lookup.error}
+            refused={(error) => apiErrorMessage(error, "Could not look up that code.")}
+            what="the lookup of that code"
+          />
+        ) : null}
+        {view === undefined ? null : (
+          <Card className="px-4" ref={card}>
+            {/* The login's own heading ranks under the section's. */}
+            <HeadingSection>
+              <RecordFacts record={view.record} />
+            </HeadingSection>
+            {view.record.state === "expired" ? (
+              <p className={textVariants({ weight: "medium" })}>
+                This login expired before anyone decided it.
+              </p>
+            ) : view.decided !== null ? (
+              <div
+                className="rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                ref={result}
+                tabIndex={-1}
+              >
+                <Decision
+                  credentialId={view.decided.credential_id}
+                  event={view.decided.event}
+                  host={view.record.identifiers?.[0] ?? ""}
+                  service={view.record.service}
+                />
+              </div>
+            ) : view.record.state === "pending" ? (
+              <DecisionButtons
+                approve={approvable ? approve : undefined}
+                deny={deny}
+                submitGuard={submitGuard}
+              />
+            ) : null}
+          </Card>
+        )}
+      </section>
       <MachineLogins newCredential={approve.data?.credential_id ?? undefined} />
     </section>
   );

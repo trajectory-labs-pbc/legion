@@ -38,7 +38,7 @@ const buttonNamed = (container: HTMLElement, name: string) =>
     (button) => (button.getAttribute("aria-label") ?? button.textContent) === name
   );
 
-const ACCOUNT = "Signed in as reader";
+const ACCOUNT = "Dispatch, signed in as reader";
 
 /** Opens the account's menu, drawn in a portal on the body, and gives its Sign out. */
 async function openAccount(container: HTMLElement) {
@@ -108,13 +108,31 @@ describe("NavigationPanel", () => {
 
   test("wide, its name row offers search, new issue and hiding the sidebar, as icons", () => {
     const wide = mount(panel({}));
-    const row = wide.querySelector("a")?.parentElement;
+    const row = buttonNamed(wide, "Search")?.parentElement;
     for (const name of ["Search", "New issue", "Hide sidebar"]) {
       const button = buttonNamed(wide, name);
       expect(button?.parentElement).toBe(row);
       expect(button?.textContent).toBe("");
     }
     expect(row?.className).toContain("h-11");
+  });
+
+  test("the account is the app's name at the top, and the panel ends with its navigation", () => {
+    const container = mount(panel({}));
+    const row = buttonNamed(container, "Search")?.parentElement;
+    const account = buttonNamed(container, ACCOUNT);
+    expect(account?.textContent).toBe("Dispatch");
+    expect(row?.contains(account ?? null)).toBe(true);
+    expect(row?.firstElementChild?.contains(account ?? null)).toBe(true);
+    // No footer: nothing follows the sidebar's navigation.
+    expect(container.lastElementChild?.tagName).toBe("NAV");
+  });
+
+  test("the account's menu says who is signed in", async () => {
+    const container = mount(panel({}));
+    await openAccount(container);
+    const label = document.body.querySelector('[data-slot="dropdown-menu-label"]');
+    expect(label?.textContent).toBe("Signed in as reader");
   });
 
   test("names the account on one control, which announces its menu", () => {
@@ -126,6 +144,8 @@ describe("NavigationPanel", () => {
     let closed = 0;
     const narrow = mount(panel({}, true, () => (closed += 1)));
     expect(buttonNamed(narrow, "Hide sidebar")).toBeUndefined();
+    // An icon, as the row's other buttons are.
+    expect(buttonNamed(narrow, "Close navigation")?.textContent).toBe("");
     settle(() => buttonNamed(narrow, "Close navigation")?.click());
     expect(closed).toBe(1);
   });

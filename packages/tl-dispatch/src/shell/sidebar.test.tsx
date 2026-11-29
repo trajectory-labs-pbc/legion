@@ -4,6 +4,9 @@ import { screen } from "@testing-library/react";
 import type { AuthenticatedUser } from "@upstream-dispatch/api/types";
 
 import { NAV_DESTINATIONS } from "@/commands/nav";
+import { pages } from "@/pages/index";
+import { notFound } from "@/pages/not-found";
+import type { Page } from "@/pages/page";
 import { compiledDeclarations } from "../../tests/design-rules";
 import { INBOX_TWO_FOR_READER, inboxReads, unasked } from "../../tests/inbox";
 import { MemoryNavigationProvider } from "../../tests/navigation";
@@ -200,6 +203,42 @@ describe("the sidebar", () => {
     expect(rows.filter((row) => row.current === "page").map((row) => row.label)).toEqual([
       "Priorities",
     ]);
+  });
+
+  test("each page the app draws marks one row: one with no row of its own marks its owner's", () => {
+    const drawn = pages.filter((page: Page) => page.server === "fork" && page !== notFound);
+    expect(drawn.length).toBeGreaterThan(0);
+    for (const page of drawn) {
+      for (const route of Object.values(page.routes)) {
+        const path = route.path.replace(/:[^/]+/g, "x").replace("*", "x");
+        const lit = rowsOf(mount(path)).filter((row) => row.current === "page");
+        expect({ path, lit: lit.map((row) => row.label) }).toEqual({
+          path,
+          lit: [expect.any(String)],
+        });
+        for (const view of mounted.splice(0)) view.unmount();
+      }
+    }
+    expect(
+      rowsOf(mount("/credentials/machine"))
+        .filter((row) => row.current === "page")
+        .map((row) => row.label)
+    ).toEqual(["Machines"]);
+  });
+
+  test("a project's row shows its name once, and its key in the tooltip", async () => {
+    const data: SidebarData = {
+      destinations: [],
+      pinnedAgents: readOf([]),
+      inLiveView: false,
+      pinnedIssues: readOf([]),
+      projects: readOf([PROJECT]),
+    };
+    const container = mountView(data);
+    const row = container.querySelector<HTMLElement>('a[href="/projects/CORE"]');
+    if (row === null) throw new Error("no project row");
+    expect(row.textContent).toBe("Core");
+    expect((await tooltipOf(row)).text).toBe("CORE");
   });
 
   test("the Inbox counts the asks waiting on the reader, not the unread threads", async () => {

@@ -17,7 +17,7 @@ test("a sign-out with an unsent change asks first, and Cancel keeps the session"
   await expect(pendingWrites(page)).toContainText("1 change");
 
   const signOut = async () => {
-    await page.getByRole("button", { name: /^Signed in as / }).click();
+    await page.getByRole("button", { name: /^Dispatch, signed in as / }).click();
     await page.getByRole("menuitem", { name: "Sign out" }).click();
   };
   const question = page.getByRole("alertdialog", { name: "Sign out?" });

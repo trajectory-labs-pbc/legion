@@ -16,10 +16,11 @@ test("a sign-in reaches a tab on the sign-in page, which leaves it with no reloa
   await context.addCookies(await personCookies());
   const second = await context.newPage();
   await second.goto("/");
-  const signedIn = `Signed in as ${await personOf(second)}`;
-  await expect(second.getByText(signedIn)).toBeVisible();
+  // The account's menu, on the app's name, is named for the person signed in.
+  const account = { name: `Dispatch, signed in as ${await personOf(second)}` };
+  await expect(second.getByRole("button", account)).toBeVisible();
 
-  await expect(first.getByText(signedIn)).toBeVisible();
+  await expect(first.getByRole("button", account)).toBeVisible();
   await expect(signInLink).toHaveCount(0);
   expect(await sameDocument(first), "the first tab was not loaded again").toBe(true);
 });

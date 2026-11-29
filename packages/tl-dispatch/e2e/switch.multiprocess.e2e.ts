@@ -74,7 +74,7 @@ async function loadedEntry(page: Page): Promise<string> {
 /** Which app `page` draws, told by the sidebar's account control: this app's is a menu button,
  *  upstream's a plain Sign out button. The sidebar must be shown. */
 async function shownApp(page: Page): Promise<App> {
-  const menu = page.getByRole("button", { name: /^Signed in as / });
+  const menu = page.getByRole("button", { name: /^Dispatch, signed in as / });
   const signOut = page.getByRole("button", { exact: true, name: "Sign out" });
   await expect(menu.or(signOut).first()).toBeVisible();
   return (await menu.count()) > 0 ? "tl-dispatch" : "upstream";

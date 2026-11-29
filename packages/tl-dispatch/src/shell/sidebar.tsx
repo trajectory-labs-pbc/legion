@@ -78,29 +78,49 @@ function PinnedAgentRow({
 
 function ItemRows({
   items,
+  keyInTooltip = false,
   onNavigate,
   page,
 }: {
   items: readonly SidebarItem[];
+  /** The row shows the name alone, and its tooltip the key: a project's key repeats its name. */
+  keyInTooltip?: boolean;
   onNavigate: (() => void) | undefined;
   page: typeof issue.routes.issue | typeof project.routes.overview;
 }) {
   return (
     <ul className="flex flex-col gap-0.5">
-      {items.map((item) => (
-        <li key={item.key}>
+      {items.map((item) => {
+        const row = (
           <NavRow
             aria-current={item.current ? "page" : undefined}
             render={<PageLink onClick={onNavigate} page={page} params={{ key: item.key }} />}
           >
-            <span className={textVariants({ className: "shrink-0", weight: "medium" })}>
-              {item.key}
-            </span>
-            <span className="truncate text-muted-foreground">{item.text}</span>
+            {keyInTooltip ? (
+              <span className="truncate">{item.text || item.key}</span>
+            ) : (
+              <>
+                <span className={textVariants({ className: "shrink-0", weight: "medium" })}>
+                  {item.key}
+                </span>
+                <span className="truncate text-muted-foreground">{item.text}</span>
+              </>
+            )}
             <Count className="ml-auto" value={item.openAsks} />
           </NavRow>
-        </li>
-      ))}
+        );
+        return (
+          <li key={item.key}>
+            {keyInTooltip ? (
+              <LabelTooltip label={item.key} side="right">
+                {row}
+              </LabelTooltip>
+            ) : (
+              row
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -210,7 +230,12 @@ export function SidebarView({
       </SidebarSection>
       <SidebarSection heading="Projects" noun="projects" read={data.projects}>
         {(items) => (
-          <ItemRows items={items} onNavigate={onNavigate} page={project.routes.overview} />
+          <ItemRows
+            items={items}
+            keyInTooltip
+            onNavigate={onNavigate}
+            page={project.routes.overview}
+          />
         )}
       </SidebarSection>
     </nav>

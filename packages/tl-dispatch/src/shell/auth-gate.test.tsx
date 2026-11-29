@@ -190,7 +190,7 @@ describe("AuthGate", () => {
 
   test("a person draws the shell for them", async () => {
     const container = await mountSignedIn();
-    // From 768 px the sidebar names the account.
-    expect(container.textContent).toContain("Signed in as reader");
+    // From 768 px the sidebar names the account, on the app's name.
+    expect(container.querySelector('[aria-label="Dispatch, signed in as reader"]')).not.toBeNull();
   });
 });

@@ -41,7 +41,7 @@ test("MLR-02 a Dispatch with the device grant shows the machine login page", asy
   const logins = spyOn(api, "getMachineLogins").mockResolvedValue({ credentials: [] });
   try {
     renderRoute();
-    expect(await screen.findByRole("heading", { name: "Enter machine login code" })).toBeDefined();
+    expect(await screen.findByRole("heading", { level: 1, name: "Machine logins" })).toBeDefined();
     expect(screen.queryByRole("heading", { name: "Page not found" })).not.toBeInTheDocument();
   } finally {
     cleanup();
@@ -77,7 +77,7 @@ test("MLR-05 the logins list is read beside the capabilities read, not after the
   try {
     renderRoute();
     await waitFor(() => expect(logins).toHaveBeenCalledTimes(1));
-    expect(screen.queryByRole("heading", { name: "Enter machine login code" })).toBeNull();
+    expect(screen.queryByRole("heading", { level: 1, name: "Machine logins" })).toBeNull();
 
     answer.resolve({ machine_code_page: true });
     expect(await screen.findByText("No live machine logins.")).toBeDefined();
@@ -104,7 +104,7 @@ test("MLR-04 a failed capabilities read says so; Retry asks again and keeps the 
     expect(retry.getAttribute("aria-busy")).toBe("true");
     expect(document.activeElement).toBe(retry);
     again.resolve({ machine_code_page: true });
-    expect(await screen.findByRole("heading", { name: "Enter machine login code" })).toBeDefined();
+    expect(await screen.findByRole("heading", { level: 1, name: "Machine logins" })).toBeDefined();
     expect(capabilities).toHaveBeenCalledTimes(2);
   } finally {
     cleanup();

@@ -2,19 +2,22 @@ import { Button } from "@legion/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@legion/ui/components/dropdown-menu";
-import { textVariants } from "@legion/ui/lib/typography";
+import { headingVariants } from "@legion/ui/lib/typography";
 import { ChevronsUpDownIcon, UserIcon } from "lucide-react";
 import { commandStore } from "@/commands/command-store";
 import { useCommand } from "@/commands/use-command";
 import { PageLink } from "@/navigation/page-link";
 import { people } from "@/pages/people";
 
-/** The account's button and menu: the reader's own page, and Sign out. Sign out sits in the menu:
- *  two deliberate steps, never one stray click; it is the palette's Sign out command, run as the
- *  palette runs it. Its own chunk: the menu's popup code is not needed for first paint. */
+/** The app's name at the sidebar's top, which opens the account's menu: who is signed in, the
+ *  reader's own page, and Sign out. Sign out sits in the menu: two deliberate steps, never one stray
+ *  click; it is the palette's Sign out command, run as the palette runs it. Its own chunk: the
+ *  menu's popup code is not needed for first paint. */
 export function AccountMenu({
   login,
   onNavigate,
@@ -30,38 +33,36 @@ export function AccountMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
+        aria-label={`Dispatch, signed in as ${login}`}
         disabled={pending}
         render={
-          <Button className="w-full justify-start" loading={pending} size="sm" variant="ghost" />
+          <Button className="min-w-0 justify-start" loading={pending} size="sm" variant="ghost" />
         }
       >
-        <span
-          className={textVariants({
-            className: "min-w-0 flex-1 truncate text-left",
-            size: "caption",
-            tone: "muted",
-          })}
-        >
-          Signed in as {login}
-        </span>
+        <span className={headingVariants({ className: "truncate", size: "group" })}>Dispatch</span>
         <ChevronsUpDownIcon aria-hidden data-icon="inline-end" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-(--anchor-width)" side="top">
-        <DropdownMenuItem
-          render={<PageLink onClick={onNavigate} page={people.routes.person} params={{ login }} />}
-        >
-          <UserIcon aria-hidden />
-          Your page
-        </DropdownMenuItem>
-        {signOut === undefined ? null : (
+      <DropdownMenuContent align="start" className="min-w-56" side="bottom">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="truncate">Signed in as {login}</DropdownMenuLabel>
           <DropdownMenuItem
-            disabled={!signOut.enabled}
-            onClick={() => commandStore.run("global.sign-out")}
+            render={
+              <PageLink onClick={onNavigate} page={people.routes.person} params={{ login }} />
+            }
           >
-            {SignOutIcon === undefined ? null : <SignOutIcon aria-hidden />}
-            {signOut.label}
+            <UserIcon aria-hidden />
+            Your page
           </DropdownMenuItem>
-        )}
+          {signOut === undefined ? null : (
+            <DropdownMenuItem
+              disabled={!signOut.enabled}
+              onClick={() => commandStore.run("global.sign-out")}
+            >
+              {SignOutIcon === undefined ? null : <SignOutIcon aria-hidden />}
+              {signOut.label}
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );

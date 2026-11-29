@@ -20,7 +20,7 @@ import { pathUnder } from "@/navigation/path";
 import { useCurrentPage } from "@/pages/index";
 import type { PageLayout } from "@/pages/page";
 import { useInboxRowCount } from "./inbox-count";
-import { NAV_PAGES } from "./nav-pages";
+import { NAV_MEMBERS, NAV_PAGES } from "./nav-pages";
 import type { RowCount } from "./row-count";
 
 interface SidebarDestination {
@@ -140,7 +140,9 @@ export function useSidebarData(user: Pick<AuthenticatedUser, "kind">): SidebarDa
         label,
         icon,
         page,
-        current: pathUnder(page.path, pathname),
+        current: [page, ...(NAV_MEMBERS[name] ?? [])].some((route) =>
+          pathUnder(route.path, pathname)
+        ),
         count: counts[name],
       };
     }),

@@ -137,15 +137,14 @@ describe("CompactHeader", () => {
     expect(count()?.textContent).toBe("3");
   });
 
-  test("Menu, named by its text alone, says whether the navigation is open and opens it", () => {
+  test("Menu, an icon as Peek is, says whether the navigation is open and opens it", () => {
     let opened = 0;
     const container = mount(
       <CompactHeader navigationOpen onInbox onOpenNavigation={() => (opened += 1)} />
     );
-    const menu = [...container.querySelectorAll("button")].find(
-      (button) => button.textContent === "Menu"
-    );
-    expect(menu?.hasAttribute("aria-label")).toBe(false);
+    const menu = container.querySelector<HTMLButtonElement>('button[aria-label="Menu"]');
+    expect(menu?.textContent).toBe("");
+    expect(menu?.querySelector("svg")).not.toBeNull();
     expect(menu?.getAttribute("aria-expanded")).toBe("true");
     settle(() => menu?.click());
     expect(opened).toBe(1);
