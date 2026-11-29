@@ -11,7 +11,8 @@ export interface ViewTab {
 }
 
 /** A view's header row, with the page's views as tabs that link to each (FR3). The title names
- *  the set of views and shows on each; a tab never repeats it. */
+ *  the set of views and shows on each; a tab never repeats it. Below 1280 px a tab keeps its
+ *  28 px pill, and the finger's 44 px is a box drawn around it (`data-hit-area`). */
 export function ViewHeader({
   title,
   count,
@@ -33,6 +34,7 @@ export function ViewHeader({
             {tabs.map((tab) => (
               <HeaderTab
                 aria-current={tab.current ? "page" : undefined}
+                data-hit-area
                 key={tab.label}
                 render={tab.link}
               >

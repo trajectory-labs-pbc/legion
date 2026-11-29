@@ -43,11 +43,16 @@
   }
 }
 
-/* Below 1280 px a composer control keeps the size it is drawn at, and the finger's 44 px is a
-   box drawn around it, not its shape: under the floor a 28 px arrow became a 44 px disc beside
-   28 px words. The box reaches 44 px each way the control is shorter. */
+/* Below 1280 px a composer control or a view tab keeps the size it is drawn at, and the
+   finger's 44 px is a box drawn around it, not its shape: under the floor a 28 px arrow became a
+   44 px disc beside 28 px words. The box reaches 44 px each way the control is shorter. Upstream
+   floors a link by a heavier selector, so a link's own rule matches its weight. */
 @media (max-width: 1279px) {
   [data-hit-area] {
+    min-width: revert-layer;
+    min-height: revert-layer;
+  }
+  a[data-hit-area]:not(.prose a):not(.dispatch-inline-link) {
     min-width: revert-layer;
     min-height: revert-layer;
   }

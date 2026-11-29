@@ -65,6 +65,13 @@ describe("ViewHeader", () => {
     expect(current()).toEqual(["Open"]);
   });
 
+  test("below 1280 px a tab keeps its 28 px pill, its 44 px target a box around it", () => {
+    drawAt("/");
+    for (const name of ["Open", "Answered"]) {
+      expect(tab(name).hasAttribute("data-hit-area")).toBe(true);
+    }
+  });
+
   test("a click on a tab opens its view, and Enter on a focused tab opens the other", async () => {
     drawAt("/");
     await userEvent.click(tab("Answered"));

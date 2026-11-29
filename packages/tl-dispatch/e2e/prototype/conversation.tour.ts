@@ -215,6 +215,10 @@ const DOCUMENT = [
 async function waitForForkList(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { level: 1, name: "Agents" })).toBeVisible();
   await expect(page.locator('[data-slot="group-header"]').first()).toBeVisible();
+  // The planner works, so the list has an Active band.
+  await expect(
+    page.locator('[data-slot="group-header"]').filter({ hasText: "Active" })
+  ).toBeVisible();
 }
 
 export const tour: TourSurface = {
@@ -255,6 +259,12 @@ export const tour: TourSurface = {
       body: "Once the index is in, run the export once by hand and send me the timing.",
       delivery: "aside",
     });
+    // The planner is at work: an event of its own in the last two minutes puts it in the Active
+    // band, so the list's glyph and the chat's bar show the turn it is writing.
+    await createIssue(
+      { project: key, title: "Index events.created_at for the nightly export" },
+      { actor: { id: planner.session_id, kind: "session" }, as: "agent" }
+    );
 
     // The writer waits on the reader: a question on an issue, and a reply they have not read.
     const issue = await createIssue(
@@ -305,6 +315,12 @@ export const tour: TourSurface = {
           await expect(page.getByTestId("fork-agent-conversation")).toBeVisible();
           await expect(page.locator('[data-tool-state="failed"]')).toBeVisible();
           await expect(page.getByText("Queued")).toBeVisible();
+          // The bar's glyph is the list row's: the planner is active while its turn writes.
+          await expect(
+            page
+              .getByRole("navigation", { name: "Breadcrumb" })
+              .getByRole("img", { name: "Active" })
+          ).toBeVisible();
         },
       },
       {
