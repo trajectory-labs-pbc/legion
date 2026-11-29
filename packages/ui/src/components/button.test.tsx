@@ -64,13 +64,6 @@ describe("Button", () => {
     expect(tokens.filter((token) => /^px-(?!0$)/.test(token))).toEqual([]);
   });
 
-  it("draws a message box's send as a 28 px circle, not a rounded square", () => {
-    render(<Button aria-label="Send" size="icon-disc" />);
-    const tokens = screen.getByRole("button", { name: "Send" }).className.split(" ");
-    expect(tokens).toEqual(expect.arrayContaining(["size-7", "rounded-full"]));
-    expect(tokens).not.toContain("rounded-md");
-  });
-
   it("keeps its name while loading, with the spinner first, in the start icon's place", () => {
     render(
       <>

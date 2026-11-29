@@ -201,6 +201,21 @@ export const APP_CONTEXTS = [
     ],
   },
   {
+    // A document's open asks, which share one Send answer: it answers the ask that last took focus.
+    name: "document-ask",
+    parent: "global",
+    scope: "document",
+    commands: [
+      {
+        name: "answer",
+        label: "Send answer",
+        keys: ["$mod+Enter"],
+        icon: ArrowUpIcon,
+        inEditable: true,
+      },
+    ],
+  },
+  {
     // A document's read view.
     name: "document-read",
     parent: "global",
