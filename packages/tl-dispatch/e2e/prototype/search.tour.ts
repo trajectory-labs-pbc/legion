@@ -8,6 +8,8 @@ import { expectHeaderFits } from "./header-fit";
 import type { TourStop, TourSurface } from "./tour-stop";
 
 const AGENT = { as: "agent" } as const;
+// The person the project's issues go to: an agent's credential acts for no person.
+const PERSON = "alice";
 const WORD = "sextant";
 
 /** Opens the palette by its key, searches the word and narrows it to `project` with a chip. */
@@ -31,7 +33,10 @@ export const tour: TourSurface = {
   name: "search",
   async seed(): Promise<TourStop[]> {
     const project = `S${randomBytes(5).toString("hex").slice(0, 9).toUpperCase()}`;
-    await createProject({ key: project, name: `${runName} survey` }, AGENT);
+    await createProject(
+      { default_assignee: PERSON, key: project, name: `${runName} survey` },
+      AGENT
+    );
     await createIssue(
       {
         force: true,
