@@ -76,12 +76,13 @@ an app that adds or renames a token alias in its own theme compiles them again f
   - or remove it.
 
   A default, a colour and a font family pass, as `cn` reads them without the theme. The guard
-  does not check a colour's or a font family's name. Name no colour
-  like another value of a class it draws (a size `text-lg`, a width `border-2`, an alignment
-  `text-center`, a side `border-x`, a style `border-solid`), and no family like a weight
-  (`font-bold`): `cn` reads such a class as that value and keeps it beside a colour or family.
-  The theme's `--color-popover` matches the `shadow-popover` token on purpose: Tailwind draws the
-  shadow and `cn` reads a shadow.
+  does not check a colour's or a font family's name. Name no colour or font family like another
+  value of a class it draws, such as a size (`text-lg`), a width (`border-2`), an alignment
+  (`text-center`), a side (`border-x`), a style (`border-solid`), a keyword (`outline-none`,
+  `bg-cover`), a weight (`font-bold`) or a stretch (`font-stretch-condensed`): `cn` reads the
+  class as that value, keeps it beside a colour or family, and lets a caller's value of that
+  kind replace it. The theme's `--color-popover` matches the `shadow-popover` token; Tailwind and
+  `cn` both read `shadow-popover` as the shadow, so it is safe.
 - Every style is a token of `src/styles/theme.css`, and the components name the token, so one
   edit there restyles every part that draws it: the colours (light in `:root`, dark in `.dark` and
   in the `prefers-color-scheme: dark` block, which must match; a `.light` class on the root keeps
