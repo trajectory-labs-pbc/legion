@@ -553,6 +553,56 @@ const REFUSED: readonly [string, string, string][] = [
   ["tsx", '<p className="border-x-4 border-r-0 border-primary" />;', "coloured left border"],
   ["css", ".r { border-inline: 4px solid; border-color: var(--primary); }", "coloured left border"],
   ["css", ".r { border-inline-width: 4px; border-color: var(--primary); }", "coloured left border"],
+  // `cn` merges its classes: a later colour for every edge drops a neutral left colour of its
+  // variant and importance, even under a condition.
+  [
+    "tsx",
+    '<p className={cn("border-l-4 border-l-border border-primary")} />',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    '<p className={cn("border-l-4 border-l-border", "border-primary")} />',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    '<p className={cn("border-l-4 border-l-border", c && "border-primary")} />',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    '<p className={cn("border-l-4 border-l-transparent", "border-primary")} />',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    '<p className={cn("border-l-4 border-l-border", "border-input", "border-primary")} />',
+    "coloured left border",
+  ],
+  // A two- or three-value `border-width` gives the left edge the right edge's width, which a reset
+  // of the right edge then leaves to the left alone.
+  [
+    "tsx",
+    '<p className="[border-width:0_4px] border-r-0 border-primary" />;',
+    "coloured left border",
+  ],
+  [
+    "css",
+    ".r { border-style: solid; border-width: 0 4px; border-right-width: 0; border-color: var(--primary); }",
+    "coloured left border",
+  ],
+  [
+    "css",
+    ".r { border-style: solid; border-width: 0 4px 0; border-right-width: 0; border-color: var(--primary); }",
+    "coloured left border",
+  ],
+  // A `.jsx` file's names resolve too.
+  [
+    "jsx",
+    'const ACCENT = "border-primary";\n<p className={cn("border-l-4 border-border", ACCENT)} />;',
+    "coloured left border",
+  ],
 ];
 
 const ALLOWED: readonly [string, string][] = [
@@ -686,6 +736,11 @@ const ALLOWED: readonly [string, string][] = [
   ["tsx", '<p className={cn("border-l-4 border-primary", "!border-l-0" as const)} />;'],
   ["tsx", '<p className={cn("border-l-4 border-primary", "!border-l-0" satisfies string)} />;'],
   ["tsx", 'const OFF = "!border-l-0";\n<p className={cn("border-l-4 border-primary", OFF!)} />;'],
+  // `cn` drops a neutral left colour only for a later colour of its variant and importance.
+  ["tsx", '<p className={cn("border-l-4 border-primary", "border-l-border")} />'],
+  ["tsx", '<p className={cn("md:border-l-4 md:border-l-border", "border-primary")} />'],
+  ["tsx", '<p className={cn("border-l-4 !border-l-border", "border-primary")} />'],
+  ["jsx", 'const OFF = "!border-l-0";\n<p className={cn("border-l-4 border-primary", OFF)} />;'],
 ];
 
 /** Controls whose path decides: each file, its text, and the rules it breaks, none if allowed. */
