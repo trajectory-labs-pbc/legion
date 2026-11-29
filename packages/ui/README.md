@@ -65,16 +65,16 @@ an app that adds or renames a token alias in its own theme compiles them again f
   reads, so a caller's class of the same group replaces a part's token class.
   `src/test/cn.test.ts` fails until you run it. Any other alias fails it too, naming the alias,
   as the test cannot check how `cn` reads its classes. For such an alias:
-  - give it a name in a namespace `cn` reads, `--<namespace>-<name>`, with that namespace in
-    `GROUPS` in `src/test/cn.test.ts` and in `NAMESPACES` in `scripts/cn-tables.ts`;
-  - any other alias: if a part draws the class Tailwind names after it (such as `rounded` for
-    `--radius`, `shadow`, `opacity`, `blur`, or `z` for `--z-index`), name it as above, as that
-    class takes its value only from `@theme`: on `:root` it draws Tailwind's default or nothing,
-    and the guard misses the alias; else, if every reader takes it through `var()` (other
-    aliases, or a class like `h-10`, which takes `--spacing`), put it on `:root`, as
+  - when something reads it, no part draws a class or variant Tailwind names after it, and each
+    reader still reads it from `:root` (aliases, `h-10` for `--spacing`): put it on `:root`, as
     `theme.css` does `--layer-raised` and `--radius` (no part draws plain `rounded`;
     `styles.test.ts` refuses its 0.25rem corner);
-  - or remove it.
+  - when a part draws a class or variant Tailwind names after it (`rounded` for `--radius`,
+    `shadow`, `opacity`, `blur`, `z` for `--z-index`, `text-caption` or a breakpoint's variant):
+    name it `--<namespace>-<name>`, with that namespace in `GROUPS` (`cn.test.ts`) and
+    `NAMESPACES` (`scripts/cn-tables.ts`), as on `:root` the class or variant draws Tailwind's
+    default or nothing, and the guard misses the alias;
+  - when nothing reads it: remove it.
 
   A default, a colour and a font family pass, as `cn` reads them without the theme. The guard
   does not check a colour's or a font family's name. Name no colour or font family like another
