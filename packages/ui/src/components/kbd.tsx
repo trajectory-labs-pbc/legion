@@ -3,12 +3,13 @@ import { type ComponentProps, Fragment } from "react";
 
 import { textVariants } from "#registry/legion/lib/typography";
 
+/** A key's cap, its letters in the sans font, so a capital O never reads as a zero. */
 function Kbd({ className, ...props }: ComponentProps<"kbd">) {
   return (
     <kbd
       data-slot="kbd"
       className={cn(
-        "pointer-events-none inline-flex h-5 items-center gap-0.5 rounded-sm border bg-muted px-1.5 font-mono text-xs font-medium text-muted-foreground select-none",
+        "pointer-events-none inline-flex h-5 items-center gap-0.5 rounded-sm border bg-muted px-1.5 font-sans text-xs font-medium text-muted-foreground select-none",
         className
       )}
       {...props}

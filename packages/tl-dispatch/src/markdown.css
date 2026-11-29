@@ -109,7 +109,7 @@
   border: none;
 }
 
-/* One line under the header, none between rows (SU4). */
+/* One line under the header, none between rows outside a chat turn (SU4). */
 .tl-markdown .dispatch-markdown th {
   font-weight: var(--font-weight-medium);
   color: var(--muted-foreground);

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { type Read, useRead } from "@/data/read";
 import { readFailureOf, refreshFailureOf } from "@/data/read-failure";
 import {
   type Agent,
@@ -43,6 +44,7 @@ import { contextShare } from "@/upstream/logic/context";
 import { agentMessagesQuery } from "@/upstream/queries";
 
 import {
+  headerDot,
   type ListFact,
   livePresence,
   type Presence,
@@ -50,6 +52,7 @@ import {
   type SilenceTexts,
   silenceTexts,
 } from "./agent-presence";
+import { useAgentRow } from "./agents";
 import { type DraftPick, keptPicks, writtenPicks } from "./draft-picks";
 import { type Edit, REFERENCE_HINT, useReferencePicker } from "./reference-picker";
 import { useSession } from "./session";
@@ -335,6 +338,35 @@ export function conversationTurns({
     .sort((left, right) => left.at.getTime() - right.at.getTime());
 }
 
+/** How many of a session's last turns its peek shows. */
+const PEEK_TURNS = 4;
+
+/**
+ * A session's last turns, oldest first, for its peek: the conversation's own turns, what the
+ * session streams and what Dispatch keeps, each with its text alone. A turn with no text left (a
+ * tool call, a thought) or deleted is not shown.
+ */
+export function useAgentPeekTurns(sessionId: string, agentName: string): Read<readonly Turn[]> {
+  const stream = useAgentStream(sessionId);
+  const stored = useRead(agentMessagesQuery(sessionId));
+  const session = useSession();
+  const text = useAgentText();
+  if (stored.state !== "ready") return stored;
+  const turns = conversationTurns({
+    conversation: stream.conversation,
+    stored: storedMessages(stored.data),
+    pending: [],
+    sessionId,
+    agentName,
+    viewer: session.state === "ready" ? session.data.login : undefined,
+    nameOf: (actor) => text.label(actor),
+  }).flatMap((turn): Turn[] => {
+    const parts = turn.parts.filter((part) => part.kind === "text");
+    return parts.length === 0 || turn.deleted !== undefined ? [] : [{ ...turn, parts }];
+  });
+  return { state: "ready", data: turns.slice(-PEEK_TURNS), refreshError: stored.refreshError };
+}
+
 /** Where each mode stands in the picker, as upstream's live view orders them: Send first, since
  *  it is Enter at the session's terminal, then Aside, then BTW. */
 const MODE_ORDER: Record<MessageDeliveryMode, number> = { steer: 0, aside: 1, btw: 2 };
@@ -443,7 +475,8 @@ export function useAgentConversation(sessionId: string, front: boolean) {
   const agentName = text.sessionText(sessionId, undefined);
   const list = useAgents(true, true);
   const runState: RunState = useAgentRegistry(true).state(sessionId);
-  const agent = list.agents.find((row) => row.session_id === sessionId);
+  const row = useAgentRow(sessionId);
+  const agent = list.agents.find((listed) => listed.session_id === sessionId);
   const [picked, setPicked] = useState<MessageDeliveryMode | null>(null);
   const { modes, mode, noDelivery } = deliveryChoice({
     capabilities: agent === undefined ? undefined : (agent.capabilities ?? []),
@@ -511,10 +544,12 @@ export function useAgentConversation(sessionId: string, front: boolean) {
   });
   return {
     agentName,
-    /** Whether the session runs, which the mark beside its name shows. */
-    runState,
+    /** The session's row on the Agents page, whose group mark leads its name. */
+    row,
+    /** Whether the session runs and the view's connection to it, which the dot after its name
+     *  says. */
+    dot: headerDot(runState, presence),
     status: stream.status satisfies AgentStreamStatus,
-    presence,
     silence,
     listRead,
     /** When the session was last seen, while the list holds it as having missed its heartbeats. */

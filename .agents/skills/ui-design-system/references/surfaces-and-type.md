@@ -10,7 +10,7 @@ The tokens are in `tokens.md`.
 
 **SU3** A list item is a row, never a card. A card (a `border-border` box on `bg-card`) holds only a group of settings, a summary block, a board card or the message page that stands in for the app (sign-in, connection error); never a table. Never a card in a card. The app has three block forms and no other: a card is `rounded-lg border p-4`; a quiet block (a quoted reply) is `bg-muted rounded-md p-3`, no border; a choice list (an ask's options) is rows in a `p-1` box with no dividers, each option highlighting in the shape of GP5: `bg-secondary` under the pointer, and `bg-row-selected` once picked, under the pointer too. Linear: lists, settings. Pages: agents, priorities, settings. Check: reviewer.
 
-**SU4** No divider between rows of a list or a table. A 1 px `border-border` line separates the header from the content, the properties panel from the main column, and one section from the next. Linear: the 2026 refresh's fewer separators. Check: reviewer.
+**SU4** No divider between rows of a list or a table. A 1 px `border-border` line separates the header from the content, the properties panel from the main column, and one section from the next. A table in a chat turn's Markdown is the one exception: a hairline runs between its rows, as a chat app sets one (`src/markdown.css`). Linear: the 2026 refresh's fewer separators. Check: reviewer.
 
 **SU5** A floating surface (menu, popover, combobox, tooltip, hover card, command menu, toast) is `bg-popover` with a 1 px `border-border` edge. A modal (dialog, alert dialog, drawer) is `bg-popover` with `bg-scrim/50` behind it. Check: the components' tests in `packages/ui`; reviewer.
 
