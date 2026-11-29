@@ -1,4 +1,3 @@
-import { Button } from "@legion/ui/components/button";
 import { Count } from "@legion/ui/components/count";
 import {
   DropdownMenu,
@@ -24,6 +23,7 @@ import {
   type AgentFilterOptions,
   type AgentFilters,
 } from "@/data/agent-filters";
+import { HeaderButton } from "@/parts/view-header";
 
 /** A field's values past this many get a box that narrows them, as upstream's forty machines
  *  cannot be read in a list that does not search. */
@@ -131,10 +131,7 @@ export function AgentsFilterMenu({
   return (
     <DropdownMenu onOpenChange={show} open={open}>
       <HotkeyTooltip commandId="agents.filter">
-        <DropdownMenuTrigger render={<Button data-hit-area size="sm" variant="ghost" />}>
-          <ListFilterIcon aria-hidden data-icon="inline-start" />
-          Filter
-        </DropdownMenuTrigger>
+        <DropdownMenuTrigger render={<HeaderButton icon={ListFilterIcon} label="Filter" />} />
       </HotkeyTooltip>
       <DropdownMenuContent align="end" className="min-w-56">
         {chosen === undefined ? (

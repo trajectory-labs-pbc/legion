@@ -1,23 +1,27 @@
 import { type RefObject, useEffect } from "react";
 
-// The search box of the page in front, which `/` focuses; none where the page has no box.
-let box: HTMLElement | null = null;
+// How `/` reaches the search box of the page in front; none where the page has no box.
+let reachBox: { reach: () => void } | null = null;
 
-/** Names `ref`'s element as the page's search box while it is mounted. */
-export function usePageSearchBox(ref: RefObject<HTMLElement | null>): void {
+/**
+ * Names `ref`'s element as the page's search box while it is mounted. A box that waits behind a
+ * control, as a header's does on a phone, gives `open` instead: `/` calls it to show the box.
+ */
+export function usePageSearchBox(ref: RefObject<HTMLElement | null>, open?: () => void): void {
   useEffect(() => {
     const element = ref.current;
     if (element === null) return;
-    box = element;
+    const entry = { reach: open ?? (() => element.focus()) };
+    reachBox = entry;
     return () => {
-      if (box === element) box = null;
+      if (reachBox === entry) reachBox = null;
     };
-  }, [ref]);
+  }, [ref, open]);
 }
 
-/** Focuses the page's search box, and says whether it had one. */
+/** Focuses the page's search box, or opens it, and says whether the page has one. */
 export function focusPageSearchBox(): boolean {
-  if (box === null) return false;
-  box.focus();
+  if (reachBox === null) return false;
+  reachBox.reach();
   return true;
 }

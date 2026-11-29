@@ -244,15 +244,17 @@ describe("the new Inbox's list", () => {
     expect(review.textContent).toContain("Review on the broker");
   });
 
-  test("below 768 px a request's action is its glyph alone, so the name keeps the width", async () => {
-    setWidth(390);
-    await draw("/", ASKS, [], [PENDING_CREDENTIAL_REQUEST]);
-    const review = await screen.findByRole("link", { name: /^Review on the broker/ });
-    expect(review.getAttribute("data-variant")).toBe("ghost");
-    expect(review.getAttribute("data-size")).toBe("icon-sm");
-    expect(review.hasAttribute("data-hit-area")).toBe(true);
-    expect(review.querySelector(".sr-only")?.textContent).toBe("Review on the broker");
-  });
+  for (const width of [1440, 390]) {
+    test(`at ${width} px a request's action is its glyph alone, so the name keeps the width`, async () => {
+      setWidth(width);
+      await draw("/", ASKS, [], [PENDING_CREDENTIAL_REQUEST]);
+      const review = await screen.findByRole("link", { name: /^Review on the broker/ });
+      expect(review.getAttribute("data-variant")).toBe("ghost");
+      expect(review.getAttribute("data-size")).toBe("icon-sm");
+      expect(review.hasAttribute("data-hit-area")).toBe(true);
+      expect(review.querySelector(".sr-only")?.textContent).toBe("Review on the broker");
+    });
+  }
 
   test("an expired request offers Dismiss, which dismisses it", async () => {
     const dismissed: string[] = [];
