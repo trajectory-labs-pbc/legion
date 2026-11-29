@@ -1517,6 +1517,36 @@ describe("Delivery's page", () => {
     }
   });
 
+  test("DLV-29 the fold stays open while another window is read, and once it arrives", async () => {
+    const { live, sub } = await open("/delivery?window=7d");
+    try {
+      live.answer(sub, busy);
+      const fold = () => screen.getByRole("button", { name: "Definitions & alternatives" });
+      await screen.findByRole("region", { name: "Source freshness" });
+      await userEvent.click(fold());
+      expect(fold().getAttribute("aria-expanded")).toBe("true");
+      // A day's column sets another window. The last answer stays while it is read, as upstream's
+      // does, so the fold is never redrawn closed.
+      fireEvent.click(
+        columnsOf("Deploys and failed runs, each day")[1]?.firstElementChild ?? document.body
+      );
+      const next = await waitFor(async () => {
+        const again = await live.subscription("timeline");
+        expect(again).not.toBe(sub);
+        return again;
+      });
+      expect(screen.queryByRole("status", { name: "Loading the delivery timeline" })).toBeNull();
+      expect(fold().getAttribute("aria-expanded")).toBe("true");
+      live.answer(next, quiet);
+      await waitFor(() =>
+        expect(screen.queryByText("No deploy ran in this window.")).not.toBeNull()
+      );
+      expect(fold().getAttribute("aria-expanded")).toBe("true");
+    } finally {
+      live.stop();
+    }
+  });
+
   test("DLV-46 while the timeline is out the page holds the six cards' frames, and nothing else", async () => {
     const { live } = await open("/delivery");
     try {
