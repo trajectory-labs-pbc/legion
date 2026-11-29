@@ -19,3 +19,4 @@ export {
   queryRetryDelay,
   replaceQueryData,
 } from "@upstream-dispatch/api/query-client";
+export { isLiveQuery } from "@upstream-dispatch/api/query-refresh";

@@ -741,5 +741,17 @@
     "sha256": "beace998298d8a7a8eb3016e3e44bbc81b390c8db9e505a43193973215b94d33",
     "outcome": "ported",
     "reason": "Sign-ins is a fork settings section over the fork's revocable table; Revoke asks in a dialog"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/delivery/DeliverySettingsForm.tsx",
+    "part": "*",
+    "copy": "src/features/settings/delivery-form.tsx",
+    "also": [
+      "src/data/delivery-settings.ts"
+    ],
+    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
+    "sha256": "fd8d3902d32ea8a921b9444125de133748f8a464e4e1566094e64da476c9e2c0",
+    "outcome": "ported",
+    "reason": "Settings' delivery form is the fork's settings rows, one a setting"
   }
 ]

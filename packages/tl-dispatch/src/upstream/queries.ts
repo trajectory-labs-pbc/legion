@@ -3,6 +3,7 @@ export {
   advancesIssuesQuery,
   agentMessagesQuery,
   deliveryPipelineQuery,
+  deliverySettingsQuery,
   deliveryTimelineQuery,
   inboxQuery,
   inboxThreadsQuery,

@@ -11,11 +11,11 @@ import { useDocumentTitle, useIssuePageChoice } from "@/upstream/shell";
 import {
   AgentTokensSection,
   ArchitectureSourcesSection,
-  DeliverySettingsForm,
   LegionDaemonsSection,
   ProjectsSection,
 } from "@/upstream/views/settings";
 import { GrantsSection, SignInsSection } from "./credentials";
+import { DeliverySettingsForm } from "./delivery-form";
 
 /** The one control that turns the new issue page on or off for the reader, in this browser. */
 function IssuePagePreference(): ReactNode {

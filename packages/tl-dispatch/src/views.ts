@@ -41,7 +41,6 @@ export const sharedViews: Readonly<Record<string, readonly string[]>> = {
   pages: [
     "features/architecture/ComponentPicker.tsx",
     "features/credentials/RevocableList.tsx",
-    "features/delivery/DeliverySettingsForm.tsx",
     "features/inbox/BlockedOnYou.tsx",
     "features/inbox/Inbox.tsx",
     "features/issue-page/margin-slot.tsx",
@@ -72,6 +71,7 @@ export const replacedViews: readonly string[] = [
   "features/credentials/MachineLoginsSection.tsx",
   "features/credentials/RevocableList.tsx",
   "features/credentials/SignInsSection.tsx",
+  "features/delivery/DeliverySettingsForm.tsx",
   "features/issue-page/IssuePagePreference.tsx",
   "features/settings/SettingsPage.tsx",
   "features/shell/NotFoundPage.tsx",
