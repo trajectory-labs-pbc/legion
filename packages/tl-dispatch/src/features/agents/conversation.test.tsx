@@ -2,7 +2,14 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { QueryClient } from "@tanstack/react-query";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-
+import {
+  AGENT_LIST_REFILLING,
+  LEFT_LIST_TEXT,
+  LEFT_LIST_WORDS,
+  NOT_ANSWERING_EMPTY_TEXT,
+  NOT_ANSWERING_NOTICE,
+  NOTHING_YET_DESCRIPTION,
+} from "@/data/agent-presence";
 import type { Agent } from "@/upstream/contract";
 import { appKeymap } from "@/upstream/keys";
 import { renderApp } from "../../../tests/app";
@@ -29,12 +36,18 @@ const AGENT: Agent = {
 };
 
 let sockets: ReturnType<typeof installFakeLiveSockets>;
+/** What the live session list's next read answers. */
+let agentsAnswer: () => Response = () => json([AGENT]);
+/** What the read of the messages Dispatch keeps answers, given what the test keeps. */
+let storedAnswer: (stored: readonly unknown[]) => Response = (stored) => json(stored);
 let copied: string[] = [];
 const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
 const mounted: { unmount(): void }[] = [];
 
 beforeEach(() => {
   sockets = installFakeLiveSockets();
+  agentsAnswer = () => json([AGENT]);
+  storedAnswer = (stored) => json(stored);
   copied = [];
   Object.defineProperty(navigator, "clipboard", {
     configurable: true,
@@ -57,8 +70,8 @@ afterEach(() => {
 /** The conversation with the planner, drawn as the shell draws it, `front` or behind the page.
  *  Dispatch keeps the `stored` messages for it, and its stream has not answered yet. */
 async function draw(front: boolean, stored: readonly unknown[] = []): Promise<QueryClient> {
-  answerReads(["/api/v1/agents"], () => json([AGENT]));
-  answerReads([`/api/v1/agents/${SESSION}/messages`], () => json(stored));
+  answerReads(["/api/v1/agents"], () => agentsAnswer());
+  answerReads([`/api/v1/agents/${SESSION}/messages`], () => storedAnswer(stored));
   answerReads(["/api/v1/inbox", "/api/v1/me/replies"], () => json([]));
   answerReads(["/api/v1/me/agents/state"], () => json({}));
   const client = signedInClient();
@@ -72,6 +85,26 @@ async function draw(front: boolean, stored: readonly unknown[] = []): Promise<Qu
   await waitFor(() => client.isFetching() === 0);
   return client;
 }
+
+/** The live session list's next read answers `answer`. */
+async function nextRegistryRead(client: QueryClient, answer: () => Response): Promise<void> {
+  agentsAnswer = answer;
+  await settle(async () => {
+    await client.refetchQueries({ exact: true, queryKey: ["agents"] });
+  });
+}
+
+/** The relay says whether the session answers it. */
+function responder(responding: boolean): void {
+  const socket = sockets.latest();
+  settle(() => {
+    const { sub } = socket.subscribed("agent");
+    socket.receive({ type: "agent", sub, event: "responder", data: { v: 1, responding } });
+  });
+}
+
+/** The header's presence words, as a reader sees them. */
+const presence = () => screen.queryByTestId("agent-presence")?.textContent ?? null;
 
 /** The session answers with its replay: these frames, in order. */
 function replay(frames: readonly unknown[]): void {
@@ -277,5 +310,100 @@ describe("AgentConversation", () => {
     const deleted = screen.getByTestId("agent-message-deleted");
     expect(deleted.textContent).toStartWith("Deleted by bob · ");
     expect(deleted.closest("article")?.getAttribute("data-from")).toBe("other");
+  });
+
+  test("LV-4 the header shows the connection as a dot and words, with a title naming it", async () => {
+    await draw(true);
+    expect(presence()).toBe("Connection: Connecting to the session");
+    replay([]);
+    expect(presence()).toBe("Connection: Live");
+    expect(
+      screen
+        .getByTitle("Connection to the session's conversation: Live")
+        .querySelector(".bg-success")
+    ).not.toBeNull();
+  });
+
+  test("LV-5 a listed session the list next leaves out reads not in the session list until listed again", async () => {
+    const client = await draw(true);
+    replay([]);
+    await nextRegistryRead(client, () => json([]));
+    expect(presence()).toBe("Not in the session list");
+    expect(screen.getByTitle(LEFT_LIST_WORDS)).toBeDefined();
+    await nextRegistryRead(client, () => json([AGENT]));
+    expect(presence()).toBe("Connection: Live");
+  });
+
+  test("LV-6 a session the list holds as unresponsive says when it was last seen, never beside Live", async () => {
+    const client = await draw(true);
+    replay([]);
+    await nextRegistryRead(client, () =>
+      json([{ ...AGENT, state: "unresponsive", last_seen: Date.now() - 120_000 }])
+    );
+    expect(screen.getByTestId("agent-unresponsive").textContent).toStartWith(
+      "Unresponsive · seen "
+    );
+    expect(presence()).toBeNull();
+  });
+
+  test("LV-7 a failed read of the list says so, and leaves the list's last word standing", async () => {
+    const client = await draw(true);
+    replay([]);
+    await nextRegistryRead(client, () =>
+      json([{ ...AGENT, state: "unresponsive", last_seen: Date.now() }])
+    );
+    await nextRegistryRead(client, () =>
+      json({ code: "ENVOY_REFILLING", error: AGENT_LIST_REFILLING }, 503)
+    );
+    expect(screen.getByTestId("agent-list-refilling").textContent).toBe(AGENT_LIST_REFILLING);
+    expect(screen.getByTestId("agent-unresponsive")).toBeDefined();
+    expect(presence()).toBeNull();
+    await nextRegistryRead(client, () => json({ code: "ENVOY_UNAVAILABLE", error: "down" }, 503));
+    expect(screen.getByTestId("agent-list-unreachable")).toBeDefined();
+  });
+
+  test("LV-9 a failed read of the messages Dispatch keeps says so", async () => {
+    storedAnswer = () => json({ code: "INTERNAL", error: "internal server error" }, 500);
+    await draw(true);
+    expect(screen.getByText("Could not load your messages with this session.")).toBeDefined();
+  });
+
+  test("LV-10 a refused stream says this Dispatch cannot reach the conversation", async () => {
+    await draw(true);
+    const socket = sockets.latest();
+    // The refused view was the socket's one subscription, so it closes a microtask later.
+    await settle(async () => {
+      socket.open();
+      const { sub } = socket.subscribed("agent");
+      socket.receive({ type: "error", sub, code: "AGENT_RELAY_UNAVAILABLE", message: "no relay" });
+    });
+    expect(screen.getByTestId("agent-stream-unavailable").textContent).toBe(
+      "This Dispatch cannot reach the session's conversation."
+    );
+  });
+
+  test("LV-12 the empty slot says why it is empty: not answering, the list's word, or nothing yet", async () => {
+    const client = await draw(true);
+    replay([]);
+    expect(screen.getByTestId("agent-thread-empty").textContent).toBe(NOTHING_YET_DESCRIPTION);
+    responder(false);
+    expect(screen.getByTestId("agent-thread-empty").textContent).toBe(NOT_ANSWERING_EMPTY_TEXT);
+    await nextRegistryRead(client, () => json([]));
+    expect(screen.getByTestId("agent-thread-empty").textContent).toBe(
+      `${NOT_ANSWERING_EMPTY_TEXT} ${LEFT_LIST_TEXT}`
+    );
+    expect(screen.queryByTestId("agent-silence-line")).toBeNull();
+  });
+
+  test("LV-13 above the turns a line says the session is silent, and stays through a reconnect", async () => {
+    await draw(true, [storedRead("m1", { kind: "user", id: "reader" }, "Status?", Date.now())]);
+    replay([]);
+    expect(screen.queryByTestId("agent-silence-line")).toBeNull();
+    responder(false);
+    expect(screen.getByTestId("agent-silence-line").textContent).toBe(NOT_ANSWERING_NOTICE);
+    const first = sockets.latest();
+    settle(() => first.restart());
+    expect(presence()).toBe("Connection: Reconnecting");
+    expect(screen.getByTestId("agent-silence-line").textContent).toBe(NOT_ANSWERING_NOTICE);
   });
 });

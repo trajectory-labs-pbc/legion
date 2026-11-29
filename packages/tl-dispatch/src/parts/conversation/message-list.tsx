@@ -16,11 +16,14 @@ const AT_END_PX = 48;
 export function MessageList({
   label,
   title,
+  notice,
   children,
 }: {
   label: string;
   /** The conversation's `RecordTitle`, the text box's first block. */
   title: ReactNode;
+  /** Lines about the conversation as a whole, above the scroller so they stay in view. */
+  notice?: ReactNode;
   children: ReactNode;
 }): ReactNode {
   const scroller = useRef<HTMLDivElement>(null);
@@ -55,6 +58,11 @@ export function MessageList({
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
+      {notice === undefined ? null : (
+        <div className={cn(textBoxClass, textBoxCentred, "flex flex-col gap-1 px-gutter pt-3")}>
+          {notice}
+        </div>
+      )}
       <div className="min-h-0 flex-1 overflow-y-auto" onScroll={onScroll} ref={scroller}>
         <div className={cn(textBoxClass, textBoxCentred, "px-gutter py-6")} ref={content}>
           {title}

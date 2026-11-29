@@ -2,7 +2,7 @@
 
 The list was read from upstream's code and tests at the prototype's head `498750d4e`. Each row of a rebuilt region gets a test whose name starts with its id.
 
-Summary: upstream's live view has 79 features here. The prototype has 35, has 12 partly, and is missing 32. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
+Summary: upstream's live view has 79 features here. The prototype has 43, has 9 partly, and is missing 27. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
 
 Short names in the table:
 - `AV/` is `dispatch/web/src/features/agent-view/`, and `CV/` is `dispatch/web/src/features/conversation/`.
@@ -31,16 +31,16 @@ Short names in the table:
 | LV-1 | Header | A way back to the Agents list | untested | Prototype: Has: the "Agents" breadcrumb. Upstream: `ACP:387`; `ACP.test:3081` |
 | LV-2 | Header | The agent's name with its running-state mark, linking nowhere | untested | Prototype: Partly: the name as plain text, no state mark. Upstream: `ACP:392`; `ACP.test:487` |
 | LV-3 | Header | The browser tab is named after the agent, by the view in front only | untested | Prototype: Missing. Upstream: `ACP:242`; `AV/MountedLiveViews.test:367` |
-| LV-4 | Presence | Connection presence as a dot and words, with a title: Connecting to the session, Live, Not answering, Reconnecting, unavailable | untested | Prototype: Partly: a word only, plus "Working". Upstream: `ACP:75-90,395`; `ACP.test:1302` |
-| LV-5 | Presence | "Not in the session list" once the registry drops a session the view saw listed | untested | Prototype: Missing. Upstream: `ACP:114,255`; `ACP.test:2047` |
-| LV-6 | Presence | Unresponsive note with when the session was last seen; never "Live" beside it | untested | Prototype: Missing. Upstream: `ACP:425`; `ACP.test:1976,2100` |
-| LV-7 | Presence | The session list's own read state: loading, refilling, listener unreachable | untested | Prototype: Missing. Upstream: `ACP:409-419`; `ACP.test:1200` |
+| LV-4 | Presence | Connection presence as a dot and words, with a title: Connecting to the session, Live, Not answering, Reconnecting, unavailable |  | Prototype: Has: a dot and upstream's words in the header, titled with the connection. Upstream: `ACP:75-90,395`; `ACP.test:1302` |
+| LV-5 | Presence | "Not in the session list" once the registry drops a session the view saw listed |  | Prototype: Has: "Not in the session list", titled with what the list shows, once the view saw it listed. Upstream: `ACP:114,255`; `ACP.test:2047` |
+| LV-6 | Presence | Unresponsive note with when the session was last seen; never "Live" beside it |  | Prototype: Has: "Unresponsive · seen <time>" with upstream's title, and no Live beside it. Upstream: `ACP:425`; `ACP.test:1976,2100` |
+| LV-7 | Presence | The session list's own read state: loading, refilling, listener unreachable |  | Prototype: Has: refilling, loading and listener-unreachable notes in the header. Upstream: `ACP:409-419`; `ACP.test:1200` |
 | LV-8 | Header | Pin and unpin the agent; the rail lists it | untested | Prototype: Missing. Upstream: `ACP:431`; `ACP.test:2997,3021` |
-| LV-9 | Transcript | "Could not load your messages with this session" when the stored read fails | untested | Prototype: Missing. Upstream: `ACP:438` |
-| LV-10 | Transcript | "This Dispatch cannot reach the session's conversation" when the stream is refused | untested | Prototype: Partly: the header says "Conversation unavailable". Upstream: `ACP:443`; `ACP.test:1365` |
+| LV-9 | Transcript | "Could not load your messages with this session" when the stored read fails |  | Prototype: Has: the line above the turns. Upstream: `ACP:438` |
+| LV-10 | Transcript | "This Dispatch cannot reach the session's conversation" when the stream is refused |  | Prototype: Has: the line above the turns, and the header's presence. Upstream: `ACP:443`; `ACP.test:1365` |
 | LV-11 | Composer | A warning that the session advertises no delivery mode, and why |  | Prototype: Has: a notice above the box, said only of a session a current list holds (`proto/data/agent-conversation.ts`, `deliveryChoice`). Upstream: `ACP:449`, `CV/delivery.ts:90`; `ACP.test:1159` |
-| LV-12 | Transcript | The empty slot says why it is empty: not answering, missed heartbeats, left the list, or nothing yet | untested | Prototype: Partly: always "Nothing yet", also while it connects. Upstream: `ACP:126-199`; `ACP.test:1863,2184` |
-| LV-13 | Transcript | A line above the turns while the session is silent, by the relay's word, the registry's, or both; kept through a reconnect | untested | Prototype: Missing. Upstream: `AV/AgentThread.tsx:552`; `ACP.test:1884,1934,2158` |
+| LV-12 | Transcript | The empty slot says why it is empty: not answering, missed heartbeats, left the list, or nothing yet |  | Prototype: Has: the empty slot says the relay's word, the list's, or nothing yet; still turns only while it connects with nothing said. Upstream: `ACP:126-199`; `ACP.test:1863,2184` |
+| LV-13 | Transcript | A line above the turns while the session is silent, by the relay's word, the registry's, or both; kept through a reconnect |  | Prototype: Has: the line above the turns, outside the scroller, kept through a reconnect. Upstream: `AV/AgentThread.tsx:552`; `ACP.test:1884,1934,2158` |
 | LV-14 | Transcript | Streamed turns: the newest snapshot of each wins, ordered by the session's clock | untested | Prototype: Has, through upstream's `useAgentStream`. Upstream: `AV/conversation.ts:207`; `AV/conversation.test:50,60` |
 | LV-15 | Transcript | A frame this build cannot draw is dropped, not thrown | untested | Prototype: Has, through the same hook. Upstream: `AV/conversation.ts:136`; `AV/conversation.test:129` |
 | LV-16 | Transcript | Stored Dispatch messages interleaved with the stream by time; two in one millisecond keep their order |  | Prototype: Has: stored messages in Dispatch's microsecond order, merged stably with the stream by millisecond. Upstream: `AV/AgentRuntimeThread.tsx:186-220`; `ACP.test:375,505` |
@@ -122,9 +122,8 @@ The prototype also shows a time on each turn, which upstream does not.
 1. **No `/` commands** (LV-43 to LV-47). The session's commands and skills cannot be found from the box.
 2. **No reference pickers** (LV-48 to LV-51, LV-42). `[[`, `@` and `#` do nothing, so an issue, a document or an agent cannot be named by picking.
 3. **No model or thinking-level switch, and neither is shown** (LV-52 to LV-58).
-4. **A silent session looks like a quiet one** (LV-5, LV-6, LV-12, LV-13). The view says "Nothing yet" for a session that has ended, missed its heartbeats or cannot stream.
-5. **No context ring** (LV-62): nothing says how full the session's window is.
-6. **Scroll loses the reader** (LV-67 to LV-70): no count of new turns, no return to the end after a send, and the place is lost on a reconnect or a sleep.
-7. **No pin, and the tab is not named** (LV-8, LV-3).
-8. **Nothing says where the session runs** (LV-59, LV-60), and there is no help for `!` and `/` (LV-63).
+4. **No context ring** (LV-62): nothing says how full the session's window is.
+5. **Scroll loses the reader** (LV-67 to LV-70): no count of new turns, no return to the end after a send, and the place is lost on a reconnect or a sleep.
+6. **No pin, and the tab is not named** (LV-8, LV-3).
+7. **Nothing says where the session runs** (LV-59, LV-60), and there is no help for `!` and `/` (LV-63).
 

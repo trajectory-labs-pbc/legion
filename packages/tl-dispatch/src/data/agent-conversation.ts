@@ -34,9 +34,17 @@ import {
 } from "@/upstream/logic/agents";
 import { agentMessagesQuery } from "@/upstream/queries";
 
+import {
+  type ListFact,
+  livePresence,
+  type Presence,
+  type SilenceTexts,
+  silenceTexts,
+} from "./agent-presence";
 import { useSession } from "./session";
 
 export type { AgentStreamStatus } from "@/upstream/data-hooks";
+/** The words a corrected message is marked with: "edited", "Deleted", "Deleted by". */
 export { POST_MARK_WORDS } from "@/upstream/logic/agents";
 
 /** One part of a turn: its text, its reasoning, or a tool call with what it returned. */
@@ -341,6 +349,10 @@ export function deliveryChoice({
   };
 }
 
+/** Where the read of the live session list stands: a list came back, or the read failed
+ *  because the list is refilling, or it has not answered yet, or the listener is unreachable. */
+export type ListRead = "current" | "refilling" | "loading" | "unreachable";
+
 /**
  * A session's live conversation and the person's sends to it: upstream's live stream, the
  * messages Dispatch keeps, and the session's held sends. The draft is the live view's, so it
@@ -355,14 +367,34 @@ export function useAgentConversation(sessionId: string, front: boolean) {
   const viewer = session.state === "ready" ? session.data.login : undefined;
   const text = useAgentText();
   const agentName = text.sessionText(sessionId, undefined);
-  const agents = useAgents(true, true);
-  const agent = agents.agents.find((row) => row.session_id === sessionId);
+  const list = useAgents(true, true);
+  const agent = list.agents.find((row) => row.session_id === sessionId);
   const [picked, setPicked] = useState<MessageDeliveryMode | null>(null);
   const { modes, mode, noDelivery } = deliveryChoice({
     capabilities: agent === undefined ? undefined : (agent.capabilities ?? []),
-    current: agents.current,
+    current: list.current,
     picked,
   });
+
+  // Only a session the view has seen listed can leave the list. Kept by id, so a view moved to
+  // another session starts with nothing seen.
+  const [seenListed, setSeenListed] = useState<string | null>(null);
+  if (agent !== undefined && seenListed !== sessionId) setSeenListed(sessionId);
+  const listFact: ListFact | undefined =
+    agent?.state === "unresponsive"
+      ? "unresponsive"
+      : agent === undefined && seenListed === sessionId
+        ? "gone"
+        : undefined;
+  const presence: Presence | undefined = livePresence(stream.status, listFact);
+  const silence: SilenceTexts | undefined = silenceTexts(stream.responding === false, listFact);
+  const listRead: ListRead = list.current
+    ? "current"
+    : list.refilling
+      ? "refilling"
+      : list.isPending
+        ? "loading"
+        : "unreachable";
 
   const views = useLiveViews();
   const [draft, setDraftState] = useState(() => views.draft(sessionId));
@@ -380,13 +412,19 @@ export function useAgentConversation(sessionId: string, front: boolean) {
     viewer,
     nameOf: (actor) => text.label(actor),
   });
-  const working = stream.conversation.messages.some(
-    (message) => message.role === "assistant" && message.streaming
-  );
   return {
     agentName,
     status: stream.status satisfies AgentStreamStatus,
-    working,
+    presence,
+    silence,
+    listRead,
+    /** When the session was last seen, while the list holds it as having missed its heartbeats. */
+    unresponsive:
+      agent?.state === "unresponsive"
+        ? { lastSeen: agent.last_seen === undefined ? undefined : new Date(agent.last_seen) }
+        : undefined,
+    /** Dispatch could not read the messages it keeps for the session. */
+    storedFailed: stored.isError,
     turns,
     draft,
     setDraft,
