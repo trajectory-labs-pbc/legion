@@ -1299,6 +1299,25 @@ describe("AgentConversation", () => {
       expect(first?.firstElementChild?.matches("svg.lucide-corner-down-right")).toBe(true);
     });
 
+    test("LV-31 below 1280 px each composer control keeps its size, its 44 px target a box around it", async () => {
+      await draw(true);
+      replay([settings, commands]);
+      const controls = [
+        screen.getByRole("button", { name: /^Delivery mode: / }),
+        screen.getByRole("button", { name: HELP_LABEL }),
+        screen.getByRole("button", { name: /^Send message/ }),
+        await screen.findByRole("button", { name: "Model: anthropic/opus" }),
+      ];
+      expect(controls.map((control) => control.hasAttribute("data-hit-area"))).toEqual([
+        true,
+        true,
+        true,
+        true,
+      ]);
+      const row = controls[2]?.closest('[data-slot="input-group-addon"]');
+      expect(row?.className.split(" ")).toContain("max-xl:gap-4");
+    });
+
     test("LV-33 with an empty box Send is greyed and sends nothing", async () => {
       answerSends(({ body }) => json(storedRead("m1", bob, body, Date.now()).message));
       await draw(true);

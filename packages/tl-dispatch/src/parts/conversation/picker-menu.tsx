@@ -74,6 +74,7 @@ export function PickerMenu<Value extends string>({
           <InputGroupButton
             aria-label={`${name}: ${current}`}
             className={quiet ? "max-w-56 text-muted-foreground" : "max-w-56"}
+            data-hit-area
             size={quiet ? "xs" : "sm"}
           />
         }

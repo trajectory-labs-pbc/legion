@@ -31,6 +31,22 @@
   }
 }
 
+/* Below 1280 px a composer control keeps the size it is drawn at, and the finger's 44 px is a
+   box drawn around it, not its shape: under the floor a 28 px arrow became a 44 px disc beside
+   28 px words. The box reaches 44 px each way the control is shorter. */
+@media (max-width: 1279px) {
+  [data-hit-area] {
+    min-width: revert-layer;
+    min-height: revert-layer;
+  }
+  [data-hit-area]::after {
+    content: "";
+    position: absolute;
+    inset-block: calc((100% - var(--spacing) * 11) / 2);
+    inset-inline: min(0px, calc((100% - var(--spacing) * 11) / 2));
+  }
+}
+
 /* The room the page keeps clear of parts upstream fixes beside or under it. Each is that part's
    size, not a step of the spacing scale, so it lives here and not in a class (GP1). */
 

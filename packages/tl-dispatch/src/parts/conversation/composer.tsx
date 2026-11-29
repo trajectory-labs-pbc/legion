@@ -108,16 +108,18 @@ export function Composer({
                 barely differs from the box's muted fill. */}
             <InputGroupAddon
               align="block-end"
-              className="flex-wrap [&_[data-variant=ghost]:hover]:bg-accent"
+              className="flex-wrap max-xl:gap-4 [&_[data-variant=ghost]:hover]:bg-accent"
             >
               {tools}
               {/* The row's one filled control, a round arrow named "Send message". While the box is
                   empty it is greyed, as a chat's Send is, rather than gone: a disc on the avatar
                   fill, which keeps its shape on the box, with its arrow in the muted text colour at
-                  full strength. */}
+                  full strength. Below 1280 px its 44 px target is a box around the disc
+                  (`data-hit-area`), and the row's wider gap keeps that box off the help. */}
               <CommandButton
                 className="size-7 rounded-full disabled:bg-avatar disabled:opacity-100"
                 commandId="conversation.send"
+                data-hit-area
                 showIfDisabled
                 size="icon-sm"
                 variant="default"
