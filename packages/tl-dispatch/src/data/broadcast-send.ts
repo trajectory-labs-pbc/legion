@@ -23,6 +23,7 @@ import {
   matchingSelection,
   selectionSummary,
 } from "@/upstream/logic/broadcasts";
+import { dispatchWritingBox } from "@/upstream/logic/refs";
 import {
   SendExpiredError,
   SendInterruptedError,
@@ -58,6 +59,14 @@ export interface Recipient {
   readonly excluded: boolean;
 }
 
+/** A piece of a composer line: words, or an agent the line names, which it links to. */
+export type LinePart =
+  | { readonly text: string }
+  | { readonly sessionId: string; readonly name: string };
+
+/** What a pick in the message box writes, in upstream's words for the broadcast box. */
+export const BROADCAST_HINT = dispatchWritingBox("broadcast", "broadcast").hint;
+
 /** The broadcast a selection is waiting to become, as the composer draws it. */
 export interface Composer {
   readonly heading: string;
@@ -67,8 +76,11 @@ export interface Composer {
   readonly delivery: MessageDeliveryMode;
   readonly setDelivery: (delivery: MessageDeliveryMode) => void;
   /** The one line under the message: the limit or the Excluded line, which reads as an alert,
-   *  or the mode the selection takes when it is not BTW, which does not. */
-  readonly notice: { readonly text: string; readonly alert: boolean } | undefined;
+   *  or the mode the selection takes when it is not BTW, which does not. `parts` is the line as
+   *  drawn, each agent it names a link; `text` is the same line as words. */
+  readonly notice:
+    | { readonly parts: readonly LinePart[]; readonly text: string; readonly alert: boolean }
+    | undefined;
   /** Send's words: `Send to N`, or `No recipient`. */
   readonly sendLabel: string;
   /** Why Send refuses, while it does. */
@@ -257,6 +269,16 @@ export function useBroadcastSending(
   );
   const delivery = composition.restored?.input.delivery ?? composition.delivery ?? defaultDelivery;
   const words = (parts: readonly AgentPart[]) => parts.map(text.part).join("");
+  const line = (parts: readonly AgentPart[], urgent: boolean) => ({
+    parts: parts.map(
+      (part): LinePart =>
+        typeof part !== "string" && "sessionId" in part
+          ? { sessionId: part.sessionId, name: text.part(part) }
+          : { text: text.part(part) }
+    ),
+    text: words(parts),
+    alert: urgent,
+  });
 
   let composer: Composer | undefined;
   if (selected.size > 0 && agents.length > 0) {
@@ -278,14 +300,19 @@ export function useBroadcastSending(
         : [];
     const notice =
       state.notice !== null
-        ? { text: words(state.notice), alert: true }
+        ? line(state.notice, true)
         : asideOnly.length > 0
-          ? {
-              text: `Sending as Aside: ${asideOnly
-                .map((agent) => text.sessionText(agent.session_id, agent.title))
-                .join(" and ")} ${asideOnly.length > 1 ? "do" : "does"} not advertise BTW.`,
-              alert: false,
-            }
+          ? line(
+              [
+                "Sending as Aside: ",
+                ...asideOnly.flatMap((agent, index): AgentPart[] => [
+                  ...(index === 0 ? [] : [" and "]),
+                  { sessionId: agent.session_id, storedTitle: agent.title },
+                ]),
+                ` ${asideOnly.length > 1 ? "do" : "does"} not advertise BTW.`,
+              ],
+              false
+            )
           : undefined;
     composer = {
       heading: `Broadcast to ${recipients.length} of ${selected.size} selected`,

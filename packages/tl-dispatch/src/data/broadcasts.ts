@@ -97,6 +97,13 @@ export function useBroadcastLine(body: Body): { line: string; reads: ReactNode }
   return { line: plain.text?.text ?? fallback.trim(), reads: plain.reads };
 }
 
+/** A broadcast's whole message as plain text, its references read as names, for a pointer reader
+ *  of its one-line row, as upstream's `fullTitle` is. `reads` draws nothing. */
+export function useBroadcastText(body: Body): { text: string | undefined; reads: ReactNode } {
+  const plain = usePlainHeadline(body.tree, body.markdown);
+  return { text: plain.text?.text, reads: plain.reads };
+}
+
 /** What became of one recipient's copy, in a word for its mark. */
 export type CopyState =
   | "answered"
