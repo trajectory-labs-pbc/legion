@@ -191,23 +191,38 @@ describe("the new Inbox's list", () => {
     expect(screen.queryByText(/\*\*/)).toBeNull();
   });
 
-  test("ES5 a sort or a field filter change keeps the rows, and the list never goes back to loading", async () => {
+  test("ES5 a sort or a field filter change keeps the rows, ready in the commit of each change", async () => {
     const move: Move = {};
-    await draw("/", ASKS, [UNREAD_THREAD], [], move);
+    // Newer than the reader's high ask and less urgent, so the sort moves it below that ask.
+    const later = ask("later", "Is the note ready?", {
+      urgency: "low",
+      created_at: "2026-11-26T08:00:00Z",
+    });
+    await draw("/", [...ASKS, later], [UNREAD_THREAD], [], move);
     await screen.findByText("Which release path?");
     const state = () =>
       screen
         .getByText("Which release path?")
         .closest('[data-slot="read-boundary"]')
         ?.getAttribute("data-state");
-    for (const path of ["/?sort=urgency", "/?sort=urgency&urgency=high"]) {
-      act(() => move.to?.(path));
-      // In the same commit as the move: the rows are there and the list is ready.
+    const before = (first: string, second: string) =>
+      (screen.getByText(first).compareDocumentPosition(screen.getByText(second)) &
+        Node.DOCUMENT_POSITION_FOLLOWING) !==
+      0;
+    /** In the same commit as a move: the rows are there and the list is ready. */
+    const ready = () => {
       expect(state()).toBe("ready");
       expect(screen.queryByRole("status", { name: "Loading your inbox" })).toBeNull();
-    }
-    // The filter took out the row it excludes.
+    };
+    expect(before("Is the note ready?", "Which release path?")).toBe(true);
+    act(() => move.to?.("/?sort=urgency"));
+    ready();
+    expect(before("Which release path?", "Is the note ready?")).toBe(true);
+    act(() => move.to?.("/?sort=urgency&urgency=high"));
+    ready();
+    // The filter took out the rows it excludes.
     expect(screen.queryByText("Is the retry fixed?")).toBeNull();
+    expect(screen.queryByText("Is the note ready?")).toBeNull();
   });
 
   test("an empty list says that nothing needs the reader", async () => {
