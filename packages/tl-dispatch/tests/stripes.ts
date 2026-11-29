@@ -127,8 +127,9 @@ export function collectStripe(
 
 /** Whether cn keeps the class at `index` when it merges the classes of that class's call that
  *  `others` takes with it: tailwind-merge drops a class that a later class of the same call
- *  overrides, in any order of its modifiers, and of two copies of a class keeps the last. A class
- *  of no `cn` or `twMerge` call is kept. */
+ *  overrides, in any order of its modifiers, and of two copies of a class keeps the last. A copy
+ *  of the class that a condition holds is left out: the class, when sure, stays where it is
+ *  whether the condition holds or not. A class of no `cn` or `twMerge` call is kept. */
 function keeps(
   element: ElementWords,
   index: number,
@@ -137,7 +138,9 @@ function keeps(
   const found = element[index];
   if (found?.merge === undefined) return true;
   const call = element.filter(
-    (word, position) => word.merge === found.merge && (position === index || others(word))
+    (word, position) =>
+      word.merge === found.merge &&
+      (position === index || (others(word) && (word.sure || word.word !== found.word)))
   );
   const later = call.slice(call.indexOf(found) + 1);
   if (later.some(({ word }) => word === found.word)) return false;
@@ -162,7 +165,7 @@ const any = () => true;
  * `data-slot`). A zero left width or a neutral left colour counts only among the `sure` words: one
  * that a condition holds may be absent. A class that cn drops counts for none (`keeps`): a left
  * width or a colour when the sure classes of its call drop it, and a reset or a neutral left colour
- * when any class of its call may.
+ * when any class of its call may, but for a copy of it under a condition.
  */
 function stripeAt(element: ElementWords, stripes: StripeParts, bare: boolean): number {
   const strong = (word: string) => stripes.important.has(word);
