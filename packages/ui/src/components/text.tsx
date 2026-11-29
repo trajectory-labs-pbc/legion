@@ -6,6 +6,7 @@ import { type TextVariantProps, textVariants } from "#registry/legion/lib/typogr
 /** Running text at one step of the type scale: a span, or the element `render` gives. */
 function Text({
   className,
+  code,
   size,
   tone,
   weight,
@@ -17,7 +18,7 @@ function Text({
     render,
     props: {
       "data-slot": "text",
-      className: cn(textVariants({ size, tone, weight }), className),
+      className: cn(textVariants({ code, size, tone, weight }), className),
       ...props,
     },
   });
