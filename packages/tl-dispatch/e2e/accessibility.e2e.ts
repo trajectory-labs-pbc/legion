@@ -792,6 +792,19 @@ test("a control without FO1's outline fails the Tab walk", async ({ page }) => {
   ]);
 });
 
+test("a control without FO1's outline in an upstream widget's mark is left out of the Tab walk", async ({
+  page,
+}) => {
+  await openRegion(page, machineLogin);
+  await liveViewsMark(page).evaluate((at) => {
+    const button = document.createElement("button");
+    button.textContent = "Upstream control";
+    button.style.outline = "none";
+    at.append(button);
+  });
+  expect(await walk(page, machineLogin)).toEqual([]);
+});
+
 test("a Tab loop that never comes back to the first stop fails the Tab walk", async ({ page }) => {
   await openRegion(page, machineLogin);
   await page.locator(MAIN).evaluate((at) => {
