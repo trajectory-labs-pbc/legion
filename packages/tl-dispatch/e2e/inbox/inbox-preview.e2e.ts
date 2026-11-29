@@ -134,7 +134,9 @@ test("the palette turns the new Inbox on, which stays after a reload, and off ag
     .locator('[data-slot="list-row"]')
     .filter({ hasText: later.text })
     .scrollIntoViewIfNeeded();
-  await expect(main(page).getByRole("button", { name: /^Show 2 more/ })).toBeInViewport();
+  await expect(
+    main(page).getByRole("button", { name: "Show 2 more in Needs you" })
+  ).toBeInViewport();
   await fold.hover();
   for (const colorScheme of SCHEMES) {
     await page.emulateMedia({ colorScheme });

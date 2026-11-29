@@ -79,11 +79,13 @@ const bars = (line: string) =>
   ).queryByRole("img", { name: /^Urgency/ });
 
 describe("the new Inbox's list", () => {
-  test("with no ?group=, the reader's own list starts with the Needs you mark, then the urgencies", async () => {
+  test("with no ?group=, the reader's own list starts with Needs you and its mark, then the urgencies", async () => {
     await draw("/");
     await screen.findByText("Which release path?");
     const first = headers()[0];
-    expect(first?.querySelector('[aria-label="Needs you: 2"]')).not.toBeNull();
+    expect(first?.textContent).toBe("Needs you2");
+    // The word is the mark's name, so the header is read once: "Needs you: 2".
+    expect(within(first as HTMLElement).getByRole("button", { name: "Needs you: 2" })).toBeTruthy();
     // The thread is in Needs you; the ask whose turn is an agent's is under its urgency.
     expect(headerOf("Agent: Done.")).toBe(first ?? null);
     expect(headerOf("Is the retry fixed?")?.textContent).toContain("Blocking");

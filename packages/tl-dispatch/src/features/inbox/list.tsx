@@ -16,10 +16,17 @@ import { type InboxRowFacts, rowFacts } from "@/data/inbox/row";
 import { usePlainRowText } from "@/data/inbox/row-words";
 import { type DrawnGroup, type ReadingPaneSelection, rowMark } from "@/data/inbox/selection";
 import { List, type ListGroup } from "@/parts/list";
-import { NeedsYouMark } from "@/parts/needs-you";
+import { NEEDS_YOU, NeedsYouMark } from "@/parts/needs-you";
 import { InboxRowView } from "./row";
 
-/** A group's header: on the reader's own list, "Needs you" is the mark alone (R3). */
+/** Whether a group is the reader's own "Needs you", which shows the mark beside its name (R3). */
+const isNeedsYou = (group: InboxGroup, own: boolean) => own && group.key === NEEDS_YOU_GROUP_KEY;
+
+/** A group's name; the reader's own first group is "Needs you", the mark's name. */
+const groupName = (group: InboxGroup, own: boolean) =>
+  isNeedsYou(group, own) ? NEEDS_YOU : group.label;
+
+/** A group's header; "Needs you" shows the mark for its count, and the mark's label names it. */
 function InboxGroupHeader({
   group,
   own,
@@ -31,13 +38,22 @@ function InboxGroupHeader({
   open: boolean;
   onOpenChange: () => void;
 }): ReactNode {
-  const mark = own && group.key === NEEDS_YOU_GROUP_KEY;
+  const mark = isNeedsYou(group, own);
   return (
     <GroupHeader
       count={mark ? undefined : group.rows.length}
       onOpenChange={onOpenChange}
       open={open}
-      title={mark ? <NeedsYouMark count={group.rows.length} /> : group.label}
+      title={
+        mark ? (
+          <>
+            <span aria-hidden="true">{NEEDS_YOU}</span>
+            <NeedsYouMark className="ml-2" count={group.rows.length} />
+          </>
+        ) : (
+          group.label
+        )
+      }
     />
   );
 }
@@ -189,7 +205,7 @@ export function InboxGroups({
             variant="ghost"
           >
             Show {nextPageSize(held)} more
-            {group.label === undefined ? "" : ` in ${group.label}`}
+            {group.label === undefined ? "" : ` in ${groupName(group, list.own)}`}
           </Button>
         ),
     };
