@@ -604,11 +604,13 @@ describe("AgentConversation", () => {
     expect(written).toEqual([{ pinned: true }, { pinned: false }]);
   });
 
-  test("LV-76 a turn that cannot be drawn costs the turns only: the title, header and message box stay", async () => {
+  test("LV-76 a turn that cannot be drawn costs that turn only: the other turns, title, header and message box stay", async () => {
     await draw(true);
     quietConsoleError();
-    const drawing = spyOn(conversationParts, "TurnMarkdown").mockImplementation(() => {
-      throw new Error("this build cannot draw the turn");
+    const { TurnMarkdown } = conversationParts;
+    const drawing = spyOn(conversationParts, "TurnMarkdown").mockImplementation((props) => {
+      if (props.text === "Broken.") throw new Error("this build cannot draw the turn");
+      return TurnMarkdown(props);
     });
     try {
       replay([
@@ -619,10 +621,19 @@ describe("AgentConversation", () => {
           streaming: false,
           parts: [{ type: "text", text: "Looking." }],
         }),
+        messageFrame(2, {
+          id: "a2",
+          role: "assistant",
+          at: Date.now(),
+          streaming: false,
+          parts: [{ type: "text", text: "Broken." }],
+        }),
       ]);
-      expect(screen.getByRole("alert").textContent).toContain(
-        "Something went wrong in this conversation."
-      );
+      expect(await screen.findByText("Looking.")).toBeDefined();
+      const log = screen.getByRole("log");
+      expect(within(log).getByText("This turn could not be drawn.")).toBeDefined();
+      expect(within(log).queryByRole("alert")).toBeNull();
+      expect(screen.queryByText("Something went wrong in this conversation.")).toBeNull();
       expect(screen.getByRole("heading", { name: "Planner" })).toBeDefined();
       expect(screen.getByRole("button", { name: "Pin Planner" })).toBeDefined();
       expect(screen.getByRole("combobox", { name: "Message Planner" })).toBeDefined();
