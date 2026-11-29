@@ -7,12 +7,12 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@legion/ui/components/dropdown-menu";
-import { headingVariants } from "@legion/ui/lib/typography";
 import { ChevronsUpDownIcon, UserIcon } from "lucide-react";
 import { commandStore } from "@/commands/command-store";
 import { useCommand } from "@/commands/use-command";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
+import { AppNameLabel } from "./app-name";
 
 /** The app's name at the sidebar's top, which opens the account's menu: who is signed in, the
  *  reader's own page, and Sign out. Sign out sits in the menu: two deliberate steps, never one stray
@@ -44,7 +44,7 @@ export function AccountMenu({
           />
         }
       >
-        <span className={headingVariants({ className: "truncate", size: "group" })}>Dispatch</span>
+        <AppNameLabel />
         <ChevronsUpDownIcon aria-hidden data-icon="inline-end" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-w-(--available-width) min-w-56">
