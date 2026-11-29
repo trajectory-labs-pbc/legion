@@ -31,6 +31,17 @@ describe("Button", () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  it("lets a caller's class replace the disabled look", () => {
+    render(
+      <Button disabled className="disabled:opacity-40">
+        Save
+      </Button>
+    );
+    const tokens = screen.getByRole("button", { name: "Save" }).className.split(" ");
+    expect(tokens).toContain("disabled:opacity-40");
+    expect(tokens).not.toContain("disabled:opacity-disabled");
+  });
+
   it("hovers a quiet-danger button on the danger tint, never the accent", () => {
     render(<Button variant="quiet-danger">Revoke</Button>);
     const tokens = screen.getByRole("button", { name: "Revoke" }).className.split(" ");
