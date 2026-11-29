@@ -161,7 +161,8 @@ describe("ShortcutsSheet", () => {
     mount(["create"]);
     press("?", { shiftKey: true });
     expect(rows().some((row) => row.startsWith("Create issue"))).toBe(false);
-    expect(rows()).toContain("Search or run commands: Ctrl+K | /");
+    expect(rows()).toContain("Search or run commands: Ctrl+K");
+    expect(rows()).toContain("Search: /");
   });
 
   test("the filter narrows the rows and says when none match", () => {

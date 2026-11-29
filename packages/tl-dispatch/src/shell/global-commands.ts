@@ -1,6 +1,7 @@
 import { type CommandState, defineActions } from "@/commands/actions";
 import { appCatalog } from "@/commands/app-catalog";
 import type { NavName } from "@/commands/destinations";
+import { focusPageSearchBox } from "@/commands/page-search";
 import { useRegisterCommands } from "@/commands/use-register-commands";
 
 /** What the shell's global commands do here; an absent action shuts its command's gate. */
@@ -30,6 +31,11 @@ const off = (run: (() => void) | undefined): CommandState => ({
 
 const useGlobalActions = defineActions(appCatalog, "global", (actions: GlobalActions) => ({
   search: { run: actions.openSearch },
+  "search-only": {
+    run: () => {
+      if (!focusPageSearchBox()) actions.openSearch();
+    },
+  },
   help: { run: actions.toggleShortcuts },
   create: { run: actions.createIssue },
   "go-inbox": { run: () => actions.goTo("inbox") },
