@@ -40,9 +40,7 @@ function Decision({
       {credentialId === null ? null : (
         <p className={textVariants({ tone: "muted" })}>
           Credential{" "}
-          <span className={textVariants({ className: "font-mono", size: "caption" })}>
-            {credentialId}
-          </span>
+          <span className={textVariants({ code: true, size: "caption" })}>{credentialId}</span>
         </p>
       )}
     </div>

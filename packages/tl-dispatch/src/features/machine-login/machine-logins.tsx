@@ -180,7 +180,7 @@ function LoginRows({
           ) : null}
         </TableCell>
         <TableCell className={MUTED}>
-          <span className={textVariants({ className: "font-mono", size: "caption" })}>
+          <span className={textVariants({ code: true, size: "caption" })}>
             {login.credential_id}
           </span>
           {login.credential_id === newCredential ? (

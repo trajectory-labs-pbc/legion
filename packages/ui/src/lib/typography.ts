@@ -25,8 +25,13 @@ export const headingVariants = cva("wrap-balance", {
 
 export type HeadingSize = NonNullable<VariantProps<typeof headingVariants>["size"]>;
 
-export const textVariants = cva("wrap-pretty", {
+export const textVariants = cva("", {
   variants: {
+    // Code takes no pretty wrap, even inside pretty text.
+    code: {
+      true: "font-mono wrap-auto",
+      false: "wrap-pretty",
+    },
     size: {
       body: "text-sm",
       caption: "text-xs",
@@ -38,7 +43,7 @@ export const textVariants = cva("wrap-pretty", {
       medium: "font-medium",
     },
   },
-  defaultVariants: { size: "body" },
+  defaultVariants: { code: false, size: "body" },
 });
 
 export type TextVariantProps = VariantProps<typeof textVariants>;

@@ -614,7 +614,11 @@ describe("the theme", () => {
     generated.walkDecls(/^text-wrap/, (decl) => {
       wraps.add(`${decl.prop}: ${decl.value}`);
     });
-    expect([...wraps].sort()).toEqual(["text-wrap-style: balance", "text-wrap-style: pretty"]);
+    expect([...wraps].sort()).toEqual([
+      "text-wrap-style: auto",
+      "text-wrap-style: balance",
+      "text-wrap-style: pretty",
+    ]);
     // Every size, so a new one fails to compile here until it is listed.
     const headings = {
       page: headingVariants({ size: "page", tone: "muted" }),
@@ -638,6 +642,16 @@ describe("the theme", () => {
       expect(classes.filter((name) => /^!?whitespace-/.test(utilityOf(name)))).toEqual([]);
       expect(cn(recipe, "truncate")).toBe(`${recipe} truncate`);
     }
+  });
+
+  it("wraps no code text pretty", () => {
+    const code = textVariants({ code: true, size: "caption" }).split(" ");
+    expect(code).not.toContain("wrap-pretty");
+    expect(code).toContain("font-mono");
+    // Wrap style inherits, so code inside pretty text resets it, and a `truncate` still holds.
+    expect(code).toContain("wrap-auto");
+    const recipe = code.join(" ");
+    expect(cn(recipe, "truncate")).toBe(`${recipe} truncate`);
   });
 
   it.each(
