@@ -42,6 +42,7 @@ import { ReadFailure } from "@/data/read-failure";
 import {
   Composer,
   Context,
+  CopyTurn,
   Message,
   MessageList,
   PendingSendLine,
@@ -193,9 +194,22 @@ function DeletedLine({
   );
 }
 
+/** What Copy puts on the clipboard: the turn's text, without its reasoning or its tool calls. A
+ *  turn still writing, deleted or with no text has nothing to copy yet. */
+function copyText(turn: Turn): string | undefined {
+  if (turn.writing === true || turn.deleted !== undefined) return undefined;
+  const text = turn.parts
+    .flatMap((part) => (part.kind === "text" ? [part.text] : []))
+    .join("\n\n")
+    .trim();
+  return text === "" ? undefined : text;
+}
+
 function TurnView({ turn, now, sends }: { turn: Turn; now: Date; sends: Sends }): ReactNode {
+  const text = turn.from === "person" ? undefined : copyText(turn);
   return (
     <Message
+      actions={text === undefined ? undefined : <CopyTurn text={text} />}
       byline={<Byline turn={turn} />}
       face={
         turn.from === "person" ? undefined : (
@@ -218,7 +232,7 @@ function TurnView({ turn, now, sends }: { turn: Turn; now: Date; sends: Sends })
           </Text>
         )
       }
-      time={<Time now={now} value={turn.at} />}
+      time={{ at: turn.at, now }}
     >
       {turn.deleted === undefined ? null : <DeletedLine deleted={turn.deleted} now={now} />}
       {partRuns(turn.parts).map((run) =>

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { formatInstant } from "@legion/ui/lib/format";
 import type { QueryClient } from "@tanstack/react-query";
 import { screen, waitFor as waitForExpectation, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -14,6 +15,7 @@ import {
 import { REFERENCE_HINT } from "@/data/reference-picker";
 import * as conversationParts from "@/parts/conversation";
 import { HELP_LABEL } from "@/parts/conversation";
+import { useNotices } from "@/stores/notices";
 import type { Agent } from "@/upstream/contract";
 import { appKeymap } from "@/upstream/keys";
 import { KeymapProvider } from "@/upstream/shell";
@@ -352,6 +354,43 @@ describe("AgentConversation", () => {
     // The agent's face leads the line, and the turn has no box.
     expect(line?.querySelector("[data-slot=avatar] svg")).not.toBeNull();
     expect(reply?.querySelector(".border")).toBeNull();
+  });
+
+  test("LV-17 the reader's own message is a bubble at the right, its time a tooltip, no line under it", async () => {
+    const at = Date.now() - 60_000;
+    await draw(true, [storedRead("m1", { kind: "user", id: "reader" }, "Hold until Monday.", at)]);
+    const mine = (await screen.findByText("Hold until Monday.")).closest("article");
+    expect(mine?.getAttribute("data-from")).toBe("person");
+    expect(mine?.className).toContain("items-end");
+    expect(mine?.querySelector("footer")).toBeNull();
+    const bubble = mine?.querySelector(".bg-muted") as HTMLElement;
+    // A screen reader still reads the time, in the bubble; a pointer finds it in the tooltip.
+    expect(bubble.querySelector("time")?.classList.contains("sr-only")).toBe(true);
+    expect((await tooltipOf(bubble)).text).toBe(formatInstant(new Date(at)));
+  });
+
+  test("an agent's turn has a quiet Copy under it, which copies its text and says so", async () => {
+    useNotices.setState({ current: undefined });
+    await draw(true, [
+      storedRead("m1", { kind: "user", id: "reader" }, "Status?", Date.now() - 2_000),
+      storedRead("r1", planner, "Merged.", Date.now() - 1_000),
+    ]);
+    const reply = (await screen.findByText("Merged.")).closest("article") as HTMLElement;
+    const row = reply.querySelector("[data-slot=turn-actions]");
+    // Hidden until the pointer or the focus is on the turn.
+    expect(row?.className.split(" ")).toEqual(
+      expect.arrayContaining([
+        "opacity-0",
+        "group-hover/turn:opacity-100",
+        "group-focus-within/turn:opacity-100",
+      ])
+    );
+    await userEvent.click(within(reply).getByRole("button", { name: "Copy message" }));
+    expect(copied).toEqual(["Merged."]);
+    expect(useNotices.getState().current).toMatchObject({ text: "Copied message" });
+    // The reader's own bubble has none.
+    const mine = screen.getByText("Status?").closest("article") as HTMLElement;
+    expect(within(mine).queryByRole("button", { name: "Copy message" })).toBeNull();
   });
 
   test("LV-21 a `!command`'s report shows once, the session's repeat of it nowhere", async () => {

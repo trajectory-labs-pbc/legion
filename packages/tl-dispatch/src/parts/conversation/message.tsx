@@ -1,11 +1,16 @@
 import { Text } from "@legion/ui/components/text";
+import { Time } from "@legion/ui/components/time";
+import { formatInstant, isInstant } from "@legion/ui/lib/format";
 import type { ReactNode } from "react";
+
+import { LabelTooltip } from "@/commands/hotkey-tooltip";
 
 /**
  * One turn of a conversation. The agent's turn and someone else's are text on the panel, with no
- * box, under one line: the author's face and name, then the time, the `byline` and the `state`.
- * Only the reader's own turn is a quiet bubble, at the right, with its state and time under it,
- * and its name at its head when it is `named`.
+ * box, under one line: the author's face and name, then the time, the `byline` and the `state`;
+ * under the text, its `actions` show while the pointer or the focus is on the turn. Only the
+ * reader's own turn is a quiet bubble, at the right, with its state under it, its time in a
+ * tooltip over it, and its name at its head when it is `named`.
  */
 export function Message({
   id,
@@ -16,6 +21,7 @@ export function Message({
   byline,
   named = false,
   state,
+  actions,
   children,
 }: {
   /** The turn's key, which the conversation's scroller finds the reader's place by. */
@@ -24,8 +30,8 @@ export function Message({
   name: string;
   /** The author's 16 px face before the name, on a turn that is not the reader's. */
   face?: ReactNode;
-  /** The turn's time, drawn small beside the name. */
-  time?: ReactNode;
+  /** When the turn was written, and the instant its age is counted to. */
+  time?: { at: Date; now: Date };
   /** What else the turn's line says of it: the model that wrote it, that it is writing, the issue
    *  it was sent on, that it was edited. */
   byline?: ReactNode;
@@ -33,6 +39,8 @@ export function Message({
   named?: boolean;
   /** A person's turn that has not reached the agent yet: queued, sending, not sent. */
   state?: ReactNode;
+  /** What a reader can do with a turn that is not theirs, such as copy it. */
+  actions?: ReactNode;
   /** The turn's parts: text, tool calls, a question. */
   children: ReactNode;
 }): ReactNode {
@@ -40,7 +48,7 @@ export function Message({
     return (
       <article
         aria-label={name}
-        className="flex min-w-0 flex-col gap-2"
+        className="group/turn flex min-w-0 flex-col gap-2"
         data-from={from}
         data-message-id={id}
       >
@@ -49,14 +57,35 @@ export function Message({
           <Text className="shrink-0" size="caption" weight="medium">
             {name}
           </Text>
-          {time}
+          {time === undefined ? null : <Time now={time.now} value={time.at} />}
           {byline}
           {state}
         </header>
         <div className="flex min-w-0 flex-col gap-2">{children}</div>
+        {actions === undefined ? null : (
+          // Quiet until the turn has the pointer or the focus; always there on a touch screen.
+          <div
+            className="flex items-center gap-1 opacity-0 group-focus-within/turn:opacity-100 group-hover/turn:opacity-100 [@media(hover:none)]:opacity-100"
+            data-slot="turn-actions"
+          >
+            {actions}
+          </div>
+        )}
       </article>
     );
   }
+  const bubble = (
+    <div className="flex max-w-5/6 min-w-0 flex-col gap-2 rounded-md bg-muted p-3">
+      {named ? (
+        <Text size="caption" tone="muted" weight="medium">
+          {name}
+        </Text>
+      ) : null}
+      {children}
+      {/* The time is the tooltip's on a pointer; a screen reader reads it here. */}
+      {time === undefined ? null : <Time className="sr-only" now={time.now} value={time.at} />}
+    </div>
+  );
   return (
     <article
       aria-label={name}
@@ -64,18 +93,12 @@ export function Message({
       data-from="person"
       data-message-id={id}
     >
-      <div className="flex max-w-5/6 min-w-0 flex-col gap-2 rounded-md bg-muted p-3">
-        {named ? (
-          <Text size="caption" tone="muted" weight="medium">
-            {name}
-          </Text>
-        ) : null}
-        {children}
-      </div>
-      <footer className="flex items-center gap-2">
-        {state}
-        {time}
-      </footer>
+      {time === undefined || !isInstant(time.at) ? (
+        bubble
+      ) : (
+        <LabelTooltip label={formatInstant(time.at)}>{bubble}</LabelTooltip>
+      )}
+      {state === undefined ? null : <footer className="flex items-center gap-2">{state}</footer>}
     </article>
   );
 }

@@ -1,6 +1,5 @@
 import { PropertiesPanel, Property } from "@legion/ui/blocks/properties-panel";
 import { Text } from "@legion/ui/components/text";
-import { Time } from "@legion/ui/components/time";
 import type { ReactNode } from "react";
 
 import { type AgentRowFacts, useAgentPeek } from "@/data/agents";
@@ -37,7 +36,7 @@ function PeekMessages({ agent }: { agent: AgentRowFacts }): ReactNode {
             from={message.from}
             key={message.key}
             name={message.author}
-            time={<Time now={now} value={message.at} />}
+            time={{ at: message.at, now }}
           >
             <Markdown markdown={message.text} />
           </Message>

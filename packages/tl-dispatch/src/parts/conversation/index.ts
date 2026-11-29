@@ -1,6 +1,7 @@
 export { Composer, type ComposerList } from "./composer";
 export { ComposerHelp, HELP_LABEL } from "./composer-help";
 export { Context } from "./context";
+export { CopyTurn } from "./copy-turn";
 export { JumpToLatest } from "./jump-to-latest";
 export { Message } from "./message";
 export { MessageList } from "./message-list";

@@ -44,7 +44,7 @@ Short names in the table:
 | LV-14 | Transcript | Streamed turns: the newest snapshot of each wins, ordered by the session's clock | untested | Prototype: Has, through upstream's `useAgentStream`. Upstream: `AV/conversation.ts:207`; `AV/conversation.test:50,60` |
 | LV-15 | Transcript | A frame this build cannot draw is dropped, not thrown | untested | Prototype: Has, through the same hook. Upstream: `AV/conversation.ts:136`; `AV/conversation.test:129` |
 | LV-16 | Transcript | Stored Dispatch messages interleaved with the stream by time; two in one millisecond keep their order |  | Prototype: Has: stored messages in Dispatch's microsecond order, merged stably with the stream by millisecond. Upstream: `AV/AgentRuntimeThread.tsx:186-220`; `ACP.test:375,505` |
-| LV-17 | Turn | The reader's own message as a bubble at the right | untested | Prototype: Has. Upstream: `AV/AgentThread.tsx:199` |
+| LV-17 | Turn | The reader's own message as a bubble at the right |  | Prototype: Has: the quiet bubble at the right with its sending state under it; its time is a tooltip over it, and hidden text for a screen reader. Upstream: `AV/AgentThread.tsx:199` |
 | LV-18 | Turn | Someone else's message to the session on the left, with its author and issue key |  | Prototype: Has: unboxed text under one line: the author's face and name, the time, and the issue as a ref. Upstream: `AV/AgentThread.tsx:183-197`; `ACP.test:427` |
 | LV-19 | Turn | The session's reply through Dispatch as a card labelled "Reply via Dispatch" |  | Prototype: Has: the agent's own unboxed turn, its line saying "via Dispatch". Upstream: `AV/AgentThread.tsx:230`; `ACP.test:375` |
 | LV-20 | Turn | A message the session took as its own turn shows once, and only when the turn says what the person wrote |  | Prototype: Has: upstream's rule through the seam; only a person's message, and only a turn that says it or reports their `!` line. Upstream: `AV/conversation.ts:514,546`; `ACP.test:551,594,695,719` |
@@ -103,7 +103,7 @@ Short names in the table:
 | LV-73 | Live views | Coming back to a lingering view costs no new watch | untested | Prototype: Has. Upstream: `AV/MountedLiveViews.test:284` |
 | LV-74 | Live views | Only the view in front marks replies read, and a failed read mark is retried | untested | Prototype: Has. Upstream: `ACP:311`; `ACP.test:375,406`; `AV/MountedLiveViews.test:328` |
 | LV-75 | Live views | A view that throws takes only itself down | untested | Prototype: Has. Upstream: `AV/MountedLiveViews.test:392` |
-| LV-76 | Live views | A conversation that cannot be drawn costs the thread only: the header and the composer stay |  | Prototype: Has: a boundary around each turn, so one that cannot be drawn costs that turn only, and upstream's boundary around the turns as the last net; the title, the header and the composer stay. Upstream: `AV/AgentConversationPage.boundary.test:94`, `AV/AgentThread.tsx:540` |
+| LV-76 | Live views | A conversation that cannot be drawn costs the thread only: the header and the composer stay |  | Prototype: Has: a boundary around each turn, so one that cannot be drawn costs that turn only, and upstream's boundary around the turns as the last net; the header and the composer stay. Upstream: `AV/AgentConversationPage.boundary.test:94`, `AV/AgentThread.tsx:540` |
 | LV-77 | Live views | An unsent draft, or a pin, keeps a sleeping view's entry | untested | Prototype: Has, through the registry. Upstream: `AV/live-views.test:103,122` |
 | LV-78 | Live views | The rail's row says live, live 30s or asleep | untested | Prototype: Has, on the sidebar's pinned row. Upstream: `AV/live-views.ts:143` |
 | LV-79 | Live views | The stream connects, goes live on the session's answer and reconnects; two views share one socket | untested | Prototype: Has, through upstream's hook. Upstream: `AV/useAgentStream.ts`; `ACP.test:1302,1405` |
@@ -111,7 +111,7 @@ Short names in the table:
 ## What upstream's live view does not have
 
 Three of the examples to check are not upstream features, so they are no gap:
-- **Copy.** Upstream's live view has no copy control. The prototype adds Copy ID and Copy title in its bar.
+- **Copy.** Upstream's live view has no copy control. The prototype adds Copy ID and Copy title in its bar, and a quiet Copy under each turn that is not the reader's.
 - **Edit or delete of a turn.** Upstream offers neither here. It only marks a stored message its author edited or deleted elsewhere (LV-23).
 - **Pictures.** Upstream's live composer takes no paste or upload. It only draws the pictures a person's message already holds (LV-22).
 
