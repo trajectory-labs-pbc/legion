@@ -437,6 +437,8 @@ const SMALL_CONTROLS = [
   '[data-slot="slider-thumb"]',
   'button[data-slot="truncated-text"]',
 ].join(", ");
+/** The side of a small control's square, and the height of cut text's band (PT2). */
+const TARGET = 24;
 const NATIVE_CONTROLS = "button, input, select, textarea, summary";
 /** Every control a pointer can use: a link, a native control, an element with one of these roles,
  *  or an element whose `tabindex` is anything but `-1`. A `tabindex="-1"` element that is no link,
@@ -498,27 +500,28 @@ async function cutRows(page: Page): Promise<Locator> {
   return controls;
 }
 
-/** What breaks PT2 at `control`. `misses`: each probe of its centre square that the pointer does
- *  not reach it at. `meets`: each control that holds it and is not in HOLDERS, drawn or not,
- *  visible or not, and each other control that does not hold it whose target meets its target.
- *  Left out: what the control holds, an element 1 px or less on a side (as Base UI's focus guards
- *  are) or not visible, Base UI's hidden inputs (an input that is `aria-hidden` at
- *  `tabindex="-1"`), and the other thumbs of the same slider. A pseudo-element click area on a
- *  control that is not small (a row's `::before`) is not measured: that control's target is its box. */
+/** What breaks PT2 at `control`. `misses`: each probe of its target, a 5 by 5 grid from edge to
+ *  edge, that the pointer does not reach it at. `meets`: each control that holds it and is not in
+ *  HOLDERS, drawn or not, visible or not, and each other control that does not hold it whose
+ *  target meets its target. Left out: what the control holds, an element 1 px or less on a side
+ *  (as Base UI's focus guards are) or not visible, Base UI's hidden inputs (an input that is
+ *  `aria-hidden` at `tabindex="-1"`), and the other thumbs of the same slider. A pseudo-element
+ *  click area on a control that is not small (a row's `::before`) is not measured: that control's
+ *  target is its box. */
 async function targetFaults(control: Locator): Promise<{ misses: string[]; meets: string[] }> {
   await control.scrollIntoViewIfNeeded();
   return control.evaluate(
-    (element, { controls, holders, small }) => {
-      // A small control's target is its 24 px square, or for cut text a 24 px band as wide as the
-      // text; any other control's target, and a control not drawn, is its box.
+    (element, { controls, holders, small, target: side }) => {
+      // A small control's target is its square, or for cut text a band as wide as the text; any
+      // other control's target, and a control not drawn, is its box.
       const drawn = (box: DOMRect) => box.width > 1 && box.height > 1;
       const targetOf = (at: Element) => {
         const box = at.getBoundingClientRect();
         if (!at.matches(small) || !drawn(box)) return box;
         const width = at.matches('[data-slot="truncated-text"]')
           ? box.width
-          : Math.max(box.width, 24);
-        const height = Math.max(box.height, 24);
+          : Math.max(box.width, side);
+        const height = Math.max(box.height, side);
         return new DOMRect(
           box.left + (box.width - width) / 2,
           box.top + (box.height - height) / 2,
@@ -527,19 +530,15 @@ async function targetFaults(control: Locator): Promise<{ misses: string[]; meets
         );
       };
       const target = targetOf(element);
-      const box = element.getBoundingClientRect();
-      const side = Math.min(24, target.width);
-      const left = box.left + box.width / 2 - side / 2;
-      const top = box.top + box.height / 2 - 12;
       const steps = [0, 0.25, 0.5, 0.75, 1];
       const misses = steps.flatMap((sy) =>
         steps.flatMap((sx) => {
-          const x = left + 0.5 + sx * (side - 1);
-          const y = top + 0.5 + sy * 23;
+          const x = target.left + 0.5 + sx * (target.width - 1);
+          const y = target.top + 0.5 + sy * (target.height - 1);
           const hit = document.elementFromPoint(x, y);
           return element.contains(hit)
             ? []
-            : [`(${x - left}, ${y - top}): ${hit?.outerHTML.slice(0, 80)}`];
+            : [`(${x - target.left}, ${y - target.top}): ${hit?.outerHTML.slice(0, 80)}`];
         })
       );
       const slider = element.closest('[data-slot="slider"]');
@@ -565,11 +564,11 @@ async function targetFaults(control: Locator): Promise<{ misses: string[]; meets
       });
       return { misses, meets };
     },
-    { controls: CONTROLS, holders: HOLDERS, small: SMALL_CONTROLS }
+    { controls: CONTROLS, holders: HOLDERS, small: SMALL_CONTROLS, target: TARGET }
   );
 }
 
-test("each small control takes the pointer across its 24 px square, and its target meets no other", async ({
+test("each small control takes the pointer across its whole target, and its target meets no other", async ({
   page,
 }) => {
   for (const control of await (await cutRows(page)).all()) {
@@ -579,6 +578,9 @@ test("each small control takes the pointer across its 24 px square, and its targ
     });
   }
 });
+
+/** How far the edge of a small control's target is from its middle line. */
+const EDGE = TARGET / 2;
 
 /** A 2 px box, for an element drawn in a small control's target. */
 const TINY = "display: block; width: 2px; height: 2px; padding: 0; border: 0";
@@ -610,14 +612,14 @@ test("a control whose box sits in a small control's target meets it, unless it i
   const control = (await cutRows(page)).first();
   await drawBelow(
     control,
-    -11,
+    -EDGE + 1,
     `<button aria-hidden="true" tabindex="-1" style="${TINY}"></button>`
   );
-  await drawBelow(control, -7, `<button style="${TINY}; visibility: hidden"></button>`);
+  await drawBelow(control, -EDGE + 5, `<button style="${TINY}; visibility: hidden"></button>`);
   // 1 px, as Base UI draws its focus guards.
-  await drawBelow(control, -3, `<button style="${TINY}; width: 1px; height: 1px"></button>`);
-  await drawBelow(control, 3, `<input tabindex="-1" style="${TINY}">`);
-  await drawBelow(control, 7, `<input aria-hidden="true" style="${TINY}">`);
+  await drawBelow(control, -EDGE + 9, `<button style="${TINY}; width: 1px; height: 1px"></button>`);
+  await drawBelow(control, EDGE - 9, `<input tabindex="-1" style="${TINY}">`);
+  await drawBelow(control, EDGE - 5, `<input aria-hidden="true" style="${TINY}">`);
   expect(await targetFaults(control)).toEqual({
     misses: [],
     meets: [
@@ -633,7 +635,7 @@ test("Base UI's hidden input meets no target, even at upstream's 44 px floor", a
   const control = (await cutRows(page)).first();
   await drawBelow(
     control,
-    -11,
+    -EDGE + 1,
     '<input aria-hidden="true" tabindex="-1" style="position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%)">'
   );
   const input = page.locator('input[aria-hidden="true"]').last();
@@ -645,10 +647,10 @@ test('an element at tabindex="-1" that is no link and no native control meets a 
   page,
 }) => {
   const control = (await cutRows(page)).first();
-  await drawBelow(control, -9, `<div tabindex="-1" style="${TINY}"></div>`);
+  await drawBelow(control, -EDGE + 3, `<div tabindex="-1" style="${TINY}"></div>`);
   await drawBelow(
     control,
-    -5,
+    -EDGE + 7,
     `<span role="switch" aria-checked="false" tabindex="-1" style="${TINY}"></span>`
   );
   expect(await targetFaults(control)).toEqual({
@@ -659,11 +661,11 @@ test('an element at tabindex="-1" that is no link and no native control meets a 
 
 test("a small control whose square meets a small control's band meets it", async ({ page }) => {
   const control = (await cutRows(page)).first();
-  // Its box starts 14 px below the band's middle, past the band's edge at 12 px; its square
-  // starts 4 px higher, inside the band.
+  // Its 16 px box starts 2 px past the band's edge; its square starts 4 px higher, inside the
+  // band.
   await drawBelow(
     control,
-    14,
+    EDGE + 2,
     '<span data-slot="checkbox" role="checkbox" aria-checked="false" style="display: block; width: 16px; height: 16px"></span>'
   );
   expect(await targetFaults(control)).toEqual({ misses: [], meets: [expect.any(String)] });
