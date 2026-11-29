@@ -114,6 +114,16 @@ export function PriorityBreadcrumb({ name }: { name?: string }): ReactNode {
   );
 }
 
+/** "Machines", a machine's way back, then its `name` once its title is out of view. */
+export function MachineBreadcrumb({ name }: { name?: string }): ReactNode {
+  return (
+    <RecordBreadcrumb
+      name={name}
+      trail={[{ key: "list", label: "Machines", link: <PageLink page={routes.machines.list} /> }]}
+    />
+  );
+}
+
 /**
  * "Project › Documents", a document's way back, then its `name` once its title is out of view.
  * Over the editor, which is a page of the document, the trail goes on to the document, a link

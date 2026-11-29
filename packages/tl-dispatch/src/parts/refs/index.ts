@@ -1,9 +1,15 @@
-export { AgentBreadcrumb, DocumentBreadcrumb, PriorityBreadcrumb } from "./breadcrumb";
+export {
+  AgentBreadcrumb,
+  DocumentBreadcrumb,
+  MachineBreadcrumb,
+  PriorityBreadcrumb,
+} from "./breadcrumb";
 export {
   AgentLink,
   AskLink,
   DocumentLink,
   IssueLink,
+  MachineLink,
   PersonLink,
   PriorityLink,
   ProjectLink,

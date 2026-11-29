@@ -56,6 +56,10 @@ export function PersonLink({ login, ...props }: AnchorProps & { login: string })
   return <PageLink {...props} page={routes.people.person} params={{ login }} />;
 }
 
+export function MachineLink({ host, ...props }: AnchorProps & { host: string }): ReactNode {
+  return <PageLink {...props} page={routes.machines.machine} params={{ machine: host }} />;
+}
+
 /** A pull request's page outside Dispatch, in a new tab. An address that is not http or https
  *  opens nothing, so it draws a span. */
 export function PullRequestLink({

@@ -43,8 +43,10 @@ export const routes = {
     artifact: routePath({ path: AGENT_ARTIFACT_PATH }),
   },
   machines: {
-    list: routePath({ path: "/machines" }),
-    machine: routePath({ path: "/machines/:machine" }),
+    // `item` names the machine the peek shows.
+    list: routePath({ path: "/machines", search: ["item"] }),
+    // `window` names the tmux window drawn: `<socket>:<server pid>:<window id>`.
+    machine: routePath({ path: "/machines/:machine", search: ["window"] }),
   },
   issue: {
     issue: routePath({ path: "/issues/:key/*" }),
