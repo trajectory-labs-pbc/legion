@@ -76,14 +76,12 @@ function PinnedAgentRow({
   );
 }
 
-function ItemRows({
+function IssueRows({
   items,
   onNavigate,
-  page,
 }: {
   items: readonly SidebarItem[];
   onNavigate: (() => void) | undefined;
-  page: typeof issue.routes.issue | typeof project.routes.overview;
 }) {
   return (
     <ul className="flex flex-col gap-0.5">
@@ -91,7 +89,9 @@ function ItemRows({
         <li key={item.key}>
           <NavRow
             aria-current={item.current ? "page" : undefined}
-            render={<PageLink onClick={onNavigate} page={page} params={{ key: item.key }} />}
+            render={
+              <PageLink onClick={onNavigate} page={issue.routes.issue} params={{ key: item.key }} />
+            }
           >
             <span className={textVariants({ className: "shrink-0", weight: "medium" })}>
               {item.key}
@@ -239,7 +239,7 @@ export function SidebarView({
         )}
       </SidebarSection>
       <SidebarSection heading="Pinned" noun="pinned issues" read={data.pinnedIssues}>
-        {(items) => <ItemRows items={items} onNavigate={onNavigate} page={issue.routes.issue} />}
+        {(items) => <IssueRows items={items} onNavigate={onNavigate} />}
       </SidebarSection>
       <SidebarSection heading="Projects" noun="projects" read={data.projects}>
         {(items) => <ProjectRows items={items} onNavigate={onNavigate} />}
