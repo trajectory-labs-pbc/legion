@@ -15,6 +15,7 @@ export {
 export type {
   Agent,
   ApproverGrantResp,
+  ArchitectureSource,
   Ask,
   AskAnswerWithTrees,
   AskUrgency,

@@ -9,8 +9,10 @@ export {
   apiErrorMessage,
   isDeliveryNotConfigured,
   isNoIdentity,
+  isSourceNotFound,
   isUnauthorized,
   NetworkError,
+  removedEvenIfGone,
 } from "@upstream-dispatch/api/client";
 export {
   askSignInAgain,

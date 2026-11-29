@@ -10,10 +10,10 @@ import { ViewHeader } from "@/parts/view-header";
 import { useDocumentTitle, useIssuePageChoice } from "@/upstream/shell";
 import {
   AgentTokensSection,
-  ArchitectureSourcesSection,
   LegionDaemonsSection,
   ProjectsSection,
 } from "@/upstream/views/settings";
+import { ArchitectureSourcesSection } from "./architecture";
 import { GrantsSection, SignInsSection } from "./credentials";
 import { DeliverySettingsForm } from "./delivery-form";
 

@@ -2,6 +2,7 @@
 export {
   advancesIssuesQuery,
   agentMessagesQuery,
+  architectureSourcesQuery,
   deliveryPipelineQuery,
   deliverySettingsQuery,
   deliveryTimelineQuery,

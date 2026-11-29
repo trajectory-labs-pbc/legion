@@ -753,5 +753,27 @@
     "sha256": "fd8d3902d32ea8a921b9444125de133748f8a464e4e1566094e64da476c9e2c0",
     "outcome": "ported",
     "reason": "Settings' delivery form is the fork's settings rows, one a setting"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/settings/ArchitectureSourcesSection.tsx",
+    "part": "*",
+    "copy": "src/features/settings/architecture.tsx",
+    "also": [
+      "src/data/architecture-sources.ts",
+      "src/features/settings/failed-write.tsx"
+    ],
+    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
+    "sha256": "432d2ae05d2691387242d8993a99441023321ac5caf012d9e183073801e6e32b",
+    "outcome": "ported",
+    "reason": "Settings' architecture sources are the fork's settings section, table and form"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/settings/ProjectSelect.tsx",
+    "part": "*",
+    "copy": "src/features/settings/project-select.tsx",
+    "commit": "85f90626dfd3e8e4f81f46036e9673933f771411",
+    "sha256": "fc5595c53f4d353aee2cf008e0aa451cce555fbc3977fd544e30db13dc797300",
+    "outcome": "ported",
+    "reason": "The project picker is the fork's listbox Select"
   }
 ]
