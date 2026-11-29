@@ -6,7 +6,7 @@ import { GlobalCommands } from "../../tests/global-shell";
 import { holdShellReads } from "../../tests/network";
 import { iconButtonNames, settle } from "../../tests/react";
 import { shellChunksArrive } from "../../tests/shell-chunks";
-import { NavigationPanel } from "./navigation-panel";
+import { AccountMenuFailed, NavigationPanel } from "./navigation-panel";
 
 const user = { kind: "user", login: "reader", event_head: "0" } as const;
 const cleanups: (() => void)[] = [];
@@ -110,6 +110,19 @@ describe("NavigationPanel", () => {
   test("wide, its name row offers search, new issue and hiding the sidebar, as icons", async () => {
     const wide = mount(panel({}));
     expect(await iconButtonsOf(wide)).toEqual(["Search", "New issue", "Hide sidebar"]);
+  });
+
+  test("when the account menu's code fails, the name row shows the name and a Reload icon, not an error card", async () => {
+    const container = mount(
+      <div className="flex h-11 items-center gap-1">
+        <AccountMenuFailed />
+      </div>
+    );
+    const row = container.querySelector("div.h-11");
+    expect(row?.textContent).toBe("Dispatch");
+    expect(row?.querySelector("h2")).toBeNull();
+    expect(row?.querySelector('[role="alert"]')).toBeNull();
+    expect(await iconButtonNames(row)).toEqual(["Could not load the account menu. Reload"]);
   });
 
   test("the account is the app's name at the top, and the panel ends with its navigation", () => {

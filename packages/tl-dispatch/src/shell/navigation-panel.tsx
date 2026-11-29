@@ -62,9 +62,9 @@ export function NavigationPanel({
   );
 }
 
-const AccountMenu = lazyRegion("the account menu", () => import("./account-menu"), "AccountMenu", {
-  fallback: <AppNameText />,
-  failed: (
+/** The name row's account when the menu's code cannot load: the name, and an icon to reload. */
+export function AccountMenuFailed() {
+  return (
     <>
       <AppNameText />
       <LabelIconButton
@@ -76,5 +76,10 @@ const AccountMenu = lazyRegion("the account menu", () => import("./account-menu"
         <CircleAlertIcon aria-hidden />
       </LabelIconButton>
     </>
-  ),
+  );
+}
+
+const AccountMenu = lazyRegion("the account menu", () => import("./account-menu"), "AccountMenu", {
+  fallback: <AppNameText />,
+  failed: <AccountMenuFailed />,
 });
