@@ -26,18 +26,20 @@ function colouredEdge(property: string, value: string): boolean {
   return names.some((name) => !NEUTRAL_EDGE.has(name));
 }
 
-/** A box value's sides, a `var()` with a fallback being one, and which of them is the left
- *  edge's: of two or three values the second, of four the fourth. */
-function sidesOf(value: string): { sides: string[]; left: number } {
+/** A box value's sides, a `var()` with a fallback being one, and which of them are the left and
+ *  right edges': the left is the second of two or three values and the fourth of four, the right
+ *  the second of two or more. */
+function sidesOf(value: string): { sides: string[]; left: number; right: number } {
   const sides = split(value, " ").filter((side) => side !== "");
-  return { sides, left: sides.length === 4 ? 3 : sides.length > 1 ? 1 : 0 };
+  const right = sides.length > 1 ? 1 : 0;
+  return { sides, left: sides.length === 4 ? 3 : right, right };
 }
 
 /** Whether a `border-width` value gives the left edge a width the right edge lacks. */
 function leftWidthOf(value: string): boolean {
-  const { sides, left } = sidesOf(value);
+  const { sides, left, right } = sidesOf(value);
   const width = sides[left];
-  return width !== undefined && width !== sides[Math.min(1, sides.length - 1)] && !ZERO.test(width);
+  return width !== undefined && width !== sides[right] && !ZERO.test(width);
 }
 
 /** The classes that draw a left edge, those that take its width away, those that give every edge
