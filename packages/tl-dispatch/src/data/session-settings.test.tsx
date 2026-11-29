@@ -11,7 +11,6 @@ import { json } from "../../tests/network";
 import { settle } from "../../tests/react";
 import { answerRequests } from "../../tests/upstream";
 import { signedInClient } from "../../tests/writes";
-import { composerPlaceholder } from "./agent-conversation";
 import { settingsControls, switchRefusalText, useSessionSettings } from "./session-settings";
 
 type Reported = Extract<SessionSettingsView, { reported: true }>;
@@ -200,16 +199,5 @@ describe("useSessionSettings", () => {
       { body: "/effort high", connected_only: true, delivery: "steer" },
     ]);
     expect(view.settings().pending).toBe(false);
-  });
-});
-
-describe("composerPlaceholder", () => {
-  test("LV-54 while a switch waits, the box says Send holds for the session's answer", () => {
-    expect(composerPlaceholder({ agentName: "Planner", mode: "btw", switching: false })).toBe(
-      "Message Planner — delivered as BTW…"
-    );
-    expect(composerPlaceholder({ agentName: "Planner", mode: "btw", switching: true })).toBe(
-      "Waiting for the session to answer the switch…"
-    );
   });
 });

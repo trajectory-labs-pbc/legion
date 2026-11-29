@@ -1,7 +1,21 @@
 import { InputGroup, InputGroupAddon, InputGroupTextarea } from "@legion/ui/components/input-group";
-import type { ReactNode } from "react";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  type SyntheticEvent,
+  useLayoutEffect,
+  useRef,
+} from "react";
 
 import { CommandButton } from "@/commands/command-button";
+
+/** A list a trigger typed in the box opened above it: the list itself, its id, and its
+ *  highlighted row's id, which the box names as its active descendant. */
+export interface ComposerList {
+  readonly id: string;
+  readonly activeId: string | undefined;
+  readonly element: ReactNode;
+}
 
 /**
  * The message box at the foot of a conversation, in the shape of shadcn's Prompt Input: one field
@@ -10,6 +24,11 @@ import { CommandButton } from "@/commands/command-button";
  * command, which Enter runs too; Shift+Enter is a new line. `notice` is a line above the box
  * about what a send there does, such as a session that takes no message; `below` holds the lines
  * under it, such as where a switch of the session's model stands.
+ *
+ * A trigger typed in the box (`/`, `@`) opens `list` above it. The box keeps the focus and is the
+ * list's combobox: `onKeyDown` sees each key first, and a key it handles (`preventDefault`) never
+ * reaches Send. `onCaret` follows the caret, and `caret` moves it after an edit the box did not
+ * type, such as a pick: a new `key` places it at `at`.
  */
 export function Composer({
   value,
@@ -19,6 +38,10 @@ export function Composer({
   tools,
   notice,
   below,
+  list,
+  onKeyDown,
+  onCaret,
+  caret,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -28,34 +51,64 @@ export function Composer({
   tools?: ReactNode;
   notice?: ReactNode;
   below?: ReactNode;
+  list?: ComposerList;
+  onKeyDown?: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
+  onCaret?: (caret: number) => void;
+  caret?: { readonly at: number; readonly key: number };
 }): ReactNode {
+  const field = useRef<HTMLTextAreaElement>(null);
+  const key = caret?.key;
+  const at = caret?.at;
+  useLayoutEffect(() => {
+    if (key === undefined || at === undefined) return;
+    field.current?.setSelectionRange(at, at);
+    onCaret?.(at);
+    // Only a new key moves the caret; `onCaret` is the caller's and changes with each render.
+  }, [key]);
+  const follow = (event: SyntheticEvent<HTMLTextAreaElement>) =>
+    onCaret?.(event.currentTarget.selectionStart);
   return (
     // On the turns' measure: the box's edges line up with the text above it (IV2).
     <div className="px-gutter pb-6" data-slot="composer">
       <div className="mx-auto flex w-full max-w-180 flex-col gap-2">
         {notice}
-        <InputGroup>
-          <InputGroupTextarea
-            aria-label={label}
-            className="max-h-48 overflow-y-auto px-3 pt-3"
-            onChange={(event) => onChange(event.target.value)}
-            placeholder={placeholder}
-            rows={1}
-            value={value}
-          />
-          {/* The pickers wrap onto a second line at a phone width, Send staying at the right. */}
-          <InputGroupAddon align="block-end" className="flex-wrap">
-            {tools}
-            {/* Greyed while the box is empty, as a chat's Send is, rather than gone. */}
-            <CommandButton
-              className="ml-auto"
-              commandId="conversation.send"
-              showIfDisabled
-              size="sm"
-              variant="default"
+        <div className="relative">
+          {list?.element}
+          <InputGroup>
+            <InputGroupTextarea
+              aria-activedescendant={list?.activeId}
+              aria-autocomplete={onCaret === undefined ? undefined : "list"}
+              aria-controls={list?.id}
+              aria-expanded={onCaret === undefined ? undefined : list !== undefined}
+              aria-label={label}
+              className="max-h-48 overflow-y-auto px-3 pt-3"
+              onChange={(event) => {
+                onChange(event.target.value);
+                follow(event);
+              }}
+              onClick={follow}
+              onKeyDown={onKeyDown}
+              onKeyUp={follow}
+              placeholder={placeholder}
+              ref={field}
+              role={onCaret === undefined ? undefined : "combobox"}
+              rows={1}
+              value={value}
             />
-          </InputGroupAddon>
-        </InputGroup>
+            {/* The pickers wrap onto a second line at a phone width, Send staying at the right. */}
+            <InputGroupAddon align="block-end" className="flex-wrap">
+              {tools}
+              {/* Greyed while the box is empty, as a chat's Send is, rather than gone. */}
+              <CommandButton
+                className="ml-auto"
+                commandId="conversation.send"
+                showIfDisabled
+                size="sm"
+                variant="default"
+              />
+            </InputGroupAddon>
+          </InputGroup>
+        </div>
         {below}
       </div>
     </div>

@@ -3,6 +3,7 @@
 export {
   type AgentConversation,
   type SessionSettingsView,
+  sessionCommands,
   sessionSettingsView,
 } from "@upstream-dispatch/features/agent-view/conversation";
 export { storedMessages } from "@upstream-dispatch/features/agent-view/stored-messages";

@@ -1,9 +1,9 @@
 import { Text } from "@legion/ui/components/text";
-import type { ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 
 import type { useAgentConversation } from "@/data/agent-conversation";
 import type { SettingControl, SwitchRequest } from "@/data/session-settings";
-import { PickerMenu } from "@/parts/conversation";
+import { type ComposerList, PickerMenu, TriggerList, triggerRowId } from "@/parts/conversation";
 
 type Conversation = ReturnType<typeof useAgentConversation>;
 
@@ -79,6 +79,41 @@ export function ComposerTools({ conversation }: { conversation: Conversation }):
       />
     </>
   );
+}
+
+/** The `/` list above the box while it is open, under the list id `id`. */
+export function slashList(conversation: Conversation, id: string): ComposerList | undefined {
+  const { slash } = conversation;
+  if (!slash.open) return undefined;
+  return {
+    id,
+    activeId: triggerRowId(id, slash.active),
+    element: (
+      <TriggerList
+        active={slash.active}
+        id={id}
+        label="Slash commands"
+        onHighlight={slash.highlight}
+        onPick={slash.pick}
+        rows={slash.rows.map((row) => ({
+          id: row.name,
+          label: row.label,
+          mark: row.terminalOnly ? "terminal only" : undefined,
+          description: row.description,
+        }))}
+      />
+    ),
+  };
+}
+
+/** A key in the box: an open list takes the arrows, Enter, Tab and Escape before Send does.
+ *  A key that is part of an input method's composition, or held with a modifier, is the box's. */
+export function listKeys(press: (key: string) => boolean) {
+  return (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    const modified = event.shiftKey || event.altKey || event.ctrlKey || event.metaKey;
+    if (event.nativeEvent.isComposing || modified) return;
+    if (press(event.key)) event.preventDefault();
+  };
 }
 
 /**

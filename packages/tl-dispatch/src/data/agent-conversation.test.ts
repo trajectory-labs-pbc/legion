@@ -3,7 +3,13 @@ import { describe, expect, test } from "bun:test";
 import type { Message } from "@/upstream/contract";
 import type { AgentConversation } from "@/upstream/logic/agents";
 
-import { argumentSummary, conversationTurns, deliveryChoice } from "./agent-conversation";
+import {
+  argumentSummary,
+  composerPlaceholder,
+  conversationTurns,
+  deliveryChoice,
+  offeredCommands,
+} from "./agent-conversation";
 
 const SESSION = "s-1";
 
@@ -97,6 +103,37 @@ describe("argumentSummary", () => {
     expect(argumentSummary('{"count":2,"query":"open\\nasks"}')).toBe("open asks");
     expect(argumentSummary("not json")).toBe("not json");
     expect(argumentSummary(JSON.stringify({ text: "x".repeat(200) })).length).toBe(80);
+  });
+});
+
+describe("composerPlaceholder", () => {
+  const base = { agentName: "Planner", mode: "steer", switching: false, commands: false } as const;
+
+  test("LV-34 the box names the agent, the mode, and the slash where it lists commands", () => {
+    expect(composerPlaceholder({ ...base, mode: "btw" })).toBe(
+      "Message Planner — delivered as BTW…"
+    );
+    expect(composerPlaceholder({ ...base, commands: true })).toBe(
+      "Message Planner — delivered as Send, / for commands…"
+    );
+  });
+
+  test("LV-54 while a switch waits, the box says Send holds for the session's answer", () => {
+    expect(composerPlaceholder({ ...base, switching: true, commands: true })).toBe(
+      "Waiting for the session to answer the switch…"
+    );
+  });
+});
+
+describe("offeredCommands", () => {
+  const listed = [{ name: "compact", source: "builtin" }] as const;
+
+  test("LV-47 no command list in BTW, or for a session that sent none", () => {
+    expect(offeredCommands(listed, "steer")).toBe(listed);
+    expect(offeredCommands(listed, "aside")).toBe(listed);
+    expect(offeredCommands(listed, "btw")).toBeUndefined();
+    expect(offeredCommands(undefined, "steer")).toBeUndefined();
+    expect(offeredCommands([], "steer")).toBeUndefined();
   });
 });
 

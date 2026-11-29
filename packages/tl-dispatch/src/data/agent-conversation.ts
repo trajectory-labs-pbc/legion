@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import {
+  type AgentStreamCommand,
   type AgentStreamMessage,
   type AgentStreamToolResult,
   DELIVERY_CAPABILITIES,
@@ -23,12 +24,14 @@ import {
   type HeldSend,
   MODE_LABELS,
   noDeliveryLine,
+  sessionCommands,
   storedMessages,
 } from "@/upstream/logic/agents";
 import { agentMessagesQuery } from "@/upstream/queries";
 
 import { useSession } from "./session";
 import { useSessionSettings } from "./session-settings";
+import { useSlashCommands } from "./slash-commands";
 
 export type { AgentStreamStatus } from "@/upstream/data-hooks";
 
@@ -240,14 +243,26 @@ export function composerPlaceholder({
   agentName,
   mode,
   switching,
+  commands,
 }: {
   agentName: string;
   mode: MessageDeliveryMode;
   switching: boolean;
+  /** Whether `/` lists the session's commands here. */
+  commands: boolean;
 }): string {
   return switching
     ? "Waiting for the session to answer the switch…"
-    : `Message ${agentName} — delivered as ${MODE_LABELS[mode]}…`;
+    : `Message ${agentName} — delivered as ${MODE_LABELS[mode]}${commands ? ", / for commands" : ""}…`;
+}
+
+/** The commands `/` lists: the session's own, but none in a BTW, a side question the session
+ *  answers rather than input it runs, and none for a session that sent no list. */
+export function offeredCommands(
+  listed: readonly AgentStreamCommand[] | undefined,
+  mode: MessageDeliveryMode
+): readonly AgentStreamCommand[] | undefined {
+  return mode === "btw" || listed === undefined || listed.length === 0 ? undefined : listed;
 }
 
 /**
@@ -280,6 +295,15 @@ export function useAgentConversation(sessionId: string, front: boolean) {
     setDraftState(text);
     views.setDraft(sessionId, text);
   };
+  const commands = offeredCommands(sessionCommands(stream.conversation), mode);
+  const [caret, setCaret] = useState(0);
+  // A pick's new caret, placed once the box holds the new text: a new key moves it.
+  const [placed, setPlaced] = useState({ at: 0, key: 0 });
+  const slash = useSlashCommands({ text: draft, caret, commands });
+  const write = (edit: { text: string; caret: number }) => {
+    setDraft(edit.text);
+    setPlaced((previous) => ({ at: edit.caret, key: previous.key + 1 }));
+  };
 
   const turns = conversationTurns({
     conversation: stream.conversation,
@@ -301,7 +325,30 @@ export function useAgentConversation(sessionId: string, front: boolean) {
     setDraft,
     /** The modes the session takes, the one a send goes in, and the person's pick. */
     delivery: { modes, mode, pick: setPicked },
-    placeholder: composerPlaceholder({ agentName, mode, switching: settings.pending }),
+    placeholder: composerPlaceholder({
+      agentName,
+      mode,
+      switching: settings.pending,
+      commands: commands !== undefined,
+    }),
+    /** The `/` list for the token the caret sits in, and the caret the box follows. */
+    slash: {
+      rows: slash.rows,
+      open: slash.open,
+      active: slash.active,
+      highlight: slash.highlight,
+      pick: (index: number) => {
+        const edit = slash.pick(index);
+        if (edit !== undefined) write(edit);
+      },
+      /** Whether the open list took `key`, which then never reaches Send. */
+      press: (key: string): boolean => {
+        const taken = slash.press(key);
+        if (typeof taken === "object") write(taken);
+        return taken !== false;
+      },
+    },
+    caret: { follow: setCaret, placed },
     /** Why the session takes no message, for a listed session whose list holds no mode. */
     noDelivery: warning,
     /** Retry, Discard and Stop trying of a message not yet made (`Turn.held`). */

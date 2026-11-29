@@ -5,7 +5,7 @@ import { Alert, AlertTitle } from "@legion/ui/components/alert";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
 import { MessagesSquareIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 
 import { defineActions } from "@/commands/actions";
 import { appCatalog } from "@/commands/app-catalog";
@@ -28,7 +28,7 @@ import {
 import { Markdown } from "@/parts/markdown";
 import { AgentBreadcrumb, RecordCopies } from "@/parts/refs";
 
-import { ComposerLines, ComposerTools } from "./composer-tools";
+import { ComposerLines, ComposerTools, listKeys, slashList } from "./composer-tools";
 
 const STATUS_WORDS: Record<AgentStreamStatus, string> = {
   connecting: "Connecting",
@@ -138,6 +138,7 @@ export function AgentConversation({
   front: boolean;
 }): ReactNode {
   const conversation = useAgentConversation(sessionId, front);
+  const listId = useId();
   const now = new Date();
   const status = conversation.working ? "Working" : STATUS_WORDS[conversation.status];
   return (
@@ -199,7 +200,11 @@ export function AgentConversation({
             </>
           )
         }
+        caret={conversation.caret.placed}
+        list={slashList(conversation, listId)}
+        onCaret={conversation.caret.follow}
         onChange={conversation.setDraft}
+        onKeyDown={listKeys(conversation.slash.press)}
         placeholder={conversation.placeholder}
         tools={<ComposerTools conversation={conversation} />}
         value={conversation.draft}
