@@ -10,31 +10,29 @@ const src = join(import.meta.dirname, "..");
 
 // Each alias namespace the theme names classes in, with the class prefix and one of Tailwind's
 // own sizes in that class's group.
-const GROUPS = {
-  "z-index": ["z", "20"],
-  "transition-duration": ["duration", "300"],
-  opacity: ["opacity", "40"],
-  radius: ["rounded", "lg"],
-  shadow: ["shadow", "lg"],
-  spacing: ["h", "10"],
-};
+const GROUPS = new Map([
+  ["z-index", ["z", "20"]],
+  ["transition-duration", ["duration", "300"]],
+  ["opacity", ["opacity", "40"]],
+  ["radius", ["rounded", "lg"]],
+  ["shadow", ["shadow", "lg"]],
+  ["spacing", ["h", "10"]],
+] as const);
 // Tailwind's own sizes, which cn knows without the theme: a T-shirt size or a number.
 const TAILWIND_SIZE = /^(\d+(\.\d+)?)?(xs|sm|md|lg|xl)$|^\d+(\.\d+)?$/;
 
 // The theme's own token classes: every alias in its `@theme` block that is not one of Tailwind's
-// sizes, as a layer, a fade, the disabled look, a corner, a shadow or a row height.
+// sizes, as a layer, a fade, the disabled look, a corner, a shadow or a row height. Each holds
+// its class, a size of its group and its namespace.
 const theme = readFileSync(join(src, "styles/theme.css"), "utf8");
 const themeStart = theme.indexOf("@theme inline {");
-const TOKENS = [
-  ...theme
-    .slice(themeStart, theme.indexOf("\n}", themeStart))
-    .matchAll(/--(z-index|transition-duration|opacity|radius|shadow|spacing)-([\w-]+)\s*:/g),
-]
-  .filter(([, , name]) => !TAILWIND_SIZE.test(name as string))
-  .map(([, namespace, name]) => {
-    const [prefix, size] = GROUPS[namespace as keyof typeof GROUPS];
-    return [`${prefix}-${name}`, `${prefix}-${size}`] as const;
-  });
+const themeBlock = theme.slice(themeStart, theme.indexOf("\n}", themeStart));
+const TOKENS = [...GROUPS].flatMap(([namespace, [prefix, size]]) =>
+  [...themeBlock.matchAll(new RegExp(`--${namespace}-([\\w-]+)\\s*:`, "g"))]
+    .map((match) => match[1] ?? "")
+    .filter((name) => !TAILWIND_SIZE.test(name))
+    .map((name) => [`${prefix}-${name}`, `${prefix}-${size}`, namespace] as const)
+);
 
 describe("cn", () => {
   it("reads the theme's token classes", () => {
@@ -53,7 +51,7 @@ describe("cn", () => {
 
   // A shadow token is a shadow's size, never its colour, so a shadow colour keeps it.
   it.each(
-    TOKENS.filter(([token]) => token.startsWith("shadow-"))
+    TOKENS.filter(([, , namespace]) => namespace === "shadow")
   )("keeps %s beside a shadow colour", (token) => {
     expect(cn(token, "shadow-red-500")).toBe(`${token} shadow-red-500`);
   });
