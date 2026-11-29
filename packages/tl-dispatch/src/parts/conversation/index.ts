@@ -8,6 +8,5 @@ export { PendingSendLine } from "./pending-send-line";
 export { PickerMenu, type PickerOption, type PickerOptionGroup } from "./picker-menu";
 export { Reasoning } from "./reasoning";
 export { Tool, type ToolState } from "./tool";
-export { TriggerList, type TriggerNote, type TriggerRow, triggerRowId } from "./trigger-list";
 export { TurnMarkdown } from "./turn-markdown";
 export { TurnsSkeleton } from "./turns-skeleton";

@@ -1,17 +1,15 @@
 import { Text } from "@legion/ui/components/text";
+import { TriggerList, triggerRowId } from "@legion/ui/components/trigger-list";
 import type { ReactNode } from "react";
 
 import type { useAgentConversation } from "@/data/agent-conversation";
 import type { SettingControl, SwitchRequest } from "@/data/session-settings";
-import {
-  ComposerHelp,
-  type ComposerList,
-  PickerMenu,
-  TriggerList,
-  triggerRowId,
-} from "@/parts/conversation";
+import { ComposerHelp, type ComposerList, PickerMenu } from "@/parts/conversation";
 
 type Conversation = ReturnType<typeof useAgentConversation>;
+
+/** The key that lists a reference row's parts, as its control does (upstream's picker keys). */
+export const PARTS_KEY = "Right arrow";
 
 /** One of the session's settings: its picker, or its value as text. */
 function Setting({
@@ -143,7 +141,7 @@ export function composerList(conversation: Conversation, id: string): ComposerLi
             action:
               row.parts === undefined
                 ? undefined
-                : { label: row.parts, onPress: () => references.openParts(index) },
+                : { label: row.parts, key: PARTS_KEY, onPress: () => references.openParts(index) },
           }))}
         />
       ),

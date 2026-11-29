@@ -70,7 +70,7 @@ Short names in the table:
 | LV-40 | Turn | A late send offers Stop trying |  | Prototype: Has: Stop trying, then Stopping… that takes no press. Upstream: `CV/PendingSendTurn.tsx:109`; `ACP.test:1126` |
 | LV-41 | Turn | A waiting send offers Discard, and says when it waits on a sign-out in another tab |  | Prototype: Has. Upstream: `CV/PendingSendTurn.tsx:76-103` |
 | LV-42 | Composer | A hint line under the box: how to open the pickers and who a pick tells |  | Prototype: Has: upstream's own line for this box, which the box names as its description. Upstream: `AV/AgentThread.tsx:671`; `AV/AgentThread.refs.test:498` |
-| LV-43 | Triggers | `/` lists the session's own commands, filtered as typed, 50 at most, each description whole |  | Prototype: Partly: as upstream, but a description longer than its row is cut, as every list row's is (LR3). Upstream: `AV/AgentThread.tsx:331-430`; `ACP.test:1507,1595,1750` |
+| LV-43 | Triggers | `/` lists the session's own commands, filtered as typed, 50 at most, each description whole |  | Prototype: Partly: as upstream, but each row is one menu line, so a description longer than the line is cut. Upstream: `AV/AgentThread.tsx:331-430`; `ACP.test:1507,1595,1750` |
 | LV-44 | Triggers | `/` opens at the start, after a space or a line break, never inside a word |  | Prototype: Has. Upstream: `AV/AgentThread.tsx:291`; `ACP.test:1690` |
 | LV-45 | Triggers | A pick writes `/name` at the start of a message and the bare name inside a sentence |  | Prototype: Has. Upstream: `AV/AgentThread.tsx:317`; `ACP.test:1530,1709` |
 | LV-46 | Triggers | Commands only the terminal runs are listed last, marked "terminal only" |  | Prototype: Has. Upstream: `AV/AgentThread.tsx:344,384` |
