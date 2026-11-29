@@ -13,9 +13,11 @@
 // Beside it, with the same scope: a Tab walk over each region, in light and in dark, that goes
 // round the page back to its first stop and finds FO1's outline at every stop in the region; and
 // the pages the fork draws, at 390, 768 and 1440 px, each fits the window, and no box in it scrolls
-// or clips content wider than itself, as `wideBoxes` reads it (FR4). The walk and the width check
-// read the marks as the scan does: an element is upstream's when its nearest mark is a
-// `data-upstream-view` one, and the fork's under a nearer `data-fork-view` mark or under none.
+// or clips content wider than itself, as `wideBoxes` reads it (FR4). The walk reads the marks as
+// the scan does: an element is upstream's when its nearest mark is a `data-upstream-view` one, and
+// the fork's under a nearer `data-fork-view` mark or under none. The width check hides each
+// `data-upstream-view` mark that holds no fork mark, and keeps an upstream box that holds a fork
+// mark, since the fork's elements draw in it.
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator } from "@playwright/test";
 
@@ -613,32 +615,12 @@ async function walk(page: Page, region: Region): Promise<Unmarked[]> {
 }
 
 /** Hides what the width check leaves out of `region`, so it measures the fork's boxes in a layout
- *  without them: the region's own `exclude`, and each element whose nearest mark is upstream's and
- *  that holds no fork mark. An upstream box that holds one stays, as the fork's elements draw in
- *  it. The marks follow the layout, so the check hides again after each resize. */
+ *  without them: the region's own `exclude`, and each `data-upstream-view` mark that holds no fork
+ *  mark. An upstream mark that holds one stays, since the fork's elements draw in it. The rule is
+ *  live, so it also hides what mounts after it, as at a wider width. */
 async function hideLeftOut(page: Page, region: Region): Promise<void> {
-  await page.evaluate(
-    ({ excluded, fork, marks, upstream }) => {
-      const attribute = "data-width-left-out";
-      if (document.getElementById(attribute) === null) {
-        const style = document.createElement("style");
-        style.id = attribute;
-        style.textContent = `[${attribute}] { display: none !important; }`;
-        document.head.append(style);
-      }
-      for (const element of document.querySelectorAll(`[${attribute}]`)) {
-        element.removeAttribute(attribute);
-      }
-      for (const element of document.body.querySelectorAll("*")) {
-        const hidden =
-          excluded.some((selector) => element.matches(selector)) ||
-          (element.closest(marks)?.matches(upstream) === true &&
-            element.querySelector(fork) === null);
-        if (hidden) element.setAttribute(attribute, "");
-      }
-    },
-    { excluded: region.exclude ?? [], fork: FORK_VIEW, marks: MARKS, upstream: UPSTREAM_VIEW }
-  );
+  const hidden = [`${UPSTREAM_VIEW}:not(:has(${FORK_VIEW}))`, ...(region.exclude ?? [])];
+  await page.addStyleTag({ content: `${hidden.join(", ")} { display: none !important; }` });
 }
 
 /** Each box that scrolls (`overflow-x: auto` or `scroll`) or clips with `overflow-x: clip`
@@ -729,9 +711,9 @@ function fitEach(list: readonly Region[]): void {
       page,
     }) => {
       await openRegion(page, { ...region, viewport: PHONE });
+      await hideLeftOut(page, region);
       for (const viewport of WIDTHS) {
         await resize(page, region, viewport);
-        await hideLeftOut(page, region);
         await assertPageFits(page);
         expect(await wideBoxes(page), `${region.name} at ${viewport.width} px`).toEqual([]);
       }
@@ -874,6 +856,26 @@ test("a box that scrolls sideways in an upstream widget's mark is left out of th
   expect(await wideBoxes(page)).toEqual([]);
 });
 
+// An upstream view that mounts after the check has hidden what it leaves out, as a view drawn only
+// from 768 px does.
+test("a box in an upstream widget's mark that mounts from 768 px is left out of the width check", async ({
+  page,
+}) => {
+  await openRegion(page, { ...machineLogin, viewport: PHONE });
+  await hideLeftOut(page, machineLogin);
+  await resize(page, machineLogin, WIDTHS[1]);
+  await machineLoginSection(page).evaluate((at) => {
+    const mark = document.createElement("span");
+    mark.className = "contents";
+    mark.dataset.upstreamView = "";
+    mark.dataset.testid = "late-mark";
+    at.append(mark);
+  });
+  const box = await appendScrollingBox(page.getByTestId("late-mark"), "late-upstream-box");
+  await expect(box).toBeHidden();
+  expect(await wideBoxes(page)).toEqual([]);
+});
+
 test("a field's own value wider than the field passes the width check", async ({ page }) => {
   await openRegion(page, { ...machineLogin, viewport: PHONE });
   await page.locator(MAIN).evaluate((at) => {
@@ -895,9 +897,9 @@ test("a field's own value wider than the field passes the width check", async ({
 test("content wider than the window fails the width check at each width", async ({ page }) => {
   await openRegion(page, { ...machineLogin, viewport: PHONE });
   await appendWide(page.locator(MAIN));
+  await hideLeftOut(page, machineLogin);
   for (const viewport of WIDTHS) {
     await resize(page, machineLogin, viewport);
-    await hideLeftOut(page, machineLogin);
     if (viewport === PHONE) {
       await expect(assertPageFits(page)).rejects.toThrow("px wide in a 390px viewport");
       expect(await wideBoxes(page), "at 390 px").toEqual([]);
