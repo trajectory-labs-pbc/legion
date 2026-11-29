@@ -308,7 +308,7 @@ describe("Delivery", () => {
     }
     const key = document.querySelector('[data-slot="delivery-timeline-key"]');
     expect(key?.textContent).toBe(
-      "Deployed or mergedWaiting for productionTarget 20 deploys a day"
+      "Deployed or mergedWaiting for productionPale: today, so farTarget 20 deploys a day"
     );
   });
 

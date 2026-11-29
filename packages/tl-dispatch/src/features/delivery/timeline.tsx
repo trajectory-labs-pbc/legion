@@ -60,7 +60,7 @@ function mergePoint(day: DeliveryDay): BarPoint {
 
 /**
  * The window's deploys and merges on one row of days, across the content's width, under a key of
- * its two tones and the daily target in words: a lane of the deploys a day and a lane of the
+ * its tones, today's pale bar among them, and the daily target in words: a lane of the deploys a day and a lane of the
  * merges, with what still waits for production behind them, each lane on its own largest day.
  * Each day's tooltip says what upstream's timeline showed at its instants: the pull requests
  * shipped, the failed runs by their step, the merges by repository and the rework. A click on a
@@ -104,6 +104,8 @@ export function DeliveryTimeline({
       >
         <KeyTone swatch="bg-faint-foreground">Deployed or merged</KeyTone>
         <KeyTone swatch="bg-track">Waiting for production</KeyTone>
+        {/* BarSeries fades the day still running to 40 %, as upstream's partial bar. */}
+        <KeyTone swatch="bg-faint-foreground opacity-40">Pale: today, so far</KeyTone>
         <span>Target {count(target, "deploy")} a day</span>
       </Text>
       <Text size="caption" tone="muted">
