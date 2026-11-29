@@ -23,9 +23,7 @@ const GROUPS = new Map([
   ["shadow", ["shadow", "lg"]],
   ["spacing", ["h", "10"]],
 ] as const);
-// The aliases cn reads right without the theme: a colour, a font family and a default. Their names
-// are not checked: cn reads a colour named like a size (`--color-lg`'s `text-lg`) as a size, and a
-// family named like a weight (`--font-bold`) as a weight.
+// Read without the theme; their names are not checked: see the README's "Change it".
 const READ_WITHOUT_THE_THEME = [/^--color-/, /^--font-(?!weight(-|$))/, /^--default-/];
 // Every alias in the theme's `@theme` blocks.
 const aliases: string[] = [];
