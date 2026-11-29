@@ -8,7 +8,7 @@ import { Trace } from "@legion/ui/components/trace";
 import { TruncatedText } from "@legion/ui/components/truncated-text";
 import { cn } from "cn";
 import { MessagesSquareIcon, PinIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 
 import { defineActions } from "@/commands/actions";
 import { appCatalog } from "@/commands/app-catalog";
@@ -21,9 +21,9 @@ import {
   type TurnPart,
   type TurnState,
   useAgentConversation,
+  useAgentPin,
   useTranscriptFollow,
 } from "@/data/agent-conversation";
-import { useAgentPin } from "@/data/agent-pins";
 import {
   AGENT_LIST_REFILLING,
   NOTHING_YET_DESCRIPTION,
@@ -45,7 +45,7 @@ import {
   TurnsSkeleton,
 } from "@/parts/conversation";
 import { AgentBreadcrumb, RecordCopies } from "@/parts/refs";
-import { ErrorBoundary, useDocumentTitle } from "@/upstream/shell";
+import { ErrorBoundary, useDocumentTitle, useFootInset } from "@/upstream/shell";
 
 const STATE_WORDS: Record<TurnState, string> = {
   queued: "Queued",
@@ -312,6 +312,12 @@ export function AgentConversation({
     ownSendCount: conversation.ownSendCount,
     replayCount: conversation.replayCount,
   });
+  // Floating notices keep clear of the message box, and of the jump while it shows (LV-71). Only
+  // the view in front: one behind it is laid over the page, invisible.
+  const composerRef = useRef<HTMLDivElement>(null);
+  useFootInset(composerRef, front, "page");
+  const jumpRef = useRef<HTMLSpanElement>(null);
+  useFootInset(jumpRef, front && !follow.atEnd, "page");
   const now = new Date();
   // Lines about the conversation as a whole: a read that failed, a stream refused, and the
   // session's silence above the turns it still shows (LV-9, LV-10, LV-13).
@@ -358,6 +364,7 @@ export function AgentConversation({
       />
       <MessageList
         follow={follow}
+        jumpRef={jumpRef}
         label={`Conversation with ${conversation.agentName}`}
         notice={lines.length === 0 ? undefined : lines}
         title={
@@ -391,12 +398,14 @@ export function AgentConversation({
           )}
         </ErrorBoundary>
       </MessageList>
-      <MessageBox
-        label={`Message ${conversation.agentName}`}
-        onChange={conversation.setDraft}
-        placeholder={`Message ${conversation.agentName}…`}
-        value={conversation.draft}
-      />
+      <div data-testid="conversation-composer" ref={composerRef}>
+        <MessageBox
+          label={`Message ${conversation.agentName}`}
+          onChange={conversation.setDraft}
+          placeholder={`Message ${conversation.agentName}…`}
+          value={conversation.draft}
+        />
+      </div>
     </section>
   );
 }

@@ -9,6 +9,7 @@ import type {
 } from "@/upstream/contract";
 import {
   type AgentStreamStatus,
+  useAgentPinWrite,
   useAgentRegistry,
   useAgentStream,
   useAgents,
@@ -16,6 +17,7 @@ import {
   useLiveFollow,
   useLiveViews,
   useMarkRepliesRead,
+  usePinnedAgents,
   useSessionSends,
 } from "@/upstream/data-hooks";
 import {
@@ -453,4 +455,20 @@ export function useTranscriptFollow({
     viewport,
   });
   return { ...follow, viewportRef: setViewport };
+}
+
+/**
+ * Whether the person pinned the session, and the press that pins or unpins it from its
+ * conversation: the pin the rail lists, which the Agents page and the rail move too. Here rather
+ * than in `./agent-pins`, which the entry holds, so only the conversation's chunk carries it.
+ */
+export function useAgentPin(sessionId: string): { pinned: boolean; toggle: () => void } {
+  const pinned = usePinnedAgents().includes(sessionId);
+  const writePin = useAgentPinWrite();
+  return {
+    pinned,
+    toggle: () => {
+      void writePin(sessionId, !pinned);
+    },
+  };
 }

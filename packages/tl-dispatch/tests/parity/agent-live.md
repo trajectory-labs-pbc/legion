@@ -2,7 +2,7 @@
 
 The list was read from upstream's code and tests at the prototype's head `498750d4e`. Each row of a rebuilt region gets a test whose name starts with its id.
 
-Summary: upstream's live view has 79 features here. The prototype has 48, has 4 partly, and is missing 27. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
+Summary: upstream's live view has 79 features here. The prototype has 49, has 4 partly, and is missing 26. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
 
 Short names in the table:
 - `AV/` is `dispatch/web/src/features/agent-view/`, and `CV/` is `dispatch/web/src/features/conversation/`.
@@ -83,7 +83,7 @@ Short names in the table:
 | LV-68 | scroll | The reader's own send takes them back to the live end | `ACP:321`; `AV/use-live-follow.test:388` | Has: each send the session accepts bumps upstream's own-send count |
 | LV-69 | scroll | The reader's place is kept when the transcript rebuilds from a replay (a reconnect, a rotation) | `AV/use-live-follow.ts:274`; `AV/use-live-follow.test:413-558` | Has: the replay count reaches upstream's `useLiveFollow`, which keeps the turn read |
 | LV-70 | scroll | The reader's place is kept across leaving the view and coming back, a sleep included | `AV/live-views.ts:188`; `AV/use-live-follow.test:585,609,645` | Has: the place is kept in upstream's live-view registry and restored on waking |
-| LV-71 | scroll | Floating notices keep clear of the composer and of Jump to latest | `AV/AgentThread.tsx:534-537` | Missing |
+| LV-71 | scroll | Floating notices keep clear of the composer and of Jump to latest | `AV/AgentThread.tsx:534-537` | Has: the message box, and the jump while it shows, are foot elements of upstream's `useFootInset`, in the view in front |
 | LV-72 | live views | A view outlives its route: one in front, one lingering 30 s, the rest asleep | `AV/MountedLiveViews.tsx`; `AV/live-views.test:25-73` | Has (`proto/shell/live-views.tsx`, on upstream's registry) |
 | LV-73 | live views | Coming back to a lingering view costs no new watch | `AV/MountedLiveViews.test:284` | Has |
 | LV-74 | live views | Only the view in front marks replies read, and a failed read mark is retried | `ACP:311`; `ACP.test:375,406`; `AV/MountedLiveViews.test:328` | Has |

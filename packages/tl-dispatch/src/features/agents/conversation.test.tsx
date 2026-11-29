@@ -3,6 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { screen, waitFor as waitForExpectation } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
+import { useRef } from "react";
 import {
   AGENT_LIST_REFILLING,
   LEFT_LIST_TEXT,
@@ -31,6 +32,7 @@ import {
   nextFrame,
   quietConsoleError,
   UpstreamAgentName,
+  useFootInset,
 } from "../../../tests/upstream";
 import { signedInClient } from "../../../tests/writes";
 import { AgentConversation } from "./conversation";
@@ -294,7 +296,8 @@ describe("AgentConversation", () => {
         parts: [{ type: "text", text }],
       });
     replay([growing(1, "One.")]);
-    expect(screen.getByText("One.")).toBeDefined();
+    // The first Markdown a test file draws waits for its parser.
+    expect(await screen.findByText("One.")).toBeDefined();
     const socket = sockets.latest();
     settle(() => {
       const { sub } = socket.subscribed("agent");
@@ -304,7 +307,7 @@ describe("AgentConversation", () => {
     // No frame has been painted since the deltas came: the turn still reads as it did.
     expect(screen.getByText("One.")).toBeDefined();
     await settle(nextFrame);
-    expect(screen.getByText("One. Two. Three.")).toBeDefined();
+    expect(await screen.findByText("One. Two. Three.")).toBeDefined();
   });
 
   test("LV-18 someone else's message is theirs, at the left with its author and issue", async () => {
@@ -629,6 +632,49 @@ describe("AgentConversation", () => {
     }
 
     const jump = () => screen.queryByRole("button", { name: /^Jump to latest/ });
+
+    /** A float of the foot's layer just above the page's, as the update banner is: 40 px tall. */
+    function BannerFloat() {
+      const ref = useRef<HTMLDivElement>(null);
+      useFootInset(ref, true, "banner");
+      return <div data-testid="banner-float" ref={ref} style={{ position: "fixed" }} />;
+    }
+
+    /** The message box, 120 px at the foot of the screen; the jump, 40 px tall, 10 px above it;
+     *  and a float of the layer above the page's. Gives back the page layer's inset, as floats
+     *  read it, after each paint. */
+    async function footOf(front: boolean): Promise<() => Promise<string>> {
+      restoreGeometry();
+      const screenFoot = window.innerHeight;
+      restoreGeometry = installTranscriptGeometry({
+        '[data-testid="conversation-composer"]': { top: screenFoot - 120, bottom: screenFoot },
+        '[data-testid="conversation-jump"]': { top: screenFoot - 170, bottom: screenFoot - 130 },
+        '[data-testid="banner-float"]': { top: screenFoot - 40, bottom: screenFoot },
+      });
+      Object.defineProperty(document, "elementsFromPoint", { configurable: true, value: () => [] });
+      await draw(front, five());
+      mounted.push(renderApp(<BannerFloat />));
+      return async () => {
+        await settle(nextFrame);
+        return document.documentElement.style.getPropertyValue("--foot-page-inset");
+      };
+    }
+    afterEach(() => Reflect.deleteProperty(document, "elementsFromPoint"));
+
+    test("LV-71 floating notices keep clear of the message box, and of Jump to latest while it shows", async () => {
+      const pageInset = await footOf(true);
+      // A float stands 1rem above the inset: the message box's top edge.
+      expect(await pageInset()).toBe("120px");
+      scrollTo(0);
+      expect(jump()).not.toBeNull();
+      // The jump's.
+      expect(await pageInset()).toBe("170px");
+    });
+
+    test("LV-71 a view behind the page holds no float off", async () => {
+      const pageInset = await footOf(false);
+      expect(await pageInset()).toBe("");
+    });
 
     test("LV-67 a reader scrolled back is told how many turns arrived, and the jump takes them to the end", async () => {
       await draw(true, five());
