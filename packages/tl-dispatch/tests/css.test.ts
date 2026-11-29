@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { importedPath, parseCss } from "./css";
+import { importedPath, parseCss, specificity } from "./css";
 
 describe("css reader", () => {
   test("an escaped paren or quote in a selector does not move a boundary", () => {
@@ -31,6 +31,13 @@ describe("css reader", () => {
   test("reads an escape that names no character as U+FFFD", () => {
     const { declarations } = parseCss(":root { --\\110000 x: 1; --\\0 y: 2; --\\d800 z: 3; }");
     expect(declarations.map((d) => d.property)).toEqual(["--\ufffdx", "--\ufffdy", "--\ufffdz"]);
+  });
+
+  test("reads an escaped character in a selector as part of its name", () => {
+    expect(specificity(".\\[border-width\\:0_0_0_4px\\]")).toBe(1000);
+    expect(specificity(".\\[\\&_svg\\:not\\(\\[class\\]\\)\\]\\:size-3 svg")).toBe(1001);
+    expect(specificity(".\\31 a:hover")).toBe(2000);
+    expect(specificity(".hover\\:border-primary:hover")).toBe(2000);
   });
 
   test("reads an at-rule without a block as a statement, with its line", () => {

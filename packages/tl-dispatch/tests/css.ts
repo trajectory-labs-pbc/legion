@@ -107,9 +107,10 @@ export function split(text: string, separator: string): string[] {
 }
 
 /** A selector's specificity as one number: ids, then classes, then elements. `:where()` adds
- *  nothing, and `:is()`, `:not()` and `:has()` add their heaviest argument. */
+ *  nothing, and `:is()`, `:not()` and `:has()` add their heaviest argument. An escaped character,
+ *  as Tailwind's `\[` or `\:` in a class name, is part of the name. */
 export function specificity(selector: string): number {
-  let rest = selector;
+  let rest = selector.replace(/\\(?:[0-9a-f]{1,6}\s?|[\s\S])/gi, "x");
   let total = 0;
   for (let call = /:(where|is|not|has)\(/.exec(rest); call !== null; ) {
     const start = call.index + call[0].length;
@@ -131,7 +132,7 @@ export function specificity(selector: string): number {
   };
   const attributes = take(/\[[^\]]*\]/g);
   const elements = take(/::[\w-]+/g);
-  const ids = take(/#(?:\\.|[\w-])+/g);
-  const marks = attributes + take(/[.:](?:\\.|[\w-])+/g);
+  const ids = take(/#[\w-]+/g);
+  const marks = attributes + take(/[.:][\w-]+/g);
   return total + ids * 1e6 + marks * 1e3 + elements + take(/[a-z][\w-]*/gi);
 }

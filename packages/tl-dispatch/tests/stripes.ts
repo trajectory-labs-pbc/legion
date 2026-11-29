@@ -74,9 +74,8 @@ export function collectStripe(
 ): void {
   if (!stripes.position.has(name)) stripes.position.set(name, stripes.position.size);
   if (!stripes.weight.has(name)) {
-    // An escaped character in a class name, as `\[` or `\:`, is part of the name.
     const selector = context.filter((prelude) => !prelude.startsWith("@")).pop() ?? "";
-    stripes.weight.set(name, specificity(selector.replace(/\\./g, "x")));
+    stripes.weight.set(name, specificity(selector));
   }
   if (important) stripes.important.add(name);
   if (LEFT_WIDTH.test(property)) {
