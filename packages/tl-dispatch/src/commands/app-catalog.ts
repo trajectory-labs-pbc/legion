@@ -20,7 +20,6 @@ import {
   PencilIcon,
   PlusIcon,
   SearchIcon,
-  SendIcon,
   SquareArrowOutUpRightIcon,
   XIcon,
 } from "lucide-react";
@@ -138,7 +137,7 @@ export const APP_CONTEXTS = [
         name: "answer",
         label: "Send answer",
         keys: ["$mod+Enter"],
-        icon: SendIcon,
+        icon: ArrowUpIcon,
         inEditable: true,
       },
     ],

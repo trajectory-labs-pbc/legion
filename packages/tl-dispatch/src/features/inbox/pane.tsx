@@ -2,8 +2,8 @@ import { Pane } from "@legion/ui/blocks/pane";
 import { PropertiesPanel, Property } from "@legion/ui/blocks/properties-panel";
 import { Button } from "@legion/ui/components/button";
 import { Checkbox } from "@legion/ui/components/checkbox";
+import { InputGroup, InputGroupAddon, InputGroupTextarea } from "@legion/ui/components/input-group";
 import { RadioGroup, RadioGroupItem } from "@legion/ui/components/radio-group";
-import { Textarea } from "@legion/ui/components/textarea";
 import { Time } from "@legion/ui/components/time";
 import { textVariants } from "@legion/ui/lib/typography";
 import { cn } from "@legion/ui/lib/utils";
@@ -125,7 +125,8 @@ function Options({ answer }: { answer: AskAnswer }): ReactNode {
   );
 }
 
-/** An open ask: its question, its options, a note, and Send answer, the pane's one primary. */
+/** An open ask: its question, its options, and its answer box, the chat's message box, with Send
+ *  answer, the pane's one primary, as a disc inside it; the pane has no foot. */
 function AskPane({ row, onAnswered }: { row: AskRow; onAnswered: (id: string) => void }) {
   const facts = rowFacts(row);
   const { title, markdown, reads } = usePlainRowText(row);
@@ -141,47 +142,6 @@ function AskPane({ row, onAnswered }: { row: AskRow; onAnswered: (id: string) =>
   const { ask } = row;
   return (
     <PaneFrame
-      actions={
-        <>
-          {answer.failure === undefined ? null : (
-            <p
-              className={cn(textVariants({ size: "caption" }), "mr-auto text-danger")}
-              role="alert"
-            >
-              {answer.failure}
-            </p>
-          )}
-          {answer.questionChoice ? (
-            <>
-              <Button
-                disabled={answer.sending}
-                onClick={answer.sendAsAnswer}
-                size="sm"
-                variant="outline"
-              >
-                Send as answer
-              </Button>
-              <Button
-                disabled={answer.sending}
-                loading={answer.askingBack}
-                onClick={answer.askBack}
-                size="sm"
-              >
-                Ask back
-              </Button>
-            </>
-          ) : (
-            <CommandButton
-              commandId="inbox-ask.answer"
-              loading={answer.sending}
-              showIfDisabled
-              showKey
-              size="sm"
-              variant="default"
-            />
-          )}
-        </>
-      }
       kind={facts.kindLabel}
       owner={owner === undefined ? undefined : <OwnerRef owner={owner} />}
       properties={
@@ -217,13 +177,59 @@ function AskPane({ row, onAnswered }: { row: AskRow; onAnswered: (id: string) =>
       />
       <form className="contents" onSubmit={answer.submit} ref={form}>
         <Options answer={answer} />
-        <Textarea
-          aria-label="Note"
-          onChange={(event) => answer.setNote(event.target.value)}
-          placeholder={answer.notePlaceholder}
-          rows={3}
-          value={answer.note}
-        />
+        {/* The chat's message box: the muted fill, the border's 1 px edge, the large corner. */}
+        <InputGroup className="rounded-xl border-border bg-muted" edgeFocus>
+          <InputGroupTextarea
+            aria-label="Note"
+            className="px-3 pt-3"
+            onChange={(event) => answer.setNote(event.target.value)}
+            placeholder={answer.notePlaceholder}
+            rows={3}
+            value={answer.note}
+          />
+          <InputGroupAddon
+            align="block-end"
+            className="flex-wrap justify-end max-xl:gap-4 [&_[data-variant=ghost]:hover]:bg-accent"
+          >
+            {answer.questionChoice ? (
+              <>
+                <Button
+                  data-hit-area
+                  disabled={answer.sending}
+                  onClick={answer.sendAsAnswer}
+                  size="sm"
+                  variant="ghost"
+                >
+                  Send as answer
+                </Button>
+                <Button
+                  data-hit-area
+                  disabled={answer.sending}
+                  loading={answer.askingBack}
+                  onClick={answer.askBack}
+                  size="sm"
+                >
+                  Ask back
+                </Button>
+              </>
+            ) : (
+              <CommandButton
+                className="size-7 rounded-full disabled:bg-avatar disabled:opacity-100"
+                commandId="inbox-ask.answer"
+                data-hit-area
+                loading={answer.sending}
+                showIfDisabled
+                size="icon-sm"
+                variant="default"
+              />
+            )}
+          </InputGroupAddon>
+        </InputGroup>
+        {answer.failure === undefined ? null : (
+          <p className={cn(textVariants({ size: "caption" }), "text-danger")} role="alert">
+            {answer.failure}
+          </p>
+        )}
       </form>
     </PaneFrame>
   );
