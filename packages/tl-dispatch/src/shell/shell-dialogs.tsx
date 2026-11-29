@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { ShortcutsSheet } from "@/commands/shortcuts-sheet";
 import type { ShortcutsSheetState } from "@/commands/use-shortcuts-sheet";
 import { lazyRegion } from "@/loading/lazy-region";
-import { SearchPalette } from "@/upstream/widgets/search-palette";
+import { SearchPalette } from "./search-palette";
 
 const loadCreate = () => import("@/upstream/widgets/create-issue");
 // Drawn only while open, so each open starts a fresh draft: a region, not an overlay.

@@ -1,12 +1,15 @@
 // Loaded before every test file, after upstream's preloads (bunfig.toml).
 import { afterEach, beforeEach } from "bun:test";
 import { loadHotkeyTooltip } from "@/commands/hotkey-tooltip";
+import { loadPaletteView } from "@/shell/search-palette";
 import { useUiPreferences } from "@/stores/ui-preferences";
 import { resetWidth } from "./viewport";
 
-// The app loads the key tooltips' code after its first paint. Here it is in place before any
-// test, so its arrival is never an update outside `act` in whichever file mounts a tooltip first.
+// The app loads the key tooltips' code and the search palette's rows after its first paint.
+// Here they are in place before any test, so their arrival is never an update outside `act` in
+// whichever file mounts one first.
 await loadHotkeyTooltip();
+await loadPaletteView();
 
 // The live views' snapshot is a window global every store writes; each test starts without one.
 afterEach(() => {

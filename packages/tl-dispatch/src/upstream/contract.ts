@@ -66,6 +66,10 @@ export type {
   ProjectDefaultAssignee,
   ProjectDefaultRepository,
   RecordResponse,
+  SearchAsk,
+  SearchOperator,
+  SearchResponse,
+  SearchResult,
   StateResponse,
   UserAgentStates,
 } from "@upstream-dispatch/api/types";

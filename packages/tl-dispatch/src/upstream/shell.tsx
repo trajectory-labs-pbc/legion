@@ -61,6 +61,9 @@ export {
   COMPACT_VIEWPORT_QUERY,
   MD_VIEWPORT_QUERY,
   READING_PANE_QUERY,
+  // The search palette's focus trap, Escape and focus return, and its close when the page moves.
+  useCloseOnNavigation,
+  useDialog,
   useMediaQuery,
 } from "@upstream-dispatch/features/shell/useDialog";
 export { useDocumentTitle } from "@upstream-dispatch/features/shell/useDocumentTitle";
