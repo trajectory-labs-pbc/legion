@@ -242,6 +242,21 @@ describe("AgentConversation", () => {
     expect(await screen.findByText("The cache key holds the commit.")).toBeDefined();
   });
 
+  test("LV-28 a trace that ends its turn gives back its row's room under the words, so the next turn is 24 px under them", async () => {
+    await draw(true);
+    replay([
+      messageFrame(1, {
+        id: "a1",
+        role: "assistant",
+        at: Date.now(),
+        streaming: false,
+        parts: [{ type: "tool-call", toolCallId: "t1", toolName: "status", argsText: "{}" }],
+      }),
+    ]);
+    const trace = screen.getByRole("button", { name: /status/ }).closest('[data-slot="trace"]');
+    expect(trace?.className.split(" ")).toContain("last:-mb-1.5");
+  });
+
   test("LV-24 the model that wrote an agent's turn shows on its line, and a turn with none shows none", async () => {
     await draw(true);
     replay([
