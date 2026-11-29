@@ -2,7 +2,7 @@ import { Button, type ButtonProps } from "@legion/ui/components/button";
 import type { CommandId } from "./app-catalog";
 import { type CommandView, commandStore } from "./command-store";
 import { HotkeyTooltip, type HotkeyTooltipProps } from "./hotkey-tooltip";
-import { useCommand } from "./use-command";
+import { useCommand, useCommandShortcut } from "./use-command";
 
 export interface CommandButtonProps extends Omit<ButtonProps, "onClick" | "children" | "render"> {
   commandId: CommandId;
@@ -12,6 +12,9 @@ export interface CommandButtonProps extends Omit<ButtonProps, "onClick" | "child
   showIfDisabled?: boolean;
   /** Where the tooltip opens; the top unless the button sits on an edge, as the sidebar's do. */
   tooltipSide?: HotkeyTooltipProps["side"];
+  /** Shows the command's key after the label, muted, so the button shows its key at rest; a
+   *  touch screen has no keys, so it shows none there. */
+  showKey?: boolean;
 }
 
 /** A destructive command draws as one; an icon-only button is ghost; any other is outline. */
@@ -28,9 +31,11 @@ export function CommandButton({
   variant,
   showIfDisabled = false,
   tooltipSide,
+  showKey = false,
   ...rest
 }: CommandButtonProps) {
   const view = useCommand(commandId);
+  const steps = useCommandShortcut(commandId);
   if (view === undefined || (!view.enabled && !showIfDisabled)) return null;
   // An `icon*` size shows the icon alone, named by `aria-label`.
   const onlyIcon = size?.startsWith("icon") ?? false;
@@ -50,6 +55,16 @@ export function CommandButton({
           <Icon aria-hidden data-icon={onlyIcon ? undefined : "inline-start"} />
         )}
         {onlyIcon ? null : <span>{shown}</span>}
+        {showKey && !onlyIcon && steps !== null ? (
+          // The tooltip names the key to a screen reader; here it is for the eye.
+          <span
+            aria-hidden
+            className="text-muted-foreground pointer-coarse:hidden"
+            data-slot="button-key"
+          >
+            {steps.map((step) => step.join("")).join(" then ")}
+          </span>
+        ) : null}
       </Button>
     </HotkeyTooltip>
   );

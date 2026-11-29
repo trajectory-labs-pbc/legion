@@ -25,7 +25,7 @@ export function KeyHint({ commandId }: { commandId: CommandId }): ReactNode {
  * The peek (IV3): the record's `Pane` over the list, under the view header. It fades in
  * (MO2). Its bar holds what the record is (its key, else its kind), the copy set of its kind
  * (`RecordCopies`, RF4) and Close; its foot holds one outline button, "Open <record>", with its
- * key. A list on `useRecordList` takes the default commands; a list with its own names its own.
+ * key inside it after the label, muted. A list on `useRecordList` takes the default commands; a list with its own names its own.
  */
 export function Peek({
   title,
@@ -69,10 +69,13 @@ export function Peek({
       data-testid={testId}
       end={copies}
       foot={
-        <>
-          <KeyHint commandId={openCommand} />
-          <CommandButton commandId={openCommand} label={open.label} size="sm" variant="outline" />
-        </>
+        <CommandButton
+          commandId={openCommand}
+          label={open.label}
+          showKey
+          size="sm"
+          variant="outline"
+        />
       }
       leading={leading}
       properties={properties}
