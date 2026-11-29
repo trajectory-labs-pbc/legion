@@ -2,6 +2,8 @@ import { Text } from "@legion/ui/components/text";
 import { TriggerList, triggerRowId } from "@legion/ui/components/trigger-list";
 import type { ReactNode } from "react";
 
+import { LabelTooltip } from "@/commands/hotkey-tooltip";
+
 import type { useAgentConversation } from "@/data/agent-conversation";
 import type { SettingControl, SwitchRequest } from "@/data/session-settings";
 import { ComposerHelp, type ComposerList, PickerMenu } from "@/parts/conversation";
@@ -10,6 +12,9 @@ type Conversation = ReturnType<typeof useAgentConversation>;
 
 /** The key that lists a reference row's parts, as its control does (upstream's picker keys). */
 export const PARTS_KEY = "Right arrow";
+
+/** The tooltip of the machine's name in the row under the box. */
+export const MACHINE_LABEL = "The machine this session runs on";
 
 /** One of the session's settings: its picker, or its value as text. */
 function Setting({
@@ -30,9 +35,11 @@ function Setting({
   if (control === undefined) return null;
   if (control.kind === "text") {
     return (
-      <Text className="max-w-56 truncate px-2" size="caption" title={name} tone="muted">
-        {control.text}
-      </Text>
+      <LabelTooltip label={name}>
+        <Text className="max-w-56 truncate px-2" size="caption" tone="muted">
+          {control.text}
+        </Text>
+      </LabelTooltip>
     );
   }
   return (
@@ -102,17 +109,16 @@ function PlaceLine({ place }: { place: Conversation["place"] }): ReactNode {
   }
   return (
     <span className="flex min-w-0 items-baseline gap-3">
-      <Text
-        className="shrink-0"
-        size="caption"
-        title="The machine this session runs on"
-        tone="muted"
-      >
-        {place.host}
-      </Text>
-      <Text className="min-w-0 truncate" size="caption" title={place.dir} tone="muted">
-        {place.dir}
-      </Text>
+      <LabelTooltip label={MACHINE_LABEL}>
+        <Text className="shrink-0" size="caption" tone="muted">
+          {place.host}
+        </Text>
+      </LabelTooltip>
+      <LabelTooltip label={place.dir}>
+        <Text className="min-w-0 truncate" size="caption" tone="muted">
+          {place.dir}
+        </Text>
+      </LabelTooltip>
     </span>
   );
 }

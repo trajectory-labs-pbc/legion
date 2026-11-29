@@ -3,7 +3,8 @@ import { TriggerList, type TriggerNote, type TriggerRow } from "@legion/ui/compo
 import { fireEvent, screen, within } from "@testing-library/react";
 import { REFERENCE_HINT } from "@/data/reference-picker";
 import { mount } from "../../../tests/mount";
-import { ComposerLines, PARTS_KEY } from "./composer-tools";
+import { tooltipOf } from "../../../tests/react";
+import { ComposerLines, MACHINE_LABEL, PARTS_KEY } from "./composer-tools";
 
 const HINT = { id: "hint", text: "Pick with @" };
 
@@ -69,14 +70,16 @@ describe("ComposerLines", () => {
       />
     );
 
-  test("LV-59 the row under the box names the machine the session runs on", () => {
+  test("LV-59 the row under the box names the machine the session runs on, in its tooltip", async () => {
     listed();
-    expect(screen.getByTitle("The machine this session runs on").textContent).toBe("build-host");
+    expect((await tooltipOf(screen.getByText("build-host"))).text).toBe(MACHINE_LABEL);
   });
 
-  test("LV-60 the row under the box shows the directory, whole in its title", () => {
+  test("LV-60 the row under the box shows the directory, whole in its tooltip", async () => {
     listed();
-    expect(screen.getByTitle("/workspaces/planner").textContent).toBe("/workspaces/planner");
+    const dir = screen.getByText("/workspaces/planner");
+    expect(dir.className).toContain("truncate");
+    expect((await tooltipOf(dir)).text).toBe("/workspaces/planner");
   });
 
   test("LV-61 a session the live list no longer holds may have ended", () => {

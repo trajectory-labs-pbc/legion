@@ -9,6 +9,11 @@ import {
 import { Text } from "@legion/ui/components/text";
 import type { ReactNode } from "react";
 
+import { LabelTooltip } from "@/commands/hotkey-tooltip";
+
+/** The question mark's name, said on hover, on focus and to a screen reader. */
+export const HELP_LABEL = "What the message box does";
+
 /** A prefix a person types at the start of a message, as the panel shows it. */
 function Prefix({ children }: { children: string }): ReactNode {
   return (
@@ -27,18 +32,11 @@ function Prefix({ children }: { children: string }): ReactNode {
 export function ComposerHelp(): ReactNode {
   return (
     <Popover>
-      <PopoverTrigger
-        render={
-          <Button
-            aria-label="What the message box does"
-            size="icon-sm"
-            title="What the message box does"
-            variant="ghost"
-          />
-        }
-      >
-        ?
-      </PopoverTrigger>
+      <LabelTooltip label={HELP_LABEL}>
+        <PopoverTrigger render={<Button aria-label={HELP_LABEL} size="icon-sm" variant="ghost" />}>
+          ?
+        </PopoverTrigger>
+      </LabelTooltip>
       <PopoverContent align="end" className="flex w-80 flex-col gap-2" side="top">
         <PopoverHeader>
           <PopoverTitle>The message box</PopoverTitle>

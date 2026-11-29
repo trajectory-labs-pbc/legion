@@ -12,6 +12,8 @@ import { InputGroupButton } from "@legion/ui/components/input-group";
 import { ChevronDownIcon } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 
+import { LabelTooltip } from "@/commands/hotkey-tooltip";
+
 /** One value a picker offers, and the word a person reads it by. */
 export interface PickerOption<Value extends string> {
   readonly value: Value;
@@ -57,7 +59,10 @@ export function PickerMenu<Value extends string>({
           <InputGroupButton aria-label={`${name}: ${current}`} className="max-w-56" size="sm" />
         }
       >
-        <span className="truncate">{current}</span>
+        {/* On the value, not the trigger: a tooltip on the menu's own trigger re-renders the menu. */}
+        <LabelTooltip label={name}>
+          <span className="truncate">{current}</span>
+        </LabelTooltip>
         <ChevronDownIcon aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
