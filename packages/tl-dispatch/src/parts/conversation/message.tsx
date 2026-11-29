@@ -48,7 +48,7 @@ export function Message({
     return (
       <article
         aria-label={name}
-        className="group/turn flex min-w-0 flex-col gap-2"
+        className="group/turn relative flex min-w-0 flex-col gap-2"
         data-from={from}
         data-message-id={id}
       >
@@ -63,9 +63,10 @@ export function Message({
         </header>
         <div className="flex min-w-0 flex-col gap-2">{children}</div>
         {actions === undefined ? null : (
-          // Quiet until the turn has the pointer or the focus; always there on a touch screen.
+          // In the gap under the turn, so it takes no room. Hidden and unclickable until the turn
+          // has the pointer or the focus, which still reaches it; always there on a touch screen.
           <div
-            className="flex items-center gap-1 opacity-0 group-focus-within/turn:opacity-100 group-hover/turn:opacity-100 [@media(hover:none)]:opacity-100"
+            className="pointer-events-none absolute top-full -left-1.5 flex items-center gap-1 opacity-0 group-focus-within/turn:pointer-events-auto group-focus-within/turn:opacity-100 group-hover/turn:pointer-events-auto group-hover/turn:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100"
             data-slot="turn-actions"
           >
             {actions}

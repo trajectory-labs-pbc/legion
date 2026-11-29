@@ -387,9 +387,14 @@ describe("AgentConversation", () => {
     ]);
     const reply = (await screen.findByText("Merged.")).closest("article") as HTMLElement;
     const row = reply.querySelector("[data-slot=turn-actions]");
-    // Hidden until the pointer or the focus is on the turn.
+    // In the gap under the turn, taking no room, and hidden until the pointer or the focus is on
+    // the turn.
+    expect(reply.className.split(" ")).toContain("relative");
     expect(row?.className.split(" ")).toEqual(
       expect.arrayContaining([
+        "absolute",
+        "top-full",
+        "pointer-events-none",
         "opacity-0",
         "group-hover/turn:opacity-100",
         "group-focus-within/turn:opacity-100",
