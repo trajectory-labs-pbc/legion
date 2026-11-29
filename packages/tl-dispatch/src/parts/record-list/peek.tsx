@@ -1,25 +1,16 @@
 import { Pane } from "@legion/ui/blocks/pane";
-import { KbdSequence } from "@legion/ui/components/kbd";
 import { panelMotion } from "@legion/ui/lib/overlay-styles";
 import { cn } from "@legion/ui/lib/utils";
 import type { ReactNode } from "react";
 
 import type { CommandId } from "@/commands/app-catalog";
 import { CommandButton } from "@/commands/command-button";
-import { useCommandShortcut } from "@/commands/use-command";
 
 /** Where a peek sits (IV3): from 1280 px a 480 px column beside the list, as the Inbox's pane is,
  *  so the list's rows end, with their marks and their ends, where it starts; below, 480 px over
  *  the list at its right, and the whole list below 768 px. */
 export const PEEK_PLACE =
   "absolute inset-y-0 right-0 z-20 w-120 max-w-full max-md:w-full xl:static xl:shrink-0";
-
-/** A command's first key beside its button, so the foot's action shows it at rest; a touch
- *  screen has no key to press, so it shows none there. */
-export function KeyHint({ commandId }: { commandId: CommandId }): ReactNode {
-  const steps = useCommandShortcut(commandId);
-  return steps === null ? null : <KbdSequence className="pointer-coarse:hidden" steps={steps} />;
-}
 
 /**
  * The peek (IV3): the record's `Pane` over the list, under the view header. It fades in

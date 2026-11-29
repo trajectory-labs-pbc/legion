@@ -72,6 +72,18 @@ describe("CommandButton", () => {
     expect(search?.querySelector("[data-slot=button-key]")).toBeNull();
   });
 
+  test("on a primary button the key takes the label's colour, where the muted tone is too faint", () => {
+    const { container } = mount(
+      <>
+        <Shell fired={[]} />
+        <CommandButton commandId="global.create" showKey variant="default" />
+      </>
+    );
+    const key = container.querySelector<HTMLElement>("[data-slot=button-key]");
+    expect(key?.textContent).toBe("C");
+    expect(key?.classList.contains("text-muted-foreground")).toBe(false);
+  });
+
   test("a label replaces the catalog's and keeps the command's run", () => {
     const fired: string[] = [];
     const { container } = mount(
