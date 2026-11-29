@@ -17,6 +17,7 @@ import { routes } from "@/navigation/routes";
 import { Markdown } from "@/parts/markdown";
 import { PageFailure } from "@/parts/read-view";
 import { DocumentBreadcrumb, RecordCopies, recordHref } from "@/parts/refs";
+import { MD_VIEWPORT_QUERY, useMediaQuery } from "@/upstream/shell";
 
 import { DocumentAsk, DocumentAsks } from "./ask";
 import { type DocumentSection, documentSections, sectionOf, withoutTitle } from "./sections";
@@ -77,6 +78,8 @@ export function DocumentReadView({ project, slug }: { project: string; slug: str
   const read = useDocumentRead(project, slug);
   const navigate = usePageNavigate();
   const sectionElements = useRef(new Map<number, HTMLElement>());
+  // One Edit at a time: below 1280 px upstream's stylesheet shows every button, over `hidden`.
+  const wide = useMediaQuery(MD_VIEWPORT_QUERY);
   useRegisterCommands(
     appCatalog,
     "document-read",
@@ -130,13 +133,11 @@ export function DocumentReadView({ project, slug }: { project: string; slug: str
                   reference={{ kind: "document", project, slug }}
                 />
                 {/* A phone's bar keeps Edit as its pencil, so the way back keeps its words. */}
-                <CommandButton className="max-md:hidden" commandId="document-read.edit" size="sm" />
-                <CommandButton
-                  className="md:hidden"
-                  commandId="document-read.edit"
-                  data-hit-area
-                  size="icon-sm"
-                />
+                {wide ? (
+                  <CommandButton commandId="document-read.edit" size="sm" />
+                ) : (
+                  <CommandButton commandId="document-read.edit" data-hit-area size="icon-sm" />
+                )}
               </>
             }
           />

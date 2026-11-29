@@ -21,10 +21,12 @@ import {
   runOutcome,
   runsFailedFirst,
   useDeliveryTimeline,
+  useTimelineAnsweredAt,
 } from "@/data/delivery";
 import { useAddress } from "@/navigation/hooks";
 import { DeliverySettingsForm } from "@/parts/delivery-settings";
 import { PullRequestLink, PullRequestRef } from "@/parts/refs";
+import { SourceFreshness } from "@/parts/source-freshness";
 import { useDocumentTitle } from "@/upstream/shell";
 import {
   ChartSlot,
@@ -246,7 +248,7 @@ export function DeliveryBody({ data }: { data: DeliveryTimelineWithMeasures }): 
   const prs = data.prs ?? [];
   const merges = [...prs].sort((a, b) => (b.merged_at ?? "").localeCompare(a.merged_at ?? ""));
   return (
-    <div className="flex flex-col gap-6 overflow-y-auto px-gutter py-6 *:shrink-0">
+    <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-gutter py-6 *:shrink-0">
       <Measures data={data} />
       {prs.length === 0 && (data.runs ?? []).length === 0 ? null : (
         <section aria-labelledby="delivery-timeline" className="flex flex-col gap-3">
@@ -329,6 +331,7 @@ export function DeliveryPage(): ReactNode {
   useDocumentTitle("Delivery · Dispatch");
   const { search } = useAddress();
   const read = useDeliveryTimeline(search);
+  const answeredAt = useTimelineAnsweredAt(search);
   const { control, range } = useWindowControl();
   const notSetUp = isNotSetUp(read);
   return (
@@ -336,7 +339,12 @@ export function DeliveryPage(): ReactNode {
       <DeliveryHeader current="delivery" end={notSetUp ? null : control} />
       {notSetUp ? null : range}
       <DeliveryRead noun="the delivery timeline" read={read} setUp={<DeliverySetUp />}>
-        {(data) => <DeliveryBody data={data} />}
+        {(data) => (
+          <>
+            <DeliveryBody data={data} />
+            <SourceFreshness freshness={data.freshness} readAtMs={answeredAt} />
+          </>
+        )}
       </DeliveryRead>
     </section>
   );

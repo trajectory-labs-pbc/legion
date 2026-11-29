@@ -78,7 +78,9 @@ export function AskAnswerForm({
   const { list, field } = useReferenceField(answer.note);
   const hintId = useId();
   return (
-    <form className="contents" onSubmit={answer.submit} ref={formRef}>
+    // One form, its options and its box 12 px apart wherever it is drawn: a document's ask, the
+    // Inbox pane.
+    <form className="flex flex-col gap-3" onSubmit={answer.submit} ref={formRef}>
       <AskOptions answer={answer} />
       {/* The chat's message box: the muted fill, the border's 1 px edge, the large corner. The
           reference list `@`, `#` or `[[` opens stands above it, as over the composer. */}
