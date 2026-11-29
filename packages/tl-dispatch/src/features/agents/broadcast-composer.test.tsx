@@ -193,7 +193,7 @@ test("Send makes the broadcast in the mode picked, leaving out who does not take
   expect(where()).toContain('"session_id":"reviewer-session"');
 });
 
-test("Ctrl+Enter in the message sends it, and sends nothing while Send refuses", async () => {
+test("AGT-10 Ctrl+Enter in the message sends it, and sends nothing while Send refuses", async () => {
   const user = userEvent.setup();
   const asked = broadcasts(() => new Promise<Response>(() => {}));
   await draw();

@@ -1,6 +1,6 @@
-# Agents list parity: upstream's filter bar against the fork's
+# Agents list parity: upstream's filter bar and broadcast composer against the fork's
 
-The behaviours of the filter bar of upstream's Agents page (`/agents`) that the fork's Agents page keeps, each rebuilt.
+The behaviours of the filter bar and the broadcast composer of upstream's Agents page (`/agents`) that the fork's Agents page keeps, each rebuilt.
 The list was read from upstream's `features/agents/AgentsPage.tsx`, `agent-search.ts` and `keyboard.ts`.
 
 `scripts/check-parity.ts` holds this list to the tests. Each row of a rebuilt region gets a test whose name starts with its ID.
@@ -9,6 +9,7 @@ The list was read from upstream's `features/agents/AgentsPage.tsx`, `agent-searc
 | --- | --- |
 | Filters | yes |
 | Keys | yes |
+| Broadcast | yes |
 
 | ID | Region | Item | Mark | Note |
 | --- | --- | --- | --- | --- |
@@ -21,3 +22,4 @@ The list was read from upstream's `features/agents/AgentsPage.tsx`, `agent-searc
 | AGT-7 | Filters | A value the address names that no live agent holds is listed, so it can be unticked. | | |
 | AGT-8 | Filters | A box over a field's values narrows them by what is typed, and says "No machine matches that." when nothing does. | changed | The fork draws the box only over a list of more than seven values; a shorter one is read at a glance. |
 | AGT-9 | Keys | `/` moves the focus to the search box; off the page it opens the palette. | | |
+| AGT-10 | Broadcast | The composer's Send sends the broadcast, and refuses while it reaches nobody. | changed | Upstream binds no key to it; the fork's Send also takes `$mod+Enter`, as the answer boxes' Send does, since Enter starts a new line of the message. |
