@@ -8,18 +8,22 @@ export type {
 } from "@legion/contracts";
 export {
   DELIVERY_CAPABILITIES,
+  DISPATCH_SCOPES,
+  DISPATCH_TOKEN_SCOPES,
   ISSUE_STATUSES,
   type IssueStatus,
   isIssueStatus,
 } from "@legion/contracts";
 export type {
   Agent,
+  AgentToken,
   ApproverGrantResp,
   ArchitectureSource,
   Ask,
   AskAnswerWithTrees,
   AskUrgency,
   AuthenticatedUser,
+  CreatedAgentToken,
   CredentialPendingResponse,
   CredentialPendingRow,
   DecisionResponse,
@@ -32,6 +36,8 @@ export type {
   DeliveryTimelineWithMeasures,
   DeliveryTiming,
   DispatchEvent,
+  DispatchScope,
+  DispatchTokenScope,
   DisplayTree,
   InboxRow,
   IssueDetails,

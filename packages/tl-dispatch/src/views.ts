@@ -73,6 +73,7 @@ export const replacedViews: readonly string[] = [
   "features/credentials/SignInsSection.tsx",
   "features/delivery/DeliverySettingsForm.tsx",
   "features/issue-page/IssuePagePreference.tsx",
+  "features/settings/AgentTokensSection.tsx",
   "features/settings/ArchitectureSourcesSection.tsx",
   "features/settings/LegionDaemonsSection.tsx",
   "features/settings/ProjectSelect.tsx",

@@ -787,5 +787,17 @@
     "sha256": "5a9c7302529cadffe3d587f7b43d15ef4fa3a9ef0727cbb5ebd1c136dfc421a9",
     "outcome": "ported",
     "reason": "Settings' Legion daemons are the fork's settings section, table and form"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/settings/AgentTokensSection.tsx",
+    "part": "*",
+    "copy": "src/features/settings/agent-tokens.tsx",
+    "also": [
+      "src/data/agent-tokens.ts"
+    ],
+    "commit": "46dfeeae528974d753967848b5f7174d42398044",
+    "sha256": "b6ed63598fe7da81a07815e731d2f7fa8248f2447ed4177c88c6151b6c6678a4",
+    "outcome": "ported",
+    "reason": "Settings' agent tokens are the fork's settings section, with dialogs for its confirms"
   }
 ]
