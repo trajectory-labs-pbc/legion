@@ -43,6 +43,7 @@ describe("css reader", () => {
   test("reads no parenthesis in a quoted value, so the rest of the selector counts", () => {
     expect(specificity('.a:is([title="("])')).toBe(2000);
     expect(specificity(".a:is([title='(']) .b")).toBe(3000);
+    expect(specificity('.a:is([title="("]) .b')).toBe(3000);
   });
 
   test("the escape pattern reads an upper-case hex escape whole", () => {
