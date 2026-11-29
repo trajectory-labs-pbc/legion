@@ -13,7 +13,6 @@ import {
   KeyboardIcon,
   KeyRoundIcon,
   LinkIcon,
-  ListFilterIcon,
   LogOutIcon,
   PanelLeftIcon,
   PanelRightIcon,
@@ -160,19 +159,13 @@ export const APP_CONTEXTS = [
     ],
   },
   {
-    // The Agents list's own, in its page's scope: its Filter menu, which Linear opens with F.
+    // The Agents list's own, in its page's scope: its Filter menu, which Linear opens with F. Its
+    // icon is drawn by the menu's button alone: the catalog loads with the entry, which has no
+    // room for one more icon.
     name: "agents",
     parent: "global",
     scope: "agents",
-    commands: [
-      {
-        name: "filter",
-        label: "Filter",
-        keys: ["f"],
-        icon: ListFilterIcon,
-        group: COMMAND_GROUPS.list,
-      },
-    ],
+    commands: [{ name: "filter", label: "Filter", keys: ["f"], group: COMMAND_GROUPS.list }],
   },
   {
     // The live conversation with an agent. Registered only by the conversation in front, in the
