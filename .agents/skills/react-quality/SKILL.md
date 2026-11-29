@@ -125,26 +125,27 @@ A component starts no timer and adds no listener or observer in a bare effect: i
 ```tsx
 // Bad
 function PageFallback() {
-  const [after, setAfter] = useState(false);
+  const [due, setDue] = useState(false);
   useEffect(() => {
-    const timer = setTimeout(() => setAfter(true), 200);
+    const timer = setTimeout(() => setDue(true), SKELETON_DELAY_MS);
     return () => clearTimeout(timer);
   }, []);
-  return after ? <PageSkeleton label="Loading the page" /> : null;
+  return due ? <PageSkeleton label="Loading the page" /> : null;
 }
 
 // Good
-function useAfter(ms: number): boolean {
-  const [after, setAfter] = useState(false);
+// packages/tl-dispatch/src/loading/page-skeleton.tsx
+function useSkeletonDue(): boolean {
+  const [due, setDue] = useState(false);
   useEffect(() => {
-    const timer = setTimeout(() => setAfter(true), ms);
+    const timer = setTimeout(() => setDue(true), SKELETON_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [ms]);
-  return after;
+  }, []);
+  return due;
 }
 
 function PageFallback() {
-  return useAfter(200) ? <PageSkeleton label="Loading the page" /> : null;
+  return useSkeletonDue() ? <PageSkeleton label="Loading the page" /> : null;
 }
 ```
 
