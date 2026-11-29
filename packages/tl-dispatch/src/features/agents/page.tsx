@@ -10,6 +10,7 @@ import { type AgentRowFacts, useAgentsList } from "@/data/agents";
 import { usePageNavigate, usePageSearch } from "@/navigation/hooks";
 import { routes } from "@/navigation/routes";
 import { useFoldGroups } from "@/parts/fold-group";
+import { NeedsYouMark } from "@/parts/needs-you";
 import { ReadView } from "@/parts/read-view";
 import { useRecordList } from "@/parts/record-list";
 import { AgentLink } from "@/parts/refs";
@@ -73,8 +74,17 @@ export function AgentsListPage(): ReactNode {
     groups.map((group) => ({
       key: group.group,
       count: group.rows.length,
-      // The state its rows share, as a row draws it (LR7); Needs you's rows each carry a count.
-      glyph: group.group === "needs-you" ? undefined : <GroupGlyph group={group.group} />,
+      // The state its rows share, as a row draws it (LR7): Needs you's rows each carry a count,
+      // so its band carries their sum.
+      glyph:
+        group.group === "needs-you" ? (
+          <NeedsYouMark
+            count={group.rows.reduce((sum, row) => sum + row.needsYou, 0)}
+            size="slot"
+          />
+        ) : (
+          <GroupGlyph group={group.group} />
+        ),
       title: group.label,
       rows: group.rows,
     })),
