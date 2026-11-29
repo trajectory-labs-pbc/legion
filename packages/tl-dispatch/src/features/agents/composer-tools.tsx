@@ -7,12 +7,9 @@ import { LabelTooltip } from "@/commands/hotkey-tooltip";
 
 import type { useAgentConversation } from "@/data/agent-conversation";
 import type { SettingControl, SwitchRequest } from "@/data/session-settings";
-import { ComposerHelp, type ComposerList, PickerMenu } from "@/parts/conversation";
+import { ComposerHelp, type ComposerList, PickerMenu, referenceList } from "@/parts/conversation";
 
 type Conversation = ReturnType<typeof useAgentConversation>;
-
-/** The key that lists a reference row's parts, as its control does (upstream's picker keys). */
-export const PARTS_KEY = "Right arrow";
 
 /** The tooltip of the machine's name in the row under the box. */
 export const MACHINE_LABEL = "The machine this session runs on";
@@ -166,32 +163,7 @@ function PlaceLine({ place }: { place: Conversation["place"] }): ReactNode {
  *  `[[` opened, else the `/` commands. */
 export function composerList(conversation: Conversation, id: string): ComposerList | undefined {
   const { references, slash } = conversation;
-  if (references.open) {
-    return {
-      id,
-      activeId: references.rows.length === 0 ? undefined : triggerRowId(id, references.active),
-      element: (
-        <TriggerList
-          active={references.active}
-          id={id}
-          label="References"
-          notes={references.notes}
-          onHighlight={references.highlight}
-          onPick={references.pick}
-          rows={references.rows.map((row, index) => ({
-            id: row.id,
-            label: row.label,
-            description: row.detail,
-            group: row.group,
-            action:
-              row.parts === undefined
-                ? undefined
-                : { label: row.parts, key: PARTS_KEY, onPress: () => references.openParts(index) },
-          }))}
-        />
-      ),
-    };
-  }
+  if (references.open) return referenceList(references, id);
   if (!slash.open) return undefined;
   return {
     id,

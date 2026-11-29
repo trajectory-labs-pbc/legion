@@ -1,7 +1,7 @@
 import type { FormEvent } from "react";
 
 import { api } from "@/upstream/api";
-import type { InboxRow } from "@/upstream/contract";
+import type { Ask, InboxRow } from "@/upstream/contract";
 import { useAskAnswerForm } from "@/upstream/logic/inbox";
 
 type FormOptions = Parameters<typeof useAskAnswerForm>[0];
@@ -36,15 +36,17 @@ export interface AskAnswer {
 
 /**
  * Upstream's answer form for one ask, unchanged: the same draft, the same write, and the row
- * leaves the list at once. `onAnswered` runs once the server records the answer.
+ * leaves the list at once. An Inbox row brings its thread; an ask read elsewhere, such as a
+ * document's, reads its thread as upstream's card does. `onAnswered` runs once the server records
+ * the answer.
  */
-export function useAskAnswer(ask: InboxRow, onAnswered?: (id: string) => void): AskAnswer {
+export function useAskAnswer(ask: InboxRow | Ask, onAnswered?: (id: string) => void): AskAnswer {
   const form = useAskAnswerForm({
     ask,
     answer,
     createReply,
     getAskThread,
-    initialThread: { ask, ...ask.thread },
+    initialThread: "thread" in ask ? { ask, ...ask.thread } : undefined,
     onAnswered,
   });
   return {

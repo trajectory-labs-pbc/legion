@@ -74,7 +74,8 @@ export function RecordCopies({ link, id, reference, title }: Copies): ReactNode 
     <span className="flex shrink-0 items-center gap-1" data-slot="record-copies">
       {(Object.keys(DONE) as Copy[]).map((what) =>
         texts[what] === undefined ? null : (
-          <CommandButton commandId={`record.${what}`} key={what} size="icon-sm" />
+          // Below 1280 px the finger's 44 px is a box round the 28 px button, not its size.
+          <CommandButton commandId={`record.${what}`} data-hit-area key={what} size="icon-sm" />
         )
       )}
     </span>
