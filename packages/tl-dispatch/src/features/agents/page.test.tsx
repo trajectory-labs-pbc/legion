@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
 
 import type { Agent, InboxRow } from "@/upstream/contract";
 import { KeymapProvider } from "@/upstream/shell";
 import { renderApp } from "../../../tests/app";
+import { ShellKeys } from "../../../tests/global-shell";
 import { answerReads, json, waitFor } from "../../../tests/network";
 import { settle } from "../../../tests/react";
 import { installFakeLiveSockets, issueAsk } from "../../../tests/upstream";
@@ -350,11 +351,14 @@ describe("the Agents page's search box", () => {
     expect(await screen.findByRole("menu", {}, { timeout: 300 }).catch(() => null)).toBeNull();
   });
 
-  test("AGT-9 / on the list leaves the box alone: it is the palette's key", async () => {
+  test("AGT-9 / on the list moves the focus to the box, types nothing and opens no palette", async () => {
+    const opened: string[] = [];
+    mounted.push(render(<ShellKeys opened={opened} />));
     await draw("/agents");
     await userEvent.keyboard("/");
-    expect(document.activeElement).not.toBe(box());
+    expect(document.activeElement).toBe(box());
     expect(box().value).toBe("");
+    expect(opened).toEqual([]);
   });
 });
 

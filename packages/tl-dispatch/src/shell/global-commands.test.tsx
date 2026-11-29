@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { useRef } from "react";
 import { appCatalog } from "@/commands/app-catalog";
 import { UNDER_OVERLAY } from "@/commands/bindings";
+import { usePageSearchBox } from "@/commands/page-search";
 import { appKeymap } from "@/upstream/keys";
 import { render, settle } from "../../tests/react";
 import { type GlobalActions, useGlobalCommands } from "./global-commands";
@@ -93,6 +95,22 @@ describe("the shell's global commands", () => {
       "sidebar",
       "margin",
     ]);
+  });
+
+  test("/ focuses the page's search box where it has one, and opens the palette where none", () => {
+    const { calls } = setup();
+    function Box() {
+      const ref = useRef<HTMLInputElement>(null);
+      usePageSearchBox(ref);
+      return <input aria-label="Page search" ref={ref} />;
+    }
+    const box = render(<Box />);
+    press("/");
+    expect(document.activeElement).toBe(box.getByLabelText("Page search"));
+    expect(calls).toEqual([]);
+    box.unmount();
+    press("/");
+    expect(calls).toEqual(["search"]);
   });
 
   test("an absent action shuts its gate: the key does nothing until it is given", () => {
