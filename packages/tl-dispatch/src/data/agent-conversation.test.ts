@@ -190,12 +190,12 @@ describe("deliveryChoice", () => {
   });
 
   test("LV-11 no such line for a session that takes a mode, one the list lacks, or an old list", () => {
-    expect(deliveryChoice({ capabilities: ["aside"], current: true, picked: null }).noDelivery).toBe(
-      undefined
-    );
-    expect(deliveryChoice({ capabilities: undefined, current: true, picked: null }).noDelivery).toBe(
-      undefined
-    );
+    expect(
+      deliveryChoice({ capabilities: ["aside"], current: true, picked: null }).noDelivery
+    ).toBe(undefined);
+    expect(
+      deliveryChoice({ capabilities: undefined, current: true, picked: null }).noDelivery
+    ).toBe(undefined);
     expect(deliveryChoice({ capabilities: [], current: false, picked: null }).noDelivery).toBe(
       undefined
     );

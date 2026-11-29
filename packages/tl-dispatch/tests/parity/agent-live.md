@@ -2,7 +2,7 @@
 
 The list was read from upstream's code and tests at the prototype's head `498750d4e`. Each row of a rebuilt region gets a test whose name starts with its id.
 
-Summary: upstream's live view has 79 features here. The prototype has 23, has 17 partly, and is missing 39. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
+Summary: upstream's live view has 79 features here. The prototype has 26, has 17 partly, and is missing 36. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
 
 Short names in the table:
 - `AV/` is `dispatch/web/src/features/agent-view/`, and `CV/` is `dispatch/web/src/features/conversation/`.
@@ -65,10 +65,10 @@ Short names in the table:
 | LV-35 | Composer | The draft stays with its session, across a move to another and a sleep | untested | Prototype: Has (`proto/data/agent-conversation.ts:206`). Upstream: `AV/AgentRuntimeThread.tsx:264`; `ACP.test:2773,2793` |
 | LV-36 | Composer | Delivery mode picker: Send, Aside, BTW, narrowed to what the session takes |  | Prototype: Has: a menu in the composer's foot row (`proto/parts/conversation/delivery-mode-picker.tsx`). Upstream: `ACP:204-215,510`; `ACP.test:865,2897` |
 | LV-37 | Composer | Each press is its own keyed write, sent behind the earlier ones; leaving the view leaves it being tried | untested | Prototype: Has, through upstream's hook. Upstream: `CV/useSessionSends.ts`; `ACP.test:935,976,1028,2703` |
-| LV-38 | Turn | A message not yet made shows as "Your message" with its state: Waiting to send, Sending…, Still sending | untested | Prototype: Partly: a bubble with Queued, Sending, Still sending or Not sent. Upstream: `CV/PendingSendTurn.tsx`; `ACP.test:1028,2628` |
-| LV-39 | Turn | A refused send says why, with Retry and Discard | untested | Prototype: Missing: "Not sent" and no control, so the message is stuck. Upstream: `CV/PendingSendTurn.tsx:54-74`; `ACP.test:1091,2600` |
-| LV-40 | Turn | A late send offers Stop trying | untested | Prototype: Missing. Upstream: `CV/PendingSendTurn.tsx:109`; `ACP.test:1126` |
-| LV-41 | Turn | A waiting send offers Discard, and says when it waits on a sign-out in another tab | untested | Prototype: Missing. Upstream: `CV/PendingSendTurn.tsx:76-103` |
+| LV-38 | Turn | A message not yet made shows as "Your message" with its state: Waiting to send, Sending…, Still sending |  | Prototype: Partly: a bubble with upstream's state words (Waiting to send, Sending…, Still sending), without the "Your message" label. Upstream: `CV/PendingSendTurn.tsx`; `ACP.test:1028,2628` |
+| LV-39 | Turn | A refused send says why, with Retry and Discard |  | Prototype: Has: the reason under the message, with Retry and Discard (`proto/data/held-send.ts`, `proto/parts/conversation/pending-send-line.tsx`). Upstream: `CV/PendingSendTurn.tsx:54-74`; `ACP.test:1091,2600` |
+| LV-40 | Turn | A late send offers Stop trying |  | Prototype: Has: Stop trying, then Stopping… that takes no press. Upstream: `CV/PendingSendTurn.tsx:109`; `ACP.test:1126` |
+| LV-41 | Turn | A waiting send offers Discard, and says when it waits on a sign-out in another tab |  | Prototype: Has. Upstream: `CV/PendingSendTurn.tsx:76-103` |
 | LV-42 | Composer | A hint line under the box: how to open the pickers and who a pick tells | untested | Prototype: Missing. Upstream: `AV/AgentThread.tsx:671`; `AV/AgentThread.refs.test:498` |
 | LV-43 | Triggers | `/` lists the session's own commands, filtered as typed, 50 at most, each description whole | untested | Prototype: Missing. Upstream: `AV/AgentThread.tsx:331-430`; `ACP.test:1507,1595,1750` |
 | LV-44 | Triggers | `/` opens at the start, after a space or a line break, never inside a word | untested | Prototype: Missing. Upstream: `AV/AgentThread.tsx:291`; `ACP.test:1690` |

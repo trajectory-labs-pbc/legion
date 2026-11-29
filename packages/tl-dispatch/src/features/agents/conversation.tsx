@@ -18,11 +18,13 @@ import {
   type TurnState,
   useAgentConversation,
 } from "@/data/agent-conversation";
+import { heldSendLine } from "@/data/held-send";
 import {
   Composer,
   DeliveryModePicker,
   Message,
   MessageList,
+  PendingSendLine,
   Reasoning,
   Tool,
   TurnsSkeleton,
@@ -87,13 +89,41 @@ function StepView({ step }: { step: Step }): ReactNode {
   );
 }
 
-function TurnView({ turn, now }: { turn: Turn; now: Date }): ReactNode {
+type Sends = ReturnType<typeof useAgentConversation>["sends"];
+
+/** Where a message not yet made stands, with Retry, Discard or Stop trying as it allows. */
+function HeldSendState({
+  held,
+  sends,
+}: {
+  held: NonNullable<Turn["held"]>;
+  sends: Sends;
+}): ReactNode {
+  const line = heldSendLine(held);
+  return (
+    <PendingSendLine
+      failed={line.failed}
+      onDiscard={line.discard ? () => sends.discard(held) : undefined}
+      onRetry={line.retry ? () => sends.retry(held) : undefined}
+      stop={
+        line.stop === undefined
+          ? undefined
+          : { onStop: () => sends.stop(held), stopping: line.stop === "stopping" }
+      }
+      text={line.text}
+    />
+  );
+}
+
+function TurnView({ turn, now, sends }: { turn: Turn; now: Date; sends: Sends }): ReactNode {
   return (
     <Message
       from={turn.from}
       name={turn.author}
       state={
-        turn.state === undefined ? undefined : (
+        turn.held !== undefined ? (
+          <HeldSendState held={turn.held} sends={sends} />
+        ) : turn.state === undefined ? undefined : (
           <Text
             className={turn.state === "not-sent" ? "text-danger" : undefined}
             size="caption"
@@ -166,7 +196,9 @@ export function AgentConversation({
             title="Nothing yet"
           />
         ) : (
-          conversation.turns.map((turn) => <TurnView key={turn.key} now={now} turn={turn} />)
+          conversation.turns.map((turn) => (
+            <TurnView key={turn.key} now={now} sends={conversation.sends} turn={turn} />
+          ))
         )}
       </MessageList>
       <Composer
