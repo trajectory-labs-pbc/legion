@@ -39,8 +39,9 @@ function Block({ tool, label, text }: { tool: string; label: string; text: strin
 
 /**
  * A tool call as one step of its turn's trace (LV-28): folded, its title says what ran and how it
- * went ("Ran bash bun test", "Failed to run read a.ts"), with a spinner while it runs and a red
- * mark when it failed (LV-29). It opens to what went in, "(no arguments)" for a call with none
+ * went ("Ran bash bun test", "Failed to run read a.ts"), the tool and its command one muted mono
+ * run, with a spinner while it runs and a red mark when it failed (LV-29). Below 1280 px the
+ * finger's 44 px is a box drawn around the 28 px line (`data-hit-area`), not its height. It opens to what went in, "(no arguments)" for a call with none
  * (LV-30), and what came out.
  */
 export function Tool({
@@ -59,7 +60,7 @@ export function Tool({
 }): ReactNode {
   return (
     <TraceCollapsible data-tool-state={state}>
-      <TraceCollapsibleTrigger>
+      <TraceCollapsibleTrigger data-hit-area>
         <TraceLine
           status={state === "running" ? "running" : state === "failed" ? "error" : undefined}
         >
@@ -67,8 +68,8 @@ export function Tool({
             <WrenchIcon />
           </TraceIcon>
           <TraceTitle>
-            {STATE_WORDS[state]} <span className="font-mono text-foreground">{name}</span>{" "}
-            <span className="font-mono">{summary}</span>
+            {STATE_WORDS[state]}{" "}
+            <span className="font-mono">{summary === "" ? name : `${name} ${summary}`}</span>
           </TraceTitle>
         </TraceLine>
       </TraceCollapsibleTrigger>
