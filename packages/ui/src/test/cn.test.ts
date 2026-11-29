@@ -25,6 +25,8 @@ const GROUPS = new Map([
   ["shadow", ["shadow", "lg"]],
   ["spacing", ["h", "10"]],
 ] as const);
+// The aliases cn reads right without the theme: a colour, a font family and a default.
+const READ_WITHOUT_THE_THEME = [/^--color-/, /^--font-(?!weight-)/, /^--default-/];
 // The theme's token classes: every alias in its `@theme` blocks, as a layer, a fade, the disabled
 // look, a corner, a shadow or a row height. Each holds its class, a size of its group and its
 // namespace.
@@ -46,6 +48,20 @@ describe("cn", () => {
     expect(TOKENS.map(([token]) => token)).toEqual(
       expect.arrayContaining(["z-overlay", "rounded-badge", "rounded-lg", "shadow-popover"])
     );
+  });
+
+  // cn reads a class of a namespace it does not know as something else: `text-caption` as a colour.
+  it("knows the namespace of every alias of the theme", () => {
+    const unknown = aliases.filter(
+      (alias) =>
+        ![...GROUPS.keys()].some((namespace) => alias.startsWith(`--${namespace}-`)) &&
+        !READ_WITHOUT_THE_THEME.some((pattern) => pattern.test(alias))
+    );
+    expect(
+      unknown.map(
+        (alias) => `${alias}: add its namespace to GROUPS here and to NAMESPACES in cn-tables.ts`
+      )
+    ).toEqual([]);
   });
 
   // A caller's class replaces a part's token class of the same group, as it replaced a size.
