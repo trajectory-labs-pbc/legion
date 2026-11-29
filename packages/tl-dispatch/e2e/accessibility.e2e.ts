@@ -15,9 +15,8 @@
 // the pages the fork draws, at 390, 768 and 1440 px, each fits the window, and no box in it scrolls
 // or clips content wider than itself, as `wideBoxes` reads it (FR4). The walk reads the marks as
 // the scan does: an element is upstream's when its nearest mark is a `data-upstream-view` one, and
-// the fork's under a nearer `data-fork-view` mark or under none. The width check hides each
-// `data-upstream-view` mark that holds no fork mark, and keeps an upstream box that holds a fork
-// mark, since the fork's elements draw in it.
+// the fork's under a nearer `data-fork-view` mark or under none. The width check hides what
+// `hideLeftOut` names.
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator } from "@playwright/test";
 
@@ -398,8 +397,7 @@ const signedOutRegions: readonly Region[] = [
   },
 ];
 
-/** The pages the fork draws, each read at every width with each `data-upstream-view` mark that
- *  holds no fork mark, and what a region leaves out, hidden. */
+/** The pages the fork draws, each read at every width without what `hideLeftOut` hides. */
 const forkPages: readonly Region[] = [
   { ...onInbox, name: "Inbox's frame", selector: SHELL },
   machineLoginListed,
@@ -765,26 +763,30 @@ test("an input without its label inside a `data-upstream-view` mark is left out"
   expect(await scan(page, machineLogin)).toEqual([]);
 });
 
-// The run's own controls for the walk and the widths, on the machine login page: a button with no
-// outline, a thin one or one in another colour fails the walk, and content wider than the window
-// fails the width check at each width. The outline test's buttons and the scrolling box go in the
-// page's section, which sits in a fork mark inside the main region's upstream error boundary, so
-// the walk and the width check prove they read a fork mark inside an upstream one.
+// The run's own controls for the walk and the widths, on the machine login page: each test's name
+// says what the check does with what the test adds. The outline tests' buttons and the scrolling
+// box go in the page's section, which sits in a fork mark inside the main region's upstream error
+// boundary, so the walk and the width check prove they read a fork mark inside an upstream one.
+
+/** Adds a button named `name` to `parent`, with `outline` as its own outline and `className` as
+ *  its classes. */
+const appendButton = (parent: Locator, name: string, outline?: string, className?: string) =>
+  parent.evaluate(
+    (at, made) => {
+      const button = document.createElement("button");
+      button.textContent = made.name;
+      if (made.outline !== undefined) button.style.outline = made.outline;
+      if (made.className !== undefined) button.className = made.className;
+      at.append(button);
+    },
+    { name, outline, className }
+  );
 
 test("a control without FO1's outline fails the Tab walk", async ({ page }) => {
   await openRegion(page, machineLogin);
-  await machineLoginSection(page).evaluate((at) => {
-    for (const [name, outline] of [
-      ["No outline", "none"],
-      ["Thin outline", "1px solid var(--focus)"],
-      ["Other colour", "2px solid rgb(0, 128, 0)"],
-    ] as const) {
-      const button = document.createElement("button");
-      button.textContent = name;
-      button.style.outline = outline;
-      at.append(button);
-    }
-  });
+  await appendButton(machineLoginSection(page), "No outline", "none");
+  await appendButton(machineLoginSection(page), "Thin outline", "1px solid var(--focus)");
+  await appendButton(machineLoginSection(page), "Other colour", "2px solid rgb(0, 128, 0)");
   const unmarked = await walk(page, machineLogin);
   expect(unmarked.map(({ scheme, name }) => ({ scheme, name }))).toEqual([
     { scheme: "light", name: 'button "No outline"' },
@@ -800,32 +802,22 @@ test("a control without FO1's outline in an upstream widget's mark is left out o
   page,
 }) => {
   await openRegion(page, machineLogin);
-  await liveViewsMark(page).evaluate((at) => {
-    const button = document.createElement("button");
-    button.textContent = "Upstream control";
-    button.style.outline = "none";
-    at.append(button);
-  });
+  await appendButton(liveViewsMark(page), "Upstream control", "none");
   expect(await walk(page, machineLogin)).toEqual([]);
 });
 
 // packages/ui's ListRow draws FO1's outline on its `::before`, over the whole row, and none on the
-// row itself.
+// row itself: the button takes the classes of ListRow's content, and `relative` from its row.
 test("a control that draws FO1's outline on its `::before` passes the Tab walk", async ({
   page,
 }) => {
   await openRegion(page, machineLogin);
-  await page.addStyleTag({
-    content:
-      '.outline-before { position: relative; } .outline-before:focus-visible::before { content: ""; position: absolute; inset: 0; outline: 2px solid var(--focus); outline-offset: -2px; }',
-  });
-  await machineLoginSection(page).evaluate((at) => {
-    const button = document.createElement("button");
-    button.textContent = "Outline before";
-    button.className = "outline-before";
-    button.style.outline = "none";
-    at.append(button);
-  });
+  await appendButton(
+    machineLoginSection(page),
+    "Outline before",
+    undefined,
+    "relative outline-none before:absolute before:inset-0 focus-visible:before:outline-2 focus-visible:before:-outline-offset-2 focus-visible:before:outline-focus"
+  );
   expect(await walk(page, machineLogin)).toEqual([]);
 });
 
@@ -903,7 +895,6 @@ test("a box in an upstream widget's mark that mounts from 768 px is left out of 
   await resize(page, machineLogin, WIDTHS[1]);
   await machineLoginSection(page).evaluate((at) => {
     const mark = document.createElement("span");
-    mark.className = "contents";
     mark.dataset.upstreamView = "";
     mark.dataset.testid = "late-mark";
     at.append(mark);
