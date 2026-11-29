@@ -235,16 +235,19 @@ describe("the sidebar", () => {
         { ...PROJECT, key: "CORE2" },
         { ...PROJECT, key: "OPS", text: "Ops" },
         { ...PROJECT, key: "BARE", text: "" },
+        // Named as the nameless project's key reads: both rows show their keys.
+        { ...PROJECT, key: "LOUD", text: "BARE" },
       ]),
     };
     const container = mountView(data);
     const text = (key: string) =>
       container.querySelector(`a[href="/projects/${key}"]`)?.textContent ?? null;
-    expect([text("CORE"), text("CORE2"), text("OPS"), text("BARE")]).toEqual([
+    expect([text("CORE"), text("CORE2"), text("OPS"), text("BARE"), text("LOUD")]).toEqual([
       "CoreCORE",
       "CoreCORE2",
       "Ops",
       "BARE",
+      "BARELOUD",
     ]);
   });
 

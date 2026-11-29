@@ -108,8 +108,9 @@ function ProjectRows({
   items: readonly SidebarItem[];
   onNavigate: (() => void) | undefined;
 }) {
-  const texts = items.map((item) => item.text);
-  const repeated = new Set(texts.filter((text, index) => texts.indexOf(text) !== index));
+  // A nameless row shows its key, which another project can have as its name.
+  const shown = items.map((item) => item.text || item.key);
+  const repeated = new Set(shown.filter((text, index) => shown.indexOf(text) !== index));
   return (
     <ul className="flex flex-col gap-0.5">
       {items.map((item) => (
