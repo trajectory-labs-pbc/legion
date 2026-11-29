@@ -4,6 +4,7 @@ export type {
   KeyBinding,
   KeyBindingDescription,
   Keymap,
+  KeymapAction,
   KeymapOptions,
   KeymapScope,
 } from "@upstream-dispatch/features/shell/keymap";

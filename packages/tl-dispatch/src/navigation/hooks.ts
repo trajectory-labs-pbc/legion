@@ -31,6 +31,12 @@ export function usePageNavigate(): PageNavigate {
   );
 }
 
+/** Moves to an address that upstream wrote, such as a search hit's `href`. */
+export function useNavigateHref(): (href: string) => void {
+  const navigate = useNavigate();
+  return useCallback((href: string) => void navigate(href), [navigate]);
+}
+
 /** The params of the page the address is on. Called on another page, it throws. */
 export function usePageParams<Path extends string>(
   page: RoutePath<Path, string>

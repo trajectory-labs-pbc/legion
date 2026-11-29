@@ -45,6 +45,10 @@ export type {
   PriorityRow,
   Project,
   RecordResponse,
+  SearchAsk,
+  SearchOperator,
+  SearchResponse,
+  SearchResult,
   StateResponse,
   UserAgentStates,
 } from "@upstream-dispatch/api/types";

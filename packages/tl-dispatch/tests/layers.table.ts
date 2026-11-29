@@ -136,6 +136,8 @@ export const UPSTREAM_DOORS: Readonly<Record<string, string>> = {
 /** The names a `views/` or `widgets/` file gives unmarked, each with its reason (tests/layers.md). */
 export const UNMARKED: Readonly<Record<string, string>> = {
   LiveViewRoute: "renders null; the live view draws in MountedLiveViews",
+  ReferenceHostIs:
+    "a context: it draws its children, and tells the references in a search hit that the row is their control",
 };
 
 /** The libraries, and the parts of the UI package, that only their owners import, by name: a UI
@@ -197,6 +199,7 @@ export const BREAKS: Partial<Record<Rule, Readonly<Record<string, readonly strin
   "imports-are-readable": {
     "src/commands/engine-stack.test.ts": ["(not a literal)"],
     "src/commands/hotkey-tooltip.test.tsx": ["(not a literal)"],
+    "src/shell/search-palette.test.tsx": ["(not a literal)"],
   },
   "library-owners": {
     "src/features/machine-login/page.tsx": ["@tanstack/react-query"],
