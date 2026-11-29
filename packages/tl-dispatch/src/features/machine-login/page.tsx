@@ -61,6 +61,6 @@ export function MachineLoginRoute(): ReactNode {
       </div>
     );
   }
-  if (!served) return waiting ? null : <NotFound />;
+  if (!served) return capabilities.data === undefined ? null : <NotFound />;
   return code.data === undefined ? null : <code.data />;
 }
