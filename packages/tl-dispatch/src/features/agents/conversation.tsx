@@ -3,6 +3,7 @@ import { RecordTitle } from "@legion/ui/blocks/record-view";
 import { EmptyState } from "@legion/ui/blocks/states";
 import { Alert, AlertTitle } from "@legion/ui/components/alert";
 import { Button } from "@legion/ui/components/button";
+import { StateGlyph, type StateShape } from "@legion/ui/components/state-glyph";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
 import { Trace } from "@legion/ui/components/trace";
@@ -217,18 +218,19 @@ function TurnView({ turn, now, sends }: { turn: Turn; now: Date; sends: Sends })
 }
 
 const DOT_TONE: Record<PresenceView["tone"], string> = {
-  live: "bg-success",
+  live: "bg-foreground",
   waiting: "bg-faint-foreground",
   failed: "bg-danger",
 };
 
-/** The view's connection to the session, as a dot and words with a title (LV-4, LV-5). */
+/** The view's connection to the session, as a dot and words with a title (LV-4, LV-5): the dot
+ *  is the foreground's when live and takes a colour only when the connection failed. */
 function PresenceMark({ presence }: { presence: Presence }): ReactNode {
   const view = PRESENCE[presence];
   return (
     <span className="flex min-w-0 items-center gap-1.5" title={view.title}>
       <span aria-hidden className={cn("size-2 shrink-0 rounded-full", DOT_TONE[view.tone])} />
-      <Text className="truncate" data-testid="agent-presence" size="caption" tone="muted">
+      <Text className="truncate" data-testid="agent-presence" tone="muted">
         {view.kind === "connection" ? <span className="sr-only">Connection: </span> : null}
         {view.label}
       </Text>
@@ -240,9 +242,7 @@ function PresenceMark({ presence }: { presence: Presence }): ReactNode {
 function UnresponsiveNote({ lastSeen, now }: { lastSeen: Date | undefined; now: Date }): ReactNode {
   return (
     <Text
-      className="shrink-0"
       data-testid="agent-unresponsive"
-      size="caption"
       title={`This session has missed its heartbeats${lastSeen === undefined ? "" : ` since ${lastSeen.toLocaleString()}`}. It has not ended: it keeps its roles and claims, and messages sent to it are stored until it answers.`}
     >
       Unresponsive
@@ -260,42 +260,41 @@ function UnresponsiveNote({ lastSeen, now }: { lastSeen: Date | undefined; now: 
 function ListReadNote({ read }: { read: Exclude<ListRead, "current"> }): ReactNode {
   if (read === "refilling") {
     return (
-      <Text data-testid="agent-list-refilling" role="status" size="caption" tone="muted">
+      <Text data-testid="agent-list-refilling" role="status" tone="muted">
         {AGENT_LIST_REFILLING}
       </Text>
     );
   }
   if (read === "loading") {
     return (
-      <Text data-testid="agent-list-loading" size="caption" tone="muted">
+      <Text data-testid="agent-list-loading" tone="muted">
         Loading the live session list…
       </Text>
     );
   }
   return (
-    <Text data-testid="agent-list-unreachable" size="caption" tone="danger">
+    <Text data-testid="agent-list-unreachable" tone="danger">
       Could not check the live session list — Envoy listener unreachable.
     </Text>
   );
 }
 
-/** Filled, ringed, hollow and dashed: the running states read apart without colour. */
-const RUN_STATE_MARK: Record<RunState, string> = {
-  running: "bg-success",
-  unresponsive: "border-2 border-danger",
-  "not-running": "border-2 border-muted-foreground",
-  unknown: "border border-dashed border-muted-foreground",
+/** The running states in the Agents list's glyphs: a pie while it runs, the cross when it missed
+ *  its heartbeats, the dashed ring of a session not heard from, and a dot in it while unknown. */
+const RUN_STATE_SHAPE: Record<RunState, StateShape> = {
+  running: { kind: "pie", level: 2 },
+  unresponsive: { kind: "cross" },
+  "not-running": { kind: "dashed" },
+  unknown: { kind: "dashed-dot" },
 };
 
-/** Whether the agent runs, beside its name: a mark that names its state (LV-2). */
+/** Whether the agent runs, beside its name: a glyph that names its state (LV-2). */
 function RunStateMark({ state }: { state: RunState }): ReactNode {
   return (
-    <span
-      aria-label={RUN_STATE_LABEL[state]}
-      className={cn("size-2.5 shrink-0 rounded-full", RUN_STATE_MARK[state])}
+    <StateGlyph
       data-run-state={state}
-      role="img"
-      title={RUN_STATE_LABEL[state]}
+      label={RUN_STATE_LABEL[state]}
+      shape={RUN_STATE_SHAPE[state]}
     />
   );
 }
@@ -351,9 +350,23 @@ export function AgentConversation({
   const jumpRef = useRef<HTMLSpanElement>(null);
   useFootInset(jumpRef, front && !follow.atEnd, "page");
   const now = new Date();
-  // Lines about the conversation as a whole: a read that failed, a stream refused, and the
-  // session's silence above the turns it still shows (LV-9, LV-10, LV-13).
+  // Lines about the conversation as a whole, above the turns, so the bar keeps only the record's
+  // actions: the connection, the session list's word on it, a read that failed, a stream refused,
+  // and the session's silence above the turns it still shows (LV-4 to LV-7, LV-9, LV-10, LV-13).
   const lines = [
+    conversation.presence === undefined ? null : (
+      <PresenceMark key="presence" presence={conversation.presence} />
+    ),
+    conversation.unresponsive === undefined ? null : (
+      <UnresponsiveNote
+        key="unresponsive"
+        lastSeen={conversation.unresponsive.lastSeen}
+        now={now}
+      />
+    ),
+    conversation.listRead === "current" ? null : (
+      <ListReadNote key="list-read" read={conversation.listRead} />
+    ),
     conversation.storedFailed ? (
       <Text key="stored" tone="danger">
         Could not load your messages with this session.
@@ -375,27 +388,20 @@ export function AgentConversation({
       {front ? (
         <ConversationCommands canSend={conversation.canSend} send={conversation.send} />
       ) : null}
-      <RecordHeader
-        breadcrumb={<AgentBreadcrumb name={conversation.agentName} />}
-        end={
-          <>
-            {conversation.context === undefined ? null : <Context {...conversation.context} />}
-            {conversation.presence === undefined ? null : (
-              <PresenceMark presence={conversation.presence} />
-            )}
-            {conversation.unresponsive === undefined ? null : (
-              <UnresponsiveNote lastSeen={conversation.unresponsive.lastSeen} now={now} />
-            )}
-            {conversation.listRead === "current" ? null : (
-              <ListReadNote read={conversation.listRead} />
-            )}
-            <AgentPin name={conversation.agentName} sessionId={sessionId} />
-            {front ? <RecordCopies id={sessionId} title={conversation.agentName} /> : null}
-          </>
-        }
-      />
       <MessageList
         follow={follow}
+        header={
+          <RecordHeader
+            breadcrumb={<AgentBreadcrumb name={conversation.agentName} />}
+            end={
+              <>
+                {conversation.context === undefined ? null : <Context {...conversation.context} />}
+                <AgentPin name={conversation.agentName} sessionId={sessionId} />
+                {front ? <RecordCopies id={sessionId} title={conversation.agentName} /> : null}
+              </>
+            }
+          />
+        }
         jumpRef={jumpRef}
         label={`Conversation with ${conversation.agentName}`}
         notice={lines.length === 0 ? undefined : lines}

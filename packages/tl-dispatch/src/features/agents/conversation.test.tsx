@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import type { QueryClient } from "@tanstack/react-query";
-import { screen, waitFor as waitForExpectation, within } from "@testing-library/react";
+import { act, screen, waitFor as waitForExpectation, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 import { useRef } from "react";
@@ -389,7 +389,7 @@ describe("AgentConversation", () => {
     expect(
       screen
         .getByTitle("Connection to the session's conversation: Live")
-        .querySelector(".bg-success")
+        .querySelector(".bg-foreground")
     ).not.toBeNull();
   });
 
@@ -429,6 +429,10 @@ describe("AgentConversation", () => {
     expect(presence()).toBeNull();
     await nextRegistryRead(client, () => json({ code: "ENVOY_UNAVAILABLE", error: "down" }, 503));
     expect(screen.getByTestId("agent-list-unreachable")).toBeDefined();
+    // Facts about the session are lines above the turns; the bar keeps the record's actions.
+    for (const id of ["agent-list-unreachable", "agent-unresponsive"]) {
+      expect(screen.getByTestId(id).closest("[data-slot=record-header]")).toBeNull();
+    }
   });
 
   test("LV-9 a failed read of the messages Dispatch keeps says so", async () => {
@@ -487,6 +491,37 @@ describe("AgentConversation", () => {
       { v: 1, kind: "context-cleared", seq: 2 },
     ]);
     expect(screen.queryByTestId("session-context-ring")).toBeNull();
+  });
+
+  test("LV-1 the bar leads back to Agents, and names the agent only once the title scrolls out", async () => {
+    // happy-dom's observer never reports: this one reports what the test tells it.
+    const seen: { root?: Element | null; tell?: (out: boolean) => void } = {};
+    class Watch {
+      constructor(
+        tell: (entries: { isIntersecting: boolean }[]) => void,
+        options: { root: Element | null }
+      ) {
+        seen.root = options.root;
+        seen.tell = (out) => tell([{ isIntersecting: !out }]);
+      }
+      observe() {}
+      disconnect() {}
+    }
+    const real = window.IntersectionObserver;
+    Object.assign(window, { IntersectionObserver: Watch });
+    try {
+      await draw(true);
+      const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+      expect(within(crumbs).getByRole("link", { name: "Agents" })).toBeDefined();
+      expect(crumbs.textContent).toBe("Agents");
+      expect(seen.root).toBe(viewport());
+      act(() => seen.tell?.(true));
+      expect(crumbs.textContent).toBe("AgentsPlanner");
+      act(() => seen.tell?.(false));
+      expect(crumbs.textContent).toBe("Agents");
+    } finally {
+      Object.assign(window, { IntersectionObserver: real });
+    }
   });
 
   test("LV-2 the title names the agent with a mark for whether it runs, and links nowhere", async () => {
