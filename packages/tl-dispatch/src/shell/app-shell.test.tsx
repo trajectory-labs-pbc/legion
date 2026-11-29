@@ -453,6 +453,8 @@ describe("AppShell", () => {
       press({ key: "i", code: "KeyI" });
       await waitFor(() => menu() === null);
       expect(menu()).toBeNull();
+      // The drawer's code loads when it first opens.
+      await waitFor(() => document.body.querySelector('[data-testid="inbox-drawer"]') !== null);
       expect(document.body.querySelector('[data-testid="inbox-drawer"]')).not.toBeNull();
     });
   });

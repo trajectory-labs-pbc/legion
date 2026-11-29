@@ -7,6 +7,7 @@ export {
   stoppedWriteNote,
 } from "@upstream-dispatch/features/writes/keyed-write";
 export type {
+  KeyedPress,
   KeyedWriteOptions,
   KeyedWriteResult,
 } from "@upstream-dispatch/features/writes/useKeyedWrite";

@@ -1,0 +1,23 @@
+# Agents list parity: upstream's filter bar against the fork's
+
+The behaviours of the filter bar of upstream's Agents page (`/agents`) that the fork's Agents page keeps, each rebuilt.
+The list was read from upstream's `features/agents/AgentsPage.tsx`, `agent-search.ts` and `keyboard.ts`.
+
+`scripts/check-parity.ts` holds this list to the tests. Each row of a rebuilt region gets a test whose name starts with its ID.
+
+| Region | Rebuilt |
+| --- | --- |
+| Filters | yes |
+| Keys | yes |
+
+| ID | Region | Item | Mark | Note |
+| --- | --- | --- | --- | --- |
+| AGT-1 | Filters | `?machine=` takes a comma list of hosts and keeps the agents on any of them. | | |
+| AGT-2 | Filters | `?role=` takes a comma list of roles and keeps the agents that hold any of them. | | |
+| AGT-3 | Filters | The groups picked keep the agents in any of them. | changed | Upstream keeps the groups in the page's state; the fork writes them to `?group=`, so a reload and a link keep them. |
+| AGT-4 | Filters | `?q=` keeps the agents whose title, directory, machine, session or open ask's issue hold every word, in any case. | | |
+| AGT-5 | Filters | A search box shows `?q=`, and each keystroke writes it over the address entry. | | |
+| AGT-6 | Filters | Group, Machine and Role each list their values and take several at once. | changed | The fork's three fields share one Filter menu (`f`), as Linear's, where upstream draws a multi-select for each; each value adds how many live agents hold it. |
+| AGT-7 | Filters | A value the address names that no live agent holds is listed, so it can be unticked. | | |
+| AGT-8 | Filters | A box over a field's values narrows them by what is typed, and says "No machine matches that." when nothing does. | changed | The fork draws the box only over a list of more than seven values; a shorter one is read at a glance. |
+| AGT-9 | Keys | `/` moves the focus to the search box. | changed | `/` stays the palette key on every page, beside `$mod+k`; the search box is reached with a click or Tab. |
