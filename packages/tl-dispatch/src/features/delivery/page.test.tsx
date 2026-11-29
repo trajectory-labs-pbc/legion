@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { screen, within } from "@testing-library/react";
 
-import type { DeliveryPipelineResponse, DeliveryTimelineWithMeasures } from "@/data/delivery";
+import type {
+  DeliveryPipelineResponse,
+  DeliveryPR,
+  DeliveryRun,
+  DeliveryTimelineWithMeasures,
+} from "@/data/delivery";
 import { renderApp } from "../../../tests/app";
 import { DeliveryBody } from "./page";
 import { PipelineBody } from "./pipeline";
@@ -89,7 +94,114 @@ const quiet: DeliveryTimelineWithMeasures = {
   window: range,
 };
 
+const day = (date: string, deploys: number, partial = false) => ({
+  cancelled: 0,
+  concluded: deploys,
+  day: date,
+  deploys,
+  partial,
+  reached_production: deploys,
+  run_success_rate: null,
+});
+const run = (id: number, startedAt: string, overrides: Partial<DeliveryRun> = {}): DeliveryRun => ({
+  completed_at: startedAt,
+  conclusion: "success",
+  failed_jobs: null,
+  head_at: startedAt,
+  head_sha: `sha-${id}`,
+  id,
+  production: { completed_at: startedAt, conclusion: "success" },
+  prs: null,
+  root_failing_job: null,
+  started_at: startedAt,
+  url: `https://ci.example.com/runs/${id}`,
+  ...overrides,
+});
+const pr = (number: number, repo: string, overrides: Partial<DeliveryPR> = {}): DeliveryPR => ({
+  additions: null,
+  author: "ana",
+  components: null,
+  created_at: null,
+  deletions: null,
+  deploy_run: null,
+  deployed_at: null,
+  deployed_status: "waiting",
+  first_commit_at: null,
+  id: `${repo}#${number}`,
+  issue: null,
+  issue_title: null,
+  merged_at: "2026-11-01T09:00:00Z",
+  number,
+  parent_agent: null,
+  partial: false,
+  priority: null,
+  repo,
+  rework: false,
+  sessions: null,
+  title: `Change ${number}`,
+  unfetchable_reason: null,
+  url: `https://code.example.com/${repo}/pull/${number}`,
+  ...overrides,
+});
+
+/** Two days: on the first two merges in two repositories, one shipped by a deploy, and a run that
+ *  failed at its tests; on the second, still running, a rework merge that waits. */
+const busy: DeliveryTimelineWithMeasures = {
+  ...quiet,
+  window: { from: "2026-11-01T00:00:00Z", to: "2026-11-02T12:00:00Z" },
+  measures: {
+    ...quiet.measures,
+    targets: { ...quiet.measures.targets, deploys_per_day: 1 },
+    measures: {
+      ...quiet.measures.measures,
+      daily: [day("2026-11-01", 1), day("2026-11-02", 0, true)],
+    },
+  },
+  prs: [
+    pr(1, "api", { deployed_at: "2026-11-01T10:00:00Z", deployed_status: "deployed" }),
+    pr(2, "web"),
+    pr(3, "api", { merged_at: "2026-11-02T08:00:00Z", rework: true }),
+  ],
+  runs: [
+    run(10, "2026-11-01T09:30:00Z", { prs: [{ id: "api#1", title: "Change 1" }] }),
+    run(11, "2026-11-01T11:00:00Z", {
+      conclusion: "failure",
+      failed_jobs: [{ completed_at: "2026-11-01T11:10:00Z", name: "tests" }],
+      production: null,
+      root_failing_job: { completed_at: "2026-11-01T11:10:00Z", name: "tests" },
+    }),
+  ],
+};
+
+/** The texts a chart's points carry, as its hidden list gives them. */
+const pointsOf = (name: string) => {
+  const chart = screen.getByRole("img", { name });
+  const list = document.getElementById(chart.getAttribute("aria-describedby") ?? "");
+  return [...(list?.querySelectorAll("li") ?? [])].map((item) => item.textContent);
+};
+
 describe("Delivery", () => {
+  test("the deploys and merges are one day a column, in two lanes, each day's facts in its text", () => {
+    renderApp(<DeliveryBody data={busy} />);
+    const section = screen.getByRole("region", { name: "Deploys and merges" });
+    expect(section.querySelector("canvas, [data-testid=delivery-chart]")).toBeNull();
+    expect(pointsOf("Deploys and failed runs, each day")).toEqual([
+      "Nov 1: 1 deploy, target 1, 1 pull request shipped; 1 run failed: tests (met)",
+      "Nov 2: 0 deploys, target 1, 0 pull requests shipped (so far) (missed)",
+    ]);
+    expect(pointsOf("Merges and pull requests waiting for production, each day")).toEqual([
+      "Nov 1: 2 merged (1 api, 1 web); 1 waiting for production at the day's end",
+      "Nov 2: 1 merged, 1 rework; 2 waiting for production at the day's end (so far)",
+    ]);
+    // What waits for production is drawn faint behind the day's merges.
+    const merges = screen.getByRole("img", {
+      name: "Merges and pull requests waiting for production, each day",
+    });
+    expect(merges.querySelectorAll(".fill-track")).toHaveLength(2);
+    expect(within(section).getByText("Nov 1")).toBeTruthy();
+    expect(within(section).getByText("Nov 2")).toBeTruthy();
+  });
+
   test("a window with no merge and no run draws no timeline, not an empty chart", () => {
     renderApp(<DeliveryBody data={quiet} />);
     expect(screen.queryByRole("heading", { name: "Deploys and merges" })).toBeNull();

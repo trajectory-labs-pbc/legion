@@ -39,7 +39,11 @@ export function Verdict({ met }: { met: boolean | null | undefined }): ReactNode
 }
 
 /** Whether a value meets its target, where `higher` says which side is good. */
-function judged(value: number, target: number | undefined, higher: boolean): BarPoint["kind"] {
+export function judged(
+  value: number,
+  target: number | undefined,
+  higher: boolean
+): BarPoint["kind"] {
   if (target === undefined) return "neutral";
   return (higher ? value >= target : value <= target) ? "met" : "missed";
 }

@@ -25,6 +25,7 @@ export type {
   DeliveryLeadTimeTiming,
   DeliveryPipelineResponse,
   DeliveryPR,
+  DeliveryRun,
   DeliveryTimelineWithMeasures,
   DeliveryTiming,
   DispatchEvent,

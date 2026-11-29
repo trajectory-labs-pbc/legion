@@ -9,18 +9,14 @@ import { type ReactNode, useState } from "react";
 import {
   type DeliveryPR,
   type DeliveryTimelineWithMeasures,
+  deliveryDays,
   mergeRepo,
   reposByCount,
-  timelineProps,
   useDeliveryTimeline,
 } from "@/data/delivery";
-import { useAddress, usePageNavigate } from "@/navigation/hooks";
-import { safeExternalHref } from "@/navigation/references";
-import { routes } from "@/navigation/routes";
-import { type ChartToken, useChartColors } from "@/parts/chart";
+import { useAddress } from "@/navigation/hooks";
 import { PullRequestLink, PullRequestRef } from "@/parts/refs";
 import { useDocumentTitle } from "@/upstream/shell";
-import { DeliveryTimeline, type TimelineSelection } from "@/upstream/widgets/delivery-timeline";
 import {
   ChartSlot,
   DayBars,
@@ -32,19 +28,11 @@ import {
   percentText,
   Verdict,
 } from "./measures";
+import { DeliveryTimeline } from "./timeline";
 
 export { PipelinePage } from "./pipeline";
 
-/** The series' tokens, in the order the busiest repositories take them. */
-const SERIES = {
-  "1": "--chart-1",
-  "2": "--chart-2",
-  "3": "--chart-3",
-  "4": "--chart-4",
-  "5": "--chart-5",
-} as const satisfies Record<string, ChartToken>;
-const SERIES_NAMES = ["1", "2", "3", "4", "5"] as const;
-/** The same tokens as classes, for the dots drawn in the page's own markup. */
+/** The series' colours, in the order the busiest repositories take them. */
 const SERIES_DOTS = ["bg-chart-1", "bg-chart-2", "bg-chart-3", "bg-chart-4", "bg-chart-5"];
 
 /** The six measures of the window, each judged on its target. Four have no day series, and keep
@@ -182,46 +170,26 @@ function MergeRow({
   );
 }
 
-/** The window's measures, its timeline, and its merges, newest first. The timeline shows only
- *  when the window has a merge or a run to draw. */
+/** The window's measures, its days of deploys and merges, and its merges, newest first. The days
+ *  show only when the window has a merge or a run to draw. */
 export function DeliveryBody({ data }: { data: DeliveryTimelineWithMeasures }): ReactNode {
-  const navigate = usePageNavigate();
-  const color = useChartColors(SERIES);
   const [now] = useState(() => new Date());
   const repos = reposByCount(data);
-  const slot = (repo: string) => Math.max(0, repos.indexOf(repo)) % SERIES_NAMES.length;
-  const colorScale = new Map(repos.map((repo) => [repo, color(SERIES_NAMES[slot(repo)] ?? "1")]));
-  const props = timelineProps(data);
-  const merges = [...props.prs].sort((a, b) =>
-    (b.merged_at ?? "").localeCompare(a.merged_at ?? "")
-  );
-  const open = (selection: TimelineSelection) => {
-    const url =
-      selection.kind === "pr"
-        ? props.prs.find((pr) => pr.id === selection.id)?.url
-        : props.runs.find((run) => run.id === selection.id)?.url;
-    const href = url === undefined ? null : safeExternalHref(url);
-    if (href !== null) window.open(href, "_blank", "noreferrer");
-  };
+  const slot = (repo: string) => Math.max(0, repos.indexOf(repo)) % SERIES_DOTS.length;
+  const prs = data.prs ?? [];
+  const merges = [...prs].sort((a, b) => (b.merged_at ?? "").localeCompare(a.merged_at ?? ""));
   return (
-    // No part shrinks to fit the scrolling column: the timeline's chart would close to its labels.
     <div className="flex flex-col gap-6 overflow-y-auto px-gutter py-6 *:shrink-0">
       <Measures data={data} />
-      {props.prs.length === 0 && props.runs.length === 0 ? null : (
+      {prs.length === 0 && (data.runs ?? []).length === 0 ? null : (
         <section aria-labelledby="delivery-timeline" className="flex flex-col gap-3">
           <Heading id="delivery-timeline" size="group">
             Deploys and merges
           </Heading>
-          <div className="flex h-120 min-w-0 flex-col rounded-lg border border-border bg-card">
-            <DeliveryTimeline
-              {...props}
-              colorScale={colorScale}
-              onBrush={(range) =>
-                navigate(routes.delivery.delivery, { search: { from: range.start, to: range.end } })
-              }
-              onSelect={open}
-            />
-          </div>
+          <DeliveryTimeline
+            days={deliveryDays(data)}
+            target={data.measures.targets.deploys_per_day}
+          />
         </section>
       )}
       <section aria-labelledby="delivery-merges" className="flex flex-col gap-3">
