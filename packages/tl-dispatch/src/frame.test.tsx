@@ -5,7 +5,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type CssDeclaration, parseCss, specificity, split } from "../tests/css";
 import { render } from "../tests/react";
 import { PACKAGE_ROOT, UPSTREAM_WEB } from "../tests/source";
-import { DeliverySettingsForm, railBg, railBorder, railText } from "../tests/upstream";
+import {
+  borderDefault,
+  DeliverySettingsForm,
+  railBg,
+  railBorder,
+  railText,
+} from "../tests/upstream";
 import { setWidth } from "../tests/viewport";
 
 // frame.css answers upstream's markup, so these tests draw upstream's own Delivery settings form
@@ -192,6 +198,30 @@ test("the folded margin's rail sits on the canvas, not in upstream's dark naviga
   expect(draw(true)).toEqual(["rgb(250, 249, 247)", "rgb(93, 92, 89)"]);
 });
 
+test("the margin has one line at its left: the resize handle beside the sheet's border draws none", () => {
+  // Stand-ins for upstream's border utilities, which load no Tailwind here.
+  const UPSTREAM = `.border-l { border-left-style: solid; border-left-width: 1px; }
+.${borderDefault.split(" ")[0]} { border-color: rgb(226, 232, 240); }`;
+  const draw = (frame: boolean) => {
+    const style = document.createElement("style");
+    style.textContent = frame ? `${UPSTREAM}\n${FRAME_CSS}` : UPSTREAM;
+    document.head.append(style);
+    const shell = document.body.appendChild(document.createElement("div"));
+    shell.dataset.testid = "desktop-margin-shell";
+    const handle = shell.appendChild(document.createElement("hr"));
+    handle.setAttribute("aria-orientation", "vertical");
+    handle.className = `border-0 border-l ${borderDefault}`;
+    const sheet = shell.appendChild(document.createElement("div"));
+    sheet.className = `border-l ${borderDefault}`;
+    const colors = [handle, sheet].map((part) => getComputedStyle(part).borderLeftColor);
+    shell.remove();
+    style.remove();
+    return colors;
+  };
+  expect(draw(false)).toEqual(["rgb(226, 232, 240)", "rgb(226, 232, 240)"]);
+  expect(draw(true)).toEqual(["transparent", "rgb(226, 232, 240)"]);
+});
+
 /** Loads `css` at `width`, and puts the document back after the test. */
 function sheetAt(width: number, css: string) {
   setWidth(width);
@@ -210,6 +240,31 @@ function sheetAt(width: number, css: string) {
     return part;
   };
 }
+
+describe("a record page above the folded margin sheet", () => {
+  /** The bottom padding of a record's scrolling body at `width`, beside a margin sheet that is
+   *  folded and drawn, open, or hidden for a page with no margin. */
+  const roomAt = (width: number, sheet: "folded" | "open" | "none") => {
+    const add = sheetAt(width, `:root { --spacing: 4px; }\n${FRAME_CSS}`);
+    add("aside", {
+      "data-testid": "margin-sheet",
+      "data-expanded": String(sheet === "open"),
+      class: sheet === "none" ? "hidden" : "h-16",
+    });
+    const body = add("div", { "data-slot": "record-view-body" });
+    return px(getComputedStyle(body).paddingBottom || "0px", { spacing: 4 });
+  };
+
+  test("below 1280 px its text scrolls clear of the sheet's 64 px bar, past its own 24 px", () => {
+    for (const width of [390, 768, 1279]) expect(roomAt(width, "folded")).toBe(88);
+  });
+
+  test("control: no room with the sheet open as a dialog, with no margin, or as a column from 1280 px", () => {
+    expect(roomAt(390, "open")).toBe(0);
+    expect(roomAt(390, "none")).toBe(0);
+    expect(roomAt(1280, "folded")).toBe(0);
+  });
+});
 
 describe("the folded margin sheet beside the sidebar", () => {
   /** The sheet's left edge and the sidebar's width at `width`, with the sidebar drawn or not.

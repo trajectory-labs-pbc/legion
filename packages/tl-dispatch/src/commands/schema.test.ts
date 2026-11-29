@@ -197,12 +197,10 @@ describe("the catalog refuses, when it loads", () => {
     expect(problems.some((problem) => problem.includes("has a cycle"))).toBe(true);
   });
 
-  test("a context in the dialog scope: an overlay has no commands of its own yet", () => {
+  test("a dialog's context in the dialog scope is no problem", () => {
     expect(
       problemsOf([global([]), { name: "sheet", parent: "global", scope: "dialog", commands: [] }])
-    ).toEqual([
-      `context "sheet" registers in the dialog scope: an overlay has no commands of its own yet`,
-    ]);
+    ).toEqual([]);
   });
 
   test("a catalog with no global context", () => {

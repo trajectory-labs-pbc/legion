@@ -8,6 +8,7 @@ export type {
 } from "@legion/contracts";
 export {
   DELIVERY_CAPABILITIES,
+  DISPATCH_EVENT_BODY_MAX,
   ISSUE_STATUSES,
   type IssueStatus,
   isIssueStatus,
@@ -17,6 +18,7 @@ export type {
   ApproverGrantResp,
   Ask,
   AskAnswerWithTrees,
+  AskRead,
   AskUrgency,
   AuthenticatedUser,
   CredentialPendingResponse,

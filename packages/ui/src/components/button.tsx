@@ -50,6 +50,8 @@ const buttonVariants = cva(
         "icon-xs": "size-6 [&_svg:not([class*='size-'])]:size-3 [&>[data-slot=spinner]]:size-3",
         "icon-sm": "size-7",
         "icon-lg": "size-9",
+        // A message box's send: a 28 px circle at the box's corner.
+        "icon-disc": "size-7 rounded-full",
         // A row of a list: the row's height, inset and padding, its label at the row's start.
         "list-row": "mx-inset flex h-list-row-1 justify-start px-row-pad",
       },
