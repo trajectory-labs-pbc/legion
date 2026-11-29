@@ -8,6 +8,7 @@ import { BotIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import {
+  AGENT_FILTER_FIELDS,
   type AgentFilterField,
   type AgentFilters,
   agentFilterSearch,
@@ -65,33 +66,6 @@ function AgentRow({
   );
 }
 
-/** The fields a chip names, in the order the chips show. */
-const CHIP_FIELDS: readonly {
-  field: AgentFilterField;
-  name: string;
-  of: (filters: AgentFilters) => readonly string[];
-  without: (filters: AgentFilters) => AgentFilters;
-}[] = [
-  {
-    field: "group",
-    name: "Group",
-    of: (filters) => filters.groups,
-    without: (filters) => ({ ...filters, groups: [] }),
-  },
-  {
-    field: "machine",
-    name: "Machine",
-    of: (filters) => filters.machines,
-    without: (filters) => ({ ...filters, machines: [] }),
-  },
-  {
-    field: "role",
-    name: "Role",
-    of: (filters) => filters.roles,
-    without: (filters) => ({ ...filters, roles: [] }),
-  },
-];
-
 const NO_FILTERS: AgentFilters = { groups: [], machines: [], roles: [], search: "" };
 
 /**
@@ -101,9 +75,9 @@ const NO_FILTERS: AgentFilters = { groups: [], machines: [], roles: [], search: 
  * list in `?item=`, and Escape closes it. Upstream's filters narrow it from the address: the
  * groups, machines and roles picked (`?group=`, `?machine=`, `?role=`) and the words searched
  * (`?q=`, the header's search box). A machine's page and a `dispatch://role/` reference link here
- * with one picked. Each
- * picked field is a chip under the header (LR9) that its × removes, and Escape with no peek open
- * removes them all. The header's Filter menu (F) ticks and unticks machines.
+ * with one picked. Each picked field is a chip under the header (LR9) that its × removes, and
+ * Escape with no peek open removes them all. The header's Filter menu (F) ticks and unticks the
+ * values of each field.
  */
 export function AgentsListPage(): ReactNode {
   const list = useAgentsList();
@@ -214,24 +188,20 @@ export function AgentsListPage(): ReactNode {
               onChange={(search) => filterBy({ ...filters, search })}
               value={filters.search}
             />
-            <AgentsFilterMenu
-              hosts={options.machine.map(({ value, count }) => ({ host: value, count }))}
-              onChange={(machines) => filterBy({ ...filters, machines })}
-              selected={filters.machines}
-            />
+            <AgentsFilterMenu filters={filters} onChange={filterBy} options={options} />
           </>
         }
         title="Agents"
       />
-      {CHIP_FIELDS.every(({ of }) => of(filters).length === 0) ? null : (
+      {AGENT_FILTER_FIELDS.every(({ of }) => of(filters).length === 0) ? null : (
         <FilterChips>
-          {CHIP_FIELDS.map(({ field, name, of, without }) => {
+          {AGENT_FILTER_FIELDS.map(({ field, name, of, with: put }) => {
             const picked = of(filters);
             return picked.length === 0 ? null : (
               <FilterChip
                 field={name}
                 key={field}
-                onRemove={() => filterBy(without(filters))}
+                onRemove={() => filterBy(put(filters, []))}
                 operator={picked.length === 1 ? "is" : "is any of"}
                 value={picked.map((value) => labelOf(field, value)).join(", ")}
               />

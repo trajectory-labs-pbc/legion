@@ -19,6 +19,36 @@ export type { AgentFilters } from "@/upstream/logic/agent-filters";
 /** The Agents list's filter fields, as the address writes each. */
 export type AgentFilterField = "group" | "machine" | "role";
 
+/** Each filter field: its name, the values picked in it, and the filters with other values. */
+export const AGENT_FILTER_FIELDS: readonly {
+  readonly field: AgentFilterField;
+  readonly name: string;
+  readonly of: (filters: AgentFilters) => readonly string[];
+  readonly with: (filters: AgentFilters, values: readonly string[]) => AgentFilters;
+}[] = [
+  {
+    field: "group",
+    name: "Group",
+    of: (filters) => filters.groups,
+    with: (filters, values) => ({
+      ...filters,
+      groups: AGENT_GROUPS.filter((group) => values.includes(group)),
+    }),
+  },
+  {
+    field: "machine",
+    name: "Machine",
+    of: (filters) => filters.machines,
+    with: (filters, values) => ({ ...filters, machines: values }),
+  },
+  {
+    field: "role",
+    name: "Role",
+    of: (filters) => filters.roles,
+    with: (filters, values) => ({ ...filters, roles: values }),
+  },
+];
+
 /** The address keys the filters live in: upstream's `?machine=`, `?role=` and `?q=`, and
  *  `?group=`, which upstream keeps in the page's state alone. */
 export interface AgentFilterSearch {

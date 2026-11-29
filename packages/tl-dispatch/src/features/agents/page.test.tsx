@@ -92,15 +92,16 @@ async function draw(
   path: string,
   states: Record<string, { unread_replies: number }> = {},
   ready = "Planner",
-  inbox: readonly InboxRow[] = []
+  inbox: readonly InboxRow[] = [],
+  agents: readonly Agent[] = AGENTS
 ) {
-  answerReads(["/api/v1/agents"], () => json(AGENTS));
+  answerReads(["/api/v1/agents"], () => json(agents));
   answerReads(["/api/v1/inbox"], () => json(inbox));
   answerReads(["/api/v1/me/replies"], () => json([]));
   answerReads(["/api/v1/me/agents/state"], () => json(states));
   // The peek's last messages.
   answerReads(
-    AGENTS.map(({ session_id }) => `/api/v1/agents/${session_id}/messages`),
+    agents.map(({ session_id }) => `/api/v1/agents/${session_id}/messages`),
     () => json(stored)
   );
   const client = signedInClient();
@@ -346,12 +347,14 @@ describe("the Agents page's search box", () => {
 
 describe("the Agents page's Filter menu", () => {
   const machineParam = () => new URLSearchParams(where()?.split("?")[1]).get("machine");
-  /** The menu's Machine field, opened. */
-  async function openMachines() {
+  /** The menu's field `name`, opened. */
+  async function openField(name: string) {
     await screen.findByRole("menu");
-    await userEvent.click(screen.getByRole("menuitem", { name: "Machine" }));
+    await userEvent.click(screen.getByRole("menuitem", { name }));
     return screen.findAllByRole("menuitemcheckbox");
   }
+  const openMachines = () => openField("Machine");
+  const param = (name: string) => new URLSearchParams(where()?.split("?")[1]).get(name);
   const named = (items: readonly HTMLElement[], host: string) =>
     items.find((entry) => entry.textContent?.startsWith(host)) as HTMLElement;
 
@@ -392,5 +395,53 @@ describe("the Agents page's Filter menu", () => {
     await userEvent.keyboard("{Escape}");
     await waitFor(() => screen.queryByRole("menu") === null);
     expect(machineParam()).toBe("build-host");
+  });
+
+  test("Group lists upstream's four groups with their agents, and a tick writes ?group=", async () => {
+    await draw("/agents");
+    await userEvent.keyboard("f");
+    const groups = await openField("Group");
+    expect(groups.map((entry) => entry.textContent)).toEqual([
+      "Needs you",
+      "Active2",
+      "Idle",
+      "Quiet",
+    ]);
+    await userEvent.click(named(groups, "Active"));
+    expect(param("group")).toBe("active");
+  });
+
+  test("Role lists the roles live agents hold, and a tick writes ?role=", async () => {
+    await draw("/agents");
+    await userEvent.keyboard("f");
+    const roles = await openField("Role");
+    expect(roles.map((entry) => entry.textContent)).toEqual(["planner1"]);
+    await userEvent.click(named(roles, "planner"));
+    expect(param("role")).toBe("planner");
+  });
+
+  test("a long list of values has a box over it that narrows it, and a short one has none", async () => {
+    const many = Array.from({ length: 9 }, (_, index) => ({
+      ...agent(`host-session-${index}`, `Worker ${index}`),
+      host: `host-${index}`,
+    }));
+    await draw("/agents", {}, "Worker 0", [], many);
+    await userEvent.keyboard("f");
+    expect(await openMachines()).toHaveLength(9);
+    const narrow = screen.getByRole("textbox", { name: "Narrow the machine list" });
+    await userEvent.type(narrow, "host-3");
+    const left = screen.getAllByRole("menuitemcheckbox");
+    expect(left.map((entry) => entry.textContent)).toEqual(["host-31"]);
+    await userEvent.click(left[0] as HTMLElement);
+    expect(param("machine")).toBe("host-3");
+    await userEvent.clear(narrow);
+    await userEvent.type(narrow, "nowhere");
+    expect(screen.queryAllByRole("menuitemcheckbox")).toHaveLength(0);
+    expect(screen.getByText("No machine matches that.")).toBeDefined();
+    for (const view of mounted.splice(0)) view.unmount();
+    await draw("/agents");
+    await userEvent.keyboard("f");
+    await openMachines();
+    expect(screen.queryByRole("textbox", { name: "Narrow the machine list" })).toBeNull();
   });
 });
