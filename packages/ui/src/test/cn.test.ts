@@ -25,12 +25,9 @@ const GROUPS = new Map([
   ["shadow", ["shadow", "lg"]],
   ["spacing", ["h", "10"]],
 ] as const);
-// Tailwind's own sizes, which cn knows without the theme: a T-shirt size or a number.
-const TAILWIND_SIZE = /^(\d+(\.\d+)?)?(xs|sm|md|lg|xl)$|^\d+(\.\d+)?$/;
-
-// The theme's own token classes: every alias in its `@theme` blocks that is not one of Tailwind's
-// sizes, as a layer, a fade, the disabled look, a corner, a shadow or a row height. Each holds
-// its class, a size of its group and its namespace.
+// The theme's token classes: every alias in its `@theme` blocks, as a layer, a fade, the disabled
+// look, a corner, a shadow or a row height. Each holds its class, a size of its group and its
+// namespace.
 const aliases: string[] = [];
 postcss.parse(readFileSync(join(src, "styles/theme.css"), "utf8")).walkAtRules("theme", (block) => {
   block.walkDecls((decl) => {
@@ -41,16 +38,14 @@ const TOKENS = [...GROUPS].flatMap(([namespace, [prefix, size]]) =>
   aliases
     .filter((alias) => alias.startsWith(`--${namespace}-`))
     .map((alias) => alias.slice(`--${namespace}-`.length))
-    .filter((name) => !TAILWIND_SIZE.test(name))
     .map((name) => [`${prefix}-${name}`, `${prefix}-${size}`, namespace] as const)
 );
 
 describe("cn", () => {
   it("reads the theme's token classes", () => {
     expect(TOKENS.map(([token]) => token)).toEqual(
-      expect.arrayContaining(["z-overlay", "rounded-badge", "shadow-popover", "h-control-sm"])
+      expect.arrayContaining(["z-overlay", "rounded-badge", "rounded-lg", "shadow-popover"])
     );
-    expect(TOKENS.map(([token]) => token)).not.toContain("rounded-lg");
   });
 
   // A caller's class replaces a part's token class of the same group, as it replaced a size.

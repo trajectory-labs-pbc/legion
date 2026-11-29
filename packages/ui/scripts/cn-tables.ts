@@ -18,8 +18,6 @@ const NAMESPACES = {
   shadow: { theme: "shadow" },
   spacing: { theme: "spacing" },
 } as const satisfies Record<string, { theme: string } | { classGroup: string }>;
-// Tailwind's own sizes, which cn's default config knows already: a T-shirt size or a number.
-const TAILWIND_SIZE = /^(\d+(\.\d+)?)?(xs|sm|md|lg|xl)$|^\d+(\.\d+)?$/;
 const ALIAS = new RegExp(`^--(${Object.keys(NAMESPACES).join("|")})-(.+)$`);
 
 /** The theme's own token classes, read from `theme.css`'s `@theme` blocks, as cn's extension. */
@@ -28,7 +26,7 @@ export function cnExtension(css = readFileSync(join(src, "styles", "theme.css"),
   postcss.parse(css).walkAtRules("theme", (block) => {
     block.walkDecls((decl) => {
       const [, namespace, name = ""] = ALIAS.exec(decl.prop) ?? [];
-      if (namespace === undefined || TAILWIND_SIZE.test(name)) return;
+      if (namespace === undefined) return;
       names.set(namespace, [...(names.get(namespace) ?? []), name]);
     });
   });
@@ -51,7 +49,7 @@ const BANNER = [
 ].join("\n");
 
 /** cn's default config with the theme's token classes, compiled to the tables `cn/engine` reads. */
-export const cnTablesSource = (css?: string): string =>
-  compileToSource(mergeConfigs(defaultConfig(), cnExtension(css)), { lang: "ts", banner: BANNER });
+export const cnTablesSource = (): string =>
+  compileToSource(mergeConfigs(defaultConfig(), cnExtension()), { lang: "ts", banner: BANNER });
 
 if (import.meta.main) await Bun.write(CN_TABLES, cnTablesSource());
