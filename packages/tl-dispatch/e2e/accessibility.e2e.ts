@@ -595,7 +595,7 @@ async function drawBelow(control: Locator, dy: number, html: string): Promise<vo
   );
 }
 
-test("a small control with no band misses the pointer at its square's edges", async ({ page }) => {
+test("cut text with no band misses the pointer at its target's edges", async ({ page }) => {
   const control = (await cutRows(page)).first();
   await page.addStyleTag({ content: '[data-slot="truncated-text"]::after { display: none; }' });
   expect((await targetFaults(control)).misses.length).toBeGreaterThan(0);
