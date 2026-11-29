@@ -82,7 +82,7 @@ Pinned by name: `emptyStateMessage` in `features/inbox/Inbox.tsx`.
 
 | ID | Region | Item | Mark | Note |
 | --- | --- | --- | --- | --- |
-| INB-28 | List states | While the inbox read or the login is pending, the page shows a skeleton labelled "Loading your inbox". | | |
+| INB-28 | List states | While the inbox read or the login is pending, the page shows a skeleton labelled "Loading your inbox". | changed | ES4: the skeleton shows after 200 ms and, once shown, stays until the read ends and about 300 ms in all, so a read that answers or fails sooner waits out the hold. |
 | INB-29 | List states | When the inbox read fails, or the login does not resolve, the page says "Could not load your inbox." | | |
 | INB-30 | List states | Empty because of typed text: "Nothing matches this text" (this wins over every other reason). | changed | R15 (rule ES1): the empty list adds the sentence "No row holds the text in the search box.", and Clear filters (`Alt+Shift+F`) when a filter is also set (rule ES2). |
 | INB-31 | List states | Empty Dismissed view: "Nothing dismissed". | changed | R15 (rule ES1): the empty list adds the sentence "Threads that you dismiss show here.". |
