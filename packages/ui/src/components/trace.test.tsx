@@ -71,7 +71,7 @@ describe("Trace", () => {
     expect(screen.getByText("v24.18.0")).toBeDefined();
   });
 
-  it("the trigger's fold mark comes before the line (LR7), and its hover fills the line in the highlight's shape", () => {
+  it("the trigger takes the trace's width, its fold mark after the line, and its hover fills the line in the highlight's shape", () => {
     render(
       <TraceCollapsible>
         <TraceCollapsibleTrigger>
@@ -82,11 +82,20 @@ describe("Trace", () => {
       </TraceCollapsible>
     );
     const trigger = screen.getByRole("button");
-    expect(trigger.firstElementChild?.querySelector("svg")).not.toBeNull();
-    expect(trigger.lastElementChild?.getAttribute("data-slot")).toBe("trace-line");
+    // The line, and so its icon, comes first, on the text's edge; the fold mark follows it.
+    expect(trigger.firstElementChild?.getAttribute("data-slot")).toBe("trace-line");
+    expect(trigger.lastElementChild?.querySelector("svg")).not.toBeNull();
     const classes = trigger.className.split(" ");
     expect(classes).toEqual(
-      expect.arrayContaining(["hover:bg-secondary", "rounded-md", "-mx-1.5", "px-1.5"])
+      expect.arrayContaining([
+        "self-stretch",
+        "hover:bg-secondary",
+        "rounded-md",
+        "-mx-1.5",
+        "px-1.5",
+      ])
     );
+    expect(classes).not.toContain("self-start");
+    expect(trigger.parentElement?.className.split(" ")).toContain("w-full");
   });
 });

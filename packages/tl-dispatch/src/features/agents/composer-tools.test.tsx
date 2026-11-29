@@ -4,7 +4,13 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { REFERENCE_HINT } from "@/data/reference-picker";
 import { mount } from "../../../tests/mount";
 import { tooltipOf } from "../../../tests/react";
-import { ComposerLines, ComposerStatus, MACHINE_LABEL, PARTS_KEY } from "./composer-tools";
+import {
+  ComposerLines,
+  ComposerStatus,
+  MACHINE_LABEL,
+  PARTS_KEY,
+  SettingsNotice,
+} from "./composer-tools";
 
 const HINT = { id: "hint", text: "Pick with @" };
 
@@ -12,7 +18,6 @@ describe("ComposerLines and ComposerStatus", () => {
   test("LV-55 the line on the latest switch quotes the session's answer, as a status", () => {
     mount(
       <ComposerStatus
-        notice={undefined}
         status={{
           words: "The session answered: ",
           reply: { body: "Model set to anthropic/opus.", id: "m2", tree: undefined },
@@ -24,19 +29,26 @@ describe("ComposerLines and ComposerStatus", () => {
     );
   });
 
-  test("LV-56 the notice says why a session offers no picker", () => {
+  test("LV-56 the notice says in short why a session offers no picker, the whole sentence in its tooltip", async () => {
+    const sentence = "This session switches its model and thinking level only at its own terminal.";
     mount(
-      <ComposerStatus
-        notice="This session switches its model and thinking level only at its own terminal."
-        status={undefined}
+      <SettingsNotice
+        controls={{ model: undefined, thinking: { kind: "text", text: "model default" } }}
+        notice={sentence}
       />
     );
-    expect(
-      screen.getByText(
-        "This session switches its model and thinking level only at its own terminal."
-      )
-    ).toBeDefined();
-    expect(screen.queryByRole("status")).toBeNull();
+    const words = screen.getByText("Set at its terminal");
+    expect((await tooltipOf(words)).text).toBe(sentence);
+  });
+
+  test("LV-56 a session that reports no settings says so in short", () => {
+    mount(
+      <SettingsNotice
+        controls={{ model: undefined, thinking: undefined }}
+        notice="This session does not report its model and thinking level."
+      />
+    );
+    expect(screen.getByText("Settings not reported")).toBeDefined();
   });
 
   test("LV-42 the line under the box says how to open the pickers and who a pick tells", () => {

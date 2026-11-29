@@ -9,6 +9,17 @@ import { mount } from "../../../tests/mount";
 import { MemoryNavigationProvider } from "../../../tests/navigation";
 import { AgentBreadcrumb, DocumentBreadcrumb, PriorityBreadcrumb } from "./breadcrumb";
 
+/** The drawn trail, as a page draws it. */
+function trailOf(element: ReactNode): HTMLElement {
+  return mount(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryNavigationProvider path="/">
+        <RouteProvider pages={[]}>{element}</RouteProvider>
+      </MemoryNavigationProvider>
+    </QueryClientProvider>
+  ).container;
+}
+
 /** Each step of the drawn trail: its words, and its address when it is a link. */
 function trail(element: ReactNode) {
   const { container } = mount(
@@ -59,6 +70,30 @@ describe("the record breadcrumbs", () => {
       "Agents -> /agents",
       "Planner",
     ]);
+  });
+
+  test("on a phone the chat's way back is a chevron still named Agents, with no separator", () => {
+    const { container } = mount(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryNavigationProvider path="/">
+          <RouteProvider pages={[]}>
+            <AgentBreadcrumb name="Planner" />
+          </RouteProvider>
+        </MemoryNavigationProvider>
+      </QueryClientProvider>
+    );
+    const back = container.querySelector("a") as HTMLAnchorElement;
+    expect(back.querySelector("svg")?.getAttribute("class")).toContain("md:hidden");
+    expect(back.querySelector("span")?.className).toBe("max-md:sr-only");
+    expect(back.textContent).toBe("Agents");
+    const separator = container.querySelector("[data-slot=breadcrumb-separator]");
+    expect(separator?.className.split(" ")).toContain("max-md:hidden");
+    // A record page keeps its words and separators at every width.
+    const record = trailOf(<PriorityBreadcrumb name="Faster builds" />);
+    expect(record.querySelector("a svg")).toBeNull();
+    expect(record.querySelector("[data-slot=breadcrumb-separator]")?.className).not.toContain(
+      "max-md:hidden"
+    );
   });
 
   test("over the editor, the document's step links back to its read view", () => {

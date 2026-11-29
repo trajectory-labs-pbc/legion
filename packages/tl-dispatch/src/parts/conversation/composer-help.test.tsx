@@ -44,6 +44,19 @@ describe("ComposerHelp", () => {
     ]);
   });
 
+  test("LV-56 the panel says why the session offers less than both pickers, after the hint", async () => {
+    mount(
+      <ComposerHelp hint={HINT} notice="This session switches its model only at its terminal." />
+    );
+    await userEvent.click(screen.getByRole("button", { name: HELP_LABEL }));
+    const panel = await screen.findByRole("dialog", { name: "The message box" });
+    const items = [...panel.querySelectorAll("li")].map((item) => item.textContent);
+    expect(items.slice(0, 2)).toEqual([
+      HINT,
+      "This session switches its model only at its terminal.",
+    ]);
+  });
+
   test("LV-63 Escape closes the panel and puts the focus back on the question mark", async () => {
     const { button } = await openHelp();
     await userEvent.keyboard("{Escape}");

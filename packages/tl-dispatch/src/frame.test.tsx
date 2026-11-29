@@ -298,6 +298,30 @@ describe("below 1280 px, upstream's 44 px floor", () => {
     expect(own).toBeGreaterThanOrEqual(floor);
   });
 
+  test("a composer control keeps its drawn size, and its target is a box of 44 px around it", () => {
+    const add = sheetAt(390, "");
+    const element = add("button", { "data-hit-area": "" }, add("div", {}));
+    const floor = heaviest(UPSTREAM, "@media (max-width: 1279px)", element);
+    expect(floor).toBeGreaterThan(-1);
+    const own = heaviest(FRAME, "@media (max-width: 1279px)", element);
+    expect(own).toBeGreaterThan(floor);
+    const sizes = FRAME.filter(
+      ({ context }) =>
+        context[0] === "@media (max-width: 1279px)" && context[1] === "[data-hit-area]"
+    );
+    expect(sizes.map(({ property, value }) => `${property}: ${value}`)).toEqual([
+      "min-width: revert-layer",
+      "min-height: revert-layer",
+    ]);
+    const box = FRAME.filter(({ context }) => context[1] === "[data-hit-area]::after");
+    expect(box.map(({ property, value }) => `${property}: ${value}`)).toEqual([
+      'content: ""',
+      "position: absolute",
+      "inset-block: calc((100% - var(--spacing) * 11) / 2)",
+      "inset-inline: min(0px, calc((100% - var(--spacing) * 11) / 2))",
+    ]);
+  });
+
   test.each([
     "a",
     "button",

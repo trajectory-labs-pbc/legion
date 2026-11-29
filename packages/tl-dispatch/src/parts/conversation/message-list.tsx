@@ -51,12 +51,13 @@ export function MessageList({
           </div>
         )}
         {/* No overflow anchoring: every adjustment is the follow's own, so none reaches it as a
-          scroll the reader made. Its first child is what the follow measures. The bar's room on
-          both edges keeps the turns over the box, which has no bar. */}
+          scroll the reader made. Its first child is what the follow measures. From 768 px the
+          bar's room on both edges keeps the turns over the box, which has no bar; narrower, the
+          turns keep the box's own inset. */}
         {/* biome-ignore lint/a11y/useSemanticElements: the follow measures this scroller as a div. */}
         <div
           aria-label="Messages"
-          className="scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto overflow-anchor-none"
+          className="min-h-0 flex-1 overflow-y-auto overflow-anchor-none md:scrollbar-gutter-both"
           data-testid="conversation-viewport"
           ref={viewportRef}
           role="region"

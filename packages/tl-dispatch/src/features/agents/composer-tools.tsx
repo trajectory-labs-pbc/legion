@@ -76,14 +76,40 @@ export function ComposerTools({ conversation }: { conversation: Conversation }):
         value={delivery.mode}
       />
       <span className="ml-auto flex items-center gap-1">
-        <ComposerHelp hint={conversation.hint} />
+        <ComposerHelp hint={conversation.hint} notice={conversation.settings.notice} />
       </span>
     </>
   );
 }
 
+/** What the line under the box says, in two words, of why the session offers less than both
+ *  pickers: a session that reports no settings has no thinking level to show. */
+export function settingsNoticeWords(controls: Conversation["settings"]["controls"]): string {
+  return controls.thinking === undefined ? "Settings not reported" : "Set at its terminal";
+}
+
+/** Why the session offers less than both pickers, short and muted at the line's right end, the
+ *  whole sentence in its tooltip; the help panel says it too. */
+export function SettingsNotice({
+  notice,
+  controls,
+}: {
+  notice: string | undefined;
+  controls: Conversation["settings"]["controls"];
+}): ReactNode {
+  if (notice === undefined) return null;
+  return (
+    <LabelTooltip label={notice}>
+      <Text className="px-2" size="caption" tone="muted">
+        {settingsNoticeWords(controls)}
+      </Text>
+    </LabelTooltip>
+  );
+}
+
 /** The session's model and thinking level, as the caption line's right end shows them: each a
- *  quiet menu where the session takes a switch from here, and its value alone where it does not. */
+ *  quiet menu where the session takes a switch from here, and its value alone where it does not;
+ *  then, where it offers less than both pickers, why, in short. */
 export function ComposerSettings({ conversation }: { conversation: Conversation }): ReactNode {
   const { settings } = conversation;
   return (
@@ -104,6 +130,7 @@ export function ComposerSettings({ conversation }: { conversation: Conversation 
         name="Thinking level"
         onPick={settings.pick}
       />
+      <SettingsNotice controls={settings.controls} notice={settings.notice} />
     </>
   );
 }
@@ -213,32 +240,19 @@ export function ComposerLines({
   );
 }
 
-/**
- * The lines above the box on the session's settings: where the latest switch stands, quoting the
- * session's answer, and why the session shows less than both pickers. They stand over the box, as
- * its other notices do, so the line under it stays one.
- */
+/** The line above the box on the latest switch of the session's settings: where it stands,
+ *  quoting the session's answer. It stands over the box, as its other notices do, so the line
+ *  under it stays one. */
 export function ComposerStatus({
   status,
-  notice,
 }: {
   status: Conversation["settings"]["status"];
-  notice: string | undefined;
 }): ReactNode {
-  if (status === undefined && notice === undefined) return null;
+  if (status === undefined) return null;
   return (
-    <div className="flex flex-col gap-1">
-      {status === undefined ? null : (
-        <Text className="break-words whitespace-pre-wrap" role="status" size="caption" tone="muted">
-          {status.words}
-          {status.reply?.body}
-        </Text>
-      )}
-      {notice === undefined ? null : (
-        <Text size="caption" tone="muted">
-          {notice}
-        </Text>
-      )}
-    </div>
+    <Text className="break-words whitespace-pre-wrap" role="status" size="caption" tone="muted">
+      {status.words}
+      {status.reply?.body}
+    </Text>
   );
 }

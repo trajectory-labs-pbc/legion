@@ -354,16 +354,37 @@ describe("AgentConversation", () => {
   });
 
   test("LV-19 the session's reply through Dispatch is its turn, its line saying via Dispatch", async () => {
-    await draw(true, [storedRead("r1", planner, "Merged.", Date.now() - 60_000)]);
-    const reply = (await screen.findByText("Merged.")).closest("article");
-    expect(reply?.getAttribute("data-from")).toBe("agent");
-    const line = reply?.querySelector("header");
-    expect(line?.querySelector('[data-testid="agent-dispatch-reply"]')?.textContent).toBe(
+    const at = Date.now() - 60_000;
+    await draw(true, [storedRead("r1", planner, "Merged.", at)]);
+    const reply = (await screen.findByText("Merged.")).closest("article") as HTMLElement;
+    expect(reply.getAttribute("data-from")).toBe("agent");
+    const line = reply.querySelector("header") as HTMLElement;
+    expect(line.querySelector('[data-testid="agent-dispatch-reply"]')?.textContent).toBe(
       "via Dispatch"
     );
-    // The agent's face leads the line, and the turn has no box.
-    expect(line?.querySelector("[data-slot=avatar] svg")).not.toBeNull();
-    expect(reply?.querySelector(".border")).toBeNull();
+    // The page's own agent: no face and no name on its turn, the time in the line's tooltip, and
+    // no box.
+    expect(reply.querySelector("[data-slot=avatar]")).toBeNull();
+    expect(line.textContent).toBe("via Dispatch");
+    expect((await tooltipOf(line)).text).toBe(formatInstant(new Date(at)));
+    expect(reply.querySelector(".border")).toBeNull();
+  });
+
+  test("LV-19 the agent's turn with nothing more to say has no line, and its time is for a screen reader", async () => {
+    await draw(true);
+    replay([
+      messageFrame(1, {
+        id: "a1",
+        role: "assistant",
+        at: Date.now() - 1_000,
+        streaming: false,
+        parts: [{ type: "text", text: "Key the cache on the lockfile." }],
+      }),
+    ]);
+    const turn = screen.getByText("Key the cache on the lockfile.").closest("article");
+    expect(turn?.getAttribute("data-from")).toBe("agent");
+    expect(turn?.querySelector("header")).toBeNull();
+    expect(turn?.querySelector("time")?.classList.contains("sr-only")).toBe(true);
   });
 
   test("LV-17 the reader's own message is a bubble at the right, its time a tooltip, no line under it", async () => {
@@ -374,9 +395,39 @@ describe("AgentConversation", () => {
     expect(mine?.className).toContain("items-end");
     expect(mine?.querySelector("footer")).toBeNull();
     const bubble = mine?.querySelector(".bg-muted") as HTMLElement;
+    // A speech bubble: the composer's 12 px corner, and a short line's height.
+    expect(bubble.className.split(" ")).toEqual(
+      expect.arrayContaining(["rounded-xl", "px-4", "py-2"])
+    );
     // A screen reader still reads the time, in the bubble; a pointer finds it in the tooltip.
     expect(bubble.querySelector("time")?.classList.contains("sr-only")).toBe(true);
     expect((await tooltipOf(bubble)).text).toBe(formatInstant(new Date(at)));
+  });
+
+  test("LV-26 a turn's text and the reader's bubble are the body size, its line a caption", async () => {
+    const at = Date.now() - 60_000;
+    await draw(true, [
+      storedRead("m1", { kind: "user", id: "reader" }, "Status?", at),
+      storedRead("r1", planner, "Merged.", at + 1_000),
+      storedRead("m2", bob, "Ship it.", at + 2_000),
+    ]);
+    const reply = (await screen.findByText("Merged.")).closest("article") as HTMLElement;
+    const body = reply.querySelector(":scope > div");
+    const bubble = screen.getByText("Status?").closest("article")?.querySelector(".bg-muted");
+    for (const text of [body, bubble]) {
+      expect(text?.className.split(" ")).toContain("text-sm");
+    }
+    const theirs = screen.getByText("Ship it.").closest("article");
+    expect(theirs?.querySelector("header [data-slot=time]")?.className.split(" ")).toContain(
+      "text-xs"
+    );
+  });
+
+  test("on a phone the turns keep the composer's inset: the scrollbar's room on both edges is from 768 px", async () => {
+    await draw(true);
+    const classes = viewport().className.split(" ");
+    expect(classes).toContain("md:scrollbar-gutter-both");
+    expect(classes).not.toContain("scrollbar-gutter-both");
   });
 
   test("an agent's turn has a quiet Copy under it, which copies its text and says so", async () => {
@@ -387,9 +438,14 @@ describe("AgentConversation", () => {
     ]);
     const reply = (await screen.findByText("Merged.")).closest("article") as HTMLElement;
     const row = reply.querySelector("[data-slot=turn-actions]");
-    // Hidden until the pointer or the focus is on the turn.
+    // In the gap under the turn, taking no room, and hidden until the pointer or the focus is on
+    // the turn.
+    expect(reply.className.split(" ")).toContain("relative");
     expect(row?.className.split(" ")).toEqual(
       expect.arrayContaining([
+        "absolute",
+        "top-full",
+        "pointer-events-none",
         "opacity-0",
         "group-hover/turn:opacity-100",
         "group-focus-within/turn:opacity-100",
@@ -1222,16 +1278,24 @@ describe("AgentConversation", () => {
       ]);
     });
 
-    test("LV-31 the box is one rounded box on the card fill, its edge the border's 1 px", async () => {
+    test("LV-31 the box is one rounded box on the muted fill, its edge the border's 1 px", async () => {
       await draw(true);
       const group = box().closest('[data-slot="input-group"]');
       const tokens = group?.className.split(" ") ?? [];
       expect(tokens).toEqual(
-        expect.arrayContaining(["rounded-xl", "border", "border-border", "bg-card"])
+        expect.arrayContaining(["rounded-xl", "border", "border-border", "bg-muted"])
       );
-      expect(tokens.filter((token) => token === "bg-field" || token === "border-input")).toEqual(
-        []
-      );
+      expect(
+        tokens.filter((token) => ["bg-field", "bg-card", "border-input"].includes(token))
+      ).toEqual([]);
+    });
+
+    test("LV-31 a quiet control in the box hovers on the accent step, which reads on its fill", async () => {
+      await draw(true);
+      const row = box()
+        .closest('[data-slot="input-group"]')
+        ?.querySelector('[data-slot="input-group-addon"]');
+      expect(row?.className.split(" ")).toContain("[&_[data-variant=ghost]:hover]:bg-accent");
     });
 
     test("LV-36 the delivery menu leads the foot row, a quiet control led by its glyph", async () => {
@@ -1244,6 +1308,25 @@ describe("AgentConversation", () => {
       expect(first?.getAttribute("aria-label")).toMatch(/^Delivery mode: /);
       expect(first?.getAttribute("data-variant")).toBe("ghost");
       expect(first?.firstElementChild?.matches("svg.lucide-corner-down-right")).toBe(true);
+    });
+
+    test("LV-31 below 1280 px each composer control keeps its size, its 44 px target a box around it", async () => {
+      await draw(true);
+      replay([settings, commands]);
+      const controls = [
+        screen.getByRole("button", { name: /^Delivery mode: / }),
+        screen.getByRole("button", { name: HELP_LABEL }),
+        screen.getByRole("button", { name: /^Send message/ }),
+        await screen.findByRole("button", { name: "Model: anthropic/opus" }),
+      ];
+      expect(controls.map((control) => control.hasAttribute("data-hit-area"))).toEqual([
+        true,
+        true,
+        true,
+        true,
+      ]);
+      const row = controls[2]?.closest('[data-slot="input-group-addon"]');
+      expect(row?.className.split(" ")).toContain("max-xl:gap-4");
     });
 
     test("LV-33 with an empty box Send is greyed and sends nothing", async () => {
@@ -1259,6 +1342,24 @@ describe("AgentConversation", () => {
       expect(posted).toEqual([]);
       await userEvent.type(box(), "Go.");
       expect(send()).toBeEnabled();
+    });
+
+    test("LV-33 with an empty box Send is a muted disc that keeps its shape, its arrow at full strength", async () => {
+      await draw(true);
+      replay([]);
+      const send = screen.getByRole("button", { name: /^Send message/ });
+      expect(send).toBeDisabled();
+      const tokens = send.className.split(" ");
+      expect(tokens).toEqual(
+        expect.arrayContaining([
+          "disabled:bg-avatar",
+          "disabled:text-muted-foreground",
+          "disabled:opacity-100",
+        ])
+      );
+      expect(
+        tokens.filter((token) => ["disabled:bg-muted", "disabled:opacity-50"].includes(token))
+      ).toEqual([]);
     });
 
     test("LV-35 the draft stays with its session, across a move to another and back", async () => {
@@ -1347,14 +1448,18 @@ describe("AgentConversation", () => {
       expect(under).toEqual(["composer-caption"]);
     });
 
-    test("LV-56 the notice why a picker is missing stands above the box", async () => {
+    test("LV-56 why a picker is missing is said in short under the box, in full in its tooltip and the help panel", async () => {
       await draw(true);
       replay([settings, commands]);
-      const group = box().closest('[data-slot="input-group"]') as HTMLElement;
-      const notice = await screen.findByText(
-        "This session switches its model and thinking level only at its own terminal."
-      );
-      expect(notice.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      const sentence =
+        "This session switches its model and thinking level only at its own terminal.";
+      const words = await screen.findByText("Set at its terminal");
+      expect(words.closest('[data-slot="composer-caption"]')).not.toBeNull();
+      expect(screen.queryByText(sentence)).toBeNull();
+      expect((await tooltipOf(words)).text).toBe(sentence);
+      await userEvent.click(screen.getByRole("button", { name: HELP_LABEL }));
+      const panel = await screen.findByRole("dialog", { name: "The message box" });
+      expect(within(panel).getByText(sentence)).toBeDefined();
     });
 
     test("LV-55 the line on the latest switch stands above the box", async () => {

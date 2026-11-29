@@ -161,6 +161,18 @@ function TurnIssue({ issueKey }: { issueKey: string }): ReactNode {
   );
 }
 
+/** Whether the turn's line has anything to say beside its author and time: the agent's own turn
+ *  draws no line without it. */
+function saysMore(turn: Turn): boolean {
+  return (
+    turn.viaDispatch === true ||
+    turn.issue !== undefined ||
+    turn.edited === true ||
+    turn.model !== undefined ||
+    turn.writing === true
+  );
+}
+
 /** The turn's line about itself: the model that wrote it, cut to the line and whole in a tooltip
  *  (LV-24), "writing…" while it writes (LV-25), that the session replied through Dispatch
  *  (LV-19), the issue someone else sent it on (LV-18), and that it was edited (LV-23). */
@@ -230,7 +242,7 @@ function TurnView({ turn, now, sends }: { turn: Turn; now: Date; sends: Sends })
   return (
     <Message
       actions={text === undefined ? undefined : <CopyTurn text={text} />}
-      byline={<Byline turn={turn} />}
+      byline={saysMore(turn) ? <Byline turn={turn} /> : undefined}
       face={
         turn.from === "person" ? undefined : (
           <ActorFace
@@ -520,10 +532,7 @@ export function AgentConversation({
                   <AlertTitle>{conversation.settings.refusal}</AlertTitle>
                 </Alert>
               )}
-              <ComposerStatus
-                notice={conversation.settings.notice}
-                status={conversation.settings.status}
-              />
+              <ComposerStatus status={conversation.settings.status} />
             </>
           }
           caret={conversation.caret.placed}

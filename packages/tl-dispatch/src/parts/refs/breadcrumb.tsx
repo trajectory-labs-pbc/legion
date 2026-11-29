@@ -7,6 +7,7 @@ import {
   BreadcrumbSeparator,
 } from "@legion/ui/components/breadcrumb";
 import { useRecordTitleOut } from "@legion/ui/lib/record-frame";
+import { ChevronLeftIcon } from "lucide-react";
 import { Fragment, type ReactElement, type ReactNode } from "react";
 
 import { PageLink } from "@/navigation/page-link";
@@ -23,15 +24,18 @@ interface Crumb {
 /** A record page's way back (IV4): each step a link, ending at the record's list. While the title
  *  shows, the record's name is no step: the title shows it once, in the text box. Once the title
  *  has left the scroller, `name` is the last step, with no link, as Linear does. A page with no
- *  title in its body names the record `always`. */
+ *  title in its body names the record `always`. With `backOnPhone`, a phone's bar draws the way
+ *  back as a chevron, still named by its words, and no separators, so the name has the room. */
 function RecordBreadcrumb({
   trail,
   name,
   always = false,
+  backOnPhone = false,
 }: {
   trail: readonly Crumb[];
   name?: ReactNode;
   always?: boolean;
+  backOnPhone?: boolean;
 }): ReactNode {
   const titleOut = useRecordTitleOut();
   const named = (always || titleOut) && name !== undefined;
@@ -41,13 +45,22 @@ function RecordBreadcrumb({
       <BreadcrumbList className="flex-nowrap">
         {steps.map((crumb, index) => (
           <Fragment key={crumb.key}>
-            {index === 0 ? null : <BreadcrumbSeparator />}
+            {index === 0 ? null : (
+              <BreadcrumbSeparator className={backOnPhone ? "max-md:hidden" : undefined} />
+            )}
             <BreadcrumbItem className="min-w-0">
               {crumb.link === undefined ? (
                 <BreadcrumbPage className="truncate">{crumb.label}</BreadcrumbPage>
               ) : (
                 <BreadcrumbLink className="truncate" render={crumb.link}>
-                  {crumb.label}
+                  {backOnPhone ? (
+                    <>
+                      <ChevronLeftIcon aria-hidden className="size-4 md:hidden" />
+                      <span className="max-md:sr-only">{crumb.label}</span>
+                    </>
+                  ) : (
+                    crumb.label
+                  )}
                 </BreadcrumbLink>
               )}
             </BreadcrumbItem>
@@ -74,6 +87,7 @@ export function AgentBreadcrumb({
   return (
     <RecordBreadcrumb
       always
+      backOnPhone
       name={
         name === undefined ? undefined : (
           <span className="flex min-w-0 items-center gap-1.5">

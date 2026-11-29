@@ -20,8 +20,8 @@ function Trace({ className, ...props }: ComponentProps<"div">) {
     <div
       data-slot="trace"
       className={cn(
-        // A line that does not fold keeps its icon under the icons of the lines that do (LR7).
-        "flex min-w-0 flex-col items-start *:data-[slot=trace-line]:pl-6",
+        // Every line's icon sits on the text's edge, whether it folds or not.
+        "flex min-w-0 flex-col items-start",
         className
       )}
       {...props}
@@ -90,15 +90,16 @@ function TraceCollapsible({ className, ...props }: ComponentProps<typeof Collaps
   return (
     <Collapsible
       data-slot="trace-collapsible"
-      className={cn("flex max-w-full min-w-0 flex-col", className)}
+      className={cn("flex w-full min-w-0 flex-col", className)}
       {...props}
     />
   );
 }
 
-/** The button that opens and closes the line, with the fold mark before it (LR7). Its hover is a
- *  fill in the highlight's shape (GP5), pulled out by its padding so the line keeps the text's
- *  edge. */
+/** The button that opens and closes the line, the trace's whole width, so its title truncates at
+ *  the column's edge; the fold mark follows the title, so the line's icon keeps the text's edge,
+ *  as a chat app's step does. Its hover is a fill in the highlight's shape (GP5), pulled out by
+ *  its padding. */
 function TraceCollapsibleTrigger({
   className,
   children,
@@ -108,22 +109,20 @@ function TraceCollapsibleTrigger({
     <CollapsibleTrigger
       data-slot="trace-collapsible-trigger"
       className={cn(
-        "group/fold -mx-1.5 flex max-w-full min-w-0 items-center gap-2 self-start rounded-md px-1.5 text-left hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+        "group/fold -mx-1.5 flex min-w-0 items-center gap-2 self-stretch rounded-md px-1.5 text-left hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
         className
       )}
       {...props}
     >
-      {/* In a slot the icon's size, so the line's icon sits one step in, where `Trace` puts the
-          icon of a line that does not fold and the detail starts. */}
-      <span className="flex size-4 shrink-0 items-center justify-center">
+      {children}
+      <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground">
         <FoldMark />
       </span>
-      {children}
     </CollapsibleTrigger>
   );
 }
 
-/** The line's detail, under its icon and muted. A block with a muted fill sets its own colour. */
+/** The line's detail, under its title and muted. A block with a muted fill sets its own colour. */
 function TraceCollapsibleContent({
   className,
   ...props
