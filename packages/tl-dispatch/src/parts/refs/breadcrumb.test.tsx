@@ -31,7 +31,6 @@ function titleShown(element: ReactNode) {
 
 describe("the record breadcrumbs", () => {
   test("while the title shows, end at each record's list, every step a link, with no step for the record", () => {
-    expect(titleShown(<AgentBreadcrumb name="Planner" />)).toEqual(["Agents -> /agents"]);
     expect(titleShown(<PriorityBreadcrumb name="Faster builds" />)).toEqual([
       "Priorities -> /priorities",
     ]);
@@ -53,6 +52,13 @@ describe("the record breadcrumbs", () => {
     ]);
     // Before the record loads there is no name to show.
     expect(trail(<AgentBreadcrumb />)).toEqual(["Agents -> /agents"]);
+  });
+
+  test("a chat has no title in its body, so the agent's step shows whatever the context says", () => {
+    expect(titleShown(<AgentBreadcrumb name="Planner" />)).toEqual([
+      "Agents -> /agents",
+      "Planner",
+    ]);
   });
 
   test("over the editor, the document's step links back to its read view", () => {

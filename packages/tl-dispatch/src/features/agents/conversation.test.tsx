@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { formatInstant } from "@legion/ui/lib/format";
 import type { QueryClient } from "@tanstack/react-query";
-import { act, screen, waitFor as waitForExpectation, within } from "@testing-library/react";
+import { screen, waitFor as waitForExpectation, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 import { useRef } from "react";
@@ -14,6 +15,7 @@ import {
 import { REFERENCE_HINT } from "@/data/reference-picker";
 import * as conversationParts from "@/parts/conversation";
 import { HELP_LABEL } from "@/parts/conversation";
+import { useNotices } from "@/stores/notices";
 import type { Agent } from "@/upstream/contract";
 import { appKeymap } from "@/upstream/keys";
 import { KeymapProvider } from "@/upstream/shell";
@@ -319,23 +321,33 @@ describe("AgentConversation", () => {
     expect(await screen.findByText("One. Two. Three.")).toBeDefined();
   });
 
-  test("LV-18 someone else's message is unboxed text under their face, name and issue", async () => {
+  test("LV-18 someone else's message is unboxed text under their face, name and issue chip", async () => {
     const at = Date.now() - 60_000;
+    answerReads(["/api/v1/issues/ACME-7"], () =>
+      json({ key: "ACME-7", status: "in_progress", title: "Fix the flaky suite" })
+    );
     await draw(true, [
       storedRead("m1", bob, "Ship it once review passes.", at, { issue_key: "ACME-7" }),
       storedRead("m2", { kind: "user", id: "reader" }, "Hold until Monday.", at + 1_000),
     ]);
-    const theirs = (await screen.findByText("Ship it once review passes.")).closest("article");
-    expect(theirs?.getAttribute("data-from")).toBe("other");
-    expect(theirs?.querySelector("header")?.textContent).toContain("bob");
+    const theirs = (await screen.findByText("Ship it once review passes.")).closest(
+      "article"
+    ) as HTMLElement;
+    expect(theirs.getAttribute("data-from")).toBe("other");
+    const line = theirs.querySelector("header") as HTMLElement;
+    expect(line.textContent).toContain("bob");
     // A person's face is their initial; only the reader's own turn is a box.
-    expect(theirs?.querySelector("header [data-slot=avatar]")?.textContent).toBe("B");
-    expect(theirs?.querySelector(".border, .bg-muted")).toBeNull();
-    expect(theirs?.querySelector("header")?.textContent).toContain("ACME-7");
-    // The issue is a ref to it, as every issue is.
-    expect(
-      within(theirs?.querySelector("header") as HTMLElement).getByRole("link", { name: /ACME-7/ })
-    ).toBeDefined();
+    expect(line.querySelector("[data-slot=avatar]")?.textContent).toBe("B");
+    for (const part of [theirs, line.nextElementSibling]) {
+      expect(part?.className).not.toMatch(/\b(border|bg-muted)\b/);
+    }
+    // The issue is a chip, as Linear's: its status glyph, its key and its title, a link to it.
+    const chip = await waitForExpectation(() =>
+      within(line).getByRole("link", { name: /ACME-7.*Fix the flaky suite/ })
+    );
+    expect(chip.getAttribute("data-ref")).toBe("issue");
+    expect(within(chip).getByRole("img", { name: "Status: In progress" })).toBeDefined();
+    expect(chip.className).toContain("border");
     const mine = (await screen.findByText("Hold until Monday.")).closest("article");
     expect(mine?.getAttribute("data-from")).toBe("person");
     expect(mine?.querySelector(".bg-muted")).not.toBeNull();
@@ -352,6 +364,43 @@ describe("AgentConversation", () => {
     // The agent's face leads the line, and the turn has no box.
     expect(line?.querySelector("[data-slot=avatar] svg")).not.toBeNull();
     expect(reply?.querySelector(".border")).toBeNull();
+  });
+
+  test("LV-17 the reader's own message is a bubble at the right, its time a tooltip, no line under it", async () => {
+    const at = Date.now() - 60_000;
+    await draw(true, [storedRead("m1", { kind: "user", id: "reader" }, "Hold until Monday.", at)]);
+    const mine = (await screen.findByText("Hold until Monday.")).closest("article");
+    expect(mine?.getAttribute("data-from")).toBe("person");
+    expect(mine?.className).toContain("items-end");
+    expect(mine?.querySelector("footer")).toBeNull();
+    const bubble = mine?.querySelector(".bg-muted") as HTMLElement;
+    // A screen reader still reads the time, in the bubble; a pointer finds it in the tooltip.
+    expect(bubble.querySelector("time")?.classList.contains("sr-only")).toBe(true);
+    expect((await tooltipOf(bubble)).text).toBe(formatInstant(new Date(at)));
+  });
+
+  test("an agent's turn has a quiet Copy under it, which copies its text and says so", async () => {
+    useNotices.setState({ current: undefined });
+    await draw(true, [
+      storedRead("m1", { kind: "user", id: "reader" }, "Status?", Date.now() - 2_000),
+      storedRead("r1", planner, "Merged.", Date.now() - 1_000),
+    ]);
+    const reply = (await screen.findByText("Merged.")).closest("article") as HTMLElement;
+    const row = reply.querySelector("[data-slot=turn-actions]");
+    // Hidden until the pointer or the focus is on the turn.
+    expect(row?.className.split(" ")).toEqual(
+      expect.arrayContaining([
+        "opacity-0",
+        "group-hover/turn:opacity-100",
+        "group-focus-within/turn:opacity-100",
+      ])
+    );
+    await userEvent.click(within(reply).getByRole("button", { name: "Copy message" }));
+    expect(copied).toEqual(["Merged."]);
+    expect(useNotices.getState().current).toMatchObject({ text: "Copied message" });
+    // The reader's own bubble has none.
+    const mine = screen.getByText("Status?").closest("article") as HTMLElement;
+    expect(within(mine).queryByRole("button", { name: "Copy message" })).toBeNull();
   });
 
   test("LV-21 a `!command`'s report shows once, the session's repeat of it nowhere", async () => {
@@ -507,6 +556,20 @@ describe("AgentConversation", () => {
     expect(header?.textContent).not.toContain("answering");
   });
 
+  test("LV-13 the silence line is a quiet footnote a screen reader hears: muted caption, no box", async () => {
+    await draw(true, [storedRead("m1", { kind: "user", id: "reader" }, "Status?", Date.now())]);
+    replay([]);
+    responder(false);
+    const line = screen.getByTestId("agent-silence");
+    expect(line.getAttribute("role")).toBe("status");
+    expect(line.textContent).toBe(NOT_ANSWERING_NOTICE);
+    expect(line.closest("[data-slot^=alert]")).toBeNull();
+    expect(line.className.split(" ")).toEqual(
+      expect.arrayContaining(["text-xs", "text-muted-foreground"])
+    );
+    expect(line.className).not.toMatch(/\bfont-(medium|semibold|bold)\b/);
+  });
+
   test("LV-62 the header shows how full the context window is, and drops it when the session clears it", async () => {
     await draw(true);
     replay([{ v: 1, kind: "context", seq: 1, tokens: 68_000, contextWindow: 200_000 }]);
@@ -520,41 +583,25 @@ describe("AgentConversation", () => {
     expect(screen.queryByTestId("session-context-ring")).toBeNull();
   });
 
-  test("LV-1 the bar leads back to Agents, and names the agent only once the title scrolls out", async () => {
-    // happy-dom's observer never reports: this one reports what the test tells it.
-    const seen: { root?: Element | null; tell?: (out: boolean) => void } = {};
-    class Watch {
-      constructor(
-        tell: (entries: { isIntersecting: boolean }[]) => void,
-        options: { root: Element | null }
-      ) {
-        seen.root = options.root;
-        seen.tell = (out) => tell([{ isIntersecting: !out }]);
-      }
-      observe() {}
-      disconnect() {}
-    }
-    const real = window.IntersectionObserver;
-    Object.assign(window, { IntersectionObserver: Watch });
-    try {
-      await draw(true);
-      const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
-      expect(within(crumbs).getByRole("link", { name: "Agents" })).toBeDefined();
-      expect(crumbs.textContent).toBe("Agents");
-      expect(seen.root).toBe(viewport());
-      act(() => seen.tell?.(true));
-      expect(crumbs.textContent).toBe("AgentsPlanner");
-      act(() => seen.tell?.(false));
-      expect(crumbs.textContent).toBe("Agents");
-    } finally {
-      Object.assign(window, { IntersectionObserver: real });
-    }
+  test("LV-1 the bar leads back to Agents and names the agent, and the turns start at the top", async () => {
+    await draw(true);
+    const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(within(crumbs).getByRole("link", { name: "Agents" })).toBeDefined();
+    // The separator is a drawn chevron, so the words run together.
+    expect(crumbs.textContent).toBe("AgentsPlanner");
+    // A chat is no document: no title block above the turns, at any scroll.
+    expect(within(viewport()).queryByRole("heading")).toBeNull();
+    expect(viewport().querySelector("[role=log]")?.previousElementSibling).toBeNull();
   });
 
-  test("LV-2 the title names the agent with a mark for whether it runs, and links nowhere", async () => {
+  test("LV-2 the bar's name has a mark for whether it runs and the connection beside it, and links nowhere", async () => {
     const client = await draw(true);
-    const heading = screen.getByRole("heading", { name: "Planner" });
-    expect(heading.querySelector("a")).toBeNull();
+    const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+    const name = within(crumbs).getByText("Planner");
+    expect(name.closest("a")).toBeNull();
+    const step = name.closest("[data-slot=breadcrumb-item]") as HTMLElement;
+    expect(within(step).getByRole("img", { name: "Running" })).toBeDefined();
+    expect(within(step).getByTestId("agent-presence")).toBeDefined();
     // Upstream's agent name, over the same list, beside it: each mark reads as upstream's does.
     mounted.push(
       renderApp(<UpstreamAgentName kind="static" sessionId={SESSION} storedTitle={undefined} />, {

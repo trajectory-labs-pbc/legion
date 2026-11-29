@@ -1,8 +1,7 @@
 import { DrawBoundary } from "@legion/ui/blocks/draw-boundary";
 import { RecordHeader } from "@legion/ui/blocks/record-header";
-import { RecordTitle } from "@legion/ui/blocks/record-view";
 import { EmptyState } from "@legion/ui/blocks/states";
-import { Alert, AlertDescription, AlertTitle } from "@legion/ui/components/alert";
+import { Alert, AlertTitle } from "@legion/ui/components/alert";
 import { Button } from "@legion/ui/components/button";
 import { StateGlyph, type StateShape } from "@legion/ui/components/state-glyph";
 import { Text } from "@legion/ui/components/text";
@@ -38,11 +37,13 @@ import {
   type RunState,
 } from "@/data/agent-presence";
 import { heldSendLine } from "@/data/held-send";
+import { useIssue } from "@/data/issues";
 import { listKeys } from "@/data/list-keys";
 import { ReadFailure } from "@/data/read-failure";
 import {
   Composer,
   Context,
+  CopyTurn,
   Message,
   MessageList,
   PendingSendLine,
@@ -147,6 +148,22 @@ function HeldSendState({
   );
 }
 
+/** The issue a turn was sent on, as a quiet chip: its status glyph, its key and its title, from
+ *  the issue's own read, which upstream's events keep fresh. Until it answers, the key alone. */
+function TurnIssue({ issueKey }: { issueKey: string }): ReactNode {
+  const read = useIssue(issueKey);
+  const issue = read.state === "ready" ? read.data : undefined;
+  return (
+    <IssueRef
+      className="border border-border first:ml-0"
+      issueKey={issueKey}
+      status={issue?.status}
+      title={issue?.title}
+      variant="chip"
+    />
+  );
+}
+
 /** The turn's line about itself: the model that wrote it, cut to the line and whole in a tooltip
  *  (LV-24), "writing…" while it writes (LV-25), that the session replied through Dispatch
  *  (LV-19), the issue someone else sent it on (LV-18), and that it was edited (LV-23). */
@@ -159,8 +176,8 @@ function Byline({ turn }: { turn: Turn }): ReactNode {
         </Text>
       ) : null}
       {turn.issue === undefined ? null : (
-        <Text className="shrink-0" size="caption">
-          <IssueRef issueKey={turn.issue} />
+        <Text className="min-w-0" size="caption">
+          <TurnIssue issueKey={turn.issue} />
         </Text>
       )}
       {turn.edited === true ? (
@@ -200,9 +217,22 @@ function DeletedLine({
   );
 }
 
+/** What Copy puts on the clipboard: the turn's text, without its reasoning or its tool calls. A
+ *  turn still writing, deleted or with no text has nothing to copy yet. */
+function copyText(turn: Turn): string | undefined {
+  if (turn.writing === true || turn.deleted !== undefined) return undefined;
+  const text = turn.parts
+    .flatMap((part) => (part.kind === "text" ? [part.text] : []))
+    .join("\n\n")
+    .trim();
+  return text === "" ? undefined : text;
+}
+
 function TurnView({ turn, now, sends }: { turn: Turn; now: Date; sends: Sends }): ReactNode {
+  const text = turn.from === "person" ? undefined : copyText(turn);
   return (
     <Message
+      actions={text === undefined ? undefined : <CopyTurn text={text} />}
       byline={<Byline turn={turn} />}
       face={
         turn.from === "person" ? undefined : (
@@ -225,7 +255,7 @@ function TurnView({ turn, now, sends }: { turn: Turn; now: Date; sends: Sends })
           </Text>
         )
       }
-      time={<Time now={now} value={turn.at} />}
+      time={{ at: turn.at, now }}
     >
       {turn.deleted === undefined ? null : <DeletedLine deleted={turn.deleted} now={now} />}
       {partRuns(turn.parts).map((run) =>
@@ -249,14 +279,15 @@ const DOT_TONE: Record<PresenceView["tone"], string> = {
   failed: "bg-danger",
 };
 
-/** The view's connection to the session, as a small mark in the bar that names it, its title in
- *  a tooltip (LV-4, LV-5). The dot is the foreground's when live and takes a colour only when the
- *  connection failed. The bar says no sentence: the line above the turns says why it is silent. */
+/** The view's connection to the session, as a small dot after the agent's name in the bar, its
+ *  title in a tooltip (LV-4, LV-5). The dot is the foreground's when live and takes a colour only
+ *  when the connection failed. The bar says no sentence: the line above the turns says why it is
+ *  silent. */
 function PresenceMark({ presence }: { presence: Presence }): ReactNode {
   const view = PRESENCE[presence];
   return (
     <LabelTooltip label={view.title}>
-      <span className="flex size-7 shrink-0 items-center justify-center">
+      <span className="flex size-5 shrink-0 items-center justify-center">
         <span
           aria-label={view.kind === "connection" ? `Connection: ${view.label}` : view.label}
           className={cn("size-2 rounded-full", DOT_TONE[view.tone])}
@@ -411,15 +442,18 @@ export function AgentConversation({
         <AlertTitle>This Dispatch cannot reach the session's conversation.</AlertTitle>
       </Alert>
     ) : null,
+    // A quiet footnote, as upstream's muted line is; a status, so a screen reader hears it come.
     conversation.silence !== undefined && conversation.turns.length > 0 ? (
-      <Alert key="silence" size="compact">
-        <AlertTitle data-testid="agent-silence-line">{conversation.silence.notice}</AlertTitle>
-        {lastSeen === null ? null : <AlertDescription>{lastSeen}</AlertDescription>}
-      </Alert>
+      <Text data-testid="agent-silence" key="silence" role="status" size="caption" tone="muted">
+        <span data-testid="agent-silence-line">{conversation.silence.notice}</span>
+        {lastSeen === null ? null : <> {lastSeen}</>}
+      </Text>
     ) : null,
   ].filter((line) => line !== null);
   return (
     <section className="flex min-h-0 flex-1 flex-col" data-testid="fork-agent-conversation">
+      {/* The page's heading for a screen reader; the bar shows the name. */}
+      <h1 className="sr-only">{conversation.agentName}</h1>
       {front ? (
         <ConversationCommands
           atEnd={follow.atEnd}
@@ -434,13 +468,20 @@ export function AgentConversation({
         follow={follow}
         header={
           <RecordHeader
-            breadcrumb={<AgentBreadcrumb name={conversation.agentName} />}
+            breadcrumb={
+              <AgentBreadcrumb
+                name={conversation.agentName}
+                presence={
+                  conversation.presence === undefined ? null : (
+                    <PresenceMark presence={conversation.presence} />
+                  )
+                }
+                state={<RunStateMark state={conversation.runState} />}
+              />
+            }
             end={
               <>
                 {conversation.context === undefined ? null : <Context {...conversation.context} />}
-                {conversation.presence === undefined ? null : (
-                  <PresenceMark presence={conversation.presence} />
-                )}
                 <AgentPin name={conversation.agentName} sessionId={sessionId} />
                 {front ? <RecordCopies id={sessionId} title={conversation.agentName} /> : null}
               </>
@@ -450,16 +491,10 @@ export function AgentConversation({
         jumpRef={jumpRef}
         label={`Conversation with ${conversation.agentName}`}
         notice={lines.length === 0 ? undefined : lines}
-        title={
-          // The agent's own conversation: its name, with its running state, links nowhere.
-          <RecordTitle leading={<RunStateMark state={conversation.runState} />}>
-            {conversation.agentName}
-          </RecordTitle>
-        }
         viewportRef={follow.viewportRef}
       >
         {/* A turn this build cannot draw costs that turn only (LV-76). Upstream's boundary stays
-            outside as the last net, so even then the title, the header and the message box stay. */}
+            outside as the last net, so even then the header and the message box stay. */}
         <ErrorBoundary region="this conversation" resetKey={sessionId}>
           <ForkView>
             {loading ? (
