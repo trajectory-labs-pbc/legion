@@ -546,10 +546,11 @@ const CONDITIONS = new Set<ts.SyntaxKind>([
 ]);
 
 /** Whether what `node` holds is added only on some condition: a branch of `?:`, `&&`, `||` or
- *  `??`, or an object's keys and values, as `cn()` takes them. */
+ *  `??`, an object's keys and values, as `cn()` takes them, or a lookup, which gives one value. */
 const conditional = (node: ts.Node) =>
   ts.isConditionalExpression(node) ||
   ts.isObjectLiteralExpression(node) ||
+  ts.isElementAccessExpression(node) ||
   (ts.isBinaryExpression(node) && CONDITIONS.has(node.operatorToken.kind));
 
 /** The words of a class expression: its literals, and the file's constants that it names; and of

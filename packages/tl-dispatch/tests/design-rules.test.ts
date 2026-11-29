@@ -405,6 +405,12 @@ const REFUSED: readonly [string, string, string][] = [
     'const EDGES = ["!border-l-0", ""];\n<p className={cn("border-l-4 border-primary", EDGES[i])} />;',
     "coloured left border",
   ],
+  // A lookup gives one of its values, written inline as through a constant.
+  [
+    "tsx",
+    '<p className={cn("border-l-4 border-primary", ["!border-l-0", ""][i])} />',
+    "coloured left border",
+  ],
 ];
 
 const ALLOWED: readonly [string, string][] = [
@@ -528,6 +534,8 @@ const ALLOWED: readonly [string, string][] = [
   ["tsx", '<p className={cn("border-l-4 border-primary", c && "pl-2", "!border-l-0")} />'],
   // A string constant gives all its words.
   ["tsx", 'const OFF = "!border-l-0";\n<p className={cn("border-l-4 border-primary", OFF)} />;'],
+  // An array that `cn()` takes whole gives every value.
+  ["tsx", '<p className={cn(["border-l-4 border-primary", "!border-l-0"])} />'],
 ];
 
 /** Controls whose path decides: each file, its text, and the rules it breaks, none if allowed. */
