@@ -9,7 +9,7 @@ import { Trace } from "@legion/ui/components/trace";
 import { TruncatedText } from "@legion/ui/components/truncated-text";
 import { cn } from "cn";
 import { MessagesSquareIcon, PinIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 
 import { defineActions } from "@/commands/actions";
 import { appCatalog } from "@/commands/app-catalog";
@@ -36,10 +36,10 @@ import {
   type RunState,
 } from "@/data/agent-presence";
 import { heldSendLine } from "@/data/held-send";
+import { listKeys } from "@/data/list-keys";
 import {
   Composer,
   Context,
-  DeliveryModePicker,
   Message,
   MessageList,
   PendingSendLine,
@@ -50,6 +50,8 @@ import {
 import { Markdown } from "@/parts/markdown";
 import { AgentBreadcrumb, RecordCopies } from "@/parts/refs";
 import { useDocumentTitle } from "@/upstream/shell";
+
+import { ComposerLines, ComposerTools, composerList } from "./composer-tools";
 
 const STATE_WORDS: Record<TurnState, string> = {
   queued: "Queued",
@@ -337,6 +339,8 @@ export function AgentConversation({
   const conversation = useAgentConversation(sessionId, front);
   // Only the view in front names the tab: one left behind keeps its place, not the tab.
   useDocumentTitle(`${conversation.agentName} · Dispatch`, front);
+  const listId = useId();
+  const hintId = useId();
   const follow = useTranscriptFollow({
     sessionId,
     front,
@@ -367,7 +371,7 @@ export function AgentConversation({
   return (
     <section className="flex min-h-0 flex-1 flex-col" data-testid="fork-agent-conversation">
       {front ? (
-        <ConversationCommands canSend={conversation.draft.trim() !== ""} send={conversation.send} />
+        <ConversationCommands canSend={conversation.canSend} send={conversation.send} />
       ) : null}
       <RecordHeader
         breadcrumb={<AgentBreadcrumb name={conversation.agentName} />}
@@ -422,23 +426,40 @@ export function AgentConversation({
         )}
       </MessageList>
       <Composer
-        label={`Message ${conversation.agentName}`}
-        notice={
-          conversation.noDelivery === undefined ? undefined : (
-            <Alert size="compact">
-              <AlertTitle>{conversation.noDelivery}</AlertTitle>
-            </Alert>
-          )
-        }
-        onChange={conversation.setDraft}
-        placeholder={`Message ${conversation.agentName} — delivered as ${conversation.delivery.label}…`}
-        tools={
-          <DeliveryModePicker
-            mode={conversation.delivery.mode}
-            modes={conversation.delivery.modes}
-            onPick={conversation.delivery.pick}
+        below={
+          <ComposerLines
+            hint={{ id: hintId, text: conversation.hint }}
+            notice={conversation.settings.notice}
+            place={conversation.place}
+            status={conversation.settings.status}
           />
         }
+        label={`Message ${conversation.agentName}`}
+        notice={
+          conversation.noDelivery === undefined &&
+          conversation.settings.refusal === undefined ? undefined : (
+            <>
+              {conversation.noDelivery === undefined ? null : (
+                <Alert size="compact">
+                  <AlertTitle>{conversation.noDelivery}</AlertTitle>
+                </Alert>
+              )}
+              {conversation.settings.refusal === undefined ? null : (
+                <Alert size="compact" variant="danger">
+                  <AlertTitle>{conversation.settings.refusal}</AlertTitle>
+                </Alert>
+              )}
+            </>
+          )
+        }
+        caret={conversation.caret.placed}
+        describedBy={hintId}
+        list={composerList(conversation, listId)}
+        onCaret={conversation.caret.follow}
+        onChange={conversation.setDraft}
+        onKeyDown={listKeys(conversation.press)}
+        placeholder={conversation.placeholder}
+        tools={<ComposerTools conversation={conversation} />}
         value={conversation.draft}
       />
     </section>

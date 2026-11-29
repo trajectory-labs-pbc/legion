@@ -3,7 +3,14 @@ import { describe, expect, test } from "bun:test";
 import type { Message } from "@/upstream/contract";
 import type { AgentConversation } from "@/upstream/logic/agents";
 
-import { argumentSummary, conversationTurns, deliveryChoice } from "./agent-conversation";
+import {
+  argumentSummary,
+  composerPlaceholder,
+  conversationTurns,
+  deliveryChoice,
+  offeredCommands,
+  sessionPlace,
+} from "./agent-conversation";
 
 const SESSION = "s-1";
 
@@ -350,6 +357,37 @@ describe("argumentSummary", () => {
   });
 });
 
+describe("composerPlaceholder", () => {
+  const base = { agentName: "Planner", mode: "steer", switching: false, commands: false } as const;
+
+  test("LV-34 the box names the agent, the mode, and the slash where it lists commands", () => {
+    expect(composerPlaceholder({ ...base, mode: "btw" })).toBe(
+      "Message Planner — delivered as BTW…"
+    );
+    expect(composerPlaceholder({ ...base, commands: true })).toBe(
+      "Message Planner — delivered as Send, / for commands…"
+    );
+  });
+
+  test("LV-54 while a switch waits, the box says Send holds for the session's answer", () => {
+    expect(composerPlaceholder({ ...base, switching: true, commands: true })).toBe(
+      "Waiting for the session to answer the switch…"
+    );
+  });
+});
+
+describe("offeredCommands", () => {
+  const listed = [{ name: "compact", source: "builtin" }] as const;
+
+  test("LV-47 no command list in BTW, or for a session that sent none", () => {
+    expect(offeredCommands(listed, "steer")).toBe(listed);
+    expect(offeredCommands(listed, "aside")).toBe(listed);
+    expect(offeredCommands(listed, "btw")).toBeUndefined();
+    expect(offeredCommands(undefined, "steer")).toBeUndefined();
+    expect(offeredCommands([], "steer")).toBeUndefined();
+  });
+});
+
 describe("deliveryChoice", () => {
   const values = (choice: ReturnType<typeof deliveryChoice>) =>
     choice.modes.map((option) => option.label);
@@ -395,5 +433,22 @@ describe("deliveryChoice", () => {
     expect(deliveryChoice({ capabilities: [], current: false, picked: null }).noDelivery).toBe(
       undefined
     );
+  });
+});
+
+describe("sessionPlace", () => {
+  const listed = sessionPlace({ host: "build-host", dir: "/workspaces/planner" }, true);
+
+  test("LV-59 a listed session shows the machine it runs on", () => {
+    expect(listed?.kind === "listed" ? listed.host : undefined).toBe("build-host");
+  });
+
+  test("LV-60 a listed session shows its working directory", () => {
+    expect(listed?.kind === "listed" ? listed.dir : undefined).toBe("/workspaces/planner");
+  });
+
+  test("LV-61 a session a current list does not hold may have ended; a stale list says nothing", () => {
+    expect(sessionPlace(undefined, true)).toEqual({ kind: "unlisted" });
+    expect(sessionPlace(undefined, false)).toBeUndefined();
   });
 });

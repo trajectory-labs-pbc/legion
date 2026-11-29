@@ -1,6 +1,7 @@
 // The types of upstream's server contract that the fork reads.
 
 export type {
+  AgentStreamCommand,
   AgentStreamMessage,
   AgentStreamToolResult,
   MessageDeliveryMode,

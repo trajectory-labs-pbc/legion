@@ -2,7 +2,7 @@
 
 The list was read from upstream's code and tests at the prototype's head `498750d4e`. Each row of a rebuilt region gets a test whose name starts with its id.
 
-Summary: upstream's live view has 79 features here. The prototype has 51, has 6 partly, and is missing 22. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
+Summary: upstream's live view has 79 features here. The prototype has 70, has 8 partly, and is missing 1. What it lacks is the pin, the tab's name and floating notices kept clear of the composer (LV-8, LV-3, LV-71).
 
 Short names in the table:
 - `AV/` is `dispatch/web/src/features/agent-view/`, and `CV/` is `dispatch/web/src/features/conversation/`.
@@ -61,37 +61,37 @@ Short names in the table:
 | LV-31 | Composer | A message box that grows, Enter sends, a Send button | untested | Prototype: Has. Upstream: `AV/AgentThread.tsx:633-656`; `ACP.test:2517` |
 | LV-32 | Composer | Send works while the session is mid-turn | untested | Prototype: Has. Upstream: `ACP.test:2490,2517` |
 | LV-33 | Composer | With an empty box, a press on Send is refused and says "Type a message first." | untested | Prototype: Partly: Send is greyed, with no reason. Upstream: `AV/AgentThread.tsx:514-522`; `ACP.test:2546,3242` |
-| LV-34 | Composer | The placeholder names the agent, the delivery mode and "/ for commands" | untested | Prototype: Partly: "Message <name> — delivered as <mode>…", without "/ for commands". Upstream: `ACP:483-487` |
+| LV-34 | Composer | The placeholder names the agent, the delivery mode and "/ for commands" |  | Prototype: Has: "Message <name> — delivered as <mode>, / for commands…" where the session lists commands. Upstream: `ACP:483-487` |
 | LV-35 | Composer | The draft stays with its session, across a move to another and a sleep | untested | Prototype: Has (`proto/data/agent-conversation.ts:206`). Upstream: `AV/AgentRuntimeThread.tsx:264`; `ACP.test:2773,2793` |
-| LV-36 | Composer | Delivery mode picker: Send, Aside, BTW, narrowed to what the session takes |  | Prototype: Has: a menu in the composer's foot row (`proto/parts/conversation/delivery-mode-picker.tsx`). Upstream: `ACP:204-215,510`; `ACP.test:865,2897` |
+| LV-36 | Composer | Delivery mode picker: Send, Aside, BTW, narrowed to what the session takes |  | Prototype: Has: a menu in the composer's foot row (`proto/parts/conversation/picker-menu.tsx`). Upstream: `ACP:204-215,510`; `ACP.test:865,2897` |
 | LV-37 | Composer | Each press is its own keyed write, sent behind the earlier ones; leaving the view leaves it being tried | untested | Prototype: Has, through upstream's hook. Upstream: `CV/useSessionSends.ts`; `ACP.test:935,976,1028,2703` |
 | LV-38 | Turn | A message not yet made shows as "Your message" with its state: Waiting to send, Sending…, Still sending |  | Prototype: Partly: a bubble with upstream's state words (Waiting to send, Sending…, Still sending), without the "Your message" label. Upstream: `CV/PendingSendTurn.tsx`; `ACP.test:1028,2628` |
 | LV-39 | Turn | A refused send says why, with Retry and Discard |  | Prototype: Has: the reason under the message, with Retry and Discard (`proto/data/held-send.ts`, `proto/parts/conversation/pending-send-line.tsx`). Upstream: `CV/PendingSendTurn.tsx:54-74`; `ACP.test:1091,2600` |
 | LV-40 | Turn | A late send offers Stop trying |  | Prototype: Has: Stop trying, then Stopping… that takes no press. Upstream: `CV/PendingSendTurn.tsx:109`; `ACP.test:1126` |
 | LV-41 | Turn | A waiting send offers Discard, and says when it waits on a sign-out in another tab |  | Prototype: Has. Upstream: `CV/PendingSendTurn.tsx:76-103` |
-| LV-42 | Composer | A hint line under the box: how to open the pickers and who a pick tells | untested | Prototype: Missing. Upstream: `AV/AgentThread.tsx:671`; `AV/AgentThread.refs.test:498` |
-| LV-43 | Triggers | `/` lists the session's own commands, filtered as typed, 50 at most, each description whole | untested | Prototype: Missing. Upstream: `AV/AgentThread.tsx:331-430`; `ACP.test:1507,1595,1750` |
-| LV-44 | Triggers | `/` opens at the start, after a space or a line break, never inside a word | untested | Prototype: Missing. Upstream: `AV/AgentThread.tsx:291`; `ACP.test:1690` |
-| LV-45 | Triggers | A pick writes `/name` at the start of a message and the bare name inside a sentence | untested | Prototype: Missing. Upstream: `AV/AgentThread.tsx:317`; `ACP.test:1530,1709` |
-| LV-46 | Triggers | Commands only the terminal runs are listed last, marked "terminal only" | untested | Prototype: Missing. Upstream: `AV/AgentThread.tsx:344,384` |
-| LV-47 | Triggers | No command list in BTW, or for a session that sent none | untested | Prototype: Missing. Upstream: `ACP:295`; `ACP.test:1611` |
-| LV-48 | Triggers | `[[`, `@` and `#` open the reference picker over every kind | untested | Prototype: Missing. Upstream: `AV/ReferenceTriggers.tsx`; `AV/AgentThread.refs.test:219,246` |
-| LV-49 | Triggers | A row's parts open in the picker: an issue's blocks, an agent's documents | untested | Prototype: Missing. Upstream: `AV/ReferenceTriggers.tsx:295`; `AV/AgentThread.refs.test:269,381,437` |
-| LV-50 | Triggers | A picked agent is written as a mention; in a link's address, as a bare address | untested | Prototype: Missing. Upstream: `AV/ReferenceTriggers.tsx:279`; `AV/AgentThread.refs.test:498,539` |
-| LV-51 | Keys | In an open list: arrows move, Enter takes the row, Escape closes, ArrowRight and ArrowLeft open and close parts; safe during an input-method composition | untested | Prototype: Missing. Upstream: `AV/AgentThread.tsx:363`; `ACP.test:1557`; `AV/AgentThread.refs.test:293,332,358,419,474` |
-| LV-52 | Settings | The session's model and thinking level under the box, as its settings frame reports them | untested | Prototype: Missing. Upstream: `AV/SessionSettings.tsx:147`; `ACP.test:1837` |
-| LV-53 | Settings | A model picker, grouped by provider, and a thinking-level picker; a pick sends `/model` or `/effort` | untested | Prototype: Missing. Upstream: `AV/SessionSettings.tsx:238-329`, `AV/use-session-switch.ts:33`; `ACP.test:2215` |
-| LV-54 | Settings | While a switch waits, the pickers and Send hold, and the placeholder says so | untested | Prototype: Missing. Upstream: `ACP:363,484`; `ACP.test:2252,2815` |
-| LV-55 | Settings | A line on the latest switch: the session's reply, its refusal, or no answer after 30 s | untested | Prototype: Missing. Upstream: `AV/use-session-switch.ts:132-150`; `AV/use-session-switch.test:98-232` |
-| LV-56 | Settings | A notice saying why a session offers no picker | untested | Prototype: Missing. Upstream: `AV/conversation.ts:386`; `AV/conversation.test:794-851` |
-| LV-57 | Settings | A refused or stopped switch says so above the thread | untested | Prototype: Missing. Upstream: `ACP:454`; `ACP.test:2327,2359,2383` |
-| LV-58 | Keys | Picker keys: arrows step, Enter picks, leaving drops the step | untested | Prototype: Missing. Upstream: `AV/SessionSettings.tsx:87`; `AV/SessionSettings.test:213-384` |
-| LV-59 | Composer | The machine the session runs on, in the row under the box | untested | Prototype: Missing. Upstream: `ACP:538`; `ACP.test:3102` |
-| LV-60 | Composer | The session's working directory, in that row | untested | Prototype: Missing. Upstream: `ACP:549`; `ACP.test:3102` |
-| LV-61 | Composer | "Not in the live session list — it may have ended", in that row | untested | Prototype: Missing. Upstream: `ACP:528`; `ACP.test:1200` |
+| LV-42 | Composer | A hint line under the box: how to open the pickers and who a pick tells |  | Prototype: Has: upstream's own line for this box, which the box names as its description. Upstream: `AV/AgentThread.tsx:671`; `AV/AgentThread.refs.test:498` |
+| LV-43 | Triggers | `/` lists the session's own commands, filtered as typed, 50 at most, each description whole |  | Prototype: Partly: as upstream, but a description longer than its row is cut, as every list row's is (LR3). Upstream: `AV/AgentThread.tsx:331-430`; `ACP.test:1507,1595,1750` |
+| LV-44 | Triggers | `/` opens at the start, after a space or a line break, never inside a word |  | Prototype: Has. Upstream: `AV/AgentThread.tsx:291`; `ACP.test:1690` |
+| LV-45 | Triggers | A pick writes `/name` at the start of a message and the bare name inside a sentence |  | Prototype: Has. Upstream: `AV/AgentThread.tsx:317`; `ACP.test:1530,1709` |
+| LV-46 | Triggers | Commands only the terminal runs are listed last, marked "terminal only" |  | Prototype: Has. Upstream: `AV/AgentThread.tsx:344,384` |
+| LV-47 | Triggers | No command list in BTW, or for a session that sent none |  | Prototype: Has. Upstream: `ACP:295`; `ACP.test:1611` |
+| LV-48 | Triggers | `[[`, `@` and `#` open the reference picker over every kind |  | Prototype: Partly: upstream's picker under its kinds' headings, but a row has no kind icon, an agent's row no running-state mark, and a search hit's words show as written rather than as plain text. Upstream: `AV/ReferenceTriggers.tsx`; `AV/AgentThread.refs.test:219,246` |
+| LV-49 | Triggers | A row's parts open in the picker: an issue's blocks, an agent's documents |  | Prototype: Has: a Blocks or Documents control on the row, and ArrowRight and ArrowLeft. Upstream: `AV/ReferenceTriggers.tsx:295`; `AV/AgentThread.refs.test:269,381,437` |
+| LV-50 | Triggers | A picked agent is written as a mention; in a link's address, as a bare address |  | Prototype: Has. Upstream: `AV/ReferenceTriggers.tsx:279`; `AV/AgentThread.refs.test:498,539` |
+| LV-51 | Keys | In an open list: arrows move, Enter takes the row, Escape closes, ArrowRight and ArrowLeft open and close parts; safe during an input-method composition |  | Prototype: Has, Safari's confirming Enter included. Upstream: `AV/AgentThread.tsx:363`; `ACP.test:1557`; `AV/AgentThread.refs.test:293,332,358,419,474` |
+| LV-52 | Settings | The session's model and thinking level under the box, as its settings frame reports them |  | Prototype: Has: in the composer's foot row, a menu or the value as text (`proto/data/session-settings.ts`). Upstream: `AV/SessionSettings.tsx:147`; `ACP.test:1837` |
+| LV-53 | Settings | A model picker, grouped by provider, and a thinking-level picker; a pick sends `/model` or `/effort` |  | Prototype: Has: two menus in shadcn's Model Selector shape (`proto/parts/conversation/picker-menu.tsx`), sent through upstream's `useSessionSwitch`. Upstream: `AV/SessionSettings.tsx:238-329`, `AV/use-session-switch.ts:33`; `ACP.test:2215` |
+| LV-54 | Settings | While a switch waits, the pickers and Send hold, and the placeholder says so |  | Prototype: Has. Upstream: `ACP:363,484`; `ACP.test:2252,2815` |
+| LV-55 | Settings | A line on the latest switch: the session's reply, its refusal, or no answer after 30 s |  | Prototype: Partly: the line and its timeout are upstream's; the session's reply is quoted as plain text, not drawn as Markdown. Upstream: `AV/use-session-switch.ts:132-150`; `AV/use-session-switch.test:98-232` |
+| LV-56 | Settings | A notice saying why a session offers no picker |  | Prototype: Has: a line under the box. Upstream: `AV/conversation.ts:386`; `AV/conversation.test:794-851` |
+| LV-57 | Settings | A refused or stopped switch says so above the thread |  | Prototype: Has: a danger alert above the box rather than above the thread. Upstream: `ACP:454`; `ACP.test:2327,2359,2383` |
+| LV-58 | Keys | Picker keys: arrows step, Enter picks, leaving drops the step |  | Prototype: Has: the menu's own keys (arrows move, Enter picks, Escape closes with no change). Upstream: `AV/SessionSettings.tsx:87`; `AV/SessionSettings.test:213-384` |
+| LV-59 | Composer | The machine the session runs on, in the row under the box |  | Prototype: Has: in the line under the box. Upstream: `ACP:538`; `ACP.test:3102` |
+| LV-60 | Composer | The session's working directory, in that row |  | Prototype: Has: in that line, cut to fit, whole in its title. Upstream: `ACP:549`; `ACP.test:3102` |
+| LV-61 | Composer | "Not in the live session list — it may have ended", in that row |  | Prototype: Has: in that line, only from a current list. Upstream: `ACP:528`; `ACP.test:1200` |
 | LV-62 | Settings | Context ring: how full the window is, with a panel of the tokens, the window and a warning from 80% |  | Prototype: Has: a ring with the share in the header, in shadcn's Context shape: a hover card with the tokens, the window, a bar and upstream's words, in the danger colour from 80%. Upstream: `dispatch/web/src/components/ContextRing.tsx`; `ACP.test:3126-3188` |
-| LV-63 | Composer | A `?` help panel: what `!` does, where `/` runs, what is kept; Escape or a press outside closes it | untested | Prototype: Missing. Upstream: `AV/MessageBoxHelp.tsx`; `AV/MessageBoxHelp.test:17,48,68` |
-| LV-64 | Composer | `!` at the start runs the rest as a shell command in the session | untested | Prototype: Partly: the text goes as typed, so the session runs it; nothing says so, and its report doubles (LV-21). Upstream: `AV/MessageBoxHelp.tsx:67`, `AV/AgentRuntimeThread.tsx:52` |
+| LV-63 | Composer | A `?` help panel: what `!` does, where `/` runs, what is kept; Escape or a press outside closes it |  | Prototype: Has: in the foot row beside Send, in upstream's words. Upstream: `AV/MessageBoxHelp.tsx`; `AV/MessageBoxHelp.test:17,48,68` |
+| LV-64 | Composer | `!` at the start runs the rest as a shell command in the session | untested | Prototype: Partly: the text goes as typed, so the session runs it, and the `?` panel says so; its report doubles (LV-21). Upstream: `AV/MessageBoxHelp.tsx:67`, `AV/AgentRuntimeThread.tsx:52` |
 | LV-65 | Scroll | The view follows the live end while the reader is there | untested | Prototype: Has, through upstream's `useLiveFollow`. Upstream: `AV/use-live-follow.ts`; `AV/use-live-follow.test:261,273` |
 | LV-66 | Scroll | A scroll back stops the following, also while a turn streams | untested | Prototype: Has, through upstream's `useLiveFollow`. Upstream: `AV/use-live-follow.test:287,472` |
 | LV-67 | Scroll | "Jump to latest" with a count of the new turns |  | Prototype: Has: "Jump to latest · N new", counted by upstream's `useLiveFollow`. Upstream: `AV/AgentThread.tsx:600-609`; `AV/use-live-follow.test:328,370` |
@@ -117,10 +117,6 @@ Three of the examples to check are not upstream features, so they are no gap:
 
 The prototype also shows a time on each turn, which upstream does not.
 
-## The missing features that matter most to a person
+## What is still missing
 
-1. **No `/` commands** (LV-43 to LV-47). The session's commands and skills cannot be found from the box.
-2. **No reference pickers** (LV-48 to LV-51, LV-42). `[[`, `@` and `#` do nothing, so an issue, a document or an agent cannot be named by picking.
-3. **No model or thinking-level switch, and neither is shown** (LV-52 to LV-58).
-4. **Nothing says where the session runs** (LV-59, LV-60), and there is no help for `!` and `/` (LV-63).
-
+One feature: floating notices that keep clear of the composer and of Jump to latest (LV-71). The partly rebuilt rows say what each lacks in its note.

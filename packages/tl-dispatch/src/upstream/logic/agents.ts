@@ -3,13 +3,21 @@
 // how its transcript is put together (which stored message a streamed turn takes over, what a `!`
 // command's report is, whose message is the reader's own, and a post's corrections).
 export { isShellCommandReport } from "@legion/contracts";
-export type { AgentConversation } from "@upstream-dispatch/features/agent-view/conversation";
 export {
+  type AgentConversation,
   type DispatchTurn,
   dispatchTurns,
+  type SessionSettingsView,
+  sessionCommands,
+  sessionSettingsView,
   turnSaysBody,
 } from "@upstream-dispatch/features/agent-view/conversation";
 export { storedMessages } from "@upstream-dispatch/features/agent-view/stored-messages";
+export {
+  type SwitchRequest,
+  type SwitchStatus,
+  switchMessageInput,
+} from "@upstream-dispatch/features/agent-view/use-session-switch";
 export {
   AGENT_GROUP_LABELS,
   AGENT_GROUPS,

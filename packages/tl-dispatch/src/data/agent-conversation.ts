@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 
 import {
+  type Agent,
+  type AgentStreamCommand,
   type AgentStreamMessage,
   type AgentStreamToolResult,
   DELIVERY_CAPABILITIES,
@@ -31,6 +33,7 @@ import {
   MODE_LABELS,
   noDeliveryLine,
   postDeletion,
+  sessionCommands,
   storedMessages,
   turnSaysBody,
 } from "@/upstream/logic/agents";
@@ -45,7 +48,10 @@ import {
   type SilenceTexts,
   silenceTexts,
 } from "./agent-presence";
+import { type Edit, REFERENCE_HINT, useReferencePicker } from "./reference-picker";
 import { useSession } from "./session";
+import { useSessionSettings } from "./session-settings";
+import { useSlashCommands } from "./slash-commands";
 
 export type { AgentStreamStatus } from "@/upstream/data-hooks";
 /** The words a corrected message is marked with: "edited", "Deleted", "Deleted by". */
@@ -353,6 +359,49 @@ export function deliveryChoice({
   };
 }
 
+/** What the empty box says, as upstream's live view words it: who a message goes to and as what,
+ *  or, while a switch of the session's model waits for its answer, that Send holds for it. */
+export function composerPlaceholder({
+  agentName,
+  mode,
+  switching,
+  commands,
+}: {
+  agentName: string;
+  mode: MessageDeliveryMode;
+  switching: boolean;
+  /** Whether `/` lists the session's commands here. */
+  commands: boolean;
+}): string {
+  return switching
+    ? "Waiting for the session to answer the switch…"
+    : `Message ${agentName} — delivered as ${MODE_LABELS[mode]}${commands ? ", / for commands" : ""}…`;
+}
+
+/** Where the session runs, as the row under upstream's box shows it: the machine and the working
+ *  directory of a session the live list holds; that it may have ended, for one a current list
+ *  does not hold; and nothing while the list is not current, since its absence says nothing. */
+export type SessionPlace =
+  | { readonly kind: "listed"; readonly host: string; readonly dir: string }
+  | { readonly kind: "unlisted" };
+
+export function sessionPlace(
+  agent: Pick<Agent, "host" | "dir"> | undefined,
+  current: boolean
+): SessionPlace | undefined {
+  if (agent !== undefined) return { kind: "listed", host: agent.host, dir: agent.dir };
+  return current ? { kind: "unlisted" } : undefined;
+}
+
+/** The commands `/` lists: the session's own, but none in a BTW, a side question the session
+ *  answers rather than input it runs, and none for a session that sent no list. */
+export function offeredCommands(
+  listed: readonly AgentStreamCommand[] | undefined,
+  mode: MessageDeliveryMode
+): readonly AgentStreamCommand[] | undefined {
+  return mode === "btw" || listed === undefined || listed.length === 0 ? undefined : listed;
+}
+
 /** A session's context window as the view draws it: the figures, and the share they make. */
 function contextOf(usage: AgentConversation["context"]) {
   const share = contextShare(usage);
@@ -392,6 +441,8 @@ export function useAgentConversation(sessionId: string, front: boolean) {
     picked,
   });
 
+  const settings = useSessionSettings({ sessionId, agentName, stream, stored: stored.data });
+
   // Only a session the view has seen listed can leave the list. Kept by id, so a view moved to
   // another session starts with nothing seen.
   const [seenListed, setSeenListed] = useState<string | null>(null);
@@ -417,6 +468,22 @@ export function useAgentConversation(sessionId: string, front: boolean) {
   const setDraft = (text: string) => {
     setDraftState(text);
     views.setDraft(sessionId, text);
+  };
+  const commands = offeredCommands(sessionCommands(stream.conversation), mode);
+  const [caret, setCaret] = useState(0);
+  // A pick's new caret, placed once the box holds the new text: a new key moves it.
+  const [placed, setPlaced] = useState({ at: 0, key: 0 });
+  const slash = useSlashCommands({ text: draft, caret, commands });
+  const references = useReferencePicker({ text: draft, caret });
+  const write = (edit: Edit | undefined) => {
+    if (edit === undefined) return;
+    setDraft(edit.text);
+    setPlaced((previous) => ({ at: edit.caret, key: previous.key + 1 }));
+  };
+  /** Whether an open list took `key`, which then never reaches Send. */
+  const take = (taken: Edit | boolean) => {
+    if (typeof taken === "object") write(taken);
+    return taken !== false;
   };
 
   const turns = conversationTurns({
@@ -453,15 +520,53 @@ export function useAgentConversation(sessionId: string, front: boolean) {
     draft,
     setDraft,
     /** The modes the session takes, the one a send goes in, and the person's pick. */
-    delivery: { modes, mode, pick: setPicked, label: MODE_LABELS[mode] },
+    delivery: { modes, mode, pick: setPicked },
+    placeholder: composerPlaceholder({
+      agentName,
+      mode,
+      switching: settings.pending,
+      commands: commands !== undefined,
+    }),
+    /** The `/` list for the token the caret sits in. */
+    slash: {
+      rows: slash.rows,
+      open: slash.open,
+      active: slash.active,
+      highlight: slash.highlight,
+      pick: (index: number) => write(slash.pick(index)),
+    },
+    /** The reference picker `@`, `#` or `[[` opens at the caret. */
+    references: {
+      open: references.open,
+      rows: references.rows,
+      active: references.active,
+      notes: references.notes,
+      highlight: references.highlight,
+      openParts: references.openParts,
+      pick: (index: number) => write(references.pick(index)),
+    },
+    /** Whether the open list took `key`, which then never reaches Send. The box shows one list,
+     *  the reference picker where both would open. */
+    press: (key: string): boolean =>
+      take(references.open ? references.press(key) : slash.press(key)),
+    /** The line under the box: how each door opens, and who a pick tells. */
+    hint: REFERENCE_HINT,
+    /** The machine and directory the session runs in, or that it may have ended. */
+    place: sessionPlace(agent, list.current),
+    caret: { follow: setCaret, placed },
     /** Why the session takes no message, for a listed session whose list holds no mode. */
     noDelivery,
     /** Retry, Discard and Stop trying of a message not yet made (`Turn.held`). */
     sends: { retry: sends.retry, discard: sends.discard, stop: sends.stop },
+    /** The session's model and thinking level, and the switch of them. */
+    settings,
+    /** Whether Send takes the draft: it holds while a switch waits for the session's answer, so
+     *  the next message reaches the session after the switch. */
+    canSend: draft.trim() !== "" && !settings.pending,
     /** Sends the draft as one message of its own, behind any still being tried. */
     send: () => {
       const body = draft.trim();
-      if (body === "") return;
+      if (body === "" || settings.pending) return;
       sends.send(["agent-live", sessionId], body, mode);
       setDraft("");
     },

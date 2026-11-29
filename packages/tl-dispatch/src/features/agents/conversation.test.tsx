@@ -579,7 +579,7 @@ describe("AgentConversation", () => {
       await draw(true, five());
       scrollTo(0);
       expect(jump()).not.toBeNull();
-      await userEvent.type(screen.getByRole("textbox", { name: "Message Planner" }), "And lint.");
+      await userEvent.type(screen.getByRole("combobox", { name: "Message Planner" }), "And lint.");
       await userEvent.click(screen.getByRole("button", { name: /^Send message/ }));
       await waitForExpectation(() => expect(jump()).toBeNull(), { timeout: 2_000 });
       expect(viewport().scrollTop).toBe(end(document.querySelectorAll("[data-message-id]").length));
