@@ -38,11 +38,12 @@ export function isClassExpression(node: ts.Node): boolean {
   );
 }
 
-/** A checker over `source` alone, so a name resolves in its own scope. */
+/** A checker over `source` alone, so a name resolves in its own scope: a `.js` or `.jsx` file's
+ *  too, which the program leaves out without `allowJs`. */
 export function checkerOf(source: ts.SourceFile): ts.TypeChecker {
   const host = ts.createCompilerHost({});
   host.getSourceFile = (path) => (path === source.fileName ? source : undefined);
-  const options = { noLib: true, noResolve: true, types: [] };
+  const options = { allowJs: true, noLib: true, noResolve: true, types: [] };
   return ts.createProgram({ rootNames: [source.fileName], options, host }).getTypeChecker();
 }
 
