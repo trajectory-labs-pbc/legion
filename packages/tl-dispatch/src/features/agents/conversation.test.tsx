@@ -618,8 +618,8 @@ describe("AgentConversation", () => {
       });
     }
 
-    /** The session streams one more turn of its own, at `at`. */
-    function streamTurn(seq: number, id: string, at: number): void {
+    /** The session streams one more turn of its own, at `at`, still writing it while `streaming`. */
+    function streamTurn(seq: number, id: string, at: number, streaming = false): void {
       const socket = sockets.latest();
       settle(() => {
         socket.open();
@@ -632,7 +632,7 @@ describe("AgentConversation", () => {
             id,
             role: "assistant",
             at,
-            streaming: false,
+            streaming,
             parts: [{ type: "text", text: `Turn ${id}.` }],
           }),
         });
@@ -682,6 +682,29 @@ describe("AgentConversation", () => {
     test("LV-71 a view behind the page holds no float off", async () => {
       const pageInset = await footOf(false);
       expect(await pageInset()).toBe("");
+    });
+
+    test("LV-65 at the live end, the view follows each turn that arrives", async () => {
+      await draw(true, five());
+      expect(viewport().scrollTop).toBe(end(5));
+      streamTurn(1, "a1", Date.now());
+      expect(viewport().scrollTop).toBe(end(6));
+      streamTurn(2, "a2", Date.now() + 1);
+      expect(viewport().scrollTop).toBe(end(7));
+      expect(jump()).toBeNull();
+    });
+
+    test("LV-66 a scroll back stops the following, also while a turn streams", async () => {
+      await draw(true, five());
+      // A turn starts streaming while the reader is at the end, so the view follows it.
+      streamTurn(1, "a1", Date.now(), true);
+      expect(viewport().scrollTop).toBe(end(6));
+      scrollTo(TURN_HEIGHT);
+      // The turn goes on, and another arrives: the reader stays where they scrolled.
+      streamTurn(2, "a1", Date.now(), true);
+      streamTurn(3, "a2", Date.now() + 1);
+      expect(viewport().scrollTop).toBe(TURN_HEIGHT);
+      expect(jump()).not.toBeNull();
     });
 
     test("LV-67 a reader scrolled back is told how many turns arrived, and the jump takes them to the end", async () => {
