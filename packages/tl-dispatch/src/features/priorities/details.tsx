@@ -17,6 +17,7 @@ import { Markdown } from "@/parts/markdown";
 import { ReadView } from "@/parts/read-view";
 import { Peek } from "@/parts/record-list";
 import { PersonRef } from "@/parts/refs";
+import { MD_VIEWPORT_QUERY, useMediaQuery } from "@/upstream/shell";
 
 /** The three counts a row shows, each with the glyph of the statuses it counts. */
 const COUNTS = [
@@ -50,7 +51,18 @@ export function WorkCounts({ row }: { row: PriorityRow }): ReactNode {
   ));
 }
 
-/** A priority's properties: the owner, the place and its counts (IV6). */
+/** The counts as one line of words, for a phone, where a chip each would fill three lines. */
+function countWords(counts: PriorityCounts): string {
+  return [
+    `${counts.active} active`,
+    `${counts.waiting} triage, todo`,
+    `${counts.parked} backlog, icebox`,
+    `${counts.closed} closed in 7 days`,
+  ].join(" · ");
+}
+
+/** A priority's properties: the owner, the place and its counts (IV6). Below 768 px, where they
+ *  are chips, the counts fold into one caption line under the chips. */
 export function PriorityProperties({
   row,
   place,
@@ -62,25 +74,35 @@ export function PriorityProperties({
 }): ReactNode {
   const counts = priorityCounts(row);
   const newest = row.work.newest_event_at;
+  const folded = !useMediaQuery(MD_VIEWPORT_QUERY) && !stacked;
   return (
-    <PropertiesPanel stacked={stacked}>
-      <Property label="Owner">
-        {row.owner === "" ? null : <PersonRef login={row.owner} variant="chip" />}
-      </Property>
-      <Property label="Place">#{place}</Property>
-      {COUNTS.map(({ key, label, shape }) => (
-        <Property key={key} label={label}>
-          <StateGlyph label={label} shape={shape} />
-          <span className="tabular-nums">{counts[key]}</span>
+    <>
+      <PropertiesPanel stacked={stacked}>
+        <Property label="Owner">
+          {row.owner === "" ? null : <PersonRef login={row.owner} variant="chip" />}
         </Property>
-      ))}
-      <Property label="Closed, 7 days">{counts.closed}</Property>
-      {newest === null ? null : (
-        <Property label="Newest event">
-          <Time now={new Date()} value={new Date(newest)} />
-        </Property>
-      )}
-    </PropertiesPanel>
+        <Property label="Place">#{place}</Property>
+        {folded
+          ? null
+          : COUNTS.map(({ key, label, shape }) => (
+              <Property key={key} label={label}>
+                <StateGlyph label={label} shape={shape} />
+                <span className="tabular-nums">{counts[key]}</span>
+              </Property>
+            ))}
+        {folded ? null : <Property label="Closed, 7 days">{counts.closed}</Property>}
+        {newest === null ? null : (
+          <Property label="Newest event">
+            <Time now={new Date()} value={new Date(newest)} />
+          </Property>
+        )}
+      </PropertiesPanel>
+      {folded ? (
+        <Text className="mt-2 tabular-nums" render={<p />} size="caption" tone="muted">
+          {countWords(counts)}
+        </Text>
+      ) : null}
+    </>
   );
 }
 

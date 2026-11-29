@@ -55,11 +55,13 @@
   line-height: inherit;
 }
 
-.tl-markdown .dispatch-markdown > :first-child {
+/* The body's first and last block meet the box's edges, a heading too: `[data-size]` lifts these
+   over the reading headings' margins, which name the element as well. */
+.tl-markdown[data-size] .dispatch-markdown > :first-child {
   margin-top: 0;
 }
 
-.tl-markdown .dispatch-markdown > :last-child {
+.tl-markdown[data-size] .dispatch-markdown > :last-child {
   margin-bottom: 0;
 }
 

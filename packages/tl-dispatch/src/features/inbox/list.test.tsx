@@ -17,6 +17,7 @@ import { press } from "../../../tests/keymap";
 import { answerReads, json, readFailed, waitFor } from "../../../tests/network";
 import { settle } from "../../../tests/react";
 import { answerRequests } from "../../../tests/upstream";
+import { setWidth } from "../../../tests/viewport";
 import { signedInClient } from "../../../tests/writes";
 import { InboxPage } from "./page";
 
@@ -188,22 +189,69 @@ describe("the new Inbox's list", () => {
     expect(screen.queryByRole("button", { name: /^Show \d+ more/ })).toBeNull();
   });
 
-  test("the secret requests and Blocked on you stand above the list", async () => {
+  test("the secret requests stand above the list, and no banner does", async () => {
     await draw("/", ASKS, [], [PENDING_CREDENTIAL_REQUEST]);
     const requests = await screen.findByText("Secret requests");
     // The request is a row of the list's kind, decided on the broker's page.
     const review = screen.getByRole("link", { name: /^Review on the broker/ });
     expect(review.getAttribute("href")).toBe(PENDING_CREDENTIAL_REQUEST.approve_url ?? "");
     expect(review.closest('[data-slot="list-row"]')?.textContent).toContain("DEMO_API_KEY");
-    // The reader's own ask and the request: the thread and the others' asks wait on no decision.
-    const blocked = await screen.findByText(/^Blocked on you: 2 items/);
     const firstGroup = headerOf("Which release path?");
     expect(firstGroup).not.toBeNull();
-    for (const part of [requests, blocked]) {
-      expect(
-        firstGroup ? part.compareDocumentPosition(firstGroup) & Node.DOCUMENT_POSITION_FOLLOWING : 0
-      ).toBeTruthy();
-    }
+    expect(
+      firstGroup
+        ? requests.compareDocumentPosition(firstGroup) & Node.DOCUMENT_POSITION_FOLLOWING
+        : 0
+    ).toBeTruthy();
+    expect(screen.queryByText(/^Blocked on you/)).toBeNull();
+  });
+
+  test("the header says how long the oldest thing waiting on the reader has waited", async () => {
+    // The reader's own ask is the older; the others' asks and the thread wait on no decision.
+    const now = Date.now();
+    const at = (minutesAgo: number) => new Date(now - minutesAgo * 60_000).toISOString();
+    await draw(
+      "/",
+      [
+        ask("mine", "Which release path?", { created_at: at(20) }),
+        ask("theirs", "Who reviews the docs?", {
+          created_at: at(90),
+          issue: { assignee: "someone", key: "CORE-2", title: "Docs" },
+          waiting_on_person: "someone",
+        }),
+      ],
+      [],
+      [{ ...PENDING_CREDENTIAL_REQUEST, requested_at: at(5) }]
+    );
+    const oldest = await screen.findByText(/^Oldest/);
+    expect(oldest.closest("header")?.textContent).toContain("Inbox");
+    expect(oldest.textContent).toContain("20m");
+  });
+
+  test("the header names no oldest wait when nothing waits on the reader", async () => {
+    // Another person's ask waits on them, so the reader's own list is empty.
+    await draw("/", [ASKS[2] as InboxRow], []);
+    await screen.findByText("Nothing needs you");
+    expect(screen.queryByText(/^Oldest/)).toBeNull();
+  });
+
+  test("a request's time comes before its action, on one line beside the row's two", async () => {
+    await draw("/", ASKS, [], [PENDING_CREDENTIAL_REQUEST]);
+    const review = await screen.findByRole("link", { name: /^Review on the broker/ });
+    const trailing = review.parentElement;
+    expect(trailing?.parentElement?.getAttribute("data-slot")).toBe("list-row");
+    expect(trailing?.firstElementChild?.getAttribute("data-slot")).toBe("time");
+    expect(review.textContent).toContain("Review on the broker");
+  });
+
+  test("below 768 px a request's action is its glyph alone, so the name keeps the width", async () => {
+    setWidth(390);
+    await draw("/", ASKS, [], [PENDING_CREDENTIAL_REQUEST]);
+    const review = await screen.findByRole("link", { name: /^Review on the broker/ });
+    expect(review.getAttribute("data-variant")).toBe("ghost");
+    expect(review.getAttribute("data-size")).toBe("icon-sm");
+    expect(review.hasAttribute("data-hit-area")).toBe(true);
+    expect(review.querySelector(".sr-only")?.textContent).toBe("Review on the broker");
   });
 
   test("an expired request offers Dismiss, which dismisses it", async () => {
@@ -237,13 +285,13 @@ describe("the new Inbox's list", () => {
     expect(screen.queryByRole("link", { name: "Enter the code" })).toBeNull();
   });
 
-  test("the Dismissed view draws the secret requests and no Blocked on you", async () => {
+  test("the Dismissed view draws the secret requests and no oldest wait", async () => {
     await draw("/?show=dismissed", ASKS, [], [PENDING_CREDENTIAL_REQUEST]);
     expect(await screen.findByText("Secret requests")).toBeDefined();
-    expect(screen.queryByText(/^Blocked on you/)).toBeNull();
+    expect(screen.queryByText(/^Oldest/)).toBeNull();
   });
 
-  test("a list narrowed to an agent draws the secret requests and no Blocked on you", async () => {
+  test("a list narrowed to an agent draws the secret requests and no oldest wait", async () => {
     // The agent's one ask waits on the agent, so the turn narrows it away and the list is empty.
     const byAgent = ask("by-agent", "Which shard?", {
       author: { kind: "session", id: "agent-1", origin: { session_title: "Release planner" } },
@@ -256,7 +304,7 @@ describe("the new Inbox's list", () => {
       [PENDING_CREDENTIAL_REQUEST]
     );
     expect(await screen.findByText("Secret requests")).toBeDefined();
-    expect(screen.queryByText(/^Blocked on you/)).toBeNull();
+    expect(screen.queryByText(/^Oldest/)).toBeNull();
     // Named as its ask wrote it, not by the address's id.
     expect(screen.getByText("No open asks from Release planner")).toBeDefined();
   });

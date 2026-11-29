@@ -23,6 +23,7 @@ export {
   markPendingAskThreadsOnIssue,
 } from "@upstream-dispatch/features/inbox/ask-thread-freshness";
 export { askUrgency, URGENCY_LABELS } from "@upstream-dispatch/features/inbox/ask-urgency";
+export { waitingOnYou } from "@upstream-dispatch/features/inbox/BlockedOnYou";
 export type {
   DraftStore,
   NotKeptReason,
@@ -179,3 +180,4 @@ export {
   textSourceOf,
 } from "@upstream-dispatch/features/refs/text-references";
 export { capSearchQuery } from "@upstream-dispatch/lib/query-param";
+export { compareTimestamps, isTimestamp } from "@upstream-dispatch/lib/timestamps";

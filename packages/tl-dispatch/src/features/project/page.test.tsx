@@ -66,6 +66,15 @@ async function draw(fired: string[]) {
 }
 
 describe("the project's issues", () => {
+  test("the header says how much is done, with a bar beside the words from 768 px only", async () => {
+    await draw([]);
+    const words = screen.getByText("0 of 2 done");
+    const bar = screen.getByRole("progressbar", { name: "0 of 2 done" });
+    expect(bar.className.split(" ")).toContain("max-md:hidden");
+    expect(words.className.split(" ")).not.toContain("max-md:hidden");
+    expect(bar.parentElement?.className.split(" ")).toContain("shrink-0");
+  });
+
   test("LR7 only Triage, where a new issue starts, has a + that opens the new-issue dialog", async () => {
     const fired: string[] = [];
     await draw(fired);

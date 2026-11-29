@@ -54,8 +54,15 @@ describe("PropertiesPanel", () => {
     expect(properties).toHaveLength(2);
     for (const property of properties) {
       expect(classes(property)).toEqual(
-        expect.arrayContaining(["max-lg:h-control-sm", "max-lg:rounded-badge", "max-lg:border"])
+        expect.arrayContaining([
+          "max-lg:h-control-sm",
+          "max-lg:rounded-badge",
+          "max-lg:border",
+          "max-lg:max-w-full",
+        ])
       );
+      // The value is as wide as its text: a basis of 0 cut a name in a chip with room beside it.
+      expect(classes(property.querySelector("dd"))).toContain("max-lg:flex-initial");
     }
   });
 

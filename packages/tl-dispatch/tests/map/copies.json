@@ -506,6 +506,15 @@
     "sha256": "e4f1998d9e34ea4f3ea86ba03fe37bd3876a131d72ea1c5923ddcad1e320208b"
   },
   {
+    "file": "packages/dispatch/web/src/features/inbox/BlockedOnYou.tsx",
+    "part": "needsYou",
+    "copy": "src/data/inbox/reads.ts",
+    "commit": "46d9b0b1228fbf1ac4ecf6a45300f93a5cf33966",
+    "sha256": "b14fd7fab87bfcda2ecbdac93abf17420d32247ab9bb2046ba942a1f89b3a30a",
+    "outcome": "ported",
+    "reason": "oldestWaiting in src/data/inbox/reads.ts takes the oldest of what waits on the reader, for the Inbox header's Oldest <age>, where the banner showed it"
+  },
+  {
     "file": "packages/dispatch/web/src/features/shell/NotFoundPage.tsx",
     "part": "*",
     "copy": "src/features/not-found/not-found.tsx",

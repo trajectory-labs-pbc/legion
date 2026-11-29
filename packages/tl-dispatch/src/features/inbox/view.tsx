@@ -1,16 +1,17 @@
 import { EmptyState } from "@legion/ui/blocks/states";
+import { Text } from "@legion/ui/components/text";
+import { Time } from "@legion/ui/components/time";
 import { panelMotion } from "@legion/ui/lib/overlay-styles";
 import { cn } from "@legion/ui/lib/utils";
 import { InboxIcon } from "lucide-react";
-import { type ComponentType, type ReactNode, useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { credentialsHoldEmptyList } from "@/data/inbox/empty-list";
 import { useInboxFolds } from "@/data/inbox/folds";
 import { type InboxList, useInboxList } from "@/data/inbox/list";
 import {
-  type CredentialPendingRow,
   credentialRequestsOf,
-  type InboxRow,
+  oldestWaiting,
   useCredentialRequests,
   useInboxAsks,
 } from "@/data/inbox/reads";
@@ -34,16 +35,6 @@ const TABS = [
   { label: "Answered", link: <PageLink page={routes.inbox.answers} />, current: false },
 ];
 
-/** Upstream's parts that the Inbox draws until it rebuilds them. The page hands them over, since
- *  only the page reads the seam's views. */
-export interface UpstreamInboxParts {
-  BlockedOnYou: ComponentType<{
-    asks: readonly InboxRow[];
-    credentialRequests?: readonly CredentialPendingRow[];
-    viewer: string | undefined;
-  }>;
-}
-
 /** The list's rows in the order the keys walk them: the rows of each open group. */
 function walkOrder(list: InboxList | undefined, folded: ReadonlySet<string>) {
   const rows = new Map<string, InboxListRow>();
@@ -61,13 +52,14 @@ interface Shown {
 }
 
 /**
- * The Inbox: the header, Blocked on you, the secret requests, and the list of the address with
- * its groups. From 1024 px it is a split view (IV8): the list at two fifths of the width, and at
- * the right the open row's reading pane, else an empty state, so nothing moves when a row opens.
- * Below that a row opens in a 480 px peek over the list, the whole width below 768 px. A click or
- * Enter opens a row; `j` and `k` move the highlight, and the pane follows.
+ * The Inbox: the header, the secret requests, and the list of the address with its groups. The
+ * header says how long the oldest thing waiting on the reader has waited, where upstream drew a
+ * banner over the list (TY3). From 1024 px it is a split view (IV8): the list at two fifths of the
+ * width, and at the right the open row's reading pane, else an empty state, so nothing moves when a
+ * row opens. Below that a row opens in a 480 px peek over the list, the whole width below 768 px. A
+ * click or Enter opens a row; `j` and `k` move the highlight, and the pane follows.
  */
-export function InboxView({ parts: { BlockedOnYou } }: { parts: UpstreamInboxParts }): ReactNode {
+export function InboxView(): ReactNode {
   const address = useInboxAddress();
   const list = useInboxList(address);
   const asks = useInboxAsks();
@@ -166,24 +158,34 @@ export function InboxView({ parts: { BlockedOnYou } }: { parts: UpstreamInboxPar
     data === undefined || address.show === "dismissed"
       ? undefined
       : data.groups.reduce((sum, group) => sum + group.rows.length, 0);
+  // Not under an agent filter nor in the Dismissed view, as upstream's banner was not.
+  const oldest =
+    address.agent === undefined && address.show !== "dismissed" && asks.state === "ready"
+      ? oldestWaiting(
+          asks.data,
+          requests.requests,
+          session.state === "ready" ? session.data.login : undefined
+        )
+      : undefined;
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      <ViewHeader count={count} tabs={TABS} title="Inbox" />
+      <ViewHeader
+        count={count}
+        end={
+          oldest === undefined ? undefined : (
+            <Text className="shrink-0" size="caption" tone="muted">
+              Oldest <Time now={new Date(data?.now ?? Date.now())} value={new Date(oldest)} />
+            </Text>
+          )
+        }
+        tabs={TABS}
+        title="Inbox"
+      />
       <div className="relative flex min-h-0 flex-1">
         <div
           className="flex min-h-0 min-w-75 flex-1 flex-col overflow-y-auto lg:w-2/5 lg:flex-none"
           data-slot="inbox-list"
         >
-          {/* Hidden while it draws nothing, so no empty gutter sits above the list. */}
-          {address.agent === undefined && address.show !== "dismissed" ? (
-            <div className="px-gutter py-3 [&:not(:has(>[data-upstream-view]>*))]:hidden [&>[data-upstream-view]>*]:m-0">
-              <BlockedOnYou
-                asks={asks.state === "ready" ? asks.data : []}
-                credentialRequests={requests.requests}
-                viewer={session.state === "ready" ? session.data.login : undefined}
-              />
-            </div>
-          ) : null}
           <SecretRequests now={new Date(data?.now ?? Date.now())} read={secrets} />
           {address.show === "dismissed" ? null : (
             <InboxListBoundary
