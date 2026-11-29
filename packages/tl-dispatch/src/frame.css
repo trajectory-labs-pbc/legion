@@ -7,6 +7,17 @@
   }
 }
 
+/* A list row's content is its link or button: it keeps its own column and the row's height, so its
+   title starts at the leading slot's edge as it does from 1280 px (LR1, LR2). */
+@media (max-width: 1279px) {
+  [data-slot="list-row"] > :is(button, a:not(.prose a)) {
+    display: revert-layer;
+    align-items: revert-layer;
+    min-width: revert-layer;
+    min-height: revert-layer;
+  }
+}
+
 /* Under a mouse the navigation and the panel's top row keep their own size too. */
 @media (max-width: 1279px) and (pointer: fine) {
   :is([data-slot="nav-surface"], [data-testid="panel-header"]) :is(button, a:not(.prose a)) {

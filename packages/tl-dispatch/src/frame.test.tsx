@@ -251,13 +251,20 @@ describe("below 1280 px, upstream's 44 px floor", () => {
   const UPSTREAM = parseCss(readFileSync(join(UPSTREAM_WEB, "styles.css"), "utf8")).declarations;
   const FRAME = parseCss(FRAME_CSS).declarations;
 
-  /** The specificity of the heaviest selector in `media` that sets `element`'s min-height; -1
+  /** The specificity of the heaviest selector in `media` that sets `element`'s `property`; -1
    *  with none. */
-  const heaviest = (declarations: readonly CssDeclaration[], media: string, element: Element) =>
+  const heaviest = (
+    declarations: readonly CssDeclaration[],
+    media: string,
+    element: Element,
+    property = "min-height"
+  ) =>
     Math.max(
       -1,
       ...declarations
-        .filter(({ property, context }) => property === "min-height" && context[0] === media)
+        .filter(
+          (declaration) => declaration.property === property && declaration.context[0] === media
+        )
         .flatMap(({ context }) => split(context[1] ?? "", ","))
         .filter((selector) => {
           try {
@@ -288,6 +295,20 @@ describe("below 1280 px, upstream's 44 px floor", () => {
     expect(floor).toBeGreaterThan(-1);
     const own = heaviest(FRAME, "@media (max-width: 1279px) and (pointer: fine)", element);
     expect(own).toBeGreaterThanOrEqual(floor);
+  });
+
+  test.each([
+    "a",
+    "button",
+  ])("a list row's %s content keeps its own column and the row's height", (tag) => {
+    const add = sheetAt(1024, "");
+    const element = add(tag, {}, add("div", { "data-slot": "list-row" }));
+    for (const property of ["display", "align-items", "min-width", "min-height"]) {
+      const floor = heaviest(UPSTREAM, "@media (max-width: 1279px)", element, property);
+      expect(floor).toBeGreaterThan(-1);
+      const own = heaviest(FRAME, "@media (max-width: 1279px)", element, property);
+      expect(own).toBeGreaterThanOrEqual(floor);
+    }
   });
 
   test("under a finger every entry takes the 44 px floor", () => {
