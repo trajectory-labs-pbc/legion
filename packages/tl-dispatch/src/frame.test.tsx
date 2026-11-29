@@ -288,6 +288,7 @@ describe("below 1280 px, upstream's 44 px floor", () => {
     ["a button in the navigation", "data-slot", "nav-surface", "button"],
     ["a link in the panel's top row", "data-testid", "panel-header", "a"],
     ["a button in the panel's top row", "data-testid", "panel-header", "button"],
+    ["a button in a pane's foot", "data-slot", "pane-foot", "button"],
   ])("under a mouse, gives way to %s", (_name, attribute, value, tag) => {
     const add = sheetAt(1024, "");
     const element = add(tag, { role: "menuitem" }, add("div", { [attribute]: value }));
@@ -309,6 +310,19 @@ describe("below 1280 px, upstream's 44 px floor", () => {
       const own = heaviest(FRAME, "@media (max-width: 1279px)", element, property);
       expect(own).toBeGreaterThanOrEqual(floor);
     }
+  });
+
+  test("under a finger a pane's foot grows round its 44 px controls", () => {
+    // happy-dom has a mouse alone, so the finger's rule is read rather than drawn.
+    const foot = FRAME.filter(
+      ({ context }) =>
+        context.some((prelude) => prelude.includes("pointer: coarse")) &&
+        context.at(-1) === '[data-slot="pane-foot"]'
+    );
+    expect(foot.map(({ property, value }) => [property, value])).toEqual([
+      ["height", "auto"],
+      ["padding-block", "calc(var(--spacing) * 1.5)"],
+    ]);
   });
 
   test("under a finger every entry takes the 44 px floor", () => {

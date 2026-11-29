@@ -14,10 +14,11 @@ import { useCommandShortcut } from "@/commands/use-command";
 export const PEEK_PLACE =
   "absolute inset-y-0 right-0 z-20 w-120 max-w-full max-md:w-full xl:static xl:shrink-0";
 
-/** A command's first key beside its button, so the foot's action shows it at rest. */
+/** A command's first key beside its button, so the foot's action shows it at rest; a touch
+ *  screen has no key to press, so it shows none there. */
 export function KeyHint({ commandId }: { commandId: CommandId }): ReactNode {
   const steps = useCommandShortcut(commandId);
-  return steps === null ? null : <KbdSequence steps={steps} />;
+  return steps === null ? null : <KbdSequence className="pointer-coarse:hidden" steps={steps} />;
 }
 
 /**

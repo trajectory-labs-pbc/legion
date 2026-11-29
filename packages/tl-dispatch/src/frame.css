@@ -18,9 +18,10 @@
   }
 }
 
-/* Under a mouse the navigation and the panel's top row keep their own size too. */
+/* Under a mouse the navigation, the panel's top row and a pane's foot keep their own size too. */
 @media (max-width: 1279px) and (pointer: fine) {
-  :is([data-slot="nav-surface"], [data-testid="panel-header"]) :is(button, a:not(.prose a)) {
+  :is([data-slot="nav-surface"], [data-testid="panel-header"], [data-slot="pane-foot"])
+    :is(button, a:not(.prose a)) {
     min-width: revert-layer;
     min-height: revert-layer;
   }
@@ -39,6 +40,14 @@
 @media (max-width: 1279px) and (pointer: coarse) {
   [data-slot="dropdown-menu-content"] [role="menuitem"] {
     min-height: calc(var(--spacing) * 11);
+  }
+}
+
+/* Under a finger a pane's foot grows round its 44 px controls rather than cut them. */
+@media (max-width: 1279px) and (pointer: coarse) {
+  [data-slot="pane-foot"] {
+    height: auto;
+    padding-block: calc(var(--spacing) * 1.5);
   }
 }
 
