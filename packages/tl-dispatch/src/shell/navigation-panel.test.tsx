@@ -34,14 +34,18 @@ const buttonNamed = (container: HTMLElement, name: string) =>
 
 const ACCOUNT = "Signed in as reader";
 
-/** Opens the account's menu, drawn in a portal on the body, and gives its Sign out. */
+/** The open menu's row named `name`, drawn in a portal on the body. */
+const menuItemNamed = (name: string) =>
+  [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+    (item) => item.textContent === name
+  );
+
+/** Opens the account's menu and gives its Sign out. */
 async function openAccount(container: HTMLElement) {
   const account = buttonNamed(container, ACCOUNT);
   if (account === undefined) throw new Error("no account button");
   await userEvent.setup().click(account);
-  return [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
-    (item) => item.textContent === "Sign out"
-  );
+  return menuItemNamed("Sign out");
 }
 
 /** The panel under every global command, which records its id in `fired` when it runs; while
@@ -79,9 +83,7 @@ describe("NavigationPanel", () => {
   test("the account's menu opens the reader's own page, and marks each row's icon inline-start", async () => {
     const container = mount(panel({}));
     const signOut = await openAccount(container);
-    const page = [...document.body.querySelectorAll<HTMLAnchorElement>('a[role="menuitem"]')].find(
-      (item) => item.textContent === "Your page"
-    );
+    const page = menuItemNamed("Your page");
     expect(page?.getAttribute("href")).toBe("/people/reader");
     // The menu gives every other row the icon's room only for a marked icon.
     expect(

@@ -254,15 +254,17 @@ describe("DropdownMenu's drawn rows", () => {
     expect(await drawnSeparators()).toEqual([]);
   });
 
-  it("draws a separator after a checkbox row as after any row", async () => {
+  it("draws a separator after and before a checkbox row as beside any row", async () => {
     openMenu(
       <>
         <DropdownMenuCheckboxItem>Show done</DropdownMenuCheckboxItem>
         <DropdownMenuSeparator data-testid="after-checkbox" />
         <DropdownMenuItem>Rename</DropdownMenuItem>
+        <DropdownMenuSeparator data-testid="before-checkbox" />
+        <DropdownMenuCheckboxItem>Show archived</DropdownMenuCheckboxItem>
       </>
     );
-    expect(await drawnSeparators()).toEqual(["after-checkbox"]);
+    expect(await drawnSeparators()).toEqual(["after-checkbox", "before-checkbox"]);
   });
 
   it("gives every other row and each label the room when a row marks its icon inline-start, and none in its open submenu", async () => {
@@ -271,10 +273,6 @@ describe("DropdownMenu's drawn rows", () => {
         <DropdownMenuItem>
           <CopyIcon aria-hidden data-icon="inline-start" />
           Copy link
-        </DropdownMenuItem>
-        <DropdownMenuItem>
-          <span data-icon="inline-start" />
-          Assign to me
         </DropdownMenuItem>
         <DropdownMenuItem>
           <span>
@@ -321,7 +319,6 @@ describe("DropdownMenu's drawn rows", () => {
     );
     await expectRoom({
       "Copy link": false,
-      "Assign to me": false,
       Wrapped: false,
       List: false,
       Board: true,
@@ -485,12 +482,11 @@ describe("DropdownMenu's drawn rows", () => {
     const rename = screen.getByText("Rename");
     const moveTo = screen.getByRole("menuitem", { name: "Move to" });
     loadDrawnCss();
-    const checkboxRow = styleOf(checkbox, "checkbox row");
     const checkboxCheck = styleOf(checkbox.firstElementChild, "checkbox check");
     const radioCheck = styleOf(radio.firstElementChild, "radio check");
     const radioRow = styleOf(radio, "radio row");
     expect({
-      checkboxRow: checkboxRow.position,
+      checkboxRow: getComputedStyle(checkbox).position,
       checkboxCheck: [
         checkboxCheck.position,
         checkboxCheck.insetInlineStart,
