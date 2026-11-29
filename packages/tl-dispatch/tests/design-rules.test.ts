@@ -529,8 +529,9 @@ const REFUSED: readonly [string, string, string][] = [
     '<p className={cn("border-l-4 border-l-border", "border-input", "border-primary")} />',
     "coloured left border",
   ],
-  // A two- or three-value `border-width` gives the left edge the right edge's width, which a reset
-  // of the right edge then leaves to the left alone.
+  // A two- or three-value `border-width` gives the left edge the right edge's width. A reset of the
+  // right edge is not read, as for `border-inline`, so where the top edge's width differs, that
+  // width counts as the left edge's: a right reset would leave it to the left alone.
   [
     "tsx",
     '<p className="[border-width:0_4px] border-r-0 border-primary" />;',
