@@ -521,23 +521,49 @@ function isClassExpression(node: ts.Node): boolean {
   );
 }
 
+/** How many times the file binds each name: as a variable, a parameter or a destructured one. */
+function bindings(source: ts.SourceFile): Map<string, number> {
+  const counts = new Map<string, number>();
+  const visit = (node: ts.Node) => {
+    if (
+      (ts.isVariableDeclaration(node) || ts.isParameter(node) || ts.isBindingElement(node)) &&
+      ts.isIdentifier(node.name)
+    ) {
+      counts.set(node.name.text, (counts.get(node.name.text) ?? 0) + 1);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return counts;
+}
+
 /** The file's string constants by name, as `const ACCENT = "border-primary"` gives one, with the
  *  words a name of it adds. An object or an array gives the strings it holds, as
- *  `const TONE = { danger: "border-danger" }` does, none of them sure: a name of it is looked up. */
+ *  `const TONE = { danger: "border-danger" }` does, none of them sure: a name of it is looked up. A
+ *  string's words are sure only for a `const` that the file binds once: a `let` may change, and
+ *  another binding of the name may be the one a class expression names. */
 function stringConstants(source: ts.SourceFile): Map<string, ElementWords> {
   const constants = new Map<string, ElementWords>();
+  const counts = bindings(source);
   const visit = (node: ts.Node) => {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
+      const name = node.name.text;
       const value = node.initializer;
-      if (
+      const lookup =
         value !== undefined &&
-        (ts.isObjectLiteralExpression(value) || ts.isArrayLiteralExpression(value))
-      ) {
-        const words = classWords(value).map(({ word }) => word);
-        constants.set(node.name.text, { words, sure: [] });
-      } else {
-        const text = literal(value);
-        if (text !== undefined) constants.set(node.name.text, allSure(text.split(/\s+/)));
+        (ts.isObjectLiteralExpression(value) || ts.isArrayLiteralExpression(value));
+      const text = lookup
+        ? classWords(value)
+            .map(({ word }) => word)
+            .join(" ")
+        : literal(value);
+      const fixed =
+        !lookup &&
+        (ts.getCombinedNodeFlags(node) & ts.NodeFlags.Const) !== 0 &&
+        counts.get(name) === 1;
+      if (text !== undefined) {
+        const words = [...(constants.get(name)?.words ?? []), ...text.split(/\s+/)];
+        constants.set(name, { words, sure: fixed ? words : [] });
       }
     }
     ts.forEachChild(node, visit);

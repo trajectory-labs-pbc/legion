@@ -417,6 +417,23 @@ const REFUSED: readonly [string, string, string][] = [
     'const EDGE = { off: "!border-l-0", on: "" };\n<p className={cn("border-l-4 border-primary", EDGE.on)} />;',
     "coloured left border",
   ],
+  // A name is sure only as a `const` the file binds once: a `let` may change, and another binding may
+  // hide it.
+  [
+    "tsx",
+    'let edge = "!border-l-0";\nif (on) edge = "";\n<p className={cn("border-l-4 border-primary", edge)} />;',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    'const edge = "!border-l-0";\nfunction Row({ edge }) {\n  return <p className={cn("border-l-4 border-primary", edge)} />;\n}',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    'const edge = "!border-l-0";\nfunction Row(edge) {\n  return <p className={cn("border-l-4 border-primary", edge)} />;\n}',
+    "coloured left border",
+  ],
 ];
 
 const ALLOWED: readonly [string, string][] = [
