@@ -7,6 +7,7 @@ export {
   useMountedLiveViews,
 } from "@upstream-dispatch/features/agent-view/live-views";
 export { useLiveFollow } from "@upstream-dispatch/features/agent-view/use-live-follow";
+export { useSessionSwitch } from "@upstream-dispatch/features/agent-view/use-session-switch";
 export {
   type AgentStreamStatus,
   useAgentStream,
@@ -41,6 +42,7 @@ export {
   useRegistryPolling,
 } from "@upstream-dispatch/features/refs/agent-registry";
 export { usePlainHeadline } from "@upstream-dispatch/features/refs/plain-text";
+export { type RefPicker, useRefPicker } from "@upstream-dispatch/features/refs/useRefPicker";
 export { readRecents, useRecordRecents } from "@upstream-dispatch/features/search/recents";
 export type { UnsentChange } from "@upstream-dispatch/features/shell/sign-in-channel";
 export {

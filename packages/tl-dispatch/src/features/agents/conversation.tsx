@@ -1,6 +1,7 @@
 import { RecordHeader } from "@legion/ui/blocks/record-header";
 import { RecordTitle } from "@legion/ui/blocks/record-view";
 import { EmptyState } from "@legion/ui/blocks/states";
+import { Alert, AlertTitle } from "@legion/ui/components/alert";
 import { Button } from "@legion/ui/components/button";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
@@ -8,7 +9,7 @@ import { Trace } from "@legion/ui/components/trace";
 import { TruncatedText } from "@legion/ui/components/truncated-text";
 import { cn } from "cn";
 import { MessagesSquareIcon, PinIcon } from "lucide-react";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useId, useRef } from "react";
 
 import { defineActions } from "@/commands/actions";
 import { appCatalog } from "@/commands/app-catalog";
@@ -34,11 +35,14 @@ import {
   RUN_STATE_LABEL,
   type RunState,
 } from "@/data/agent-presence";
+import { heldSendLine } from "@/data/held-send";
+import { listKeys } from "@/data/list-keys";
 import {
+  Composer,
   Context,
   Message,
-  MessageBox,
   MessageList,
+  PendingSendLine,
   Reasoning,
   Tool,
   TurnMarkdown,
@@ -46,6 +50,8 @@ import {
 } from "@/parts/conversation";
 import { AgentBreadcrumb, RecordCopies } from "@/parts/refs";
 import { ErrorBoundary, useDocumentTitle, useFootInset } from "@/upstream/shell";
+
+import { ComposerLines, ComposerTools, composerList } from "./composer-tools";
 
 const STATE_WORDS: Record<TurnState, string> = {
   queued: "Queued",
@@ -92,6 +98,32 @@ function StepView({ step }: { step: Step }): ReactNode {
       output={step.output}
       state={step.state}
       summary={step.summary}
+    />
+  );
+}
+
+type Sends = ReturnType<typeof useAgentConversation>["sends"];
+
+/** Where a message not yet made stands, with Retry, Discard or Stop trying as it allows. */
+function HeldSendState({
+  held,
+  sends,
+}: {
+  held: NonNullable<Turn["held"]>;
+  sends: Sends;
+}): ReactNode {
+  const line = heldSendLine(held);
+  return (
+    <PendingSendLine
+      failed={line.failed}
+      onDiscard={line.discard ? () => sends.discard(held) : undefined}
+      onRetry={line.retry ? () => sends.retry(held) : undefined}
+      stop={
+        line.stop === undefined
+          ? undefined
+          : { onStop: () => sends.stop(held), stopping: line.stop === "stopping" }
+      }
+      text={line.text}
     />
   );
 }
@@ -149,7 +181,7 @@ function DeletedLine({
   );
 }
 
-function TurnView({ turn, now }: { turn: Turn; now: Date }): ReactNode {
+function TurnView({ turn, now, sends }: { turn: Turn; now: Date; sends: Sends }): ReactNode {
   return (
     <Message
       byline={<Byline turn={turn} />}
@@ -158,7 +190,9 @@ function TurnView({ turn, now }: { turn: Turn; now: Date }): ReactNode {
       id={turn.key}
       name={turn.author}
       state={
-        turn.state === undefined ? undefined : (
+        turn.held !== undefined ? (
+          <HeldSendState held={turn.held} sends={sends} />
+        ) : turn.state === undefined ? undefined : (
           <Text
             className={turn.state === "not-sent" ? "text-danger" : undefined}
             size="caption"
@@ -188,7 +222,7 @@ function TurnView({ turn, now }: { turn: Turn; now: Date }): ReactNode {
 
 const DOT_TONE: Record<PresenceView["tone"], string> = {
   live: "bg-success",
-  waiting: "bg-warning",
+  waiting: "bg-faint-foreground",
   failed: "bg-danger",
 };
 
@@ -210,7 +244,7 @@ function PresenceMark({ presence }: { presence: Presence }): ReactNode {
 function UnresponsiveNote({ lastSeen, now }: { lastSeen: Date | undefined; now: Date }): ReactNode {
   return (
     <Text
-      className="shrink-0 text-warning"
+      className="shrink-0"
       data-testid="agent-unresponsive"
       size="caption"
       title={`This session has missed its heartbeats${lastSeen === undefined ? "" : ` since ${lastSeen.toLocaleString()}`}. It has not ended: it keeps its roles and claims, and messages sent to it are stored until it answers.`}
@@ -249,17 +283,10 @@ function ListReadNote({ read }: { read: Exclude<ListRead, "current"> }): ReactNo
   );
 }
 
-/**
- * The live conversation with one agent: its turns as the session streams them beside what
- * Dispatch keeps, and the message box at the foot. The shell keeps the view mounted while it
- * lingers behind another page (`front` is false then), so only the view in front registers its
- * keys, its copy buttons' among them (RF4). It opens at its newest turn, so its bar names the agent
- * from the start (IV4), and while it connects it shows still turns (ES4).
- */
 /** Filled, ringed, hollow and dashed: the running states read apart without colour. */
 const RUN_STATE_MARK: Record<RunState, string> = {
   running: "bg-success",
-  unresponsive: "border-2 border-warning",
+  unresponsive: "border-2 border-danger",
   "not-running": "border-2 border-muted-foreground",
   unknown: "border border-dashed border-muted-foreground",
 };
@@ -295,6 +322,13 @@ function AgentPin({ sessionId, name }: { sessionId: string; name: string }): Rea
   );
 }
 
+/**
+ * The live conversation with one agent: its turns as the session streams them beside what
+ * Dispatch keeps, and the message box at the foot. The shell keeps the view mounted while it
+ * lingers behind another page (`front` is false then), so only the view in front registers its
+ * keys, its copy buttons' among them (RF4). It opens at its newest turn, so its bar names the agent
+ * from the start (IV4), and while it connects it shows still turns (ES4).
+ */
 export function AgentConversation({
   sessionId,
   front,
@@ -305,6 +339,8 @@ export function AgentConversation({
   const conversation = useAgentConversation(sessionId, front);
   // Only the view in front names the tab: one left behind keeps its place, not the tab.
   useDocumentTitle(`${conversation.agentName} · Dispatch`, front);
+  const listId = useId();
+  const hintId = useId();
   const follow = useTranscriptFollow({
     sessionId,
     front,
@@ -341,7 +377,7 @@ export function AgentConversation({
   return (
     <section className="flex min-h-0 flex-1 flex-col" data-testid="fork-agent-conversation">
       {front ? (
-        <ConversationCommands canSend={conversation.draft.trim() !== ""} send={conversation.send} />
+        <ConversationCommands canSend={conversation.canSend} send={conversation.send} />
       ) : null}
       <RecordHeader
         breadcrumb={<AgentBreadcrumb name={conversation.agentName} />}
@@ -394,15 +430,48 @@ export function AgentConversation({
               title={NOTHING_YET_TITLE}
             />
           ) : (
-            conversation.turns.map((turn) => <TurnView key={turn.key} now={now} turn={turn} />)
+            conversation.turns.map((turn) => (
+              <TurnView key={turn.key} now={now} sends={conversation.sends} turn={turn} />
+            ))
           )}
         </ErrorBoundary>
       </MessageList>
       <div data-testid="conversation-composer" ref={composerRef}>
-        <MessageBox
+        <Composer
+          below={
+            <ComposerLines
+              hint={{ id: hintId, text: conversation.hint }}
+              notice={conversation.settings.notice}
+              place={conversation.place}
+              status={conversation.settings.status}
+            />
+          }
           label={`Message ${conversation.agentName}`}
+          notice={
+            conversation.noDelivery === undefined &&
+            conversation.settings.refusal === undefined ? undefined : (
+              <>
+                {conversation.noDelivery === undefined ? null : (
+                  <Alert size="compact">
+                    <AlertTitle>{conversation.noDelivery}</AlertTitle>
+                  </Alert>
+                )}
+                {conversation.settings.refusal === undefined ? null : (
+                  <Alert size="compact" variant="danger">
+                    <AlertTitle>{conversation.settings.refusal}</AlertTitle>
+                  </Alert>
+                )}
+              </>
+            )
+          }
+          caret={conversation.caret.placed}
+          describedBy={hintId}
+          list={composerList(conversation, listId)}
+          onCaret={conversation.caret.follow}
           onChange={conversation.setDraft}
-          placeholder={`Message ${conversation.agentName}…`}
+          onKeyDown={listKeys(conversation.press)}
+          placeholder={conversation.placeholder}
+          tools={<ComposerTools conversation={conversation} />}
           value={conversation.draft}
         />
       </div>

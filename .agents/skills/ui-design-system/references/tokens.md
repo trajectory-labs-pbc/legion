@@ -26,7 +26,7 @@ The theme is a shadcn theme on CSS variables. Change a token only in `packages/u
 | `sidebar-accent` | The current row in the sidebar. The hovered row is `sidebar-accent/50`, so hover and current differ. The current row keeps its weight, so its label does not change width. |
 | `popover` | A menu, popover, combobox, tooltip, hover card, command menu or toast, and the panel of a dialog, an alert dialog or a drawer (SU5). |
 | `field` | The inside of an input. |
-| `scrim` | The backdrop of a modal overlay (`scrimClass`), and the cover over a modal while a nested modal is open (`coveredClass`); both in `packages/ui/src/lib/overlay-styles.ts`. |
+| `scrim` | The backdrop of a modal overlay (`scrimClass`), and the cover over a modal while a nested modal is open (`coveredClass`); both in `packages/ui/src/lib/overlay-parts.ts`. |
 
 The steps from `card` to `secondary`, `muted`, `row-selected` and `background` are small on purpose: a step separates, a border outlines.
 
@@ -44,6 +44,7 @@ The steps from `card` to `secondary`, `muted`, `row-selected` and `background` a
 | --- | --- |
 | `foreground` | Titles, body text, values. |
 | `muted-foreground` | Metadata: ids, dates, counts, descriptions, placeholder text, a property's label. |
+| `faint-foreground` | A step quieter than `muted-foreground`: a row's time or count, a neutral bar. It stays 4.5:1 or more on the page, a card, a popover and each row fill (`muted`, `secondary`, `row-selected`), and a neutral bar in it stays quieter on a card than `success` and `danger`. |
 | `track` | Never text: a glyph's unfilled part, a priority's unfilled bars, a neutral bar's faint second value. It stays 4.5:1 or more from `foreground` and 1.8:1 or more on the page, a card, a popover and each row fill (`secondary`, `row-selected`, `muted`, `accent`). |
 | `primary-foreground`, `destructive-foreground` | Text on a primary or destructive fill. |
 

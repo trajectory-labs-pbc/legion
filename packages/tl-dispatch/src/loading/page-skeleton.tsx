@@ -1,6 +1,6 @@
 import { GroupHeaderSkeleton, ListRowSkeleton } from "@legion/ui/blocks/list-row-skeleton";
+import { LoadingState } from "@legion/ui/blocks/loading-state";
 import { RecordFrameSkeleton } from "@legion/ui/blocks/record-header";
-import { LoadingState } from "@legion/ui/blocks/states";
 import { Skeleton } from "@legion/ui/components/skeleton";
 import { useHeaderStart } from "@legion/ui/lib/header-start";
 import { headerBarClass } from "@legion/ui/lib/header-styles";
@@ -191,24 +191,6 @@ export function RecordSkeleton({ label, side }: { label: string; side?: RecordSi
     <div aria-busy="true" className="flex min-h-0 flex-1 flex-col" data-slot="record-skeleton">
       <LoadingState label={label}>{due ? <RecordFrameSkeleton side={side} /> : null}</LoadingState>
     </div>
-  );
-}
-
-const PANE_LINES = ["w-4/5", "w-3/5", "w-2/3"];
-
-/** A pane's body while it loads (ES4): three still lines after the one wait, never a sentence. */
-export function PaneSkeleton({ label }: { label: string }): ReactNode {
-  const due = useSkeletonDue();
-  return (
-    <LoadingState label={label}>
-      {due ? (
-        <div className="flex flex-col gap-2">
-          {PANE_LINES.map((width) => (
-            <Skeleton className={`h-3 ${width}`} key={width} />
-          ))}
-        </div>
-      ) : null}
-    </LoadingState>
   );
 }
 

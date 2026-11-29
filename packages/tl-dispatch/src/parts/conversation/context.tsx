@@ -4,7 +4,7 @@ import { Text } from "@legion/ui/components/text";
 import { cn } from "cn";
 import type { ReactNode } from "react";
 
-/** A share this high is nearly full: the ring turns to the warning colour and the panel says
+/** A share this high is nearly full: the ring turns to the danger colour and the panel says
  *  what follows. Upstream's mark (`ContextRing`). */
 const NEARLY_FULL_PERCENT = 80;
 
@@ -49,7 +49,7 @@ export function Context({
         render={
           <Button
             aria-label={`Context window, ${share} percent used`}
-            className={cn("tabular-nums", near && "text-warning")}
+            className={cn("tabular-nums", near && "text-danger")}
             data-near={near ? "" : undefined}
             data-testid="session-context-ring"
             size="sm"
@@ -92,7 +92,7 @@ export function Context({
           role="progressbar"
         >
           <span
-            className={cn("block", near ? "bg-warning" : "bg-foreground")}
+            className={cn("block", near ? "bg-danger" : "bg-foreground")}
             style={{ width: `${share}%` }}
           />
         </span>

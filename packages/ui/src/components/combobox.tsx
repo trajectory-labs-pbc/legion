@@ -2,7 +2,8 @@ import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { cn } from "cn";
 import { CheckIcon, ChevronDownIcon, XIcon } from "lucide-react";
 import { useRef } from "react";
-import { listItemClass, popupMotion } from "#registry/legion/lib/overlay-styles";
+import { listItemClass } from "#registry/legion/lib/overlay-parts";
+import { popupMotion } from "#registry/legion/lib/overlay-styles";
 import { textVariants } from "#registry/legion/lib/typography";
 import { Button } from "#registry/legion/ui/button";
 import {

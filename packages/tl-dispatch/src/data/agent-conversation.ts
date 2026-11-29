@@ -1,11 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 
-import type {
-  AgentStreamMessage,
-  AgentStreamToolResult,
-  Message,
-  MessageDeliveryMode,
+import {
+  type Agent,
+  type AgentStreamCommand,
+  type AgentStreamMessage,
+  type AgentStreamToolResult,
+  DELIVERY_CAPABILITIES,
+  type Message,
+  type MessageDeliveryMode,
 } from "@/upstream/contract";
 import {
   type AgentStreamStatus,
@@ -24,11 +27,15 @@ import {
   type AgentConversation,
   compareTimestamps,
   type DispatchTurn,
+  deliveryModesOf,
   dispatchTurns,
   type HeldSend,
   isShellCommandReport,
   isViewer,
+  MODE_LABELS,
+  noDeliveryLine,
   postDeletion,
+  sessionCommands,
   storedMessages,
   turnSaysBody,
 } from "@/upstream/logic/agents";
@@ -43,7 +50,10 @@ import {
   type SilenceTexts,
   silenceTexts,
 } from "./agent-presence";
+import { type Edit, REFERENCE_HINT, useReferencePicker } from "./reference-picker";
 import { useSession } from "./session";
+import { useSessionSettings } from "./session-settings";
+import { useSlashCommands } from "./slash-commands";
 
 export type { AgentStreamStatus } from "@/upstream/data-hooks";
 // A streamed turn's text, read once per frame: the conversation's Markdown parses no more often.
@@ -83,6 +93,8 @@ export interface Turn {
   readonly at: Date;
   readonly parts: readonly TurnPart[];
   readonly state?: TurnState;
+  /** The person's message not yet made that this turn shows, which its controls act on. */
+  readonly held?: HeldSend;
   /** The `provider/model` that wrote the agent's streamed turn, when its host reported one. */
   readonly model?: string;
   /** The agent is still writing this turn. */
@@ -303,6 +315,7 @@ export function conversationTurns({
       at: new Date(held.pressedAt),
       parts: [{ kind: "text", key: `held:${held.id}`, text: held.draft.draft.body }],
       state: HELD_STATES[held.status],
+      held,
     })
   );
   return [...streamed, ...kept, ...unsent]
@@ -310,8 +323,88 @@ export function conversationTurns({
     .sort((left, right) => left.at.getTime() - right.at.getTime());
 }
 
-/** The order a session's delivery modes are offered in: Send, then Aside, then BTW. */
-const MODES: readonly MessageDeliveryMode[] = ["steer", "aside", "btw"];
+/** Where each mode stands in the picker, as upstream's live view orders them: Send first, since
+ *  it is Enter at the session's terminal, then Aside, then BTW. */
+const MODE_ORDER: Record<MessageDeliveryMode, number> = { steer: 0, aside: 1, btw: 2 };
+
+/** One mode the picker offers, with the word upstream names it by everywhere. */
+export interface DeliveryOption {
+  readonly value: MessageDeliveryMode;
+  readonly label: string;
+}
+
+/**
+ * The modes a person can send to a session in, and the one a send goes in, by upstream's rules:
+ * the modes the session lists, in `MODE_ORDER`; every mode while the session list is not current
+ * (loading, refilling, unreachable), rather than what an old list says; Aside alone for a session
+ * that lists none, or that a current list does not hold, so a send to it records a failed
+ * attempt. `noDelivery` says that, with why, only of a session a current list holds
+ * (`capabilities` is undefined for one it does not), so it never names a session the list has
+ * not read. The person's pick holds only while the session still offers it.
+ */
+export function deliveryChoice({
+  capabilities,
+  current,
+  picked,
+}: {
+  capabilities: readonly string[] | undefined;
+  current: boolean;
+  picked: MessageDeliveryMode | null;
+}): { modes: DeliveryOption[]; mode: MessageDeliveryMode; noDelivery: string | undefined } {
+  const listed = deliveryModesOf(current ? (capabilities ?? []) : DELIVERY_CAPABILITIES).sort(
+    (left, right) => MODE_ORDER[left] - MODE_ORDER[right]
+  );
+  const values: MessageDeliveryMode[] = listed.length === 0 ? ["aside"] : listed;
+  const mode = picked !== null && values.includes(picked) ? picked : (values[0] ?? "aside");
+  return {
+    modes: values.map((value) => ({ value, label: MODE_LABELS[value] })),
+    mode,
+    noDelivery: current && capabilities !== undefined ? noDeliveryLine(capabilities) : undefined,
+  };
+}
+
+/** What the empty box says, as upstream's live view words it: who a message goes to and as what,
+ *  or, while a switch of the session's model waits for its answer, that Send holds for it. */
+export function composerPlaceholder({
+  agentName,
+  mode,
+  switching,
+  commands,
+}: {
+  agentName: string;
+  mode: MessageDeliveryMode;
+  switching: boolean;
+  /** Whether `/` lists the session's commands here. */
+  commands: boolean;
+}): string {
+  return switching
+    ? "Waiting for the session to answer the switch…"
+    : `Message ${agentName} — delivered as ${MODE_LABELS[mode]}${commands ? ", / for commands" : ""}…`;
+}
+
+/** Where the session runs, as the row under upstream's box shows it: the machine and the working
+ *  directory of a session the live list holds; that it may have ended, for one a current list
+ *  does not hold; and nothing while the list is not current, since its absence says nothing. */
+export type SessionPlace =
+  | { readonly kind: "listed"; readonly host: string; readonly dir: string }
+  | { readonly kind: "unlisted" };
+
+export function sessionPlace(
+  agent: Pick<Agent, "host" | "dir"> | undefined,
+  current: boolean
+): SessionPlace | undefined {
+  if (agent !== undefined) return { kind: "listed", host: agent.host, dir: agent.dir };
+  return current ? { kind: "unlisted" } : undefined;
+}
+
+/** The commands `/` lists: the session's own, but none in a BTW, a side question the session
+ *  answers rather than input it runs, and none for a session that sent no list. */
+export function offeredCommands(
+  listed: readonly AgentStreamCommand[] | undefined,
+  mode: MessageDeliveryMode
+): readonly AgentStreamCommand[] | undefined {
+  return mode === "btw" || listed === undefined || listed.length === 0 ? undefined : listed;
+}
 
 /** A session's context window as the view draws it: the figures, and the share they make. */
 function contextOf(usage: AgentConversation["context"]) {
@@ -345,7 +438,14 @@ export function useAgentConversation(sessionId: string, front: boolean) {
   const list = useAgents(true, true);
   const runState: RunState = useAgentRegistry(true).state(sessionId);
   const agent = list.agents.find((row) => row.session_id === sessionId);
-  const capabilities = agent?.capabilities ?? [];
+  const [picked, setPicked] = useState<MessageDeliveryMode | null>(null);
+  const { modes, mode, noDelivery } = deliveryChoice({
+    capabilities: agent === undefined ? undefined : (agent.capabilities ?? []),
+    current: list.current,
+    picked,
+  });
+
+  const settings = useSessionSettings({ sessionId, agentName, stream, stored: stored.data });
 
   // Only a session the view has seen listed can leave the list. Kept by id, so a view moved to
   // another session starts with nothing seen.
@@ -366,13 +466,28 @@ export function useAgentConversation(sessionId: string, front: boolean) {
       : list.isPending
         ? "loading"
         : "unreachable";
-  const mode = MODES.find((candidate) => capabilities.includes(candidate)) ?? "aside";
 
   const views = useLiveViews();
   const [draft, setDraftState] = useState(() => views.draft(sessionId));
   const setDraft = (text: string) => {
     setDraftState(text);
     views.setDraft(sessionId, text);
+  };
+  const commands = offeredCommands(sessionCommands(stream.conversation), mode);
+  const [caret, setCaret] = useState(0);
+  // A pick's new caret, placed once the box holds the new text: a new key moves it.
+  const [placed, setPlaced] = useState({ at: 0, key: 0 });
+  const slash = useSlashCommands({ text: draft, caret, commands });
+  const references = useReferencePicker({ text: draft, caret });
+  const write = (edit: Edit | undefined) => {
+    if (edit === undefined) return;
+    setDraft(edit.text);
+    setPlaced((previous) => ({ at: edit.caret, key: previous.key + 1 }));
+  };
+  /** Whether an open list took `key`, which then never reaches Send. */
+  const take = (taken: Edit | boolean) => {
+    if (typeof taken === "object") write(taken);
+    return taken !== false;
   };
 
   const turns = conversationTurns({
@@ -408,10 +523,54 @@ export function useAgentConversation(sessionId: string, front: boolean) {
     turns,
     draft,
     setDraft,
+    /** The modes the session takes, the one a send goes in, and the person's pick. */
+    delivery: { modes, mode, pick: setPicked },
+    placeholder: composerPlaceholder({
+      agentName,
+      mode,
+      switching: settings.pending,
+      commands: commands !== undefined,
+    }),
+    /** The `/` list for the token the caret sits in. */
+    slash: {
+      rows: slash.rows,
+      open: slash.open,
+      active: slash.active,
+      highlight: slash.highlight,
+      pick: (index: number) => write(slash.pick(index)),
+    },
+    /** The reference picker `@`, `#` or `[[` opens at the caret. */
+    references: {
+      open: references.open,
+      rows: references.rows,
+      active: references.active,
+      notes: references.notes,
+      highlight: references.highlight,
+      openParts: references.openParts,
+      pick: (index: number) => write(references.pick(index)),
+    },
+    /** Whether the open list took `key`, which then never reaches Send. The box shows one list,
+     *  the reference picker where both would open. */
+    press: (key: string): boolean =>
+      take(references.open ? references.press(key) : slash.press(key)),
+    /** The line under the box: how each door opens, and who a pick tells. */
+    hint: REFERENCE_HINT,
+    /** The machine and directory the session runs in, or that it may have ended. */
+    place: sessionPlace(agent, list.current),
+    caret: { follow: setCaret, placed },
+    /** Why the session takes no message, for a listed session whose list holds no mode. */
+    noDelivery,
+    /** Retry, Discard and Stop trying of a message not yet made (`Turn.held`). */
+    sends: { retry: sends.retry, discard: sends.discard, stop: sends.stop },
+    /** The session's model and thinking level, and the switch of them. */
+    settings,
+    /** Whether Send takes the draft: it holds while a switch waits for the session's answer, so
+     *  the next message reaches the session after the switch. */
+    canSend: draft.trim() !== "" && !settings.pending,
     /** Sends the draft as one message of its own, behind any still being tried. */
     send: () => {
       const body = draft.trim();
-      if (body === "") return;
+      if (body === "" || settings.pending) return;
       sends.send(["agent-live", sessionId], body, mode);
       setDraft("");
     },

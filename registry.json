@@ -88,7 +88,7 @@
           "muted": "#f2f1ee",
           "avatar": "#dcdbd6",
           "muted-foreground": "#5d5c59",
-          "faint-foreground": "#6f6e6b",
+          "faint-foreground": "#676663",
           "track": "#a3a19c",
           "accent": "#e2e0db",
           "accent-foreground": "#141414",
@@ -112,14 +112,14 @@
           "sidebar-accent-foreground": "#141414",
           "sidebar-border": "#dddcd8",
           "sidebar-ring": "#ee6018",
-          "danger": "#c32b21",
+          "danger": "#c12a20",
           "danger-tint": "#fce8e6",
           "danger-border": "#f3b7b0",
           "danger-faint": "#e48a81",
           "warning": "#965e00",
           "warning-tint": "#fef7e0",
           "warning-border": "#f5dfa0",
-          "success": "#167834",
+          "success": "#137531",
           "success-tint": "#e6f4ea",
           "success-border": "#a8d5b5",
           "success-faint": "#6fb383",
@@ -146,7 +146,7 @@
           "muted": "#252420",
           "avatar": "#36342f",
           "muted-foreground": "#a6a29a",
-          "faint-foreground": "#908d86",
+          "faint-foreground": "#97948d",
           "track": "#615f59",
           "accent": "#383630",
           "accent-foreground": "#f5f4f2",
@@ -219,7 +219,7 @@
             "--muted": "#252420",
             "--avatar": "#36342f",
             "--muted-foreground": "#a6a29a",
-            "--faint-foreground": "#908d86",
+            "--faint-foreground": "#97948d",
             "--track": "#615f59",
             "--accent": "#383630",
             "--accent-foreground": "#f5f4f2",
@@ -344,6 +344,11 @@
           "path": "packages/ui/src/components/spinner.tsx",
           "type": "registry:ui",
           "target": "@ui/spinner.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/overlay-parts.ts",
+          "type": "registry:lib",
+          "target": "@lib/overlay-parts.ts"
         },
         {
           "path": "packages/ui/src/lib/overlay-styles.ts",
@@ -580,6 +585,11 @@
           "target": "@ui/textarea.tsx"
         },
         {
+          "path": "packages/ui/src/lib/overlay-parts.ts",
+          "type": "registry:lib",
+          "target": "@lib/overlay-parts.ts"
+        },
+        {
           "path": "packages/ui/src/lib/overlay-styles.ts",
           "type": "registry:lib",
           "target": "@lib/overlay-styles.ts"
@@ -620,6 +630,11 @@
           "path": "packages/ui/src/components/modal-surface-context.tsx",
           "type": "registry:ui",
           "target": "@ui/modal-surface-context.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/overlay-parts.ts",
+          "type": "registry:lib",
+          "target": "@lib/overlay-parts.ts"
         },
         {
           "path": "packages/ui/src/lib/overlay-styles.ts",
@@ -676,6 +691,11 @@
           "target": "@ui/modal-surface-context.tsx"
         },
         {
+          "path": "packages/ui/src/lib/overlay-parts.ts",
+          "type": "registry:lib",
+          "target": "@lib/overlay-parts.ts"
+        },
+        {
           "path": "packages/ui/src/lib/overlay-styles.ts",
           "type": "registry:lib",
           "target": "@lib/overlay-styles.ts"
@@ -706,6 +726,11 @@
           "path": "packages/ui/src/components/modal-surface-context.tsx",
           "type": "registry:ui",
           "target": "@ui/modal-surface-context.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/overlay-parts.ts",
+          "type": "registry:lib",
+          "target": "@lib/overlay-parts.ts"
         },
         {
           "path": "packages/ui/src/lib/overlay-styles.ts",
@@ -743,6 +768,11 @@
           "path": "packages/ui/src/components/modal-surface-context.tsx",
           "type": "registry:ui",
           "target": "@ui/modal-surface-context.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/overlay-parts.ts",
+          "type": "registry:lib",
+          "target": "@lib/overlay-parts.ts"
         },
         {
           "path": "packages/ui/src/lib/overlay-styles.ts",
@@ -988,6 +1018,11 @@
           "target": "@ui/select.tsx"
         },
         {
+          "path": "packages/ui/src/lib/overlay-parts.ts",
+          "type": "registry:lib",
+          "target": "@lib/overlay-parts.ts"
+        },
+        {
           "path": "packages/ui/src/lib/overlay-styles.ts",
           "type": "registry:lib",
           "target": "@lib/overlay-styles.ts"
@@ -1035,6 +1070,11 @@
           "path": "packages/ui/src/components/modal-surface-context.tsx",
           "type": "registry:ui",
           "target": "@ui/modal-surface-context.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/overlay-parts.ts",
+          "type": "registry:lib",
+          "target": "@lib/overlay-parts.ts"
         },
         {
           "path": "packages/ui/src/lib/overlay-styles.ts",
@@ -1486,6 +1526,18 @@
       ]
     },
     {
+      "name": "loading-state",
+      "type": "registry:block",
+      "dependencies": [],
+      "files": [
+        {
+          "path": "packages/ui/src/blocks/loading-state.tsx",
+          "type": "registry:component",
+          "target": "@components/loading-state.tsx"
+        }
+      ]
+    },
+    {
       "name": "message-page",
       "type": "registry:block",
       "dependencies": ["class-variance-authority@0.7.1", "cn@0.2.6"],
@@ -1817,6 +1869,11 @@
           "path": "packages/ui/src/components/sheet.tsx",
           "type": "registry:ui",
           "target": "@ui/sheet.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/overlay-parts.ts",
+          "type": "registry:lib",
+          "target": "@lib/overlay-parts.ts"
         },
         {
           "path": "packages/ui/src/lib/overlay-styles.ts",

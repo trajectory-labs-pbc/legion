@@ -1,7 +1,8 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { cn } from "cn";
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
-import { highlightClass, popupMotion } from "#registry/legion/lib/overlay-styles";
+import { highlightClass } from "#registry/legion/lib/overlay-parts";
+import { popupMotion } from "#registry/legion/lib/overlay-styles";
 import { KbdSequence, type KeySteps } from "#registry/legion/ui/kbd";
 import { useIsInsideModalSurface } from "#registry/legion/ui/modal-surface-context";
 
