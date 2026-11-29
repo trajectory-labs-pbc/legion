@@ -173,6 +173,22 @@ export const APP_CONTEXTS = [
     commands: [{ name: "filter", label: "Filter", keys: ["f"], group: COMMAND_GROUPS.list }],
   },
   {
+    // The Agents list's broadcast composer, while a selection holds it open: Ctrl/Cmd+Enter sends,
+    // as an answer box's does, since Enter starts a new line of the message.
+    name: "broadcast",
+    parent: "global",
+    scope: "agents",
+    commands: [
+      {
+        name: "send",
+        label: "Send broadcast",
+        keys: ["$mod+Enter"],
+        icon: ArrowUpIcon,
+        inEditable: true,
+      },
+    ],
+  },
+  {
     // The live conversation with an agent. Registered only by the conversation in front, in the
     // document scope, where no upstream page binds Enter.
     name: "conversation",

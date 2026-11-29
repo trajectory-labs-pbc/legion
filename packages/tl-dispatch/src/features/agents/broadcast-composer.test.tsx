@@ -58,7 +58,7 @@ function Where() {
 const where = () => screen.getByLabelText("Address").textContent;
 
 /** The broadcasts Dispatch is asked to make; `answer` gives each its response. */
-function broadcasts(answer: (input: Record<string, unknown>) => Response) {
+function broadcasts(answer: (input: Record<string, unknown>) => Response | Promise<Response>) {
   const asked: Record<string, unknown>[] = [];
   answerRequests(
     http.post("/api/v1/broadcasts", async ({ request }) => {
@@ -191,6 +191,38 @@ test("Send makes the broadcast in the mode picked, leaving out who does not take
   // The send is the only one, pressed on this visit: its broadcast opens, with who it left out.
   await waitFor(() => where()?.startsWith("/agents/broadcasts/broadcast-9 ") === true);
   expect(where()).toContain('"session_id":"reviewer-session"');
+});
+
+test("Ctrl+Enter in the message sends it, and sends nothing while Send refuses", async () => {
+  const user = userEvent.setup();
+  const asked = broadcasts(() => new Promise<Response>(() => {}));
+  await draw();
+  await user.click(box("Reviewer"));
+  const message = within(composer()).getByRole("combobox", { name: "Broadcast message" });
+  await user.type(message, "Report status.");
+  // BTW reaches nobody selected: Send refuses, greyed, and its key sends nothing.
+  await user.click(within(composer()).getByRole("button", { name: "Delivery mode: Aside" }));
+  await user.click(await screen.findByRole("menuitemradio", { name: "BTW" }));
+  const send = within(composer()).getByRole("button", { name: "No recipient" });
+  expect(send.hasAttribute("disabled")).toBe(true);
+  await user.click(message);
+  await user.keyboard("{Control>}{Enter}{/Control}");
+  expect(asked).toEqual([]);
+  expect(message).toHaveProperty("value", "Report status.");
+
+  await user.click(within(composer()).getByRole("button", { name: "Delivery mode: BTW" }));
+  await user.click(await screen.findByRole("menuitemradio", { name: "Aside" }));
+  expect(
+    within(composer()).getByRole("button", { name: "Send to 1" }).hasAttribute("disabled")
+  ).toBe(false);
+  await user.click(message);
+  await user.keyboard("{Control>}{Enter}{/Control}");
+  await waitFor(() => asked.length === 1);
+  expect(asked[0]).toEqual({
+    body: "Report status.",
+    delivery: "aside",
+    session_ids: ["reviewer-session"],
+  });
 });
 
 test("a refused send stays with Retry and Restore draft, which refuses while a broadcast is begun", async () => {
