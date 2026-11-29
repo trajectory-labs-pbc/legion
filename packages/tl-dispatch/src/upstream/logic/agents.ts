@@ -16,4 +16,5 @@ export {
   noDeliveryLine,
 } from "@upstream-dispatch/features/conversation/delivery";
 export type { HeldSend } from "@upstream-dispatch/features/conversation/held-sends";
+export { KEYED_SEND_LATE_TEXT } from "@upstream-dispatch/features/conversation/send-request";
 export { waitingOnYou } from "@upstream-dispatch/features/inbox/BlockedOnYou";

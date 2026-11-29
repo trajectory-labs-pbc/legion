@@ -55,6 +55,8 @@ export interface Turn {
   readonly at: Date;
   readonly parts: readonly TurnPart[];
   readonly state?: TurnState;
+  /** The person's message not yet made that this turn shows, which its controls act on. */
+  readonly held?: HeldSend;
 }
 
 /** What the turns read of a message Dispatch keeps. */
@@ -183,6 +185,7 @@ export function conversationTurns({
       at: new Date(held.pressedAt),
       parts: [{ kind: "text", key: `held:${held.id}`, text: held.draft.draft.body }],
       state: HELD_STATES[held.status],
+      held,
     })
   );
   return [...streamed, ...kept, ...unsent]
@@ -281,6 +284,8 @@ export function useAgentConversation(sessionId: string, front: boolean) {
     delivery: { modes, mode, pick: setPicked, label: MODE_LABELS[mode] },
     /** Why the session takes no message, for a listed session whose list holds no mode. */
     noDelivery: warning,
+    /** Retry, Discard and Stop trying of a message not yet made (`Turn.held`). */
+    sends: { retry: sends.retry, discard: sends.discard, stop: sends.stop },
     /** Sends the draft as one message of its own, behind any still being tried. */
     send: () => {
       const body = draft.trim();

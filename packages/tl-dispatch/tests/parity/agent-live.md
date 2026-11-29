@@ -2,7 +2,7 @@
 
 The list was read from upstream's code and tests at the prototype's head `498750d4e`. Each row of a rebuilt region gets a test whose name starts with its id.
 
-Summary: upstream's live view has 79 features here. The prototype has 21, has 17 partly, and is missing 41. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
+Summary: upstream's live view has 79 features here. The prototype has 24, has 17 partly, and is missing 38. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
 
 Short names in the table:
 - `AV/` is `dispatch/web/src/features/agent-view/`, and `CV/` is `dispatch/web/src/features/conversation/`.
@@ -50,10 +50,10 @@ Short names in the table:
 | LV-35 | composer | The draft stays with its session, across a move to another and a sleep | `AV/AgentRuntimeThread.tsx:264`; `ACP.test:2773,2793` | Has (`proto/data/agent-conversation.ts:206`) |
 | LV-36 | composer | Delivery mode picker: Send, Aside, BTW, narrowed to what the session takes | `ACP:204-215,510`; `ACP.test:865,2897` | Has: a menu in the composer's foot row (`proto/parts/conversation/delivery-mode-picker.tsx`) |
 | LV-37 | composer | Each press is its own keyed write, sent behind the earlier ones; leaving the view leaves it being tried | `CV/useSessionSends.ts`; `ACP.test:935,976,1028,2703` | Has, through upstream's hook |
-| LV-38 | turn | A message not yet made shows as "Your message" with its state: Waiting to send, Sending…, Still sending | `CV/PendingSendTurn.tsx`; `ACP.test:1028,2628` | Partly: a bubble with Queued, Sending, Still sending or Not sent |
-| LV-39 | turn | A refused send says why, with Retry and Discard | `CV/PendingSendTurn.tsx:54-74`; `ACP.test:1091,2600` | Missing: "Not sent" and no control, so the message is stuck |
-| LV-40 | turn | A late send offers Stop trying | `CV/PendingSendTurn.tsx:109`; `ACP.test:1126` | Missing |
-| LV-41 | turn | A waiting send offers Discard, and says when it waits on a sign-out in another tab | `CV/PendingSendTurn.tsx:76-103` | Missing |
+| LV-38 | turn | A message not yet made shows as "Your message" with its state: Waiting to send, Sending…, Still sending | `CV/PendingSendTurn.tsx`; `ACP.test:1028,2628` | Partly: a bubble with upstream's state words (Waiting to send, Sending…, Still sending), without the "Your message" label |
+| LV-39 | turn | A refused send says why, with Retry and Discard | `CV/PendingSendTurn.tsx:54-74`; `ACP.test:1091,2600` | Has: the reason under the message, with Retry and Discard (`proto/data/held-send.ts`, `proto/parts/conversation/pending-send-line.tsx`) |
+| LV-40 | turn | A late send offers Stop trying | `CV/PendingSendTurn.tsx:109`; `ACP.test:1126` | Has: Stop trying, then Stopping… that takes no press |
+| LV-41 | turn | A waiting send offers Discard, and says when it waits on a sign-out in another tab | `CV/PendingSendTurn.tsx:76-103` | Has |
 | LV-42 | composer | A hint line under the box: how to open the pickers and who a pick tells | `AV/AgentThread.tsx:671`; `AV/AgentThread.refs.test:498` | Missing |
 | LV-43 | triggers | `/` lists the session's own commands, filtered as typed, 50 at most, each description whole | `AV/AgentThread.tsx:331-430`; `ACP.test:1507,1595,1750` | Missing |
 | LV-44 | triggers | `/` opens at the start, after a space or a line break, never inside a word | `AV/AgentThread.tsx:291`; `ACP.test:1690` | Missing |
