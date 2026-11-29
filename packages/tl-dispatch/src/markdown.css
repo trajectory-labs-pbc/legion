@@ -82,6 +82,14 @@
   overflow-x: auto;
 }
 
+/* A code block in a chat turn: 13 px on a 20 px line, 12 px by 16 px in from its edge. */
+[data-from] .tl-markdown .dispatch-markdown pre {
+  font-size: var(--text-code);
+  line-height: var(--text-code--line-height);
+  font-weight: var(--font-weight-normal);
+  padding: calc(var(--spacing) * 3) calc(var(--spacing) * 4);
+}
+
 /* In the reader's own message, whose bubble is the muted fill, code sits on the card's. */
 [data-from="person"] .tl-markdown .dispatch-markdown :not(pre) > code,
 [data-from="person"] .tl-markdown .dispatch-markdown pre {
