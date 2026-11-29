@@ -875,5 +875,22 @@
     ],
     "commit": "1ffc8dec7e789c9cb2374f10a8d69069edff73ed",
     "sha256": "52cd844ba06983a0c86ebdf2b56973ed747fd8b4dae0a52baf65565ee98c27a0"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/delivery/PRList.tsx",
+    "part": "*",
+    "copy": "src/features/delivery/list.tsx",
+    "also": [
+      "src/data/delivery-list.ts"
+    ],
+    "commit": "18aa6c01bfbd79bfa65df71cb5daa4a365ecf6d1",
+    "sha256": "2cf22374f617a31545b55cf40b5f6b99e56236a5ad82004614e024c2352af99a"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/delivery/DrillDown.tsx",
+    "part": "*",
+    "copy": "src/features/delivery/details.tsx",
+    "commit": "1ffc8dec7e789c9cb2374f10a8d69069edff73ed",
+    "sha256": "85a774d104510430c95bb2eff7550f4bfa9d15d1742452d990335788c01a40f3"
   }
 ]

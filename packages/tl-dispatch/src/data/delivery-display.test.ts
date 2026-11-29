@@ -51,19 +51,29 @@ const sevenRepos = Array.from({ length: 7 }, (_, at) =>
 
 describe("Delivery's display", () => {
   test("DLV-31 the address names the colour, the lanes and the chosen agents as upstream writes them", () => {
-    expect(byRepo).toEqual({ agents: [], colorBy: "repo", lanes: false });
-    const shown = deliveryDisplay("colorBy=parentAgent&lanes=1&agents=a&agents=b&agents=a");
-    expect(shown).toEqual({ agents: ["a", "b"], colorBy: "parentAgent", lanes: true });
+    expect(byRepo).toEqual({ agents: [], colorBy: "repo", lanes: false, mode: "timeline" });
+    const shown = deliveryDisplay(
+      "mode=list&colorBy=parentAgent&lanes=1&agents=a&agents=b&agents=a"
+    );
+    expect(shown).toEqual({
+      agents: ["a", "b"],
+      colorBy: "parentAgent",
+      lanes: true,
+      mode: "list",
+    });
     expect(deliveryDisplaySearch(shown)).toEqual({
       agents: ["a", "b"],
       colorBy: "parentAgent",
       lanes: "1",
+      mode: "list",
     });
     expect(deliveryDisplaySearch(byRepo)).toEqual({
       agents: [],
       colorBy: undefined,
       lanes: undefined,
+      mode: undefined,
     });
+    expect(deliveryDisplay("mode=grid").mode).toBe("timeline");
     expect(deliveryDisplay("colorBy=nonsense&lanes=yes").colorBy).toBe("repo");
     expect(deliveryDisplay("lanes=yes").lanes).toBe(false);
   });

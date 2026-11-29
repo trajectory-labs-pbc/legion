@@ -13,6 +13,10 @@ export {
   FACET_PARAMS,
   type FacetKey,
   type Filters,
+  NO_COMPONENT,
+  NO_ISSUE,
+  NO_PRIORITY,
+  NO_SESSION,
   PLACEHOLDER_LABELS,
   REWORK_LABELS,
   type ReworkFacet,
@@ -32,6 +36,15 @@ export {
   RIGHT_SLIDER_WIDTH,
 } from "@upstream-dispatch/features/delivery/lib/lanes";
 export { parentAgentLabel } from "@upstream-dispatch/features/delivery/lib/parentAgent";
+export {
+  buildPRListRows,
+  compareIssueSort,
+  leadTimeMinutes,
+  type PRListRow,
+  ROW_HEIGHT_PX,
+  scrollTopToShowRow,
+  visibleRowRange,
+} from "@upstream-dispatch/features/delivery/lib/prList";
 export { storedSessionTitle } from "@upstream-dispatch/features/delivery/lib/sessionTitles";
 export {
   type WaitingMerge,
@@ -40,6 +53,7 @@ export {
 export {
   customRange,
   DEFAULT_WINDOW_PRESET,
+  hasMalformedWindowParams,
   lastUtcDate,
   liveWindow,
   PRESET_LABELS,

@@ -1,6 +1,6 @@
 import { describe, expect, spyOn, test } from "bun:test";
 import { QueryClient } from "@tanstack/react-query";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import type { ReactNode } from "react";
 
@@ -713,6 +713,28 @@ describe("Delivery's measures", () => {
     );
     expect(missed).toEqual(["3", "75%", "0"]);
   });
+
+  test("DLV-45 the six cards each give their target and the verdict on it, and a measure with no verdict has no badge", () => {
+    renderApp(<DeliveryBody data={measured} />);
+    const names = [
+      "Deploys",
+      "Run success",
+      "Merge to production",
+      "Opened to merge",
+      "Change failure rate",
+      "P0 issues with no owner",
+    ];
+    const cards = within(screen.getByRole("group", { name: "Delivery measures" })).getAllByRole(
+      "region"
+    );
+    expect(cards).toHaveLength(6);
+    const verdicts = names.map((name) => {
+      const region = card(name);
+      expect(within(region).getAllByText(/^Target /)).toHaveLength(1);
+      return within(region).queryByText(/^(Met|Missed)$/)?.textContent ?? null;
+    });
+    expect(verdicts).toEqual(["Missed", null, "Missed", null, "Met", "Missed"]);
+  });
 });
 
 describe("Delivery's display", () => {
@@ -867,6 +889,243 @@ describe("Delivery's display", () => {
     ]);
     const lanes = within(screen.getByRole("region", { name: "Deploys and merges" }));
     expect(lanes.getByText("api").firstElementChild?.className).toContain("bg-chart-1");
+  });
+});
+
+describe("Delivery's list and details", () => {
+  /** The busy window, its first merge on an issue with a component, a session and a size. */
+  const detailed: DeliveryTimelineWithMeasures = {
+    ...busy,
+    components: { "core/pdf": { parent: null, title: "PDF export" } },
+    prs: [
+      pr(1, "api", {
+        additions: 12,
+        components: ["core/pdf"],
+        deletions: 3,
+        deploy_run: 10,
+        deployed_at: "2026-11-01T10:00:00Z",
+        deployed_status: "deployed",
+        issue: "ACME-7",
+        issue_title: "Fix the export",
+        merged_at: "2026-11-01T09:00:00Z",
+        priority: "P1",
+        sessions: ["s1"],
+      }),
+      pr(2, "web", { merged_at: "2026-11-01T09:30:00Z", partial: true }),
+      pr(3, "api", {
+        merged_at: "2026-11-02T08:00:00Z",
+        rework: true,
+        unfetchable_reason: "repository archived",
+      }),
+    ],
+    session_titles: { s1: "Export fixer" },
+  };
+  /** The list's rows, each by its PR label. */
+  const listed = () =>
+    within(screen.getByRole("table", { name: "Merges" }))
+      .getAllByRole("button", { name: /^Details of / })
+      .filter((button) => !button.getAttribute("aria-label")?.includes("run"))
+      .map((button) => button.textContent);
+  const facts = (sheet: HTMLElement) =>
+    [...sheet.querySelectorAll('[data-slot="fact"]')].map((fact) => [
+      fact.querySelector("dt")?.textContent,
+      fact.querySelector("dd")?.textContent,
+    ]);
+
+  test("DLV-38 the list view puts a sortable table of the merges where the timeline was", async () => {
+    renderApp(<DeliveryBody data={detailed} display={deliveryDisplay("mode=list")} />);
+    expect(screen.queryByRole("region", { name: "Deploys and merges" })).toBeNull();
+    expect(listed()).toEqual(["api#3", "web#2", "api#1"]);
+    const merged = screen.getByRole("columnheader", { name: /^Merged/ });
+    expect(merged.getAttribute("aria-sort")).toBe("descending");
+    await userEvent.click(within(merged).getByRole("button"));
+    expect(merged.getAttribute("aria-sort")).toBe("ascending");
+    expect(listed()).toEqual(["api#1", "web#2", "api#3"]);
+    const size = screen.getByRole("columnheader", { name: /^Size/ });
+    await userEvent.click(within(size).getByRole("button"));
+    expect(size.getAttribute("aria-sort")).toBe("ascending");
+    expect(merged.getAttribute("aria-sort")).toBeNull();
+    // Only the first merge has a size; the rest sort after it.
+    expect(listed()[0]).toBe("api#1");
+  });
+
+  test("DLV-38 the Display menu switches to the list and back, with swimlanes only on the timeline", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const live = fakeDeliveryLive(client);
+    renderApp(
+      <>
+        <DeliveryPage />
+        <Address />
+      </>,
+      { client, path: "/delivery" }
+    );
+    live.answer(await live.subscription("timeline"), detailed);
+    await screen.findByRole("region", { name: "Source freshness" });
+    try {
+      await userEvent.click(screen.getByRole("button", { name: "Display" }));
+      await userEvent.click(await screen.findByRole("menuitemradio", { name: "List" }));
+      expect(new URLSearchParams(searchNow() ?? "").getAll("mode")).toEqual(["list"]);
+      expect(screen.queryByRole("menuitemcheckbox", { name: "Swimlanes" })).toBeNull();
+      expect(screen.getByRole("table", { name: "Merges" })).toBeDefined();
+      await userEvent.click(screen.getByRole("menuitemradio", { name: "Timeline" }));
+      expect(new URLSearchParams(searchNow() ?? "").getAll("mode")).toEqual([]);
+      expect(screen.getByRole("menuitemcheckbox", { name: "Swimlanes" })).toBeDefined();
+    } finally {
+      live.stop();
+    }
+  });
+
+  test("DLV-39 a merge's detail says what upstream's drill-down said of it, and links to it", async () => {
+    renderApp(<DeliveryBody data={detailed} />);
+    await userEvent.click(screen.getByRole("button", { name: "Details of #1" }));
+    const sheet = await screen.findByRole("dialog", { name: "api#1" });
+    expect(
+      within(sheet).getByRole("link", { name: "Open pull request" }).getAttribute("href")
+    ).toBe("https://code.example.com/api/pull/1");
+    const [author, issue, ...rest] = facts(sheet);
+    expect(author).toEqual(["Author", "ana"]);
+    expect(issue?.[0]).toBe("Dispatch issue");
+    expect(issue?.[1]).toContain("ACME-7");
+    expect(issue?.[1]).toContain("Fix the export");
+    expect(
+      rest.map(([label, value]) =>
+        label === "Merged" || label === "Deployed" ? [label] : [label, value]
+      )
+    ).toEqual([
+      ["Priority", "P1"],
+      ["Components", "PDF export"],
+      ["Parent agent", "No session"],
+      ["Sessions", expect.stringContaining("Export fixer")],
+      ["Merged"],
+      ["Deployed"],
+      ["Lead time, merge \u2192 production", "1.0 h"],
+    ]);
+    await userEvent.click(within(sheet).getByRole("button", { name: "Close details" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  test("DLV-39 a merge still completing, or one GitHub can no longer give, says so", async () => {
+    renderApp(<DeliveryBody data={detailed} />);
+    await userEvent.click(screen.getByRole("button", { name: "Details of #2" }));
+    let sheet = await screen.findByRole("dialog", { name: "web#2" });
+    expect(sheet.textContent).toContain("Still completing");
+    expect(facts(sheet).at(-1)).toEqual(["Lead time, merge \u2192 production", "Not yet deployed"]);
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await userEvent.click(screen.getByRole("button", { name: "Details of #3" }));
+    sheet = await screen.findByRole("dialog", { name: /^api#3/ });
+    expect(sheet.textContent).toContain("GitHub can no longer give it: repository archived");
+    expect(within(sheet).getByText("Rework")).toBeDefined();
+  });
+
+  test("DLV-41 the details are a dialog: focus moves into it, Escape closes it and focus returns to the row's button", async () => {
+    const user = userEvent.setup();
+    renderApp(<DeliveryBody data={detailed} />);
+    const opener = screen.getByRole("button", { name: "Details of #1" });
+    opener.focus();
+    await user.keyboard("{Enter}");
+    const sheet = await screen.findByRole("dialog", { name: "api#1" });
+    await waitFor(() => expect(sheet.contains(document.activeElement)).toBe(true));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  test("DLV-42 a line beside Merges counts the pull requests the filters and window hold", () => {
+    const { unmount } = renderApp(<DeliveryBody data={detailed} />);
+    expect(screen.getByText("3 pull requests in the filters and window")).toBeDefined();
+    unmount();
+    renderApp(
+      <DeliveryBody
+        data={{ ...detailed, prs: (detailed.prs ?? []).slice(0, 1) }}
+        display={deliveryDisplay("mode=list")}
+      />
+    );
+    expect(screen.getByText("1 pull request in the filters and window")).toBeDefined();
+  });
+
+  test("DLV-40 a deploy's detail lists what it shipped and each job with how long it took", async () => {
+    const read = spyOn(api, "getDeliveryRun").mockResolvedValue({
+      id: 10,
+      url: "https://code.example.com/runs/10",
+      jobs: [
+        {
+          completed_at: "2026-11-01T09:31:30Z",
+          conclusion: "success",
+          name: "build",
+          started_at: "2026-11-01T09:30:00Z",
+        },
+        {
+          completed_at: null,
+          conclusion: null,
+          name: "production",
+          started_at: "2026-11-01T09:32:00Z",
+        },
+      ],
+    });
+    try {
+      renderApp(<DeliveryBody data={detailed} />);
+      await userEvent.click(screen.getByRole("button", { name: "Details of run #10" }));
+      const sheet = await screen.findByRole("dialog", { name: "Deploy: run #10" });
+      expect(within(sheet).getByRole("link", { name: "Open run" })).toBeDefined();
+      expect(sheet.textContent).toContain("Pull requests shipped (1)");
+      expect(sheet.textContent).toContain("api#1 \u2014 Change 1");
+      const rows = await within(sheet).findAllByRole("row");
+      expect(rows.map((row) => row.textContent)).toEqual([
+        "JobResultTook",
+        "buildsuccess90 s",
+        "productionrunning",
+      ]);
+      expect(read).toHaveBeenCalledWith(10);
+    } finally {
+      read.mockRestore();
+    }
+  });
+
+  test("DLV-40 a failed run's detail names the jobs that failed, then all its jobs, and says when they cannot be read", async () => {
+    const read = spyOn(api, "getDeliveryRun").mockRejectedValue(new Error("down"));
+    try {
+      renderApp(<DeliveryBody data={detailed} />);
+      await userEvent.click(screen.getByRole("button", { name: "Details of run #11" }));
+      const sheet = await screen.findByRole("dialog", { name: "Pipeline failure: run #11" });
+      expect(sheet.textContent).toContain("Failed jobs");
+      expect(sheet.textContent).toMatch(/tests at /);
+      expect(sheet.textContent).toContain("All jobs");
+      await within(sheet).findByText("The run's jobs could not be read.");
+    } finally {
+      read.mockRestore();
+    }
+  });
+
+  test("DLV-40 a run production refused, with no job failed, says the production job failed", async () => {
+    const read = spyOn(api, "getDeliveryRun").mockRejectedValue(new Error("down"));
+    try {
+      const refused = run(12, "2026-11-01T12:00:00Z", {
+        conclusion: "failure",
+        production: { completed_at: "2026-11-01T12:20:00Z", conclusion: "failure" },
+      });
+      renderApp(<DeliveryBody data={{ ...detailed, runs: [refused] }} />);
+      await userEvent.click(screen.getByRole("button", { name: "Details of run #12" }));
+      const sheet = await screen.findByRole("dialog", { name: "Pipeline failure: run #12" });
+      expect(sheet.textContent).toMatch(/The production job at /);
+    } finally {
+      read.mockRestore();
+    }
+  });
+
+  test("DLV-40 in the list, a deployed merge's state opens the run that shipped it", async () => {
+    const read = spyOn(api, "getDeliveryRun").mockResolvedValue({
+      id: 10,
+      jobs: [],
+      url: "https://code.example.com/runs/10",
+    });
+    try {
+      renderApp(<DeliveryBody data={detailed} display={deliveryDisplay("mode=list")} />);
+      await userEvent.click(screen.getByRole("button", { name: "Details of deploy run #10" }));
+      expect(await screen.findByRole("dialog", { name: "Deploy: run #10" })).toBeDefined();
+    } finally {
+      read.mockRestore();
+    }
   });
 });
 
@@ -1032,6 +1291,102 @@ describe("Delivery's filters", () => {
     const live = await draw("/delivery?q=nothing");
     try {
       expect(screen.getByText("No merge of this window matches the filters.")).toBeDefined();
+    } finally {
+      live.stop();
+    }
+  });
+});
+
+describe("Delivery's page", () => {
+  /** Draws Delivery at `path` beside the address, its socket open and nothing answered. */
+  async function open(path: string) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const live = fakeDeliveryLive(client);
+    renderApp(
+      <>
+        <DeliveryPage />
+        <Address />
+      </>,
+      { client, path }
+    );
+    return { live, sub: await live.subscription("timeline") };
+  }
+
+  test("DLV-43 a window the address cannot read is the 28 days, and its parameters leave the address, the filters kept", async () => {
+    for (const path of [
+      "/delivery?from=not-a-date&to=also-not&repo=acme%2Fwidgets",
+      "/delivery?from=2026-11-01T00%3A00%3A00Z&repo=acme%2Fwidgets",
+      "/delivery?window=9d&repo=acme%2Fwidgets",
+    ]) {
+      const { live, sub } = await open(path);
+      try {
+        live.answer(sub, quiet);
+        await waitFor(() => expect(searchNow()).toBe("?repo=acme%2Fwidgets"));
+        expect(screen.getByRole("button", { name: "Window: Last 28 days" })).toBeDefined();
+      } finally {
+        live.stop();
+        cleanup();
+      }
+    }
+  });
+
+  test("DLV-43 a window the address can read stays as it is written", async () => {
+    const { live, sub } = await open("/delivery?window=7d");
+    try {
+      live.answer(sub, quiet);
+      await screen.findByRole("region", { name: "Source freshness" });
+      expect(searchNow()).toBe("?window=7d");
+    } finally {
+      live.stop();
+    }
+  });
+
+  test("DLV-44 the page names the days Dispatch resolved the window to, and when it answered", async () => {
+    const { live, sub } = await open("/delivery?window=7d");
+    try {
+      live.answer(sub, {
+        ...quiet,
+        window: { from: "2026-10-05T12:00:00Z", to: "2026-10-12T12:00:00Z" },
+      });
+      const days = await waitFor(() => {
+        const line = document.querySelector('[data-slot="delivery-window-days"]');
+        expect(line).not.toBeNull();
+        return line?.textContent ?? "";
+      });
+      expect(days).toStartWith("Oct 5 \u2013 Oct 12 \u00b7 Answered ");
+      expect(days).not.toContain("1970");
+    } finally {
+      live.stop();
+    }
+  });
+
+  test("DLV-46 while the timeline is out the page holds the six cards' frames, and nothing else", async () => {
+    const { live } = await open("/delivery");
+    try {
+      const loading = await screen.findByRole("status", { name: "Loading the delivery timeline" });
+      expect(loading.querySelectorAll('[data-slot="metric-card-skeleton"]')).toHaveLength(6);
+      expect(screen.queryByRole("group", { name: "Delivery measures" })).toBeNull();
+      expect(screen.queryByRole("region", { name: "Source freshness" })).toBeNull();
+    } finally {
+      live.stop();
+    }
+  });
+
+  test("DLV-47 a refusal keeps the page and offers Retry, not the setup form, and Retry asks again", async () => {
+    const { live, sub } = await open("/delivery");
+    try {
+      live.refuse(sub, "internal", "the store is down");
+      await screen.findByText("Could not load the delivery timeline.");
+      expect(screen.queryByRole("region", { name: "Set up the delivery timeline" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Window: Last 28 days" })).toBeDefined();
+      await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+      const again = await waitFor(async () => {
+        const next = await live.subscription("timeline");
+        expect(next).not.toBe(sub);
+        return next;
+      });
+      live.answer(again, quiet);
+      expect(await screen.findByRole("region", { name: "Source freshness" })).toBeDefined();
     } finally {
       live.stop();
     }

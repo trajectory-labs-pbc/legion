@@ -1,7 +1,7 @@
 # Delivery
 
-The Delivery page, `/delivery`: its window, its timeline and its setup, against upstream's `features/delivery/DeliveryPage.tsx`, `WindowControl.tsx`, `Timeline.tsx`, `MeasuresPanel.tsx` and `PipelinePage.tsx`.
-This list holds the window, the timeline's ways to reach a day and a run, and the pages before Delivery is set up; it is not yet a full list of upstream's page.
+The Delivery page, `/delivery`, against upstream's `features/delivery/DeliveryPage.tsx`, `WindowControl.tsx`, `Timeline.tsx`, `SourceFreshness.tsx`, `FacetPanel.tsx`, `SessionGroupsEditor.tsx`, `MeasuresPanel.tsx`, `PRList.tsx`, `DrillDown.tsx` and `PipelinePage.tsx`.
+This list holds the whole page: its window, its timeline, the page before Delivery is set up, the sources' freshness, the filters and session groups, the measures, the display, the list and the details, and the read itself.
 `scripts/check-parity.ts` holds it to the tests. Each row of a rebuilt region gets a test whose name starts with its ID.
 
 | Region | Rebuilt |
@@ -14,6 +14,8 @@ This list holds the window, the timeline's ways to reach a day and a run, and th
 | Session groups | yes |
 | Measures | yes |
 | Display | yes |
+| List and details | yes |
+| Read | yes |
 
 | ID | Region | Item | Mark | Note |
 | --- | --- | --- | --- | --- |
@@ -22,7 +24,7 @@ This list holds the window, the timeline's ways to reach a day and a run, and th
 | DLV-3 | Window | A range the address names is the control's, its two dates filled in. | | |
 | DLV-4 | Window | A range that ends before it starts, or spans over 84 days, is refused with the reason, and nothing is written. | | |
 | DLV-5 | Timeline | A drag across the chart narrows the window to the span dragged, the wheel pans it and Ctrl+wheel zooms it. | changed | The fork draws the window's days as two lanes of columns with no drag, pan or zoom: a click on a day's column narrows the window to that UTC day, and any other span is set in the header's custom range (DLV-2). |
-| DLV-6 | Timeline | A click on a run's mark, a deploy or a failure, opens its drill-down, which links to the run. | changed | The fork lists the window's runs under the chart, the failed first, each row saying what the run did and opening the run; the run's jobs, which the drill-down listed, are read on the run's own page. |
+| DLV-6 | Timeline | A click on a run's mark, a deploy or a failure, opens its drill-down, which links to the run. | changed | The fork lists the window's runs under the chart, the failed first, each row saying what the run did and opening the run, and a Details button at the row's end opens the run's detail with its jobs (DLV-40). |
 | DLV-7 | Setup | Until Dispatch has delivery settings, the page shows the settings form, empty and unread, in the timeline's place and no window; a save brings the timeline. | | |
 | DLV-8 | Setup | Until then, the Pipeline page says it reads the delivery timeline's repository and workflows, and links to set it up. | | |
 | DLV-9 | Freshness | One line names each source (PRs, Deploy runs, PR CI, Dispatch, Agents, Events) with how long ago it was checked, and the ages move each second. | | |
@@ -52,3 +54,15 @@ This list holds the window, the timeline's ways to reach a day and a run, and th
 | DLV-33 | Display | Coloured by Parent agent with values chosen, those take the colours in the order chosen and every other value shares Other; the values offered are the busiest first, in words, and a chosen one the window lacks stays offered. | | |
 | DLV-34 | Display | With swimlanes, the merges split into one lane a value (priority in P0-P3 order, any other facet busiest first), the rest folded into Other, then one lane a placeholder value; a facet filtered by its own values shows exactly those. | changed | Upstream drew a column of dots a value and folded the lanes past what the chart's width held; the fork draws each value's merges a day as a lane of bars, named with its colour, folds past six lanes, and gives what waits for production its own lane, where upstream drew its line across the lanes. |
 | DLV-35 | Display | With agents chosen, each chosen agent the window holds has its lane, in the order chosen, and every other value shares the Other lane. | | |
+| DLV-36 | List and details | The list sorts by any of its columns from the column's header, the newest merge first until one is pressed: a press sorts another column from its smallest, and a second press turns it round. | changed | Upstream draws only the rows in view and moves between rows with the arrow keys, Home and End, Enter opening the row; the fork draws every row, and each row's buttons are tab stops. |
+| DLV-37 | List and details | Text sorts its digits as numbers, an issue by its priority and then its key, and a row with no value for the column sorts last either way. |  |  |
+| DLV-38 | List and details | The view is the timeline or the list (`?mode=list`); the list takes the timeline's place, and swimlanes are offered only on the timeline. | changed | Upstream switches the view with two buttons over the chart; the fork's Display menu holds it as its first choice. |
+| DLV-39 | List and details | A merge's detail gives its author, its Dispatch issue with the title, priority, components, parent agent, sessions, when it merged and deployed and its lead time from merge, links to the pull request, and says when it is still completing or GitHub can no longer give it. | changed | Upstream opens it with a click on the row; the fork's row still opens the pull request, so a Details button at the row's end opens the detail, as does the list's pull request. |
+| DLV-40 | List and details | A run's detail gives a deploy's pull requests and each job with how long it took, or a failure's failed jobs (or that the production job failed) and then its jobs, and says when the jobs cannot be read; in the list, a deployed merge's state opens the run that shipped it. |  |  |
+| DLV-41 | List and details | The detail is a dialog: focus moves into it, Escape closes it, and focus returns to what opened it. |  |  |
+| DLV-42 | List and details | A line counts the pull requests the filters and window hold. | changed | Upstream writes "N PRs in current filter/window"; the fork writes "N pull requests in the filters and window" beside the Merges heading. |
+| DLV-43 | Window | A `from` or a `to` without the other, a range that is not one, or a `window` that is no preset reads as the 28 days, and those parameters leave the address; the filters stay. |  |  |
+| DLV-44 | Window | The page names the days Dispatch resolved the window to, and when it answered. | changed | Upstream writes "Generated <time> · window <from>–<to>" under its title; the fork writes the days as the window control names a range, then the answer's time, over the page's body. |
+| DLV-45 | Measures | Six cards each give a measure, its target and the verdict on it: met or missed, and no verdict where Dispatch gives none. | changed | Upstream's card with no verdict says "no data" in its badge; the fork draws no badge, and the card's figure says No data when nothing was measured. |
+| DLV-46 | Read | While the timeline is out, the page holds the six cards' frames, and nothing else. | changed | Upstream draws the frames at once, an ellipsis for each figure; the fork's frames are empty and come once the read has been out a moment, as every page's skeleton does. |
+| DLV-47 | Read | A refusal other than "not set up" keeps the page's header and offers Retry, not the setup form, and Retry asks Dispatch again. |  |  |

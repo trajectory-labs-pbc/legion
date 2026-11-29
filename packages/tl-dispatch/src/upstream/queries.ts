@@ -4,6 +4,7 @@ export {
   agentMessagesQuery,
   architectureSourcesQuery,
   deliveryPipelineQuery,
+  deliveryRunQuery,
   deliverySettingsQuery,
   deliveryTimelineQuery,
   inboxQuery,

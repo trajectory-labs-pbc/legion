@@ -14,6 +14,7 @@ import {
   DEFAULT_WINDOW_PRESET,
   type DeliveryFreshness,
   type FreshnessRow,
+  hasMalformedWindowParams,
   liveWindow,
   readWindow,
   sourceFreshness,
@@ -52,6 +53,12 @@ export { isDeliveryNotConfigured };
  *  the `window` preset, else the 28 days. */
 export function deliveryWindow(search: string): WindowChoice {
   return readWindow(new URLSearchParams(search));
+}
+
+/** Whether the address names a window upstream cannot read: a `from` or a `to` without the other
+ *  or not a range, or a `window` that is no preset. */
+export function windowMalformed(search: string): boolean {
+  return hasMalformedWindowParams(new URLSearchParams(search));
 }
 
 /** The address's search keys for a window, as upstream writes them: `from` and `to` for a custom
