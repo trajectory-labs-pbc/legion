@@ -31,8 +31,8 @@ import {
 } from "@/data/projects-settings";
 import { ReadFailure, readFailureOf } from "@/data/read-failure";
 import { TableSkeleton } from "@/loading/table-skeleton";
+import { FailedWriteAlert } from "@/parts/failed-write";
 import { Timestamp } from "@/upstream/widgets/timestamp";
-import { FailedWriteAlert } from "./failed-write";
 
 const HEADINGS = ["Key", "Name", "Default assignee", "Default repository", "Created"] as const;
 const MUTED = textVariants({ tone: "muted" });

@@ -1,9 +1,7 @@
 import { MetricFigure } from "@legion/ui/blocks/metric-grid";
-import { EmptyState } from "@legion/ui/blocks/states";
 import { Badge } from "@legion/ui/components/badge";
 import { type BarPoint, BarSeries } from "@legion/ui/components/bar-series";
 import { Text } from "@legion/ui/components/text";
-import { RocketIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
 import { isDeliveryNotConfigured } from "@/data/delivery";
@@ -146,28 +144,28 @@ export function DeliveryHeader({
   );
 }
 
+/** Whether Dispatch refused `read` because it has no delivery settings. The refusal is kept while
+ *  the read is tried again, so what a page draws in its place stays. */
+export function isNotSetUp<T>(read: Read<T>): boolean {
+  return read.state === "error" && isDeliveryNotConfigured(read.error);
+}
+
 /** A delivery read: the cards' outlines while it loads, as the route's fallback draws them (ES4),
- *  an empty state where Dispatch has no delivery settings, else the read. `noun` names one thing
+ *  `setUp` where Dispatch has no delivery settings, else the read. `noun` names one thing
  *  ("the pipeline"), so its failure says "it". */
 export function DeliveryRead<T>({
   read,
   noun,
+  setUp,
   children,
 }: {
   read: Read<T>;
   noun: string;
+  setUp: ReactNode;
   children: (data: T) => ReactNode;
 }): ReactNode {
   if (read.state === "loading") return <DashboardSkeleton label={`Loading ${noun}`} />;
-  if (read.state === "error" && isDeliveryNotConfigured(read.error)) {
-    return (
-      <EmptyState
-        description="Delivery reads the deploy workflow its settings name, and none is set."
-        icon={<RocketIcon />}
-        title="Delivery is not set up"
-      />
-    );
-  }
+  if (isNotSetUp(read)) return setUp;
   return (
     <ReadView noun={noun} one read={read}>
       {children}
