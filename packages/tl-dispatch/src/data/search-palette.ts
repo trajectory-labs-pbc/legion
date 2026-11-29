@@ -89,7 +89,8 @@ export interface CommandSection {
   readonly rows: readonly CommandRow[];
 }
 
-/** The hits of one issue or one document, under a heading that names it. */
+/** The hits of one issue or one document, under a heading that names it; an issue whose own text
+ *  matched is that hit's row instead (`leads`). */
 export interface HitGroup {
   /** The heading's id, which names the group. */
   readonly id: string;
@@ -99,6 +100,8 @@ export interface HitGroup {
   readonly status: string | undefined;
   /** A done issue's hits are dimmed. */
   readonly muted: boolean;
+  /** The first row is the issue's own hit, so it is the issue's row and no heading names it. */
+  readonly leads: boolean;
   readonly rows: readonly ResultRow[];
 }
 
@@ -271,12 +274,18 @@ export function useSearchPalette({
                 name: owner.name,
                 status: undefined,
               };
+        // The issue's own hit leads its group, so the issue is one row with its hits under it.
+        const own =
+          owner.kind === "issue" ? ownerResults.find((r) => r.kind === "issue") : undefined;
+        const ordered =
+          own === undefined ? ownerResults : [own, ...ownerResults.filter((r) => r !== own)];
         return {
           id: `search-group-${header.id}`,
           key: header.key,
+          leads: own !== undefined,
           muted: header.status === "done",
           name: header.name,
-          rows: ownerResults.map(
+          rows: ordered.map(
             (result): ResultRow => ({ id: optionId(result), kind: "result", result })
           ),
           status: header.status,

@@ -101,11 +101,13 @@ function PaletteDialog({
         >
           {View === undefined ? null : <View model={model} part="head" />}
           <div className="shrink-0 border-b border-border p-3">
+            {/* The palette's edge is the field's: it draws no box of its own inside it. */}
             <Input
               aria-activedescendant={model.activeId}
               aria-controls="search-results"
               aria-expanded={model.rows.length > 0}
               aria-label="Search"
+              className="border-transparent bg-transparent"
               onChange={(event) => model.setQuery(event.target.value)}
               onKeyDown={model.onKeyDown}
               placeholder="Search Dispatch"
