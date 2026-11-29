@@ -18,7 +18,7 @@ export function AppName({ className }: { className?: string }) {
     <PageLink
       className={cn(
         BOX,
-        "min-w-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
         className
       )}
       page={routes.inbox.home}
