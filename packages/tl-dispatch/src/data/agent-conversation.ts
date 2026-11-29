@@ -192,6 +192,10 @@ function streamedParts(
   });
 }
 
+/** What a message not yet made is named, at a glance and to a screen reader, as upstream names
+ *  it: the reader's, and not yet the session's conversation. */
+export const HELD_AUTHOR = "Your message";
+
 const HELD_STATES: Record<HeldSend["status"], TurnState> = {
   waiting: "queued",
   sending: "sending",
@@ -311,7 +315,7 @@ export function conversationTurns({
     (held): Turn => ({
       key: `held:${held.id}`,
       from: "person",
-      author: "You",
+      author: HELD_AUTHOR,
       at: new Date(held.pressedAt),
       parts: [{ kind: "text", key: `held:${held.id}`, text: held.draft.draft.body }],
       state: HELD_STATES[held.status],

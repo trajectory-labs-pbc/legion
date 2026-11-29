@@ -189,6 +189,7 @@ function TurnView({ turn, now, sends }: { turn: Turn; now: Date; sends: Sends })
       from={turn.from}
       id={turn.key}
       name={turn.author}
+      named={turn.held !== undefined}
       state={
         turn.held !== undefined ? (
           <HeldSendState held={turn.held} sends={sends} />

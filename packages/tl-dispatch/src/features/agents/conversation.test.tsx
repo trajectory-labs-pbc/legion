@@ -770,19 +770,40 @@ describe("AgentConversation", () => {
       thinking: null,
     };
     const box = () => screen.getByRole("combobox", { name: "Message Planner" });
-    /** What the reader's sends to the session carried, in order. */
-    let posted: { body: string }[] = [];
+    /** What the reader's sends to the session carried, in order, with the key each went under. */
+    let posted: { body: string; delivery?: string; key: string | null }[] = [];
 
     /** Each send to the session is answered by `answer`, given what it carried. */
-    function answerSends(answer: (body: { body: string }) => Response): void {
+    function answerSends(answer: (body: { body: string }) => Response | Promise<Response>): void {
       posted = [];
       answerRequests(
         http.post(`/api/v1/agents/${SESSION}/messages`, async ({ request }) => {
-          const body = (await request.json()) as { body: string };
-          posted.push(body);
+          const body = (await request.json()) as { body: string; delivery?: string };
+          posted.push({ ...body, key: request.headers.get("Idempotency-Key") });
           return answer(body);
         })
       );
+    }
+
+    /** Sends whose answer waits until `release`, each then stored as the reader's message. */
+    function holdSends() {
+      let open: () => void = () => {};
+      const gate = new Promise<void>((resolve) => {
+        open = resolve;
+      });
+      answerSends(async ({ body }) => {
+        await gate;
+        return json(
+          storedRead(`m-${body}`, { kind: "user", id: "reader" }, body, Date.now()).message
+        );
+      });
+      return { release: async () => settle(async () => open()) };
+    }
+
+    /** The reader types `text` and presses Send. */
+    async function sendText(text: string): Promise<void> {
+      await userEvent.type(box(), text);
+      await userEvent.click(screen.getByRole("button", { name: /^Send message/ }));
     }
 
     test("LV-34 the box names the agent and its mode, and the slash once the session lists commands", async () => {
@@ -884,6 +905,107 @@ describe("AgentConversation", () => {
       await userEvent.click(screen.getByRole("button", { name: /^Send message/ }));
       await waitForExpectation(() => expect(posted).toHaveLength(1));
       expect(posted[0]?.body).toBe("!git status");
+    });
+
+    test("LV-38 a message not yet made is named Your message, and says it is sending or waits its turn", async () => {
+      const sends = holdSends();
+      await draw(true);
+      replay([]);
+      await sendText("Ship it.");
+      const first = await screen.findByRole("article", { name: "Your message" });
+      expect(within(first).getByText("Your message")).toBeDefined();
+      expect(first.textContent).toContain("Ship it.");
+      expect(within(first).getByRole("status").textContent).toBe("Sending…");
+      await sendText("And lint.");
+      const held = await screen.findAllByRole("article", { name: "Your message" });
+      expect(held.map((turn) => within(turn).getByRole("status").textContent)).toEqual([
+        "Sending…",
+        "Waiting to send",
+      ]);
+      await sends.release();
+      await waitForExpectation(() =>
+        expect(screen.queryAllByRole("article", { name: "Your message" })).toEqual([])
+      );
+    });
+
+    test("LV-37 each press is its own keyed write, sent behind the one before, and still sent once the view is gone", async () => {
+      const sends = holdSends();
+      await draw(true);
+      replay([]);
+      await sendText("Ship it.");
+      await sendText("And lint.");
+      await waitForExpectation(() => expect(posted).toHaveLength(1));
+      // The second waits for the first: nothing more goes out while it is out.
+      await settle(() => new Promise((resolve) => setTimeout(resolve, 50)));
+      expect(posted.map(({ body }) => body)).toEqual(["Ship it."]);
+      mounted.pop()?.unmount();
+      await sends.release();
+      await waitForExpectation(() => expect(posted).toHaveLength(2));
+      expect(posted.map(({ body }) => body)).toEqual(["Ship it.", "And lint."]);
+      const [first, second] = posted.map(({ key }) => key);
+      expect(first).toEqual(expect.any(String));
+      expect(second).toEqual(expect.any(String));
+      expect(first).not.toBe(second);
+    });
+
+    test("LV-32 Send works while the session is mid-turn, as a Send at once", async () => {
+      agentsAnswer = () => json([{ ...AGENT, capabilities: ["steer", "aside"] }]);
+      answerSends(({ body }) => json(storedRead("m1", bob, body, Date.now()).message));
+      await draw(true);
+      replay([
+        messageFrame(1, {
+          id: "a1",
+          role: "assistant",
+          at: Date.now(),
+          streaming: true,
+          parts: [{ type: "text", text: "Working on it" }],
+        }),
+      ]);
+      expect(screen.getByText("writing…")).toBeDefined();
+      await sendText("Also lint.");
+      await waitForExpectation(() => expect(posted).toHaveLength(1));
+      expect(posted[0]).toMatchObject({ body: "Also lint.", delivery: "steer" });
+    });
+
+    test("LV-33 with an empty box Send is greyed and sends nothing", async () => {
+      answerSends(({ body }) => json(storedRead("m1", bob, body, Date.now()).message));
+      await draw(true);
+      replay([]);
+      const send = () => screen.getByRole("button", { name: /^Send message/ });
+      expect(send()).toBeDisabled();
+      await userEvent.type(box(), "   ");
+      expect(send()).toBeDisabled();
+      await userEvent.click(send());
+      await settle(() => new Promise((resolve) => setTimeout(resolve, 50)));
+      expect(posted).toEqual([]);
+      await userEvent.type(box(), "Go.");
+      expect(send()).toBeEnabled();
+    });
+
+    test("LV-35 the draft stays with its session, across a move to another and back", async () => {
+      const reviewer: Agent = { ...AGENT, session_id: "reviewer-session", title: "Reviewer" };
+      agentsAnswer = () => json([AGENT, reviewer]);
+      answerReads(["/api/v1/agents/reviewer-session/messages"], () => json([]));
+      const client = await draw(true);
+      await userEvent.type(box(), "Half a thought");
+      mounted.pop()?.unmount();
+      mounted.push(
+        renderApp(<AgentConversation front sessionId="reviewer-session" />, {
+          client,
+          path: "/agents/reviewer-session/live",
+        })
+      );
+      const other = await screen.findByRole("combobox", { name: "Message Reviewer" });
+      expect((other as HTMLTextAreaElement).value).toBe("");
+      mounted.pop()?.unmount();
+      mounted.push(
+        renderApp(<AgentConversation front sessionId={SESSION} />, {
+          client,
+          path: `/agents/${SESSION}/live`,
+        })
+      );
+      await screen.findByRole("heading", { name: "Planner" });
+      expect((box() as HTMLTextAreaElement).value).toBe("Half a thought");
     });
 
     test("LV-42 the box is described by the hint under it", async () => {
