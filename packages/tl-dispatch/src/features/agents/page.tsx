@@ -17,6 +17,7 @@ import { ReadView } from "@/parts/read-view";
 import { useRecordList } from "@/parts/record-list";
 import { AgentLink } from "@/parts/refs";
 import { ViewHeader } from "@/parts/view-header";
+import { AgentsFilterMenu, type HostOption } from "./filter-menu";
 import { AgentPeek } from "./peek";
 
 /** One agent's row: its state, its name, then what it works on (from 768 px) and when it last
@@ -60,13 +61,23 @@ function machinesOf(value: string | undefined): readonly string[] {
   return (value ?? "").split(",").filter((host) => host !== "");
 }
 
+/** Every host a live agent runs on, with how many, and each host the filter names though no
+ *  agent runs there, so the menu can untick it; by name. */
+function hostOptions(rows: readonly AgentRowFacts[], named: readonly string[]): HostOption[] {
+  const counts = new Map(named.map((host) => [host, 0]));
+  for (const row of rows) {
+    if (row.host !== "") counts.set(row.host, (counts.get(row.host) ?? 0) + 1);
+  }
+  return [...counts].sort(([a], [b]) => (a < b ? -1 : 1)).map(([host, count]) => ({ host, count }));
+}
+
 /**
  * The Agents page: every live agent as a one-line row (its state, its name, what it works on and
  * when it last acted), in upstream's groups. It walks and opens as every list does (LR3, LR4):
  * `j` and `k` move the highlight, Enter and `o` open the conversation, the peek shows beside the
  * list in `?item=`, and Escape closes it. `?machine=`, which a machine's page links to, narrows
  * the list to the sessions on those hosts, a chip under the header (LR9) that its × removes, as
- * Escape does with no peek open.
+ * Escape does with no peek open. The header's Filter menu (F) ticks and unticks those hosts.
  */
 export function AgentsListPage(): ReactNode {
   const list = useAgentsList();
@@ -80,9 +91,19 @@ export function AgentsListPage(): ReactNode {
         : { ...group, rows: group.rows.filter((row) => machines.includes(row.host)) }
     )
     .filter((group) => group.rows.length > 0);
-  // Removing the filter keeps the peek.
-  const clearFilters = () =>
-    navigate(routes.agents.list, { search: item === undefined ? {} : { item } });
+  // A change of the filter keeps the peek.
+  const filterBy = (hosts: readonly string[]) =>
+    navigate(routes.agents.list, {
+      search: {
+        ...(item === undefined ? {} : { item }),
+        ...(hosts.length === 0 ? {} : { machine: hosts.join(",") }),
+      },
+    });
+  const clearFilters = () => filterBy([]);
+  const hosts = hostOptions(
+    (list.state === "ready" ? list.data : []).flatMap((group) => group.rows),
+    machines
+  );
   const rows = groups.flatMap((group) => group.rows);
   const peekedRow = rows.find((row) => row.sessionId === item);
   // The agents in upstream's groups, each under its header, which folds it; the folds are kept.
@@ -166,7 +187,11 @@ export function AgentsListPage(): ReactNode {
 
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      <ViewHeader count={list.state === "ready" ? rows.length : undefined} title="Agents" />
+      <ViewHeader
+        count={list.state === "ready" ? rows.length : undefined}
+        end={<AgentsFilterMenu hosts={hosts} onChange={filterBy} selected={machines} />}
+        title="Agents"
+      />
       {machines.length === 0 ? null : (
         <FilterChips>
           <FilterChip
