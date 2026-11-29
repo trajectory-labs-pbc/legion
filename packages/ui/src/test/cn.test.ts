@@ -23,9 +23,17 @@ const GROUPS = new Map([
   ["shadow", ["shadow", "lg"]],
   ["spacing", ["h", "10"]],
 ] as const);
-// The aliases cn reads right without the theme: a colour, a font family, a default and an animation
-// (cn takes any `animate-*` value).
-const READ_WITHOUT_THE_THEME = [/^--color-/, /^--font-(?!weight-)/, /^--default-/, /^--animate-/];
+// The aliases cn reads right without the theme: a colour, a font family, a default, an animation
+// (cn takes any `animate-*` value), and four base aliases. `--spacing` sets the spacing step and
+// `--transition-duration` the default fade, and neither draws a class; `--radius` and `--shadow`
+// draw the bare `rounded` and `shadow`, which cn reads.
+const READ_WITHOUT_THE_THEME = [
+  /^--color-/,
+  /^--font-(?!weight-)/,
+  /^--default-/,
+  /^--animate-/,
+  /^--(spacing|transition-duration|radius|shadow)$/,
+];
 // Every alias in the theme's `@theme` blocks.
 const aliases: string[] = [];
 postcss.parse(readFileSync(join(src, "styles/theme.css"), "utf8")).walkAtRules("theme", (block) => {
@@ -52,11 +60,10 @@ describe("cn", () => {
 
   // cn reads a class of a namespace it does not know as something else: `text-caption` as a colour.
   it("knows the namespace of every alias of the theme", () => {
-    // `--spacing` or `--radius` alone sets the scale its namespace's classes step through.
-    const grouped = (alias: string) =>
-      [...GROUPS.keys()].some((name) => alias === `--${name}` || alias.startsWith(`--${name}-`));
     const unknown = aliases.filter(
-      (alias) => !grouped(alias) && !READ_WITHOUT_THE_THEME.some((pattern) => pattern.test(alias))
+      (alias) =>
+        ![...GROUPS.keys()].some((namespace) => alias.startsWith(`--${namespace}-`)) &&
+        !READ_WITHOUT_THE_THEME.some((pattern) => pattern.test(alias))
     );
     expect(
       unknown.map(
