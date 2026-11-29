@@ -101,7 +101,7 @@ describe("cn", () => {
     expect(cn("h-row", "h-control-sm")).toBe("h-control-sm");
   });
 
-  it("merges with tables compiled from the theme as it stands", () => {
+  it("merges with the tables `bun run cn-tables` compiles from the theme as it stands", () => {
     expect(readFileSync(CN_TABLES, "utf8")).toBe(cnTablesSource());
   });
 
