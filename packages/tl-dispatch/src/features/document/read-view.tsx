@@ -129,7 +129,14 @@ export function DocumentReadView({ project, slug }: { project: string; slug: str
                   link={recordHref.document(project, slug)}
                   reference={{ kind: "document", project, slug }}
                 />
-                <CommandButton commandId="document-read.edit" size="sm" />
+                {/* A phone's bar keeps Edit as its pencil, so the way back keeps its words. */}
+                <CommandButton className="max-md:hidden" commandId="document-read.edit" size="sm" />
+                <CommandButton
+                  className="md:hidden"
+                  commandId="document-read.edit"
+                  data-hit-area
+                  size="icon-sm"
+                />
               </>
             }
           />

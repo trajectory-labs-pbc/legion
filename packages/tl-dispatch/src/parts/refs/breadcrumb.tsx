@@ -25,30 +25,38 @@ interface Crumb {
  *  shows, the record's name is no step: the title shows it once, in the text box. Once the title
  *  has left the scroller, `name` is the last step, with no link, as Linear does. A page with no
  *  title in its body names the record `always`. With `backOnPhone`, a phone's bar draws the way
- *  back as a chevron, still named by its words, and no separators, so the name has the room. */
+ *  back as a chevron, still named by its words, and no separators, so the name has the room. With
+ *  `nearestOnPhone`, a phone's bar keeps the steps from the nearest link on, so a long trail is
+ *  not cut beside the bar's buttons. */
 function RecordBreadcrumb({
   trail,
   name,
   always = false,
   backOnPhone = false,
+  nearestOnPhone = false,
 }: {
   trail: readonly Crumb[];
   name?: ReactNode;
   always?: boolean;
   backOnPhone?: boolean;
+  nearestOnPhone?: boolean;
 }): ReactNode {
   const titleOut = useRecordTitleOut();
   const named = (always || titleOut) && name !== undefined;
   const steps = named ? [...trail, { key: "record", label: name }] : trail;
+  const links = steps.flatMap((crumb, index) => (crumb.link === undefined ? [] : [index]));
+  const nearest = nearestOnPhone ? (links.at(-1) ?? 0) : 0;
   return (
     <Breadcrumb>
       <BreadcrumbList className="flex-nowrap">
         {steps.map((crumb, index) => (
           <Fragment key={crumb.key}>
             {index === 0 ? null : (
-              <BreadcrumbSeparator className={backOnPhone ? "max-md:hidden" : undefined} />
+              <BreadcrumbSeparator
+                className={backOnPhone || index <= nearest ? "max-md:hidden" : undefined}
+              />
             )}
-            <BreadcrumbItem className="min-w-0">
+            <BreadcrumbItem className={index < nearest ? "min-w-0 max-md:hidden" : "min-w-0"}>
               {crumb.link === undefined ? (
                 <BreadcrumbPage className="truncate">{crumb.label}</BreadcrumbPage>
               ) : (
@@ -134,6 +142,7 @@ export function DocumentBreadcrumb({
   return (
     <RecordBreadcrumb
       name={editing ? undefined : name}
+      nearestOnPhone
       trail={[
         { key: "project", label: project, link: <ProjectLink project={project} /> },
         {

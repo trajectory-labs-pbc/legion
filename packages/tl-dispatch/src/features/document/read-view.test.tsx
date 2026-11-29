@@ -244,6 +244,21 @@ describe("DocumentReadView", () => {
     await waitFor(() => screen.queryByRole("dialog") === null);
   });
 
+  test("on a phone Edit is its 28 px pencil and the copies are 28 px, each with a 44 px target round it", async () => {
+    await draw(HANDBOOK);
+    const edits = screen.getAllByRole("button", { name: "Edit document" });
+    expect(edits).toHaveLength(2);
+    const [words, pencil] = edits;
+    expect(words?.className.split(" ")).toContain("max-md:hidden");
+    expect(words?.textContent).toContain("Edit document");
+    expect(pencil?.className.split(" ")).toContain("md:hidden");
+    expect(pencil?.getAttribute("data-size")).toBe("icon-sm");
+    expect(pencil?.hasAttribute("data-hit-area")).toBe(true);
+    const copies = document.querySelectorAll('[data-slot="record-copies"] button');
+    expect(copies.length).toBeGreaterThan(0);
+    for (const copy of copies) expect(copy.hasAttribute("data-hit-area")).toBe(true);
+  });
+
   test("a link in the text is underlined at rest", async () => {
     await draw(HANDBOOK);
     const link = screen.getByRole("link", { name: "install guide" });

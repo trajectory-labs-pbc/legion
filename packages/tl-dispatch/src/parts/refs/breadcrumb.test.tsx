@@ -40,7 +40,31 @@ function titleShown(element: ReactNode) {
   return trail(<RecordTitleOutContext value={false}>{element}</RecordTitleOutContext>);
 }
 
+/** The words of the steps a phone's bar shows: an item or a separator marked `max-md:hidden`
+ *  is not drawn there. */
+function onPhone(element: ReactNode) {
+  const container = trailOf(<RecordTitleOutContext value={false}>{element}</RecordTitleOutContext>);
+  const shown = (node: Element) => !node.className.split(" ").includes("max-md:hidden");
+  return [...container.querySelectorAll("[data-slot=breadcrumb-item]")]
+    .filter(shown)
+    .map((item) => item.textContent);
+}
+
 describe("the record breadcrumbs", () => {
+  test("a document's trail keeps its nearest link on a phone, so it is not cut beside the bar's buttons", () => {
+    const element = <DocumentBreadcrumb name="Release plan" project="ACME" slug="plan" />;
+    expect(onPhone(element)).toEqual(["Documents"]);
+    const separators = trailOf(
+      <RecordTitleOutContext value={false}>{element}</RecordTitleOutContext>
+    ).querySelectorAll("[data-slot=breadcrumb-separator]");
+    for (const separator of separators) expect(separator.className).toContain("max-md:hidden");
+    expect(
+      onPhone(<DocumentBreadcrumb editing name="Release plan" project="ACME" slug="plan" />)
+    ).toEqual(["Release plan", "Editing"]);
+    // The other trails are short, and keep every step.
+    expect(onPhone(<PriorityBreadcrumb name="Faster builds" />)).toEqual(["Priorities"]);
+  });
+
   test("while the title shows, end at each record's list, every step a link, with no step for the record", () => {
     expect(titleShown(<PriorityBreadcrumb name="Faster builds" />)).toEqual([
       "Priorities -> /priorities",
