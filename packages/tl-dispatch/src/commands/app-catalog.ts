@@ -176,6 +176,15 @@ export const APP_CONTEXTS = [
     ],
   },
   {
+    // An ask's Decline to answer dialog, while it is open: Ctrl/Cmd+Enter declines, as upstream's.
+    name: "ask-decline",
+    parent: "global",
+    scope: "dialog",
+    commands: [
+      { name: "send", label: "Decline to answer", keys: ["$mod+Enter"], inEditable: true },
+    ],
+  },
+  {
     // A document's read view.
     name: "document-read",
     parent: "global",

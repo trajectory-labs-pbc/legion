@@ -7,12 +7,16 @@ import {
   invalidateOwnerReads,
   useOutstandingAnswerWrite,
 } from "@/upstream/logic/inbox";
+import { dispatchWritingBox } from "@/upstream/logic/refs";
 import { SendStoppedError, stoppedWriteNote, useSubmitGuard } from "@/upstream/writes";
 
 export type { Ask } from "@/upstream/contract";
 
 /** The longest note a decline carries, in the UTF-16 units the server counts. */
 export const DECLINE_NOTE_MAX = DISPATCH_EVENT_BODY_MAX;
+
+/** Upstream's line on the note's references: how each door opens, and that a pick tells nobody. */
+export const DECLINE_NOTE_HINT = dispatchWritingBox("ask-decline-note", "ask-decline").hint;
 
 interface DeclinePress extends AskPress {
   readonly input: { note?: string };

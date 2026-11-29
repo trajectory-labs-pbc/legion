@@ -1,13 +1,9 @@
 import { InputGroup, InputGroupAddon, InputGroupTextarea } from "@legion/ui/components/input-group";
-import {
-  type KeyboardEvent,
-  type ReactNode,
-  type SyntheticEvent,
-  useLayoutEffect,
-  useRef,
-} from "react";
+import { type KeyboardEvent, type ReactNode, type SyntheticEvent, useRef } from "react";
 
 import { CommandButton } from "@/commands/command-button";
+
+import { usePlacedCaret } from "./reference-list";
 
 /** A list a trigger typed in the box opened above it: the list itself, its id, and its
  *  highlighted row's id, which the box names as its active descendant. */
@@ -61,14 +57,7 @@ export function Composer({
   describedBy?: string;
 }): ReactNode {
   const field = useRef<HTMLTextAreaElement>(null);
-  const key = caret?.key;
-  const at = caret?.at;
-  useLayoutEffect(() => {
-    if (key === undefined || at === undefined) return;
-    field.current?.setSelectionRange(at, at);
-    onCaret?.(at);
-    // Only a new key moves the caret; `onCaret` is the caller's and changes with each render.
-  }, [key]);
+  usePlacedCaret(field, caret, onCaret);
   const follow = (event: SyntheticEvent<HTMLTextAreaElement>) =>
     onCaret?.(event.currentTarget.selectionStart);
   return (

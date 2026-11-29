@@ -236,9 +236,73 @@ describe("DocumentReadView", () => {
     expect(decline.getAttribute("data-size")).toBe("default");
     await userEvent.click(decline);
     const dialog = await screen.findByRole("dialog", { name: "Decline to answer" });
-    await userEvent.type(within(dialog).getByRole("textbox"), "Out of date");
+    await userEvent.type(
+      within(dialog).getByRole("combobox", { name: "Note (optional)" }),
+      "Out of date"
+    );
     expect(within(dialog).getByText("31989 characters left")).toBeTruthy();
     await userEvent.click(within(dialog).getByRole("button", { name: "Decline to answer" }));
+    await waitFor(() => declined.length === 1);
+    expect(declined).toEqual([{ note: "Out of date" }]);
+    await waitFor(() => screen.queryByRole("dialog") === null);
+  });
+
+  /** Opens the ask's decline dialog, with a decline route that keeps what each decline sent. */
+  async function openDecline() {
+    const declined: unknown[] = [];
+    answerRequests(
+      http.post(`/api/v1/asks/${ASK.id}/decline`, async ({ request }) => {
+        declined.push(await request.json());
+        return json({ ...ASK, state: "declined" });
+      })
+    );
+    await draw(HANDBOOK, [ASK]);
+    const ask = await screen.findByRole("region", { name: "Is the install guide still right?" });
+    await userEvent.click(within(ask).getByRole("button", { name: "Decline to answer" }));
+    const dialog = await screen.findByRole("dialog", { name: "Decline to answer" });
+    const note = within(dialog).getByRole("combobox", { name: "Note (optional)" });
+    return { declined, dialog, note };
+  }
+
+  test("the decline's note picks a reference as the composer's box does, and sends its Markdown", async () => {
+    answerReads(["/api/v1/agents"], () =>
+      json([
+        {
+          capabilities: [],
+          dir: "/workspaces/planner",
+          host: "build-host",
+          last_activity: new Date().toISOString(),
+          last_seen: Date.now(),
+          machine_id: "build-host",
+          open_asks: 0,
+          roles: [],
+          session_id: "planner-session",
+          state: "running",
+          title: "Planner",
+        },
+      ])
+    );
+    answerReads(["/api/v1/users"], () => json({ users: [] }));
+    answerReads(["/api/v1/search/results"], () => json({ results: [] }));
+    const { declined, dialog, note } = await openDecline();
+    await userEvent.type(note, "Ask @Pl");
+    const list = await within(dialog).findByRole("listbox", { name: "References" });
+    await within(list).findByRole("option", { name: /Planner/ });
+    await userEvent.keyboard("{Enter}");
+    expect((note as HTMLTextAreaElement).value).toBe("Ask @Planner ");
+    expect(within(dialog).queryByRole("listbox")).toBeNull();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Decline to answer" }));
+    await waitFor(() => declined.length === 1);
+    expect(declined).toEqual([
+      { note: expect.stringMatching(/^Ask \[@Planner\]\(dispatch:\/\/[^)]+\)$/) },
+    ]);
+  });
+
+  test("Ctrl+Enter in the decline's note declines, as upstream's does", async () => {
+    const { declined, note } = await openDecline();
+    await userEvent.type(note, "Out of date");
+    expect(document.activeElement).toBe(note);
+    await userEvent.keyboard("{Control>}{Enter}{/Control}");
     await waitFor(() => declined.length === 1);
     expect(declined).toEqual([{ note: "Out of date" }]);
     await waitFor(() => screen.queryByRole("dialog") === null);
