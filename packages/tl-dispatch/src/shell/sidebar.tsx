@@ -116,31 +116,26 @@ function ProjectRows({
     <ul className="flex flex-col gap-0.5">
       {items.map((item) => {
         const keyShown = item.text === "" || repeated.has(item.text);
-        const row = (
-          <NavRow
-            aria-current={item.current ? "page" : undefined}
-            render={
-              <PageLink
-                onClick={onNavigate}
-                page={routes.project.overview}
-                params={{ key: item.key }}
-              />
-            }
-          >
-            {item.text === "" ? null : <span className="truncate">{item.text}</span>}
-            {keyShown ? <span className="shrink-0 text-muted-foreground">{item.key}</span> : null}
-            <Count className="ml-auto" value={item.openAsks} />
-          </NavRow>
-        );
         return (
           <li key={item.key}>
-            {keyShown ? (
-              row
-            ) : (
-              <LabelTooltip label={item.key} side="right">
-                {row}
-              </LabelTooltip>
-            )}
+            <LabelTooltip label={keyShown ? undefined : item.key} side="right">
+              <NavRow
+                aria-current={item.current ? "page" : undefined}
+                render={
+                  <PageLink
+                    onClick={onNavigate}
+                    page={routes.project.overview}
+                    params={{ key: item.key }}
+                  />
+                }
+              >
+                {item.text === "" ? null : <span className="truncate">{item.text}</span>}
+                {keyShown ? (
+                  <span className="shrink-0 text-muted-foreground">{item.key}</span>
+                ) : null}
+                <Count className="ml-auto" value={item.openAsks} />
+              </NavRow>
+            </LabelTooltip>
           </li>
         );
       })}

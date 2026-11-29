@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { QueryClient } from "@tanstack/react-query";
 import { screen } from "@testing-library/react";
+import { useState } from "react";
 import { NAV_DESTINATIONS, type NavName } from "@/commands/destinations";
+import { loadHotkeyTooltip } from "@/commands/hotkey-tooltip";
 import type { AuthenticatedUser, InboxRow } from "@/upstream/contract";
 import { pages, renderApp } from "../../tests/app";
 import { compiledDeclarations } from "../../tests/design-rules";
@@ -258,6 +260,25 @@ describe("the sidebar", () => {
       undefined,
       undefined,
     ]);
+  });
+
+  test("a focused project row keeps the focus when another project takes its name", async () => {
+    let show: (data: SidebarData) => void = () => {};
+    function Live() {
+      const [data, setData] = useState(withProjects([PROJECT]));
+      show = setData;
+      return <SidebarView data={data} onNavigate={undefined} peek={false} />;
+    }
+    holdShellReads();
+    const view = renderApp(<Live />);
+    mounted.push(view);
+    await settle(() => loadHotkeyTooltip());
+    const core = () => view.container.querySelector<HTMLElement>('a[href="/projects/CORE"]');
+    settle(() => core()?.focus());
+    expect(document.activeElement).toBe(core());
+    settle(() => show(withProjects([PROJECT, { ...PROJECT, key: "CORE2" }])));
+    expect(core()?.textContent).toBe("CoreCORE");
+    expect(document.activeElement).toBe(core());
   });
 
   test("the Inbox counts the asks waiting on the reader, not the unread threads", async () => {

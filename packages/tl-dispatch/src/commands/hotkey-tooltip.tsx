@@ -51,20 +51,23 @@ function useTooltipPopup(): typeof HotkeyTooltipPopup | undefined {
 
 type Trigger = ReactElement<{ "aria-keyshortcuts"?: string; ref?: Ref<HTMLElement> }>;
 
-/** The app's tooltip for a control that runs no command: its label on hover and focus. */
+/**
+ * The app's tooltip for a control that runs no command: its label on hover and focus. With no
+ * label the control is drawn alone, and keeps the focus when its label comes or goes.
+ */
 export function LabelTooltip({
   children,
   label,
   side,
 }: {
   children: Trigger;
-  label: string;
+  label: string | undefined;
   side?: TooltipSide;
 }) {
   const Popup = useTooltipPopup();
   const ref = useKeptFocus(children.props.ref);
   const trigger = cloneElement(children, { ref });
-  if (Popup === undefined) return trigger;
+  if (Popup === undefined || label === undefined) return trigger;
   return <Popup chips={null} label={label} side={side} trigger={trigger} />;
 }
 
