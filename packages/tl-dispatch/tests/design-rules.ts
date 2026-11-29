@@ -512,26 +512,24 @@ function isClassExpression(node: ts.Node): boolean {
   );
 }
 
-/** A string constant's words, and whether a name of it gives them all: a string does, and an
- *  object or an array gives one of its values. */
-type StringConstant = { text: string; whole: boolean };
-
-/** The file's string constants by name, as `const ACCENT = "border-primary"` gives one. An object
- *  or an array gives the strings it holds, as `const TONE = { danger: "border-danger" }` does. */
-function stringConstants(source: ts.SourceFile): Map<string, StringConstant> {
-  const constants = new Map<string, StringConstant>();
+/** The file's string constants by name, as `const ACCENT = "border-primary"` gives one, with the
+ *  words a name of it adds. An object or an array gives the strings it holds, as
+ *  `const TONE = { danger: "border-danger" }` does, none of them sure: a name of it is looked up. */
+function stringConstants(source: ts.SourceFile): Map<string, ElementWords> {
+  const constants = new Map<string, ElementWords>();
   const visit = (node: ts.Node) => {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
       const value = node.initializer;
-      const whole =
-        value === undefined ||
-        !(ts.isObjectLiteralExpression(value) || ts.isArrayLiteralExpression(value));
-      const text = whole
-        ? literal(value)
-        : classWords(value)
-            .map(({ word }) => word)
-            .join(" ");
-      if (text !== undefined) constants.set(node.name.text, { text, whole });
+      if (
+        value !== undefined &&
+        (ts.isObjectLiteralExpression(value) || ts.isArrayLiteralExpression(value))
+      ) {
+        const words = classWords(value).map(({ word }) => word);
+        constants.set(node.name.text, { words, sure: [] });
+      } else {
+        const text = literal(value);
+        if (text !== undefined) constants.set(node.name.text, allSure(text.split(/\s+/)));
+      }
     }
     ts.forEachChild(node, visit);
   };
@@ -557,20 +555,20 @@ const conditional = (node: ts.Node) =>
  *  them, `sure`, those it adds outside any condition. */
 function expressionWords(
   node: ts.Node,
-  constants: ReadonlyMap<string, StringConstant>
+  constants: ReadonlyMap<string, ElementWords>
 ): ElementWords {
   const words: string[] = [];
   const sure: string[] = [];
   const visit = (child: ts.Node, certain: boolean) => {
-    const constant = ts.isIdentifier(child) ? constants.get(child.text) : undefined;
-    const text =
+    const found =
       ts.isStringLiteralLike(child) || ts.isTemplateLiteralToken(child)
-        ? child.text
-        : constant?.text;
-    if (text !== undefined) {
-      const parts = text.split(/\s+/);
-      words.push(...parts);
-      if (certain && constant?.whole !== false) sure.push(...parts);
+        ? allSure(child.text.split(/\s+/))
+        : ts.isIdentifier(child)
+          ? constants.get(child.text)
+          : undefined;
+    if (found !== undefined) {
+      words.push(...found.words);
+      if (certain) sure.push(...found.sure);
     }
     const below = certain && !conditional(child);
     ts.forEachChild(child, (grandchild) => visit(grandchild, below));
@@ -626,7 +624,7 @@ function scriptViolations(
 
   // Only a file that names a left-width class can draw a stripe.
   const mayStripe = [...stripes.leftWidths].some((name) => file.text.includes(name));
-  const constants = mayStripe ? stringConstants(source) : new Map<string, StringConstant>();
+  const constants = mayStripe ? stringConstants(source) : new Map<string, ElementWords>();
   // The UI package's parts take the border's colour from `data-slot`; the app's elements do not.
   const bare = !file.path.startsWith("../");
   // Inside a class expression, the expression is judged whole; outside, each literal is.

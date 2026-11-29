@@ -411,6 +411,12 @@ const REFUSED: readonly [string, string, string][] = [
     '<p className={cn("border-l-4 border-primary", ["!border-l-0", ""][i])} />',
     "coloured left border",
   ],
+  // A property of an object constant is one of its values too.
+  [
+    "tsx",
+    'const EDGE = { off: "!border-l-0", on: "" };\n<p className={cn("border-l-4 border-primary", EDGE.on)} />;',
+    "coloured left border",
+  ],
 ];
 
 const ALLOWED: readonly [string, string][] = [
