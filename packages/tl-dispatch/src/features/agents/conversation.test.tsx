@@ -14,6 +14,7 @@ import {
 } from "@/data/agent-presence";
 import { REFERENCE_HINT } from "@/data/reference-picker";
 import * as conversationParts from "@/parts/conversation";
+import { HELP_LABEL } from "@/parts/conversation";
 import type { Agent } from "@/upstream/contract";
 import { appKeymap } from "@/upstream/keys";
 import { KeymapProvider } from "@/upstream/shell";
@@ -1115,6 +1116,24 @@ describe("AgentConversation", () => {
       await sendText("Also lint.");
       await waitForExpectation(() => expect(posted).toHaveLength(1));
       expect(posted[0]).toMatchObject({ body: "Also lint.", delivery: "steer" });
+    });
+
+    test("LV-31 Send is an arrow named Send message, the foot row's one filled control, with the help beside it", async () => {
+      await draw(true);
+      replay([]);
+      const send = screen.getByRole("button", { name: "Send message" });
+      expect(send.textContent).toBe("");
+      expect(send.querySelector("svg.lucide-arrow-up")).not.toBeNull();
+      const row = send.closest('[data-slot="input-group-addon"]');
+      const buttons = [...(row?.querySelectorAll("button") ?? [])];
+      const filled = buttons.filter((button) => button.getAttribute("data-variant") === "default");
+      expect(filled.map((button) => button.getAttribute("aria-label"))).toEqual(["Send message"]);
+      expect(buttons.slice(-2).map((button) => button.getAttribute("aria-label"))).toEqual([
+        HELP_LABEL,
+        "Send message",
+      ]);
+      await userEvent.type(box(), "Ship it.");
+      expect((await tooltipOf(send)).text).toContain("Send message");
     });
 
     test("LV-33 with an empty box Send is greyed and sends nothing", async () => {

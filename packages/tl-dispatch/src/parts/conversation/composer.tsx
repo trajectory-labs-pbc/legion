@@ -103,11 +103,12 @@ export function Composer({
             {/* The pickers wrap onto a second line at a phone width, Send staying at the right. */}
             <InputGroupAddon align="block-end" className="flex-wrap">
               {tools}
-              {/* Greyed while the box is empty, as a chat's Send is, rather than gone. */}
+              {/* The row's one filled control, an arrow named "Send message"; greyed while the box
+                  is empty, as a chat's Send is, rather than gone. */}
               <CommandButton
                 commandId="conversation.send"
                 showIfDisabled
-                size="sm"
+                size="icon-sm"
                 variant="default"
               />
             </InputGroupAddon>
