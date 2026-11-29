@@ -368,6 +368,9 @@ const ALLOWED: readonly [string, string][] = [
   // A left shorthand's neutral colour, and a `border-color` whose left value is neutral.
   ["css", ".r { border-color: var(--primary); border-left: 4px solid var(--border); }"],
   ["css", ".r { border-left-width: 4px; border-color: var(--primary) var(--border); }"],
+  // A left shorthand whose style is `none` or `hidden` gives the left edge no width.
+  ["css", ".card { border: 1px solid var(--primary); border-left: none; }"],
+  ["css", ".card { border: 1px solid var(--primary); border-left: 4px hidden; }"],
   [
     "tsx",
     '<p className="[border-width:0_0_0_4px] [border-color:var(--primary)_var(--primary)_var(--primary)_var(--border)]">',

@@ -65,10 +65,12 @@ export function collectStripe(
   }
   if (property === "border-width" && leftWidthOf(value)) stripes.leftWidths.add(name);
   if (LEFT_SHORTHAND.test(property)) {
-    // A left shorthand with no width gives the left edge `medium`, and one with no colour the text's.
+    // A left shorthand with no width gives the left edge `medium`, and one with no colour the text's;
+    // a `none` or `hidden` style gives it no width at all.
     const tokens = split(value, " ").filter((token) => token !== "");
     const width = tokens.find((token) => WIDTH_TOKEN.test(token)) ?? "medium";
-    (ZERO.test(width) ? stripes.zeroLefts : stripes.leftWidths).add(name);
+    const hidden = tokens.some((token) => /^(none|hidden)$/i.test(token));
+    (hidden || ZERO.test(width) ? stripes.zeroLefts : stripes.leftWidths).add(name);
     const colour = tokens.find(
       (token) => !WIDTH_TOKEN.test(token) && (token === "transparent" || varNames(token).length > 0)
     );
