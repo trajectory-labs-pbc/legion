@@ -6,6 +6,8 @@ import { join } from "node:path";
 
 import { cn } from "#registry/legion/lib/utils";
 
+import { CN_TABLES, cnTablesSource } from "../../scripts/cn-tables";
+
 const src = join(import.meta.dirname, "..");
 
 // Each alias namespace the theme names classes in, with the class prefix and one of Tailwind's
@@ -61,6 +63,10 @@ describe("cn", () => {
     expect(cn("duration-modal", "duration-popup")).toBe("duration-popup");
     expect(cn("shadow-dialog", "shadow-popover")).toBe("shadow-popover");
     expect(cn("h-row", "h-control-sm")).toBe("h-control-sm");
+  });
+
+  it("merges with tables compiled from lib/cn-theme.ts as it stands", () => {
+    expect(readFileSync(CN_TABLES, "utf8")).toBe(cnTablesSource());
   });
 
   it("is the one every part and block merges with", () => {
