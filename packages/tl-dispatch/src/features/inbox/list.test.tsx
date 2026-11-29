@@ -206,7 +206,7 @@ describe("the new Inbox's list", () => {
       expect(state()).toBe("ready");
       expect(screen.queryByRole("status", { name: "Loading your inbox" })).toBeNull();
     }
-    // The filter narrowed the rows it holds, with no new read.
+    // The filter took out the row it excludes.
     expect(screen.queryByText("Is the retry fixed?")).toBeNull();
   });
 
