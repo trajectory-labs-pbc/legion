@@ -893,5 +893,87 @@
     ],
     "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
     "sha256": "ba157f6595b52c97c4ed8cee4d83f9542e8e658b35383b87b1aa94fbcc0ece72"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/delivery/FacetPanel.tsx",
+    "part": "*",
+    "copy": "src/features/delivery/filters.tsx",
+    "also": [
+      "src/data/delivery-filters.ts",
+      "src/parts/filter-menu/filter-menu.tsx"
+    ],
+    "commit": "1ffc8dec7e789c9cb2374f10a8d69069edff73ed",
+    "sha256": "ef9bb6429acf8ff73c3b96a03e97f8f3b5eaa0fdea48c134207ea661b1957481"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/delivery/SessionGroupsEditor.tsx",
+    "part": "*",
+    "copy": "src/features/delivery/session-groups.tsx",
+    "also": [
+      "src/data/delivery-session-groups.ts"
+    ],
+    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
+    "sha256": "d8817ff8bf6c8d5e6a13607b2dc710a03fe61d28e536ea03274ab4b86e47e8ae"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/delivery/MeasuresPanel.tsx",
+    "part": "*",
+    "copy": "src/features/delivery/definitions.tsx",
+    "also": [
+      "src/features/delivery/page.tsx"
+    ],
+    "commit": "1ffc8dec7e789c9cb2374f10a8d69069edff73ed",
+    "sha256": "52cd844ba06983a0c86ebdf2b56973ed747fd8b4dae0a52baf65565ee98c27a0"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/delivery/PRList.tsx",
+    "part": "*",
+    "copy": "src/features/delivery/list.tsx",
+    "also": [
+      "src/data/delivery-list.ts"
+    ],
+    "commit": "18aa6c01bfbd79bfa65df71cb5daa4a365ecf6d1",
+    "sha256": "2cf22374f617a31545b55cf40b5f6b99e56236a5ad82004614e024c2352af99a"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/delivery/DrillDown.tsx",
+    "part": "*",
+    "copy": "src/features/delivery/details.tsx",
+    "commit": "1ffc8dec7e789c9cb2374f10a8d69069edff73ed",
+    "sha256": "85a774d104510430c95bb2eff7550f4bfa9d15d1742452d990335788c01a40f3"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/delivery/PipelinePage.tsx",
+    "part": "*",
+    "copy": "src/features/delivery/pipeline.tsx",
+    "commit": "1ffc8dec7e789c9cb2374f10a8d69069edff73ed",
+    "sha256": "f882ef078d17091117d50a1be3b97f52cbbc6319031bd3d20745b2afb337c7f3"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/delivery/Sparkbars.tsx",
+    "part": "*",
+    "copy": "src/features/delivery/pipeline.tsx",
+    "also": [
+      "src/features/delivery/measures.tsx"
+    ],
+    "commit": "971ae88c95cf4f7f7e1808f848988bf0f48a97c9",
+    "sha256": "0ec3bae2c0ec9edb006d6f5ef12b32a13f6aa7a495ebba530873e1dc8e5cb890"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/delivery/SpreadBars.tsx",
+    "part": "*",
+    "copy": "src/features/delivery/pipeline.tsx",
+    "commit": "ffbc5a6cdc65b83ecfb9fc87c70ecf416d5aba9b",
+    "sha256": "9153eccbbb0bdc8634a8b6a3440fb0c511c8b8c410a8c4cf9f0f67ed5229e3e7"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/delivery/TargetBadge.tsx",
+    "part": "*",
+    "copy": "src/features/delivery/measures.tsx",
+    "also": [
+      "src/features/delivery/pipeline.tsx"
+    ],
+    "commit": "ffbc5a6cdc65b83ecfb9fc87c70ecf416d5aba9b",
+    "sha256": "169c71ecb77d39cbf2b3ccbe83c711c9c02bbd5b032df1cfec30b55e9529be53"
   }
 ]

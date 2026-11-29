@@ -354,7 +354,8 @@ describe("DocumentReadView", () => {
     await draw(HANDBOOK);
     const [pencil, ...more] = screen.getAllByRole("button", { name: "Edit document" });
     expect(more).toHaveLength(0);
-    expect(pencil?.textContent).not.toContain("Edit document");
+    // Its words are for a screen reader alone.
+    expect(pencil?.querySelector(".sr-only")?.textContent).toBe("Edit document");
     expect(pencil?.getAttribute("data-size")).toBe("icon-sm");
     expect(pencil?.hasAttribute("data-hit-area")).toBe(true);
     const copies = document.querySelectorAll('[data-slot="record-copies"] button');

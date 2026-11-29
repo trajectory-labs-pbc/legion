@@ -59,3 +59,4 @@ export {
   userPreferenceStorageKey,
   useUserPreference,
 } from "@upstream-dispatch/features/shell/userPreference";
+export { useSettled } from "@upstream-dispatch/hooks/useSettled";

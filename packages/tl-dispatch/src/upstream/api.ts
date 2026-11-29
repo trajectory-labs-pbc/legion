@@ -1,6 +1,6 @@
 // Upstream's API client and its query client.
 
-export type { WriteBounds } from "@upstream-dispatch/api/client";
+export type { WriteBounds, WriteMethod } from "@upstream-dispatch/api/client";
 export {
   AGENT_LIST_REFILLING,
   ApiError,

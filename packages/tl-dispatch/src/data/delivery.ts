@@ -4,19 +4,18 @@ import { useEffect, useRef, useState } from "react";
 import { isDeliveryNotConfigured } from "@/upstream/api";
 import type {
   DeliveryPipelineResponse,
-  DeliveryPR,
   DeliveryRun,
   DeliveryTimelineWithMeasures,
 } from "@/upstream/contract";
+import { useSettled } from "@/upstream/data-hooks";
 import { useLiveSocketState } from "@/upstream/live";
 import {
-  colorKeyFor,
   customRange,
   DEFAULT_WINDOW_PRESET,
   type DeliveryFreshness,
   type FreshnessRow,
+  hasMalformedWindowParams,
   liveWindow,
-  PLACEHOLDER_LABELS,
   readWindow,
   sourceFreshness,
   utcDate,
@@ -25,6 +24,7 @@ import {
   waitingSeries,
 } from "@/upstream/logic/delivery";
 import { deliveryPipelineQuery, deliveryTimelineQuery } from "@/upstream/queries";
+import { deliveryFilters, timelineFilterQuery } from "./delivery-filters";
 import { type Read, useRead } from "./read";
 
 // Both reads are upstream's live views under its keys: the page's one socket keeps them current.
@@ -55,6 +55,12 @@ export function deliveryWindow(search: string): WindowChoice {
   return readWindow(new URLSearchParams(search));
 }
 
+/** Whether the address names a window upstream cannot read: a `from` or a `to` without the other
+ *  or not a range, or a `window` that is no preset. */
+export function windowMalformed(search: string): boolean {
+  return hasMalformedWindowParams(new URLSearchParams(search));
+}
+
 /** The address's search keys for a window, as upstream writes them: `from` and `to` for a custom
  *  range, `window` for a preset, and none for the 28 days. */
 export function windowSearch(choice: WindowChoice): {
@@ -78,19 +84,30 @@ export function dayWindow(day: string): WindowChoice | null {
   return "refused" in range ? null : { kind: "custom", ...range };
 }
 
-const timelineQuery = (search: string) =>
+/** How long the search waits after the last keystroke before Dispatch is asked again, as
+ *  upstream's page waits. */
+const SEARCH_SETTLES_MS = 250;
+
+const timelineQuery = (search: string, settled: string) =>
   deliveryTimelineQuery({
     kind: "timeline",
     window: liveWindow(deliveryWindow(search)),
-    query: "",
+    query: timelineFilterQuery(deliveryFilters(search), settled),
   });
 
 const pipelineQuery = (at: string | undefined) =>
   deliveryPipelineQuery(at === undefined ? { kind: "pipeline" } : { kind: "pipeline", at });
 
-/** The timeline of the window the address names (`window`, or `from` and `to`), unfiltered. */
-export function useDeliveryTimeline(search: string): Read<DeliveryTimelineWithMeasures> {
-  return useRead(timelineQuery(search));
+/** The timeline of the window the address names (`window`, or `from` and `to`), narrowed by its
+ *  facets and, once the typing rests, its search, with when Dispatch last answered it. While a
+ *  new filter waits for its answer, the last one stays. */
+export function useDeliveryTimeline(search: string): {
+  read: Read<DeliveryTimelineWithMeasures>;
+  answeredAt: number;
+} {
+  const settled = useSettled(deliveryFilters(search).search.trim(), SEARCH_SETTLES_MS);
+  const query = timelineQuery(search, settled);
+  return { read: useRead(query), answeredAt: useAnsweredAt(query.queryKey) };
 }
 
 /** When the read under `queryKey` was last answered, in epoch milliseconds, as upstream keeps it:
@@ -100,11 +117,6 @@ function useAnsweredAt(queryKey: QueryKey): number {
   const kept = useRef(0);
   if (at > 0) kept.current = at;
   return kept.current;
-}
-
-/** When Dispatch last answered the timeline the address names. */
-export function useTimelineAnsweredAt(search: string): number {
-  return useAnsweredAt(timelineQuery(search).queryKey);
 }
 
 /** When Dispatch last answered the Pipeline at `at`. */
@@ -147,19 +159,6 @@ export function runsFailedFirst(data: DeliveryTimelineWithMeasures): DeliveryRun
 /** The Pipeline's measures, at the day `at` pins, else now. */
 export function usePipeline(at: string | undefined): Read<DeliveryPipelineResponse> {
   return useRead(pipelineQuery(at));
-}
-
-/** The repositories, busiest first: the order in which they take the series' colours. */
-export function reposByCount(data: DeliveryTimelineWithMeasures): string[] {
-  const counts = data.color_counts?.repo ?? {};
-  return Object.keys(counts)
-    .filter((repo) => !(repo in PLACEHOLDER_LABELS))
-    .sort((a, b) => (counts[b] ?? 0) - (counts[a] ?? 0));
-}
-
-/** The repository a merge is coloured by. */
-export function mergeRepo(pr: DeliveryPR): string {
-  return colorKeyFor(pr, "repo");
 }
 
 /** A failed run of a day, by the step that failed first. */

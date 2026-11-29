@@ -1,6 +1,8 @@
 import { type BarPoint, BarSeries } from "@legion/ui/components/bar-series";
 import { Text } from "@legion/ui/components/text";
-import type { MouseEvent, ReactNode } from "react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@legion/ui/components/tooltip";
+import { cn } from "@legion/ui/lib/utils";
+import { Fragment, type MouseEvent, type ReactNode, useId } from "react";
 
 import type { DeliveryDay } from "@/data/delivery";
 import { KeyTone, LEAST_BAR, PALE_TODAY } from "./measures";
@@ -32,20 +34,137 @@ function deployPoint(day: DeliveryDay, target: number): BarPoint {
 }
 
 /** A day's merges, by repository, with the merged pull requests still waiting for production at
- *  its end drawn faint behind them. */
-function mergePoint(day: DeliveryDay): BarPoint {
+ *  its end. */
+function mergeText(day: DeliveryDay): string {
   const rework = day.rework === 0 ? "" : `, ${day.rework} rework`;
   const repos =
     day.repos.length < 2 ? "" : ` (${day.repos.map(([repo, n]) => `${n} ${repo}`).join(", ")})`;
-  const label = `${dayText(day.day)}: ${day.merges} merged${rework}${repos}; ${day.waiting} waiting for production at the day's end${day.partial ? " (so far)" : ""}`;
-  if (day.merges === 0 && day.waiting === 0) return { kind: "empty", label, partial: day.partial };
-  return {
-    kind: "neutral",
-    label,
-    partial: day.partial,
-    value: day.merges,
-    behind: day.waiting === 0 ? undefined : { value: day.waiting, kind: "neutral" },
-  };
+  return `${dayText(day.day)}: ${day.merges} merged${rework}${repos}; ${day.waiting} waiting for production at the day's end${day.partial ? " (so far)" : ""}`;
+}
+
+/** One merge on the timeline: its pull request and its value's colour, as a fill. */
+export interface MergeMark {
+  readonly id: string;
+  readonly fill: string;
+}
+
+/** One value's merges a day, on a lane of its own: its key, its name, its colour's swatch and the
+ *  merges of each day of the window. */
+export interface MergeLane {
+  readonly key: string;
+  readonly label: string;
+  readonly swatch: string;
+  readonly marks: readonly (readonly MergeMark[])[];
+}
+
+/** A lane's merges on a day. */
+function laneText(day: DeliveryDay, lane: MergeLane, at: number): string {
+  const merges = lane.marks[at]?.length ?? 0;
+  return `${dayText(day.day)}: ${lane.label}, ${merges} merged${day.partial ? " (so far)" : ""}`;
+}
+
+/** A column's width and the lane's height, in the units BarSeries draws in, so a day's merges
+ *  stand under its deploys. */
+const COLUMN = 10;
+const HEIGHT = 28;
+
+/**
+ * Each day's merges as a column of marks, one a merge in its value's colour, as upstream drew each
+ * merge in its colour: the column is as tall as the day's merges on the lane's largest day, and
+ * never less than `LEAST_BAR` units, so one merge stays a mark. What waits for production at the
+ * day's end (`waiting`) stands faint behind them. Each day's text is its tooltip, and the lane is
+ * one image whose points are those texts.
+ */
+function MergeMarks({
+  days,
+  marks,
+  waiting,
+  texts,
+  label,
+}: {
+  days: readonly DeliveryDay[];
+  marks: readonly (readonly MergeMark[])[];
+  waiting?: readonly number[];
+  texts: readonly string[];
+  label: string;
+}): ReactNode {
+  const labelsId = useId();
+  const top = Math.max(1, ...marks.map((day) => day.length), ...(waiting ?? []));
+  const unit = HEIGHT / top;
+  return (
+    <>
+      <svg
+        aria-describedby={labelsId}
+        aria-label={label}
+        className="block h-7 w-full"
+        data-slot="merge-marks"
+        preserveAspectRatio="none"
+        role="img"
+        viewBox={`0 0 ${days.length * COLUMN} ${HEIGHT}`}
+      >
+        {days.map((day, index) => {
+          const x = index * COLUMN;
+          const merged = marks[index] ?? [];
+          const behind = waiting?.[index] ?? 0;
+          const each = merged.length === 0 ? 0 : Math.max(unit, LEAST_BAR / merged.length);
+          const tall = behind === 0 ? 0 : Math.max(behind * unit, LEAST_BAR);
+          return (
+            <Tooltip key={day.day}>
+              <TooltipTrigger render={<g data-slot="merge-marks-day" />}>
+                {/* The whole column takes the pointer, so a short column is as easy to hover. */}
+                <rect className="fill-transparent" height={HEIGHT} width={COLUMN} x={x} y={0} />
+                {merged.length === 0 && behind === 0 ? (
+                  <rect
+                    className="fill-track"
+                    height={2}
+                    width={COLUMN - 2}
+                    x={x + 1}
+                    y={HEIGHT - 2}
+                  />
+                ) : null}
+                {behind === 0 ? null : (
+                  <rect
+                    className="fill-track"
+                    height={tall}
+                    width={COLUMN - 2}
+                    x={x + 1}
+                    y={HEIGHT - tall}
+                  />
+                )}
+                {merged.map((mark, at) => (
+                  <rect
+                    className={cn(mark.fill, day.partial && "opacity-40")}
+                    data-pr={mark.id}
+                    data-slot="merge-mark"
+                    // A unit between marks while they are tall enough to keep one.
+                    height={each > 3 ? each - 1 : each}
+                    key={mark.id}
+                    width={COLUMN - 2}
+                    x={x + 1}
+                    y={HEIGHT - (at + 1) * each}
+                  />
+                ))}
+              </TooltipTrigger>
+              <TooltipContent>{texts[index]}</TooltipContent>
+            </Tooltip>
+          );
+        })}
+      </svg>
+      <ul className="sr-only" data-slot="bar-series-labels" id={labelsId}>
+        {days.map((day, index) => (
+          <li key={day.day}>{texts[index]}</li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** The merged pull requests still waiting for production at a day's end, on a lane of their own
+ *  while the merges are split into lanes. */
+function waitingPoint(day: DeliveryDay): BarPoint {
+  const label = `${dayText(day.day)}: ${day.waiting} waiting for production at the day's end${day.partial ? " (so far)" : ""}`;
+  if (day.waiting === 0) return { kind: "empty", label, partial: day.partial };
+  return { kind: "neutral", label, partial: day.partial, value: day.waiting };
 }
 
 /**
@@ -54,27 +173,39 @@ function mergePoint(day: DeliveryDay): BarPoint {
  * merges, with what still waits for production behind them, each lane on its own largest day.
  * Each day's tooltip says what upstream's timeline showed at its instants: the pull requests
  * shipped, the failed runs by their step, the merges by repository and the rework. A click on a
- * day's column narrows the window to that day, in place of upstream's drag.
+ * day's column narrows the window to that day, in place of upstream's drag. With swimlanes
+ * (`lanes`), the merges split into one lane a value, each named with its colour, and what waits
+ * for production takes a lane of its own under them. Each merge is a mark in its value's colour,
+ * named by `mergeKey`.
  */
 export function DeliveryTimeline({
   days,
   target,
   onDay,
+  merges,
+  mergeKey,
+  lanes,
 }: {
   days: readonly DeliveryDay[];
   /** Deploys a day. */
   target: number;
-  /** A click on a day's column, in either lane, with the day. */
+  /** A click on a day's column, in any lane, with the day. */
   onDay: (day: string) => void;
+  /** Each day's merges. */
+  merges: readonly (readonly MergeMark[])[];
+  /** The key of the merges' colours. */
+  mergeKey?: ReactNode;
+  lanes?: readonly MergeLane[];
 }): ReactNode {
   const first = days[0];
   const last = days.at(-1);
   // A column is the lane's nth point: the click names its day by the point it landed in.
   const pick = (event: MouseEvent<HTMLDivElement>) => {
     if (!(event.target instanceof Element)) return;
-    const point = event.target.closest('[data-slot="bar-series-point"]');
+    const columns = '[data-slot="bar-series-point"], [data-slot="merge-marks-day"]';
+    const point = event.target.closest(columns);
     if (point === null) return;
-    const points = [...event.currentTarget.querySelectorAll('[data-slot="bar-series-point"]')];
+    const points = [...event.currentTarget.querySelectorAll(columns)];
     const day = days[points.indexOf(point)];
     if (day !== undefined) onDay(day.day);
   };
@@ -92,11 +223,12 @@ export function DeliveryTimeline({
         size="caption"
         tone="muted"
       >
-        <KeyTone swatch="bg-faint-foreground">Deployed or merged</KeyTone>
-        <KeyTone swatch="bg-track">Waiting for production</KeyTone>
+        <KeyTone swatch="bg-faint-foreground">Deployed</KeyTone>
+        {lanes === undefined ? <KeyTone swatch="bg-track">Waiting for production</KeyTone> : null}
         {PALE_TODAY}
         <span>Target {count(target, "deploy")} a day</span>
       </Text>
+      {mergeKey === undefined ? null : <div className="col-span-2">{mergeKey}</div>}
       <Text size="caption" tone="muted">
         Deploys
       </Text>
@@ -108,16 +240,52 @@ export function DeliveryTimeline({
           points={days.map((day) => deployPoint(day, target))}
         />
       )}
-      <Text size="caption" tone="muted">
-        Merges
-      </Text>
-      {lane(
-        <BarSeries
-          floor={1}
-          label="Merges and pull requests waiting for production, each day"
-          least={LEAST_BAR}
-          points={days.map(mergePoint)}
-        />
+      {lanes === undefined ? (
+        <>
+          <Text size="caption" tone="muted">
+            Merges
+          </Text>
+          {lane(
+            <MergeMarks
+              days={days}
+              label="Merges and pull requests waiting for production, each day"
+              marks={merges}
+              texts={days.map(mergeText)}
+              waiting={days.map((day) => day.waiting)}
+            />
+          )}
+        </>
+      ) : (
+        <>
+          {lanes.map((row) => (
+            <Fragment key={row.key}>
+              <Text className="max-w-40 truncate" size="caption" tone="muted">
+                <KeyTone round swatch={row.swatch}>
+                  {row.label}
+                </KeyTone>
+              </Text>
+              {lane(
+                <MergeMarks
+                  days={days}
+                  label={`Merges of ${row.label}, each day`}
+                  marks={row.marks}
+                  texts={days.map((day, at) => laneText(day, row, at))}
+                />
+              )}
+            </Fragment>
+          ))}
+          <Text size="caption" tone="muted">
+            Waiting
+          </Text>
+          {lane(
+            <BarSeries
+              floor={1}
+              label="Pull requests waiting for production, each day"
+              least={LEAST_BAR}
+              points={days.map(waitingPoint)}
+            />
+          )}
+        </>
       )}
       {first === undefined || last === undefined ? null : (
         <div

@@ -3,14 +3,20 @@ import { useLocation, useMatch, useNavigate } from "react-router-dom";
 
 import { capSearchQuery } from "@/data/inbox/empty-list";
 import type { InboxListAddress } from "@/data/inbox/list";
-import { type PageAddress, type PageSearch, pageHref, type RoutePath } from "./page-route";
+import {
+  type PageAddress,
+  type PageSearch,
+  type PageSearchValues,
+  pageHref,
+  type RoutePath,
+} from "./page-route";
 import { isParamsOf, type ParamsProp, type PathParamName, type PathParams } from "./path";
 import { routerPath } from "./router-path";
 import { inboxAddress } from "./routes";
 
 /** Where a move goes on a page: its params, required where its path binds any, and search. */
 type PageTarget<Path extends string, Search extends string> = ParamsProp<Path> & {
-  search?: PageSearch<Search>;
+  search?: PageSearchValues<Search>;
   replace?: boolean;
 };
 
