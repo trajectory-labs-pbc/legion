@@ -119,6 +119,13 @@ describe("DocumentReadView", () => {
     expect(text?.querySelector("article")?.textContent).toContain("How the team ships a release.");
   });
 
+  test("an opening heading that repeats the document's name is not printed under the title", async () => {
+    await draw(`# Release handbook\n\n${HANDBOOK}`);
+    expect(screen.getAllByRole("heading", { name: "Release handbook" })).toHaveLength(1);
+    expect(document.querySelector("article h1")).toBeNull();
+    expect(document.querySelector("article")?.textContent).toContain("How the team ships");
+  });
+
   test("draws the Markdown: its section headings, the code block as code, and the table", async () => {
     await draw(HANDBOOK);
     const article = document.querySelector("article");

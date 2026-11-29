@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { documentSections, sectionOf } from "./sections";
+import { documentSections, sectionOf, withoutTitle } from "./sections";
 
 const TEXT = [
   "# Rollout plan",
@@ -19,6 +19,19 @@ const TEXT = [
   "",
   "The cache may go cold.",
 ].join("\n");
+
+describe("withoutTitle", () => {
+  test("drops the opening # heading when it is the title, so the title is printed once", () => {
+    expect(withoutTitle(TEXT, "Rollout plan").startsWith("\nWhy we stage it.")).toBe(true);
+    expect(withoutTitle("\n  #  Rollout  plan #\n\nWhy.", "rollout plan")).toBe("\nWhy.");
+  });
+
+  test("keeps a first heading that is not the title, a later one, and a ## heading", () => {
+    expect(withoutTitle(TEXT, "Release plan")).toBe(TEXT);
+    expect(withoutTitle("Lead.\n\n# Rollout plan", "Rollout plan")).toBe("Lead.\n\n# Rollout plan");
+    expect(withoutTitle("## Rollout plan\n\nWhy.", "Rollout plan")).toBe("## Rollout plan\n\nWhy.");
+  });
+});
 
 describe("documentSections", () => {
   test("cuts at each second-level heading outside a code fence", () => {

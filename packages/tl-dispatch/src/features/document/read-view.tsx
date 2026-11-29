@@ -19,7 +19,7 @@ import { PageFailure } from "@/parts/read-view";
 import { DocumentBreadcrumb, RecordCopies, recordHref } from "@/parts/refs";
 import { AskCard } from "@/upstream/widgets/ask-card";
 
-import { type DocumentSection, documentSections, sectionOf } from "./sections";
+import { type DocumentSection, documentSections, sectionOf, withoutTitle } from "./sections";
 
 const useReadActions = defineActions(appCatalog, "document-read", (edit: () => void) => ({
   edit: { run: edit },
@@ -89,7 +89,8 @@ function Outline({
 }
 
 /**
- * A project document's read view: its Markdown at the reading size, each open ask after the
+ * A project document's read view: its Markdown at the reading size, less an opening heading that
+ * repeats the title, each open ask after the
  * section it quotes (or at the top when it quotes none), and an outline of its sections at the
  * right from 1280 px. Edit opens upstream's live editor on the same address.
  */
@@ -124,7 +125,7 @@ export function DocumentReadView({ project, slug }: { project: string; slug: str
     );
   }
 
-  const sections = documentSections(read.data.markdown);
+  const sections = documentSections(withoutTitle(read.data.markdown, read.data.name));
   const placed = read.data.asks.map((ask) => ({ ask, at: sectionOf(sections, ask.anchor?.quote) }));
   const asksAt = (index: number) =>
     placed.filter((entry) => entry.at === index).map((entry) => entry.ask);
