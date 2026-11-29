@@ -20,6 +20,15 @@ describe("Tool", () => {
     expect(screen.getByText("text")).toBeDefined();
   });
 
+  test("LV-28 the tool and its command are one muted mono run, the 44 px target a box around the line", () => {
+    mount(<Tool input="{}" name="bash" output="ok" state="done" summary="bun test" />);
+    const line = screen.getByRole("button", { name: "Ran bash bun test" });
+    const code = line.querySelectorAll(".font-mono");
+    expect([...code].map((run) => run.textContent)).toEqual(["bash bun test"]);
+    expect(line.querySelector(".text-foreground")).toBeNull();
+    expect(line.hasAttribute("data-hit-area")).toBe(true);
+  });
+
   test("LV-28 its input and output are regions the keyboard can reach to scroll them", async () => {
     mount(
       <Tool input='{ "path": "a.ts" }' name="read" output="text" state="done" summary="a.ts" />

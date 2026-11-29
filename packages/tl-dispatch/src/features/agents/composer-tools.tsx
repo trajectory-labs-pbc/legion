@@ -154,7 +154,7 @@ function PlaceLine({ place }: { place: Conversation["place"] }): ReactNode {
         </Text>
       </LabelTooltip>
       <LabelTooltip label={place.dir}>
-        <Text className="min-w-0 truncate" size="caption" tone="muted">
+        <Text className="min-w-0 truncate font-mono" size="caption" tone="muted">
           {place.dir}
         </Text>
       </LabelTooltip>
@@ -235,7 +235,9 @@ export function ComposerLines({
       <span className="sr-only" id={hint.id}>
         {hint.text}
       </span>
-      <span className="ml-auto flex shrink-0 items-center">{settings}</span>
+      {/* Each setting is padded as a control is, so the end is pulled out by that padding and
+          its words end on the box's edge, as the place's words start on it (GP2). */}
+      <span className="-mr-2 ml-auto flex shrink-0 items-center">{settings}</span>
     </div>
   );
 }

@@ -71,6 +71,20 @@ describe("Trace", () => {
     expect(screen.getByText("v24.18.0")).toBeDefined();
   });
 
+  it("the trigger is a 28 px row that a larger target can sit around", () => {
+    render(
+      <TraceCollapsible>
+        <TraceCollapsibleTrigger>
+          <TraceLine>
+            <TraceTitle>Read a.ts</TraceTitle>
+          </TraceLine>
+        </TraceCollapsibleTrigger>
+      </TraceCollapsible>
+    );
+    const classes = screen.getByRole("button").className.split(" ");
+    expect(classes).toEqual(expect.arrayContaining(["h-7", "relative"]));
+  });
+
   it("the trigger takes the trace's width, its fold mark after the line, and its hover fills the line in the highlight's shape", () => {
     render(
       <TraceCollapsible>
