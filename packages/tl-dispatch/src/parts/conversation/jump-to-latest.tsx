@@ -1,20 +1,15 @@
-import { Button } from "@legion/ui/components/button";
-import { ArrowDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { CommandButton } from "@/commands/command-button";
+
 /** The way back to the newest turn, shown while the reader has scrolled up, with how many turns
- *  arrived since. */
-export function JumpToLatest({
-  newCount,
-  onJump,
-}: {
-  newCount: number;
-  onJump: () => void;
-}): ReactNode {
+ *  arrived since: the conversation's command, so its key and the palette run it too. */
+export function JumpToLatest({ newCount }: { newCount: number }): ReactNode {
   return (
-    <Button onClick={onJump} size="sm" variant="outline">
-      <ArrowDownIcon aria-hidden data-icon="inline-start" />
-      Jump to latest{newCount === 0 ? "" : ` · ${newCount} new`}
-    </Button>
+    <CommandButton
+      commandId="conversation.jump-to-latest"
+      label={newCount === 0 ? undefined : `Jump to latest · ${newCount} new`}
+      size="sm"
+    />
   );
 }

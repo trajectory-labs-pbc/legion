@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import type { QueryClient } from "@tanstack/react-query";
-import { screen, waitFor as waitForExpectation, within } from "@testing-library/react";
+import { act, screen, waitFor as waitForExpectation, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 import { useRef } from "react";
@@ -328,6 +328,10 @@ describe("AgentConversation", () => {
     expect(theirs?.getAttribute("data-from")).toBe("other");
     expect(theirs?.querySelector("header")?.textContent).toContain("bob");
     expect(theirs?.querySelector("header")?.textContent).toContain("ACME-7");
+    // The issue is a ref to it, as every issue is.
+    expect(
+      within(theirs?.querySelector("header") as HTMLElement).getByRole("link", { name: /ACME-7/ })
+    ).toBeDefined();
     const mine = (await screen.findByText("Hold until Monday.")).closest("article");
     expect(mine?.getAttribute("data-from")).toBe("person");
   });
@@ -389,7 +393,7 @@ describe("AgentConversation", () => {
     expect(
       screen
         .getByTitle("Connection to the session's conversation: Live")
-        .querySelector(".bg-success")
+        .querySelector(".bg-foreground")
     ).not.toBeNull();
   });
 
@@ -428,13 +432,24 @@ describe("AgentConversation", () => {
     expect(screen.getByTestId("agent-unresponsive")).toBeDefined();
     expect(presence()).toBeNull();
     await nextRegistryRead(client, () => json({ code: "ENVOY_UNAVAILABLE", error: "down" }, 503));
-    expect(screen.getByTestId("agent-list-unreachable")).toBeDefined();
+    expect(screen.getByTestId("agent-list-unreachable").getAttribute("role")).toBe("alert");
+    // Facts about the session are lines above the turns; the bar keeps the record's actions.
+    for (const id of ["agent-list-unreachable", "agent-unresponsive"]) {
+      expect(screen.getByTestId(id).closest("[data-slot=record-header]")).toBeNull();
+    }
   });
 
-  test("LV-9 a failed read of the messages Dispatch keeps says so", async () => {
+  test("LV-9 a failed read of the messages Dispatch keeps is announced, and its Retry reads them again", async () => {
     storedAnswer = () => json({ code: "INTERNAL", error: "internal server error" }, 500);
     await draw(true);
-    expect(screen.getByText("Could not load your messages with this session.")).toBeDefined();
+    const [failure] = screen.getAllByRole("alert");
+    expect(failure?.textContent).toStartWith("Could not load your messages with this session.");
+    if (failure === undefined) throw new Error("no read failure drawn");
+    storedAnswer = (stored) => json(stored);
+    await userEvent.click(within(failure).getByRole("button", { name: "Retry" }));
+    await waitForExpectation(() =>
+      expect(screen.queryByText("Could not load your messages with this session.")).toBeNull()
+    );
   });
 
   test("LV-10 a refused stream says this Dispatch cannot reach the conversation", async () => {
@@ -446,9 +461,9 @@ describe("AgentConversation", () => {
       const { sub } = socket.subscribed("agent");
       socket.receive({ type: "error", sub, code: "AGENT_RELAY_UNAVAILABLE", message: "no relay" });
     });
-    expect(screen.getByTestId("agent-stream-unavailable").textContent).toBe(
-      "This Dispatch cannot reach the session's conversation."
-    );
+    const refusal = screen.getByTestId("agent-stream-unavailable");
+    expect(refusal.textContent).toBe("This Dispatch cannot reach the session's conversation.");
+    expect(refusal.getAttribute("role")).toBe("alert");
   });
 
   test("LV-12 the empty slot says why it is empty: not answering, the list's word, or nothing yet", async () => {
@@ -487,6 +502,37 @@ describe("AgentConversation", () => {
       { v: 1, kind: "context-cleared", seq: 2 },
     ]);
     expect(screen.queryByTestId("session-context-ring")).toBeNull();
+  });
+
+  test("LV-1 the bar leads back to Agents, and names the agent only once the title scrolls out", async () => {
+    // happy-dom's observer never reports: this one reports what the test tells it.
+    const seen: { root?: Element | null; tell?: (out: boolean) => void } = {};
+    class Watch {
+      constructor(
+        tell: (entries: { isIntersecting: boolean }[]) => void,
+        options: { root: Element | null }
+      ) {
+        seen.root = options.root;
+        seen.tell = (out) => tell([{ isIntersecting: !out }]);
+      }
+      observe() {}
+      disconnect() {}
+    }
+    const real = window.IntersectionObserver;
+    Object.assign(window, { IntersectionObserver: Watch });
+    try {
+      await draw(true);
+      const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+      expect(within(crumbs).getByRole("link", { name: "Agents" })).toBeDefined();
+      expect(crumbs.textContent).toBe("Agents");
+      expect(seen.root).toBe(viewport());
+      act(() => seen.tell?.(true));
+      expect(crumbs.textContent).toBe("AgentsPlanner");
+      act(() => seen.tell?.(false));
+      expect(crumbs.textContent).toBe("Agents");
+    } finally {
+      Object.assign(window, { IntersectionObserver: real });
+    }
   });
 
   test("LV-2 the title names the agent with a mark for whether it runs, and links nowhere", async () => {
@@ -569,11 +615,13 @@ describe("AgentConversation", () => {
     expect(written).toEqual([{ pinned: true }, { pinned: false }]);
   });
 
-  test("LV-76 a turn that cannot be drawn costs the turns only: the title, header and message box stay", async () => {
+  test("LV-76 a turn that cannot be drawn costs that turn only: the other turns, title, header and message box stay", async () => {
     await draw(true);
     quietConsoleError();
-    const drawing = spyOn(conversationParts, "TurnMarkdown").mockImplementation(() => {
-      throw new Error("this build cannot draw the turn");
+    const { TurnMarkdown } = conversationParts;
+    const drawing = spyOn(conversationParts, "TurnMarkdown").mockImplementation((props) => {
+      if (props.text === "Broken.") throw new Error("this build cannot draw the turn");
+      return TurnMarkdown(props);
     });
     try {
       replay([
@@ -584,10 +632,19 @@ describe("AgentConversation", () => {
           streaming: false,
           parts: [{ type: "text", text: "Looking." }],
         }),
+        messageFrame(2, {
+          id: "a2",
+          role: "assistant",
+          at: Date.now(),
+          streaming: false,
+          parts: [{ type: "text", text: "Broken." }],
+        }),
       ]);
-      expect(screen.getByRole("alert").textContent).toContain(
-        "Something went wrong in this conversation."
-      );
+      expect(await screen.findByText("Looking.")).toBeDefined();
+      const log = screen.getByRole("log");
+      expect(within(log).getByText("This turn could not be drawn.")).toBeDefined();
+      expect(within(log).queryByRole("alert")).toBeNull();
+      expect(screen.queryByText("Something went wrong in this conversation.")).toBeNull();
       expect(screen.getByRole("heading", { name: "Planner" })).toBeDefined();
       expect(screen.getByRole("button", { name: "Pin Planner" })).toBeDefined();
       expect(screen.getByRole("combobox", { name: "Message Planner" })).toBeDefined();
@@ -719,6 +776,34 @@ describe("AgentConversation", () => {
       await userEvent.click(jump() as HTMLElement);
       expect(viewport().scrollTop).toBe(end(6));
       expect(jump()).toBeNull();
+    });
+
+    test("LV-67 the jump is the conversation's command: its key takes the reader to the end too", async () => {
+      await draw(true, five());
+      scrollTo(0);
+      expect(jump()).not.toBeNull();
+      press(appKeymap, "ArrowDown", { ctrlKey: true });
+      expect(viewport().scrollTop).toBe(end(5));
+      expect(jump()).toBeNull();
+      // At the end the command is off: the key leaves the reader where they are.
+      scrollTo(end(5) - TURN_HEIGHT);
+      scrollTo(end(5));
+      press(appKeymap, "ArrowDown", { ctrlKey: true });
+      expect(viewport().scrollTop).toBe(end(5));
+    });
+
+    test("the transcript is a region the keyboard can scroll, and its log reads out whole turns", async () => {
+      await draw(true, five());
+      const region = screen.getByRole("region", { name: "Messages" });
+      expect(region).toBe(viewport());
+      expect(region.tabIndex).toBe(0);
+      const log = screen.getByRole("log", { name: "Conversation with Planner" });
+      expect(log.getAttribute("aria-relevant")).toBe("additions");
+      expect(log.getAttribute("aria-busy")).toBe("false");
+      streamTurn(1, "a1", Date.now(), true);
+      expect(log.getAttribute("aria-busy")).toBe("true");
+      streamTurn(2, "a1", Date.now(), false);
+      expect(log.getAttribute("aria-busy")).toBe("false");
     });
 
     test("LV-68 the reader's own send takes them back to the live end", async () => {

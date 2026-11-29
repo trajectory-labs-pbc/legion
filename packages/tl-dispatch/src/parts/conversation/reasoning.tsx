@@ -14,7 +14,7 @@ import { TurnMarkdown } from "./turn-markdown";
 /**
  * The agent's reasoning as one step of its turn's trace (LV-27): "Thinking" with a spinner while
  * the turn still writes it, open so it reads as it comes, then "Thought". The reader's own fold
- * outranks that. Its text is muted and italic; a line with no text yet is the line alone.
+ * outranks that. Its text is muted; a line with no text yet is the line alone.
  */
 export function Reasoning({ text, thinking }: { text: string; thinking: boolean }): ReactNode {
   const [open, setOpen] = useState<boolean>();
@@ -30,7 +30,7 @@ export function Reasoning({ text, thinking }: { text: string; thinking: boolean 
   return (
     <TraceCollapsible onOpenChange={(next) => setOpen(next)} open={open ?? thinking}>
       <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
-      <TraceCollapsibleContent className="italic" data-testid="agent-reasoning">
+      <TraceCollapsibleContent data-testid="agent-reasoning">
         <TurnMarkdown surface="agent-turn-reasoning" text={text} />
       </TraceCollapsibleContent>
     </TraceCollapsible>

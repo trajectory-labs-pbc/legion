@@ -59,7 +59,8 @@ function useWide(): boolean {
   return useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE).matches);
 }
 
-/** Whether the title has left the scroller: no title drawn counts as out. */
+/** Whether the title has left the scroller: no title drawn counts as out. A page that draws its
+ *  own scroller, as a conversation does, gives `RecordTitleOutContext` this too. */
 function useTitleOut(
   scroller: RefObject<HTMLElement | null>,
   title: RefObject<HTMLElement | null>,
@@ -141,4 +142,4 @@ function RecordView({
   );
 }
 
-export { RecordTitle, RecordView };
+export { RecordTitle, RecordView, useTitleOut };

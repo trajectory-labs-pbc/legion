@@ -10,6 +10,11 @@
   max-width: none;
 }
 
+/* A trace's open step mutes its detail: the body takes the step's colour. */
+[data-slot="trace-collapsible-content"] .tl-markdown .dispatch-markdown {
+  color: inherit;
+}
+
 .tl-markdown[data-size="reading"] .dispatch-markdown :where(h1, h2, h3, h4) {
   color: var(--foreground);
   font-weight: var(--font-weight-semibold);
@@ -75,6 +80,12 @@
   border-radius: var(--radius-md);
   padding: calc(var(--spacing) * 3);
   overflow-x: auto;
+}
+
+/* In the reader's own message, whose bubble is the muted fill, code sits on the card's. */
+[data-from="person"] .tl-markdown .dispatch-markdown :not(pre) > code,
+[data-from="person"] .tl-markdown .dispatch-markdown pre {
+  background: var(--card);
 }
 
 /* A table scrolls inside its own box, never the page. */

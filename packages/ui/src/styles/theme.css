@@ -322,3 +322,8 @@
     display: none;
   }
 }
+
+/* A scroller whose code keeps the reader's place itself, so the browser's anchoring stays out. */
+@utility overflow-anchor-none {
+  overflow-anchor: none;
+}
