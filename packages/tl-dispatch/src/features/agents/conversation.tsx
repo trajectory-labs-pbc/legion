@@ -8,7 +8,6 @@ import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
 import { Trace } from "@legion/ui/components/trace";
 import { TruncatedText } from "@legion/ui/components/truncated-text";
-import { cn } from "cn";
 import { MessagesSquareIcon, PinIcon } from "lucide-react";
 import { type ReactNode, useId, useRef } from "react";
 
@@ -32,7 +31,6 @@ import {
   NOTHING_YET_TITLE,
   PRESENCE,
   type Presence,
-  type PresenceView,
   RUN_STATE_LABEL,
   type RunState,
 } from "@/data/agent-presence";
@@ -177,7 +175,7 @@ function saysMore(turn: Turn): boolean {
 }
 
 /** The turn's line about itself: the model that wrote it, cut to the line and whole in a tooltip
- *  (LV-24), "writing…" while it writes (LV-25), that the session replied through Dispatch
+ *  (LV-24), "Writing…" while it writes (LV-25), that the session replied through Dispatch
  *  (LV-19), the issue someone else sent it on (LV-18), and that it was edited (LV-23). */
 function Byline({ turn }: { turn: Turn }): ReactNode {
   return (
@@ -204,7 +202,7 @@ function Byline({ turn }: { turn: Turn }): ReactNode {
       )}
       {turn.writing === true ? (
         <Text className="shrink-0" data-testid="agent-message-writing" size="caption" tone="muted">
-          writing…
+          Writing…
         </Text>
       ) : null}
     </>
@@ -285,28 +283,28 @@ function TurnView({ turn, now, sends }: { turn: Turn; now: Date; sends: Sends })
   );
 }
 
-const DOT_TONE: Record<PresenceView["tone"], string> = {
-  live: "bg-foreground",
-  waiting: "bg-faint-foreground",
-  failed: "bg-danger",
+/** The bar's word on each connection; a live one says nothing. */
+const PRESENCE_WORD: Record<Presence, string | undefined> = {
+  live: undefined,
+  connecting: "Connecting…",
+  reconnecting: "Reconnecting…",
+  "not-answering": "Offline",
+  unavailable: "Offline",
+  "not-listed": "Offline",
 };
 
-/** The view's connection to the session, as a small dot after the agent's name in the bar, its
- *  title in a tooltip (LV-4, LV-5). The dot is the foreground's when live and takes a colour only
- *  when the connection failed. The bar says no sentence: the line above the turns says why it is
- *  silent. */
+/** The view's connection to the session, after the agent's name in the bar (LV-4, LV-5): nothing
+ *  while it is live, else a muted word, its title in a tooltip. The bar says no sentence: the line
+ *  above the turns says why it is silent, once. */
 function PresenceMark({ presence }: { presence: Presence }): ReactNode {
+  const word = PRESENCE_WORD[presence];
+  if (word === undefined) return null;
   const view = PRESENCE[presence];
   return (
     <LabelTooltip label={view.title}>
-      <span className="flex size-5 shrink-0 items-center justify-center">
-        <span
-          aria-label={view.kind === "connection" ? `Connection: ${view.label}` : view.label}
-          className={cn("size-2 rounded-full", DOT_TONE[view.tone])}
-          data-testid="agent-presence"
-          role="img"
-        />
-      </span>
+      <Text className="shrink-0" data-testid="agent-presence" size="caption" tone="muted">
+        {word}
+      </Text>
     </LabelTooltip>
   );
 }

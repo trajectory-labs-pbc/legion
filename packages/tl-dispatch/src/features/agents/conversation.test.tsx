@@ -8,6 +8,7 @@ import { useRef } from "react";
 import {
   AGENT_LIST_REFILLING,
   LEFT_LIST_TEXT,
+  LEFT_LIST_WORDS,
   NOT_ANSWERING_EMPTY_TEXT,
   NOT_ANSWERING_NOTICE,
   NOTHING_YET_DESCRIPTION,
@@ -135,7 +136,8 @@ function responder(responding: boolean): void {
 }
 
 /** The header's presence mark, as a screen reader names it. */
-const presence = () => screen.queryByTestId("agent-presence")?.getAttribute("aria-label") ?? null;
+/** The bar's word on the connection, or null while it says nothing. */
+const presence = () => screen.queryByTestId("agent-presence")?.textContent ?? null;
 
 /** The session answers with its replay: these frames, in order. */
 function replay(frames: readonly unknown[]): void {
@@ -264,7 +266,7 @@ describe("AgentConversation", () => {
     expect(first.closest("article")?.contains(models[0] ?? null)).toBe(true);
   });
 
-  test("LV-25 a turn still streaming says writing… on its line, and stops once it settles", async () => {
+  test("LV-25 a turn still streaming says Writing… on its line, and stops once it settles", async () => {
     await draw(true);
     const turn = (streaming: boolean) =>
       messageFrame(1, {
@@ -275,7 +277,7 @@ describe("AgentConversation", () => {
         parts: [{ type: "text", text: "Looking." }],
       });
     replay([turn(true)]);
-    expect(screen.getByTestId("agent-message-writing").textContent).toBe("writing…");
+    expect(screen.getByTestId("agent-message-writing").textContent).toBe("Writing…");
     replay([turn(false)]);
     expect(screen.queryByTestId("agent-message-writing")).toBeNull();
   });
@@ -498,25 +500,28 @@ describe("AgentConversation", () => {
     expect(deleted.closest("article")?.getAttribute("data-from")).toBe("other");
   });
 
-  test("LV-4 the header shows the connection as a small mark that names it, and no sentence", async () => {
+  test("LV-4 the header says nothing of a live connection, and a muted word with its name otherwise", async () => {
     await draw(true);
-    expect(presence()).toBe("Connection: Connecting to the session");
-    replay([]);
-    expect(presence()).toBe("Connection: Live");
+    expect(presence()).toBe("Connecting…");
     const mark = screen.getByTestId("agent-presence");
     expect(mark.closest("[data-slot=record-header]")).not.toBeNull();
-    expect(mark.className).toContain("bg-foreground");
-    expect(mark.textContent).toBe("");
+    expect(mark.className).toContain("text-muted-foreground");
+    expect((await tooltipOf(mark)).text).toBe(
+      "Connection to the session's conversation: Connecting to the session"
+    );
+    replay([]);
+    expect(screen.queryByTestId("agent-presence")).toBeNull();
   });
 
   test("LV-5 a listed session the list next leaves out reads not in the session list until listed again", async () => {
     const client = await draw(true);
     replay([]);
     await nextRegistryRead(client, () => json([]));
-    expect(presence()).toBe("Not in the session list");
+    expect(presence()).toBe("Offline");
+    expect((await tooltipOf(screen.getByTestId("agent-presence"))).text).toBe(LEFT_LIST_WORDS);
     expect(screen.getByTestId("agent-thread-empty").textContent).toBe(LEFT_LIST_TEXT);
     await nextRegistryRead(client, () => json([AGENT]));
-    expect(presence()).toBe("Connection: Live");
+    expect(presence()).toBeNull();
   });
 
   test("LV-6 a session the list holds as unresponsive says when it was last seen, never beside Live", async () => {
@@ -597,7 +602,7 @@ describe("AgentConversation", () => {
     expect(screen.getByTestId("agent-silence-line").textContent).toBe(NOT_ANSWERING_NOTICE);
     const first = sockets.latest();
     settle(() => first.restart());
-    expect(presence()).toBe("Connection: Reconnecting");
+    expect(presence()).toBe("Reconnecting…");
     expect(screen.getByTestId("agent-silence-line").textContent).toBe(NOT_ANSWERING_NOTICE);
   });
 
@@ -605,7 +610,7 @@ describe("AgentConversation", () => {
     await draw(true, [storedRead("m1", { kind: "user", id: "reader" }, "Status?", Date.now())]);
     replay([]);
     responder(false);
-    expect(presence()).toBe("Connection: Not answering");
+    expect(presence()).toBe("Offline");
     expect(screen.getAllByText(NOT_ANSWERING_NOTICE)).toHaveLength(1);
     expect(screen.queryByText(/Not answering/)).toBeNull();
     const header = document.querySelector("[data-slot=record-header]");
@@ -643,8 +648,9 @@ describe("AgentConversation", () => {
     await draw(true);
     const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(within(crumbs).getByRole("link", { name: "Agents" })).toBeDefined();
-    // The separator is a drawn chevron, so the words run together.
-    expect(crumbs.textContent).toBe("AgentsPlanner");
+    // The separator is a drawn chevron, so the words run together, with the connection's word
+    // while it connects.
+    expect(crumbs.textContent).toBe("AgentsPlannerConnecting…");
     // A chat is no document: no title block above the turns, at any scroll.
     expect(within(viewport()).queryByRole("heading")).toBeNull();
     expect(viewport().querySelector("[role=log]")?.previousElementSibling).toBeNull();
@@ -1229,7 +1235,7 @@ describe("AgentConversation", () => {
           parts: [{ type: "text", text: "Working on it" }],
         }),
       ]);
-      expect(screen.getByText("writing…")).toBeDefined();
+      expect(screen.getByText("Writing…")).toBeDefined();
       await sendText("Also lint.");
       await waitForExpectation(() => expect(posted).toHaveLength(1));
       expect(posted[0]).toMatchObject({ body: "Also lint.", delivery: "steer" });
