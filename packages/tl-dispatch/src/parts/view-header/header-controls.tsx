@@ -146,14 +146,18 @@ function SearchGlyph({
  * A header's search field (FR3, TY1). From 768 px a 28 px field at the header's right. Below, the
  * title keeps the row: the field waits behind a 28 px ghost glyph, filled while it holds words, and
  * the glyph, or `/`, opens it over the whole header row. Escape, its close button or the focus
- * leaving it closes it again, and its words stay.
+ * leaving it closes it again, and its words stay. `wide` gives the field 256 px in place of 192,
+ * for a placeholder that names several fields.
  */
-export function HeaderSearch(props: HeaderSearchProps): ReactNode {
-  const wide = useMediaQuery(MD_VIEWPORT_QUERY);
+export function HeaderSearch({
+  wide = false,
+  ...props
+}: HeaderSearchProps & { wide?: boolean }): ReactNode {
+  const fromMd = useMediaQuery(MD_VIEWPORT_QUERY);
   const [open, setOpen] = useState(false);
   const glyph = useRef<HTMLButtonElement>(null);
   const show = useRef(() => setOpen(true)).current;
-  if (wide) return <SearchField {...props} className="w-48" />;
+  if (fromMd) return <SearchField {...props} className={wide ? "w-64" : "w-48"} />;
   const close = (refocus: boolean) => {
     if (refocus) glyph.current?.focus();
     setOpen(false);

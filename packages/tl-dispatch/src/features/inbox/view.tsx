@@ -186,6 +186,7 @@ export function InboxView(): ReactNode {
               placeholder="Issue, title, question or author"
               title={`At most ${SEARCH_QUERY_MAX} characters`}
               value={searchText}
+              wide
             />
           </>
         }
