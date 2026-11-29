@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import {
   type AgentStreamMessage,
@@ -13,6 +13,7 @@ import {
   useAgentStream,
   useAgents,
   useAgentText,
+  useLiveFollow,
   useLiveViews,
   useMarkRepliesRead,
   useSessionSends,
@@ -371,7 +372,10 @@ export function useAgentConversation(sessionId: string, front: boolean) {
   const stream = useAgentStream(sessionId);
   const stored = useQuery(agentMessagesQuery(sessionId));
   useMarkRepliesRead(sessionId, front ? stored.data : undefined);
-  const sends = useSessionSends(sessionId);
+  // One per message of the reader's the session accepted: their own send takes them back to the
+  // live end (`useTranscriptFollow`).
+  const [ownSendCount, setOwnSendCount] = useState(0);
+  const sends = useSessionSends(sessionId, () => setOwnSendCount((count) => count + 1));
   const session = useSession();
   const viewer = session.state === "ready" ? session.data.login : undefined;
   const text = useAgentText();
@@ -435,6 +439,9 @@ export function useAgentConversation(sessionId: string, front: boolean) {
     /** How full the session's context window is, from its newest `context` frame: undefined
      *  for a session that reported none, or whose figures make no share. */
     context: contextOf(stream.conversation.context),
+    ownSendCount,
+    /** One per rebuild of the whole transcript from the session's replay. */
+    replayCount: stream.replays,
     /** Dispatch could not read the messages it keeps for the session. */
     storedFailed: stored.isError,
     turns,
@@ -454,4 +461,43 @@ export function useAgentConversation(sessionId: string, front: boolean) {
       setDraft("");
     },
   };
+}
+
+/**
+ * Where the reader is in the transcript: upstream's live-view follow (`useLiveFollow`), over the
+ * turns as the view draws them, each under its key in `data-message-id`. The view follows the
+ * live end while the reader is there and counts the turns that arrive while they read back; their
+ * own send, and a jump, take them to the end; a rebuild from the session's replay keeps the turn
+ * they were on; and their place is the live view's, so it outlives a sleep.
+ */
+export function useTranscriptFollow({
+  sessionId,
+  front,
+  turns,
+  ownSendCount,
+  replayCount,
+}: {
+  sessionId: string;
+  front: boolean;
+  turns: readonly Turn[];
+  ownSendCount: number;
+  replayCount: number;
+}) {
+  const views = useLiveViews();
+  const [viewport, setViewport] = useState<HTMLElement | null>(null);
+  // Read once: the shell mounts one view per session, so the hook never changes session.
+  const [initialPlace] = useState(() => views.place(sessionId));
+  // A new array only when the keys change, as the hook's effects key on it.
+  const joined = turns.map((turn) => turn.key).join("\n");
+  const contentIds = useMemo(() => (joined === "" ? [] : joined.split("\n")), [joined]);
+  const follow = useLiveFollow({
+    contentIds,
+    front,
+    initialPlace,
+    onPlace: (place) => views.setPlace(sessionId, place),
+    ownSendCount,
+    replayCount,
+    viewport,
+  });
+  return { ...follow, viewportRef: setViewport };
 }

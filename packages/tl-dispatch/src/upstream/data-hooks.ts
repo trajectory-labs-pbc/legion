@@ -6,6 +6,7 @@ export {
   useLiveViews,
   useMountedLiveViews,
 } from "@upstream-dispatch/features/agent-view/live-views";
+export { useLiveFollow } from "@upstream-dispatch/features/agent-view/use-live-follow";
 export {
   type AgentStreamStatus,
   useAgentStream,

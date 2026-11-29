@@ -20,6 +20,7 @@ import {
   type TurnPart,
   type TurnState,
   useAgentConversation,
+  useTranscriptFollow,
 } from "@/data/agent-conversation";
 import {
   AGENT_LIST_REFILLING,
@@ -178,6 +179,7 @@ function TurnView({ turn, now, sends }: { turn: Turn; now: Date; sends: Sends })
       byline={<Byline turn={turn} />}
       card={turn.viaDispatch === true}
       from={turn.from}
+      id={turn.key}
       name={turn.author}
       state={
         turn.held !== undefined ? (
@@ -288,6 +290,13 @@ export function AgentConversation({
   front: boolean;
 }): ReactNode {
   const conversation = useAgentConversation(sessionId, front);
+  const follow = useTranscriptFollow({
+    sessionId,
+    front,
+    turns: conversation.turns,
+    ownSendCount: conversation.ownSendCount,
+    replayCount: conversation.replayCount,
+  });
   const now = new Date();
   // Lines about the conversation as a whole: a read that failed, a stream refused, and the
   // session's silence above the turns it still shows (LV-9, LV-10, LV-13).
@@ -332,9 +341,11 @@ export function AgentConversation({
         }
       />
       <MessageList
+        follow={follow}
         label={`Conversation with ${conversation.agentName}`}
         notice={lines.length === 0 ? undefined : lines}
         title={<RecordTitle>{conversation.agentName}</RecordTitle>}
+        viewportRef={follow.viewportRef}
       >
         {conversation.turns.length === 0 &&
         conversation.status === "connecting" &&
