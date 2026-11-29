@@ -41,9 +41,9 @@ import {
   MessageList,
   Reasoning,
   Tool,
+  TurnMarkdown,
   TurnsSkeleton,
 } from "@/parts/conversation";
-import { Markdown } from "@/parts/markdown";
 import { AgentBreadcrumb, RecordCopies } from "@/parts/refs";
 import { useDocumentTitle } from "@/upstream/shell";
 
@@ -173,7 +173,7 @@ function TurnView({ turn, now }: { turn: Turn; now: Date }): ReactNode {
       {turn.deleted === undefined ? null : <DeletedLine deleted={turn.deleted} now={now} />}
       {partRuns(turn.parts).map((run) =>
         "text" in run ? (
-          <Markdown key={run.key} markdown={run.text} />
+          <TurnMarkdown key={run.key} surface="agent-turn-text" text={run.text} />
         ) : (
           <Trace key={run.key}>
             {run.steps.map((step) => (

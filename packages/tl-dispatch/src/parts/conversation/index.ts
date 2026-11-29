@@ -5,4 +5,5 @@ export { MessageBox } from "./message-box";
 export { MessageList } from "./message-list";
 export { Reasoning } from "./reasoning";
 export { Tool, type ToolState } from "./tool";
+export { TurnMarkdown } from "./turn-markdown";
 export { TurnsSkeleton } from "./turns-skeleton";

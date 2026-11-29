@@ -11,6 +11,7 @@ export {
   type AgentStreamStatus,
   useAgentStream,
 } from "@upstream-dispatch/features/agent-view/useAgentStream";
+export { useFrameCoalesced } from "@upstream-dispatch/features/agent-view/useFrameCoalesced";
 export {
   legacyPinnedIds,
   pinnedAgentSessions,

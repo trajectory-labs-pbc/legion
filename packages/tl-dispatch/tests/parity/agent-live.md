@@ -2,7 +2,7 @@
 
 The list was read from upstream's code and tests at the prototype's head `498750d4e`. Each row of a rebuilt region gets a test whose name starts with its id.
 
-Summary: upstream's live view has 79 features here. The prototype has 46, has 6 partly, and is missing 27. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
+Summary: upstream's live view has 79 features here. The prototype has 47, has 5 partly, and is missing 27. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
 
 Short names in the table:
 - `AV/` is `dispatch/web/src/features/agent-view/`, and `CV/` is `dispatch/web/src/features/conversation/`.
@@ -38,7 +38,7 @@ Short names in the table:
 | LV-23 | turn | Edited mark, and a deleted line in place of a deleted message | `AV/AgentThread.tsx:149-165`; `ACP.test:2951` | Has: "edited" on the turn's line, and "Deleted by <name> · <time>" in place of the text |
 | LV-24 | turn | The model that wrote a turn, above it | `AV/AgentThread.tsx:251`; `ACP.test:1262` | Has: the model on the turn's line, cut to it and whole in a tooltip |
 | LV-25 | turn | "writing…" on a turn still streaming | `AV/AgentThread.tsx:260`; `AV/conversation.test:105` | Has: "writing…" on the turn's line while it streams |
-| LV-26 | turn | Markdown formats as it streams, once per frame; a single newline is a line break | `AV/AgentThread.tsx:120`, `AV/useFrameCoalesced.ts` | Partly: Markdown, with no line-break rule and a parse per delta |
+| LV-26 | turn | Markdown formats as it streams, once per frame; a single newline is a line break | `AV/AgentThread.tsx:120`, `AV/useFrameCoalesced.ts` | Has: a single newline is a line break, and the text is read once per frame by upstream's `useFrameCoalesced` |
 | LV-27 | reasoning | Reasoning drawn, muted and italic | `AV/AgentThread.tsx:124` | Has: a `Reasoning` step on the turn's trace, open while it is written, then Thought; muted and italic (`proto/parts/conversation/reasoning.tsx`) |
 | LV-28 | tool call | A tool call folded by default: its name and running, done or failed; it opens to its arguments and result | `AV/AgentThread.tsx:68-106`; `AV/conversation.test:68` | Has: a `Tool` step on the turn's trace, folded, its title saying what ran (`proto/parts/conversation/tool.tsx`) |
 | LV-29 | tool call | A failed call is marked | `AV/AgentThread.tsx:74,84` | Has: Failed to run in the title, and the line's error mark |
