@@ -6,7 +6,6 @@ import type { SettingControl, SwitchRequest } from "@/data/session-settings";
 import {
   ComposerHelp,
   type ComposerList,
-  ContextMeter,
   PickerMenu,
   TriggerList,
   triggerRowId,
@@ -56,11 +55,11 @@ function Setting({
 /**
  * The composer's foot-row controls before Send, as shadcn's Model Selector sets them: how a
  * message is delivered, then the session's model and its thinking level, each a menu where the
- * session takes a switch from here and its value alone where it does not. Beside Send stand how
- * full the context window is and the question mark that says what the box does.
+ * session takes a switch from here and its value alone where it does not. Beside Send stands the
+ * question mark that says what the box does.
  */
 export function ComposerTools({ conversation }: { conversation: Conversation }): ReactNode {
-  const { context, delivery, settings } = conversation;
+  const { delivery, settings } = conversation;
   return (
     <>
       <PickerMenu
@@ -86,7 +85,6 @@ export function ComposerTools({ conversation }: { conversation: Conversation }):
         onPick={settings.pick}
       />
       <span className="ml-auto flex items-center gap-1">
-        {context === undefined ? null : <ContextMeter {...context} />}
         <ComposerHelp />
       </span>
     </>

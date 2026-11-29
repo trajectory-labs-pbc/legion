@@ -5,7 +5,6 @@ import { onFakeClock, tick } from "../../tests/upstream";
 import {
   DashboardSkeleton,
   PageFallback,
-  PaneSkeleton,
   pageFallbackFor,
   RecordSkeleton,
   SkeletonRows,
@@ -170,20 +169,6 @@ describe("RecordSkeleton", () => {
       // The breadcrumb and the title, and nothing of the body.
       expect(lines()).toHaveLength(2);
       expect(view.container.querySelector('[data-slot="list-row-skeleton"]')).toBeNull();
-    });
-  });
-});
-
-describe("PaneSkeleton", () => {
-  test("draws three still lines after the one wait, and no sentence", async () => {
-    await onFakeClock(async () => {
-      const view = render(<PaneSkeleton label="Loading messages" />);
-      cleanups.push(() => view.unmount());
-      const lines = () => view.container.querySelectorAll('[data-slot="skeleton"]');
-      expect(lines()).toHaveLength(0);
-      await tick(250);
-      expect(lines()).toHaveLength(3);
-      expect(view.container.textContent).toBe("");
     });
   });
 });

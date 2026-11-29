@@ -10,6 +10,9 @@ export { renderWithQueries } from "@upstream-dispatch/__tests__/query-provider";
 export { stopTheLateWrite } from "@upstream-dispatch/__tests__/stop-late-write";
 export { userOnFakeClock } from "@upstream-dispatch/__tests__/user";
 export { LabelPill, StatusPill } from "@upstream-dispatch/components/Pill";
+// The live view's presence and silence texts, which the fork spells (src/data/agent-presence.ts)
+// because their page module is upstream's whole live view.
+export * as upstreamLiveView from "@upstream-dispatch/features/agent-view/AgentConversationPage";
 export { GrantsSection } from "@upstream-dispatch/features/credentials/GrantsSection";
 export { DeliverySettingsForm } from "@upstream-dispatch/features/delivery/DeliverySettingsForm";
 export { answerDraft, setAnswerDraft } from "@upstream-dispatch/features/inbox/answer-drafts";

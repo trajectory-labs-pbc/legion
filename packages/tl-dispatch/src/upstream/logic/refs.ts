@@ -1,7 +1,6 @@
 // Upstream's reference picker rules: what a pick writes into a plain text box, which keys are an
 // input method's, the words of the list's states, and the line a box shows under it.
 export { dispatchWritingBox } from "@legion/contracts";
-export { AGENT_LIST_REFILLING } from "@upstream-dispatch/api/client";
 export {
   applyInsertion,
   isCompositionKey,

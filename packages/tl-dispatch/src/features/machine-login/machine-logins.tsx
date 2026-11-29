@@ -1,4 +1,3 @@
-import { FoldMark } from "@legion/ui/blocks/group-header";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,6 +17,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@legion/ui/components/collapsible";
+import { FoldMark } from "@legion/ui/components/fold-mark";
 import { Heading } from "@legion/ui/components/heading";
 import {
   Table,

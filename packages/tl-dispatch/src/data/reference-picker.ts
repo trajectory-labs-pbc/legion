@@ -1,6 +1,6 @@
+import { AGENT_LIST_REFILLING } from "@/upstream/api";
 import { type RefPicker, useRefPicker } from "@/upstream/data-hooks";
 import {
-  AGENT_LIST_REFILLING,
   applyInsertion,
   dispatchWritingBox,
   REF_PICKER_PARTS_WORDS,

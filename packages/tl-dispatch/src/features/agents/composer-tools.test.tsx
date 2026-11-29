@@ -58,7 +58,7 @@ describe("ComposerLines", () => {
     );
   });
 
-  test("LV-59 LV-60 the row under the box names the machine, and the directory whole in its title", () => {
+  const listed = () =>
     mount(
       <ComposerLines
         hint={HINT}
@@ -67,7 +67,14 @@ describe("ComposerLines", () => {
         status={undefined}
       />
     );
+
+  test("LV-59 the row under the box names the machine the session runs on", () => {
+    listed();
     expect(screen.getByTitle("The machine this session runs on").textContent).toBe("build-host");
+  });
+
+  test("LV-60 the row under the box shows the directory, whole in its title", () => {
+    listed();
     expect(screen.getByTitle("/workspaces/planner").textContent).toBe("/workspaces/planner");
   });
 

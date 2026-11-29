@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
+import { act } from "react";
 import { commandStore } from "@/commands/command-store";
 import { liveViewsOf, readRecents, userPreferenceStorageKey } from "@/upstream/data-hooks";
 import { userAgentStateQuery } from "@/upstream/queries";
@@ -51,14 +52,17 @@ async function mount(path = "/no-such-page", client = signedInClient(), move?: M
   return view;
 }
 
-/** Mounts the shell at `path`, and gives back the move to another address, as a followed link. */
+/** Mounts the shell at `path`, and gives back the move to another address, as a followed link.
+ *  A page the move draws for the first time loads lazily, so the move waits inside `act` for it:
+ *  otherwise it lands after the test, outside `act`. */
 async function mountMovable(path: string) {
   const move: Move = {};
   const view = await mount(path, signedInClient(), move);
   const moveTo = (to: string) =>
-    settle(() => {
+    act(async () => {
       if (move.to === undefined) throw new Error("the router has not handed over its move");
       move.to(to);
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
     });
   return { view, moveTo };
 }
@@ -265,11 +269,11 @@ describe("AppShell", () => {
     await liveViewArrives();
     const opened = live();
     expect(opened?.dataset.front).toBe("true");
-    moveTo("/no-such-page");
+    await moveTo("/no-such-page");
     expect(live()).toBe(opened);
     expect(opened?.dataset.front).toBe("false");
     // Back on its address, the same view is in front again, and stops lingering.
-    moveTo("/agents/s-1/live");
+    await moveTo("/agents/s-1/live");
     expect(live()).toBe(opened);
     expect(opened?.dataset.front).toBe("true");
   });
@@ -290,7 +294,7 @@ describe("AppShell", () => {
     // In front, the conversation's header starts with it.
     expect(shows()).toHaveLength(1);
     expect(live()?.contains(shows()[0] ?? null)).toBe(true);
-    moveTo("/no-such-page");
+    await moveTo("/no-such-page");
     expect(live()?.getAttribute("data-front")).toBe("false");
     expect(shows()).toHaveLength(1);
     expect(live()?.contains(shows()[0] ?? null)).toBe(false);
@@ -332,7 +336,7 @@ describe("AppShell", () => {
     await waitFor(() => fallbacks(view, "main").length > 0);
     expect(fallbacks(view, "main")).toEqual(["Something went wrong in this page."]);
     expect(view.container.querySelector('[data-testid="sidebar"]')).not.toBeNull();
-    moveTo("/no-such-page");
+    await moveTo("/no-such-page");
     expect(fallbacks(view, "main")).toEqual([]);
   });
 
@@ -350,7 +354,7 @@ describe("AppShell", () => {
     // Only the margin's: the page and the sidebar are still drawn.
     expect(fallbacks(view)).toEqual(["Something went wrong in the margin."]);
     expect(view.container.querySelector('[data-testid="sidebar"]')).not.toBeNull();
-    moveTo("/no-such-page");
+    await moveTo("/no-such-page");
     expect(fallbacks(view)).toEqual([]);
   });
 

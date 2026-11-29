@@ -1,11 +1,12 @@
 export { Composer, type ComposerList } from "./composer";
 export { ComposerHelp } from "./composer-help";
-export { ContextMeter } from "./context-meter";
+export { Context } from "./context";
 export { JumpToLatest } from "./jump-to-latest";
 export { Message } from "./message";
 export { MessageList } from "./message-list";
 export { PendingSendLine } from "./pending-send-line";
 export { PickerMenu, type PickerOption, type PickerOptionGroup } from "./picker-menu";
-export { ToolCallLine, type ToolCallState } from "./tool-call-line";
+export { Reasoning } from "./reasoning";
+export { Tool, type ToolState } from "./tool";
 export { TriggerList, type TriggerNote, type TriggerRow, triggerRowId } from "./trigger-list";
 export { TurnsSkeleton } from "./turns-skeleton";
