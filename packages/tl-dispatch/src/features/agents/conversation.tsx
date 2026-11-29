@@ -5,6 +5,7 @@ import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
 import { Trace } from "@legion/ui/components/trace";
 import { TruncatedText } from "@legion/ui/components/truncated-text";
+import { cn } from "cn";
 import { MessagesSquareIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -12,12 +13,21 @@ import { defineActions } from "@/commands/actions";
 import { appCatalog } from "@/commands/app-catalog";
 import { useRegisterCommands } from "@/commands/use-register-commands";
 import {
-  type AgentStreamStatus,
+  type ListRead,
+  POST_MARK_WORDS,
   type Turn,
   type TurnPart,
   type TurnState,
   useAgentConversation,
 } from "@/data/agent-conversation";
+import {
+  AGENT_LIST_REFILLING,
+  NOTHING_YET_DESCRIPTION,
+  NOTHING_YET_TITLE,
+  PRESENCE,
+  type Presence,
+  type PresenceView,
+} from "@/data/agent-presence";
 import {
   Message,
   MessageBox,
@@ -28,15 +38,6 @@ import {
 } from "@/parts/conversation";
 import { Markdown } from "@/parts/markdown";
 import { AgentBreadcrumb, RecordCopies } from "@/parts/refs";
-import { POST_MARK_WORDS } from "@/upstream/logic/agents";
-
-const STATUS_WORDS: Record<AgentStreamStatus, string> = {
-  connecting: "Connecting",
-  live: "Live",
-  "not-answering": "Not answering",
-  reconnecting: "Reconnecting",
-  unavailable: "Conversation unavailable",
-};
 
 const STATE_WORDS: Record<TurnState, string> = {
   queued: "Queued",
@@ -176,6 +177,69 @@ function TurnView({ turn, now }: { turn: Turn; now: Date }): ReactNode {
   );
 }
 
+const DOT_TONE: Record<PresenceView["tone"], string> = {
+  live: "bg-success",
+  waiting: "bg-warning",
+  failed: "bg-danger",
+};
+
+/** The view's connection to the session, as a dot and words with a title (LV-4, LV-5). */
+function PresenceMark({ presence }: { presence: Presence }): ReactNode {
+  const view = PRESENCE[presence];
+  return (
+    <span className="flex min-w-0 items-center gap-1.5" title={view.title}>
+      <span aria-hidden className={cn("size-2 shrink-0 rounded-full", DOT_TONE[view.tone])} />
+      <Text className="truncate" data-testid="agent-presence" size="caption" tone="muted">
+        {view.kind === "connection" ? <span className="sr-only">Connection: </span> : null}
+        {view.label}
+      </Text>
+    </span>
+  );
+}
+
+/** A session the list holds as having missed its heartbeats, and when it was last seen (LV-6). */
+function UnresponsiveNote({ lastSeen, now }: { lastSeen: Date | undefined; now: Date }): ReactNode {
+  return (
+    <Text
+      className="shrink-0 text-warning"
+      data-testid="agent-unresponsive"
+      size="caption"
+      title={`This session has missed its heartbeats${lastSeen === undefined ? "" : ` since ${lastSeen.toLocaleString()}`}. It has not ended: it keeps its roles and claims, and messages sent to it are stored until it answers.`}
+    >
+      Unresponsive
+      {lastSeen === undefined ? null : (
+        <>
+          {" "}
+          · seen <Time now={now} value={lastSeen} />
+        </>
+      )}
+    </Text>
+  );
+}
+
+/** The live session list's read, when it did not come back current (LV-7). */
+function ListReadNote({ read }: { read: Exclude<ListRead, "current"> }): ReactNode {
+  if (read === "refilling") {
+    return (
+      <Text data-testid="agent-list-refilling" role="status" size="caption" tone="muted">
+        {AGENT_LIST_REFILLING}
+      </Text>
+    );
+  }
+  if (read === "loading") {
+    return (
+      <Text data-testid="agent-list-loading" size="caption" tone="muted">
+        Loading the live session list…
+      </Text>
+    );
+  }
+  return (
+    <Text className="text-danger" data-testid="agent-list-unreachable" size="caption">
+      Could not check the live session list — Envoy listener unreachable.
+    </Text>
+  );
+}
+
 /**
  * The live conversation with one agent: its turns as the session streams them beside what
  * Dispatch keeps, and the message box at the foot. The shell keeps the view mounted while it
@@ -192,7 +256,25 @@ export function AgentConversation({
 }): ReactNode {
   const conversation = useAgentConversation(sessionId, front);
   const now = new Date();
-  const status = conversation.working ? "Working" : STATUS_WORDS[conversation.status];
+  // Lines about the conversation as a whole: a read that failed, a stream refused, and the
+  // session's silence above the turns it still shows (LV-9, LV-10, LV-13).
+  const lines = [
+    conversation.storedFailed ? (
+      <Text className="text-danger" key="stored">
+        Could not load your messages with this session.
+      </Text>
+    ) : null,
+    conversation.status === "unavailable" ? (
+      <Text className="text-danger" data-testid="agent-stream-unavailable" key="stream">
+        This Dispatch cannot reach the session's conversation.
+      </Text>
+    ) : null,
+    conversation.silence !== undefined && conversation.turns.length > 0 ? (
+      <Text data-testid="agent-silence-line" key="silence" tone="muted">
+        {conversation.silence.notice}
+      </Text>
+    ) : null,
+  ].filter((line) => line !== null);
   return (
     <section className="flex min-h-0 flex-1 flex-col" data-testid="fork-agent-conversation">
       {front ? (
@@ -202,24 +284,38 @@ export function AgentConversation({
         breadcrumb={<AgentBreadcrumb name={conversation.agentName} />}
         end={
           <>
-            <Text size="caption" tone="muted">
-              {status}
-            </Text>
+            {conversation.presence === undefined ? null : (
+              <PresenceMark presence={conversation.presence} />
+            )}
+            {conversation.unresponsive === undefined ? null : (
+              <UnresponsiveNote lastSeen={conversation.unresponsive.lastSeen} now={now} />
+            )}
+            {conversation.listRead === "current" ? null : (
+              <ListReadNote read={conversation.listRead} />
+            )}
             {front ? <RecordCopies id={sessionId} title={conversation.agentName} /> : null}
           </>
         }
       />
       <MessageList
         label={`Conversation with ${conversation.agentName}`}
+        notice={lines.length === 0 ? undefined : lines}
         title={<RecordTitle>{conversation.agentName}</RecordTitle>}
       >
-        {conversation.turns.length === 0 && conversation.status === "connecting" ? (
+        {conversation.turns.length === 0 &&
+        conversation.status === "connecting" &&
+        conversation.silence === undefined ? (
           <TurnsSkeleton label={`Loading the conversation with ${conversation.agentName}`} />
         ) : conversation.turns.length === 0 ? (
+          // The empty slot says why it is empty (LV-12): the session's silence, or nothing yet.
           <EmptyState
-            description="This agent's next turn appears here as it happens."
+            description={
+              <span data-testid="agent-thread-empty">
+                {conversation.silence?.empty ?? NOTHING_YET_DESCRIPTION}
+              </span>
+            }
             icon={<MessagesSquareIcon />}
-            title="Nothing yet"
+            title={NOTHING_YET_TITLE}
           />
         ) : (
           conversation.turns.map((turn) => <TurnView key={turn.key} now={now} turn={turn} />)
