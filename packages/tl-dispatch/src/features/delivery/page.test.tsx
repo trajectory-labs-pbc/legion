@@ -264,6 +264,11 @@ describe("Delivery", () => {
       "Nov 1: 1 deploy, target 1, 1 pull request shipped; 1 run failed: tests",
       "Nov 2: 0 deploys, target 1, 0 pull requests shipped (so far)",
     ]);
+    // The card says in words whether each day met the target, which upstream's bars told by colour.
+    expect(pointsOf("Deploys each day")).toEqual([
+      "2026-11-01: 1 deploy, target 1 met",
+      "2026-11-02: 0 deploys, target 1 missed (so far)",
+    ]);
     expect(pointsOf("Merges and pull requests waiting for production, each day")).toEqual([
       "Nov 1: 2 merged (1 api, 1 web); 1 waiting for production at the day's end",
       "Nov 2: 1 merged, 1 rework; 2 waiting for production at the day's end (so far)",

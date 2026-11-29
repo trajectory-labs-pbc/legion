@@ -66,7 +66,8 @@ function Measures({ data }: { data: DeliveryTimelineWithMeasures }): ReactNode {
           unit="a day"
           value={measures.deploy_frequency.per_day.toFixed(1)}
         />
-        {/* The bars are on their own largest day; the target is the card's words. */}
+        {/* The bars are on their own largest day; the target is the card's words, and each day's
+            text says whether it met it, as upstream's bar colour did. */}
         <DayBars
           floor={1}
           label="Deploys each day"
@@ -74,7 +75,8 @@ function Measures({ data }: { data: DeliveryTimelineWithMeasures }): ReactNode {
           points={countPoints(
             daily,
             (day) => day.deploys,
-            (n) => (n === 1 ? "1 deploy" : `${n} deploys`)
+            (n) =>
+              `${n === 1 ? "1 deploy" : `${n} deploys`}, target ${targets.deploys_per_day} ${n >= targets.deploys_per_day ? "met" : "missed"}`
           )}
         />
       </MetricCard>
