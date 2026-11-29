@@ -3,7 +3,7 @@ import { Text } from "@legion/ui/components/text";
 import type { MouseEvent, ReactNode } from "react";
 
 import type { DeliveryDay } from "@/data/delivery";
-import { judged } from "./measures";
+import { LEAST_BAR } from "./measures";
 
 const DAY_TEXT = new Intl.DateTimeFormat("en-US", {
   month: "short",
@@ -18,8 +18,8 @@ function dayText(day: string): string {
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** A day's deploys on the daily target, with the pull requests they shipped and the runs that
- *  failed, each by the step that failed first. */
+/** A day's deploys, with the pull requests they shipped and the runs that failed, each by the
+ *  step that failed first. A day with none is the empty stub. */
 function deployPoint(day: DeliveryDay, target: number): BarPoint {
   const steps = [...new Set(day.failed.map((run) => run.step))];
   const failed =
@@ -27,12 +27,18 @@ function deployPoint(day: DeliveryDay, target: number): BarPoint {
       ? ""
       : `; ${count(day.failed.length, "run")} failed: ${steps.join(", ")}`;
   const label = `${dayText(day.day)}: ${count(day.deploys, "deploy")}, target ${target}, ${count(day.shipped, "pull request")} shipped${failed}${day.partial ? " (so far)" : ""}`;
-  return {
-    kind: judged(day.deploys, target, true),
-    label,
-    partial: day.partial,
-    value: day.deploys,
-  };
+  if (day.deploys === 0) return { kind: "empty", label, partial: day.partial };
+  return { kind: "neutral", label, partial: day.partial, value: day.deploys };
+}
+
+/** One tone of the chart's key: its swatch, then its word. */
+function KeyTone({ swatch, children }: { swatch: string; children: ReactNode }): ReactNode {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span aria-hidden className={`size-2 shrink-0 ${swatch}`} />
+      {children}
+    </span>
+  );
 }
 
 /** A day's merges, by repository, with the merged pull requests still waiting for production at
@@ -53,12 +59,12 @@ function mergePoint(day: DeliveryDay): BarPoint {
 }
 
 /**
- * The window's deploys and merges on one row of days, across the content's width: a lane of the
- * deploys a day on the daily target, met or missed, and a lane of the merges, with what still
- * waits for production behind them. Each day's tooltip says what upstream's timeline showed at
- * its instants: the pull requests shipped, the failed runs by their step, the merges by
- * repository and the rework. A click on a day's column narrows the window to that day, in place of
- * upstream's drag.
+ * The window's deploys and merges on one row of days, across the content's width, under a key of
+ * its tones, today's pale bar among them, and the daily target in words: a lane of the deploys a day and a lane of the
+ * merges, with what still waits for production behind them, each lane on its own largest day.
+ * Each day's tooltip says what upstream's timeline showed at its instants: the pull requests
+ * shipped, the failed runs by their step, the merges by repository and the rework. A click on a
+ * day's column narrows the window to that day, in place of upstream's drag.
  */
 export function DeliveryTimeline({
   days,
@@ -89,15 +95,28 @@ export function DeliveryTimeline({
   );
   return (
     <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2">
+      <Text
+        className="col-span-2 flex flex-wrap items-center gap-x-3 gap-y-1"
+        data-slot="delivery-timeline-key"
+        render={<p />}
+        size="caption"
+        tone="muted"
+      >
+        <KeyTone swatch="bg-faint-foreground">Deployed or merged</KeyTone>
+        <KeyTone swatch="bg-track">Waiting for production</KeyTone>
+        {/* BarSeries fades the day still running to 40 %, as upstream's partial bar. */}
+        <KeyTone swatch="bg-faint-foreground opacity-40">Pale: today, so far</KeyTone>
+        <span>Target {count(target, "deploy")} a day</span>
+      </Text>
       <Text size="caption" tone="muted">
         Deploys
       </Text>
       {lane(
         <BarSeries
-          floor={Math.max(1, target)}
+          floor={1}
           label="Deploys and failed runs, each day"
+          least={LEAST_BAR}
           points={days.map((day) => deployPoint(day, target))}
-          target={target}
         />
       )}
       <Text size="caption" tone="muted">
@@ -107,6 +126,7 @@ export function DeliveryTimeline({
         <BarSeries
           floor={1}
           label="Merges and pull requests waiting for production, each day"
+          least={LEAST_BAR}
           points={days.map(mergePoint)}
         />
       )}

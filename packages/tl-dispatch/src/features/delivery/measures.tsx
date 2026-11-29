@@ -1,9 +1,7 @@
 import { MetricFigure } from "@legion/ui/blocks/metric-grid";
-import { EmptyState } from "@legion/ui/blocks/states";
 import { Badge } from "@legion/ui/components/badge";
 import { type BarPoint, BarSeries } from "@legion/ui/components/bar-series";
 import { Text } from "@legion/ui/components/text";
-import { RocketIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
 import { isDeliveryNotConfigured } from "@/data/delivery";
@@ -64,6 +62,25 @@ export function dayPoints<Day extends { day: string; partial: boolean }>(
   });
 }
 
+/** The fewest pixels a day with a count above 0 is high, so one deploy is a bar, not a dash. */
+export const LEAST_BAR = 4;
+
+/** One bar a day for a count with no verdict a day, on a scale of its own largest day: a day of 0
+ *  is the empty stub, quieter than any bar. */
+export function countPoints<Day extends { day: string; partial: boolean }>(
+  days: readonly Day[] | null,
+  value: (day: Day) => number,
+  text: (value: number) => string
+): BarPoint[] {
+  return (days ?? []).map((day) => {
+    const v = value(day);
+    const label = `${day.day}: ${text(v)}${day.partial ? " (so far)" : ""}`;
+    return v === 0
+      ? { kind: "empty", label, partial: day.partial }
+      : { kind: "neutral", label, partial: day.partial, value: v };
+  });
+}
+
 /** A card's figure: its value with its unit word and second line. With nothing measured it is
  *  "No data" in muted body text, with no unit word and no second line. */
 export function Figure({
@@ -101,17 +118,19 @@ export function DayBars({
   points,
   floor,
   target,
+  least,
   label,
 }: {
   points: readonly BarPoint[];
   floor: number;
   target?: number;
+  least?: number;
   label: string;
 }): ReactNode {
   return (
     <ChartSlot>
       {points.length === 0 ? null : (
-        <BarSeries floor={floor} label={label} points={points} target={target} />
+        <BarSeries floor={floor} label={label} least={least} points={points} target={target} />
       )}
     </ChartSlot>
   );
@@ -146,28 +165,28 @@ export function DeliveryHeader({
   );
 }
 
+/** Whether Dispatch refused `read` because it has no delivery settings. The refusal is kept while
+ *  the read is tried again, so what a page draws in its place stays. */
+export function isNotSetUp<T>(read: Read<T>): boolean {
+  return read.state === "error" && isDeliveryNotConfigured(read.error);
+}
+
 /** A delivery read: the cards' outlines while it loads, as the route's fallback draws them (ES4),
- *  an empty state where Dispatch has no delivery settings, else the read. `noun` names one thing
+ *  `setUp` where Dispatch has no delivery settings, else the read. `noun` names one thing
  *  ("the pipeline"), so its failure says "it". */
 export function DeliveryRead<T>({
   read,
   noun,
+  setUp,
   children,
 }: {
   read: Read<T>;
   noun: string;
+  setUp: ReactNode;
   children: (data: T) => ReactNode;
 }): ReactNode {
   if (read.state === "loading") return <DashboardSkeleton label={`Loading ${noun}`} />;
-  if (read.state === "error" && isDeliveryNotConfigured(read.error)) {
-    return (
-      <EmptyState
-        description="Delivery reads the deploy workflow its settings name, and none is set."
-        icon={<RocketIcon />}
-        title="Delivery is not set up"
-      />
-    );
-  }
+  if (isNotSetUp(read)) return setUp;
   return (
     <ReadView noun={noun} one read={read}>
       {children}

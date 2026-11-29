@@ -1,15 +1,3 @@
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-  createAlertDialogHandle,
-} from "@legion/ui/components/alert-dialog";
 import { Badge } from "@legion/ui/components/badge";
 import { Button } from "@legion/ui/components/button";
 import {
@@ -19,33 +7,13 @@ import {
 } from "@legion/ui/components/collapsible";
 import { FoldMark } from "@legion/ui/components/fold-mark";
 import { Heading } from "@legion/ui/components/heading";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@legion/ui/components/table";
 import { TruncatedText } from "@legion/ui/components/truncated-text";
 import { textBoxClass, textVariants } from "@legion/ui/lib/typography";
-import { useQuery } from "@tanstack/react-query";
-import { Fragment, memo, type ReactNode, useRef, useState } from "react";
-import { ReadFailure, readFailureOf, refreshFailureOf } from "@/data/read-failure";
-import { WriteFailure } from "@/data/write-failure";
-import { TableSkeleton } from "@/loading/table-skeleton";
-import type { LauncherCredentialResp } from "@/upstream/contract";
-import { machineName } from "@/upstream/logic/machine-login";
-import { machineLoginsQuery } from "@/upstream/queries";
-import { type FocusFallback, firstUsable, useFocusKeeper } from "@/upstream/shell";
+import { memo, type ReactNode, useRef } from "react";
+import { type LauncherCredentialResp, machineName, useMachineLogins } from "@/data/machine-logins";
+import { type RevocableColumn, RevocableTable, type RevokeQuestion } from "@/parts/revocable";
 import { Timestamp } from "@/upstream/widgets/timestamp";
-import { refusedNote } from "@/upstream/writes";
-import { isListed, type Revoke, useRevoke } from "./use-revoke";
 
-type RevokeQuestion = ReturnType<typeof createAlertDialogHandle<LauncherCredentialResp>>;
-
-const HEADINGS = ["Machine", "Credential", "Approved by", "Issued", "Expires"] as const;
-const MUTED = textVariants({ tone: "muted" });
 const CUT_CELL = "w-1/4 max-w-0";
 
 // A pod login (`person` set) and a service's token login have no approver.
@@ -73,100 +41,19 @@ function revokeOutcome(login: LauncherCredentialResp): string {
   return `Every session it started, its worker pods included, ends at once, and a running pod stays without secrets until it is replaced; ${login.service} logs in again with its Kubernetes token, for the pods it launches next, unless ${login.subject} is removed from the broker's BROKER_SERVICE_LOGINS.`;
 }
 
-/** A row's Revoke, which asks first; it waits while another row's revoke is out. */
-function RevokeButton({
-  login,
-  question,
-  revoke,
-  row,
-}: {
-  login: LauncherCredentialResp;
-  question: RevokeQuestion;
-  revoke: Revoke;
-  /** The row's place in the list, which the focus reads once the row goes. */
-  row: number;
-}): ReactNode {
-  const pending = revoke.pending?.credential_id === login.credential_id;
-  return (
-    <AlertDialogTrigger
-      handle={question}
-      payload={login}
-      render={
-        <Button
-          aria-label={`Revoke ${loginName(login)}`}
-          data-row-revoke={row}
-          disabled={revoke.pending !== undefined && !pending}
-          loading={pending}
-          size="sm"
-          variant="outline"
-        />
-      }
-    >
-      Revoke
-    </AlertDialogTrigger>
-  );
-}
+const question = (login: LauncherCredentialResp): RevokeQuestion => ({
+  title: `Revoke ${machineName(login)}?`,
+  description: `Credential ${login.credential_id}. ${revokeOutcome(login)}`,
+});
 
-/** The one question every row's Revoke asks, about the login that row passed it. */
-function RevokeQuestionDialog({
-  finalFocus,
-  question,
-  revoke,
-}: {
-  finalFocus: (login: LauncherCredentialResp) => HTMLElement | true | undefined;
-  question: RevokeQuestion;
-  revoke: Revoke;
-}): ReactNode {
-  return (
-    <AlertDialog handle={question}>
-      {({ payload: login }) =>
-        login === undefined ? null : (
-          <AlertDialogContent finalFocus={() => finalFocus(login)}>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Revoke {machineName(login)}?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Credential {login.credential_id}. {revokeOutcome(login)}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction onClick={() => revoke.send(login)} variant="destructive">
-                Revoke
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        )
-      }
-    </AlertDialog>
-  );
-}
-
-function LoginRows({
-  logins,
-  newCredential,
-  question,
-  revoke,
-}: {
-  logins: readonly LauncherCredentialResp[];
-  newCredential: string | undefined;
-  question: RevokeQuestion;
-  revoke: Revoke;
-}): ReactNode {
-  const span = HEADINGS.length + 1;
-  if (logins.length === 0) {
-    return (
-      <TableRow>
-        <TableCell className={MUTED} colSpan={span}>
-          No live machine logins.
-        </TableCell>
-      </TableRow>
-    );
-  }
-  const { refused } = revoke;
-  return logins.map((login, row) => (
-    <Fragment key={login.credential_id}>
-      <TableRow>
-        <TableCell className={textVariants({ className: CUT_CELL, weight: "medium" })}>
+/** The table's columns; the credential `newCredential` names is marked New. */
+function columns(newCredential: string | undefined): RevocableColumn<LauncherCredentialResp>[] {
+  return [
+    {
+      header: "Machine",
+      className: CUT_CELL,
+      cell: (login) => (
+        <>
           <TruncatedText text={machineName(login)} />
           {login.expired ? (
             <span
@@ -179,8 +66,13 @@ function LoginRows({
               expired, sessions still running
             </span>
           ) : null}
-        </TableCell>
-        <TableCell className={MUTED}>
+        </>
+      ),
+    },
+    {
+      header: "Credential",
+      cell: (login) => (
+        <>
           <span className={textVariants({ className: "font-mono", size: "caption" })}>
             {login.credential_id}
           </span>
@@ -189,77 +81,43 @@ function LoginRows({
               New
             </Badge>
           ) : null}
-        </TableCell>
-        <TableCell className={textVariants({ className: CUT_CELL, tone: "muted" })}>
-          <TruncatedText text={approvedBy(login)} />
-        </TableCell>
-        <TableCell className={MUTED}>
-          <Timestamp at={login.issued_at} className="whitespace-nowrap tabular-nums" />
-        </TableCell>
-        <TableCell className={MUTED}>
-          <Timestamp at={login.expires_at} className="whitespace-nowrap tabular-nums" />
-        </TableCell>
-        <TableCell className="text-right">
-          <RevokeButton login={login} question={question} revoke={revoke} row={row} />
-        </TableCell>
-      </TableRow>
-      {refused?.credential_id === login.credential_id ? (
-        <TableRow>
-          <TableCell className="whitespace-normal" colSpan={span}>
-            <WriteFailure
-              anew="Pressing Revoke again sends a new revoke."
-              error={revoke.error}
-              refused={(error) => refusedNote(`revoke ${loginName(refused)}`, error)}
-              what={`the revoke of ${loginName(refused)}`}
-            />
-          </TableCell>
-        </TableRow>
-      ) : null}
-    </Fragment>
-  ));
+        </>
+      ),
+    },
+    {
+      header: "Approved by",
+      className: CUT_CELL,
+      cell: (login) => <TruncatedText text={approvedBy(login)} />,
+    },
+    {
+      header: "Issued",
+      cell: (login) => (
+        <Timestamp at={login.issued_at} className="whitespace-nowrap tabular-nums" />
+      ),
+    },
+    {
+      header: "Expires",
+      cell: (login) => (
+        <Timestamp at={login.expires_at} className="whitespace-nowrap tabular-nums" />
+      ),
+    },
+  ];
 }
 
-const rowOf = (revoke: HTMLElement | null | undefined) => Number(revoke?.dataset.rowRevoke ?? 0);
-
-/** Where the focus goes once a revoked row takes its Revoke away: the Revoke now drawn in row `at`
- *  (the next row's), else the nearest one before it, else `above`. */
-function afterRevoke(root: HTMLElement | null, above: HTMLElement | null, at = 0) {
-  const revokes = [...(root?.querySelectorAll<HTMLElement>("[data-row-revoke]") ?? [])];
-  const before = revokes.filter((revoke) => rowOf(revoke) < at).reverse();
-  return firstUsable(...revokes.filter((revoke) => rowOf(revoke) >= at), ...before, above);
-}
-
-/** The machine logins the viewer may revoke that can still reach a secret; `newCredential` is the
- *  one this page just approved, marked New. Memoized, so a keystroke in the page's code field
- *  does not draw every row again. */
+/** The machine logins the viewer may revoke that can still reach a secret, on the revocable table
+ *  Settings' grants and sign-ins use; `newCredential` is the one this page just approved, marked
+ *  New. Once the last Revoke goes, the focus moves to the explanation's toggle above the table.
+ *  Memoized, so a keystroke in the page's code field does not draw every row again. */
 export const MachineLogins = memo(function MachineLogins({
   newCredential,
 }: {
   newCredential?: string;
 }): ReactNode {
-  const logins = useQuery({ ...machineLoginsQuery(), select: (data) => data.credentials ?? [] });
-  // The refusal follows the rows shown, which come from the same query.
-  const revoke = useRevoke(logins.data);
-  const [question] = useState(createAlertDialogHandle<LauncherCredentialResp>);
-  const section = useRef<HTMLElement>(null);
+  const logins = useMachineLogins();
   const howTrigger = useRef<HTMLButtonElement>(null);
-  const fallbacks: readonly FocusFallback[] = [
-    // The gone row keeps its Revoke, which names the row it stood in.
-    ({ lost, root }) => {
-      const gone = lost.closest("tr")?.querySelector<HTMLElement>("[data-row-revoke]");
-      return afterRevoke(root, howTrigger.current, rowOf(gone));
-    },
-  ];
-  useFocusKeeper(section, fallbacks);
-  // Back to its row's Revoke, else, once a revoke took the row, the first listed Revoke: the
-  // question knows its login, not the row the login stood in.
-  const finalFocus = (login: LauncherCredentialResp) =>
-    isListed(logins.data, login) || afterRevoke(section.current, howTrigger.current);
-  const fault = readFailureOf(logins);
-  const refreshFault = refreshFailureOf(logins);
   return (
     // A block of the text box, on its measure (IV2); the table's text starts on its edge (GP2).
-    <section aria-labelledby="machine-logins-heading" className="flex flex-col gap-3" ref={section}>
+    <section aria-labelledby="machine-logins-heading" className="flex flex-col gap-3">
       <div className="flex flex-col gap-2">
         <Heading id="machine-logins-heading" size="group">
           Machine logins
@@ -285,39 +143,16 @@ export const MachineLogins = memo(function MachineLogins({
           </CollapsibleContent>
         </Collapsible>
       </div>
-      {refreshFault !== undefined ? (
-        <ReadFailure fault={refreshFault} noun="the latest machine logins" />
-      ) : null}
-      {logins.data !== undefined ? (
-        // A table is no card's content (SU3): it sits on the panel, a line under its header only.
-        <Table>
-          <TableHeader>
-            <TableRow>
-              {HEADINGS.map((heading) => (
-                <TableHead key={heading} scope="col">
-                  {heading}
-                </TableHead>
-              ))}
-              <TableHead scope="col">
-                <span className="sr-only">Actions</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            <LoginRows
-              logins={logins.data}
-              newCredential={newCredential}
-              question={question}
-              revoke={revoke}
-            />
-          </TableBody>
-        </Table>
-      ) : fault !== undefined ? (
-        <ReadFailure fault={fault} noun="machine logins" />
-      ) : (
-        <TableSkeleton headings={[...HEADINGS, ""]} label="Loading machine logins" />
-      )}
-      <RevokeQuestionDialog finalFocus={finalFocus} question={question} revoke={revoke} />
+      <RevocableTable
+        above={howTrigger}
+        columns={columns(newCredential)}
+        empty="No live machine logins."
+        list={logins}
+        noun="machine logins"
+        question={question}
+        rowKey={(login) => login.credential_id}
+        rowName={loginName}
+      />
     </section>
   );
 });

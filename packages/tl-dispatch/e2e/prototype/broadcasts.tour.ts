@@ -1,5 +1,6 @@
-// The prototype's broadcasts surface: the Broadcasts list, a peek at one broadcast, and that
-// broadcast's page, whose three recipients answered, failed and are still waiting.
+// The prototype's broadcasts surface: the Broadcasts list, a peek at one broadcast, that
+// broadcast's page, whose three recipients answered, failed and are still waiting, and the Agents
+// page's composer over the strip of its sends.
 import { randomUUID } from "node:crypto";
 import { type FakeSession, setLiveSessions } from "../../../dispatch/e2e/agents";
 import { createBroadcast, replyToMessageDelivery } from "../../../dispatch/e2e/api";
@@ -24,9 +25,54 @@ const ROLLOUT = [
   "- and what you need from a person.",
 ].join("\n");
 
+/** Selects the Planner and the Indexer on the Agents page, and no other agent. A row's box shows
+ *  once a selection exists (LR6), so with none, `x` on the first row starts one. */
+async function selectTwo(page: Page) {
+  const box = (title: string) => page.getByRole("checkbox", { name: `Select ${title}` });
+  if (!(await box("Planner").isVisible())) {
+    await page.keyboard.press("j");
+    await page.keyboard.press("x");
+  }
+  await box("Planner").setChecked(true);
+  await box("Indexer").setChecked(true);
+  await box("Runbook writer").setChecked(false);
+}
+
+/** The Agents page's composer with two agents selected and a draft, over a Sends strip of one
+ *  made broadcast. Dispatch's answer to the first send is held until the second is composed, so
+ *  the page stays when it lands, as it does for a reader already writing the next one. */
+async function composeOverASend(page: Page) {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/v1/broadcasts", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    await held;
+    return route.fallback();
+  });
+  const message = page.getByRole("combobox", { name: "Broadcast message" });
+  try {
+    await selectTwo(page);
+    await message.fill("Pause new merges until the deploy finishes.");
+    await page.getByRole("button", { name: "Send to 2" }).click();
+    await selectTwo(page);
+    await message.fill("Reply with what you are on, and what blocks you.");
+  } finally {
+    release();
+  }
+  const sends = page.getByRole("region", { name: "Sends" });
+  await expect(sends.getByRole("link", { name: "Sent to 2 agents" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Broadcast to 2 of 2 selected" })).toBeVisible();
+  await page.unroute("**/api/v1/broadcasts");
+}
+
 /** The list once its rows show. */
 async function listReady(page: Page) {
-  await expect(page.getByRole("heading", { level: 1, name: "Broadcasts" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Broadcasts", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page"
+  );
   await expect(page.getByRole("link", { name: /Before Friday's release/ })).toBeVisible();
 }
 
@@ -82,6 +128,16 @@ export const tour: TourSurface = {
           await expect(page.getByTestId("broadcast-recipient")).toHaveCount(3);
           await expect(page.getByText("Two issues left, both in review.")).toBeVisible();
         },
+      },
+      {
+        name: "composer",
+        path: "/agents",
+        ready: async (page) => {
+          await expect(page.getByRole("heading", { level: 1, name: "Agents" })).toBeVisible();
+          // A row's box is hidden until a selection exists, so the row's link is what shows.
+          await expect(page.getByRole("link", { name: /^Indexer / })).toBeVisible();
+        },
+        open: composeOverASend,
       },
     ];
   },

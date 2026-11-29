@@ -15,8 +15,8 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { type LegionDaemonSettings, useLegionDaemonSettings } from "@/data/legion-daemons";
 import { ReadFailure } from "@/data/read-failure";
 import { TableSkeleton } from "@/loading/table-skeleton";
+import { FailedWriteAlert } from "@/parts/failed-write";
 import { Timestamp } from "@/upstream/widgets/timestamp";
-import { FailedWriteAlert } from "./failed-write";
 import { ProjectSelect } from "./project-select";
 
 const HEADINGS = ["Project", "Daemon state URL", "Changed"] as const;

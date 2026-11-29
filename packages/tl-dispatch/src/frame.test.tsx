@@ -18,6 +18,7 @@ import { setWidth } from "../tests/viewport";
 // in the panel and read what the cascade gives it.
 
 const FRAME_CSS = readFileSync(join(PACKAGE_ROOT, "src/frame.css"), "utf8");
+const REPAINT_CSS = readFileSync(join(PACKAGE_ROOT, "src/repaint.css"), "utf8");
 /** The weight upstream's field labels set with `font-medium`; no Tailwind loads here. */
 const LABEL_WEIGHT = "label { font-weight: 500; }";
 
@@ -209,6 +210,7 @@ test("the margin has one line at its left: the resize handle beside the sheet's 
     const shell = document.body.appendChild(document.createElement("div"));
     shell.dataset.testid = "desktop-margin-shell";
     const handle = shell.appendChild(document.createElement("hr"));
+    handle.setAttribute("aria-controls", "review-margin");
     handle.setAttribute("aria-orientation", "vertical");
     handle.className = `border-0 border-l ${borderDefault}`;
     const sheet = shell.appendChild(document.createElement("div"));
@@ -220,6 +222,36 @@ test("the margin has one line at its left: the resize handle beside the sheet's 
   };
   expect(draw(false)).toEqual(["rgb(226, 232, 240)", "rgb(226, 232, 240)"]);
   expect(draw(true)).toEqual(["transparent", "rgb(226, 232, 240)"]);
+});
+
+test("the handle's clear line outweighs repaint.css's theme border on upstream's slate edges", () => {
+  // Both sheets are outside any layer and frame.css loads after repaint.css, so frame.css wins at
+  // an equal or heavier selector. happy-dom does not weigh `:not()` as a browser does, so the
+  // winner is worked out from the selectors; a selector matches here without its `:not()`, which
+  // only excludes a hovered or focused edge.
+  const shell = document.body.appendChild(document.createElement("div"));
+  cleanups.push(() => shell.remove());
+  shell.dataset.testid = "desktop-margin-shell";
+  const handle = shell.appendChild(document.createElement("hr"));
+  handle.setAttribute("aria-controls", "review-margin");
+  handle.setAttribute("aria-orientation", "vertical");
+  handle.className = `border-0 border-l ${borderDefault}`;
+  const heaviest = (css: string, properties: readonly string[]) =>
+    Math.max(
+      -1,
+      ...parseCss(css)
+        .declarations.filter(
+          ({ property, context }) => properties.includes(property) && context.length === 1
+        )
+        .flatMap(({ context }) => split(context[0] ?? "", ","))
+        .filter((selector) =>
+          handle.matches(selector.replace(/:not\((?:[^()]|\([^()]*\))*\)/g, ""))
+        )
+        .map(specificity)
+    );
+  const repaint = heaviest(REPAINT_CSS, ["border-color", "border-left-color"]);
+  expect(repaint).toBeGreaterThan(-1);
+  expect(heaviest(FRAME_CSS, ["border-left-color"])).toBeGreaterThanOrEqual(repaint);
 });
 
 /** Loads `css` at `width`, and puts the document back after the test. */

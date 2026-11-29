@@ -1,8 +1,11 @@
 import { ListRow } from "@legion/ui/blocks/list-row";
 import { MetricCard, MetricGrid } from "@legion/ui/blocks/metric-grid";
+import { SettingsSection } from "@legion/ui/blocks/settings-section";
 import { Heading } from "@legion/ui/components/heading";
+import { StateGlyph, type StateShape } from "@legion/ui/components/state-glyph";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
+import { textBoxClass } from "@legion/ui/lib/typography";
 import { cn } from "@legion/ui/lib/utils";
 import { type ReactNode, useState } from "react";
 
@@ -20,16 +23,20 @@ import {
   useDeliveryTimeline,
 } from "@/data/delivery";
 import { useAddress } from "@/navigation/hooks";
+import { DeliverySettingsForm } from "@/parts/delivery-settings";
 import { PullRequestLink, PullRequestRef } from "@/parts/refs";
 import { useDocumentTitle } from "@/upstream/shell";
 import {
   ChartSlot,
+  countPoints,
   DayBars,
   DeliveryHeader,
   DeliveryRead,
   dayPoints,
   ExternalLink,
   Figure,
+  isNotSetUp,
+  LEAST_BAR,
   minutesText,
   percentText,
   Verdict,
@@ -59,14 +66,18 @@ function Measures({ data }: { data: DeliveryTimelineWithMeasures }): ReactNode {
           unit="a day"
           value={measures.deploy_frequency.per_day.toFixed(1)}
         />
+        {/* The bars are on their own largest day; the target is the card's words, and each day's
+            text says whether it met it, as upstream's bar colour did. */}
         <DayBars
-          floor={Math.max(1, targets.deploys_per_day)}
+          floor={1}
           label="Deploys each day"
-          points={dayPoints(daily, (day) => day.deploys, String, {
-            higher: true,
-            target: targets.deploys_per_day,
-          })}
-          target={targets.deploys_per_day}
+          least={LEAST_BAR}
+          points={countPoints(
+            daily,
+            (day) => day.deploys,
+            (n) =>
+              `${n === 1 ? "1 deploy" : `${n} deploys`}, target ${targets.deploys_per_day} ${n >= targets.deploys_per_day ? "met" : "missed"}`
+          )}
         />
       </MetricCard>
       <MetricCard
@@ -177,11 +188,12 @@ function MergeRow({
   );
 }
 
-const RUN_DOTS: Record<RunOutcome, string> = {
-  failed: "bg-danger",
-  deployed: "bg-success",
-  running: "bg-faint-foreground",
-  stopped: "bg-faint-foreground",
+/** Each outcome's state glyph and its name, as the app's other states draw (SU2). */
+const RUN_GLYPHS: Record<RunOutcome, { shape: StateShape; label: string }> = {
+  failed: { shape: { kind: "cross" }, label: "Failed" },
+  deployed: { shape: { kind: "check" }, label: "Deployed" },
+  running: { shape: { kind: "pie", level: 2 }, label: "Running" },
+  stopped: { shape: { kind: "empty" }, label: "Stopped" },
 };
 
 /** What a run did, as its row says it after its number. */
@@ -194,7 +206,7 @@ function runText(run: DeliveryRun, outcome: RunOutcome): string {
   return outcome === "running" ? "running" : (run.conclusion ?? "stopped");
 }
 
-/** A deploy run as one row: its outcome's colour, its number and what it did, then its commit and
+/** A deploy run as one row: its outcome's glyph, its number and what it did, then its commit and
  *  when it started. Below 768 px the end keeps the time. The row opens the run. */
 function RunRow({ run, now }: { run: DeliveryRun; now: Date }): ReactNode {
   const outcome = runOutcome(run);
@@ -208,9 +220,7 @@ function RunRow({ run, now }: { run: DeliveryRun; now: Date }): ReactNode {
           <Time now={now} value={new Date(run.started_at)} />
         </span>
       }
-      leading={
-        <span aria-hidden className={cn("size-2 shrink-0 rounded-full", RUN_DOTS[outcome])} />
-      }
+      leading={<StateGlyph {...RUN_GLYPHS[outcome]} />}
       render={<ExternalLink href={run.url} />}
       title={
         <span className="flex min-w-0 items-baseline gap-2">
@@ -295,19 +305,37 @@ export function DeliveryBody({ data }: { data: DeliveryTimelineWithMeasures }): 
   );
 }
 
+/** Delivery before Dispatch has its settings: the settings form, empty, in the timeline's place.
+ *  A save brings the timeline, as Dispatch answers the page's live read once they exist. */
+function DeliverySetUp(): ReactNode {
+  return (
+    <div className={cn(textBoxClass, "min-h-0 flex-1 overflow-y-auto px-gutter py-6")}>
+      <SettingsSection
+        description="Once set, this page shows the merged pull requests of the authors you name, the production deploys that shipped them, and the pipeline failures in between."
+        id="delivery-set-up"
+        title="Set up the delivery timeline"
+      >
+        <DeliverySettingsForm initial={null} />
+      </SettingsSection>
+    </div>
+  );
+}
+
 /** `/delivery`: the window's measures on their targets, the timeline of its merges and deploys,
  *  and its runs and merges as rows. `window`, or `from` and `to`, name the window as upstream reads
- *  and writes them, and the header's control sets it. */
+ *  and writes them, and the header's control sets it; until Delivery is set up, the page holds the
+ *  settings form and no window. */
 export function DeliveryPage(): ReactNode {
   useDocumentTitle("Delivery · Dispatch");
   const { search } = useAddress();
   const read = useDeliveryTimeline(search);
   const { control, range } = useWindowControl();
+  const notSetUp = isNotSetUp(read);
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      <DeliveryHeader current="delivery" end={control} />
-      {range}
-      <DeliveryRead noun="the delivery timeline" read={read}>
+      <DeliveryHeader current="delivery" end={notSetUp ? null : control} />
+      {notSetUp ? null : range}
+      <DeliveryRead noun="the delivery timeline" read={read} setUp={<DeliverySetUp />}>
         {(data) => <DeliveryBody data={data} />}
       </DeliveryRead>
     </section>

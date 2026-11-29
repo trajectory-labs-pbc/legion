@@ -22,23 +22,24 @@
   scroll-margin-top: calc(var(--spacing) * 16);
 }
 
-/* The page, section and group headings: 20, 16 and 14 px. */
+/* The page, section and group headings: 20, 16 and 14 px, each 24 px under the text before it
+   and 12 px over its own (GP4), so it reads with the text it heads. */
 .tl-markdown[data-size="reading"] .dispatch-markdown h1 {
   font-size: var(--text-xl);
   line-height: var(--text-xl--line-height);
-  margin: calc(var(--spacing) * 8) 0 calc(var(--spacing) * 3);
+  margin: calc(var(--spacing) * 6) 0 calc(var(--spacing) * 3);
 }
 
 .tl-markdown[data-size="reading"] .dispatch-markdown h2 {
   font-size: var(--text-base);
   line-height: var(--text-base--line-height);
-  margin: calc(var(--spacing) * 8) 0 calc(var(--spacing) * 2);
+  margin: calc(var(--spacing) * 6) 0 calc(var(--spacing) * 3);
 }
 
 .tl-markdown[data-size="reading"] .dispatch-markdown :where(h3, h4) {
   font-size: var(--text-sm);
   line-height: var(--text-sm--line-height);
-  margin: calc(var(--spacing) * 6) 0 calc(var(--spacing) * 2);
+  margin: calc(var(--spacing) * 6) 0 calc(var(--spacing) * 3);
 }
 
 .tl-markdown .dispatch-markdown :where(p, ul, ol) {
@@ -101,6 +102,17 @@
 .tl-markdown .dispatch-markdown pre code {
   font-size: inherit;
   line-height: inherit;
+}
+
+/* Code in the reading text, in proportion to its 16 px body as the chat's is to its own: a block
+   14 px on a 22 px line, and inline code 14 px. */
+.tl-markdown[data-size="reading"] .dispatch-markdown pre {
+  font-size: var(--text-sm);
+  line-height: calc(var(--spacing) * 5.5);
+}
+
+.tl-markdown[data-size="reading"] .dispatch-markdown :not(pre) > code {
+  font-size: var(--text-sm);
 }
 
 /* A code block in a chat turn: 13 px on a 20 px line, 12 px by 16 px in from its edge. */

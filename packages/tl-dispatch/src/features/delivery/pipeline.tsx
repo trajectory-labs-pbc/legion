@@ -1,8 +1,11 @@
 import { ListRow } from "@legion/ui/blocks/list-row";
 import { MetricCard, MetricGrid } from "@legion/ui/blocks/metric-grid";
+import { EmptyState } from "@legion/ui/blocks/states";
+import { Button } from "@legion/ui/components/button";
 import { Heading } from "@legion/ui/components/heading";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
+import { RocketIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 
 import {
@@ -12,6 +15,7 @@ import {
   usePipeline,
 } from "@/data/delivery";
 import { usePageSearch } from "@/navigation/hooks";
+import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
 import { useDocumentTitle } from "@/upstream/shell";
 import {
@@ -169,6 +173,23 @@ export function PipelineBody({ data }: { data: DeliveryPipelineResponse }): Reac
   );
 }
 
+/** Pipeline before Dispatch has the delivery settings, which name the workflows it reads: a link
+ *  to Delivery, which holds the form that sets them. */
+function PipelineSetUp(): ReactNode {
+  return (
+    <EmptyState
+      action={
+        <Button render={<PageLink page={routes.delivery.delivery} />} size="sm" variant="outline">
+          Set up the delivery timeline
+        </Button>
+      }
+      description="The Pipeline page reads the delivery timeline's deploy repository and workflows."
+      icon={<RocketIcon />}
+      title="Delivery is not set up"
+    />
+  );
+}
+
 /** `/pipeline`: the seven days to now, or to the day `?at=` pins, as cards and job rows. */
 export function PipelinePage(): ReactNode {
   useDocumentTitle("Pipeline · Dispatch");
@@ -177,7 +198,7 @@ export function PipelinePage(): ReactNode {
   return (
     <section className="flex min-h-0 flex-1 flex-col">
       <DeliveryHeader current="pipeline" />
-      <DeliveryRead noun="the pipeline" read={read}>
+      <DeliveryRead noun="the pipeline" read={read} setUp={<PipelineSetUp />}>
         {(data) => <PipelineBody data={data} />}
       </DeliveryRead>
     </section>

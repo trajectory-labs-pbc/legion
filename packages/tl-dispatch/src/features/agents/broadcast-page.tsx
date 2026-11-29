@@ -12,6 +12,7 @@ import type { ReactNode } from "react";
 
 import {
   type BroadcastFacts,
+  broadcastTitle,
   type RecipientFacts,
   type ReplyFacts,
   useBroadcast,
@@ -28,25 +29,36 @@ import { PageFailure } from "@/parts/read-view";
 import { ActorRef, AgentLink, BroadcastBreadcrumb } from "@/parts/refs";
 import { useDocumentTitle } from "@/upstream/shell";
 
-import { CopyMark } from "./broadcast-mark";
+import { CopyMark, copyWord } from "./broadcast-mark";
 
-const recipientsWords = (count: number) => `${count} ${count === 1 ? "agent" : "agents"}`;
-
-/** A reply in a recipient's thread: who wrote it and when, then its text. */
-function Reply({ reply, now }: { reply: ReplyFacts; now: Date }): ReactNode {
+/** A reply in a recipient's thread, at the 14 px of a list (TY9). The recipient's head line
+ *  already names the session and when it answered, so only a reply someone else wrote, such as
+ *  the sender, says who and when. */
+function Reply({
+  reply,
+  sessionId,
+  now,
+}: {
+  reply: ReplyFacts;
+  sessionId: string;
+  now: Date;
+}): ReactNode {
+  const theirs = reply.author.kind === "session" && reply.author.id === sessionId;
   return (
-    <article className="flex flex-col gap-1">
-      <Text className="flex flex-wrap items-center gap-1" size="caption" tone="muted">
-        <ActorRef actor={reply.author} variant="inline" />
-        <Time now={now} value={reply.at} />
-      </Text>
+    <Text className="flex flex-col gap-1" render={<article />}>
+      {theirs ? null : (
+        <Text className="flex flex-wrap items-center gap-1" size="caption" tone="muted">
+          <ActorRef actor={reply.author} variant="inline" />
+          <Time now={now} value={reply.at} />
+        </Text>
+      )}
       <Markdown
         markdown={reply.body.markdown}
         source={reply.body.source}
         surface="broadcast-recipient-reply"
         tree={reply.body.tree}
       />
-    </article>
+    </Text>
   );
 }
 
@@ -59,7 +71,9 @@ function Retry({ recipient }: { recipient: RecipientFacts }): ReactNode {
     <div className="flex flex-col gap-1">
       <div className="flex flex-wrap gap-2">
         {recipient.retry.map((offer) => (
+          // Below 1280 px it keeps its 28 px, and the finger's 44 px is a box around it.
           <Button
+            data-hit-area
             disabled={retry.pending || offer.unsupported !== undefined}
             key={offer.mode}
             loading={retry.pending}
@@ -92,9 +106,9 @@ function Retry({ recipient }: { recipient: RecipientFacts }): ReactNode {
   );
 }
 
-/** One recipient: its row (what became of its copy, its session, when), then the line upstream
- *  writes of it, its earlier attempts, the sends again it is offered, and its replies, which this
- *  marks read as upstream does. */
+/** One recipient: its one head line (what became of its copy as a glyph and a word, its session,
+ *  when), then, for a copy that failed, upstream's line on why, its earlier attempts, the sends
+ *  again it is offered, and its replies, which this marks read as upstream does (IV7). */
 function Recipient({
   recipient,
   name,
@@ -110,16 +124,25 @@ function Recipient({
     <li aria-label={name} className="flex flex-col" data-testid="broadcast-recipient">
       <div className={listOutset}>
         <ListRow
-          end={recipient.at === undefined ? undefined : <Time now={now} value={recipient.at} />}
+          end={
+            <>
+              <Text size="caption" tone="muted">
+                {copyWord(recipient.state)}
+              </Text>
+              {recipient.at === undefined ? null : <Time now={now} value={recipient.at} />}
+            </>
+          }
           leading={<CopyMark state={recipient.state} />}
           render={<AgentLink sessionId={recipient.sessionId} />}
           title={name}
         />
       </div>
       <div className="flex flex-col gap-2 pb-4 pl-6">
-        <Text render={<p />} size="caption" tone={trouble ? "danger" : "muted"}>
-          {recipient.status}
-        </Text>
+        {trouble ? (
+          <Text render={<p />} size="caption" tone="danger">
+            {recipient.status}
+          </Text>
+        ) : null}
         {recipient.earlier.map((line) => (
           <Text key={line} render={<p />} size="caption" tone="muted">
             {line}
@@ -127,7 +150,7 @@ function Recipient({
         ))}
         <Retry recipient={recipient} />
         {recipient.replies.map((reply) => (
-          <Reply key={reply.id} now={now} reply={reply} />
+          <Reply key={reply.id} now={now} reply={reply} sessionId={recipient.sessionId} />
         ))}
       </div>
     </li>
@@ -181,10 +204,7 @@ function BroadcastBody({ sent, names }: { sent: BroadcastFacts; names: (id: stri
 export function BroadcastPage(): ReactNode {
   const { id } = usePageParams(routes.agents.broadcast);
   const read = useBroadcast(id);
-  const title =
-    read.state === "ready"
-      ? `Broadcast to ${recipientsWords(read.data.recipients.length)}`
-      : "Broadcast";
+  const title = read.state === "ready" ? broadcastTitle(read.data.recipients.length) : "Broadcast";
   useDocumentTitle(`${title} · Dispatch`);
   if (read.state === "loading")
     return <RecordSkeleton label="Loading the broadcast" side="panel" />;
@@ -205,7 +225,9 @@ export function BroadcastPage(): ReactNode {
           panel={
             <PropertiesPanel>
               <Property label="From">
-                <ActorRef actor={read.data.author} variant="chip" />
+                {/* Below 1024 px the property is itself a chip that takes its value's width, so the
+                    ref does not pull left there: the pull would take its width from the text. */}
+                <ActorRef actor={read.data.author} className="max-lg:first:ml-0" variant="chip" />
               </Property>
               <Property label="Mode">{read.data.mode}</Property>
               <Property label="Sent">

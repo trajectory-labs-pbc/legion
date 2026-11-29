@@ -20,8 +20,8 @@ import {
 } from "@/data/architecture-sources";
 import { ReadFailure, readFailureOf } from "@/data/read-failure";
 import { TableSkeleton } from "@/loading/table-skeleton";
+import { FailedWriteAlert } from "@/parts/failed-write";
 import { Timestamp } from "@/upstream/widgets/timestamp";
-import { FailedWriteAlert } from "./failed-write";
 import { ProjectSelect } from "./project-select";
 
 const HEADINGS = ["Project", "Repository", "Branch", "Status"] as const;
