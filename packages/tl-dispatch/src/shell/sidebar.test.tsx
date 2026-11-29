@@ -394,13 +394,7 @@ describe("the sidebar", () => {
     await sleep(250);
     expect(headingsOf(container)).toEqual([]);
     for (const view of mounted.splice(0)) view.unmount();
-    const empty = mountView({
-      destinations: [],
-      pinnedAgents: readOf([]),
-      inLiveView: false,
-      pinnedIssues: readOf([]),
-      projects: readOf([]),
-    });
+    const empty = mountView(withProjects([]));
     expect(headingsOf(empty)).toEqual([]);
   });
 
