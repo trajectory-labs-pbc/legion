@@ -55,10 +55,10 @@ afterEach(() => {
 });
 
 /** The conversation with the planner, drawn as the shell draws it, `front` or behind the page.
- *  Dispatch keeps no messages for it, and its stream has not answered yet. */
-async function draw(front: boolean): Promise<QueryClient> {
+ *  Dispatch keeps the `stored` messages for it, and its stream has not answered yet. */
+async function draw(front: boolean, stored: readonly unknown[] = []): Promise<QueryClient> {
   answerReads(["/api/v1/agents"], () => json([AGENT]));
-  answerReads([`/api/v1/agents/${SESSION}/messages`], () => json([]));
+  answerReads([`/api/v1/agents/${SESSION}/messages`], () => json(stored));
   answerReads(["/api/v1/inbox", "/api/v1/me/replies"], () => json([]));
   answerReads(["/api/v1/me/agents/state"], () => json({}));
   const client = signedInClient();
@@ -82,6 +82,38 @@ function replay(frames: readonly unknown[]): void {
     socket.receive({ type: "agent", sub, event: "replay", data: { frames } });
   });
 }
+
+/** A message Dispatch keeps for the session, as its read answers it, with no replies. */
+function storedRead(
+  id: string,
+  author: { kind: string; id: string },
+  body: string,
+  at: number,
+  marks: Record<string, unknown> = {}
+) {
+  return {
+    message: {
+      author,
+      body,
+      broadcast_id: null,
+      created_at: new Date(at).toISOString(),
+      deleted_at: null,
+      deleted_by: null,
+      deliveries: null,
+      edited_at: null,
+      id,
+      in_reply_to: null,
+      issue_key: null,
+      reply_block: null,
+      target: SESSION,
+      ...marks,
+    },
+    replies: [],
+  };
+}
+
+const bob = { kind: "user", id: "bob" };
+const planner = { kind: "session", id: SESSION };
 
 /** A frame carrying one message of the session's own. */
 function messageFrame(seq: number, message: Record<string, unknown>) {
@@ -182,5 +214,68 @@ describe("AgentConversation", () => {
     expect(screen.getByTestId("agent-message-writing").textContent).toBe("writing…");
     replay([turn(false)]);
     expect(screen.queryByTestId("agent-message-writing")).toBeNull();
+  });
+
+  test("LV-18 someone else's message is theirs, at the left with its author and issue", async () => {
+    const at = Date.now() - 60_000;
+    await draw(true, [
+      storedRead("m1", bob, "Ship it once review passes.", at, { issue_key: "ACME-7" }),
+      storedRead("m2", { kind: "user", id: "reader" }, "Hold until Monday.", at + 1_000),
+    ]);
+    const theirs = (await screen.findByText("Ship it once review passes.")).closest("article");
+    expect(theirs?.getAttribute("data-from")).toBe("other");
+    expect(theirs?.querySelector("header")?.textContent).toContain("bob");
+    expect(theirs?.querySelector("header")?.textContent).toContain("ACME-7");
+    const mine = (await screen.findByText("Hold until Monday.")).closest("article");
+    expect(mine?.getAttribute("data-from")).toBe("person");
+  });
+
+  test("LV-19 the session's reply through Dispatch is a card labelled as one", async () => {
+    await draw(true, [storedRead("r1", planner, "Merged.", Date.now() - 60_000)]);
+    const reply = (await screen.findByText("Merged.")).closest("article");
+    expect(reply?.getAttribute("data-from")).toBe("agent");
+    expect(reply?.querySelector('[data-testid="agent-dispatch-reply"]')?.textContent).toBe(
+      "Reply via Dispatch"
+    );
+    expect(reply?.querySelector(".border")).not.toBeNull();
+  });
+
+  test("LV-21 a `!command`'s report shows once, the session's repeat of it nowhere", async () => {
+    const at = Date.now() - 60_000;
+    const report = "!ls\n\nREADME.md";
+    await draw(true, [
+      storedRead("m1", { kind: "user", id: "reader" }, "!ls", at),
+      storedRead("r1", planner, report, at + 2_000, { in_reply_to: "m1" }),
+    ]);
+    replay([
+      messageFrame(1, {
+        id: "u1",
+        role: "user",
+        at: at + 1_000,
+        streaming: false,
+        dispatchMessageId: "m1",
+        parts: [{ type: "text", text: report }],
+      }),
+    ]);
+    expect(screen.queryByTestId("agent-dispatch-reply")).toBeNull();
+    expect(await screen.findAllByText("README.md")).toHaveLength(1);
+  });
+
+  test("LV-23 an edited message says so, and a deleted one is a line naming who deleted it", async () => {
+    const at = Date.now() - 60_000;
+    await draw(true, [
+      storedRead("m1", bob, "Run the suite twice.", at, {
+        edited_at: new Date(at + 500).toISOString(),
+      }),
+      storedRead("m2", bob, "", at + 1_000, {
+        deleted_at: new Date(at + 2_000).toISOString(),
+        deleted_by: bob,
+      }),
+    ]);
+    const edited = (await screen.findByText("Run the suite twice.")).closest("article");
+    expect(edited?.querySelector("header")?.textContent).toContain("edited");
+    const deleted = screen.getByTestId("agent-message-deleted");
+    expect(deleted.textContent).toStartWith("Deleted by bob · ");
+    expect(deleted.closest("article")?.getAttribute("data-from")).toBe("other");
   });
 });

@@ -16,7 +16,18 @@ import {
   useMarkRepliesRead,
   useSessionSends,
 } from "@/upstream/data-hooks";
-import { type AgentConversation, type HeldSend, storedMessages } from "@/upstream/logic/agents";
+import {
+  type AgentConversation,
+  compareTimestamps,
+  type DispatchTurn,
+  dispatchTurns,
+  type HeldSend,
+  isShellCommandReport,
+  isViewer,
+  postDeletion,
+  storedMessages,
+  turnSaysBody,
+} from "@/upstream/logic/agents";
 import { agentMessagesQuery } from "@/upstream/queries";
 
 import { useSession } from "./session";
@@ -46,10 +57,11 @@ export type TurnPart =
 /** Where a person's message stands before the agent has it. */
 export type TurnState = "queued" | "sending" | "late" | "not-sent";
 
-/** One turn of the conversation, as the view draws it. */
+/** One turn of the conversation, as the view draws it. `person` is the reader's own message;
+ *  `other` is one someone else sent the session, a person or another agent. */
 export interface Turn {
   readonly key: string;
-  readonly from: "agent" | "person";
+  readonly from: "agent" | "person" | "other";
   readonly author: string;
   readonly at: Date;
   readonly parts: readonly TurnPart[];
@@ -58,10 +70,42 @@ export interface Turn {
   readonly model?: string;
   /** The agent is still writing this turn. */
   readonly writing?: boolean;
+  /** The issue someone else's message was sent on. */
+  readonly issue?: string;
+  /** The session's reply through Dispatch, not a turn it streamed. */
+  readonly viaDispatch?: boolean;
+  /** Its author replaced the stored message's text. */
+  readonly edited?: boolean;
+  /** Its author deleted the stored message: when, and by whom, named. Its text is gone. */
+  readonly deleted?: { readonly at: Date; readonly by: string | undefined };
 }
 
 /** What the turns read of a message Dispatch keeps. */
-type StoredMessage = Pick<Message, "id" | "author" | "body" | "created_at">;
+type StoredMessage = Pick<
+  Message,
+  | "id"
+  | "author"
+  | "body"
+  | "created_at"
+  | "in_reply_to"
+  | "issue_key"
+  | "edited_at"
+  | "deleted_at"
+  | "deleted_by"
+>;
+
+type Actor = Message["author"];
+
+/**
+ * Whether a streamed user turn is the stored message it names, and which of the two it is: the
+ * report of the person's `!command`, or a turn that says what they wrote. Anything else shows
+ * beside the stored copy, since a tag is no licence to put words in a person's mouth. Upstream's
+ * rule (`AgentRuntimeThread`'s `takesOverStored`), read through its own two checks.
+ */
+function takesOverStored(turn: DispatchTurn, body: string): "no" | "report" | "says-body" {
+  if (isShellCommandReport(turn.text, body)) return "report";
+  return turnSaysBody(turn, body) ? "says-body" : "no";
+}
 
 /** The longest argument summary a tool call's line shows. */
 const SUMMARY_CHARS = 80;
@@ -128,10 +172,21 @@ const HELD_STATES: Record<HeldSend["status"], TurnState> = {
 
 /**
  * The turns of a session's conversation, oldest first: what the session streams, what Dispatch
- * keeps of the messages between the person and the session, and the person's messages not yet
- * sent. A stored message the stream already shows as the session's own user turn shows once. A
- * person's message that arrived while the agent's turn still runs, and that the agent has not
- * taken yet, is queued.
+ * keeps of the messages to and from the session, and the reader's messages not yet sent. This is
+ * upstream's assembly (`AgentRuntimeThread`):
+ *
+ * - A person's stored message the session took as its own user turn shows once, where the
+ *   session took it and still naming who wrote it, but only when the turn says what they wrote
+ *   or reports their `!command`; a forged tag hides nothing.
+ * - The session's reply to a `!command` whose report the stream took over is that report again,
+ *   so it is drawn nowhere.
+ * - The session's own stored message is its reply through Dispatch; the reader's is theirs; any
+ *   other names its author and its issue.
+ * - Stored messages keep their microsecond order, and the merge with the stream by milliseconds
+ *   is stable.
+ *
+ * A message that arrived while the agent's turn still runs, and that the agent has not taken,
+ * is queued.
  */
 export function conversationTurns({
   conversation,
@@ -140,6 +195,7 @@ export function conversationTurns({
   sessionId,
   agentName,
   viewer,
+  nameOf,
 }: {
   conversation: AgentConversation;
   stored: readonly StoredMessage[];
@@ -147,41 +203,76 @@ export function conversationTurns({
   sessionId: string;
   agentName: string;
   viewer: string | undefined;
+  /** An actor's name, as Dispatch names it everywhere. */
+  nameOf: (actor: Actor) => string;
 }): Turn[] {
-  const taken = new Set(
-    conversation.messages.flatMap((message) =>
-      message.dispatchMessageId === undefined ? [] : [message.dispatchMessageId]
-    )
+  const people = new Map(
+    stored.flatMap((message) => (message.author.kind === "user" ? [[message.id, message]] : []))
   );
-  const streamed = conversation.messages.map(
-    (message): Turn => ({
-      key: `stream:${message.id}`,
-      from: message.role === "assistant" ? "agent" : "person",
-      author: message.role === "assistant" ? agentName : "You",
+  const turns = dispatchTurns(conversation);
+  const taken = new Set<string>();
+  const reported = new Set<string>();
+  /** Who wrote a message, as the turn draws them: the reader's own, or someone else's. */
+  const whose = (actor: Actor, issue: string | null) =>
+    isViewer(actor, viewer)
+      ? ({ from: "person", author: "You" } as const)
+      : ({ from: "other", author: nameOf(actor), ...(issue === null ? {} : { issue }) } as const);
+  const streamed = conversation.messages.map((message): Turn => {
+    const base = {
       at: new Date(message.at),
       parts: streamedParts(message, conversation.results),
-      ...(message.role === "assistant" && message.model !== undefined
-        ? { model: message.model }
-        : {}),
-      ...(message.role === "assistant" && message.streaming ? { writing: true } : {}),
-    })
-  );
+    };
+    if (message.role === "assistant") {
+      return {
+        ...base,
+        key: `stream:${message.id}`,
+        from: "agent",
+        author: agentName,
+        ...(message.model === undefined ? {} : { model: message.model }),
+        ...(message.streaming ? { writing: true } : {}),
+      };
+    }
+    const turn = turns.get(message.id);
+    const source = people.get(turn?.dispatchMessageId ?? "");
+    const takeover =
+      turn === undefined || source === undefined ? "no" : takesOverStored(turn, source.body);
+    if (source === undefined || takeover === "no") {
+      return { ...base, key: `stream:${message.id}`, from: "person", author: "You" };
+    }
+    taken.add(source.id);
+    if (takeover === "report") reported.add(source.id);
+    return { ...base, key: `dispatch:${source.id}`, ...whose(source.author, source.issue_key) };
+  });
   const working = conversation.messages.find(
     (message) => message.role === "assistant" && message.streaming
   );
   const kept = stored
-    .filter((message) => !taken.has(message.id))
+    .filter((message) => {
+      if (taken.has(message.id)) return false;
+      const fromSession = message.author.kind === "session" && message.author.id === sessionId;
+      return !(fromSession && message.in_reply_to !== null && reported.has(message.in_reply_to));
+    })
+    .sort((left, right) => compareTimestamps(left.created_at, right.created_at))
     .map((message): Turn => {
       const fromSession = message.author.kind === "session" && message.author.id === sessionId;
       const at = new Date(message.created_at);
-      const mine =
-        message.author.kind === "user" && message.author.id.toLowerCase() === viewer?.toLowerCase();
+      const deleted = postDeletion(message);
       return {
         key: `dispatch:${message.id}`,
-        from: fromSession ? "agent" : "person",
-        author: fromSession ? agentName : mine ? "You" : message.author.id,
+        ...(fromSession
+          ? { from: "agent", author: agentName, viaDispatch: true }
+          : whose(message.author, message.issue_key)),
         at,
-        parts: [{ kind: "text", key: message.id, text: message.body }],
+        parts: deleted === null ? [{ kind: "text", key: message.id, text: message.body }] : [],
+        ...(deleted === null
+          ? {}
+          : {
+              deleted: {
+                at: new Date(deleted.at),
+                by: deleted.by === null ? undefined : nameOf(deleted.by),
+              },
+            }),
+        ...(deleted === null && message.edited_at !== null ? { edited: true } : {}),
         ...(!fromSession && working !== undefined && at.getTime() >= working.at
           ? { state: "queued" as const }
           : {}),
@@ -198,7 +289,7 @@ export function conversationTurns({
     })
   );
   return [...streamed, ...kept, ...unsent]
-    .filter((turn) => turn.parts.length > 0)
+    .filter((turn) => turn.parts.length > 0 || turn.deleted !== undefined)
     .sort((left, right) => left.at.getTime() - right.at.getTime());
 }
 
@@ -217,7 +308,8 @@ export function useAgentConversation(sessionId: string, front: boolean) {
   const sends = useSessionSends(sessionId);
   const session = useSession();
   const viewer = session.state === "ready" ? session.data.login : undefined;
-  const agentName = useAgentText().sessionText(sessionId, undefined);
+  const text = useAgentText();
+  const agentName = text.sessionText(sessionId, undefined);
   const agent = useAgents(true, true).agents.find((row) => row.session_id === sessionId);
   const capabilities = agent?.capabilities ?? [];
   const mode = MODES.find((candidate) => capabilities.includes(candidate)) ?? "aside";
@@ -236,6 +328,7 @@ export function useAgentConversation(sessionId: string, front: boolean) {
     sessionId,
     agentName,
     viewer,
+    nameOf: (actor) => text.label(actor),
   });
   const working = stream.conversation.messages.some(
     (message) => message.role === "assistant" && message.streaming

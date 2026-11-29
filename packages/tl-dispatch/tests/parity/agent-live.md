@@ -2,7 +2,7 @@
 
 The list was read from upstream's code and tests at the prototype's head `498750d4e`. Each row of a rebuilt region gets a test whose name starts with its id.
 
-Summary: upstream's live view has 79 features here. The prototype has 23, has 16 partly, and is missing 40. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
+Summary: upstream's live view has 79 features here. The prototype has 30, has 12 partly, and is missing 37. What it has is mostly what upstream's own hooks give it for free (the stream, the keyed sends, the live-view registry). What it lacks is nearly everything a person does in the chat beyond typing a message and reading the answer.
 
 Short names in the table:
 - `AV/` is `dispatch/web/src/features/agent-view/`, and `CV/` is `dispatch/web/src/features/conversation/`.
@@ -28,14 +28,14 @@ Short names in the table:
 | LV-13 | transcript | A line above the turns while the session is silent, by the relay's word, the registry's, or both; kept through a reconnect | `AV/AgentThread.tsx:552`; `ACP.test:1884,1934,2158` | Missing |
 | LV-14 | transcript | Streamed turns: the newest snapshot of each wins, ordered by the session's clock | `AV/conversation.ts:207`; `AV/conversation.test:50,60` | Has, through upstream's `useAgentStream` |
 | LV-15 | transcript | A frame this build cannot draw is dropped, not thrown | `AV/conversation.ts:136`; `AV/conversation.test:129` | Has, through the same hook |
-| LV-16 | transcript | Stored Dispatch messages interleaved with the stream by time; two in one millisecond keep their order | `AV/AgentRuntimeThread.tsx:186-220`; `ACP.test:375,505` | Partly: interleaved by millisecond only |
+| LV-16 | transcript | Stored Dispatch messages interleaved with the stream by time; two in one millisecond keep their order | `AV/AgentRuntimeThread.tsx:186-220`; `ACP.test:375,505` | Has: stored messages in Dispatch's microsecond order, merged stably with the stream by millisecond |
 | LV-17 | turn | The reader's own message as a bubble at the right | `AV/AgentThread.tsx:199` | Has |
-| LV-18 | turn | Someone else's message to the session on the left, with its author and issue key | `AV/AgentThread.tsx:183-197`; `ACP.test:427` | Missing: drawn as the reader's own bubble; the author is only in `aria-label` (`proto/parts/conversation/message.tsx:38`) |
-| LV-19 | turn | The session's reply through Dispatch as a card labelled "Reply via Dispatch" | `AV/AgentThread.tsx:230`; `ACP.test:375` | Partly: an ordinary agent turn, unlabelled |
-| LV-20 | turn | A message the session took as its own turn shows once, and only when the turn says what the person wrote | `AV/conversation.ts:514,546`; `ACP.test:551,594,695,719` | Partly: deduped by the tag alone, so a forged tag hides the stored copy (`proto/data/agent-conversation.ts:135`) |
-| LV-21 | turn | A `!command` report takes over the person's message, and the session's repeat of it is not drawn | `AV/AgentRuntimeThread.tsx:65,175`; `ACP.test:623,657` | Missing: the repeat shows |
-| LV-22 | turn | A picture in a person's message shows once; the stream's `[image]` line is accounted for | `AV/conversation.ts:441-531`; `ACP.test:783,830` | Partly: pictures draw through upstream's Markdown; no placeholder rule |
-| LV-23 | turn | Edited mark, and a deleted line in place of a deleted message | `AV/AgentThread.tsx:149-165`; `ACP.test:2951` | Missing: a deleted message is an empty bubble |
+| LV-18 | turn | Someone else's message to the session on the left, with its author and issue key | `AV/AgentThread.tsx:183-197`; `ACP.test:427` | Has: a framed card at the left, its author and issue key at its head |
+| LV-19 | turn | The session's reply through Dispatch as a card labelled "Reply via Dispatch" | `AV/AgentThread.tsx:230`; `ACP.test:375` | Has: a framed agent turn labelled "Reply via Dispatch" |
+| LV-20 | turn | A message the session took as its own turn shows once, and only when the turn says what the person wrote | `AV/conversation.ts:514,546`; `ACP.test:551,594,695,719` | Has: upstream's rule through the seam; only a person's message, and only a turn that says it or reports their `!` line |
+| LV-21 | turn | A `!command` report takes over the person's message, and the session's repeat of it is not drawn | `AV/AgentRuntimeThread.tsx:65,175`; `ACP.test:623,657` | Has: the report takes over the message and the session's repeat is dropped |
+| LV-22 | turn | A picture in a person's message shows once; the stream's `[image]` line is accounted for | `AV/conversation.ts:441-531`; `ACP.test:783,830` | Has: upstream's `turnSaysBody` accounts for the `[image]` line, and one picture more shows beside it |
+| LV-23 | turn | Edited mark, and a deleted line in place of a deleted message | `AV/AgentThread.tsx:149-165`; `ACP.test:2951` | Has: "edited" on the turn's line, and "Deleted by <name> · <time>" in place of the text |
 | LV-24 | turn | The model that wrote a turn, above it | `AV/AgentThread.tsx:251`; `ACP.test:1262` | Has: the model on the turn's line, cut to it and whole in a tooltip |
 | LV-25 | turn | "writing…" on a turn still streaming | `AV/AgentThread.tsx:260`; `AV/conversation.test:105` | Has: "writing…" on the turn's line while it streams |
 | LV-26 | turn | Markdown formats as it streams, once per frame; a single newline is a line break | `AV/AgentThread.tsx:120`, `AV/useFrameCoalesced.ts` | Partly: Markdown, with no line-break rule and a parse per delta |
@@ -110,10 +110,7 @@ The prototype also shows a time on each turn, which upstream does not.
 4. **No reference pickers** (LV-48 to LV-51, LV-42). `[[`, `@` and `#` do nothing, so an issue, a document or an agent cannot be named by picking.
 5. **No model or thinking-level switch, and neither is shown** (LV-52 to LV-58).
 6. **A silent session looks like a quiet one** (LV-5, LV-6, LV-12, LV-13). The view says "Nothing yet" for a session that has ended, missed its heartbeats or cannot stream.
-7. **Who said what is lost** (LV-18, LV-19, LV-23). Another person's or agent's message is drawn as the reader's own; a Dispatch reply is unlabelled; a deleted message is an empty bubble.
-8. **No context ring** (LV-62): nothing says how full the session's window is.
-9. **Scroll loses the reader** (LV-67 to LV-70): no count of new turns, no return to the end after a send, and the place is lost on a reconnect or a sleep.
-10. **No pin, and the tab is not named** (LV-8, LV-3).
-11. **Nothing says where the session runs** (LV-59, LV-60), and there is no help for `!` and `/` (LV-63).
-
-Two more are about what the transcript may be trusted for, not about a control: a `!` command's report shows twice (LV-21), and a streamed turn with a forged tag can hide a person's stored message (LV-20).
+7. **No context ring** (LV-62): nothing says how full the session's window is.
+8. **Scroll loses the reader** (LV-67 to LV-70): no count of new turns, no return to the end after a send, and the place is lost on a reconnect or a sleep.
+9. **No pin, and the tab is not named** (LV-8, LV-3).
+10. **Nothing says where the session runs** (LV-59, LV-60), and there is no help for `!` and `/` (LV-63).
