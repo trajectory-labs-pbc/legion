@@ -5,7 +5,7 @@ import { EmptyState } from "@legion/ui/blocks/states";
 import { Button } from "@legion/ui/components/button";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
-import { BotIcon, MegaphoneIcon } from "lucide-react";
+import { BotIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { type AgentRowFacts, useAgentsList } from "@/data/agents";
@@ -172,7 +172,6 @@ export function AgentsListPage(): ReactNode {
         count={list.state === "ready" ? rows.length : undefined}
         end={
           <Button render={<PageLink page={routes.agents.broadcasts} />} size="sm" variant="ghost">
-            <MegaphoneIcon />
             Broadcasts
           </Button>
         }

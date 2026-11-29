@@ -20,7 +20,8 @@ import {
   useRecipientRetry,
 } from "@/data/broadcasts";
 import { RecordSkeleton } from "@/loading/page-skeleton";
-import { usePageParams, usePageState } from "@/navigation/hooks";
+import { usePageParams } from "@/navigation/hooks";
+import { usePageState } from "@/navigation/page-state";
 import { routes } from "@/navigation/routes";
 import { Markdown } from "@/parts/markdown";
 import { PageFailure } from "@/parts/read-view";

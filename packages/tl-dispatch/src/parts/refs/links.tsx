@@ -6,7 +6,7 @@ import { safeExternalHref } from "@/navigation/references";
 import { routes } from "@/navigation/routes";
 
 /** What a record link passes on to its anchor: a list row's content, a class, a handler. */
-type AnchorProps = Omit<ComponentProps<"a">, "href"> & { replace?: boolean };
+export type AnchorProps = Omit<ComponentProps<"a">, "href"> & { replace?: boolean };
 
 /**
  * The one place a link to a record's page is written: an issue, an ask, an agent's live view, a
@@ -58,10 +58,6 @@ export function PersonLink({ login, ...props }: AnchorProps & { login: string })
 
 export function MachineLink({ host, ...props }: AnchorProps & { host: string }): ReactNode {
   return <PageLink {...props} page={routes.machines.machine} params={{ machine: host }} />;
-}
-
-export function BroadcastLink({ id, ...props }: AnchorProps & { id: string }): ReactNode {
-  return <PageLink {...props} page={routes.agents.broadcast} params={{ id }} />;
 }
 
 /** A pull request's page outside Dispatch, in a new tab. An address that is not http or https
