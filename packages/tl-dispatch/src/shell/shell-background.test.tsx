@@ -56,4 +56,21 @@ describe("ShellBackground", () => {
     settle(() => view.container.querySelector("a")?.focus());
     expect(document.body.querySelector('[role="tooltip"]')?.textContent).toContain("AB-1");
   });
+
+  test("SHL-10 a reference to an agent opens no empty card", () => {
+    holdShellReads();
+    const view = mount(
+      <Link
+        to="/agents/observer/live"
+        {...referenceTriggerProps({ kind: "agent-session", session: "observer" })}
+      >
+        @Observer
+      </Link>
+    );
+    const link = view.container.querySelector("a");
+    settle(() => link?.dispatchEvent(new PointerEvent("pointerover", { bubbles: true })));
+    settle(() => link?.focus());
+    expect(document.body.querySelector('[role="tooltip"]')).toBeNull();
+    expect(link?.getAttribute("href")).toBe("/agents/observer/live");
+  });
 });
