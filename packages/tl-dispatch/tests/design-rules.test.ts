@@ -705,6 +705,13 @@ const ALLOWED: readonly [string, string][] = [
     '<p className={clsx("border-l-4 border-l-border", on && cn("p-2"), "border-primary")} />',
   ],
   ["tsx", '<p className={clsx(cn("border-l-4 border-l-border"), "border-primary")} />'],
+  // Each call merges its own words, and a later copy of a word stays where an earlier copy is
+  // dropped.
+  ["tsx", '<p className={clsx(cn("border-l-4 border-l-border"), cn("border-primary"))} />'],
+  [
+    "tsx",
+    '<p className={cn("border-l-4 border-l-border", "border-primary", "border-l-border")} />',
+  ],
   ["jsx", 'const OFF = "!border-l-0";\n<p className={cn("border-l-4 border-primary", OFF)} />;'],
 ];
 
