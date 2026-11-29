@@ -7,7 +7,6 @@ import { useRef } from "react";
 import {
   AGENT_LIST_REFILLING,
   LEFT_LIST_TEXT,
-  LEFT_LIST_WORDS,
   NOT_ANSWERING_EMPTY_TEXT,
   NOT_ANSWERING_NOTICE,
   NOTHING_YET_DESCRIPTION,
@@ -131,8 +130,8 @@ function responder(responding: boolean): void {
   });
 }
 
-/** The header's presence words, as a reader sees them. */
-const presence = () => screen.queryByTestId("agent-presence")?.textContent ?? null;
+/** The header's presence mark, as a screen reader names it. */
+const presence = () => screen.queryByTestId("agent-presence")?.getAttribute("aria-label") ?? null;
 
 /** The session answers with its replay: these frames, in order. */
 function replay(frames: readonly unknown[]): void {
@@ -392,16 +391,15 @@ describe("AgentConversation", () => {
     expect(deleted.closest("article")?.getAttribute("data-from")).toBe("other");
   });
 
-  test("LV-4 the header shows the connection as a dot and words, with a title naming it", async () => {
+  test("LV-4 the header shows the connection as a small mark that names it, and no sentence", async () => {
     await draw(true);
     expect(presence()).toBe("Connection: Connecting to the session");
     replay([]);
     expect(presence()).toBe("Connection: Live");
-    expect(
-      screen
-        .getByTitle("Connection to the session's conversation: Live")
-        .querySelector(".bg-foreground")
-    ).not.toBeNull();
+    const mark = screen.getByTestId("agent-presence");
+    expect(mark.closest("[data-slot=record-header]")).not.toBeNull();
+    expect(mark.className).toContain("bg-foreground");
+    expect(mark.textContent).toBe("");
   });
 
   test("LV-5 a listed session the list next leaves out reads not in the session list until listed again", async () => {
@@ -409,7 +407,7 @@ describe("AgentConversation", () => {
     replay([]);
     await nextRegistryRead(client, () => json([]));
     expect(presence()).toBe("Not in the session list");
-    expect(screen.getByTitle(LEFT_LIST_WORDS)).toBeDefined();
+    expect(screen.getByTestId("agent-thread-empty").textContent).toBe(LEFT_LIST_TEXT);
     await nextRegistryRead(client, () => json([AGENT]));
     expect(presence()).toBe("Connection: Live");
   });
@@ -420,9 +418,7 @@ describe("AgentConversation", () => {
     await nextRegistryRead(client, () =>
       json([{ ...AGENT, state: "unresponsive", last_seen: Date.now() - 120_000 }])
     );
-    expect(screen.getByTestId("agent-unresponsive").textContent).toStartWith(
-      "Unresponsive · seen "
-    );
+    expect(screen.getByTestId("agent-unresponsive").textContent).toStartWith("Last seen ");
     expect(presence()).toBeNull();
   });
 
@@ -496,6 +492,17 @@ describe("AgentConversation", () => {
     settle(() => first.restart());
     expect(presence()).toBe("Connection: Reconnecting");
     expect(screen.getByTestId("agent-silence-line").textContent).toBe(NOT_ANSWERING_NOTICE);
+  });
+
+  test("LV-13 a session that is not answering says so once: one line above the turns, a mark in the bar", async () => {
+    await draw(true, [storedRead("m1", { kind: "user", id: "reader" }, "Status?", Date.now())]);
+    replay([]);
+    responder(false);
+    expect(presence()).toBe("Connection: Not answering");
+    expect(screen.getAllByText(NOT_ANSWERING_NOTICE)).toHaveLength(1);
+    expect(screen.queryByText(/Not answering/)).toBeNull();
+    const header = document.querySelector("[data-slot=record-header]");
+    expect(header?.textContent).not.toContain("answering");
   });
 
   test("LV-62 the header shows how full the context window is, and drops it when the session clears it", async () => {

@@ -2,7 +2,7 @@ import { DrawBoundary } from "@legion/ui/blocks/draw-boundary";
 import { RecordHeader } from "@legion/ui/blocks/record-header";
 import { RecordTitle } from "@legion/ui/blocks/record-view";
 import { EmptyState } from "@legion/ui/blocks/states";
-import { Alert, AlertTitle } from "@legion/ui/components/alert";
+import { Alert, AlertDescription, AlertTitle } from "@legion/ui/components/alert";
 import { Button } from "@legion/ui/components/button";
 import { StateGlyph, type StateShape } from "@legion/ui/components/state-glyph";
 import { Text } from "@legion/ui/components/text";
@@ -242,36 +242,31 @@ const DOT_TONE: Record<PresenceView["tone"], string> = {
   failed: "bg-danger",
 };
 
-/** The view's connection to the session, as a dot and words with a title (LV-4, LV-5): the dot
- *  is the foreground's when live and takes a colour only when the connection failed. */
+/** The view's connection to the session, as a small mark in the bar that names it, its title in
+ *  a tooltip (LV-4, LV-5). The dot is the foreground's when live and takes a colour only when the
+ *  connection failed. The bar says no sentence: the line above the turns says why it is silent. */
 function PresenceMark({ presence }: { presence: Presence }): ReactNode {
   const view = PRESENCE[presence];
   return (
-    <span className="flex min-w-0 items-center gap-1.5" title={view.title}>
-      <span aria-hidden className={cn("size-2 shrink-0 rounded-full", DOT_TONE[view.tone])} />
-      <Text className="truncate" data-testid="agent-presence" tone="muted">
-        {view.kind === "connection" ? <span className="sr-only">Connection: </span> : null}
-        {view.label}
-      </Text>
-    </span>
+    <LabelTooltip label={view.title}>
+      <span className="flex size-7 shrink-0 items-center justify-center">
+        <span
+          aria-label={view.kind === "connection" ? `Connection: ${view.label}` : view.label}
+          className={cn("size-2 rounded-full", DOT_TONE[view.tone])}
+          data-testid="agent-presence"
+          role="img"
+        />
+      </span>
+    </LabelTooltip>
   );
 }
 
-/** A session the list holds as having missed its heartbeats, and when it was last seen (LV-6). */
-function UnresponsiveNote({ lastSeen, now }: { lastSeen: Date | undefined; now: Date }): ReactNode {
+/** When a session the list holds as having missed its heartbeats was last seen (LV-6). */
+function LastSeen({ lastSeen, now }: { lastSeen: Date; now: Date }): ReactNode {
   return (
-    <Text
-      data-testid="agent-unresponsive"
-      title={`This session has missed its heartbeats${lastSeen === undefined ? "" : ` since ${lastSeen.toLocaleString()}`}. It has not ended: it keeps its roles and claims, and messages sent to it are stored until it answers.`}
-    >
-      Unresponsive
-      {lastSeen === undefined ? null : (
-        <>
-          {" "}
-          · seen <Time now={now} value={lastSeen} />
-        </>
-      )}
-    </Text>
+    <span data-testid="agent-unresponsive">
+      Last seen <Time now={now} value={lastSeen} />.
+    </span>
   );
 }
 
@@ -385,20 +380,15 @@ export function AgentConversation({
     conversation.silence === undefined;
   // The empty slot says why it is empty (LV-12), in the middle of the scroller (ES1).
   const empty = conversation.turns.length === 0 && !loading;
-  // Lines about the conversation as a whole, above the turns, so the bar keeps only the record's
-  // actions: the connection, the session list's word on it, a read that failed, a stream refused,
-  // and the session's silence above the turns it still shows (LV-4 to LV-7, LV-9, LV-10, LV-13).
+  const lastSeen =
+    conversation.unresponsive?.lastSeen === undefined ? null : (
+      <LastSeen lastSeen={conversation.unresponsive.lastSeen} now={now} />
+    );
+  // Lines about the conversation as a whole, above the turns, each said once: the session list's
+  // read, a read that failed, a stream refused, and the session's silence above the turns it still
+  // shows, with when it was last seen (LV-6, LV-7, LV-9, LV-10, LV-13). The bar keeps the
+  // connection's mark only.
   const lines = [
-    conversation.presence === undefined ? null : (
-      <PresenceMark key="presence" presence={conversation.presence} />
-    ),
-    conversation.unresponsive === undefined ? null : (
-      <UnresponsiveNote
-        key="unresponsive"
-        lastSeen={conversation.unresponsive.lastSeen}
-        now={now}
-      />
-    ),
     conversation.listRead === "current" ? null : (
       <ListReadNote key="list-read" read={conversation.listRead} />
     ),
@@ -415,9 +405,10 @@ export function AgentConversation({
       </Alert>
     ) : null,
     conversation.silence !== undefined && conversation.turns.length > 0 ? (
-      <Text data-testid="agent-silence-line" key="silence" tone="muted">
-        {conversation.silence.notice}
-      </Text>
+      <Alert key="silence" size="compact">
+        <AlertTitle data-testid="agent-silence-line">{conversation.silence.notice}</AlertTitle>
+        {lastSeen === null ? null : <AlertDescription>{lastSeen}</AlertDescription>}
+      </Alert>
     ) : null,
   ].filter((line) => line !== null);
   return (
@@ -440,6 +431,9 @@ export function AgentConversation({
             end={
               <>
                 {conversation.context === undefined ? null : <Context {...conversation.context} />}
+                {conversation.presence === undefined ? null : (
+                  <PresenceMark presence={conversation.presence} />
+                )}
                 <AgentPin name={conversation.agentName} sessionId={sessionId} />
                 {front ? <RecordCopies id={sessionId} title={conversation.agentName} /> : null}
               </>
@@ -467,9 +461,12 @@ export function AgentConversation({
               // The empty slot says why it is empty (LV-12): the session's silence, or nothing yet.
               <EmptyState
                 description={
-                  <span data-testid="agent-thread-empty">
-                    {conversation.silence?.empty ?? NOTHING_YET_DESCRIPTION}
-                  </span>
+                  <>
+                    <span data-testid="agent-thread-empty">
+                      {conversation.silence?.empty ?? NOTHING_YET_DESCRIPTION}
+                    </span>
+                    {lastSeen === null ? null : <> {lastSeen}</>}
+                  </>
                 }
                 icon={<MessagesSquareIcon />}
                 title={NOTHING_YET_TITLE}
