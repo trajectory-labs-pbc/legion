@@ -7,4 +7,5 @@ export {
   REF_PICKER_PARTS_WORDS,
   REF_PICKER_PARTY_WORDS,
   REF_PICKER_WORDS,
+  type RefPickerInsertion,
 } from "@upstream-dispatch/features/refs/ref-picker";

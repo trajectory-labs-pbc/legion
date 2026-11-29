@@ -1,5 +1,5 @@
 export { Composer, type ComposerList } from "./composer";
-export { ComposerHelp } from "./composer-help";
+export { ComposerHelp, HELP_LABEL } from "./composer-help";
 export { Context } from "./context";
 export { JumpToLatest } from "./jump-to-latest";
 export { Message } from "./message";

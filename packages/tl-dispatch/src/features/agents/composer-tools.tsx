@@ -90,7 +90,7 @@ export function ComposerTools({ conversation }: { conversation: Conversation }):
         onPick={settings.pick}
       />
       <span className="ml-auto flex items-center gap-1">
-        <ComposerHelp />
+        <ComposerHelp hint={conversation.hint} />
       </span>
     </>
   );
@@ -176,9 +176,10 @@ export function composerList(conversation: Conversation, id: string): ComposerLi
 }
 
 /**
- * The lines under the box: where the session runs, the hint (`hint`, under the id the box names
- * as its description) on how each reference door opens and who a pick tells, where the latest
- * switch stands, quoting the session's answer, and why the session shows less than both pickers.
+ * The lines under the box: where the session runs, where the latest switch stands, quoting the
+ * session's answer, and why the session shows less than both pickers. The hint on how each
+ * reference door opens and who a pick tells (`hint`) is hidden here, under the id the box names
+ * as its description; the help panel shows it.
  */
 export function ComposerLines({
   status,
@@ -194,9 +195,9 @@ export function ComposerLines({
   return (
     <div className="flex flex-col gap-1">
       <PlaceLine place={place} />
-      <Text id={hint.id} size="caption" tone="muted">
+      <span className="sr-only" id={hint.id}>
         {hint.text}
-      </Text>
+      </span>
       {status === undefined ? null : (
         <Text className="break-words whitespace-pre-wrap" role="status" size="caption" tone="muted">
           {status.words}

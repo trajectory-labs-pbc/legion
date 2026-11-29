@@ -13,6 +13,7 @@ import {
 } from "@/data/agent-presence";
 import { REFERENCE_HINT } from "@/data/reference-picker";
 import * as conversationParts from "@/parts/conversation";
+import { HELP_LABEL } from "@/parts/conversation";
 import type { Agent } from "@/upstream/contract";
 import { appKeymap } from "@/upstream/keys";
 import { KeymapProvider } from "@/upstream/shell";
@@ -929,6 +930,47 @@ describe("AgentConversation", () => {
       await userEvent.click(screen.getByRole("button", { name: /^Send message/ }));
     }
 
+    test("LV-50 a picked agent reads as its name in the box, and the send carries its mention", async () => {
+      answerReads(["/api/v1/users"], () => json({ users: [] }));
+      answerReads(["/api/v1/search/results"], () => json({ results: [] }));
+      answerSends(({ body }) => json(storedRead("m1", bob, body, Date.now()).message));
+      await draw(true);
+      replay([]);
+      const field = box() as HTMLTextAreaElement;
+      await userEvent.type(field, "ask @pl");
+      const list = await screen.findByRole("listbox");
+      await userEvent.click(await within(list).findByRole("option", { name: /^Planner/ }));
+      expect(field.value).toBe("ask @Planner ");
+      expect(screen.queryByRole("listbox")).toBeNull();
+      await userEvent.type(field, "the plan");
+      await userEvent.click(screen.getByRole("button", { name: /^Send message/ }));
+      await waitForExpectation(() =>
+        expect(posted.map(({ body }) => body)).toEqual([
+          `ask [@Planner](dispatch://agent/${SESSION}) the plan`,
+        ])
+      );
+      await sleep(200);
+    });
+
+    test("LV-50 a picked name the person edits goes as typed, even once typed back", async () => {
+      answerReads(["/api/v1/users"], () => json({ users: [] }));
+      answerReads(["/api/v1/search/results"], () => json({ results: [] }));
+      answerSends(({ body }) => json(storedRead("m1", bob, body, Date.now()).message));
+      await draw(true);
+      replay([]);
+      const field = box() as HTMLTextAreaElement;
+      await userEvent.type(field, "ask @pl");
+      const list = await screen.findByRole("listbox");
+      await userEvent.click(await within(list).findByRole("option", { name: /^Planner/ }));
+      await userEvent.type(field, "{Backspace}{Backspace}{Backspace}er");
+      expect(field.value).toBe("ask @Planner");
+      await userEvent.click(screen.getByRole("button", { name: /^Send message/ }));
+      await waitForExpectation(() =>
+        expect(posted.map(({ body }) => body)).toEqual(["ask @Planner"])
+      );
+      await sleep(200);
+    });
+
     test("LV-34 the box names the agent and its mode, and the slash once the session lists commands", async () => {
       await draw(true);
       expect(box().getAttribute("placeholder")).toMatch(/^Message Planner — delivered as \w+…$/);
@@ -1090,6 +1132,37 @@ describe("AgentConversation", () => {
       expect(posted[0]).toMatchObject({ body: "Also lint.", delivery: "steer" });
     });
 
+    test("LV-31 Send is an arrow named Send message, the foot row's one filled control, with the help beside it", async () => {
+      await draw(true);
+      replay([]);
+      const send = screen.getByRole("button", { name: "Send message" });
+      expect(send.textContent).toBe("");
+      expect(send.querySelector("svg.lucide-arrow-up")).not.toBeNull();
+      const row = send.closest('[data-slot="input-group-addon"]');
+      const buttons = [...(row?.querySelectorAll("button") ?? [])];
+      const filled = buttons.filter((button) => button.getAttribute("data-variant") === "default");
+      expect(filled.map((button) => button.getAttribute("aria-label"))).toEqual(["Send message"]);
+      expect(buttons.slice(-2).map((button) => button.getAttribute("aria-label"))).toEqual([
+        HELP_LABEL,
+        "Send message",
+      ]);
+      await userEvent.type(box(), "Ship it.");
+      expect((await tooltipOf(send)).text).toContain("Send message");
+    });
+
+    test("LV-31 the box draws its focus on its own 1 px edge, not around the whole row", async () => {
+      await draw(true);
+      const group = box().closest('[data-slot="input-group"]');
+      const focus = (group?.className.split(" ") ?? []).filter((token) =>
+        token.includes(":focus-visible]:")
+      );
+      expect(focus.map((token) => token.slice(token.lastIndexOf("]:") + 2))).toEqual([
+        "outline-1",
+        "-outline-offset-1",
+        "outline-focus",
+      ]);
+    });
+
     test("LV-33 with an empty box Send is greyed and sends nothing", async () => {
       answerSends(({ body }) => json(storedRead("m1", bob, body, Date.now()).message));
       await draw(true);
@@ -1134,9 +1207,13 @@ describe("AgentConversation", () => {
       await sleep(250);
     });
 
-    test("LV-42 the box is described by the hint under it", async () => {
+    test("LV-42 the box is described by the hint, which the help panel shows and the lines under the box hide", async () => {
       await draw(true);
       expect(box()).toHaveAccessibleDescription(REFERENCE_HINT);
+      expect(screen.getByText(REFERENCE_HINT).className).toBe("sr-only");
+      await userEvent.click(screen.getByRole("button", { name: HELP_LABEL }));
+      const panel = await screen.findByRole("dialog", { name: "The message box" });
+      expect(within(panel).getByText(REFERENCE_HINT)).toBeDefined();
     });
 
     test("LV-48 `@` opens the reference picker over the session list", async () => {

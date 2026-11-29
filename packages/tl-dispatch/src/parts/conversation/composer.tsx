@@ -78,7 +78,8 @@ export function Composer({
         {notice}
         <div className="relative">
           {list?.element}
-          <InputGroup>
+          {/* One 1 px edge that takes the focus colour, not an outline around the whole row. */}
+          <InputGroup edgeFocus>
             <InputGroupTextarea
               aria-activedescendant={list?.activeId}
               aria-autocomplete={onCaret === undefined ? undefined : "list"}
@@ -103,11 +104,12 @@ export function Composer({
             {/* The pickers wrap onto a second line at a phone width, Send staying at the right. */}
             <InputGroupAddon align="block-end" className="flex-wrap">
               {tools}
-              {/* Greyed while the box is empty, as a chat's Send is, rather than gone. */}
+              {/* The row's one filled control, an arrow named "Send message"; greyed while the box
+                  is empty, as a chat's Send is, rather than gone. */}
               <CommandButton
                 commandId="conversation.send"
                 showIfDisabled
-                size="sm"
+                size="icon-sm"
                 variant="default"
               />
             </InputGroupAddon>

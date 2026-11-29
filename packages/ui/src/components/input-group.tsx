@@ -5,7 +5,15 @@ import { Button, type ButtonProps } from "#registry/legion/ui/button";
 import { Input } from "#registry/legion/ui/input";
 import { Textarea } from "#registry/legion/ui/textarea";
 
-function InputGroup({ className, ...props }: ComponentProps<"div">) {
+function InputGroup({
+  className,
+  edgeFocus = false,
+  ...props
+}: ComponentProps<"div"> & {
+  /** The field's focus draws on the group's own 1 px edge, in the focus colour, rather than as
+   *  the offset outline: for a box that holds its own row of controls, such as a chat composer. */
+  edgeFocus?: boolean;
+}) {
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot lay out an inline field
     <div
@@ -13,7 +21,9 @@ function InputGroup({ className, ...props }: ComponentProps<"div">) {
       role="group"
       className={cn(
         "group/input-group relative flex h-8 w-full min-w-0 items-center rounded-md border border-input bg-field",
-        "has-[[data-slot=input-group-control]:focus-visible]:outline-2 has-[[data-slot=input-group-control]:focus-visible]:outline-offset-2 has-[[data-slot=input-group-control]:focus-visible]:outline-focus",
+        edgeFocus
+          ? "has-[[data-slot=input-group-control]:focus-visible]:outline-1 has-[[data-slot=input-group-control]:focus-visible]:-outline-offset-1 has-[[data-slot=input-group-control]:focus-visible]:outline-focus"
+          : "has-[[data-slot=input-group-control]:focus-visible]:outline-2 has-[[data-slot=input-group-control]:focus-visible]:outline-offset-2 has-[[data-slot=input-group-control]:focus-visible]:outline-focus",
         "has-[[data-slot][aria-invalid=true]]:border-danger",
         "has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:h-auto has-[>[data-align=block-start]]:flex-col has-[>textarea]:h-auto",
         "has-[>[data-align=inline-end]]:[&>input]:pr-1.5 has-[>[data-align=inline-start]]:[&>input]:pl-1.5",
