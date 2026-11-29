@@ -116,6 +116,34 @@
   border-bottom: var(--border-width) solid var(--border);
 }
 
+/* A table in a chat turn, as a chat app sets one: in the turn's own size, its first cell on the
+   paragraph's edge, 36 px rows (no paragraph margin inside a cell) with a hairline between them
+   under the light header. */
+[data-from] .tl-markdown .dispatch-markdown table {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+[data-from] .tl-markdown .dispatch-markdown :where(th, td) {
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
+}
+
+[data-from] .tl-markdown .dispatch-markdown :where(th, td):first-child {
+  padding-left: 0;
+}
+
+[data-from] .tl-markdown .dispatch-markdown :where(th, td):last-child {
+  padding-right: 0;
+}
+
+[data-from] .tl-markdown .dispatch-markdown :where(th, td) > * {
+  margin-block: 0;
+}
+
+[data-from] .tl-markdown .dispatch-markdown tbody tr + tr {
+  border-top: var(--border-width) solid var(--border);
+}
+
 /* A quote: muted, set in by 16 px, with no line at its left. */
 .tl-markdown .dispatch-markdown blockquote {
   font-style: normal;
