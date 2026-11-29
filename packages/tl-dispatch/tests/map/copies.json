@@ -865,5 +865,15 @@
     ],
     "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
     "sha256": "d8817ff8bf6c8d5e6a13607b2dc710a03fe61d28e536ea03274ab4b86e47e8ae"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/delivery/MeasuresPanel.tsx",
+    "part": "*",
+    "copy": "src/features/delivery/definitions.tsx",
+    "also": [
+      "src/features/delivery/page.tsx"
+    ],
+    "commit": "1ffc8dec7e789c9cb2374f10a8d69069edff73ed",
+    "sha256": "52cd844ba06983a0c86ebdf2b56973ed747fd8b4dae0a52baf65565ee98c27a0"
   }
 ]

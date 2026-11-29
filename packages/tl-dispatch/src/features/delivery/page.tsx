@@ -28,6 +28,7 @@ import { DeliverySettingsForm } from "@/parts/delivery-settings";
 import { PullRequestLink, PullRequestRef } from "@/parts/refs";
 import { SourceFreshness } from "@/parts/source-freshness";
 import { useDocumentTitle } from "@/upstream/shell";
+import { Definitions, failureRateBreakdown, finePercentText, UnownedP0 } from "./definitions";
 import { DeliveryFilterChips, DeliveryFilterControls, useDeliveryAddress } from "./filters";
 import {
   ChartSlot,
@@ -53,10 +54,15 @@ export { PipelinePage } from "./pipeline";
 /** The series' colours, in the order the busiest repositories take them. */
 const SERIES_DOTS = ["bg-chart-1", "bg-chart-2", "bg-chart-3", "bg-chart-4", "bg-chart-5"];
 
-/** The six measures of the window, each judged on its target. Four have no day series, and keep
- *  an empty chart slot so each row's cards line up. */
+/** A verdict in words, for a figure that is not the card's own: "met" or "missed". */
+const metText = (met: boolean) => (met ? "met" : "missed");
+
+/** The six measures of the window, each judged on its target, as upstream's KPI cards; every other
+ *  definition is folded under them. Four have no day series, and keep an empty chart slot so each
+ *  row's cards line up. */
 function Measures({ data }: { data: DeliveryTimelineWithMeasures }): ReactNode {
   const { measures, status, targets } = data.measures;
+  const perDeploy = measures.change_failure_rate.per_deploy;
   const daily = measures.daily;
   return (
     <MetricGrid label="Delivery measures">
@@ -90,7 +96,7 @@ function Measures({ data }: { data: DeliveryTimelineWithMeasures }): ReactNode {
         title="Run success"
       >
         <Figure
-          secondary={`${measures.deploy_run_success.reached_production} of ${measures.deploy_run_success.concluded} runs`}
+          secondary={`${measures.deploy_run_success.reached_production} of ${measures.deploy_run_success.concluded} runs; ${measures.deploy_run_success.cancelled} cancelled, not counted`}
           value={percentText(measures.deploy_run_success.rate)}
         />
         <DayBars
@@ -106,16 +112,25 @@ function Measures({ data }: { data: DeliveryTimelineWithMeasures }): ReactNode {
         />
       </MetricCard>
       <MetricCard
-        detail={`Target ${minutesText(targets.merge_to_production_minutes)}`}
-        end={<Verdict met={status.merge_to_production_median} />}
+        detail={`Target under ${minutesText(targets.merge_to_production_minutes)} for every change`}
+        end={<Verdict met={status.merge_to_production} />}
         title="Merge to production"
       >
         <Figure
-          secondary={`p90 ${minutesText(measures.lead_time.merge_to_production.p90_minutes)}`}
+          secondary={`p90 ${minutesText(measures.lead_time.merge_to_production.p90_minutes)}, max ${minutesText(measures.lead_time.merge_to_production.max_minutes)}`}
           unit="median"
           value={minutesText(measures.lead_time.merge_to_production.median_minutes)}
         />
-        <ChartSlot />
+        <Text render={<p />} size="caption" tone="muted">
+          Pull requests merged in the window and deployed
+        </Text>
+        <ChartSlot>
+          {status.merge_to_production_median === null ? null : (
+            <Text render={<p />} size="caption" tone="muted">
+              Median target {metText(status.merge_to_production_median)}
+            </Text>
+          )}
+        </ChartSlot>
       </MetricCard>
       <MetricCard
         detail={`Target ${minutesText(targets.opened_to_merge_median_minutes)}`}
@@ -127,6 +142,9 @@ function Measures({ data }: { data: DeliveryTimelineWithMeasures }): ReactNode {
           unit="median"
           value={minutesText(measures.lead_time.opened_to_merge.median_minutes)}
         />
+        <Text render={<p />} size="caption" tone="muted">
+          Every pull request merged in the window
+        </Text>
         <ChartSlot />
       </MetricCard>
       <MetricCard
@@ -135,13 +153,31 @@ function Measures({ data }: { data: DeliveryTimelineWithMeasures }): ReactNode {
         title="Change failure rate"
       >
         <Figure
-          secondary={`${measures.change_failure_rate.per_deploy.confirmed} of ${measures.change_failure_rate.per_deploy.total} deploys`}
-          value={percentText(measures.change_failure_rate.per_deploy.rate)}
+          secondary={`${perDeploy.confirmed} of ${perDeploy.total} deploys, confirmed`}
+          value={finePercentText(perDeploy.rate)}
         />
+        {data.measures.flags_source === "none" ? (
+          <Text render={<p />} size="caption" tone="muted">
+            Flags arrive with flag confirmation
+          </Text>
+        ) : (
+          <Text render={<p />} size="caption" tone="muted">
+            Up to {finePercentText(perDeploy.upper_bound_rate)} if every pending flag is confirmed
+            {status.change_failure_rate_upper_bound === null
+              ? ""
+              : `, target ${metText(status.change_failure_rate_upper_bound)}`}
+            . {failureRateBreakdown(perDeploy.confirmed, perDeploy.confirmed_or_pending)}.
+          </Text>
+        )}
         <ChartSlot />
       </MetricCard>
-      <MetricCard title="Time to restore">
-        <Figure unit="median" value={minutesText(measures.time_to_restore.median_minutes)} />
+      <MetricCard
+        detail={`Target ${targets.unowned_p0}`}
+        end={<Verdict met={status.unowned_p0} />}
+        title="P0 issues with no owner"
+      >
+        <Figure value={String((data.measures.unowned_p0 ?? []).length)} />
+        <UnownedP0 measures={data.measures} />
         <ChartSlot />
       </MetricCard>
     </MetricGrid>
@@ -257,7 +293,10 @@ export function DeliveryBody({
   const merges = [...prs].sort((a, b) => (b.merged_at ?? "").localeCompare(a.merged_at ?? ""));
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-gutter py-6 *:shrink-0">
-      <Measures data={data} />
+      <div className="flex flex-col gap-3">
+        <Measures data={data} />
+        <Definitions measures={data.measures} />
+      </div>
       {prs.length === 0 && (data.runs ?? []).length === 0 ? null : (
         <section aria-labelledby="delivery-timeline" className="flex flex-col gap-3">
           <Heading id="delivery-timeline" size="group">

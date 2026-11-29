@@ -1,6 +1,6 @@
 # Delivery
 
-The Delivery page, `/delivery`: its window, its timeline and its setup, against upstream's `features/delivery/DeliveryPage.tsx`, `WindowControl.tsx`, `Timeline.tsx` and `PipelinePage.tsx`.
+The Delivery page, `/delivery`: its window, its timeline and its setup, against upstream's `features/delivery/DeliveryPage.tsx`, `WindowControl.tsx`, `Timeline.tsx`, `MeasuresPanel.tsx` and `PipelinePage.tsx`.
 This list holds the window, the timeline's ways to reach a day and a run, and the pages before Delivery is set up; it is not yet a full list of upstream's page.
 `scripts/check-parity.ts` holds it to the tests. Each row of a rebuilt region gets a test whose name starts with its ID.
 
@@ -12,6 +12,7 @@ This list holds the window, the timeline's ways to reach a day and a run, and th
 | Freshness | yes |
 | Filters | yes |
 | Session groups | yes |
+| Measures | yes |
 
 | ID | Region | Item | Mark | Note |
 | --- | --- | --- | --- | --- |
@@ -39,3 +40,9 @@ This list holds the window, the timeline's ways to reach a day and a run, and th
 | DLV-22 | Session groups | A group is renamed, takes the ticked sessions it lacks, loses a member, or is deleted, each in one request, and every button that changes the groups waits while one is out. | | |
 | DLV-23 | Session groups | A refusal shows as Dispatch wrote it, naming the change it refused, and goes once the group it was about is renamed or removed. | | |
 | DLV-24 | Session groups | A group Dispatch made but whose answer it lost is said to be made, the form clears, and a second press makes nothing. | | |
+| DLV-25 | Measures | The change failure rate is per deploy, to two decimals, and says how far it goes if every pending flag is confirmed, with that bound's own verdict, and how many deploys hold a confirmed break and how many only unreviewed flags; with no flag source it says the flags arrive with flag confirmation. | changed | Upstream colours the bound by its verdict; the fork says it in words after the bound. |
+| DLV-26 | Measures | Merge to production is judged for every change, by its longest, and shows its median and its max; whether the median meets the target is said apart. | changed | Upstream shows the max as a second large figure in the verdict's colour; the fork gives it after the p90, the card's badge being the verdict on it, and says the median's verdict in words. |
+| DLV-27 | Measures | The deploy runs that reached production say how many runs were cancelled and are not counted. | | |
+| DLV-28 | Measures | The P0 issues with no owner are counted on their target, as of the answer's time, the first six by key, each opening its issue, and the rest as a number whose keys show on hover. | changed | Upstream gives each key the issue's title on hover; the fork's key previews the issue on hover, as every issue reference does. |
+| DLV-29 | Measures | Under the cards a strip keeps five more measures in view (deploy frequency, merge to production, the change failure rate per pull request, time to restore, rework share), and a fold opens each measure by each definition: deploy frequency, the lead time from merge, from first commit and from opening, the change failure rate per pull request and per deploy, time to restore and rework share. | changed | The fork says each definition's name in words ("Lead time, first commit → production" for "Lead time (first commit → prod)"). |
+| DLV-30 | Measures | The fold's table counts each UTC day's deploys, concluded runs, runs that reached production, run success and cancelled runs, newest first; a finished day that misses a target says so, and the day still running is muted. | changed | Upstream colours each finished day's deploys and run success green or red; the fork marks only a missed figure, in the danger colour, since a met one needs no mark, and says the running day is "so far" as the bars do, for "partial". |
