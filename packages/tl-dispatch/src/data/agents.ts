@@ -8,16 +8,10 @@ import {
   type AgentGroup,
   agentGroup,
   orderAgents,
-  storedMessages,
   tallyBySession,
   waitingOnYou,
 } from "@/upstream/logic/agents";
-import {
-  agentMessagesQuery,
-  agentsQuery,
-  inboxQuery,
-  userAgentStateQuery,
-} from "@/upstream/queries";
+import { agentsQuery, inboxQuery, userAgentStateQuery } from "@/upstream/queries";
 
 import { type Read, useRead } from "./read";
 import { useSession } from "./session";
@@ -91,38 +85,19 @@ export function useAgentsList(): Read<readonly AgentGroupRows[]> {
   return { state: "ready", data: groups, refreshError: read.refreshError };
 }
 
+/** One session's row as the Agents page draws it, from the same read and rules, so its group
+ *  mark is the same wherever it shows; undefined while the list is not read or does not hold it. */
+export function useAgentRow(sessionId: string): AgentRowFacts | undefined {
+  const list = useAgentsList();
+  if (list.state !== "ready") return undefined;
+  for (const group of list.data) {
+    const row = group.rows.find((candidate) => candidate.sessionId === sessionId);
+    if (row !== undefined) return row;
+  }
+  return undefined;
+}
+
 /** An agent's name as the registry knows it, else its short session id. */
 export function useAgentName(sessionId: string): string {
   return useAgentText().sessionText(sessionId, undefined);
-}
-
-/** One message of a peek: who wrote it, when, and its text. */
-export interface PeekMessage {
-  readonly key: string;
-  readonly from: "agent" | "person";
-  readonly author: string;
-  readonly at: Date;
-  readonly text: string;
-}
-
-/** How many of a session's last messages a peek shows. */
-const PEEK_MESSAGES = 4;
-
-/** The last messages between the reader and a session, as Dispatch keeps them, oldest first. */
-export function useAgentPeek(sessionId: string, name: string): Read<readonly PeekMessage[]> {
-  return useRead(agentMessagesQuery(sessionId), {
-    select: (data) =>
-      storedMessages(data)
-        .slice(-PEEK_MESSAGES)
-        .map((message): PeekMessage => {
-          const fromSession = message.author.kind === "session" && message.author.id === sessionId;
-          return {
-            key: message.id,
-            from: fromSession ? "agent" : "person",
-            author: fromSession ? name : message.author.id,
-            at: new Date(message.created_at),
-            text: message.body,
-          };
-        }),
-  });
 }

@@ -251,13 +251,20 @@ describe("below 1280 px, upstream's 44 px floor", () => {
   const UPSTREAM = parseCss(readFileSync(join(UPSTREAM_WEB, "styles.css"), "utf8")).declarations;
   const FRAME = parseCss(FRAME_CSS).declarations;
 
-  /** The specificity of the heaviest selector in `media` that sets `element`'s min-height; -1
+  /** The specificity of the heaviest selector in `media` that sets `element`'s `property`; -1
    *  with none. */
-  const heaviest = (declarations: readonly CssDeclaration[], media: string, element: Element) =>
+  const heaviest = (
+    declarations: readonly CssDeclaration[],
+    media: string,
+    element: Element,
+    property = "min-height"
+  ) =>
     Math.max(
       -1,
       ...declarations
-        .filter(({ property, context }) => property === "min-height" && context[0] === media)
+        .filter(
+          (declaration) => declaration.property === property && declaration.context[0] === media
+        )
         .flatMap(({ context }) => split(context[1] ?? "", ","))
         .filter((selector) => {
           try {
@@ -281,6 +288,7 @@ describe("below 1280 px, upstream's 44 px floor", () => {
     ["a button in the navigation", "data-slot", "nav-surface", "button"],
     ["a link in the panel's top row", "data-testid", "panel-header", "a"],
     ["a button in the panel's top row", "data-testid", "panel-header", "button"],
+    ["a button in a pane's foot", "data-slot", "pane-foot", "button"],
   ])("under a mouse, gives way to %s", (_name, attribute, value, tag) => {
     const add = sheetAt(1024, "");
     const element = add(tag, { role: "menuitem" }, add("div", { [attribute]: value }));
@@ -311,6 +319,33 @@ describe("below 1280 px, upstream's 44 px floor", () => {
       "position: absolute",
       "inset-block: calc((100% - var(--spacing) * 11) / 2)",
       "inset-inline: min(0px, calc((100% - var(--spacing) * 11) / 2))",
+    ]);
+  });
+
+  test.each([
+    "a",
+    "button",
+  ])("a list row's %s content keeps its own column and the row's height", (tag) => {
+    const add = sheetAt(1024, "");
+    const element = add(tag, {}, add("div", { "data-slot": "list-row" }));
+    for (const property of ["display", "align-items", "min-width", "min-height"]) {
+      const floor = heaviest(UPSTREAM, "@media (max-width: 1279px)", element, property);
+      expect(floor).toBeGreaterThan(-1);
+      const own = heaviest(FRAME, "@media (max-width: 1279px)", element, property);
+      expect(own).toBeGreaterThanOrEqual(floor);
+    }
+  });
+
+  test("under a finger a pane's foot grows round its 44 px controls", () => {
+    // happy-dom has a mouse alone, so the finger's rule is read rather than drawn.
+    const foot = FRAME.filter(
+      ({ context }) =>
+        context.some((prelude) => prelude.includes("pointer: coarse")) &&
+        context.at(-1) === '[data-slot="pane-foot"]'
+    );
+    expect(foot.map(({ property, value }) => [property, value])).toEqual([
+      ["height", "auto"],
+      ["padding-block", "calc(var(--spacing) * 1.5)"],
     ]);
   });
 

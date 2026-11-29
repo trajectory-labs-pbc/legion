@@ -36,7 +36,18 @@ describe("Peek", () => {
     expect(buttons.map((button) => button.textContent)).toEqual(["Open issue"]);
     expect(buttons[0]?.dataset.variant).toBe("outline");
     expect(buttons[0]?.dataset.size).toBe("sm");
-    expect(foot?.querySelector("[data-slot=kbd-sequence]")?.textContent).toBe("O");
+    const hint = foot?.querySelector("[data-slot=kbd-sequence]");
+    expect(hint?.textContent).toBe("O");
+    // A touch screen has no key to press.
+    expect(hint?.classList.contains("pointer-coarse:hidden")).toBe(true);
+  });
+
+  test("from 1280 px it is a column beside the list, not over it, so the list's rows end where it starts", () => {
+    const peek = draw(<List onOpen={() => undefined} onPeek={() => undefined} />);
+    const classes = peek.className.split(" ");
+    expect(classes).toContain("xl:static");
+    expect(classes).toContain("xl:shrink-0");
+    expect(classes).toContain("w-120");
   });
 
   test("Open opens the row's page and Close closes the peek, through the list's commands", () => {

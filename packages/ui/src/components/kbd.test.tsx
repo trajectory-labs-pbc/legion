@@ -37,4 +37,11 @@ describe("Kbd", () => {
     expect(then?.tagName).toBe("SPAN");
     expect(then?.className).toContain("text-muted-foreground");
   });
+
+  it("draws its caps in the sans font, where a capital O is no zero", () => {
+    const { container } = render(<Kbd>O</Kbd>);
+    const classes = container.querySelector("kbd")?.className.split(" ") ?? [];
+    expect(classes).toContain("font-sans");
+    expect(classes).not.toContain("font-mono");
+  });
 });
