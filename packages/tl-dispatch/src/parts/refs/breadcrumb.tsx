@@ -22,9 +22,19 @@ interface Crumb {
 
 /** A record page's way back (IV4): each step a link, ending at the record's list. While the title
  *  shows, the record's name is no step: the title shows it once, in the text box. Once the title
- *  has left the scroller, `name` is the last step, with no link, as Linear does. */
-function RecordBreadcrumb({ trail, name }: { trail: readonly Crumb[]; name?: string }): ReactNode {
-  const named = useRecordTitleOut() && name !== undefined;
+ *  has left the scroller, `name` is the last step, with no link, as Linear does. A page with no
+ *  title in its body names the record `always`. */
+function RecordBreadcrumb({
+  trail,
+  name,
+  always = false,
+}: {
+  trail: readonly Crumb[];
+  name?: ReactNode;
+  always?: boolean;
+}): ReactNode {
+  const titleOut = useRecordTitleOut();
+  const named = (always || titleOut) && name !== undefined;
   const steps = named ? [...trail, { key: "record", label: name }] : trail;
   return (
     <Breadcrumb>
@@ -48,11 +58,31 @@ function RecordBreadcrumb({ trail, name }: { trail: readonly Crumb[]; name?: str
   );
 }
 
-/** "Agents", the conversation's way back, then the agent's `name` once its title is out of view. */
-export function AgentBreadcrumb({ name }: { name?: string }): ReactNode {
+/** A chat's way back (LV-1): "Agents", then the agent, always, since a chat has no title in its
+ *  body; its running state leads the name and its connection follows it. */
+export function AgentBreadcrumb({
+  name,
+  state,
+  presence,
+}: {
+  name?: string;
+  /** Whether the agent runs, before its name. */
+  state?: ReactNode;
+  /** The view's connection to the session, after its name. */
+  presence?: ReactNode;
+}): ReactNode {
   return (
     <RecordBreadcrumb
-      name={name}
+      always
+      name={
+        name === undefined ? undefined : (
+          <span className="flex min-w-0 items-center gap-1.5">
+            {state}
+            <span className="truncate">{name}</span>
+            {presence}
+          </span>
+        )
+      }
       trail={[{ key: "list", label: "Agents", link: <PageLink page={routes.agents.list} /> }]}
     />
   );

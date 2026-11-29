@@ -1,6 +1,5 @@
 import { DrawBoundary } from "@legion/ui/blocks/draw-boundary";
 import { RecordHeader } from "@legion/ui/blocks/record-header";
-import { RecordTitle } from "@legion/ui/blocks/record-view";
 import { EmptyState } from "@legion/ui/blocks/states";
 import { Alert, AlertDescription, AlertTitle } from "@legion/ui/components/alert";
 import { Button } from "@legion/ui/components/button";
@@ -243,14 +242,15 @@ const DOT_TONE: Record<PresenceView["tone"], string> = {
   failed: "bg-danger",
 };
 
-/** The view's connection to the session, as a small mark in the bar that names it, its title in
- *  a tooltip (LV-4, LV-5). The dot is the foreground's when live and takes a colour only when the
- *  connection failed. The bar says no sentence: the line above the turns says why it is silent. */
+/** The view's connection to the session, as a small dot after the agent's name in the bar, its
+ *  title in a tooltip (LV-4, LV-5). The dot is the foreground's when live and takes a colour only
+ *  when the connection failed. The bar says no sentence: the line above the turns says why it is
+ *  silent. */
 function PresenceMark({ presence }: { presence: Presence }): ReactNode {
   const view = PRESENCE[presence];
   return (
     <LabelTooltip label={view.title}>
-      <span className="flex size-7 shrink-0 items-center justify-center">
+      <span className="flex size-5 shrink-0 items-center justify-center">
         <span
           aria-label={view.kind === "connection" ? `Connection: ${view.label}` : view.label}
           className={cn("size-2 rounded-full", DOT_TONE[view.tone])}
@@ -414,6 +414,8 @@ export function AgentConversation({
   ].filter((line) => line !== null);
   return (
     <section className="flex min-h-0 flex-1 flex-col" data-testid="fork-agent-conversation">
+      {/* The page's heading for a screen reader; the bar shows the name. */}
+      <h1 className="sr-only">{conversation.agentName}</h1>
       {front ? (
         <ConversationCommands
           atEnd={follow.atEnd}
@@ -428,13 +430,20 @@ export function AgentConversation({
         follow={follow}
         header={
           <RecordHeader
-            breadcrumb={<AgentBreadcrumb name={conversation.agentName} />}
+            breadcrumb={
+              <AgentBreadcrumb
+                name={conversation.agentName}
+                presence={
+                  conversation.presence === undefined ? null : (
+                    <PresenceMark presence={conversation.presence} />
+                  )
+                }
+                state={<RunStateMark state={conversation.runState} />}
+              />
+            }
             end={
               <>
                 {conversation.context === undefined ? null : <Context {...conversation.context} />}
-                {conversation.presence === undefined ? null : (
-                  <PresenceMark presence={conversation.presence} />
-                )}
                 <AgentPin name={conversation.agentName} sessionId={sessionId} />
                 {front ? <RecordCopies id={sessionId} title={conversation.agentName} /> : null}
               </>
@@ -444,16 +453,10 @@ export function AgentConversation({
         jumpRef={jumpRef}
         label={`Conversation with ${conversation.agentName}`}
         notice={lines.length === 0 ? undefined : lines}
-        title={
-          // The agent's own conversation: its name, with its running state, links nowhere.
-          <RecordTitle leading={<RunStateMark state={conversation.runState} />}>
-            {conversation.agentName}
-          </RecordTitle>
-        }
         viewportRef={follow.viewportRef}
       >
         {/* A turn this build cannot draw costs that turn only (LV-76). Upstream's boundary stays
-            outside as the last net, so even then the title, the header and the message box stay. */}
+            outside as the last net, so even then the header and the message box stay. */}
         <ErrorBoundary region="this conversation" resetKey={sessionId}>
           <ForkView>
             {loading ? (
