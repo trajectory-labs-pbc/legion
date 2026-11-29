@@ -18,11 +18,12 @@ import {
 export type { ColorFacet as DeliveryColorBy, Lane as DeliveryLane };
 export { OTHER_LANE };
 
-/** How the merges are drawn, as upstream's page keeps it in the address: the facet they are
- *  coloured by (`colorBy`, Repository when it names none), whether the timeline gives each value
- *  its own lane (`lanes=1`), and, coloured by Parent agent, the values chosen to have their own
- *  colour and lane (`agents`, once for each). */
+/** How the merges are drawn, as upstream's page keeps it in the address: on the timeline or as a
+ *  sortable list (`mode=list`), the facet they are coloured by (`colorBy`, Repository when it
+ *  names none), whether the timeline gives each value its own lane (`lanes=1`), and, coloured by
+ *  Parent agent, the values chosen to have their own colour and lane (`agents`, once for each). */
 export interface DeliveryDisplay {
+  readonly mode: "timeline" | "list";
   readonly colorBy: ColorFacet;
   readonly lanes: boolean;
   readonly agents: readonly string[];
@@ -39,6 +40,7 @@ export function deliveryDisplay(search: string): DeliveryDisplay {
   const params = new URLSearchParams(search);
   const named = params.get("colorBy");
   return {
+    mode: params.get("mode") === "list" ? "list" : "timeline",
     colorBy:
       COLOR_FACET_OPTIONS.find((option) => option.value === named)?.value ?? DEFAULT_COLOR_BY,
     lanes: params.get("lanes") === "1",
@@ -46,12 +48,13 @@ export function deliveryDisplay(search: string): DeliveryDisplay {
   };
 }
 
-/** The address keys of `display`, as upstream writes them: no `colorBy` for Repository, no
- *  `lanes` when they are off. */
+/** The address keys of `display`, as upstream writes them: no `mode` for the timeline, no
+ *  `colorBy` for Repository, no `lanes` when they are off. */
 export function deliveryDisplaySearch(
   display: DeliveryDisplay
-): Record<"colorBy" | "lanes" | "agents", string | readonly string[] | undefined> {
+): Record<"mode" | "colorBy" | "lanes" | "agents", string | readonly string[] | undefined> {
   return {
+    mode: display.mode === "list" ? "list" : undefined,
     colorBy: display.colorBy === DEFAULT_COLOR_BY ? undefined : display.colorBy,
     lanes: display.lanes ? "1" : undefined,
     agents: display.agents,

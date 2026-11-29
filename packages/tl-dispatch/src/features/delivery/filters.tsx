@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { deliveryWindow, type WindowChoice, windowSearch } from "@/data/delivery";
+import { deliveryWindow, type WindowChoice, windowMalformed, windowSearch } from "@/data/delivery";
 import {
   type DeliveryDisplay,
   deliveryDisplay,
@@ -53,6 +53,8 @@ const SEARCH_FIELDS = "Title or PR id";
  *  leaves the page. */
 export function useDeliveryAddress(): {
   window: WindowChoice;
+  /** The address names a window it cannot read, which `window` reads as the 28 days. */
+  malformed: boolean;
   filters: DeliveryFilters;
   display: DeliveryDisplay;
   setWindow: (choice: WindowChoice) => void;
@@ -75,6 +77,7 @@ export function useDeliveryAddress(): {
     });
   return {
     window,
+    malformed: windowMalformed(search),
     filters,
     display,
     setWindow: (choice) => go(choice, filters, display),

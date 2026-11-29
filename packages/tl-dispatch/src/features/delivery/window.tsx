@@ -42,6 +42,25 @@ function windowText(choice: WindowChoice): string {
   return first === last ? dateText(first) : `${dateText(first)} – ${dateText(last)}`;
 }
 
+const ANSWERED = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+/** The days Dispatch resolved the window to, and when it answered, as upstream's header named
+ *  them: a preset says which days it holds. No answer time is said before the first answer. */
+export function WindowDays({
+  window,
+  answeredAt,
+}: {
+  window: { from: string; to: string };
+  answeredAt: number;
+}): ReactNode {
+  const days = windowText({ kind: "custom", from: window.from, to: window.to });
+  return (
+    <Text className="px-gutter pt-3" data-slot="delivery-window-days" size="caption" tone="muted">
+      {answeredAt > 0 ? `${days} · Answered ${ANSWERED.format(answeredAt)}` : days}
+    </Text>
+  );
+}
+
 /** Writes a window into the address, as upstream does: in place, so Back leaves the page, and
  *  the filters stay. */
 export function useSetWindow(): (choice: WindowChoice) => void {

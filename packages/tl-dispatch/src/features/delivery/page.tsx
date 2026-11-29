@@ -1,13 +1,15 @@
 import { ListRow } from "@legion/ui/blocks/list-row";
 import { MetricCard, MetricGrid } from "@legion/ui/blocks/metric-grid";
 import { SettingsSection } from "@legion/ui/blocks/settings-section";
+import { Button } from "@legion/ui/components/button";
 import { Heading } from "@legion/ui/components/heading";
 import { StateGlyph, type StateShape } from "@legion/ui/components/state-glyph";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
 import { textBoxClass } from "@legion/ui/lib/typography";
 import { cn } from "@legion/ui/lib/utils";
-import { type ReactNode, useState } from "react";
+import { PanelRightOpenIcon } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import {
   type DeliveryPR,
@@ -43,8 +45,10 @@ import { PullRequestLink, PullRequestRef } from "@/parts/refs";
 import { SourceFreshness } from "@/parts/source-freshness";
 import { useDocumentTitle } from "@/upstream/shell";
 import { Definitions, failureRateBreakdown, finePercentText, UnownedP0 } from "./definitions";
+import { type DeliveryDetail, DeliveryDetailSheet } from "./details";
 import { DisplayMenu, MERGE_COLOURS, MergeDot, MergeKey, swatchOf } from "./display";
 import { DeliveryFilterChips, DeliveryFilterControls, useDeliveryAddress } from "./filters";
+import { DeliveryList } from "./list";
 import {
   ChartSlot,
   countPoints,
@@ -62,7 +66,7 @@ import {
 } from "./measures";
 import { SessionGroupsSheet } from "./session-groups";
 import { DeliveryTimeline } from "./timeline";
-import { useSetWindow, useWindowControl } from "./window";
+import { useSetWindow, useWindowControl, WindowDays } from "./window";
 
 export { PipelinePage } from "./pipeline";
 
@@ -197,18 +201,29 @@ function Measures({ data }: { data: DeliveryTimelineWithMeasures }): ReactNode {
   );
 }
 
+/** A row's button that opens its detail at the right edge, beside the row's own link. */
+function DetailButton({ label, onClick }: { label: string; onClick: () => void }): ReactNode {
+  return (
+    <Button aria-label={label} onClick={onClick} size="icon-sm" variant="ghost">
+      <PanelRightOpenIcon aria-hidden />
+    </Button>
+  );
+}
+
 /** A merged pull request as one row: the colour of its value for the display's facet, its number
  *  and title, then its repository, whether it reached production, and when it merged. Below
  *  768 px the end keeps one part, the time, else the state, so the title keeps its room. The row
- *  opens the pull request. */
+ *  opens the pull request, and its button the detail. */
 function MergeRow({
   pr,
   colour,
   now,
+  onDetail,
 }: {
   pr: DeliveryPR;
   colour: MergeColour;
   now: Date;
+  onDetail: (detail: DeliveryDetail) => void;
 }): ReactNode {
   const deployed = pr.deployed_status.replace("_", " ");
   return (
@@ -230,6 +245,12 @@ function MergeRow({
       }
       leading={<MergeDot colour={colour} />}
       render={<PullRequestLink url={pr.url} />}
+      trailing={
+        <DetailButton
+          label={`Details of #${pr.number}`}
+          onClick={() => onDetail({ kind: "pr", id: pr.id })}
+        />
+      }
       // Plain: the row is the link. No glyph: every row here is a pull request, and the dot is
       // the row's one mark.
       title={
@@ -259,7 +280,15 @@ function runText(run: DeliveryRun, outcome: RunOutcome): string {
 
 /** A deploy run as one row: its outcome's glyph, its number and what it did, then its commit and
  *  when it started. Below 768 px the end keeps the time. The row opens the run. */
-function RunRow({ run, now }: { run: DeliveryRun; now: Date }): ReactNode {
+function RunRow({
+  run,
+  now,
+  onDetail,
+}: {
+  run: DeliveryRun;
+  now: Date;
+  onDetail: (detail: DeliveryDetail) => void;
+}): ReactNode {
   const outcome = runOutcome(run);
   return (
     <ListRow
@@ -273,6 +302,12 @@ function RunRow({ run, now }: { run: DeliveryRun; now: Date }): ReactNode {
       }
       leading={<StateGlyph {...RUN_GLYPHS[outcome]} />}
       render={<ExternalLink href={run.url} />}
+      trailing={
+        <DetailButton
+          label={`Details of run #${run.id}`}
+          onClick={() => onDetail({ kind: "run", id: run.id })}
+        />
+      }
       title={
         <span className="flex min-w-0 items-baseline gap-2">
           <span className="shrink-0 tabular-nums">Run #{run.id}</span>
@@ -334,13 +369,18 @@ export function DeliveryBody({
   const names = valueNames(data, prs, display);
   const values = [...new Set(prs.map((pr) => mergeValue(pr, display)))];
   const days = deliveryDays(data);
+  const [detail, setDetail] = useState<DeliveryDetail | null>(null);
+  const list = display.mode === "list";
+  const empty = filtered
+    ? "No merge of this window matches the filters."
+    : "Nothing merged in this window.";
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-gutter py-6 *:shrink-0">
       <div className="flex flex-col gap-3">
         <Measures data={data} />
         <Definitions measures={data.measures} />
       </div>
-      {prs.length === 0 && (data.runs ?? []).length === 0 ? null : (
+      {list || (prs.length === 0 && (data.runs ?? []).length === 0) ? null : (
         <section aria-labelledby="delivery-timeline" className="flex flex-col gap-3">
           <Heading id="delivery-timeline" size="group">
             Deploys and merges
@@ -367,20 +407,24 @@ export function DeliveryBody({
         ) : (
           <div className="-mx-gutter">
             {runs.map((run) => (
-              <RunRow key={run.id} now={now} run={run} />
+              <RunRow key={run.id} now={now} onDetail={setDetail} run={run} />
             ))}
           </div>
         )}
       </section>
       <section aria-labelledby="delivery-merges" className="flex flex-col gap-3">
-        <Heading id="delivery-merges" size="group">
-          Merges
-        </Heading>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <Heading id="delivery-merges" size="group">
+            Merges
+          </Heading>
+          <Text size="caption" tone="muted">
+            {prs.length === 1 ? "1 pull request" : `${prs.length} pull requests`} in the filters and
+            window
+          </Text>
+        </div>
         {merges.length === 0 ? (
           <Text render={<p />} tone="muted">
-            {filtered
-              ? "No merge of this window matches the filters."
-              : "Nothing merged in this window."}
+            {empty}
           </Text>
         ) : (
           <>
@@ -391,19 +435,31 @@ export function DeliveryBody({
                 colour: colourOf(value),
               }))}
             />
-            <div className="-mx-gutter">
-              {merges.map((pr) => (
-                <MergeRow
-                  colour={colourOf(mergeValue(pr, display))}
-                  key={pr.id}
-                  now={now}
-                  pr={pr}
-                />
-              ))}
-            </div>
+            {list ? (
+              <DeliveryList
+                colourKey={(row) => mergeValue(row.pr, display)}
+                colourOf={colourOf}
+                data={data}
+                empty={empty}
+                onDetail={setDetail}
+              />
+            ) : (
+              <div className="-mx-gutter">
+                {merges.map((pr) => (
+                  <MergeRow
+                    colour={colourOf(mergeValue(pr, display))}
+                    key={pr.id}
+                    now={now}
+                    onDetail={setDetail}
+                    pr={pr}
+                  />
+                ))}
+              </div>
+            )}
           </>
         )}
       </section>
+      <DeliveryDetailSheet data={data} detail={detail} onClose={() => setDetail(null)} />
     </div>
   );
 }
@@ -443,7 +499,12 @@ export function DeliveryPage(): ReactNode {
   useDocumentTitle("Delivery · Dispatch");
   const { search } = useAddress();
   const { read, answeredAt } = useDeliveryTimeline(search);
-  const { filters, setFilters, display, setDisplay } = useDeliveryAddress();
+  const { window, malformed, setWindow, filters, setFilters, display, setDisplay } =
+    useDeliveryAddress();
+  // A window the address cannot name is the 28 days, and its parameters leave the address.
+  useEffect(() => {
+    if (malformed) setWindow(window);
+  }, [malformed, setWindow, window]);
   const fields = deliveryFacetFields(read.state === "ready" ? read.data : NO_FACETS, filters);
   const { control, range } = useWindowControl();
   const notSetUp = isNotSetUp(read);
@@ -490,6 +551,7 @@ export function DeliveryPage(): ReactNode {
       <DeliveryRead noun="the delivery timeline" read={read} setUp={<DeliverySetUp />}>
         {(data) => (
           <>
+            <WindowDays answeredAt={answeredAt} window={data.window} />
             <DeliveryBody
               data={data}
               display={display}

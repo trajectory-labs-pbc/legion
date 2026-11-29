@@ -84,9 +84,10 @@ export function MergeKey({
 }
 
 /**
- * The header's Display menu, as upstream's controls over the chart: the facet the merges are
- * coloured by, whether the timeline gives each value its own lane, and, coloured by Parent agent,
- * the values that have their own colour and lane. Each writes the address.
+ * The header's Display menu, as upstream's controls over the chart: the timeline or the list, the
+ * facet the merges are coloured by, whether the timeline gives each value its own lane, and,
+ * coloured by Parent agent, the values that have their own colour and lane. Each writes the
+ * address.
  */
 export function DisplayMenu({
   display,
@@ -101,6 +102,23 @@ export function DisplayMenu({
     <DropdownMenu>
       <DropdownMenuTrigger render={<HeaderButton icon={Settings2Icon} label="Display" />} />
       <DropdownMenuContent align="end" className="min-w-56">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>View</DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            onValueChange={(picked) =>
+              onChange({ ...display, mode: picked === "list" ? "list" : "timeline" })
+            }
+            value={display.mode}
+          >
+            <DropdownMenuRadioItem closeOnClick={false} value="timeline">
+              Timeline
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem closeOnClick={false} value="list">
+              List
+            </DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
         <DropdownMenuGroup>
           <DropdownMenuLabel>Colour merges by</DropdownMenuLabel>
           <DropdownMenuRadioGroup
@@ -138,13 +156,17 @@ export function DisplayMenu({
             </DropdownMenuSubContent>
           </DropdownMenuSub>
         ) : null}
-        <DropdownMenuSeparator />
-        <DropdownMenuCheckboxItem
-          checked={display.lanes}
-          onCheckedChange={(lanes) => onChange({ ...display, lanes })}
-        >
-          Swimlanes
-        </DropdownMenuCheckboxItem>
+        {display.mode === "timeline" ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuCheckboxItem
+              checked={display.lanes}
+              onCheckedChange={(lanes) => onChange({ ...display, lanes })}
+            >
+              Swimlanes
+            </DropdownMenuCheckboxItem>
+          </>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );

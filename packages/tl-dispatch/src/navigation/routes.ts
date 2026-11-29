@@ -95,6 +95,7 @@ export const routes = {
         "author",
         "rework",
         "deployed",
+        "mode",
         "colorBy",
         "lanes",
         "agents",

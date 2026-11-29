@@ -41,6 +41,8 @@ export type {
   DeliveryPipelineResponse,
   DeliveryPR,
   DeliveryRun,
+  DeliveryRunDetail,
+  DeliveryRunJobDetail,
   DeliverySessionGroup,
   DeliverySettings,
   DeliverySettingsInput,
