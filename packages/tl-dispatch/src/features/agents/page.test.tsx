@@ -3,12 +3,12 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
 
-import type { Agent } from "@/upstream/contract";
+import type { Agent, InboxRow } from "@/upstream/contract";
 import { KeymapProvider } from "@/upstream/shell";
 import { renderApp } from "../../../tests/app";
 import { answerReads, json, waitFor } from "../../../tests/network";
 import { settle } from "../../../tests/react";
-import { installFakeLiveSockets } from "../../../tests/upstream";
+import { installFakeLiveSockets, issueAsk } from "../../../tests/upstream";
 import { signedInClient } from "../../../tests/writes";
 import { AgentsListPage } from "./page";
 
@@ -27,7 +27,7 @@ const agent = (session: string, title: string): Agent => ({
   title,
 });
 const AGENTS = [
-  agent("planner-session", "Planner"),
+  { ...agent("planner-session", "Planner"), roles: ["planner"] },
   { ...agent("reviewer-session", "Reviewer"), host: "laptop-2" },
 ];
 
@@ -91,14 +91,17 @@ const where = () => screen.getByRole("status").textContent;
 async function draw(
   path: string,
   states: Record<string, { unread_replies: number }> = {},
-  ready = "Planner"
+  ready = "Planner",
+  inbox: readonly InboxRow[] = [],
+  agents: readonly Agent[] = AGENTS
 ) {
-  answerReads(["/api/v1/agents"], () => json(AGENTS));
-  answerReads(["/api/v1/inbox", "/api/v1/me/replies"], () => json([]));
+  answerReads(["/api/v1/agents"], () => json(agents));
+  answerReads(["/api/v1/inbox"], () => json(inbox));
+  answerReads(["/api/v1/me/replies"], () => json([]));
   answerReads(["/api/v1/me/agents/state"], () => json(states));
   // The peek's last messages.
   answerReads(
-    AGENTS.map(({ session_id }) => `/api/v1/agents/${session_id}/messages`),
+    agents.map(({ session_id }) => `/api/v1/agents/${session_id}/messages`),
     () => json(stored)
   );
   const client = signedInClient();
@@ -257,14 +260,101 @@ describe("the Agents page's machine filter", () => {
   });
 });
 
+describe("the Agents page's other filters from the address", () => {
+  const rowTitles = () =>
+    [...document.querySelectorAll("[data-slot=list-row]")].map(
+      (row) => row.querySelector("[data-slot=list-row-title]")?.textContent ?? row.textContent
+    );
+  const chips = () =>
+    [...document.querySelectorAll("[data-slot=filter-chip]")].map((chip) => chip.textContent);
+  const shows = (title: string) => rowTitles().some((row) => row?.includes(title));
+
+  test("?role= lists only that role's holders, under a Role chip", async () => {
+    await draw("/agents?role=planner");
+    expect(shows("Planner")).toBe(true);
+    expect(shows("Reviewer")).toBe(false);
+    expect(chips()).toEqual(["Roleisplanner"]);
+  });
+
+  test("?group= lists only the groups it names, its chip reading each by its label", async () => {
+    const planner = AGENTS[0]?.session_id ?? "";
+    await draw("/agents?group=needs-you", { [planner]: { unread_replies: 1 } });
+    expect(shows("Planner")).toBe(true);
+    expect(shows("Reviewer")).toBe(false);
+    expect(chips()).toEqual(["GroupisNeeds you"]);
+  });
+
+  test("?q= keeps the agents that hold every word, in the machine, the session or an open ask's issue", async () => {
+    await draw("/agents?q=laptop", {}, "Reviewer");
+    expect(shows("Reviewer")).toBe(true);
+    expect(shows("Planner")).toBe(false);
+    // The search is no chip: it is the header's search box.
+    expect(chips()).toEqual([]);
+    for (const view of mounted.splice(0)) view.unmount();
+    await draw("/agents?q=planner%20session", {}, "Planner");
+    expect(shows("Planner")).toBe(true);
+    expect(shows("Reviewer")).toBe(false);
+    for (const view of mounted.splice(0)) view.unmount();
+    const ask = issueAsk({
+      author: { id: "reviewer-session", kind: "session" },
+      issue_key: "OPS-7",
+    });
+    await draw("/agents?q=ops-7", {}, "Reviewer", [ask]);
+    expect(shows("Reviewer")).toBe(true);
+    expect(shows("Planner")).toBe(false);
+  });
+
+  test("a chip's × removes its own field and keeps the others", async () => {
+    await draw("/agents?machine=build-host&role=planner");
+    expect(chips()).toEqual(["Machineisbuild-host", "Roleisplanner"]);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Remove the filter Machine is build-host" })
+    );
+    expect(where()).toBe("/agents?role=planner");
+  });
+
+  test("Escape with no peek open removes every filter, the search too", async () => {
+    await draw("/agents?machine=build-host&q=planner");
+    await userEvent.keyboard("{Escape}");
+    expect(where()).toBe("/agents");
+    expect(rowTitles()).toHaveLength(2);
+  });
+});
+
+describe("the Agents page's search box", () => {
+  const box = () => screen.getByRole("searchbox", { name: "Search agents" }) as HTMLInputElement;
+  const query = () => new URLSearchParams(where()?.split("?")[1]).get("q");
+
+  test("shows the address's ?q=, and what is typed narrows the list and is written to ?q=", async () => {
+    await draw("/agents?q=lap", {}, "Reviewer");
+    expect(box().value).toBe("lap");
+    await userEvent.type(box(), "top");
+    expect(query()).toBe("laptop");
+    expect(document.querySelectorAll("[data-slot=list-row]")).toHaveLength(1);
+    await userEvent.clear(box());
+    expect(where()).toBe("/agents");
+    expect(document.querySelectorAll("[data-slot=list-row]")).toHaveLength(2);
+  });
+
+  test("a key typed in it is text, not a command: F opens no menu", async () => {
+    await draw("/agents");
+    await userEvent.type(box(), "f");
+    expect(query()).toBe("f");
+    // The menu opens a frame after its key, so the wait gives it that frame.
+    expect(await screen.findByRole("menu", {}, { timeout: 300 }).catch(() => null)).toBeNull();
+  });
+});
+
 describe("the Agents page's Filter menu", () => {
   const machineParam = () => new URLSearchParams(where()?.split("?")[1]).get("machine");
-  /** The menu's Machine field, opened. */
-  async function openMachines() {
+  /** The menu's field `name`, opened. */
+  async function openField(name: string) {
     await screen.findByRole("menu");
-    await userEvent.click(screen.getByRole("menuitem", { name: "Machine" }));
+    await userEvent.click(screen.getByRole("menuitem", { name }));
     return screen.findAllByRole("menuitemcheckbox");
   }
+  const openMachines = () => openField("Machine");
+  const param = (name: string) => new URLSearchParams(where()?.split("?")[1]).get(name);
   const named = (items: readonly HTMLElement[], host: string) =>
     items.find((entry) => entry.textContent?.startsWith(host)) as HTMLElement;
 
@@ -305,5 +395,53 @@ describe("the Agents page's Filter menu", () => {
     await userEvent.keyboard("{Escape}");
     await waitFor(() => screen.queryByRole("menu") === null);
     expect(machineParam()).toBe("build-host");
+  });
+
+  test("Group lists upstream's four groups with their agents, and a tick writes ?group=", async () => {
+    await draw("/agents");
+    await userEvent.keyboard("f");
+    const groups = await openField("Group");
+    expect(groups.map((entry) => entry.textContent)).toEqual([
+      "Needs you",
+      "Active2",
+      "Idle",
+      "Quiet",
+    ]);
+    await userEvent.click(named(groups, "Active"));
+    expect(param("group")).toBe("active");
+  });
+
+  test("Role lists the roles live agents hold, and a tick writes ?role=", async () => {
+    await draw("/agents");
+    await userEvent.keyboard("f");
+    const roles = await openField("Role");
+    expect(roles.map((entry) => entry.textContent)).toEqual(["planner1"]);
+    await userEvent.click(named(roles, "planner"));
+    expect(param("role")).toBe("planner");
+  });
+
+  test("a long list of values has a box over it that narrows it, and a short one has none", async () => {
+    const many = Array.from({ length: 9 }, (_, index) => ({
+      ...agent(`host-session-${index}`, `Worker ${index}`),
+      host: `host-${index}`,
+    }));
+    await draw("/agents", {}, "Worker 0", [], many);
+    await userEvent.keyboard("f");
+    expect(await openMachines()).toHaveLength(9);
+    const narrow = screen.getByRole("textbox", { name: "Narrow the machine list" });
+    await userEvent.type(narrow, "host-3");
+    const left = screen.getAllByRole("menuitemcheckbox");
+    expect(left.map((entry) => entry.textContent)).toEqual(["host-31"]);
+    await userEvent.click(left[0] as HTMLElement);
+    expect(param("machine")).toBe("host-3");
+    await userEvent.clear(narrow);
+    await userEvent.type(narrow, "nowhere");
+    expect(screen.queryAllByRole("menuitemcheckbox")).toHaveLength(0);
+    expect(screen.getByText("No machine matches that.")).toBeDefined();
+    for (const view of mounted.splice(0)) view.unmount();
+    await draw("/agents");
+    await userEvent.keyboard("f");
+    await openMachines();
+    expect(screen.queryByRole("textbox", { name: "Narrow the machine list" })).toBeNull();
   });
 });

@@ -35,8 +35,9 @@ export const routes = {
     credentials: routePath({ path: "/credentials/*" }),
   },
   agents: {
-    // `item` names the agent the peek shows; `machine` narrows the list to those hosts, by commas.
-    list: routePath({ path: "/agents", search: ["item", "machine"] }),
+    // `item` names the agent the peek shows; `group`, `machine` and `role` narrow the list to
+    // those values, by commas, and `q` to the agents its words find.
+    list: routePath({ path: "/agents", search: ["item", "group", "machine", "role", "q"] }),
     broadcasts: routePath({ path: "/agents/broadcasts" }),
     broadcast: routePath({ path: "/agents/broadcasts/:id" }),
     live: routePath({ path: AGENT_LIVE_PATH }),
