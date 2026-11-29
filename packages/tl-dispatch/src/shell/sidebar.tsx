@@ -108,8 +108,8 @@ function ProjectRows({
   items: readonly SidebarItem[];
   onNavigate: (() => void) | undefined;
 }) {
-  const named = (text: string) =>
-    text !== "" && items.filter((item) => item.text === text).length === 1;
+  const texts = items.map((item) => item.text);
+  const repeated = new Set(texts.filter((text, index) => texts.indexOf(text) !== index));
   return (
     <ul className="flex flex-col gap-0.5">
       {items.map((item) => (
@@ -126,9 +126,9 @@ function ProjectRows({
               }
             >
               <span className="truncate">{item.text}</span>
-              {named(item.text) ? null : (
+              {item.text === "" || repeated.has(item.text) ? (
                 <span className="shrink-0 text-muted-foreground">{item.key}</span>
-              )}
+              ) : null}
               <Count className="ml-auto" value={item.openAsks} />
             </NavRow>
           </LabelTooltip>
