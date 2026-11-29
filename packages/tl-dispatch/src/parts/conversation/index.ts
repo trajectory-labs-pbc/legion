@@ -9,7 +9,7 @@ export { PendingSendLine } from "./pending-send-line";
 export { PickerMenu, type PickerOption, type PickerOptionGroup } from "./picker-menu";
 export { Reasoning } from "./reasoning";
 export { PARTS_KEY, referenceList } from "./reference-list";
-export { ReferenceTextarea } from "./reference-textarea";
+export { ReferenceTextarea, useReferenceField } from "./reference-textarea";
 export { Tool, type ToolState } from "./tool";
 export { TurnMarkdown } from "./turn-markdown";
 export { TurnsSkeleton } from "./turns-skeleton";

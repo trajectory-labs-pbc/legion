@@ -4,9 +4,10 @@ import { InputGroup, InputGroupAddon, InputGroupTextarea } from "@legion/ui/comp
 import { RadioGroup, RadioGroupItem } from "@legion/ui/components/radio-group";
 import { textVariants } from "@legion/ui/lib/typography";
 import { cn } from "@legion/ui/lib/utils";
-import type { ReactNode, Ref } from "react";
+import { type ReactNode, type Ref, useId } from "react";
 
 import type { AskAnswer } from "@/data/inbox/answer";
+import { useReferenceField } from "@/parts/conversation";
 
 /** The ask's options, one row each in one quiet box (SU3): a radio for one choice, a box for
  *  several. */
@@ -74,49 +75,58 @@ export function AskAnswerForm({
   send: ReactNode;
   formRef?: Ref<HTMLFormElement>;
 }): ReactNode {
+  const { list, field } = useReferenceField(answer.note);
+  const hintId = useId();
   return (
     <form className="contents" onSubmit={answer.submit} ref={formRef}>
       <AskOptions answer={answer} />
-      {/* The chat's message box: the muted fill, the border's 1 px edge, the large corner. */}
-      <InputGroup className="rounded-xl border-border bg-muted" edgeFocus>
-        <InputGroupTextarea
-          aria-label="Note"
-          className="px-3 pt-3"
-          onChange={(event) => answer.setNote(event.target.value)}
-          placeholder={answer.notePlaceholder}
-          rows={3}
-          value={answer.note}
-        />
-        <InputGroupAddon
-          align="block-end"
-          className="flex-wrap justify-end max-xl:gap-4 [&_[data-variant=ghost]:hover]:bg-accent"
-        >
-          {answer.questionChoice ? (
-            <>
-              <Button
-                data-hit-area
-                disabled={answer.sending}
-                onClick={answer.sendAsAnswer}
-                size="sm"
-                variant="ghost"
-              >
-                Send as answer
-              </Button>
-              <Button
-                data-hit-area
-                disabled={answer.sending}
-                loading={answer.askingBack}
-                onClick={answer.askBack}
-                size="sm"
-              >
-                Ask back
-              </Button>
-            </>
-          ) : (
-            send
-          )}
-        </InputGroupAddon>
-      </InputGroup>
+      {/* The chat's message box: the muted fill, the border's 1 px edge, the large corner. The
+          reference list `@`, `#` or `[[` opens stands above it, as over the composer. */}
+      <div className="relative">
+        {list}
+        <InputGroup className="rounded-xl border-border bg-muted" edgeFocus>
+          <InputGroupTextarea
+            {...field}
+            aria-describedby={hintId}
+            aria-label="Note"
+            className="px-3 pt-3"
+            placeholder={answer.notePlaceholder}
+            rows={3}
+          />
+          <InputGroupAddon
+            align="block-end"
+            className="flex-wrap justify-end max-xl:gap-4 [&_[data-variant=ghost]:hover]:bg-accent"
+          >
+            {answer.questionChoice ? (
+              <>
+                <Button
+                  data-hit-area
+                  disabled={answer.sending}
+                  onClick={answer.sendAsAnswer}
+                  size="sm"
+                  variant="ghost"
+                >
+                  Send as answer
+                </Button>
+                <Button
+                  data-hit-area
+                  disabled={answer.sending}
+                  loading={answer.askingBack}
+                  onClick={answer.askBack}
+                  size="sm"
+                >
+                  Ask back
+                </Button>
+              </>
+            ) : (
+              send
+            )}
+          </InputGroupAddon>
+        </InputGroup>
+      </div>
+      <span className="sr-only" id={hintId}>
+        {answer.noteHint}
+      </span>
       {answer.failure === undefined ? null : (
         <p className={cn(textVariants({ size: "caption" }), "text-danger")} role="alert">
           {answer.failure}

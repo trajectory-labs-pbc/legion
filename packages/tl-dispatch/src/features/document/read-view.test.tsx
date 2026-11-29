@@ -11,6 +11,7 @@ import { KeymapProvider } from "@/upstream/shell";
 import { renderApp } from "../../../tests/app";
 import { parseCss, specificity, split } from "../../../tests/css";
 import { answerReads, json, waitFor } from "../../../tests/network";
+import { answerPickerReads, plannerMention } from "../../../tests/planner-agent";
 import { settle } from "../../../tests/react";
 import { APP_STYLESHEET, SRC_DIR } from "../../../tests/source";
 import { answerRequests, issueAsk } from "../../../tests/upstream";
@@ -218,7 +219,7 @@ describe("DocumentReadView", () => {
     const rows = within(options).getAllByRole("radio");
     expect(rows).toHaveLength(2);
     for (const row of rows) expect(row.closest("label")?.className).not.toContain("border");
-    expect(within(ask).getByRole("textbox", { name: "Note" })).toBeTruthy();
+    expect(within(ask).getByRole("combobox", { name: "Note" })).toBeTruthy();
     expect(within(ask).getByRole("button", { name: "Send answer" })).toBeTruthy();
   });
 
@@ -265,25 +266,7 @@ describe("DocumentReadView", () => {
   }
 
   test("the decline's note picks a reference as the composer's box does, and sends its Markdown", async () => {
-    answerReads(["/api/v1/agents"], () =>
-      json([
-        {
-          capabilities: [],
-          dir: "/workspaces/planner",
-          host: "build-host",
-          last_activity: new Date().toISOString(),
-          last_seen: Date.now(),
-          machine_id: "build-host",
-          open_asks: 0,
-          roles: [],
-          session_id: "planner-session",
-          state: "running",
-          title: "Planner",
-        },
-      ])
-    );
-    answerReads(["/api/v1/users"], () => json({ users: [] }));
-    answerReads(["/api/v1/search/results"], () => json({ results: [] }));
+    answerPickerReads();
     const { declined, dialog, note } = await openDecline();
     await userEvent.type(note, "Ask @Pl");
     const list = await within(dialog).findByRole("listbox", { name: "References" });
@@ -293,9 +276,30 @@ describe("DocumentReadView", () => {
     expect(within(dialog).queryByRole("listbox")).toBeNull();
     await userEvent.click(within(dialog).getByRole("button", { name: "Decline to answer" }));
     await waitFor(() => declined.length === 1);
-    expect(declined).toEqual([
-      { note: expect.stringMatching(/^Ask \[@Planner\]\(dispatch:\/\/[^)]+\)$/) },
-    ]);
+    expect(declined).toEqual([{ note: expect.stringMatching(plannerMention("Ask ")) }]);
+  });
+
+  test("the ask's answer note picks a reference too, and the answer sends its Markdown", async () => {
+    const sent: { text?: string }[] = [];
+    answerRequests(
+      http.post(`/api/v1/asks/${ASK.id}/answer`, async ({ request }) => {
+        sent.push((await request.json()) as { text?: string });
+        return new Promise<Response>(() => {});
+      })
+    );
+    answerPickerReads();
+    await draw(HANDBOOK, [ASK]);
+    const ask = await screen.findByRole("region", { name: "Is the install guide still right?" });
+    await userEvent.click(within(ask).getByRole("radio", { name: /Keep/ }));
+    const note = within(ask).getByRole("combobox", { name: "Note" });
+    await userEvent.type(note, "Ask @Pl");
+    const list = await within(ask).findByRole("listbox", { name: "References" });
+    await within(list).findByRole("option", { name: /Planner/ });
+    await userEvent.keyboard("{Enter}");
+    expect((note as HTMLTextAreaElement).value).toBe("Ask @Planner ");
+    await userEvent.click(within(ask).getByRole("button", { name: "Send answer" }));
+    await waitFor(() => sent.length === 1);
+    expect(sent[0]?.text).toMatch(plannerMention("Ask "));
   });
 
   test("Ctrl+Enter in the decline's note declines, as upstream's does", async () => {
