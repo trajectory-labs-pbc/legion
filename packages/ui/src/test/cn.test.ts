@@ -32,9 +32,7 @@ const READ_WITHOUT_THE_THEME = [
   /^--animate-/,
   /^--breakpoint-/,
 ];
-// The theme's token classes: every alias in its `@theme` blocks, as a layer, a fade, the disabled
-// look, a corner, a shadow or a row height. Each holds its class, a size of its group and its
-// namespace.
+// Every alias in the theme's `@theme` blocks.
 const aliases: string[] = [];
 postcss.parse(readFileSync(join(src, "styles/theme.css"), "utf8")).walkAtRules("theme", (block) => {
   // A reset (`--shadow-*: initial`) clears a namespace and names no class.
@@ -42,6 +40,8 @@ postcss.parse(readFileSync(join(src, "styles/theme.css"), "utf8")).walkAtRules("
     if (!decl.prop.endsWith("*")) aliases.push(decl.prop);
   });
 });
+// The theme's token classes, as a layer, a fade, the disabled look, a corner, a shadow or a row
+// height. Each holds its class, a size of its group and its namespace.
 const TOKENS = [...GROUPS].flatMap(([namespace, [prefix, size]]) =>
   aliases
     .filter((alias) => alias.startsWith(`--${namespace}-`))
