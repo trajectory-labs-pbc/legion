@@ -2,15 +2,10 @@ import { describe, expect, mock, test } from "bun:test";
 import { TriggerList, type TriggerNote, type TriggerRow } from "@legion/ui/components/trigger-list";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { REFERENCE_HINT } from "@/data/reference-picker";
+import { PARTS_KEY } from "@/parts/conversation";
 import { mount } from "../../../tests/mount";
 import { tooltipOf } from "../../../tests/react";
-import {
-  ComposerLines,
-  ComposerStatus,
-  MACHINE_LABEL,
-  PARTS_KEY,
-  SettingsNotice,
-} from "./composer-tools";
+import { ComposerLines, ComposerStatus, MACHINE_LABEL, SettingsNotice } from "./composer-tools";
 
 const HINT = { id: "hint", text: "Pick with @" };
 

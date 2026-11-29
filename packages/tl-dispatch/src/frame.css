@@ -83,6 +83,15 @@
   }
 }
 
+/* Below 1280 px a record page's text scrolls clear of upstream's folded margin sheet, a 64 px
+   bar at the foot while the page has a margin: the body's own 24 px, then the bar's 64. */
+@media (max-width: 1279px) {
+  :root:has([data-testid="margin-sheet"][data-expanded="false"]:not(.hidden))
+    [data-slot="record-view-body"] {
+    padding-bottom: calc(var(--spacing) * 22);
+  }
+}
+
 /* The outline issue page keeps clear of upstream's 56 px rail at its left. */
 @media (min-width: 768px) {
   [data-issue-frame] {
@@ -123,6 +132,12 @@
   :root:has([data-testid="sidebar"]) [data-testid="margin-sheet"][data-expanded="false"] {
     left: var(--sidebar-width);
   }
+}
+
+/* The margin's one line is its sheet's left border: upstream's resize handle, 4 px left of it,
+   draws a second at rest. The handle keeps its cursor and its focus ring. */
+[data-testid="desktop-margin-shell"] > hr[aria-orientation="vertical"] {
+  border-left-color: transparent;
 }
 
 /* Upstream's sticky margin sheet stays under the panel's top border, or its stuck top row. */

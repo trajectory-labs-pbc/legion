@@ -159,6 +159,15 @@ export const APP_CONTEXTS = [
     ],
   },
   {
+    // The Agents list's own, in its page's scope: its Filter menu, which Linear opens with F. Its
+    // icon is drawn by the menu's button alone: the catalog loads with the entry, which has no
+    // room for one more icon.
+    name: "agents",
+    parent: "global",
+    scope: "agents",
+    commands: [{ name: "filter", label: "Filter", keys: ["f"], group: COMMAND_GROUPS.list }],
+  },
+  {
     // The live conversation with an agent. Registered only by the conversation in front, in the
     // document scope, where no upstream page binds Enter.
     name: "conversation",
@@ -172,6 +181,30 @@ export const APP_CONTEXTS = [
         label: "Jump to latest",
         keys: ["$mod+ArrowDown"],
         icon: ArrowDownIcon,
+      },
+    ],
+  },
+  {
+    // An ask's Decline to answer dialog, while it is open: Ctrl/Cmd+Enter declines, as upstream's.
+    name: "ask-decline",
+    parent: "global",
+    scope: "dialog",
+    commands: [
+      { name: "send", label: "Decline to answer", keys: ["$mod+Enter"], inEditable: true },
+    ],
+  },
+  {
+    // A document's open asks, which share one Send answer: it answers the ask that last took focus.
+    name: "document-ask",
+    parent: "global",
+    scope: "document",
+    commands: [
+      {
+        name: "answer",
+        label: "Send answer",
+        keys: ["$mod+Enter"],
+        icon: ArrowUpIcon,
+        inEditable: true,
       },
     ],
   },

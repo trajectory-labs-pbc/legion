@@ -17,6 +17,9 @@ interface RecordList {
   enterPeeks?: boolean;
   /** Whether a row has a page to open; each has one unless this says not. */
   hasPage?: (id: string) => boolean;
+  /** Clears the list's filters, which Escape does once no peek is open (LR9); none while none is
+   *  set. */
+  clearFilters?: () => void;
 }
 
 interface ListState extends RecordList {
@@ -58,11 +61,18 @@ const useRecordListActions = defineActions(appCatalog, "record-list", (list: Lis
       enabled: highlighted !== undefined,
       run: () => list.onPeek(highlighted),
     },
+    // Escape closes the peek, else clears the list's filters.
     "close-peek": {
-      enabled: list.peeked !== undefined,
+      enabled: list.peeked !== undefined || list.clearFilters !== undefined,
+      label:
+        list.peeked === undefined && list.clearFilters !== undefined ? "Clear filters" : undefined,
       run: () => {
+        if (list.peeked === undefined) {
+          list.clearFilters?.();
+          return;
+        }
         // The highlight stays on the row the peek showed.
-        if (list.peeked !== undefined) list.setHighlighted(list.peeked);
+        list.setHighlighted(list.peeked);
         list.onPeek(undefined);
       },
     },

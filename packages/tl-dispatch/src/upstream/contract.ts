@@ -8,6 +8,7 @@ export type {
 } from "@legion/contracts";
 export {
   DELIVERY_CAPABILITIES,
+  DISPATCH_EVENT_BODY_MAX,
   DISPATCH_SCOPES,
   DISPATCH_TOKEN_SCOPES,
   ISSUE_STATUSES,
@@ -22,6 +23,7 @@ export type {
   ArchitectureSource,
   Ask,
   AskAnswerWithTrees,
+  AskRead,
   AskUrgency,
   AuthenticatedUser,
   CreatedAgentToken,

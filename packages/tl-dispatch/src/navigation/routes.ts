@@ -35,16 +35,19 @@ export const routes = {
     credentials: routePath({ path: "/credentials/*" }),
   },
   agents: {
-    // `item` names the agent the peek shows.
-    list: routePath({ path: "/agents", search: ["item"] }),
+    // `item` names the agent the peek shows; `group`, `machine` and `role` narrow the list to
+    // those values, by commas, and `q` to the agents its words find.
+    list: routePath({ path: "/agents", search: ["item", "group", "machine", "role", "q"] }),
     broadcasts: routePath({ path: "/agents/broadcasts" }),
     broadcast: routePath({ path: "/agents/broadcasts/:id" }),
     live: routePath({ path: AGENT_LIVE_PATH }),
     artifact: routePath({ path: AGENT_ARTIFACT_PATH }),
   },
   machines: {
-    list: routePath({ path: "/machines" }),
-    machine: routePath({ path: "/machines/:machine" }),
+    // `item` names the machine the peek shows.
+    list: routePath({ path: "/machines", search: ["item"] }),
+    // `window` names the tmux window drawn: `<socket>:<server pid>:<window id>`.
+    machine: routePath({ path: "/machines/:machine", search: ["window"] }),
   },
   issue: {
     issue: routePath({ path: "/issues/:key/*" }),

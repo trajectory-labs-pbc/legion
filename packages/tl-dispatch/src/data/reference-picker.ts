@@ -107,18 +107,24 @@ export function referenceNotes(
  * arrows move, Enter or Tab picks, Escape closes, ArrowRight lists the highlighted row's parts and
  * ArrowLeft closes them. A pick of an agent or a role writes its mention; any other row, or a pick
  * inside a link's address, writes the bare address. The box shows a pick's readable words
- * (`readableEdit`), and the picker reads the draft with the words of `picks` blanked out.
+ * (`readableEdit`), and the picker reads the draft with the words of `picks` blanked out. A box
+ * written on an issue or a project's document offers that issue's people and that project's
+ * components (`issueKey`, `project`), as upstream's field does.
  */
 export function useReferencePicker({
   text,
   caret,
   picks = [],
+  issueKey,
+  project,
 }: {
   text: string;
   caret: number;
   picks?: readonly DraftPick[];
+  issueKey?: string;
+  project?: string;
 }) {
-  const picker = useRefPicker({ text: maskedPicks(text, picks), caret });
+  const picker = useRefPicker({ text: maskedPicks(text, picks), caret, issueKey, project });
   const rows = referenceRows(picker);
   const at = (index: number) => rows[index]?.id;
   const active = rows.findIndex((row) => row.id === picker.activeId);

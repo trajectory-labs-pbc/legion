@@ -8,6 +8,7 @@ import { KeymapProvider } from "@/upstream/shell";
 import { renderApp } from "../../../tests/app";
 import { INBOX_ASKS, INBOX_READS, inboxReads } from "../../../tests/inbox";
 import { answerReads, waitFor } from "../../../tests/network";
+import { answerPickerReads, plannerMention } from "../../../tests/planner-agent";
 import { answerRequests, replyRow } from "../../../tests/upstream";
 import { setWidth } from "../../../tests/viewport";
 import { signedInClient } from "../../../tests/writes";
@@ -99,7 +100,7 @@ describe("the Inbox's reading pane", () => {
     await draw(`/?item=${ASKS[0]?.id}`);
     const shown = pane();
     if (shown === null) throw new Error("no reading pane");
-    const box = within(shown).getByRole("textbox", { name: "Note" });
+    const box = within(shown).getByRole("combobox", { name: "Note" });
     const group = box.closest<HTMLElement>('[data-slot="input-group"]');
     expect(group?.className.split(" ")).toEqual(
       expect.arrayContaining(["rounded-xl", "border-border", "bg-muted"])
@@ -169,6 +170,60 @@ describe("the Inbox's reading pane", () => {
     expect(await footOf("Loose thread")).toEqual([]);
   });
 
+  test("the answer's note picks a reference as the composer's box does, and the answer sends its Markdown", async () => {
+    const sent: { text?: string }[] = [];
+    answerRequests(
+      http.post("/api/v1/asks/:id/answer", async ({ request }) => {
+        sent.push((await request.json()) as { text?: string });
+        return new Promise<Response>(() => {});
+      })
+    );
+    answerPickerReads();
+    setWidth(1440);
+    await draw(`/?item=${ASKS[1]?.id}`);
+    const shown = pane();
+    if (shown === null) throw new Error("no reading pane");
+    const note = within(shown).getByRole("combobox", { name: "Note" });
+    await userEvent.type(note, "Ask @Pl");
+    const list = await within(shown).findByRole("listbox", { name: "References" });
+    await within(list).findByRole("option", { name: /Planner/ });
+    await userEvent.keyboard("{Enter}");
+    expect((note as HTMLTextAreaElement).value).toBe("Ask @Planner ");
+    await userEvent.click(within(shown).getByRole("button", { name: "Send answer" }));
+    await waitFor(() => sent.length === 1);
+    expect(sent[0]?.text).toMatch(plannerMention("Ask "));
+  });
+
+  test("an unsent answer is upstream's draft: drawn again, the pane shows it in the box", async () => {
+    setWidth(1440);
+    await draw(`/?item=${ASKS[1]?.id}`);
+    const first = pane();
+    if (first === null) throw new Error("no reading pane");
+    await userEvent.type(within(first).getByRole("combobox", { name: "Note" }), "Not yet");
+    for (const view of mounted.splice(0)) view.unmount();
+    await draw(`/?item=${ASKS[1]?.id}`);
+    const again = pane();
+    if (again === null) throw new Error("no reading pane");
+    const note = within(again).getByRole("combobox", { name: "Note" }) as HTMLTextAreaElement;
+    expect(note.value).toBe("Not yet");
+    await userEvent.clear(note);
+  });
+
+  test("typing on after a question was held asks again what the note is", async () => {
+    answerRequests(http.post("/api/v1/asks/:id/answer", () => new Promise<Response>(() => {})));
+    await draw(`/?item=${ASKS[0]?.id}`);
+    const shown = pane();
+    if (shown === null) throw new Error("no reading pane");
+    const note = within(shown).getByRole("combobox", { name: "Note" });
+    await userEvent.type(note, "Should we wait?");
+    await userEvent.click(within(shown).getByRole("button", { name: "Send answer" }));
+    expect(within(shown).getByRole("button", { name: "Ask back" })).toBeDefined();
+    await userEvent.type(note, " No.");
+    expect(within(shown).queryByRole("button", { name: "Ask back" })).toBeNull();
+    expect(within(shown).getByRole("button", { name: "Send answer" })).toBeDefined();
+    await userEvent.clear(note);
+  });
+
   test("a question typed with no option picked is not sent as the answer", async () => {
     const answered: string[] = [];
     answerRequests(
@@ -180,11 +235,11 @@ describe("the Inbox's reading pane", () => {
     await draw(`/?item=${ASKS[0]?.id}`);
     const shown = pane();
     if (shown === null) throw new Error("no reading pane");
-    await userEvent.type(within(shown).getByRole("textbox", { name: "Note" }), "Should we wait?");
+    await userEvent.type(within(shown).getByRole("combobox", { name: "Note" }), "Should we wait?");
     await userEvent.click(within(shown).getByRole("button", { name: "Send answer" }));
     expect(answered).toEqual([]);
     const group = within(shown)
-      .getByRole("textbox", { name: "Note" })
+      .getByRole("combobox", { name: "Note" })
       .closest<HTMLElement>('[data-slot="input-group"]');
     expect(group?.contains(within(shown).getByRole("button", { name: "Ask back" }))).toBe(true);
     expect(group?.contains(within(shown).getByRole("button", { name: "Send as answer" }))).toBe(

@@ -30,6 +30,8 @@ export interface AgentRowFacts {
   readonly role: string;
   /** The directory it runs in. */
   readonly dir: string;
+  /** The machine it runs on, as the Machines page keys a machine. */
+  readonly host: string;
   /** Its newest Dispatch activity, else when the registry last saw it. */
   readonly lastActivity: Date;
   /** Its questions that wait on the reader, and its replies they have not read. */
@@ -81,6 +83,7 @@ export function useAgentsList(): Read<readonly AgentGroupRows[]> {
         workingOn: workingOn(agent),
         role: (agent.roles ?? []).join(", "),
         dir: agent.dir,
+        host: agent.host,
         lastActivity: new Date(agent.last_activity ?? agent.last_seen),
         needsYou:
           (needsYou.get(agent.session_id) ?? 0) + (states[agent.session_id]?.unread_replies ?? 0),

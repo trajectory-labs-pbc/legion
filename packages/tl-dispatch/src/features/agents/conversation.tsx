@@ -34,6 +34,7 @@ import { heldSendLine } from "@/data/held-send";
 import { useIssue } from "@/data/issues";
 import { listKeys } from "@/data/list-keys";
 import { ReadFailure } from "@/data/read-failure";
+import { StateMark } from "@/parts/agent-state";
 import {
   Composer,
   Context,
@@ -49,7 +50,6 @@ import {
 import { ActorFace, AgentBreadcrumb, IssueRef, RecordCopies } from "@/parts/refs";
 import { ForkView } from "@/upstream/mark";
 import { ErrorBoundary, useDocumentTitle, useFootInset } from "@/upstream/shell";
-
 import {
   ComposerLines,
   ComposerSettings,
@@ -57,7 +57,6 @@ import {
   ComposerTools,
   composerList,
 } from "./composer-tools";
-import { StateMark } from "./state-mark";
 
 const STATE_WORDS: Record<TurnState, string> = {
   queued: "Queued",

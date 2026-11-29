@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { DIALOG_SCOPE, type KeymapScope } from "@/upstream/keys";
+import type { KeymapScope } from "@/upstream/keys";
 
 import { browserKeeps, clashChecker, malformed, wrongChordStart } from "./keys";
 
@@ -41,7 +41,8 @@ export interface CommandDefinition {
 export interface CommandContext {
   name: string;
   parent: string | null;
-  /** The key engine's scope these commands register in: `global`, or a page's. */
+  /** The key engine's scope these commands register in: `global`, a page's, or `dialog` for
+   *  a dialog of ours, whose commands run while it is open and nothing under it does. */
   scope: KeymapScope;
   commands: readonly CommandDefinition[];
 }
@@ -135,11 +136,6 @@ export function createCatalog<const Contexts extends readonly CommandContext[]>(
   const commands = new Map<string, CatalogCommand>();
   const keysOf = new Map<string, CatalogKey[]>();
   for (const context of contexts.values()) {
-    if (context.scope === DIALOG_SCOPE) {
-      problems.push(
-        `context "${context.name}" registers in the dialog scope: an overlay has no commands of its own yet`
-      );
-    }
     if (context.name !== ROOT && context.parent === null) {
       problems.push(`context "${context.name}" extends nothing`);
     }
