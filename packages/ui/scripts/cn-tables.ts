@@ -10,19 +10,19 @@ export const CN_TABLES = join(src, "lib", "cn-tables.ts");
 
 // Each alias namespace of the theme, with the cn group its classes join: a scale of cn's default
 // theme, or a class group named for the classes' prefix.
-const NAMESPACES: Readonly<Record<string, { theme: string } | { classGroup: string }>> = {
+const NAMESPACES = {
   "z-index": { classGroup: "z" },
   "transition-duration": { classGroup: "duration" },
   opacity: { classGroup: "opacity" },
   radius: { theme: "radius" },
   shadow: { theme: "shadow" },
   spacing: { theme: "spacing" },
-};
+} as const satisfies Record<string, { theme: string } | { classGroup: string }>;
 // Tailwind's own sizes, which cn's default config knows already: a T-shirt size or a number.
 const TAILWIND_SIZE = /^(\d+(\.\d+)?)?(xs|sm|md|lg|xl)$|^\d+(\.\d+)?$/;
 const ALIAS = new RegExp(`^--(${Object.keys(NAMESPACES).join("|")})-(.+)$`);
 
-/** The theme's own token classes, read from `theme.css`'s `@theme` block, as cn's extension. */
+/** The theme's own token classes, read from `theme.css`'s `@theme` blocks, as cn's extension. */
 export function cnExtension(css = readFileSync(join(src, "styles", "theme.css"), "utf8")) {
   const names = new Map<string, string[]>();
   postcss.parse(css).walkAtRules("theme", (block) => {
@@ -34,9 +34,9 @@ export function cnExtension(css = readFileSync(join(src, "styles", "theme.css"),
   });
   const theme: Record<string, string[]> = {};
   const classGroups: Record<string, ClassGroupDef[]> = {};
-  for (const [namespace, list] of names) {
-    const target = NAMESPACES[namespace];
-    if (target === undefined) continue;
+  for (const [namespace, target] of Object.entries(NAMESPACES)) {
+    const list = names.get(namespace);
+    if (list === undefined) continue;
     if ("theme" in target) theme[target.theme] = list;
     else classGroups[target.classGroup] = [{ [target.classGroup]: list }];
   }
