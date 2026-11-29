@@ -66,9 +66,9 @@ export interface Composer {
   readonly setDraft: (draft: string) => void;
   readonly delivery: MessageDeliveryMode;
   readonly setDelivery: (delivery: MessageDeliveryMode) => void;
-  /** The one line under the message: the limit or the Excluded line, which reads as a warning,
+  /** The one line under the message: the limit or the Excluded line, which reads as an alert,
    *  or the mode the selection takes when it is not BTW, which does not. */
-  readonly notice: { readonly text: string; readonly warning: boolean } | undefined;
+  readonly notice: { readonly text: string; readonly alert: boolean } | undefined;
   /** Send's words: `Send to N`, or `No recipient`. */
   readonly sendLabel: string;
   /** Why Send refuses, while it does. */
@@ -278,13 +278,13 @@ export function useBroadcastSending(
         : [];
     const notice =
       state.notice !== null
-        ? { text: words(state.notice), warning: true }
+        ? { text: words(state.notice), alert: true }
         : asideOnly.length > 0
           ? {
               text: `Sending as Aside: ${asideOnly
                 .map((agent) => text.sessionText(agent.session_id, agent.title))
                 .join(" and ")} ${asideOnly.length > 1 ? "do" : "does"} not advertise BTW.`,
-              warning: false,
+              alert: false,
             }
           : undefined;
     composer = {
