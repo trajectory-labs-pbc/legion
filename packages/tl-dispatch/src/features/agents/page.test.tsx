@@ -26,7 +26,10 @@ const agent = (session: string, title: string): Agent => ({
   state: "running",
   title,
 });
-const AGENTS = [agent("planner-session", "Planner"), agent("reviewer-session", "Reviewer")];
+const AGENTS = [
+  agent("planner-session", "Planner"),
+  { ...agent("reviewer-session", "Reviewer"), host: "laptop-2" },
+];
 
 const mounted: { unmount(): void }[] = [];
 let sockets: ReturnType<typeof installFakeLiveSockets>;
@@ -85,7 +88,11 @@ function Where() {
 }
 const where = () => screen.getByRole("status").textContent;
 
-async function draw(path: string, states: Record<string, { unread_replies: number }> = {}) {
+async function draw(
+  path: string,
+  states: Record<string, { unread_replies: number }> = {},
+  ready = "Planner"
+) {
   answerReads(["/api/v1/agents"], () => json(AGENTS));
   answerReads(["/api/v1/inbox", "/api/v1/me/replies"], () => json([]));
   answerReads(["/api/v1/me/agents/state"], () => json(states));
@@ -104,7 +111,8 @@ async function draw(path: string, states: Record<string, { unread_replies: numbe
       { path, client }
     )
   );
-  await screen.findByText("Planner");
+  // The first row, or what the page shows in its place.
+  await screen.findAllByText(ready);
   await waitFor(() => client.isFetching() === 0);
 }
 
@@ -194,5 +202,57 @@ describe("the Agents page", () => {
     const [band] = document.querySelectorAll("[data-slot=group-header]");
     expect(band?.textContent).toContain("Needs you");
     expect(band?.querySelector("[data-slot=attention-mark]")?.textContent).toBe("2");
+  });
+});
+
+describe("the Agents page's machine filter", () => {
+  const rowTitles = () =>
+    [...document.querySelectorAll("[data-slot=list-row]")].map((row) => row.textContent ?? "");
+
+  test("?machine= lists only that host's agents, under a chip that names the filter", async () => {
+    await draw("/agents?machine=build-host");
+    const titles = rowTitles();
+    expect(titles.some((title) => title.includes("Planner"))).toBe(true);
+    expect(titles.some((title) => title.includes("Reviewer"))).toBe(false);
+    const chip = document.querySelector("[data-slot=filter-chip]");
+    expect(chip?.textContent).toBe("Machineisbuild-host");
+  });
+
+  test("?machine= takes upstream's comma list, and a host with no agent shows the filter's empty state", async () => {
+    await draw("/agents?machine=build-host,laptop-2");
+    expect(rowTitles()).toHaveLength(2);
+    expect(document.querySelector("[data-slot=filter-chip]")?.textContent).toContain("is any of");
+    for (const view of mounted.splice(0)) view.unmount();
+    await draw("/agents?machine=nowhere", {}, "No agents match the filter");
+    expect(screen.getByText("No agents match the filter")).toBeDefined();
+  });
+
+  test("the chip's × removes the filter, and every agent shows again", async () => {
+    await draw("/agents?machine=build-host");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Remove the filter Machine is build-host" })
+    );
+    expect(where()).toBe("/agents");
+    expect(rowTitles()).toHaveLength(2);
+  });
+
+  test("removing the filter keeps an open peek", async () => {
+    const session = AGENTS[0]?.session_id ?? "";
+    await draw(`/agents?machine=build-host&item=${session}`);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Remove the filter Machine is build-host" })
+    );
+    expect(where()).toBe(`/agents?item=${session}`);
+    expect(screen.getByTestId("agent-peek")).toBeDefined();
+  });
+
+  test("Escape closes an open peek first and keeps the filter, then removes the filter", async () => {
+    const session = AGENTS[0]?.session_id ?? "";
+    await draw(`/agents?machine=build-host&item=${session}`);
+    expect(screen.getByTestId("agent-peek")).toBeDefined();
+    await userEvent.keyboard("{Escape}");
+    expect(where()).toBe("/agents?machine=build-host");
+    await userEvent.keyboard("{Escape}");
+    expect(where()).toBe("/agents");
   });
 });

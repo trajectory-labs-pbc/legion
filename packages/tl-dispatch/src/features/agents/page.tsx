@@ -1,3 +1,4 @@
+import { FilterChip, FilterChips } from "@legion/ui/blocks/filter-chips";
 import { ListRow } from "@legion/ui/blocks/list-row";
 import { ListView } from "@legion/ui/blocks/list-view";
 import { EmptyState } from "@legion/ui/blocks/states";
@@ -54,17 +55,34 @@ function AgentRow({
   );
 }
 
+/** The hosts `?machine=` names, by commas, as upstream writes the filter. */
+function machinesOf(value: string | undefined): readonly string[] {
+  return (value ?? "").split(",").filter((host) => host !== "");
+}
+
 /**
  * The Agents page: every live agent as a one-line row (its state, its name, what it works on and
  * when it last acted), in upstream's groups. It walks and opens as every list does (LR3, LR4):
  * `j` and `k` move the highlight, Enter and `o` open the conversation, the peek shows beside the
- * list in `?item=`, and Escape closes it.
+ * list in `?item=`, and Escape closes it. `?machine=`, which a machine's page links to, narrows
+ * the list to the sessions on those hosts, a chip under the header (LR9) that its × removes, as
+ * Escape does with no peek open.
  */
 export function AgentsListPage(): ReactNode {
   const list = useAgentsList();
   const navigate = usePageNavigate();
-  const { item } = usePageSearch(routes.agents.list);
-  const groups = list.state === "ready" ? list.data : [];
+  const { item, machine } = usePageSearch(routes.agents.list);
+  const machines = machinesOf(machine);
+  const groups = (list.state === "ready" ? list.data : [])
+    .map((group) =>
+      machines.length === 0
+        ? group
+        : { ...group, rows: group.rows.filter((row) => machines.includes(row.host)) }
+    )
+    .filter((group) => group.rows.length > 0);
+  // Removing the filter keeps the peek.
+  const clearFilters = () =>
+    navigate(routes.agents.list, { search: item === undefined ? {} : { item } });
   const rows = groups.flatMap((group) => group.rows);
   const peekedRow = rows.find((row) => row.sessionId === item);
   // The agents in upstream's groups, each under its header, which folds it; the folds are kept.
@@ -97,20 +115,32 @@ export function AgentsListPage(): ReactNode {
     onOpen: (sessionId) => navigate(routes.agents.live, { params: { sessionId } }),
     onPeek: (sessionId) =>
       navigate(routes.agents.list, {
-        search: sessionId === undefined ? {} : { item: sessionId },
+        search: {
+          ...(machine === undefined ? {} : { machine }),
+          ...(sessionId === undefined ? {} : { item: sessionId }),
+        },
         replace: true,
       }),
+    clearFilters: machines.length === 0 ? undefined : clearFilters,
   });
 
   const now = new Date();
   const body = (
     <ReadView
       empty={
-        <EmptyState
-          description="An agent shows here once its session is running."
-          icon={<BotIcon />}
-          title="No live agents"
-        />
+        machines.length === 0 ? (
+          <EmptyState
+            description="An agent shows here once its session is running."
+            icon={<BotIcon />}
+            title="No live agents"
+          />
+        ) : (
+          <EmptyState
+            description="No live session runs on the machine the filter names."
+            icon={<BotIcon />}
+            title="No agents match the filter"
+          />
+        )
       }
       isEmpty={() => rows.length === 0}
       grouped
@@ -137,6 +167,16 @@ export function AgentsListPage(): ReactNode {
   return (
     <section className="flex min-h-0 flex-1 flex-col">
       <ViewHeader count={list.state === "ready" ? rows.length : undefined} title="Agents" />
+      {machines.length === 0 ? null : (
+        <FilterChips>
+          <FilterChip
+            field="Machine"
+            onRemove={clearFilters}
+            operator={machines.length === 1 ? "is" : "is any of"}
+            value={machines.join(", ")}
+          />
+        </FilterChips>
+      )}
       <div className="relative flex min-h-0 flex-1">
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{body}</div>
         {peekedRow === undefined ? null : <AgentPeek agent={peekedRow} />}
