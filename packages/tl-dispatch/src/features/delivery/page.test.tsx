@@ -1161,8 +1161,9 @@ describe("Delivery's list and details", () => {
 
   test("DLV-40 a failed run's detail names the jobs that failed, then all its jobs, and says when they cannot be read", async () => {
     const read = spyOn(api, "getDeliveryRun").mockRejectedValue(new Error("down"));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     try {
-      renderApp(<DeliveryBody data={detailed} />);
+      renderApp(<DeliveryBody data={detailed} />, { client });
       await userEvent.click(screen.getByRole("button", { name: "Details of run #11" }));
       const sheet = await screen.findByRole("dialog", { name: "Pipeline failure: run #11" });
       expect(sheet.textContent).toContain("Failed jobs");
