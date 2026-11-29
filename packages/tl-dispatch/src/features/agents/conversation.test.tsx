@@ -1336,14 +1336,18 @@ describe("AgentConversation", () => {
       expect(under).toEqual(["composer-caption"]);
     });
 
-    test("LV-56 the notice why a picker is missing stands above the box", async () => {
+    test("LV-56 why a picker is missing is said in short under the box, in full in its tooltip and the help panel", async () => {
       await draw(true);
       replay([settings, commands]);
-      const group = box().closest('[data-slot="input-group"]') as HTMLElement;
-      const notice = await screen.findByText(
-        "This session switches its model and thinking level only at its own terminal."
-      );
-      expect(notice.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      const sentence =
+        "This session switches its model and thinking level only at its own terminal.";
+      const words = await screen.findByText("Set at its terminal");
+      expect(words.closest('[data-slot="composer-caption"]')).not.toBeNull();
+      expect(screen.queryByText(sentence)).toBeNull();
+      expect((await tooltipOf(words)).text).toBe(sentence);
+      await userEvent.click(screen.getByRole("button", { name: HELP_LABEL }));
+      const panel = await screen.findByRole("dialog", { name: "The message box" });
+      expect(within(panel).getByText(sentence)).toBeDefined();
     });
 
     test("LV-55 the line on the latest switch stands above the box", async () => {
