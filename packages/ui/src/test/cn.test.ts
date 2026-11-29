@@ -59,9 +59,8 @@ describe("cn", () => {
     expect(
       unknown.map(
         (alias) =>
-          `${alias}: name it --<namespace>-<name> with that namespace in GROUPS here and in` +
-          " NAMESPACES in cn-tables.ts; for a bare alias, declare it on :root instead" +
-          " (as theme.css does --radius); or remove it"
+          `${alias}: this test cannot check how cn reads it;` +
+          ' see "Change it" in packages/ui/README.md'
       )
     ).toEqual([]);
   });
