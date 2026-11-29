@@ -223,6 +223,15 @@ describe("the new Inbox's list", () => {
     // The filter took out the rows it excludes.
     expect(screen.queryByText("Is the retry fixed?")).toBeNull();
     expect(screen.queryByText("Is the note ready?")).toBeNull();
+    // Another person's list, from the asks already held.
+    act(() => move.to?.("/?sort=urgency&assignee=someone"));
+    expect(
+      screen
+        .getByText("Who reviews the docs?")
+        .closest('[data-slot="read-boundary"]')
+        ?.getAttribute("data-state")
+    ).toBe("ready");
+    expect(screen.queryByText("Which release path?")).toBeNull();
   });
 
   test("an empty list says that nothing needs the reader", async () => {
