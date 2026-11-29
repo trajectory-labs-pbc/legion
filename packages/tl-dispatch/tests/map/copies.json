@@ -941,5 +941,39 @@
     "copy": "src/features/delivery/details.tsx",
     "commit": "1ffc8dec7e789c9cb2374f10a8d69069edff73ed",
     "sha256": "85a774d104510430c95bb2eff7550f4bfa9d15d1742452d990335788c01a40f3"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/delivery/PipelinePage.tsx",
+    "part": "*",
+    "copy": "src/features/delivery/pipeline.tsx",
+    "commit": "1ffc8dec7e789c9cb2374f10a8d69069edff73ed",
+    "sha256": "f882ef078d17091117d50a1be3b97f52cbbc6319031bd3d20745b2afb337c7f3"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/delivery/Sparkbars.tsx",
+    "part": "*",
+    "copy": "src/features/delivery/pipeline.tsx",
+    "also": [
+      "src/features/delivery/measures.tsx"
+    ],
+    "commit": "971ae88c95cf4f7f7e1808f848988bf0f48a97c9",
+    "sha256": "0ec3bae2c0ec9edb006d6f5ef12b32a13f6aa7a495ebba530873e1dc8e5cb890"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/delivery/SpreadBars.tsx",
+    "part": "*",
+    "copy": "src/features/delivery/pipeline.tsx",
+    "commit": "ffbc5a6cdc65b83ecfb9fc87c70ecf416d5aba9b",
+    "sha256": "9153eccbbb0bdc8634a8b6a3440fb0c511c8b8c410a8c4cf9f0f67ed5229e3e7"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/delivery/TargetBadge.tsx",
+    "part": "*",
+    "copy": "src/features/delivery/measures.tsx",
+    "also": [
+      "src/features/delivery/pipeline.tsx"
+    ],
+    "commit": "ffbc5a6cdc65b83ecfb9fc87c70ecf416d5aba9b",
+    "sha256": "169c71ecb77d39cbf2b3ccbe83c711c9c02bbd5b032df1cfec30b55e9529be53"
   }
 ]

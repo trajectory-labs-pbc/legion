@@ -109,26 +109,39 @@ export function countPoints<Day extends { day: string; partial: boolean }>(
   });
 }
 
-/** A card's figure: its value with its unit word and second line. With nothing measured it is
- *  "No data" in muted body text, with no unit word and no second line. */
+/** A card's figure: its value with its unit word and second line, under its label when it has
+ *  one. With nothing measured it is "No data" in muted body text, with no unit word and no second
+ *  line. */
 export function Figure({
+  label,
   value,
   unit,
   secondary,
 }: {
+  /** The figure's term, where a card holds more than one, such as "Today". */
+  label?: string;
   /** `minutesText` or `percentText`, whose "No data" is the case with nothing measured. */
   value: string;
   unit?: string;
   secondary?: string;
 }): ReactNode {
   if (value === NONE) {
-    return (
+    const none = (
       <Text render={<p />} tone="muted">
         {NONE}
       </Text>
     );
+    if (label === undefined) return none;
+    return (
+      <dl className="min-w-0" data-slot="metric-figure">
+        <Text render={<dt />} size="caption" tone="muted">
+          {label}
+        </Text>
+        <dd>{none}</dd>
+      </dl>
+    );
   }
-  return <MetricFigure secondary={secondary} unit={unit} value={value} />;
+  return <MetricFigure label={label} secondary={secondary} unit={unit} value={value} />;
 }
 
 /** The chart's place at a card's foot. Every card in a grid draws one, with its chart or empty, so

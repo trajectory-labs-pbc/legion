@@ -45,6 +45,8 @@ export function fakeDeliveryLive(client: QueryClient): {
   subscription(kind: "timeline" | "pipeline"): Promise<string>;
   /** The filters of the page's newest timeline subscription, as the query string Dispatch reads. */
   timelineQuery(): string;
+  /** The instant the page's newest Pipeline subscription pins, if any. */
+  pipelineAt(): string | undefined;
   refuse(sub: string, code: string, message: string): void;
   answer(sub: string, body: Parameters<typeof snapshotFrame>[1]): void;
   /** The network ends the page's socket; the page reconnects on its own clock. */
@@ -62,6 +64,10 @@ export function fakeDeliveryLive(client: QueryClient): {
     timelineQuery() {
       const { view } = sockets.latest().subscribed("timeline");
       return "query" in view ? view.query : "";
+    },
+    pipelineAt() {
+      const { view } = sockets.latest().subscribed("pipeline");
+      return "at" in view ? view.at : undefined;
     },
     refuse(sub, code, message) {
       settle(() => sockets.latest().receive(errorFrame(sub, code, message)));

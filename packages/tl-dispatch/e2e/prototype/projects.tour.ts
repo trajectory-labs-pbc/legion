@@ -185,7 +185,10 @@ async function seed(): Promise<TourStop[]> {
     {
       name: "pipeline",
       path: `/pipeline?${new URLSearchParams({ at: PIPELINE_AT })}`,
-      ready: cards,
+      ready: async (page) => {
+        await cards(page);
+        await expectHeaderFits(page);
+      },
     },
   ];
 }

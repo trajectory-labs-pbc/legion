@@ -5,10 +5,12 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import type { ReactNode } from "react";
 
 import type {
+  DeliveryLeadTimeTiming,
   DeliveryPipelineResponse,
   DeliveryPR,
   DeliveryRun,
   DeliveryTimelineWithMeasures,
+  DeliveryTiming,
 } from "@/data/delivery";
 import { deliveryDisplay } from "@/data/delivery-display";
 import type { DeliverySettings } from "@/data/delivery-settings";
@@ -361,7 +363,7 @@ describe("Delivery", () => {
   });
 });
 
-const cell = {
+const cell: DeliveryTiming["total"] = {
   cancelled: 0,
   failure: 0,
   median_minutes: null,
@@ -370,7 +372,12 @@ const cell = {
   success: 0,
   success_rate: null,
 };
-const leadCell = { max_minutes: null, median_minutes: null, n: 0, p90_minutes: null };
+const leadCell: DeliveryLeadTimeTiming["total"] = {
+  max_minutes: null,
+  median_minutes: null,
+  n: 0,
+  p90_minutes: null,
+};
 
 /** A week with no run and no merge. */
 const idle: DeliveryPipelineResponse = {
@@ -386,33 +393,413 @@ const idle: DeliveryPipelineResponse = {
   targets: quiet.measures.targets,
 };
 
+/** A run day of the Pipeline, with nothing run unless `of` says. */
+const runDay = (day: string, partial = false, of: Partial<typeof cell> = {}) => ({
+  ...cell,
+  day,
+  partial,
+  ...of,
+});
+/** A lead-time day of the Pipeline, with nothing merged unless `of` says. */
+const leadDay = (day: string, partial = false, of: Partial<typeof leadCell> = {}) => ({
+  ...leadCell,
+  day,
+  partial,
+  ...of,
+});
+
+/** Two days, the second still running: PR checks that passed 5 of 6, a slow job and a failing
+ *  one, every stage named, merges to production that miss their target and pull requests opened
+ *  to merge that meet theirs. */
+const week: DeliveryPipelineResponse = {
+  ...idle,
+  computed_at: "2026-11-02T12:00:00Z",
+  days: ["2026-11-01", "2026-11-02"],
+  pr_checks: {
+    run: {
+      days: [
+        runDay("2026-11-01", false, {
+          cancelled: 1,
+          failure: 1,
+          median_minutes: 12,
+          n: 4,
+          p90_minutes: 20,
+          success: 3,
+          success_rate: 0.75,
+        }),
+        runDay("2026-11-02", true, {
+          median_minutes: 8,
+          n: 2,
+          p90_minutes: 9,
+          success: 2,
+          success_rate: 1,
+        }),
+      ],
+      total: {
+        cancelled: 1,
+        failure: 1,
+        median_minutes: 10,
+        n: 6,
+        p90_minutes: 19,
+        success: 5,
+        success_rate: 5 / 6,
+      },
+    },
+    slowest_jobs: [
+      {
+        name: "tests",
+        days: [
+          runDay("2026-11-01", false, { median_minutes: 6, n: 50, p90_minutes: 9 }),
+          runDay("2026-11-02", true, { median_minutes: 5, n: 3, p90_minutes: 7 }),
+        ],
+        total: { ...cell, median_minutes: 6, n: 53, p90_minutes: 9, success_rate: 0.96 },
+      },
+    ],
+    failing_jobs: [
+      {
+        failures: 2,
+        last_failed_at: "2026-11-02T09:00:00Z",
+        last_run_url: "https://ci.example.com/runs/41",
+        name: "lint",
+        results: 8,
+      },
+    ],
+  },
+  production_apply: {
+    days: [runDay("2026-11-01"), runDay("2026-11-02", true)],
+    job: "apply-production",
+    total: cell,
+  },
+  staging_apply: { days: null, job: "apply-staging", total: cell },
+  staging_e2e: { days: null, job: "e2e-gate", total: cell },
+  merge_to_production: {
+    days: [
+      leadDay("2026-11-01", false, {
+        max_minutes: 75,
+        median_minutes: 40,
+        n: 2,
+        p90_minutes: 70,
+      }),
+      leadDay("2026-11-02", true, {
+        max_minutes: 30,
+        median_minutes: 30,
+        n: 1,
+        p90_minutes: 30,
+      }),
+    ],
+    total: { max_minutes: 75, median_minutes: 35, n: 3, p90_minutes: 70 },
+  },
+  opened_to_merge: {
+    days: [
+      leadDay("2026-11-01", false, {
+        max_minutes: 210,
+        median_minutes: 100,
+        n: 2,
+        p90_minutes: 200,
+      }),
+      leadDay("2026-11-02", true),
+    ],
+    total: { max_minutes: 210, median_minutes: 100, n: 2, p90_minutes: 200 },
+  },
+  targets: {
+    ...quiet.measures.targets,
+    merge_to_production_minutes: 60,
+    opened_to_merge_median_minutes: 120,
+  },
+};
+
 describe("Pipeline", () => {
-  test("one key under the cards names the pale bar of the day still running", () => {
+  const card = (name: string) => screen.getByRole("region", { name });
+  /** A card's figures, each as its term, its value and its second line. */
+  const figures = (name: string) =>
+    [...card(name).querySelectorAll('[data-slot="metric-figure"]')].map((figure) =>
+      [...figure.children].map((part) => part.textContent)
+    );
+  /** A chart's days, each as its text and the kinds of its bar and the faint one behind it. */
+  const bars = (name: string) =>
+    [...screen.getByRole("img", { name }).querySelectorAll('[data-slot="bar-series-point"]')].map(
+      (point) => [
+        point.getAttribute("data-kind"),
+        [...point.querySelectorAll("rect")].slice(1).map((rect) => rect.getAttribute("class")),
+      ]
+    );
+  const texts = (name: string) =>
+    [
+      ...(document
+        .getElementById(screen.getByRole("img", { name }).getAttribute("aria-describedby") ?? "")
+        ?.querySelectorAll("li") ?? []),
+    ].map((item) => item.textContent);
+
+  test("DLV-50 a line says what the days count, and the key names the pale bar of the day still running", () => {
     renderApp(<PipelineBody data={idle} />);
+    const note = document.querySelector('[data-slot="pipeline-note"]');
+    expect(note?.textContent).toContain("Each day holds the runs that started on it.");
+    expect(note?.textContent).toContain("The timeline's window and filters do not apply here.");
+    expect(note?.textContent).toContain("Times are wall clock.");
+    expect(note?.textContent).toContain("cancelled runs and jobs are counted beside it, not in it");
     const key = document.querySelector('[data-slot="pipeline-key"]');
     expect(key?.textContent).toBe("Pale: today, so far");
     expect(key?.querySelector("span[aria-hidden]")?.className).toContain("opacity-40");
   });
 
-  test("a card with no day to draw keeps its chart slot empty, like every card beside it", () => {
+  test("DLV-51 the cards are upstream's, in its order, each saying what it measures, and a stage the settings do not name has none", () => {
+    const { unmount } = renderApp(<PipelineBody data={week} />);
+    const cards = () =>
+      within(screen.getByRole("group", { name: "Pipeline measures" }))
+        .getAllByRole("region")
+        .map((region) => [
+          region.querySelector("h1, h2, h3, h4")?.textContent,
+          region.querySelector("p")?.textContent,
+        ]);
+    expect(cards()).toEqual([
+      ["PR CI", "PR checks on a pull request, from the run's start to its last job"],
+      ["Staging end-to-end gate", "e2e-gate"],
+      ["Deploy to staging", "apply-staging"],
+      ["Deploy to production", "apply-production"],
+      ["Merge to production", "Lead time, pull requests by the day they merged"],
+      ["PR open to merge", "Opened to merged, every merged pull request, by the day it merged"],
+    ]);
+    unmount();
+    renderApp(<PipelineBody data={idle} />);
+    expect(cards().map(([title]) => title)).toEqual([
+      "PR CI",
+      "Deploy to production",
+      "Merge to production",
+      "PR open to merge",
+    ]);
+  });
+
+  test("DLV-52 the cards stand in columns that follow the page's width, up to six", () => {
+    renderApp(<PipelineBody data={week} />);
+    const grid = screen.getByRole("group", { name: "Pipeline measures" });
+    expect(grid.className).toContain("@container");
+    expect(grid.firstElementChild?.className.split(" ")).toEqual(
+      expect.arrayContaining(["grid-cols-1", "@min-[83.25rem]:grid-cols-6"])
+    );
+  });
+
+  test("DLV-53 a run card gives today's and the seven days' median, p90 and runs", () => {
+    renderApp(<PipelineBody data={week} />);
+    expect(figures("PR CI")).toEqual([
+      ["Today", "8 minmedian", "p90 9 min · 2 runs"],
+      ["Last 7 days", "10 minmedian", "p90 19 min · 6 runs"],
+    ]);
+    // With no run, each figure is No data under its term.
+    expect(figures("Deploy to production")).toEqual([
+      ["Today", "No data"],
+      ["Last 7 days", "No data"],
+    ]);
+  });
+
+  test("DLV-54 a run card draws each day's median with its p90 faint behind it, and each day says both", () => {
+    renderApp(<PipelineBody data={week} />);
+    expect(bars("PR CI, median and p90 each day")).toEqual([
+      ["neutral", ["fill-track", "fill-faint-foreground"]],
+      ["neutral", ["fill-track", expect.stringContaining("fill-faint-foreground")]],
+    ]);
+    expect(texts("PR CI, median and p90 each day")).toEqual([
+      "Nov 1: median 12 min, p90 20 min, 4 runs",
+      "Nov 2 (today, so far): median 8 min, p90 9 min, 2 runs",
+    ]);
+    expect(texts("Deploy to production, median and p90 each day")).toEqual([
+      "Nov 1: no runs",
+      "Nov 2 (today, so far): no runs",
+    ]);
+  });
+
+  test("DLV-55 a run card says today's and the seven days' success with their counts, and draws each day's", () => {
+    renderApp(<PipelineBody data={week} />);
+    const success = (name: string) =>
+      card(name).querySelector('[data-slot="pipeline-success"]')?.textContent;
+    expect(success("PR CI")).toBe("Success today 100% (2 of 2), 7 days 83% (5 of 6)");
+    expect(texts("PR CI, success each day")).toEqual([
+      "Nov 1: 75% success",
+      "Nov 2 (today, so far): 100% success",
+    ]);
+    // With no run in the seven days it says so, not a share of nothing.
+    expect(success("Deploy to production")).toBe("No runs in 7 days");
+  });
+
+  test("DLV-56 a run card counts the seven days' cancelled runs beside the success, not in it", () => {
+    renderApp(<PipelineBody data={week} />);
+    expect(within(card("PR CI")).getByText("1 cancelled in 7 days, not counted")).toBeDefined();
+  });
+
+  test("DLV-57 a lead-time card judges its target: merge to production on the longest change, open to merge on the median, strictly under it", () => {
+    const { unmount } = renderApp(<PipelineBody data={week} />);
+    expect(within(card("Merge to production")).getByText("Missed")).toBeDefined();
+    expect(within(card("PR open to merge")).getByText("Met")).toBeDefined();
+    unmount();
+    // A longest change of exactly the target misses it; with nothing merged there is no verdict.
+    renderApp(
+      <PipelineBody
+        data={{
+          ...week,
+          merge_to_production: {
+            ...week.merge_to_production,
+            total: { ...week.merge_to_production.total, max_minutes: 60 },
+          },
+          opened_to_merge: { days: null, total: leadCell },
+        }}
+      />
+    );
+    expect(within(card("Merge to production")).getByText("Missed")).toBeDefined();
+    expect(within(card("PR open to merge")).queryByText(/^(Met|Missed)$/)).toBeNull();
+  });
+
+  test("DLV-58 a lead-time card gives its figures, the judged value today and over the week, and its target in words", () => {
+    renderApp(<PipelineBody data={week} />);
+    expect(figures("Merge to production")).toEqual([
+      ["Today", "30 minmedian", "p90 30 min · 1 pull request"],
+      ["Last 7 days", "35 minmedian", "p90 1.2 h · 3 pull requests"],
+    ]);
+    const judged = (name: string) => card(name).querySelector('[data-slot="pipeline-judged"]');
+    expect(judged("Merge to production")?.textContent).toBe("Longest today 30 min, 7 days 1.3 h");
+    expect(judged("Merge to production")?.lastElementChild?.className).toContain("text-danger");
+    expect(judged("PR open to merge")?.textContent).toBe("Median today No data, 7 days 1.7 h");
+    expect(judged("PR open to merge")?.lastElementChild?.className).not.toContain("text-danger");
+    expect(
+      within(card("Merge to production")).getByText(
+        "Target under 1.0 h for every change, the dashed line"
+      )
+    ).toBeDefined();
+    expect(
+      within(card("PR open to merge")).getByText("Target median under 2.0 h, the dashed line")
+    ).toBeDefined();
+  });
+
+  test("DLV-59 a lead-time card draws each day's median and p90 against the dashed target, met under it", () => {
+    renderApp(<PipelineBody data={week} />);
+    const chart = screen.getByRole("img", { name: "Merge to production, median and p90 each day" });
+    expect(chart.querySelector('[data-slot="bar-series-target"]')).not.toBeNull();
+    expect(bars("Merge to production, median and p90 each day")).toEqual([
+      ["met", ["fill-danger-faint", "fill-success"]],
+      ["met", ["fill-success-faint", expect.stringContaining("fill-success")]],
+    ]);
+    expect(texts("Merge to production, median and p90 each day")[0]).toBe(
+      "Nov 1: median 40 min, p90 1.2 h, 2 pull requests (bar met, faint bar missed)"
+    );
+  });
+
+  test("DLV-60 the slowest jobs give today's and the week's figures, the success and each day's spread, and with none say so", () => {
+    const { unmount } = renderApp(<PipelineBody data={week} />);
+    const table = screen.getByRole("table", { name: "Slowest jobs" });
+    expect(
+      within(table)
+        .getAllByRole("row")
+        .map((row) => [...row.children].slice(0, 8).map((cell) => cell.textContent))
+    ).toEqual([
+      [
+        "Job",
+        "Today median",
+        "Today p90",
+        "Today",
+        "7-day median",
+        "7-day p90",
+        "7 days",
+        "Success",
+      ],
+      ["tests", "5 min", "7 min", "3", "6 min", "9 min", "53", "96%"],
+    ]);
+    expect(texts("tests, median and p90 each day")).toEqual([
+      "Nov 1: median 6 min, p90 9 min, 50 results",
+      "Nov 2 (today, so far): median 5 min, p90 7 min, 3 results",
+    ]);
+    expect(
+      screen.getByText(
+        "Ranked by their 7-day median; a job needs 50 timed results in the 7 days to be ranked."
+      )
+    ).toBeDefined();
+    unmount();
+    renderApp(<PipelineBody data={idle} />);
+    expect(screen.getByText("No job has 50 timed results yet.")).toBeDefined();
+  });
+
+  test("DLV-61 the jobs that failed in the last 24 hours give their failures, of how many, the share and the last one's age, linked to its run", () => {
+    const { unmount } = renderApp(<PipelineBody data={week} />);
+    const table = screen.getByRole("table", { name: "Failing jobs" });
+    const rows = within(table).getAllByRole("row");
+    expect(rows.map((row) => [...row.children].map((cell) => cell.textContent))).toEqual([
+      ["Job", "Failures", "Of runs", "Failure share", "Last failure"],
+      ["lint", "2", "8", "25%", expect.stringContaining("3h")],
+    ]);
+    const last = within(table).getByRole("link");
+    expect(last.getAttribute("href")).toBe("https://ci.example.com/runs/41");
+    expect(rows[1]?.children[1]?.firstElementChild?.className).toContain("text-danger");
+    unmount();
+    renderApp(<PipelineBody data={idle} />);
+    expect(screen.getByText("No job failed in the last 24 hours.")).toBeDefined();
+  });
+
+  test("a card with no day to draw keeps its charts' places empty, like every card beside it", () => {
     renderApp(<PipelineBody data={idle} />);
     const cards = within(screen.getByRole("group", { name: "Pipeline measures" })).getAllByRole(
       "region"
     );
     expect(cards).toHaveLength(4);
-    for (const card of cards) {
-      const slots = card.querySelectorAll('[data-slot="chart-slot"]');
-      expect(slots).toHaveLength(1);
-      expect(slots[0]?.childElementCount).toBe(0);
+    for (const region of cards) {
+      for (const slot of region.querySelectorAll(
+        '[data-slot="chart-slot"], [data-slot="spread-slot"]'
+      )) {
+        expect(slot.childElementCount).toBe(0);
+      }
+      expect(region.querySelectorAll('[data-slot="spread-slot"]')).toHaveLength(1);
+    }
+  });
+});
+
+describe("the Pipeline page", () => {
+  async function open(path: string) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const live = fakeDeliveryLive(client);
+    renderApp(<PipelinePage />, { client, path });
+    return { live, sub: await live.subscription("pipeline") };
+  }
+
+  test("DLV-49 the page names its seven UTC days and when Dispatch answered", async () => {
+    const { live, sub } = await open("/pipeline");
+    try {
+      live.answer(sub, week);
+      const days = await waitFor(() => {
+        const line = document.querySelector('[data-slot="pipeline-days"]');
+        expect(line).not.toBeNull();
+        return line;
+      });
+      expect(days?.textContent).toMatch(/^Last 7 days, Nov 1 – Nov 2 \(UTC\) · Answered .+/);
+    } finally {
+      live.stop();
     }
   });
 
-  test("a workflow with no run says so, not a share of nothing, and its figure is No data", () => {
-    renderApp(<PipelineBody data={idle} />);
-    const card = screen.getByRole("region", { name: "Production apply" });
-    expect(within(card).getByText("No runs")).toBeTruthy();
-    expect(within(card).getByText("No data")).toBeTruthy();
-    expect(within(card).queryByText(/runs passed|median|p90/)).toBeNull();
+  test("DLV-62 while the pipeline is out the page holds the cards' frames, and a refusal offers Retry, which asks again", async () => {
+    const { live, sub } = await open("/pipeline");
+    try {
+      expect(await screen.findByRole("status", { name: "Loading the pipeline" })).toBeDefined();
+      live.refuse(sub, "internal", "the store is down");
+      await screen.findByText("Could not load the pipeline.");
+      await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+      const again = await waitFor(async () => {
+        const next = await live.subscription("pipeline");
+        expect(next).not.toBe(sub);
+        return next;
+      });
+      live.answer(again, week);
+      expect(await screen.findByRole("group", { name: "Pipeline measures" })).toBeDefined();
+    } finally {
+      live.stop();
+    }
+  });
+
+  test("DLV-63 `?at=` pins the days Dispatch is asked for, and a failure's age counts to the answer", async () => {
+    const { live, sub } = await open("/pipeline?at=2026-11-02T12%3A00%3A00Z");
+    try {
+      expect(live.pipelineAt()).toBe("2026-11-02T12:00:00Z");
+      live.answer(sub, week);
+      const table = await screen.findByRole("table", { name: "Failing jobs" });
+      expect(within(table).getByRole("link").textContent).toContain("3h");
+    } finally {
+      live.stop();
+    }
   });
 });
 

@@ -1,7 +1,7 @@
 # Delivery
 
-The Delivery page, `/delivery`, against upstream's `features/delivery/DeliveryPage.tsx`, `WindowControl.tsx`, `Timeline.tsx`, `SourceFreshness.tsx`, `FacetPanel.tsx`, `SessionGroupsEditor.tsx`, `MeasuresPanel.tsx`, `PRList.tsx`, `DrillDown.tsx` and `PipelinePage.tsx`.
-This list holds the whole page: its window, its timeline, the page before Delivery is set up, the sources' freshness, the filters and session groups, the measures, the display, the list and the details, and the read itself.
+The Delivery page, `/delivery`, against upstream's `features/delivery/DeliveryPage.tsx`, `WindowControl.tsx`, `Timeline.tsx`, `SourceFreshness.tsx`, `FacetPanel.tsx`, `SessionGroupsEditor.tsx`, `MeasuresPanel.tsx`, `PRList.tsx`, `DrillDown.tsx`, and the Pipeline page, `/pipeline`, against `PipelinePage.tsx`, `Sparkbars.tsx`, `SpreadBars.tsx` and `TargetBadge.tsx`.
+This list holds the whole page: its window, its timeline, the page before Delivery is set up, the sources' freshness, the filters and session groups, the measures, the display, the list and the details, the read itself, and the Pipeline page.
 `scripts/check-parity.ts` holds it to the tests. Each row of a rebuilt region gets a test whose name starts with its ID.
 
 | Region | Rebuilt |
@@ -16,6 +16,7 @@ This list holds the whole page: its window, its timeline, the page before Delive
 | Display | yes |
 | List and details | yes |
 | Read | yes |
+| Pipeline | yes |
 
 | ID | Region | Item | Mark | Note |
 | --- | --- | --- | --- | --- |
@@ -67,3 +68,18 @@ This list holds the whole page: its window, its timeline, the page before Delive
 | DLV-46 | Read | While the timeline is out, the page holds the six cards' frames, and nothing else. | changed | Upstream draws the frames at once, an ellipsis for each figure; the fork's frames are empty and come once the read has been out a moment, as every page's skeleton does. |
 | DLV-47 | Read | A refusal other than "not set up" keeps the page's header and offers Retry, not the setup form, and Retry asks Dispatch again. |  |  |
 | DLV-48 | Display | Each merge is a mark on the timeline in its value's colour, on its lane with swimlanes. | changed | Upstream placed each merge as a dot at its time, spread by a jitter; the fork's timeline is days, so each day's merges are a column of marks, one a merge, the colours in the key's order and each colour's merges in merge order, with what waits for production faint behind them. |
+| DLV-49 | Pipeline | The page names its seven UTC days and when Dispatch answered. | changed | Upstream writes "Generated <time>" beside its title and the days in the line under it; the fork writes both on one line under the header, as Delivery does (DLV-44). |
+| DLV-50 | Pipeline | A line says what the days count: the runs by the day each started, not filtered by the timeline's window or filters, wall-clock times, and success as passed over passed or failed, cancelled runs and jobs counted beside it; today is pale. | changed | Upstream says today is drawn faded in the line; the fork's key under the cards names the pale bar, as Delivery's does. |
+| DLV-51 | Pipeline | The cards are PR CI, the staging end-to-end gate and the deploy to staging when the settings name them, the deploy to production, merge to production and PR open to merge, in that order, each with a line saying what it measures, a stage's its job. | | |
+| DLV-52 | Pipeline | The cards stand in columns that follow the page's width, not the window's: one, two, then six. | changed | The fork's metric grid, which every dashboard shares, has three columns between two and six. |
+| DLV-53 | Pipeline | A run card gives today's and the seven days' median, p90 and runs. | | |
+| DLV-54 | Pipeline | A run card draws each day's median with its p90 faint behind it, and each day says both and its runs, or that it had none. | | |
+| DLV-55 | Pipeline | A run card says today's and the seven days' success with their counts, and draws each day's success as a bar. | changed | With no run in the seven days the fork says "No runs in 7 days", where upstream wrote n/a and 0 of 0. |
+| DLV-56 | Pipeline | A run card counts the seven days' cancelled runs beside the success, not in it. | | |
+| DLV-57 | Pipeline | A lead-time card judges its target: merge to production on the seven days' longest change, PR open to merge on their median, each strictly under it, met or missed. | changed | Upstream's badge says "no data" with nothing to judge; the fork draws none, as on Delivery (DLV-45). |
+| DLV-58 | Pipeline | A lead-time card gives today's and the seven days' median, p90 and pull requests, the judged value today and over the seven days, the seven days' in the danger colour when it misses, and its target in words. | | |
+| DLV-59 | Pipeline | A lead-time card draws each day's median and p90 against a dashed target line, each met under the target and missed at or over it. | | |
+| DLV-60 | Pipeline | The PR checks' slowest jobs, ranked by their seven-day median once they have 50 timed results, each with today's and the seven days' median, p90 and results, its success and each day's median and p90; with none, a line says no job has 50 yet. | | |
+| DLV-61 | Pipeline | The PR checks' jobs that failed in the last 24 hours, the roll-up job aside, most failures first: the failures, of how many runs, the failure share and how long ago the last one failed, linked to its run; with none, a line says so. | | |
+| DLV-62 | Pipeline | While the pipeline is out the page says so; a refusal other than "not set up" offers Retry, and Retry asks again. | changed | Upstream says "Loading pipeline…"; the fork holds the cards' frames, as Delivery does (DLV-46). |
+| DLV-63 | Pipeline | `?at=` pins the seven days Dispatch is asked for to its day, and a failure's age counts to it. | changed | The fork counts a failure's age to the answer's own time, which is `at` when it is pinned. |
