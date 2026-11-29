@@ -128,9 +128,10 @@ export function collectStripe(
 /** Whether cn keeps the word of the class at `index` when it merges the classes of that class's
  *  call that `others` takes with it: tailwind-merge drops a class that a later class of the same
  *  call overrides, with its modifiers as cn reads them. A copy of the class that a condition
- *  holds is left out, as it changes nothing: where the call's other classes leave the sure copy,
- *  cn keeps the class either way, the sure copy when the condition fails and the later copy when
- *  it holds. A class of no `cn` or `twMerge` call is kept. */
+ *  holds is left out, so the answer is the call's when the condition fails, its worst case:
+ *  where the call's other classes leave the sure copy, cn keeps the class either way, the sure
+ *  copy when the condition fails and the later copy when it holds. A class of no `cn` or
+ *  `twMerge` call is kept. */
 function keeps(
   element: ElementWords,
   index: number,
