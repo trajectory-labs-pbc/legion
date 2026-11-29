@@ -205,6 +205,9 @@ test("a machine no session names says that, rather than drawing nothing", async 
   expect(
     await screen.findByText("No live session reports this machine, so there is nothing to draw.")
   ).toBeTruthy();
+  // Upstream offers the Agents link even here.
+  const agents = screen.getByRole("link", { name: "Agents on this machine" });
+  expect(agents.getAttribute("href")).toBe("/agents?machine=ghost");
 });
 
 test("the page states the age of its oldest report and marks a stale drawing", async () => {
@@ -247,6 +250,8 @@ test("the machine lists its sessions and the reader's machine logins of this mac
   });
   const sessions = await screen.findByRole("list", { name: "Sessions" });
   expect(within(sessions).getByText("Planner")).toBeTruthy();
+  const agents = screen.getByRole("link", { name: "Agents on this machine" });
+  expect(agents.getAttribute("href")).toBe(`/agents?machine=${HOST}`);
   const logins = await screen.findByRole("list", { name: "Machine logins" });
   expect(within(logins).getAllByRole("listitem")).toHaveLength(1);
   expect(within(logins).getByText("Approved by alice")).toBeTruthy();
