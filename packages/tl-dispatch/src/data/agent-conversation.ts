@@ -32,6 +32,7 @@ import {
   storedMessages,
   turnSaysBody,
 } from "@/upstream/logic/agents";
+import { contextShare } from "@/upstream/logic/context";
 import { agentMessagesQuery } from "@/upstream/queries";
 
 import {
@@ -349,6 +350,14 @@ export function deliveryChoice({
   };
 }
 
+/** A session's context window as the view draws it: the figures, and the share they make. */
+function contextOf(usage: AgentConversation["context"]) {
+  const share = contextShare(usage);
+  return usage === undefined || share === undefined
+    ? undefined
+    : { tokens: usage.tokens, contextWindow: usage.contextWindow, share };
+}
+
 /** Where the read of the live session list stands: a list came back, or the read failed
  *  because the list is refilling, or it has not answered yet, or the listener is unreachable. */
 export type ListRead = "current" | "refilling" | "loading" | "unreachable";
@@ -423,6 +432,9 @@ export function useAgentConversation(sessionId: string, front: boolean) {
       agent?.state === "unresponsive"
         ? { lastSeen: agent.last_seen === undefined ? undefined : new Date(agent.last_seen) }
         : undefined,
+    /** How full the session's context window is, from its newest `context` frame: undefined
+     *  for a session that reported none, or whose figures make no share. */
+    context: contextOf(stream.conversation.context),
     /** Dispatch could not read the messages it keeps for the session. */
     storedFailed: stored.isError,
     turns,

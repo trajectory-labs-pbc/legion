@@ -1,4 +1,5 @@
 export { Composer } from "./composer";
+export { Context } from "./context";
 export { type DeliveryModeOption, DeliveryModePicker } from "./delivery-mode-picker";
 export { JumpToLatest } from "./jump-to-latest";
 export { Message } from "./message";
