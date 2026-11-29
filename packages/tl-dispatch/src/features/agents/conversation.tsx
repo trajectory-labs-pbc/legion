@@ -173,7 +173,7 @@ export function AgentConversation({
         label={`Message ${conversation.agentName}`}
         notice={
           conversation.noDelivery === undefined ? undefined : (
-            <Alert size="compact" variant="warning">
+            <Alert size="compact">
               <AlertTitle>{conversation.noDelivery}</AlertTitle>
             </Alert>
           )

@@ -183,20 +183,20 @@ describe("deliveryChoice", () => {
     ).toBe("steer");
   });
 
-  test("LV-11 a listed session with no mode gets Aside alone and a warning that says why", () => {
+  test("LV-11 a listed session with no mode gets Aside alone and a line that says why", () => {
     const choice = deliveryChoice({ capabilities: ["files"], current: true, picked: null });
     expect(values(choice)).toEqual(["Aside"]);
-    expect(choice.warning).toStartWith("This session advertises no delivery mode");
+    expect(choice.noDelivery).toStartWith("This session advertises no delivery mode");
   });
 
-  test("LV-11 no warning for a session that takes a mode, one the list lacks, or an old list", () => {
-    expect(deliveryChoice({ capabilities: ["aside"], current: true, picked: null }).warning).toBe(
+  test("LV-11 no such line for a session that takes a mode, one the list lacks, or an old list", () => {
+    expect(deliveryChoice({ capabilities: ["aside"], current: true, picked: null }).noDelivery).toBe(
       undefined
     );
-    expect(deliveryChoice({ capabilities: undefined, current: true, picked: null }).warning).toBe(
+    expect(deliveryChoice({ capabilities: undefined, current: true, picked: null }).noDelivery).toBe(
       undefined
     );
-    expect(deliveryChoice({ capabilities: [], current: false, picked: null }).warning).toBe(
+    expect(deliveryChoice({ capabilities: [], current: false, picked: null }).noDelivery).toBe(
       undefined
     );
   });

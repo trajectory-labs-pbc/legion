@@ -217,7 +217,7 @@ export interface DeliveryOption {
  * the modes the session lists, in `MODE_ORDER`; every mode while the session list is not current
  * (loading, refilling, unreachable), rather than what an old list says; Aside alone for a session
  * that lists none, or that a current list does not hold, so a send to it records a failed
- * attempt. `warning` says that, with why, only of a session a current list holds
+ * attempt. `noDelivery` says that, with why, only of a session a current list holds
  * (`capabilities` is undefined for one it does not), so it never names a session the list has
  * not read. The person's pick holds only while the session still offers it.
  */
@@ -229,7 +229,7 @@ export function deliveryChoice({
   capabilities: readonly string[] | undefined;
   current: boolean;
   picked: MessageDeliveryMode | null;
-}): { modes: DeliveryOption[]; mode: MessageDeliveryMode; warning: string | undefined } {
+}): { modes: DeliveryOption[]; mode: MessageDeliveryMode; noDelivery: string | undefined } {
   const listed = deliveryModesOf(current ? (capabilities ?? []) : DELIVERY_CAPABILITIES).sort(
     (left, right) => MODE_ORDER[left] - MODE_ORDER[right]
   );
@@ -238,7 +238,7 @@ export function deliveryChoice({
   return {
     modes: values.map((value) => ({ value, label: MODE_LABELS[value] })),
     mode,
-    warning: current && capabilities !== undefined ? noDeliveryLine(capabilities) : undefined,
+    noDelivery: current && capabilities !== undefined ? noDeliveryLine(capabilities) : undefined,
   };
 }
 
@@ -258,7 +258,7 @@ export function useAgentConversation(sessionId: string, front: boolean) {
   const agents = useAgents(true, true);
   const agent = agents.agents.find((row) => row.session_id === sessionId);
   const [picked, setPicked] = useState<MessageDeliveryMode | null>(null);
-  const { modes, mode, warning } = deliveryChoice({
+  const { modes, mode, noDelivery } = deliveryChoice({
     capabilities: agent === undefined ? undefined : (agent.capabilities ?? []),
     current: agents.current,
     picked,
@@ -292,7 +292,7 @@ export function useAgentConversation(sessionId: string, front: boolean) {
     /** The modes the session takes, the one a send goes in, and the person's pick. */
     delivery: { modes, mode, pick: setPicked, label: MODE_LABELS[mode] },
     /** Why the session takes no message, for a listed session whose list holds no mode. */
-    noDelivery: warning,
+    noDelivery,
     /** Sends the draft as one message of its own, behind any still being tried. */
     send: () => {
       const body = draft.trim();
