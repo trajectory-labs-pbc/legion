@@ -59,8 +59,7 @@ describe("lazyRegion", () => {
       "the account menu",
       (): Promise<{ Piece: typeof Piece }> => Promise.reject(new Error("chunk gone")),
       "Piece",
-      null,
-      <p data-failed="">failed</p>
+      { failed: <p data-failed="">failed</p> }
     );
     const view = render(<Lazy word="piece" />);
     await flush();
@@ -74,7 +73,7 @@ describe("lazyRegion", () => {
       "the account menu",
       (): Promise<{ Piece: typeof Piece }> => new Promise(() => {}),
       "Piece",
-      <p data-waiting="">Dispatch</p>
+      { fallback: <p data-waiting="">Dispatch</p> }
     );
     const view = render(<Lazy word="piece" />);
     await flush();

@@ -68,24 +68,21 @@ export function NavigationPanel({
   );
 }
 
-// While the menu's code loads, the name stands in its place. If it fails to load, the name stays
-// with one small Reload beside it, so the row keeps its height.
-const AccountMenu = lazyRegion(
-  "the account menu",
-  () => import("./account-menu"),
-  "AccountMenu",
-  <AppNameText />,
-  <>
-    <AppNameText />
-    <LabelTooltip label={RELOAD} side="bottom">
-      <Button
-        aria-label={RELOAD}
-        onClick={() => window.location.reload()}
-        size="icon-sm"
-        variant="quiet-danger"
-      >
-        <CircleAlertIcon aria-hidden />
-      </Button>
-    </LabelTooltip>
-  </>
-);
+const AccountMenu = lazyRegion("the account menu", () => import("./account-menu"), "AccountMenu", {
+  fallback: <AppNameText />,
+  failed: (
+    <>
+      <AppNameText />
+      <LabelTooltip label={RELOAD} side="bottom">
+        <Button
+          aria-label={RELOAD}
+          onClick={() => window.location.reload()}
+          size="icon-sm"
+          variant="quiet-danger"
+        >
+          <CircleAlertIcon aria-hidden />
+        </Button>
+      </LabelTooltip>
+    </>
+  ),
+});

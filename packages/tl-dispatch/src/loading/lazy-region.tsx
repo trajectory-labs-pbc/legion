@@ -12,8 +12,7 @@ export function lazyRegion<Module, Name extends keyof Module>(
   region: string,
   load: () => Promise<Module>,
   name: Name,
-  fallback: ReactNode = null,
-  failed?: ReactNode
+  { fallback = null, failed }: { fallback?: ReactNode; failed?: ReactNode } = {}
 ): ComponentType<PropsOf<Module[Name]> & object> {
   // The lazy component takes the props its own component takes, which is what this one is given.
   const View = lazy<ComponentType<object>>(() =>
