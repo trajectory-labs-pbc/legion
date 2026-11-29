@@ -555,7 +555,8 @@ function readStop({
   const style = onBefore ? before : own;
   const box = element.getBoundingClientRect();
   // Half a pixel for the rounding between the computed size and the box. The box is the border
-  // box, so a bordered control whose `::before` has `inset: 0` is reported.
+  // box, so a bordered control whose `::before` has `inset: 0` against the control itself is
+  // reported.
   const beforeDrawn =
     before.display !== "none" &&
     before.visibility === "visible" &&
@@ -834,19 +835,19 @@ test("a control that draws FO1's outline on its `::before` passes the Tab walk",
   expect(await walk(page, machineLogin)).toEqual([]);
 });
 
-// A `::before` that carries FO1's outline but is hidden, or smaller than the control, is reported:
-// Chromium draws a 1 px `::before`'s outline as a dot. The hidden one is sized past the control,
-// so only its `display` fails it. The walk reads the size, not where the `::before` sits.
-test("a control whose `::before` is hidden or too small to surround it fails the Tab walk", async ({
+// A `::before` that carries FO1's outline but is hidden, or smaller than the control either way, is
+// reported: Chromium draws a 1 px `::before`'s outline as a line, not round the control. The hidden
+// one is sized past the control, so only its `display` fails it.
+test("a control whose `::before` is hidden or smaller than the control fails the Tab walk", async ({
   page,
 }) => {
   await openRegion(page, machineLogin);
   await page.addStyleTag({
     content:
-      'button[class*="before-"]::before { content: ""; position: absolute; inset: 0; outline: 2px solid var(--focus); } button.before-hidden::before { display: none; width: 9999px; height: 9999px; } button.before-invisible::before { visibility: hidden; } button.before-clear::before { opacity: 0; } button.before-small::before { inset: auto; width: 1px; height: 1px; }',
+      'button[class*="before-"]::before { content: ""; position: absolute; inset: 0; outline: 2px solid var(--focus); } button.before-hidden::before { display: none; width: 9999px; height: 9999px; } button.before-invisible::before { visibility: hidden; } button.before-clear::before { opacity: 0; } button.before-short::before { inset: 0 0 auto 0; height: 1px; } button.before-narrow::before { inset: 0 auto 0 0; width: 1px; }',
   });
   const section = machineLoginSection(page);
-  const names = ["hidden", "invisible", "clear", "small"];
+  const names = ["hidden", "invisible", "clear", "short", "narrow"];
   for (const name of names) {
     await appendButton(section, `Before ${name}`, {
       outline: "none",
