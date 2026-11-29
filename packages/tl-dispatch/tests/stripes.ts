@@ -120,25 +120,26 @@ export function collectStripe(
   }
 }
 
+/** The classes of one element, and of them, `sure`, those it has outside any condition: of a
+ *  class expression, the words that no `?:`, `&&`, `||`, `??`, object or lookup holds. */
+export type ElementWords = { words: readonly string[]; sure: readonly string[] };
+
+/** The words of an element that has each of them for sure, as a plain class list does. */
+export const allSure = (words: readonly string[]): ElementWords => ({ words, sure: words });
+
 /**
- * The position among `words`, the classes of one element, of the left width that draws a stripe,
- * or -1. A left width draws one beside a colour for every edge, unless a zero left width, a
- * `border` or `border-width` that gives every edge one width, or a neutral left colour of its
- * variant, or of none, beats it. Of two declarations for one edge, the important one wins, as CSS has it;
- * of two equally important ones, the one whose selector is heavier, as a `:hover` one is; and of two
- * equally heavy ones the later in the CSS: a stylesheet's order, or the order Tailwind compiles the
- * classes in. With `bare`, a left width with no neutral colour draws one
- * too: the edge then takes the text's colour, as nothing in the app gives it the border's (the UI
- * package's parts take it from `data-slot`). A zero left width or a neutral left colour counts
- * only from `sure`, the words added on every branch of a class expression: one a branch adds may
- * be absent.
+ * The position among an element's words of the left width that draws a stripe, or -1. A left width
+ * draws one beside a colour for every edge, unless a zero left width, a `border` or `border-width`
+ * that gives every edge one width, or a neutral left colour of its variant, or of none, beats it.
+ * Of two declarations for one edge, the important one wins, as CSS has it; of two equally
+ * important ones, the one whose selector is heavier, as a `:hover` one is; and of two equally
+ * heavy ones the later in the CSS: a stylesheet's order, or the order Tailwind compiles the classes
+ * in. With `bare`, a left width with no neutral colour draws one too: the edge then takes the
+ * text's colour, as nothing in the app gives it the border's (the UI package's parts take it from
+ * `data-slot`). A zero left width or a neutral left colour counts only among the `sure` words: one
+ * that a condition holds may be absent.
  */
-function stripeAt(
-  words: readonly string[],
-  stripes: StripeParts,
-  bare: boolean,
-  sure: readonly string[]
-): number {
+function stripeAt({ words, sure }: ElementWords, stripes: StripeParts, bare: boolean): number {
   const strong = (word: string) => stripes.important.has(word);
   const at = (word: string) => stripes.position.get(word) ?? -1;
   const weight = (word: string) => stripes.weight.get(word) ?? 0;
@@ -151,26 +152,22 @@ function stripeAt(
   return words.findIndex((width) => {
     if (!stripes.leftWidths.has(width)) return false;
     const variant = variantOf(width);
-    const covers = (set: Set<string>, wins: (word: string) => boolean, among = words) =>
+    const covers = (set: Set<string>, among: readonly string[], wins: (word: string) => boolean) =>
       among.some((word) => set.has(word) && wins(word) && [variant, ""].includes(variantOf(word)));
-    const widthTakenAway = covers(stripes.zeroLefts, (zero) => beats(zero, width), sure);
-    const neutralLeftWins = covers(
-      stripes.neutralLefts,
-      (left) => colours.every((colour) => colour === left || beats(left, colour)),
-      sure
+    const widthTakenAway = covers(stripes.zeroLefts, sure, (zero) => beats(zero, width));
+    const neutralLeftWins = covers(stripes.neutralLefts, sure, (left) =>
+      colours.every((colour) => colour === left || beats(left, colour))
     );
     if (widthTakenAway || neutralLeftWins) return false;
     if (colours.length > 0) return true;
-    return bare && !covers(stripes.neutralEdges, () => true);
+    // A neutral edge under a condition counts, as on main: `cn("border-l-2", on && "border-border")`
+    // is allowed.
+    return bare && !covers(stripes.neutralEdges, words, () => true);
   });
 }
 
-export const drawsStripe = (
-  words: readonly string[],
-  stripes: StripeParts,
-  bare = false,
-  sure: readonly string[] = words
-) => stripeAt(words, stripes, bare, sure) !== -1;
+export const drawsStripe = (element: ElementWords, stripes: StripeParts, bare: boolean) =>
+  stripeAt(element, stripes, bare) !== -1;
 
 /** The declarations of each rule of a stylesheet that draw a stripe: a rule is one element, and
  *  each of its declarations a word of it, decided by `stripeAt` as a class list is. */
@@ -190,7 +187,7 @@ export function stylesheetStripes(declarations: readonly CssDeclaration[]): CssD
       collectStripe(stripes, `${index}`, declaration);
     });
     const words = rule.map((_, index) => `${index}`);
-    const width = rule[stripeAt(words, stripes, false, words)];
+    const width = rule[stripeAt(allSure(words), stripes, false)];
     return width === undefined ? [] : [width];
   });
 }

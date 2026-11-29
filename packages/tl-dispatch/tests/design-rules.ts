@@ -18,9 +18,11 @@ import {
   UPSTREAM_WEB,
 } from "./source";
 import {
+  allSure,
   collectStripe,
   colouredLeft,
   drawsStripe,
+  type ElementWords,
   noStripes,
   type StripeParts,
   stylesheetStripes,
@@ -551,11 +553,11 @@ const conditional = (node: ts.Node) =>
   (ts.isBinaryExpression(node) && CONDITIONS.has(node.operatorToken.kind));
 
 /** The words of a class expression: its literals, and the file's constants that it names; and of
- *  them, `sure`, those it adds on every branch. */
+ *  them, `sure`, those it adds outside any condition. */
 function expressionWords(
   node: ts.Node,
   constants: ReadonlyMap<string, StringConstant>
-): { words: string[]; sure: string[] } {
+): ElementWords {
   const words: string[] = [];
   const sure: string[] = [];
   const visit = (child: ts.Node, certain: boolean) => {
@@ -634,8 +636,9 @@ function scriptViolations(
     const row = !inRow && isRowElement(node);
     if (row) inRow = true;
     if (opens) {
-      const { words, sure } = expressionWords(node, constants);
-      if (drawsStripe(words, stripes, bare, sure)) refuse(node, node.getText(), RULES.stripe);
+      if (drawsStripe(expressionWords(node, constants), stripes, bare)) {
+        refuse(node, node.getText(), RULES.stripe);
+      }
     }
     if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
       const utilities = node.text.split(/\s+/).map(utilityOf);
@@ -645,7 +648,7 @@ function scriptViolations(
       ) {
         refuse(node, node.text, RULES.round);
       }
-      if (mayStripe && !inClass && drawsStripe(node.text.split(/\s+/), stripes)) {
+      if (mayStripe && !inClass && drawsStripe(allSure(node.text.split(/\s+/)), stripes, false)) {
         refuse(node, node.text, RULES.stripe);
       }
       if (inRow) {
