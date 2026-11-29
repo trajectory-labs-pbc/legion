@@ -41,11 +41,13 @@ function sidesOf(value: string): { sides: string[]; left: number; right: number 
   return { sides, left: sides.length === 4 ? 3 : right, right };
 }
 
-/** Whether a `border-width` value gives the left edge a width the right edge lacks. */
+/** Whether a `border-width` value gives the left edge a width of its own: one the right edge lacks,
+ *  or the right edge's where the top edge's differs, as `0 4px` gives. Nothing reads a reset of the
+ *  right edge, which would leave that width to the left alone. */
 function leftWidthOf(value: string): boolean {
   const { sides, left, right } = sidesOf(value);
   const width = sides[left];
-  return width !== undefined && width !== sides[right] && !ZERO.test(width);
+  return width !== undefined && (width !== sides[right] || width !== sides[0]) && !ZERO.test(width);
 }
 
 /** The classes that draw a left edge, those that take its width away (a zero left width, or one
