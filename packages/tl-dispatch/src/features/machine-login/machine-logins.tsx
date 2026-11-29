@@ -125,10 +125,9 @@ function RevokeQuestionDialog({
               <AlertDialogTitle>Revoke {machineName(login)}?</AlertDialogTitle>
               <AlertDialogDescription>
                 {revokeOutcome(login)} This revokes credential{" "}
-                <span className="inline-block max-w-full font-mono wrap-anywhere">
-                  {login.credential_id}
+                <span className="inline-block max-w-full wrap-anywhere">
+                  <span className="font-mono">{login.credential_id}</span>.
                 </span>
-                .
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
