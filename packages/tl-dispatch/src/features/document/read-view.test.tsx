@@ -2,14 +2,18 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { recordOutlineClass } from "@legion/ui/lib/record-frame";
 import { compile } from "@tailwindcss/node";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http } from "msw";
 
+import type { Ask } from "@/data/document-read";
 import { KeymapProvider } from "@/upstream/shell";
 import { renderApp } from "../../../tests/app";
 import { parseCss, specificity, split } from "../../../tests/css";
 import { answerReads, json, waitFor } from "../../../tests/network";
 import { settle } from "../../../tests/react";
 import { APP_STYLESHEET, SRC_DIR } from "../../../tests/source";
+import { answerRequests, issueAsk } from "../../../tests/upstream";
 import { signedInClient } from "../../../tests/writes";
 import { DocumentReadView } from "./read-view";
 
@@ -41,13 +45,41 @@ afterEach(() => {
   for (const cleanup of cleanups.splice(0)) cleanup();
 });
 
-/** Draws the read view of a document holding `markdown`, once its Markdown has painted. */
-async function draw(markdown: string) {
+/** An open ask on the handbook as the document's asks read gives it, with no Inbox thread, and
+ *  its thread as the ask's own read gives it. */
+const {
+  thread,
+  issue: _issue,
+  ...askFields
+} = issueAsk({
+  anchor: {
+    artifact_id: "art-1",
+    block_id: null,
+    mark_id: "mark-1",
+    orphaned: false,
+    quote: "make install",
+    version: 1,
+  },
+  artifact_id: "art-1",
+  id: "0b7d5a52-6f10-4c39-9d7e-3a2f1c0000a1",
+  issue_key: null,
+  options: [
+    { description: "Keep the guide as it is.", label: "Keep" },
+    { description: "Rewrite the first step.", label: "Rewrite" },
+  ],
+  question: "Is the install guide still right?",
+});
+const ASK: Ask = askFields;
+
+/** Draws the read view of a document holding `markdown` and `asks`, once its Markdown has
+ *  painted. */
+async function draw(markdown: string, asks: readonly Ask[] = []) {
   answerReads(["/api/v1/projects/CORE/artifacts/handbook-md"], () =>
     json({ id: "art-1", name: "Release handbook" })
   );
   answerReads(["/api/v1/artifacts/art-1/text"], () => json({ markdown }));
-  answerReads(["/api/v1/artifacts/art-1/asks"], () => json([]));
+  answerReads(["/api/v1/artifacts/art-1/asks"], () => json(asks));
+  answerReads([`/api/v1/asks/${ASK.id}`], () => json({ ask: ASK, ...thread }));
   const client = signedInClient();
   mounted.push(
     renderApp(
@@ -167,6 +199,49 @@ describe("DocumentReadView", () => {
     expect(aside?.getAttribute("aria-hidden")).toBe("true");
     expect(aside?.childElementCount).toBe(0);
     for (const name of recordOutlineClass.split(" ")) expect(aside?.classList).toContain(name);
+  });
+
+  test("an open ask is part of the text: its question, its quote set in with no line, its options as rows in one box", async () => {
+    await draw(HANDBOOK, [ASK]);
+    const ask = await screen.findByRole("region", { name: "Is the install guide still right?" });
+    // After the section it quotes, not at the top.
+    expect(ask.closest(".scroll-mt-6")?.querySelector("h2")?.textContent).toBe("Install");
+    expect(ask.className.split(" ")).not.toContain("border");
+    const quote = ask.querySelector("blockquote");
+    expect(quote?.textContent).toBe("make install");
+    expect(quote?.className.split(" ")).toEqual(
+      expect.arrayContaining(["pl-4", "text-muted-foreground"])
+    );
+    expect(quote?.className).not.toContain("border");
+    const options = within(ask).getByRole("radiogroup", { name: "Options" });
+    expect(options.className.split(" ")).toEqual(expect.arrayContaining(["border", "p-1"]));
+    const rows = within(options).getAllByRole("radio");
+    expect(rows).toHaveLength(2);
+    for (const row of rows) expect(row.closest("label")?.className).not.toContain("border");
+    expect(within(ask).getByRole("textbox", { name: "Note" })).toBeTruthy();
+    expect(within(ask).getByRole("button", { name: "Send answer" })).toBeTruthy();
+  });
+
+  test("Decline to answer is a button at the default size, and its dialog sends the decline with its note", async () => {
+    const declined: unknown[] = [];
+    answerRequests(
+      http.post(`/api/v1/asks/${ASK.id}/decline`, async ({ request }) => {
+        declined.push(await request.json());
+        return json({ ...ASK, state: "declined" });
+      })
+    );
+    await draw(HANDBOOK, [ASK]);
+    const ask = await screen.findByRole("region", { name: "Is the install guide still right?" });
+    const decline = within(ask).getByRole("button", { name: "Decline to answer" });
+    expect(decline.getAttribute("data-size")).toBe("default");
+    await userEvent.click(decline);
+    const dialog = await screen.findByRole("dialog", { name: "Decline to answer" });
+    await userEvent.type(within(dialog).getByRole("textbox"), "Out of date");
+    expect(within(dialog).getByText("31989 characters left")).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Decline to answer" }));
+    await waitFor(() => declined.length === 1);
+    expect(declined).toEqual([{ note: "Out of date" }]);
+    await waitFor(() => screen.queryByRole("dialog") === null);
   });
 
   test("a link in the text is underlined at rest", async () => {

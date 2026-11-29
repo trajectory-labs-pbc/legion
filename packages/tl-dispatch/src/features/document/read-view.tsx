@@ -17,37 +17,16 @@ import { routes } from "@/navigation/routes";
 import { Markdown } from "@/parts/markdown";
 import { PageFailure } from "@/parts/read-view";
 import { DocumentBreadcrumb, RecordCopies, recordHref } from "@/parts/refs";
-import { AskCard } from "@/upstream/widgets/ask-card";
 
+import { DocumentAsk } from "./ask";
 import { type DocumentSection, documentSections, sectionOf, withoutTitle } from "./sections";
 
 const useReadActions = defineActions(appCatalog, "document-read", (edit: () => void) => ({
   edit: { run: edit },
 }));
 
-function OpenAsks({
-  asks,
-  project,
-  slug,
-}: {
-  asks: readonly Ask[];
-  project: string;
-  slug: string;
-}): ReactNode {
-  if (asks.length === 0) return null;
-  return (
-    <div className="my-4 flex flex-col gap-3">
-      {asks.map((ask) => (
-        <AskCard
-          ask={ask}
-          documentLink={false}
-          key={ask.id}
-          owner={{ project, slug }}
-          variant="compact"
-        />
-      ))}
-    </div>
-  );
+function OpenAsks({ asks }: { asks: readonly Ask[] }): ReactNode {
+  return asks.map((ask) => <DocumentAsk ask={ask} key={ask.id} />);
 }
 
 /** The document's headings at its right from 1280 px; a click scrolls to the section. A document
@@ -158,7 +137,7 @@ export function DocumentReadView({ project, slug }: { project: string; slug: str
         title={read.data.name}
       >
         <article>
-          <OpenAsks asks={asksAt(-1)} project={project} slug={slug} />
+          <OpenAsks asks={asksAt(-1)} />
           {sections.map((section, index) => (
             <div
               className="scroll-mt-6"
@@ -170,7 +149,7 @@ export function DocumentReadView({ project, slug }: { project: string; slug: str
               }}
             >
               <Markdown markdown={section.markdown} size="reading" />
-              <OpenAsks asks={asksAt(index)} project={project} slug={slug} />
+              <OpenAsks asks={asksAt(index)} />
             </div>
           ))}
         </article>
