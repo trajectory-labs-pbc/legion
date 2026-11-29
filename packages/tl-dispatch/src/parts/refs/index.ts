@@ -13,6 +13,7 @@ export {
 export { type Copies, RecordCopies } from "./record-copies";
 export type { RefProps, RefVariant } from "./ref-shape";
 export {
+  ActorFace,
   ActorRef,
   AgentRef,
   DocumentRef,

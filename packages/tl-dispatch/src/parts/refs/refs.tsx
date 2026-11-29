@@ -28,6 +28,14 @@ function Face({ children }: { children: ReactNode }): ReactNode {
   );
 }
 
+/** An author's face beside their name, as a ref leads with it: the agent glyph, or a person's
+ *  initial. */
+export function ActorFace({ kind, name }: { kind: "agent" | "person"; name: string }): ReactNode {
+  return (
+    <Face>{kind === "agent" ? <BotIcon className="size-3" /> : name.charAt(0).toUpperCase()}</Face>
+  );
+}
+
 /** An issue: its key, then its title when the caller has it; a chip may lead with its status. */
 export function IssueRef({
   issueKey,
