@@ -354,16 +354,37 @@ describe("AgentConversation", () => {
   });
 
   test("LV-19 the session's reply through Dispatch is its turn, its line saying via Dispatch", async () => {
-    await draw(true, [storedRead("r1", planner, "Merged.", Date.now() - 60_000)]);
-    const reply = (await screen.findByText("Merged.")).closest("article");
-    expect(reply?.getAttribute("data-from")).toBe("agent");
-    const line = reply?.querySelector("header");
-    expect(line?.querySelector('[data-testid="agent-dispatch-reply"]')?.textContent).toBe(
+    const at = Date.now() - 60_000;
+    await draw(true, [storedRead("r1", planner, "Merged.", at)]);
+    const reply = (await screen.findByText("Merged.")).closest("article") as HTMLElement;
+    expect(reply.getAttribute("data-from")).toBe("agent");
+    const line = reply.querySelector("header") as HTMLElement;
+    expect(line.querySelector('[data-testid="agent-dispatch-reply"]')?.textContent).toBe(
       "via Dispatch"
     );
-    // The agent's face leads the line, and the turn has no box.
-    expect(line?.querySelector("[data-slot=avatar] svg")).not.toBeNull();
-    expect(reply?.querySelector(".border")).toBeNull();
+    // The page's own agent: no face and no name on its turn, the time in the line's tooltip, and
+    // no box.
+    expect(reply.querySelector("[data-slot=avatar]")).toBeNull();
+    expect(line.textContent).toBe("via Dispatch");
+    expect((await tooltipOf(line)).text).toBe(formatInstant(new Date(at)));
+    expect(reply.querySelector(".border")).toBeNull();
+  });
+
+  test("LV-19 the agent's turn with nothing more to say has no line, and its time is for a screen reader", async () => {
+    await draw(true);
+    replay([
+      messageFrame(1, {
+        id: "a1",
+        role: "assistant",
+        at: Date.now() - 1_000,
+        streaming: false,
+        parts: [{ type: "text", text: "Key the cache on the lockfile." }],
+      }),
+    ]);
+    const turn = screen.getByText("Key the cache on the lockfile.").closest("article");
+    expect(turn?.getAttribute("data-from")).toBe("agent");
+    expect(turn?.querySelector("header")).toBeNull();
+    expect(turn?.querySelector("time")?.classList.contains("sr-only")).toBe(true);
   });
 
   test("LV-17 the reader's own message is a bubble at the right, its time a tooltip, no line under it", async () => {
@@ -384,14 +405,16 @@ describe("AgentConversation", () => {
     await draw(true, [
       storedRead("m1", { kind: "user", id: "reader" }, "Status?", at),
       storedRead("r1", planner, "Merged.", at + 1_000),
+      storedRead("m2", bob, "Ship it.", at + 2_000),
     ]);
     const reply = (await screen.findByText("Merged.")).closest("article") as HTMLElement;
-    const body = reply.querySelector("header")?.nextElementSibling as HTMLElement;
+    const body = reply.querySelector(":scope > div");
     const bubble = screen.getByText("Status?").closest("article")?.querySelector(".bg-muted");
     for (const text of [body, bubble]) {
       expect(text?.className.split(" ")).toContain("text-sm");
     }
-    expect(reply.querySelector("header [data-slot=time]")?.className.split(" ")).toContain(
+    const theirs = screen.getByText("Ship it.").closest("article");
+    expect(theirs?.querySelector("header [data-slot=time]")?.className.split(" ")).toContain(
       "text-xs"
     );
   });

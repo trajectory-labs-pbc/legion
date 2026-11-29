@@ -46,7 +46,7 @@ Short names in the table:
 | LV-16 | Transcript | Stored Dispatch messages interleaved with the stream by time; two in one millisecond keep their order |  | Prototype: Has: stored messages in Dispatch's microsecond order, merged stably with the stream by millisecond. Upstream: `AV/AgentRuntimeThread.tsx:186-220`; `ACP.test:375,505` |
 | LV-17 | Turn | The reader's own message as a bubble at the right |  | Prototype: Has: the quiet bubble at the right with its sending state under it; its time is a tooltip over it, and hidden text for a screen reader. Upstream: `AV/AgentThread.tsx:199` |
 | LV-18 | Turn | Someone else's message to the session on the left, with its author and issue key |  | Prototype: Has: unboxed text under one line: the author's face and name, the time, and the issue as a quiet chip with its status glyph, key and title. Upstream: `AV/AgentThread.tsx:183-197`; `ACP.test:427` |
-| LV-19 | Turn | The session's reply through Dispatch as a card labelled "Reply via Dispatch" |  | Prototype: Has: the agent's own unboxed turn, its line saying "via Dispatch". Upstream: `AV/AgentThread.tsx:230`; `ACP.test:375` |
+| LV-19 | Turn | The session's reply through Dispatch as a card labelled "Reply via Dispatch" |  | Prototype: Has: the agent's own unboxed turn, with no face or name; its muted line says "via Dispatch", its time in the line's tooltip. Upstream: `AV/AgentThread.tsx:230`; `ACP.test:375` |
 | LV-20 | Turn | A message the session took as its own turn shows once, and only when the turn says what the person wrote |  | Prototype: Has: upstream's rule through the seam; only a person's message, and only a turn that says it or reports their `!` line. Upstream: `AV/conversation.ts:514,546`; `ACP.test:551,594,695,719` |
 | LV-21 | Turn | A `!command` report takes over the person's message, and the session's repeat of it is not drawn |  | Prototype: Has: the report takes over the message and the session's repeat is dropped. Upstream: `AV/AgentRuntimeThread.tsx:65,175`; `ACP.test:623,657` |
 | LV-22 | Turn | A picture in a person's message shows once; the stream's `[image]` line is accounted for |  | Prototype: Has: upstream's `turnSaysBody` accounts for the `[image]` line, and one picture more shows beside it. Upstream: `AV/conversation.ts:441-531`; `ACP.test:783,830` |
@@ -115,7 +115,7 @@ Three of the examples to check are not upstream features, so they are no gap:
 - **Edit or delete of a turn.** Upstream offers neither here. It only marks a stored message its author edited or deleted elsewhere (LV-23).
 - **Pictures.** Upstream's live composer takes no paste or upload. It only draws the pictures a person's message already holds (LV-22).
 
-The prototype also shows a time on each turn, which upstream does not.
+The prototype also shows a time on each turn, which upstream does not: on someone else's line, and as a tooltip over the agent's line and the reader's bubble.
 
 ## What is still missing
 
