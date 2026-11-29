@@ -45,8 +45,8 @@ import {
 import { Timestamp } from "@/upstream/widgets/timestamp";
 
 const CAPTION_MUTED = textVariants({ size: "caption", tone: "muted" });
-/** The matched words of a hit, in the colour the page's own search marks take. */
-const HIGHLIGHT = "rounded-sm bg-warning-border text-foreground";
+/** The matched words of a hit: the full ink, underlined; amber is the needs-you mark's alone. */
+const HIGHLIGHT = "text-foreground underline underline-offset-2";
 
 /**
  * The palette's rows and everything drawn around its box: the scope line above it (`head`), and
