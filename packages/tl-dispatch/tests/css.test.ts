@@ -40,8 +40,9 @@ describe("css reader", () => {
     expect(specificity(".hover\\:border-primary:hover")).toBe(2000);
   });
 
-  test("ends on an argument whose parentheses do not balance, as in a quoted value", () => {
+  test("reads no parenthesis in a quoted value, so the rest of the selector counts", () => {
     expect(specificity('.a:is([title="("])')).toBe(2000);
+    expect(specificity(".a:is([title='(']) .b")).toBe(3000);
   });
 
   test("the escape pattern reads an upper-case hex escape whole", () => {
