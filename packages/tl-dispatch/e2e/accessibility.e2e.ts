@@ -11,6 +11,7 @@ import type { Locator } from "@playwright/test";
 import { createAsk } from "../../dispatch/e2e/api";
 import { setMachineLogins } from "../../dispatch/e2e/fake-broker-helpers";
 import { withIssuePage } from "../../dispatch/e2e/issue-page-option";
+import { DRAW_HOST, seedDrawnMachine } from "../../dispatch/e2e/machines";
 import { watchTraffic } from "../../dispatch/e2e/traffic";
 import type { RecordResponse } from "../../dispatch/web/src/api/types";
 import { AGENT, heldStatusChange, runIssue, waitForQuiet } from "./flows";
@@ -246,10 +247,25 @@ const regions: readonly Region[] = [
     ready: (page) => [page.getByText("Could not load the machine login page.")],
   },
   {
+    name: "machines list with a peek",
+    href: `/machines?item=${DRAW_HOST}`,
+    selector: MAIN,
+    prepare: () => seedDrawnMachine(Date.now()),
+    ready: (page) => [heading(page, "Machines"), page.getByTestId("machine-peek")],
+  },
+  {
+    name: "machine page",
+    href: `/machines/${DRAW_HOST}`,
+    selector: MAIN,
+    prepare: () => seedDrawnMachine(Date.now()),
+    ready: (page) => [heading(page, DRAW_HOST), page.getByTestId("window-drawing").first()],
+  },
+  {
     name: "page fallback",
     href: "/machines",
     selector: MAIN,
-    prepare: hold(viewChunk("machines")),
+    // A rebuilt page's chunk is named for its `page.tsx`, so every such chunk is held.
+    prepare: hold(viewChunk("page")),
     ready: (page) => [page.getByRole("status", { name: "Loading the page" })],
     settles: false,
   },
