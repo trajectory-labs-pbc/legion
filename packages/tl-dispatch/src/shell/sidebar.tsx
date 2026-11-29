@@ -126,7 +126,7 @@ function ProjectRows({
                 />
               }
             >
-              <span className="truncate">{item.text}</span>
+              {item.text === "" ? null : <span className="truncate">{item.text}</span>}
               {item.text === "" || repeated.has(item.text) ? (
                 <span className="shrink-0 text-muted-foreground">{item.key}</span>
               ) : null}

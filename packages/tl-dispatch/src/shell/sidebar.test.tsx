@@ -249,6 +249,8 @@ describe("the sidebar", () => {
       "BARE",
       "BARELOUD",
     ]);
+    // No empty name before the key, so the key starts where other rows' names do.
+    expect(container.querySelectorAll('a[href="/projects/BARE"] span')).toHaveLength(1);
   });
 
   test("the Inbox counts the asks waiting on the reader, not the unread threads", async () => {
