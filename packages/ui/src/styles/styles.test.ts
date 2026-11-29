@@ -238,8 +238,9 @@ const SOURCES = [
       .filter((file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"))
       .map((file) => `${dir}/${file}`)
   ),
+  // cn's generated tables hold class names as data, and Tailwind does not scan them either.
   ...readdirSync(join(src, "lib"))
-    .filter((file) => file.endsWith(".ts"))
+    .filter((file) => file.endsWith(".ts") && file !== "cn-tables.ts")
     .map((file) => `lib/${file}`),
 ].map((path) => ({ path, text: readFileSync(join(src, path), "utf8") }));
 
