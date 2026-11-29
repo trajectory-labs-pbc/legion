@@ -54,9 +54,10 @@ function leftWidthOf(value: string): boolean {
 /** The classes that draw a left edge, those that take its width away (a zero left width, a
  *  `border` shorthand, a `border-width` whose left width is the top and right edges', or a left
  *  shorthand that draws no edge), those that colour an edge, those that give the left edge a
- *  neutral colour and those that give every edge one; the classes whose declarations are important; and
- *  each one's selector weight and position in the CSS, where of two equally important declarations
- *  for one edge the heavier selector wins, and of two equally heavy ones the later. */
+ *  neutral colour and those that give every edge one; the classes whose declarations are
+ *  important; and each one's selector weight and position in the CSS, where of two equally
+ *  important declarations for one edge the heavier selector wins, and of two equally heavy ones
+ *  the later. */
 export const noStripes = () => ({
   leftWidths: new Set<string>(),
   leftResets: new Set<string>(),
@@ -91,8 +92,8 @@ export function collectStripe(
     (leftWidthOf(value) ? stripes.leftWidths : stripes.leftResets).add(name);
   }
   if (LEFT_SHORTHAND.test(property)) {
-    // A left shorthand with no width gives the left edge `medium`, and one with no colour the text's;
-    // no style, or a `none` or `hidden` one, gives it no width at all.
+    // A left shorthand with no width gives the left edge `medium`, and one with no colour the
+    // text's; no style, or a `none` or `hidden` one, gives it no width at all.
     const tokens = partsOf(value);
     const width = tokens.find((token) => WIDTH_TOKEN.test(token)) ?? "medium";
     const style = tokens.find((token) => STYLE_TOKEN.test(token)) ?? "none";
@@ -187,8 +188,8 @@ function stripeAt(element: ElementWords, stripes: StripeParts, bare: boolean): n
     );
     if (widthTakenAway || neutralLeftWins) return false;
     if (colours.length > 0) return true;
-    // A neutral edge under a condition counts, as on main: `cn("border-l-2", on && "border-border")`
-    // is allowed.
+    // A neutral edge under a condition counts, as on main:
+    // `cn("border-l-2", on && "border-border")` is allowed.
     return bare && !element.some(({ word }) => stripes.neutralEdges.has(word) && ofVariant(word));
   });
 }

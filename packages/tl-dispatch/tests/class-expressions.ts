@@ -4,9 +4,8 @@ import ts from "typescript";
 import { literal } from "./typescript";
 
 /** One class of an element: `sure` when the element has it outside any condition (of a class
- *  expression, when only the parts `passes` names hold it), and `merge`, the number of the `cn` or
- *  `twMerge` call that merges it, if any: tailwind-merge drops a class that a later class of the
- *  same call overrides. */
+ *  expression, when only the parts `passes` names hold it), and `merge`, the number of the
+ *  outermost `cn` or `twMerge` call that holds it, if any, which `keeps` in stripes.ts reads. */
 export type ClassWord = { word: string; sure: boolean; merge: number | undefined };
 
 /** The classes of one element, in order. */
@@ -34,16 +33,17 @@ const CLASS_CALLS = new Set(["cn", "clsx", "cva", "cx", "twMerge"]);
 /** Of them, those that merge the classes with tailwind-merge. */
 const MERGING_CALLS = new Set(["cn", "twMerge"]);
 
+/** The name a call is made by, as `cn` is in `cn(...)`; "" for another node or a callee that is
+ *  no plain name. */
+const callName = (node: ts.Node) =>
+  ts.isCallExpression(node) && ts.isIdentifier(node.expression) ? node.expression.text : "";
+
 /** A `className` attribute or a class call: the classes of one element. */
 export function isClassExpression(node: ts.Node): boolean {
   if (ts.isJsxAttribute(node) || ts.isPropertyAssignment(node)) {
     return node.name.getText() === "className";
   }
-  return (
-    ts.isCallExpression(node) &&
-    ts.isIdentifier(node.expression) &&
-    CLASS_CALLS.has(node.expression.text)
-  );
+  return CLASS_CALLS.has(callName(node));
 }
 
 /** A checker over `source` alone, so a name resolves in its own scope: a `.js` or `.jsx` file's
@@ -93,18 +93,13 @@ const passes = (node: ts.Node) =>
   ts.isNonNullExpression(node) ||
   ts.isArrayLiteralExpression(node);
 
-const isMergingCall = (node: ts.Node) =>
-  ts.isCallExpression(node) &&
-  ts.isIdentifier(node.expression) &&
-  MERGING_CALLS.has(node.expression.text);
-
 /** The words of a class expression: its literals, and the variables that it names; each sure when
  *  it is added outside any condition, and merged by the outermost merging call that holds it. */
 export function expressionWords(node: ts.Node, checker: ts.TypeChecker): ElementWords {
   const element: ClassWord[] = [];
   let calls = 0;
   const visit = (child: ts.Node, certain: boolean, outer: number | undefined) => {
-    const merge = outer ?? (isMergingCall(child) ? calls++ : undefined);
+    const merge = outer ?? (MERGING_CALLS.has(callName(child)) ? calls++ : undefined);
     const found =
       ts.isStringLiteralLike(child) || ts.isTemplateLiteralToken(child)
         ? { words: child.text.split(/\s+/), sure: true }
