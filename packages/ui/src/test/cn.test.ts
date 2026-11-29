@@ -8,37 +8,61 @@ import { cn } from "#registry/legion/lib/utils";
 
 const src = join(import.meta.dirname, "..");
 
-// The theme's token classes, read from its aliases, each with a number of the class's group.
+// Each alias namespace the theme names classes in, with the class prefix and one of Tailwind's
+// own sizes in that class's group.
 const GROUPS = {
   "z-index": ["z", "20"],
   "transition-duration": ["duration", "300"],
   opacity: ["opacity", "40"],
+  radius: ["rounded", "lg"],
+  shadow: ["shadow", "lg"],
+  spacing: ["h", "10"],
 };
+// Tailwind's own sizes, which cn knows without the theme: a T-shirt size or a number.
+const TAILWIND_SIZE = /^(\d+(\.\d+)?)?(xs|sm|md|lg|xl)$|^\d+(\.\d+)?$/;
+
+// The theme's own token classes: every alias in its `@theme` block that is not one of Tailwind's
+// sizes, as a layer, a fade, the disabled look, a corner, a shadow or a row height.
+const theme = readFileSync(join(src, "styles/theme.css"), "utf8");
+const themeStart = theme.indexOf("@theme inline {");
 const TOKENS = [
-  ...readFileSync(join(src, "styles/theme.css"), "utf8").matchAll(
-    /--(z-index|transition-duration|opacity)-([a-z][\w-]*):\s*var\(/g
-  ),
-].map(([, namespace, name]) => {
-  const [prefix, number] = GROUPS[namespace as keyof typeof GROUPS];
-  return [`${prefix}-${name}`, `${prefix}-${number}`] as const;
-});
+  ...theme
+    .slice(themeStart, theme.indexOf("\n}", themeStart))
+    .matchAll(/--(z-index|transition-duration|opacity|radius|shadow|spacing)-([\w-]+)\s*:/g),
+]
+  .filter(([, , name]) => !TAILWIND_SIZE.test(name as string))
+  .map(([, namespace, name]) => {
+    const [prefix, size] = GROUPS[namespace as keyof typeof GROUPS];
+    return [`${prefix}-${name}`, `${prefix}-${size}`] as const;
+  });
 
 describe("cn", () => {
   it("reads the theme's token classes", () => {
-    expect(TOKENS.map(([token]) => token)).toContain("z-overlay");
-    expect(TOKENS.length).toBeGreaterThanOrEqual(5);
+    expect(TOKENS.map(([token]) => token)).toEqual(
+      expect.arrayContaining(["z-overlay", "rounded-badge", "shadow-popover", "h-control-sm"])
+    );
+    expect(TOKENS.map(([token]) => token)).not.toContain("rounded-lg");
   });
 
-  // A caller's class replaces a part's token class of the same group, as it replaced a number.
-  it.each(TOKENS)("merges %s with a number of its group, either way", (token, number) => {
-    expect(cn(token, number)).toBe(number);
-    expect(cn(number, token)).toBe(token);
-    expect(cn(`disabled:${token}`, `disabled:${number}`)).toBe(`disabled:${number}`);
+  // A caller's class replaces a part's token class of the same group, as it replaced a size.
+  it.each(TOKENS)("merges %s with a size of its group, either way", (token, size) => {
+    expect(cn(token, size)).toBe(size);
+    expect(cn(size, token)).toBe(token);
+    expect(cn(`disabled:${token}`, `disabled:${size}`)).toBe(`disabled:${size}`);
+  });
+
+  // A shadow token is a shadow's size, never its colour, so a shadow colour keeps it.
+  it.each(
+    TOKENS.filter(([token]) => token.startsWith("shadow-"))
+  )("keeps %s beside a shadow colour", (token) => {
+    expect(cn(token, "shadow-red-500")).toBe(`${token} shadow-red-500`);
   });
 
   it("merges two token classes of one group", () => {
     expect(cn("z-overlay", "z-raised")).toBe("z-raised");
     expect(cn("duration-modal", "duration-popup")).toBe("duration-popup");
+    expect(cn("shadow-dialog", "shadow-popover")).toBe("shadow-popover");
+    expect(cn("h-row", "h-control-sm")).toBe("h-control-sm");
   });
 
   it("is the one every part and block merges with", () => {
