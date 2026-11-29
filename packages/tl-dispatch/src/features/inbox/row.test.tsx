@@ -92,14 +92,28 @@ describe("a row of the Inbox", () => {
     expect(screen.queryByRole("img", { name: /^Urgency/ })).toBeNull();
   });
 
-  test("an unread thread has the dot at the right, after its title, and a read one has none", () => {
+  test("an unread thread has its dot on the avatar's top corner, in the row's fill, and a read one has none", () => {
     const unread = draw(thread(true));
     const dot = screen.getByRole("img", { name: "Unread" });
-    expect(dot.compareDocumentPosition(title()) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
-    expect(screen.queryByRole("img", { name: /^Urgency/ })).toBeNull();
+    expect(dot.className.split(" ")).toEqual(expect.arrayContaining(["size-2", "bg-foreground"]));
+    // Its ring is the row's current fill, on the avatar's top right corner, before the title.
+    const ring = dot.parentElement;
+    expect(ring?.className).toContain("bg-card");
+    expect(ring?.className.split(" ")).toEqual(expect.arrayContaining(["-top-0.5", "-right-0.5"]));
+    expect(ring?.parentElement?.contains(screen.getByText("A"))).toBe(true);
+    expect(dot.compareDocumentPosition(title()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     unread.unmount();
     draw(thread(false));
     expect(screen.queryByRole("img", { name: "Unread" })).toBeNull();
+  });
+
+  test("a thread keeps its issue's priority at the right, read or unread", () => {
+    const unread = draw(thread(true));
+    expect(screen.getByRole("img", { name: "Priority: P0" }).getAttribute("data-level")).toBe("4");
+    expect(screen.queryByRole("img", { name: /^Urgency/ })).toBeNull();
+    unread.unmount();
+    draw(thread(false));
+    expect(screen.getByRole("img", { name: "Priority: P0" })).toBeDefined();
   });
 
   test("an ask's title is at weight 500, line two holds the preview and the time", () => {

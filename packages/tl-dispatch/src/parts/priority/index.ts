@@ -1,1 +1,1 @@
-export { PriorityBars } from "./priority-bars";
+export { PriorityBars, type Rank } from "./priority-bars";
