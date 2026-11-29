@@ -1,33 +1,33 @@
-import { type UseQueryResult, useQuery } from "@tanstack/react-query";
-import { api } from "@upstream-dispatch/api/client";
 import {
-  prioritySummaryQuery,
-  projectsQuery,
-  userAgentStateQuery,
-} from "@upstream-dispatch/api/queries";
-import type { AuthenticatedUser, UserAgentStates } from "@upstream-dispatch/api/types";
-import { useLiveViewState } from "@upstream-dispatch/features/agent-view/live-views";
-import { pinnedAgentSessions, useAgentPinWrite } from "@upstream-dispatch/features/agents/pins";
-import { totalUnreadReplies, unreadRepliesLabel } from "@upstream-dispatch/features/agents/unread";
-import { useAgentText } from "@upstream-dispatch/features/refs/AgentName";
-
-import { NAV_DESTINATIONS, type NavName } from "@/commands/nav";
+  NAV_DESTINATIONS,
+  NAV_NAMES,
+  type NavDestination,
+  type NavName,
+} from "@/commands/destinations";
 import type { CommandIcon } from "@/commands/schema";
-import { type ReadFault, readFailureOf } from "@/features/read-failure";
+import { totalUnreadReplies, unreadRepliesLabel } from "@/data/agent-pins";
+import type { RetryableFault } from "@/data/read";
+import type { AuthenticatedUser } from "@/data/session";
+import type { ShellRead } from "@/data/shell-read";
+import {
+  useAgentStates,
+  usePinnedAgentRows,
+  usePinnedIssues,
+  usePrioritySummary,
+  useProjects,
+} from "@/data/sidebar";
 import { useAddress } from "@/navigation/hooks";
-import type { PageRoute } from "@/navigation/page-route";
 import { pathUnder } from "@/navigation/path";
-import { useCurrentPage } from "@/pages/index";
-import type { PageLayout } from "@/pages/page";
+import type { RoutePath } from "@/navigation/routes";
 import { useInboxRowCount } from "./inbox-count";
-import { NAV_MEMBERS, NAV_PAGES } from "./nav-pages";
+import { type PageLayout, useCurrentRoute } from "./page-layout";
 import type { RowCount } from "./row-count";
 
 interface SidebarDestination {
   name: NavName;
   label: string;
   icon: CommandIcon;
-  page: PageRoute<string, string>;
+  page: RoutePath;
   current: boolean;
   count: RowCount | undefined;
 }
@@ -35,11 +35,11 @@ interface SidebarDestination {
 /** A section's rows, none while its read is out or after it failed. */
 export interface SectionRead<T> {
   rows: readonly T[] | undefined;
-  fault: ReadFault | undefined;
+  fault: RetryableFault | undefined;
 }
 
-function sectionOf<T, R>(query: UseQueryResult<readonly T[]>, row: (item: T) => R): SectionRead<R> {
-  return { rows: query.data?.map(row), fault: readFailureOf(query) };
+function sectionOf<T, R>(read: ShellRead<readonly T[]>, row: (item: T) => R): SectionRead<R> {
+  return { rows: read.data?.map(row), fault: read.fault };
 }
 
 /** Work under no priority or parked under one; none until the summary names a priority. */
@@ -58,23 +58,15 @@ export function priorityFaults(
 
 /** The Agents row's count: the unread replies of every agent. */
 export function useAgentsRowCount(): RowCount {
-  const agents = useQuery(userAgentStateQuery());
+  const agents = useAgentStates();
   const unread = totalUnreadReplies(agents.data);
-  return { count: unread, label: unreadRepliesLabel(unread), fault: readFailureOf(agents) };
+  return { count: unread, label: unreadRepliesLabel(unread), fault: agents.fault };
 }
 
 /** The Priorities row's count: the work off a priority. */
 function usePrioritiesRowCount(): RowCount {
-  const summary = useQuery(prioritySummaryQuery());
-  return { count: priorityFaults(summary.data), fault: readFailureOf(summary) };
-}
-
-/** The pinned agents, oldest pin first, with their unread replies. */
-function pinnedOf(states: UserAgentStates): readonly { sessionId: string; unread: number }[] {
-  return pinnedAgentSessions(states).map((sessionId) => ({
-    sessionId,
-    unread: states[sessionId]?.unread_replies ?? 0,
-  }));
+  const summary = usePrioritySummary();
+  return { count: priorityFaults(summary.data), fault: summary.fault };
 }
 
 export interface SidebarItem {
@@ -117,37 +109,25 @@ export function openOf(layout: PageLayout): {
 /** The sidebar's rows: the destinations with their counts, the pinned agents and issues, the projects. */
 export function useSidebarData(user: Pick<AuthenticatedUser, "kind">): SidebarData {
   const { pathname } = useAddress();
-  const open = openOf(useCurrentPage()?.layout ?? {});
+  const open = openOf(useCurrentRoute()?.layout ?? {});
   const counts: Partial<Record<NavName, RowCount>> = {
     inbox: useInboxRowCount(),
     agents: useAgentsRowCount(),
     priorities: usePrioritiesRowCount(),
   };
-  // Sorted in its own selection, which runs only when the agent state changes.
-  const pinnedAgents = useQuery({ ...userAgentStateQuery(), select: pinnedOf });
-  const pinnedIssues = useQuery({
-    queryKey: ["issues", "pinned"],
-    queryFn: () => api.listIssues({ pinned: true }),
-  });
-  const projects = useQuery(projectsQuery());
+  const pinnedAgents = usePinnedAgentRows();
+  const pinnedIssues = usePinnedIssues();
+  const projects = useProjects();
   return {
-    destinations: NAV_DESTINATIONS.filter(
-      ({ name }) => name !== "settings" || user.kind === "user"
-    ).map(({ name, label, icon }) => {
-      const page = NAV_PAGES[name];
-      return {
-        name,
-        label,
-        icon,
-        page,
-        current: [page, ...(NAV_MEMBERS[name] ?? [])].some((route) =>
-          pathUnder(route.path, pathname)
-        ),
-        count: counts[name],
-      };
-    }),
+    destinations: NAV_NAMES.filter((name) => name !== "settings" || user.kind === "user").map(
+      (name) => {
+        const { label, icon, route, members = [] }: NavDestination = NAV_DESTINATIONS[name];
+        const current = [route, ...members].some((page) => pathUnder(page.path, pathname));
+        return { name, label, icon, page: route, current, count: counts[name] };
+      }
+    ),
     pinnedAgents: {
-      rows: pinnedAgents.data?.map((agent) => ({
+      rows: pinnedAgents?.map((agent) => ({
         ...agent,
         selected: agent.sessionId === open.liveView,
       })),
@@ -168,16 +148,4 @@ export function useSidebarData(user: Pick<AuthenticatedUser, "kind">): SidebarDa
       current: shown.key === open.project,
     })),
   };
-}
-
-/** A pinned agent's name, its live view's state, and the way to unpin it. */
-export function usePinnedAgent(sessionId: string): {
-  name: string;
-  viewState: ReturnType<typeof useLiveViewState>;
-  unpin: () => void;
-} {
-  const name = useAgentText().sessionText(sessionId, undefined);
-  const viewState = useLiveViewState(sessionId);
-  const writePin = useAgentPinWrite();
-  return { name, viewState, unpin: () => writePin(sessionId, false) };
 }

@@ -32,7 +32,7 @@ The steps from `card` to `secondary`, `muted` and `background` are small on purp
 
 | Token | Use |
 | --- | --- |
-| `border` | Dividers, the content panel's edge, an overlay's edge, a table's cells. |
+| `border` | Dividers, the content panel's edge, an overlay's edge, the line under a table's header. |
 | `input` | The edge of a control: input, select, checkbox, outline button. It reaches 3:1 on the page, a card and `muted`. |
 | `sidebar-border` | The sidebar's dividers. |
 
@@ -42,6 +42,7 @@ The steps from `card` to `secondary`, `muted` and `background` are small on purp
 | --- | --- |
 | `foreground` | Titles, body text, values. |
 | `muted-foreground` | Metadata: ids, dates, counts, descriptions, placeholder text, a property's label. |
+| `track` | Never text: a glyph's unfilled part, a priority's unfilled bars, a neutral bar's faint second value. It stays 4.5:1 or more from `foreground` and 1.8:1 or more on the page, a card, a popover and each row fill (`secondary`, `muted`, `accent`). |
 | `primary-foreground`, `destructive-foreground` | Text on a primary or destructive fill. |
 
 Never lower a text token's opacity: the contrast tests read the token, not the mix.
@@ -52,19 +53,20 @@ Never lower a text token's opacity: the contrast tests read the token, not the m
 | --- | --- |
 | `primary` | The one primary action of a view: near black in light, near white in dark. |
 | `destructive`, `destructive-foreground` | The button that does a destructive action: a confirm's Delete or Revoke. The row button that opens the confirm is an outline button. |
-| `danger`, `danger-tint`, `danger-border` | A failed state: a failed check, a refused write, an error. |
+| `danger`, `danger-tint`, `danger-border`, `danger-faint` | A failed state: a failed check, a refused write, an error. |
 | `warning`, `warning-tint`, `warning-border` | A state that waits on a person: an open ask, a blocked item. |
-| `success`, `success-tint`, `success-border` | A passed state: a passed check, a merged or deployed change. |
-| `chart-1` to `chart-5` | Chart series, in this order. |
+| `success`, `success-tint`, `success-border`, `success-faint` | A passed state: a passed check, a merged or deployed change. |
+| `chart-1` to `chart-5` | Chart series, in this order. A chart of one series with no verdict draws its bars in `faint-foreground` instead: `chart-1` is the foreground, louder than the status colours in both themes, and `chart-2` is louder than them in light. |
 
-Use the `*-tint` fill and the `*-border` line together for a whole block of a state, such as an error banner. Use the plain token for an icon or a short label. A state never shows by colour alone: an icon or a word goes with it.
+Use the `*-tint` fill and the `*-border` line together for a whole block of a state, such as an error banner. Use the plain token for an icon or a short label. A state never shows by colour alone: an icon or a word goes with it. A chart's second value behind its bar takes `*-faint`, which reaches 1.8:1 on each row fill and from the plain token; a neutral second value takes `track`.
 
 ## Size scales
 
 - Control heights: the steps of `CONTROL_HEIGHTS` in `packages/tl-dispatch/tests/control-scale.ts`, with `h-8` (32 px) the default; on a coarse pointer every control reaches `TOUCH_MIN_HEIGHT`. The design-rule tests read that file and refuse any other control height.
+- List rows: `h-list-row-1` (36 px, one line, and a group header) and `h-list-row-2` (56 px, two lines). There is no third row height.
 - Icons in a control: `size-3`, `size-3.5` or `size-4`. Status and priority icons: `size-3.5` in rows, `size-4` in the properties panel.
 - Spacing is on the 4 px scale. No arbitrary values (`mt-[13px]`).
-- Type comes from `SurfaceTitle`, `Heading` and `textVariants`, never from raw `text-*` or `font-*` classes. On a page, `SurfaceTitle` is the `h1` and `Heading` starts at `h2`; inside an overlay, `OverlayOutline` makes the title an `h2` and the first `Heading` an `h3`. `Heading` takes its rank from the `HeadingSection` around it. Both take a `size` of `headingVariants`. `packages/ui` has no text component: pass `textVariants(...)` to `className`. Each recipe's classes are in `packages/ui/src/lib/typography.ts`.
+- Type comes from `SurfaceTitle`, `Heading` and `textVariants`, never from raw `text-*` or `font-*` classes. On a page, `SurfaceTitle` is the `h1` and `Heading` starts at `h2`; inside an overlay, `OverlayOutline` makes the title an `h2` and the first `Heading` an `h3`. `Heading` takes its rank from the `HeadingSection` around it. Both take a `size` of `headingVariants`. Running text is `Text`, which takes the same `size`, `tone` and `weight` as `textVariants`; a part that draws its own element passes `textVariants(...)` to `className`. Each recipe's classes are in `packages/ui/src/lib/typography.ts`.
 
 | Recipe | Use |
 | --- | --- |
@@ -74,3 +76,4 @@ Use the `*-tint` fill and the `*-border` line together for a whole block of a st
 | Heading `label` | A property's label, a menu section label. |
 | `textVariants` `body` | Rows, body text, controls. |
 | `textVariants` `caption` | Metadata in a row, a hint under a field. |
+| `textVariants` `figure` | A metric's large number: 16 px, weight 600, tabular figures. |

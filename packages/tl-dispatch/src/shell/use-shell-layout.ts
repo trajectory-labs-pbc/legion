@@ -1,17 +1,17 @@
-import { useIssuePageChoice } from "@upstream-dispatch/features/issue-page/choice";
-import type { MarginDrawer } from "@upstream-dispatch/features/issue-page/margin-slot";
+import { type ReactNode, type RefObject, useRef } from "react";
+import { PageFallback } from "@/loading/page-skeleton";
+import { useAddress } from "@/navigation/hooks";
+import type { MarginDrawer } from "@/upstream/shell";
 import {
   MD_VIEWPORT_QUERY,
   READING_PANE_QUERY,
   COMPACT_VIEWPORT_QUERY as UNDER_1280_QUERY,
+  useIssuePageChoice,
+  useKeyboardFit,
   useMediaQuery,
-} from "@upstream-dispatch/features/shell/useDialog";
-import { useKeyboardFit } from "@upstream-dispatch/features/shell/useKeyboardFit";
-import { type ReactNode, type RefObject, useRef } from "react";
-import { PageFallback } from "@/loading/page-skeleton";
-import { useAddress } from "@/navigation/hooks";
-import { useCurrentPage } from "@/pages/index";
+} from "@/upstream/shell";
 import { IssueFrameFallback, IssuePageFallback } from "./page-fallbacks";
+import { useCurrentRoute } from "./page-layout";
 import { useDetailsDrawer } from "./use-details-drawer";
 import { pageIdentityOf, useFocusMainOnPageChange } from "./use-focus-main";
 import { type ShellPreferences, useShellPreferences } from "./use-shell-preferences";
@@ -31,6 +31,7 @@ export interface ShellLayout {
   /** The navigation is a drawer, not a sidebar. */
   inDrawer: boolean;
   fillsViewport: boolean;
+  flush: boolean;
   hasMargin: boolean;
   onInbox: boolean;
   project: string | undefined;
@@ -56,7 +57,7 @@ export function pageFallbackOf(issueFrame: boolean, issue: string | undefined): 
  */
 export function useShellLayout(): ShellLayout {
   const { pathname } = useAddress();
-  const layout = useCurrentPage()?.layout ?? {};
+  const layout = useCurrentRoute()?.layout ?? {};
   const preferences = useShellPreferences();
   const [issuePageChoice] = useIssuePageChoice();
   const issueFrame = issuePageChoice === "outline" && layout.outlineFrame === true;
@@ -78,6 +79,7 @@ export function useShellLayout(): ShellLayout {
     pageFallback: pageFallbackOf(issueFrame, layout.issue),
     inDrawer: compact || issueFrame,
     fillsViewport,
+    flush: layout.flush === true,
     hasMargin: layout.margin === true,
     onInbox: layout.inbox === true,
     project: layout.project,

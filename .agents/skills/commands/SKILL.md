@@ -10,11 +10,11 @@ One catalog declares every action of the app once. Keys, buttons, tooltips, menu
 ## The rules
 
 1. Declare a command once, in the catalog. Never bind a key in a component, and never write a key chip by hand.
-2. A command takes callbacks named for what they do (`goTo`, `createIssue`). Code in `src/commands` never imports the router, `src/shell` or `src/pages`. `tests/layering.test.ts` refuses it.
+2. A command takes callbacks named for what they do (`goTo`, `createIssue`). Code in `src/commands` never imports the router, `src/shell` or a feature. `tests/layering.test.ts` refuses it.
 3. One gate per command: `enabled`. Keys, buttons, the palette and the sheet all obey it. Never test a permission or a state at the call site.
 4. Register one command for the record in view or the highlighted row. Never one command per record (`delete-${id}`).
 5. Put all the keys of one action in one command: `keys: ["j", "ArrowDown"]`. A tooltip shows the first key; the sheet shows all.
-6. A chord starts with `g` (go to a page), `o` (open a picker) or `n` (open a create form). The catalog refuses any other first step.
+6. A chord starts with `g` (go to a page) or `n` (open a create form). `o` alone opens a row's page, so no key sequence starts with `o`. The catalog refuses any other first step.
 7. Do not bind a key the browser keeps. The catalog refuses each key in `BROWSER_KEYS` (`src/commands/keys.ts`).
 8. An action with no safe key has no key. It is a palette command: `keys` empty or absent.
 9. A label follows TY8 in `.agents/skills/ui-design-system/references/surfaces-and-type.md`. The same label shows on every surface.
@@ -36,7 +36,7 @@ One catalog declares every action of the app once. Keys, buttons, tooltips, menu
 
 `COMMAND_GROUPS` in `groups.ts` holds the sheet's sections. Declare a group once there.
 
-`NAV_DESTINATIONS` in `nav.ts` is the table of pages the sidebar lists and `g` chords open. One row gives the name, label, icon and the letter after `g`; its route is in `NAV_PAGES` (`src/shell/nav-pages.ts`). The sidebar and the chords read the same row. A row adds a `go-<name>` command to the global context.
+`NAV_DESTINATIONS` in `destinations.ts` is the table of pages the sidebar lists and `g` chords open. Each entry, under its name, gives the route (from `src/navigation/routes.ts`), the label, the icon and the letter after `g`. The sidebar and the chords read the same entry, in the table's order. An entry adds a `go-<name>` command to the global context.
 
 ## Add a command
 
@@ -59,7 +59,7 @@ One catalog declares every action of the app once. Keys, buttons, tooltips, menu
 
 ## Scopes and overlays
 
-The app compiles the catalog to upstream's key engine (`@upstream-dispatch/features/shell/keymap`). `src/commands/engine-stack.ts` follows the engine's scope stack and the overlays over the page, and `bindings.ts` writes a context's commands as the engine's bindings.
+The app compiles the catalog to upstream's key engine (`@upstream-dispatch/features/shell/keymap`, through the seam file `src/upstream/keys.ts`). `src/commands/engine-stack.ts` follows the engine's scope stack and the overlays over the page, and `bindings.ts` writes a context's commands as the engine's bindings.
 
 - `src/commands/focused-overlay.ts` reads the overlays from the DOM, by the `data-slot` of a `packages/ui` popup, in the order the page stacks them: each open dialog, alert dialog and sheet, then each menu, popover or select the focus is inside. A tooltip or hover card is none. The page's keys and the global ones stop under them.
 - An overlay is one of three kinds. A `passthrough` one lets the global commands run: a popup with the `data-global-keys` attribute, as the navigation drawer's has. An `alert-dialog` stops every command. Any other stops all but the `under-all` ones.

@@ -7,11 +7,13 @@ Before you change it, read the skill for your task.
 
 - `.agents/skills/commands/SKILL.md`: the command catalog, `CommandButton`, `HotkeyTooltip`, scopes and overlays, and the shortcuts sheet.
 
-- `.agents/skills/navigation/SKILL.md`: page files, `PageLink`, the navigation hooks, and why only `src/navigation` imports the router.
+- `.agents/skills/navigation/SKILL.md`: route files, `PageLink`, the navigation hooks, and why only `src/navigation` and `src/app` import the router.
 
 - `.agents/skills/porting-upstream/SKILL.md`: how to port an upstream commit to a rebuilt page, and the checks in `tests/map` that fail in a sync pull request.
 
 - `.agents/skills/react-quality/SKILL.md`: the code bar, with a bad and a good example for each rule.
+
+- `.agents/skills/rebuilding-a-page/SKILL.md`: the sequence each page rebuild follows, the files of a page, the view map and copies duties, the review pass, and what the last pull request of a page shows.
 
 ## Paths
 

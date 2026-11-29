@@ -1,10 +1,11 @@
+import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import {
   appKeymap,
   DIALOG_SCOPE,
   type KeyBinding,
   type KeymapScope,
-} from "@upstream-dispatch/features/shell/keymap";
-import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+  useKeymapScope,
+} from "@/upstream/keys";
 
 import { contextBindings } from "./bindings";
 import { type CommandStore, commandStore } from "./command-store";
@@ -57,10 +58,12 @@ function useStoredSpecs(store: CommandStore, specs: CommandSpecs): void {
 
 /**
  * Registers a context's specs with the app's key engine and its command store while mounted, so
- * keys, buttons and the sheet read one spec.
+ * keys, buttons and the sheet read one spec. A page's context also makes its page's scope live,
+ * as upstream's page does while it is drawn.
  */
 export function useRegisterCommands(catalog: Catalog, context: string, specs: CommandSpecs): void {
   const { scope, own, underOverlays } = contextBindings(catalog, context, specs, appStack);
+  useKeymapScope(scope === "global" ? null : scope);
   const passes = useSyncExternalStore(appStack.subscribe, () => passing(appStack));
   useEngineBindings(scope, own);
   // Registered only while it can fire, so its chords never swallow a key under another dialog.

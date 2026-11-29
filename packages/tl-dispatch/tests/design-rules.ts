@@ -8,6 +8,7 @@ import { CHECK_SIZES, CONTROL_HEIGHTS, TOUCH_MIN_HEIGHT } from "./control-scale"
 import { type CssDeclaration, importedPath, parseCss } from "./css";
 import { EXEMPT } from "./design-config";
 import { filesWith, importsOf, ownFiles, resolutionCache } from "./imports";
+import { openingOf } from "./map/source";
 import {
   APP_STYLESHEET,
   PACKAGE_ROOT,
@@ -16,7 +17,7 @@ import {
   UI_STYLESHEET,
   UPSTREAM_WEB,
 } from "./source";
-import { parseScript } from "./typescript";
+import { literal, parseScript } from "./typescript";
 
 export interface DesignViolation {
   file: string;
@@ -43,8 +44,19 @@ export const RULES = {
   style: "set in a style, out of the compile check's sight; use classes",
   styleTag: "an inline stylesheet is out of the compile check's sight; use a stylesheet under src/",
   height: "control height outside the scale",
+  rowHeight:
+    "a part of a list row takes no height class but the row tokens: `h-list-row-1` or `h-list-row-2` (a glyph or an avatar keeps its `size-N`)",
   type: "type comes from `Heading` and `textVariants`: no raw size, weight, leading, tracking or uppercase class",
   upstreamTheme: "raw colour: upstream's theme roles are Tailwind palette classes; use the tokens",
+  network:
+    "the network is the data layer's: only `src/data` and the seam call `fetch` or open a `WebSocket` or an `EventSource`",
+  storage: "only `src/stores` and `src/browser/storage.ts` read or write the browser's storage",
+  unload: "only `src/browser` sets the unload prompt",
+  dialog: "no native dialog: ask the reader with an `AlertDialog`",
+  session: "only `src/data/session.ts` reads the signed-in person",
+  globalAlias:
+    "name the browser's globals through `window`, `self` or `globalThis`, so the door rules see them",
+  stripe: "no coloured left border: a left edge takes the neutral border colour (rule SU2)",
 } as const;
 
 // ---- Declarations, from the compiled classes and from the app's own stylesheets ----
@@ -158,6 +170,30 @@ function varNames(value: string): string[] {
   return [...value.matchAll(/var\(\s*(--[\w-]+)/g)].map((match) => match[1] as string);
 }
 
+/** The colours a left edge may take: the theme's neutral borders, the muted fill that a row
+ *  card's edge takes, or none. */
+const NEUTRAL_EDGE = new Set(["--border", "--sidebar-border", "--input", "--muted"]);
+const LEFT_EDGE = /^border-(left|inline-start|inline)(-color)?$/;
+const LEFT_COLOUR = /^border-(left|inline-start|inline)-color$/;
+const LEFT_WIDTH = /^border-(left|inline-start|inline)-width$/;
+
+/** Whether an edge's colour, or a border shorthand's, is other than a neutral border or none. A
+ *  shorthand's `*-width` token is its width, as `var(--border-width)` is. */
+function colouredEdge(property: string, value: string): boolean {
+  if (value === "transparent") return false;
+  const names = varNames(value).filter((name) => !/^--tw-|-width$/.test(name));
+  if (names.length === 0) return property.endsWith("-color") || /currentcolor/i.test(value);
+  return names.some((name) => !NEUTRAL_EDGE.has(name));
+}
+
+/** Whether a `border-width` value gives the left edge a width the right edge lacks. */
+function leftWidthOf(value: string): boolean {
+  const sides = value.trim().split(/\s+/);
+  const left = sides[sides.length === 1 ? 0 : sides.length === 4 ? 3 : 1];
+  const right = sides[sides.length === 1 ? 0 : 1];
+  return left !== undefined && left !== right && !/^0(px)?$/.test(left);
+}
+
 function radiusAllowed(
   value: string,
   { radii, radiusValues }: ThemeTokens,
@@ -186,6 +222,7 @@ export function declarationProblems(
   if (context.some((prelude) => SKIPPED.test(prelude))) return [];
   const problems: string[] = [];
   if (rawColour(property, value)) problems.push(RULES.raw);
+  if (LEFT_EDGE.test(property) && colouredEdge(property, value)) problems.push(RULES.stripe);
   if (COLOUR_PROPERTY.test(property) || TEXT_PROPERTY.has(property)) {
     const names = varNames(value);
     if (names.some((name) => !name.startsWith("--tw-") && !tokens.colours.has(name))) {
@@ -282,11 +319,52 @@ function lineIndex(text: string): (position: number) => number {
   };
 }
 
-/** Compiles every class the files hold, with Tailwind and the app's theme, and checks the CSS. */
+/** The classes that draw a left edge, those that colour every edge, those that give the left
+ *  edge a neutral colour and those that give every edge one. */
+interface StripeParts {
+  leftWidths: Set<string>;
+  edgeColours: Set<string>;
+  neutralLefts: Set<string>;
+  neutralEdges: Set<string>;
+}
+
+/** A class's variants: `md:hover:border-l-4` gives `md:hover:`. */
+function variantOf(word: string): string {
+  const at = word.lastIndexOf(utilityOf(word));
+  return at > 0 ? word.slice(0, at).replace(/!$/, "") : "";
+}
+
+/**
+ * Whether `words`, the classes of one element, draw a stripe. A left width draws one beside a
+ * colour for every edge, unless a neutral left colour of its variant, or of none, overrides it.
+ * With `bare`, a left width with no neutral colour draws one too: the edge then takes the text's
+ * colour, as nothing in the app gives it the border's (the UI package's parts take it from
+ * `data-slot`).
+ */
+function drawsStripe(words: readonly string[], stripes: StripeParts, bare = false): boolean {
+  return words.some((width) => {
+    if (!stripes.leftWidths.has(width)) return false;
+    const variant = variantOf(width);
+    const covers = (set: Set<string>) =>
+      words.some((word) => set.has(word) && [variant, ""].includes(variantOf(word)));
+    if (covers(stripes.neutralLefts)) return false;
+    if (words.some((word) => stripes.edgeColours.has(word))) return true;
+    return bare && !covers(stripes.neutralEdges);
+  });
+}
+
+/** Compiles every class the files hold, with Tailwind and the app's theme, and checks the CSS.
+ *  Gives the stripe parts too, which the script rule reads. */
 async function classViolations(
   files: readonly SourceFile[],
   tokens: ThemeTokens
-): Promise<DesignViolation[]> {
+): Promise<{ violations: DesignViolation[]; stripes: StripeParts }> {
+  const stripes: StripeParts = {
+    leftWidths: new Set(),
+    edgeColours: new Set(),
+    neutralLefts: new Set(),
+    neutralEdges: new Set(),
+  };
   const scanner = new Scanner({ sources: [] });
   const classes = new Map<string, Where[]>();
   for (const file of files) {
@@ -306,6 +384,27 @@ async function classViolations(
     const name = sourceClass(declaration.context, classes);
     const circle = name !== undefined && utilityOf(name) === "rounded-full";
     const problems = declarationProblems(declaration, tokens, { circle, fromClass: true });
+    const { property, value, context } = declaration;
+    // What a class sets on its children, as `divide-x` does, is not the element's own edge. A
+    // media query's `>` (`md:` is `@media (width >= 48rem)`), an escaped one in a class name and
+    // one inside `:has()` name no child.
+    const onChildren = context.some(
+      (prelude) =>
+        !prelude.startsWith("@") &&
+        prelude
+          .replace(/\\./g, "")
+          .replace(/:has\([^)]*\)/g, "")
+          .includes(">")
+    );
+    if (name !== undefined && !onChildren) {
+      if (LEFT_WIDTH.test(property) && !/^0(px)?$/.test(value)) stripes.leftWidths.add(name);
+      if (property === "border-color") {
+        (colouredEdge(property, value) ? stripes.edgeColours : stripes.neutralEdges).add(name);
+      }
+      if (LEFT_COLOUR.test(property) && !colouredEdge(property, value)) {
+        stripes.neutralLefts.add(name);
+      }
+    }
     if (problems.length === 0) continue;
     const where =
       name === undefined ? [{ file: "(compiled CSS)", line: 0 }] : (classes.get(name) ?? []);
@@ -320,12 +419,47 @@ async function classViolations(
       }
     }
   }
-  return violations;
+  return { violations, stripes };
+}
+
+/** The declarations of each rule of a stylesheet that give a left edge a width and every edge a
+ *  colour, with no neutral left colour: the stripe `border-left-width: 4px; border-color: …`
+ *  draws. */
+function stylesheetStripes(declarations: readonly CssDeclaration[]): CssDeclaration[] {
+  const rules = new Map<string, CssDeclaration[]>();
+  for (const declaration of declarations) {
+    const key = declaration.context.join("\n");
+    const rule = rules.get(key) ?? [];
+    if (rule.length === 0) rules.set(key, rule);
+    rule.push(declaration);
+  }
+  return [...rules.values()].flatMap((rule) => {
+    const width = rule.find(
+      ({ property, value }) =>
+        (LEFT_WIDTH.test(property) && !/^0(px)?$/.test(value)) ||
+        (property === "border-width" && leftWidthOf(value))
+    );
+    const coloured = rule.some(
+      ({ property, value }) =>
+        (property === "border-color" || property === "border") && colouredEdge(property, value)
+    );
+    const neutral = rule.some(
+      ({ property, value }) => LEFT_COLOUR.test(property) && !colouredEdge(property, value)
+    );
+    return width !== undefined && coloured && !neutral ? [width] : [];
+  });
 }
 
 function stylesheetViolations(file: SourceFile, tokens: ThemeTokens): DesignViolation[] {
   const parsed = parseCss(file.text);
-  const violations: DesignViolation[] = [];
+  const violations: DesignViolation[] = stylesheetStripes(parsed.declarations).map(
+    ({ property, value, line }) => ({
+      file: file.path,
+      line,
+      text: `${property}: ${value}`,
+      rule: RULES.stripe,
+    })
+  );
   for (const declaration of parsed.declarations) {
     for (const rule of declarationProblems(declaration, tokens)) {
       violations.push({
@@ -431,6 +565,60 @@ function classWords(node: ts.Node): { word: string; at: ts.Node }[] {
   return words;
 }
 
+/** The calls that join class lists: their arguments are the classes of one element. */
+const CLASS_CALLS = new Set(["cn", "clsx", "cva", "cx", "twMerge"]);
+
+/** A `className` attribute or a class call: the classes of one element. */
+function isClassExpression(node: ts.Node): boolean {
+  if (ts.isJsxAttribute(node) || ts.isPropertyAssignment(node)) {
+    return node.name.getText() === "className";
+  }
+  return (
+    ts.isCallExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    CLASS_CALLS.has(node.expression.text)
+  );
+}
+
+/** The file's string constants by name, as `const ACCENT = "border-primary"` gives one. An object
+ *  or an array gives the strings it holds, as `const TONE = { danger: "border-danger" }` does. */
+function stringConstants(source: ts.SourceFile): Map<string, string> {
+  const constants = new Map<string, string>();
+  const visit = (node: ts.Node) => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
+      const value = node.initializer;
+      const text =
+        value !== undefined &&
+        (ts.isObjectLiteralExpression(value) || ts.isArrayLiteralExpression(value))
+          ? classWords(value)
+              .map(({ word }) => word)
+              .join(" ")
+          : literal(value);
+      if (text !== undefined) constants.set(node.name.text, text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return constants;
+}
+
+/** The words of a class expression: its literals, and the file's constants that it names. */
+function expressionWords(node: ts.Node, constants: ReadonlyMap<string, string>): string[] {
+  const words: string[] = [];
+  const visit = (child: ts.Node) => {
+    const text =
+      ts.isStringLiteralLike(child) || ts.isTemplateLiteralToken(child)
+        ? child.text
+        : ts.isIdentifier(child)
+          ? constants.get(child.text)
+          : undefined;
+    if (text !== undefined) words.push(...text.split(/\s+/));
+    ts.forEachChild(child, visit);
+  };
+  visit(node);
+  return words;
+}
+
 /** A class without its variants and its important mark: `md:!h-10` gives `h-10`. */
 function utilityOf(word: string): string {
   let depth = 0;
@@ -448,30 +636,61 @@ const inScale = (kind: string, value: string) =>
   (kind !== "min-h" && CONTROL_HEIGHTS.includes(Number(value))) ||
   (kind === "min-h" && Number(value) === TOUCH_MIN_HEIGHT);
 
-function scriptViolations(
-  file: SourceFile,
-  upstreamThemeLines: readonly number[]
-): DesignViolation[] {
-  const source = parseScript(file.path, file.text);
-  const violations: DesignViolation[] = upstreamThemeLines.map((line) => ({
-    file: file.path,
-    line,
-    text: "import from upstream's theme",
-    rule: RULES.upstreamTheme,
-  }));
-  const refuse = (node: ts.Node, text: string, rule: string) =>
+// A list row's parts: the row blocks' files, a feature's row files, and what a `ListRow` or a
+// `GroupHeader` element holds.
+export const ROW_FILE =
+  /^(\.\.\/ui\/src\/blocks\/(list-row|group-header)|src\/features\/[^/]+\/row(-[^/]+)?)\.tsx$/;
+const ROW_TAGS = new Set(["ListRow", "GroupHeader"]);
+const ROW_HEIGHT = /^(min-h|max-h|h)-(.+)$/;
+const ROW_TOKENS = new Set(["list-row-1", "list-row-2"]);
+const isRowElement = (node: ts.Node) => ROW_TAGS.has(openingOf(node)?.tagName.getText() ?? "");
+
+type Refuse = (node: ts.Node, text: string, rule: string) => void;
+
+/** Adds a violation of `rule` at `node`'s line of `source` to `violations`. */
+function refuserOf(file: SourceFile, source: ts.SourceFile, violations: DesignViolation[]): Refuse {
+  return (node, text, rule) =>
     violations.push({
       file: file.path,
       line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1,
       text,
       rule,
     });
+}
+
+function scriptViolations(
+  file: SourceFile,
+  source: ts.SourceFile,
+  upstreamThemeLines: readonly number[],
+  stripes: StripeParts
+): DesignViolation[] {
+  const violations: DesignViolation[] = upstreamThemeLines.map((line) => ({
+    file: file.path,
+    line,
+    text: "import from upstream's theme",
+    rule: RULES.upstreamTheme,
+  }));
+  const refuse = refuserOf(file, source, violations);
   const styleKey = (node: ts.Node, key: string) => {
     const what = styleKeyKind(key);
     if (what !== undefined) refuse(node, key, `${what} ${RULES.style}`);
   };
 
+  // Only a file that names a left-width class can draw a stripe.
+  const mayStripe = [...stripes.leftWidths].some((name) => file.text.includes(name));
+  const constants = mayStripe ? stringConstants(source) : new Map<string, string>();
+  // The UI package's parts take the border's colour from `data-slot`; the app's elements do not.
+  const bare = !file.path.startsWith("../");
+  // Inside a class expression, the expression is judged whole; outside, each literal is.
+  let inClass = false;
+  let inRow = ROW_FILE.test(file.path);
   const visit = (node: ts.Node) => {
+    const opens = mayStripe && !inClass && isClassExpression(node);
+    const row = !inRow && isRowElement(node);
+    if (row) inRow = true;
+    if (opens && drawsStripe(expressionWords(node, constants), stripes, bare)) {
+      refuse(node, node.getText(), RULES.stripe);
+    }
     if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
       const utilities = node.text.split(/\s+/).map(utilityOf);
       if (
@@ -479,6 +698,17 @@ function scriptViolations(
         !utilities.some((utility) => /^size-\d+(\.\d+)?$/.test(utility))
       ) {
         refuse(node, node.text, RULES.round);
+      }
+      if (mayStripe && !inClass && drawsStripe(node.text.split(/\s+/), stripes)) {
+        refuse(node, node.text, RULES.stripe);
+      }
+      if (inRow) {
+        for (const utility of utilities) {
+          const height = ROW_HEIGHT.exec(utility)?.[2];
+          if (height !== undefined && !ROW_TOKENS.has(height)) {
+            refuse(node, utility, RULES.rowHeight);
+          }
+        }
       }
     }
     if (ts.isObjectLiteralExpression(node) && isStyleObject(node)) {
@@ -562,10 +792,137 @@ function scriptViolations(
         }
       }
     }
+    if (opens) inClass = true;
     ts.forEachChild(node, visit);
+    if (opens) inClass = false;
+    if (row) inRow = false;
   };
   visit(source);
 
+  return violations;
+}
+
+// ---- The browser's doors: the network, storage, the unload prompt, native dialogs, the session ----
+const NETWORK = new Set(["fetch", "WebSocket", "EventSource"]);
+const STORAGE = new Set(["localStorage", "sessionStorage", "indexedDB"]);
+const STORAGE_FILE = /^src\/(stores\/|browser\/storage\.ts$)/;
+const DIALOG = new Set(["confirm", "alert", "prompt"]);
+const GLOBAL_OBJECT = new Set(["window", "self", "globalThis"]);
+const SESSION = new Set(["whoAmI", "whoAmIQuery"]);
+const SESSION_FILE = "src/data/session.ts";
+/** Names refused wherever they stand, a member's name included. */
+const ANYWHERE = new Set([...SESSION, "onbeforeunload"]);
+
+/**
+ * The rule that a file at `path` breaks when it names `name`. A door's global is refused by its
+ * name, whatever names it, so a binding of that name outside the door is refused too, and a bare
+ * name is always the global.
+ */
+function doorRule(path: string, name: string): string | undefined {
+  if (NETWORK.has(name) && !/^src\/(data|upstream)\//.test(path)) return RULES.network;
+  if (STORAGE.has(name) && !STORAGE_FILE.test(path)) return RULES.storage;
+  if (DIALOG.has(name)) return RULES.dialog;
+  if (SESSION.has(name) && path !== SESSION_FILE && !path.startsWith("src/upstream/")) {
+    return RULES.session;
+  }
+  if (name === "onbeforeunload" && !path.startsWith("src/browser/")) return RULES.unload;
+  return undefined;
+}
+
+/** `window`, `self` or `globalThis`, or a member that is the window: `….window`, `….defaultView`. */
+function isGlobalObject(node: ts.Expression): boolean {
+  let bare = node;
+  while (
+    ts.isParenthesizedExpression(bare) ||
+    ts.isNonNullExpression(bare) ||
+    ts.isAsExpression(bare) ||
+    ts.isSatisfiesExpression(bare)
+  ) {
+    bare = bare.expression;
+  }
+  if (ts.isIdentifier(bare)) return GLOBAL_OBJECT.has(bare.text);
+  return (
+    ts.isPropertyAccessExpression(bare) &&
+    (GLOBAL_OBJECT.has(bare.name.text) || bare.name.text === "defaultView")
+  );
+}
+
+/** An identifier that names a value, not the key a member, a type or an alias is read under. */
+function namesAValue(node: ts.Identifier): boolean {
+  const parent = node.parent;
+  if (
+    (ts.isPropertyAccessExpression(parent) ||
+      ts.isPropertyAssignment(parent) ||
+      ts.isMethodDeclaration(parent) ||
+      ts.isPropertyDeclaration(parent) ||
+      ts.isPropertySignature(parent) ||
+      ts.isMethodSignature(parent) ||
+      ts.isGetAccessorDeclaration(parent) ||
+      ts.isSetAccessorDeclaration(parent)) &&
+    parent.name === node
+  ) {
+    return false;
+  }
+  if (
+    (ts.isBindingElement(parent) || ts.isImportSpecifier(parent) || ts.isExportSpecifier(parent)) &&
+    parent.propertyName === node
+  ) {
+    return false;
+  }
+  return !(
+    ts.isJsxAttribute(parent) ||
+    ts.isQualifiedName(parent) ||
+    ts.isTypeReferenceNode(parent) ||
+    ts.isTypeQueryNode(parent)
+  );
+}
+
+/**
+ * The browser's globals that only their door may use, by their name, as a member of the window
+ * and as a literal key; the unload prompt; and the read of the signed-in person, which only the
+ * session file names (the seam re-exports it). Forms only a type checker sees pass, such as
+ * `frame.contentWindow`, `Reflect.get(window, …)` and a key held in a variable.
+ */
+function doorViolations(file: SourceFile, source: ts.SourceFile): DesignViolation[] {
+  const unload = !file.path.startsWith("src/browser/");
+  const session = file.path !== SESSION_FILE && !file.path.startsWith("src/upstream/");
+  const violations: DesignViolation[] = [];
+  const push = refuserOf(file, source, violations);
+  const refuse = (node: ts.Node, rule: string | undefined) => {
+    if (rule !== undefined) push(node, node.getText(), rule);
+  };
+  const visit = (node: ts.Node) => {
+    if (ts.isIdentifier(node)) {
+      if (ANYWHERE.has(node.text) || namesAValue(node)) {
+        refuse(node, doorRule(file.path, node.text));
+      }
+    } else if (
+      ts.isPropertyAccessExpression(node) &&
+      isGlobalObject(node.expression) &&
+      !ANYWHERE.has(node.name.text)
+    ) {
+      refuse(node, doorRule(file.path, node.name.text));
+    } else if (
+      ts.isElementAccessExpression(node) &&
+      ts.isStringLiteralLike(node.argumentExpression)
+    ) {
+      refuse(node, doorRule(file.path, node.argumentExpression.text));
+    } else if (
+      ((ts.isVariableDeclaration(node) || ts.isParameter(node)) &&
+        node.initializer !== undefined &&
+        isGlobalObject(node.initializer)) ||
+      (ts.isBinaryExpression(node) &&
+        node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+        isGlobalObject(node.right))
+    ) {
+      refuse(node, RULES.globalAlias);
+    } else if (ts.isStringLiteralLike(node)) {
+      if (unload && node.text === "beforeunload") refuse(node, RULES.unload);
+      if (session && node.text === "whoami") refuse(node, RULES.session);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
   return violations;
 }
 
@@ -594,14 +951,17 @@ export async function designViolations(
   const scripts = checked.filter((file) => /\.[cm]?[jt]sx?$/.test(file.path));
   const disk = filesWith(ownFiles(files));
   const cache = resolutionCache();
+  const classes = await classViolations(scripts, tokens);
+  const { stripes } = classes;
   const violations = [
-    ...(await classViolations(scripts, tokens)),
+    ...classes.violations,
     ...stylesheets.flatMap((file) => stylesheetViolations(file, tokens)),
     ...scripts.flatMap((file) => {
       const lines = importsOf(join(PACKAGE_ROOT, file.path), disk, cache)
         .filter((entry) => entry.file?.startsWith(UPSTREAM_THEME) === true)
         .map((entry) => entry.line);
-      return scriptViolations(file, lines);
+      const source = parseScript(file.path, file.text);
+      return [...scriptViolations(file, source, lines, stripes), ...doorViolations(file, source)];
     }),
   ];
   const seen = new Set<string>();

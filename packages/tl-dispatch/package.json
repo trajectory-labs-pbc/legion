@@ -16,6 +16,7 @@
     "typecheck": "bunx tsc --noEmit",
     "lint": "bunx biome check .",
     "check:entry-budget": "bun scripts/check-entry-budget.ts",
+    "check:entry-modules": "bun scripts/check-entry-modules.ts",
     "check:parity": "bun scripts/check-parity.ts",
     "postinstall": "bun ../ui/scripts/link-root-packages.ts ."
   },
@@ -23,7 +24,8 @@
     "@base-ui/react": "1.9.0",
     "class-variance-authority": "0.7.1",
     "cn": "0.2.6",
-    "lucide-react": "1.70.0"
+    "lucide-react": "1.70.0",
+    "zustand": "5.0.16"
   },
   "devDependencies": {
     "@tailwindcss/node": "4.3.3",

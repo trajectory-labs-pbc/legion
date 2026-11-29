@@ -1,8 +1,8 @@
 import { Count } from "@legion/ui/components/count";
 import { CircleAlertIcon } from "lucide-react";
 import { LabelIconButton } from "@/commands/hotkey-tooltip";
-import { NeedsYouMark } from "@/features/needs-you";
-import type { ReadFault } from "@/features/read-failure";
+import type { RetryableFault } from "@/data/read";
+import { NeedsYouMark } from "@/parts/needs-you";
 
 /** A count beside a row; none at zero. */
 export interface RowCount {
@@ -13,7 +13,7 @@ export interface RowCount {
   /** Names the count on hover where no key tooltip names its row. */
   label?: string;
   /** A read it needs failed with nothing to show. */
-  fault?: ReadFault;
+  fault?: RetryableFault;
 }
 
 /** A row's count: what waits on the reader in the mark, else a muted number; none if it failed. */
@@ -40,7 +40,7 @@ export function CountRetry({
   noun,
 }: {
   className?: string;
-  fault: ReadFault;
+  fault: RetryableFault;
   noun: string;
 }) {
   const label = `Could not load ${noun}. Retry`;

@@ -1,8 +1,8 @@
-import type { AuthenticatedUser } from "@upstream-dispatch/api/types";
 import { CircleAlertIcon, XIcon } from "lucide-react";
 import type { RefObject } from "react";
 import { CommandButton } from "@/commands/command-button";
 import { LabelIconButton } from "@/commands/hotkey-tooltip";
+import type { AuthenticatedUser } from "@/data/session";
 import { lazyRegion } from "@/loading/lazy-region";
 import { AppNameText } from "./app-name";
 import { Sidebar } from "./sidebar";

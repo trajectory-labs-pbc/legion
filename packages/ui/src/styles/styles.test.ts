@@ -353,6 +353,9 @@ const MARKED: readonly (readonly [string, string])[] = [
   ["components/toggle.tsx", "data-pressed:"],
 ];
 
+// A list row draws its focus outline inside itself, so its list does not clip it (FO2).
+const INSET_FOCUS_PATHS = ["blocks/list-row.tsx"];
+
 // The list parts that take the highlight from the shared class strings.
 const HIGHLIGHTED = [
   "components/combobox.tsx",
@@ -361,7 +364,7 @@ const HIGHLIGHTED = [
 ];
 
 describe("the components", () => {
-  it("draw focus as one solid outline in the focus colour, offset from the element", () => {
+  it("draw focus as one solid outline in the focus colour, offset from the element, or inside a list row", () => {
     expect(everyToken.filter(({ token }) => /ring-ring|outline-ring/.test(token))).toEqual([]);
     expect(
       everyToken.filter(
@@ -374,10 +377,9 @@ describe("the components", () => {
     expect(widths.length).toBeGreaterThan(10);
     for (const { path, token } of widths) {
       // A scroll container draws its ring inside its own edge.
-      const offsets = [
-        `${variantsOf(token)}outline-offset-2`,
-        `${variantsOf(token)}-outline-offset-2`,
-      ];
+      const inside = `${variantsOf(token)}-outline-offset-2`;
+      const outside = `${variantsOf(token)}outline-offset-2`;
+      const offsets = INSET_FOCUS_PATHS.includes(path) ? [inside] : [outside, inside];
       expect(
         tokensOf(path).some((each) => offsets.includes(each)),
         `${path}: ${token}`
@@ -528,7 +530,52 @@ const CONTRASTS: readonly (readonly [string, string, number])[] = [
   ["accent", "popover", 1.3],
 ];
 
+// The theme's heights, in steps of --spacing (4 px): a table row (a property row too), a small
+// control, and a list row of one line (a group header too) and of two lines. A list row takes one of
+// the two, never a third.
+const HEIGHTS = { row: 8, "control-sm": 7, "list-row-1": 9, "list-row-2": 14 };
+
+/** Each `--spacing-*` token of the stylesheet's theme, as its steps of --spacing. */
+function heightTokens(css: string): Record<string, number | string> {
+  const found: Record<string, number | string> = {};
+  postcss.parse(css).walkAtRules("theme", (theme) => {
+    theme.walkDecls(/^--spacing-/, (decl) => {
+      const steps = decl.value.match(/^calc\(var\(--spacing\) \* (\d+)\)$/)?.[1];
+      found[decl.prop.slice("--spacing-".length)] =
+        steps === undefined ? decl.value : Number(steps);
+    });
+  });
+  return found;
+}
+
+describe("the theme's heights", () => {
+  it("are a table row, a small control, and a list row of 36 px and of 56 px", async () => {
+    expect(heightTokens(globalsText)).toEqual(HEIGHTS);
+    const css = (await tailwind(globalsText)).build(["h-list-row-1", "h-list-row-2"]);
+    expect(css).toContain("height: calc(var(--spacing) * 9)");
+    expect(css).toContain("height: calc(var(--spacing) * 14)");
+  });
+
+  it("fail the check without the two-line row, or with a third list row", () => {
+    const without = globalsText.replace(/\s*--spacing-list-row-2: [^;]+;/, "");
+    expect(heightTokens(without)).not.toEqual(HEIGHTS);
+    const third = globalsText.replace(
+      "--spacing-list-row-2:",
+      "--spacing-list-row-3: calc(var(--spacing) * 18);\n  --spacing-list-row-2:"
+    );
+    expect(heightTokens(third)).not.toEqual(HEIGHTS);
+  });
+});
+
 describe("the theme", () => {
+  it("fills a row both selected and highlighted with a step unlike either alone", () => {
+    expect(generated.toString()).toContain(".data-selected\\:data-highlighted\\:bg-accent");
+    for (const tokens of Object.values(THEMES)) {
+      const fills = ["secondary", "muted", "accent"].map((token) => tokens.get(token));
+      expect(new Set(fills).size).toBe(3);
+    }
+  });
+
   it("has a pair for every text colour the components use", () => {
     const texts = new Set<string>();
     generated.walkDecls("color", (decl) => {
@@ -556,6 +603,62 @@ describe("the theme", () => {
         contrast(colour(tokens, fore), colour(tokens, ground)),
         `${fore} on ${ground}`
       ).toBeGreaterThanOrEqual(min);
+    }
+  });
+
+  it.each(
+    Object.entries(THEMES)
+  )("keeps a priority's filled bars apart from its track, and the track visible on each row fill, %s", (_name, tokens) => {
+    expect(generated.toString()).toMatch(/\.fill-track\s*\{\s*fill: var\(--track\)/);
+    expect(
+      contrast(colour(tokens, "foreground"), colour(tokens, "track")),
+      "foreground on track"
+    ).toBeGreaterThanOrEqual(4.5);
+    for (const ground of ["background", "card", "popover", "secondary", "muted", "accent"]) {
+      expect(
+        contrast(colour(tokens, "track"), colour(tokens, ground)),
+        `track on ${ground}`
+      ).toBeGreaterThanOrEqual(1.8);
+    }
+  });
+
+  it.each(
+    Object.entries(THEMES)
+  )("keeps a bar's faint second value apart from its bar, and visible on each row fill, %s", (_name, tokens) => {
+    for (const state of ["success", "danger"]) {
+      const faint = `${state}-faint`;
+      expect(generated.toString()).toMatch(
+        new RegExp(`\\.fill-${faint}\\s*\\{\\s*fill: var\\(--${faint}\\)`)
+      );
+      expect(
+        contrast(colour(tokens, state), colour(tokens, faint)),
+        `${state} on ${faint}`
+      ).toBeGreaterThanOrEqual(1.8);
+      for (const ground of ["background", "card", "popover", "secondary", "muted", "accent"]) {
+        expect(
+          contrast(colour(tokens, faint), colour(tokens, ground)),
+          `${faint} on ${ground}`
+        ).toBeGreaterThanOrEqual(1.8);
+      }
+    }
+  });
+
+  it.each(
+    Object.entries(THEMES)
+  )("keeps a neutral bar apart from its faint track, at 3:1 on the card, and quieter than the status colours, %s", (_name, tokens) => {
+    expect(generated.toString()).toMatch(
+      /\.fill-faint-foreground\s*\{\s*fill: var\(--faint-foreground\)/
+    );
+    const onCard = (name: string) => contrast(colour(tokens, name), colour(tokens, "card"));
+    expect(
+      contrast(colour(tokens, "faint-foreground"), colour(tokens, "track")),
+      "faint-foreground on track"
+    ).toBeGreaterThanOrEqual(1.8);
+    expect(onCard("faint-foreground"), "faint-foreground on card").toBeGreaterThanOrEqual(3);
+    for (const state of ["success", "danger"]) {
+      expect(onCard("faint-foreground"), `faint-foreground quieter than ${state}`).toBeLessThan(
+        onCard(state)
+      );
     }
   });
 });

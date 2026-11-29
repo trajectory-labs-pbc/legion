@@ -12,7 +12,7 @@ import { ChevronsUpDownIcon, UserIcon } from "lucide-react";
 import { commandStore } from "@/commands/command-store";
 import { useCommand } from "@/commands/use-command";
 import { PageLink } from "@/navigation/page-link";
-import { people } from "@/pages/people";
+import { routes } from "@/navigation/routes";
 
 /** The app's name at the sidebar's top, which opens the account's menu: who is signed in, the
  *  reader's own page, and Sign out. Sign out sits in the menu: two deliberate steps, never one stray
@@ -52,7 +52,7 @@ export function AccountMenu({
           <DropdownMenuLabel className="truncate">Signed in as {login}</DropdownMenuLabel>
           <DropdownMenuItem
             render={
-              <PageLink onClick={onNavigate} page={people.routes.person} params={{ login }} />
+              <PageLink onClick={onNavigate} page={routes.people.person} params={{ login }} />
             }
           >
             <UserIcon aria-hidden />

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { type KeyRegistration, keyRegistrations } from "../../tests/key-registrations";
 import { UPSTREAM_WEB } from "../../tests/source";
 import { appCatalog } from "./app-catalog";
-import { NAV_DESTINATIONS, navCommandName } from "./nav";
+import { NAV_DESTINATIONS, NAV_NAMES, navCommandName } from "./destinations";
 import { CatalogError, type CommandContext, type CommandDefinition, createCatalog } from "./schema";
 
 function global(commands: CommandDefinition[]): CommandContext {
@@ -115,13 +115,15 @@ describe("the app's catalog", () => {
       "global.go-answered ",
       "global.go-machine-logins g n",
       "global.sign-out ",
+      "global.preview-inbox ",
+      "global.leave-inbox-preview ",
     ]);
   });
 
   test("gives each sidebar destination one command, with its chord", () => {
-    for (const destination of NAV_DESTINATIONS) {
-      const command = appCatalog.command(`global.${navCommandName(destination.name)}`);
-      expect(command.keys).toEqual([`g ${destination.key}`]);
+    for (const name of NAV_NAMES) {
+      const command = appCatalog.command(`global.${navCommandName(name)}`);
+      expect(command.keys).toEqual([`g ${NAV_DESTINATIONS[name].key}`]);
     }
   });
 });
@@ -164,10 +166,10 @@ describe("the catalog refuses, when it loads", () => {
   test("one key in two contexts on different chains that share an engine scope", () => {
     const problems = problemsOf([
       global([]),
-      { name: "tree", parent: "global", scope: "issue", commands: [go("open", ["o"])] },
-      { name: "header", parent: "global", scope: "issue", commands: [go("pick", ["o p"])] },
+      { name: "tree", parent: "global", scope: "issue", commands: [go("open", ["g"])] },
+      { name: "header", parent: "global", scope: "issue", commands: [go("pick", ["g p"])] },
     ]);
-    expect(problems).toEqual([clash("tree.open", "o", "header.pick", "o p")]);
+    expect(problems).toEqual([clash("tree.open", "g", "header.pick", "g p")]);
   });
 
   test("but lets two pages that are never live together use one key", () => {
@@ -211,9 +213,15 @@ describe("the catalog refuses, when it loads", () => {
     );
   });
 
-  test("a chord that starts with a key other than G, O or N", () => {
+  test("a chord that starts with a key other than G or N", () => {
     expect(problemsOf([global([go("a", ["t s"])])])).toEqual([
-      `"global.a": the chord "t s" starts with neither G, O nor N`,
+      `"global.a": the chord "t s" starts with neither G nor N (O alone opens a row's page)`,
+    ]);
+  });
+
+  test("a chord that starts with O, which alone opens a row's page", () => {
+    expect(problemsOf([global([go("a", ["o p"])])])).toEqual([
+      `"global.a": the chord "o p" starts with neither G nor N (O alone opens a row's page)`,
     ]);
   });
 

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { parseIssuePath, parseProjectPath } from "@upstream-dispatch/features/refs/routes";
 import { useRef } from "react";
 
-import { pageAt } from "@/pages/index";
+import { parseIssuePath, parseProjectPath } from "@/upstream/routes";
+import { pageAt } from "../../tests/app";
 import { render } from "../../tests/react";
 import { pageIdentityOf, useFocusMainOnPageChange } from "./use-focus-main";
 

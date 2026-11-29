@@ -10,7 +10,7 @@ The tokens are in `tokens.md`.
 
 **SU3** A list item is a row, never a card. A card (a `border-border` box on `bg-card`) holds only a group of settings, a summary block or a board card. Never a card in a card. Linear: lists, settings. Pages: agents, priorities, settings. Check: reviewer.
 
-**SU4** No divider between rows of a list. A 1 px `border-border` line separates the header from the content, the properties panel from the main column, and one section from the next. Linear: the 2026 refresh's fewer separators. Check: reviewer.
+**SU4** No divider between rows of a list or a table. A 1 px `border-border` line separates the header from the content, the properties panel from the main column, and one section from the next. Linear: the 2026 refresh's fewer separators. Check: reviewer.
 
 **SU5** A floating surface (menu, popover, combobox, tooltip, hover card, command menu, toast) is `bg-popover` with a 1 px `border-border` edge. A modal (dialog, alert dialog, drawer) is `bg-popover` with `bg-scrim/50` behind it. Check: the components' tests in `packages/ui`; reviewer.
 
@@ -18,7 +18,7 @@ The tokens are in `tokens.md`.
 
 ## Density (TY1 to TY3)
 
-**TY1** Heights: a list row 36 px, a sidebar row 28 px, a property row 32 px, the view header 44 px, a header control 28 px (`size="sm"`), a form control 32 px (the default). On a coarse pointer every control reaches 44 px. Linear: list and sidebar density. Check: the control-height test; reviewer for rows.
+**TY1** Heights: a list row 36 px (`h-list-row-1`), and 56 px with two lines on the Inbox and Answered by you (`h-list-row-2`), a sidebar row 28 px, a property row 32 px, the view header 44 px, a header control 28 px (`size="sm"`), a form control 32 px (the default). On a coarse pointer every control reaches 44 px. Linear: list and sidebar density. Check: the control-height test; reviewer for rows.
 
 **TY2** Spacing inside a row is 8 px between parts and 12 px at each end. A page's padding is 0 for a list (rows reach the panel's edges) and 24 px for a record's main column. Linear: the issue list. Check: reviewer.
 
@@ -26,9 +26,9 @@ The tokens are in `tokens.md`.
 
 ## Type (TY4 to TY8)
 
-**TY4** Type comes only from `SurfaceTitle`, `Heading` and `textVariants`; `tokens.md` lists the recipes. No raw `text-*`, `font-*`, `leading-*` or `tracking-*` class in a page. Body and rows are 14 px; metadata is 12 px; a record's title is 20 px. Linear publishes no app text size (its site uses 13 and 15 px); this app keeps the 14/12 scale. Check: a design-rule test fails on a raw size, weight, `leading-*` or `tracking-*` class outside `packages/ui`, an arbitrary size or weight (`text-[13px]`, `font-[550]`) included. `font-mono` is the code face (`tokens.md`), not a size, so the test allows it.
+**TY4** Type comes only from `SurfaceTitle`, `Heading` and `textVariants`; `tokens.md` lists the recipes. No raw `text-*`, `font-*`, `leading-*` or `tracking-*` class in a page. Body and rows are 14 px; metadata is 12 px; a metric's figure is 16 px; a record's title is 20 px. Linear publishes no app text size (its site uses 13 and 15 px); this app keeps the 14/12 scale. Check: a design-rule test fails on a raw size, weight, `leading-*` or `tracking-*` class outside `packages/ui`, an arbitrary size or weight (`text-[13px]`, `font-[550]`) included. `font-mono` is the code face (`tokens.md`), not a size, so the test allows it.
 
-**TY5** Weights: 400 for body text, 500 for a row's title and a label, 600 for a heading. No 700. Linear: Inter, with Inter Display for headings. Check: reviewer.
+**TY5** Weights: 400 for body text, 500 for a row's title and a label, 600 for a heading and a metric's figure. No 700. Linear: Inter, with Inter Display for headings. Check: reviewer.
 
 **TY6** No uppercase labels and no wide tracking. A section label is sentence case at `Heading size="label"`. Linear: the sidebar's small, muted, sentence-case section titles. Check: the TY4 design-rule test also fails on `uppercase`, `lowercase` and every `tracking-*` class.
 

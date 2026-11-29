@@ -13,7 +13,8 @@ export type Tone = keyof typeof TONE;
 export const headingVariants = cva("", {
   variants: {
     size: {
-      page: "text-xl font-semibold tracking-tight",
+      // A record's title wraps, and breaks a long word rather than overflow.
+      page: "text-xl font-semibold tracking-tight wrap-anywhere",
       section: "text-base font-semibold tracking-tight",
       group: "text-sm font-semibold tracking-tight",
       label: "text-xs font-medium",
@@ -29,6 +30,8 @@ export const textVariants = cva("", {
     size: {
       body: "text-sm",
       caption: "text-xs",
+      // A large number, such as a metric's value: its weight and figures are part of its size.
+      figure: "text-base font-semibold tabular-nums",
     },
     tone: TONE,
     weight: {
@@ -37,3 +40,5 @@ export const textVariants = cva("", {
   },
   defaultVariants: { size: "body" },
 });
+
+export type TextVariantProps = VariantProps<typeof textVariants>;

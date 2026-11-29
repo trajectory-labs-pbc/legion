@@ -1,9 +1,11 @@
 import { useMemo } from "react";
 import { useLocation, useMatch, useNavigate } from "react-router-dom";
 
-import { type PageAddress, type PageRoute, type PageSearch, pageHref } from "./page-route";
+import type { InboxListAddress } from "@/data/inbox/list";
+import { type PageAddress, type PageSearch, pageHref, type RoutePath } from "./page-route";
 import { isParamsOf, type ParamsProp, type PathParamName, type PathParams } from "./path";
 import { routerPath } from "./router-path";
+import { inboxAddress } from "./routes";
 
 /** Where a move goes on a page: its params, required where its path binds any, and search. */
 type PageTarget<Path extends string, Search extends string> = ParamsProp<Path> & {
@@ -12,7 +14,7 @@ type PageTarget<Path extends string, Search extends string> = ParamsProp<Path> &
 };
 
 type PageNavigate = <Path extends string, Search extends string>(
-  page: PageRoute<Path, Search>,
+  page: RoutePath<Path, Search>,
   ...target: [PathParamName<Path>] extends [never]
     ? [target?: PageTarget<Path, Search>]
     : [target: PageTarget<Path, Search>]
@@ -31,7 +33,7 @@ export function usePageNavigate(): PageNavigate {
 
 /** The params of the page the address is on. Called on another page, it throws. */
 export function usePageParams<Path extends string>(
-  page: PageRoute<Path, string>
+  page: RoutePath<Path, string>
 ): PathParams<Path> {
   const match = useMatch(routerPath(page.path));
   if (match === null || !isParamsOf(page.path, match.params)) {
@@ -42,7 +44,7 @@ export function usePageParams<Path extends string>(
 
 /** The search keys the page reads, from the address. Called on another page, it throws. */
 export function usePageSearch<Search extends string>(
-  page: PageRoute<string, Search>
+  page: RoutePath<string, Search>
 ): PageSearch<Search> {
   const match = useMatch(routerPath(page.path));
   const { search } = useLocation();
@@ -57,6 +59,12 @@ export function usePageSearch<Search extends string>(
   }, [page, search]);
   if (match === null) throw new Error(`usePageSearch: the address is not on ${page.path}`);
   return values;
+}
+
+/** The Inbox's address, as the new Inbox reads it (`inboxAddress`). */
+export function useInboxAddress(): InboxListAddress {
+  const { search } = useLocation();
+  return useMemo(() => inboxAddress(search), [search]);
 }
 
 /** The address as text, for upstream's helpers that read it. */

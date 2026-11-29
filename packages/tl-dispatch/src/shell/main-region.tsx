@@ -1,50 +1,42 @@
 import { cn } from "@legion/ui/lib/utils";
-import { MountedLiveViews } from "@upstream-dispatch/features/agent-view/MountedLiveViews";
-import { NO_HOVER_PREVIEW_ATTRIBUTE } from "@upstream-dispatch/features/refs/ref-preview-card";
-import { ErrorBoundary } from "@upstream-dispatch/features/shell/ErrorBoundary";
-import { DOCUMENT_SCROLL_ATTRIBUTE } from "@upstream-dispatch/hooks/useFootInset";
-import { type ReactNode, type RefObject, Suspense } from "react";
-import { PageRoutes } from "@/pages/index";
+import { Suspense } from "react";
+import { PageRoutes } from "@/navigation/route-tree";
+import { ForkView } from "@/upstream/mark";
+import {
+  DOCUMENT_SCROLL_ATTRIBUTE,
+  ErrorBoundary,
+  NO_HOVER_PREVIEW_ATTRIBUTE,
+} from "@/upstream/shell";
+import { MountedLiveViews } from "@/upstream/widgets/live-views";
+
+import type { ShellLayout } from "./use-shell-layout";
 
 /** Main: the page outlet, and the live views that outlive the route that opened them. */
-export function MainRegion({
-  fillsViewport,
-  hasMargin,
-  issueFrame,
-  liveView,
-  mainRef,
-  marginHidden,
-  pageFallback: Fallback,
-  pathname,
-  sidebarHidden,
-}: {
-  fillsViewport: boolean;
-  hasMargin: boolean;
-  /** The outline issue page frames itself. */
-  issueFrame: boolean;
-  /** The session whose live view is in front. */
-  liveView: string | undefined;
-  mainRef: RefObject<HTMLElement | null>;
-  marginHidden: boolean;
-  /** What shows while the page's code loads. */
-  pageFallback: () => ReactNode;
-  pathname: string;
-  sidebarHidden: boolean;
-}) {
-  const marginColumnShown = hasMargin && !marginHidden;
+export function MainRegion({ shell }: { shell: ShellLayout }) {
+  const {
+    fillsViewport,
+    flush,
+    issueFrame,
+    liveView,
+    mainRef,
+    pageFallback: Fallback,
+    pathname,
+  } = shell;
+  const { marginHidden, sidebarHidden } = shell.preferences;
+  // The page takes the width of the frame: no sidebar and no margin column beside it.
+  const fullWidth = issueFrame || (sidebarHidden && !(shell.hasMargin && !marginHidden));
   return (
     <main
       className={
         issueFrame
           ? "min-h-dvh min-w-0 flex-1 bg-background outline-none md:pl-14"
           : cn(
-              "min-w-0 flex-1 p-6 outline-none",
-              fillsViewport ? "flex min-h-0 flex-col" : "pb-32 xl:pb-6"
+              "min-w-0 flex-1 outline-none",
+              flush ? undefined : "p-6",
+              fillsViewport ? "flex min-h-0 flex-col" : flush ? "pb-32 xl:pb-0" : "pb-32 xl:pb-6"
             )
       }
-      data-shell-layout={
-        issueFrame || (sidebarHidden && !marginColumnShown) ? "full-width" : "standard"
-      }
+      data-shell-layout={fullWidth ? "full-width" : "standard"}
       {...(issueFrame ? { [NO_HOVER_PREVIEW_ATTRIBUTE]: "" } : {})}
       {...(!issueFrame && !fillsViewport ? { [DOCUMENT_SCROLL_ATTRIBUTE]: "" } : {})}
       data-testid="main-content"
@@ -53,13 +45,13 @@ export function MainRegion({
       tabIndex={-1}
     >
       <ErrorBoundary region="this page" resetKey={pathname}>
-        <Suspense fallback={<Fallback />}>
-          <PageRoutes />
-        </Suspense>
+        <ForkView>
+          <Suspense fallback={<Fallback />}>
+            <PageRoutes />
+          </Suspense>
+        </ForkView>
       </ErrorBoundary>
-      <div className="contents" data-upstream-view>
-        <MountedLiveViews front={liveView ?? null} />
-      </div>
+      <MountedLiveViews front={liveView ?? null} />
     </main>
   );
 }

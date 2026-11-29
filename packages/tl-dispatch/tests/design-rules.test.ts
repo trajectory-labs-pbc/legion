@@ -1,7 +1,13 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { EXEMPT } from "./design-config";
-import { type DesignViolation, designViolations, themeTokens } from "./design-rules";
-import { sourceFiles } from "./source";
+import {
+  type DesignViolation,
+  designViolations,
+  ROW_FILE,
+  RULES,
+  themeTokens,
+} from "./design-rules";
+import { sourceFiles, uiSourceFiles } from "./source";
 
 /** Each control is a file of its own; one compile checks them all, and each test reads its file. */
 const REFUSED: readonly [string, string, string][] = [
@@ -99,6 +105,52 @@ const REFUSED: readonly [string, string, string][] = [
   ["css", ".x { outline: 2px solid var(--chart-5); }", "focus"],
   ["css", ".x { animation: spin 1s; }", "motion"],
   ["css", ".x { @apply bg-sky-700; }", "@apply"],
+  ["tsx", '<p className="border-l border-l-primary">', "coloured left border"],
+  ["tsx", '<p className="border-s-2 border-s-danger">', "coloured left border"],
+  ["tsx", '<p className="border-x border-x-primary">', "coloured left border"],
+  ["tsx", '<p className="border-l-4 border-primary">', "coloured left border"],
+  ["tsx", 'const ROW = "md:border-l-2 rounded-md md:border-danger";', "coloured left border"],
+  [
+    "tsx",
+    '<p className={cn("border-l-4 pl-2", on && "border-primary")} />',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: the text is a control file's source, whose template the rule reads
+    'const ACCENT = "border-primary";\n<p className={`border-l-2 pl-2 ${ACCENT}`} />;',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    'const row = cva("border-l-4", { variants: { tone: { danger: "border-danger" } } });',
+    "coloured left border",
+  ],
+  ["tsx", '<p className="[border-left:3px_solid_var(--primary)]">', "coloured left border"],
+  ["css", ".row { border-left: 3px solid var(--primary); }", "coloured left border"],
+  // A left width alone takes the text's colour; a neutral colour of another variant leaves it.
+  ["tsx", '<p className="border-l-4 pl-3">', "coloured left border"],
+  ["tsx", '<p className="border-l-4 border-primary dark:border-l-border">', "coloured left border"],
+  ["tsx", '<p className="has-[>svg]:border-l-4 border-primary">', "coloured left border"],
+  ["tsx", 'const row = clsx("border-l-2", on && "border-primary");', "coloured left border"],
+  [
+    "tsx",
+    'const TONE = { danger: "border-danger" };\n<p className={cn("border-l-4", TONE.danger)} />;',
+    "coloured left border",
+  ],
+  [
+    "tsx",
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: the text is a control file's source, whose template the rule reads
+    'const ACCENT = "border-primary";\nconst x = textVariants({ className: `border-l-2 ${ACCENT}` });',
+    "coloured left border",
+  ],
+  ["css", ".row { border-left-width: 4px; border-color: var(--primary); }", "coloured left border"],
+  [
+    "css",
+    ".row { border: solid var(--primary); border-width: 0 0 0 4px; }",
+    "coloured left border",
+  ],
+  ["css", ".row { border-inline-start-color: var(--danger); }", "coloured left border"],
 ];
 
 const ALLOWED: readonly [string, string][] = [
@@ -131,21 +183,156 @@ const ALLOWED: readonly [string, string][] = [
   ["css", ":root { --input: color-mix(in srgb, var(--foreground) 48%, var(--background)); }"],
   // A stylesheet answers upstream's markup, so it may set type; a class may not.
   ["css", ".x { font-size: 13px; font-weight: 500; }"],
+  // A left edge in the neutral colour, a whole box in a colour, and a left edge of no width.
+  ["tsx", '<p className="border-l-2 border-border border-l-transparent">'],
+  ["tsx", '<p className="border border-primary">'],
+  ["tsx", '<p className="border-l-0 border-primary">'],
+  // Dividers between children, a coloured box whose left edge is neutral, a neutral shorthand.
+  ["tsx", '<div className="flex divide-x border border-primary">'],
+  ["tsx", '<div className="flex divide-y divide-primary border-l-2 border-border">'],
+  ["tsx", '<p className="border-l-4 border-primary border-l-border">'],
+  ["tsx", '<p className={cn("border-l-2", on && "border-border")} />'],
+  ["css", ".row { border-left: 1px solid var(--border); }"],
+  // A neutral left edge, half of an element's classes in a constant, the theme's width token in a
+  // shorthand, a coloured whole box, and a neutral left colour of the width's own variant.
+  ["tsx", '<p className="border-l-2 border-border">'],
+  ["tsx", 'const EDGE = "border-l-2";'],
+  ["css", ".row { border-left: var(--border-width) solid var(--border); }"],
+  ["css", ".box { border-width: var(--border-width); border-color: var(--primary); }"],
+  ["tsx", '<p className="md:border-l-4 md:border-l-border border-primary">'],
+];
+
+/** Controls whose path decides: each file, its text, and the rules it breaks, none if allowed. */
+const PLACED: readonly [string, string, readonly string[]][] = [
+  ["src/features/inbox/fetch.tsx", 'fetch("/api/v1/inbox");', [RULES.network]],
+  ["src/shell/socket.tsx", "new WebSocket(url);", [RULES.network]],
+  ["src/parts/asks/events.tsx", "new window.EventSource(url);", [RULES.network]],
+  ["src/shell/global-fetch.tsx", 'globalThis.fetch("/x");', [RULES.network]],
+  ["src/shell/self-fetch.tsx", 'self.fetch("/x");', [RULES.network]],
+  ["src/shell/window-window.tsx", 'globalThis.window.fetch("/x");', [RULES.network]],
+  ["src/shell/keyed-fetch.tsx", 'window["fetch"]("/x");', [RULES.network]],
+  ["src/data/inbox/fetch.ts", 'fetch("/api/v1/inbox");', []],
+  ["src/upstream/fetch.ts", "new WebSocket(url);", []],
+  [
+    "src/shell/own-fetch.tsx",
+    'const fetch = () => 1;\nfetch();\nclient.fetch("/x");',
+    [RULES.network, RULES.network],
+  ],
+  [
+    "src/shell/caught-fetch.tsx",
+    "try {\n  go();\n} catch (fetch) {\n  log(fetch);\n}",
+    [RULES.network, RULES.network],
+  ],
+  ["src/data/inbox/query.ts", "whoAmIQuery();", [RULES.session]],
+  ["src/data/inbox/api.ts", "api.whoAmI();", [RULES.session]],
+  ["src/data/inbox/key.ts", 'const key = ["whoami"];', [RULES.session]],
+  [
+    "src/data/inbox/alias.ts",
+    'import { api as a } from "@/upstream/api";\na.whoAmI();',
+    [RULES.session],
+  ],
+  ["src/data/inbox/taken.ts", "const { whoAmI } = api;\nwhoAmI();", [RULES.session, RULES.session]],
+  ["src/data/inbox/keyed.ts", 'api["whoAmI"]();', [RULES.session]],
+  ["src/data/session.ts", 'whoAmIQuery();\napi.whoAmI();\nconst key = ["whoami"];', []],
+  ["src/shell/local.tsx", 'localStorage.getItem("k");', [RULES.storage]],
+  ["src/stores/x.ts", 'window.localStorage.getItem("k");', []],
+  ["src/stores.ts", 'window.localStorage.getItem("k");', [RULES.storage]],
+  ["src/browser/storage.test-helper.ts", 'window.localStorage.getItem("k");', [RULES.storage]],
+  ["src/shell/indexed.tsx", 'indexedDB.open("d");', [RULES.storage]],
+  ["src/shell/session-storage.tsx", 'window.sessionStorage.setItem("k", "v");', [RULES.storage]],
+  ["src/shell/global-storage.tsx", "globalThis.localStorage.clear();", [RULES.storage]],
+  [
+    "src/shell/view-storage.tsx",
+    'document.defaultView?.localStorage.getItem("k");',
+    [RULES.storage],
+  ],
+  ["src/shell/alias.tsx", 'const w = window;\nw.localStorage.getItem("k");', [RULES.globalAlias]],
+  [
+    "src/shell/default-alias.tsx",
+    'function f(w = window) {\n  return w.fetch("/x");\n}',
+    [RULES.globalAlias],
+  ],
+  [
+    "src/shell/assigned-alias.tsx",
+    'let w;\nw = window;\nw.localStorage.getItem("k");',
+    [RULES.globalAlias],
+  ],
+  [
+    "src/shell/taken-storage.tsx",
+    'const { localStorage } = window;\nlocalStorage.getItem("k");',
+    [RULES.globalAlias, RULES.storage, RULES.storage],
+  ],
+  ["src/shell/renamed-storage.tsx", "const { localStorage: kept } = self;", [RULES.globalAlias]],
+  [
+    "src/browser/unload.ts",
+    'localStorage.getItem("k");\nwindow.addEventListener("beforeunload", ask);',
+    [RULES.storage],
+  ],
+  [
+    "src/browser/storage.ts",
+    'window.localStorage.getItem("k");\nconfirm("?");\nalert("!");\nprompt("?");',
+    [RULES.dialog, RULES.dialog, RULES.dialog],
+  ],
+  [
+    "src/shell/dialogs.tsx",
+    'confirm("?");\nalert("!");\nprompt("?");',
+    [RULES.dialog, RULES.dialog, RULES.dialog],
+  ],
+  [
+    "src/shell/window-dialogs.tsx",
+    'window.confirm("?");\nwindow.alert("!");\nwindow.prompt("?");',
+    [RULES.dialog, RULES.dialog, RULES.dialog],
+  ],
+  [
+    "src/shell/global-dialogs.tsx",
+    'globalThis.confirm("?");\nglobalThis.alert("!");\nglobalThis.prompt("?");',
+    [RULES.dialog, RULES.dialog, RULES.dialog],
+  ],
+  [
+    "src/shell/own-confirm.tsx",
+    "function Menu({ confirm }) {\n  return confirm;\n}",
+    [RULES.dialog, RULES.dialog],
+  ],
+  ["src/shell/confirm-member.tsx", "const out = { confirm: () => 1 };\nsignOut.confirm();", []],
+  ["src/shell/unload.tsx", 'window.addEventListener("beforeunload", ask);', [RULES.unload]],
+  ["src/shell/onunload.tsx", "window.onbeforeunload = ask;", [RULES.unload]],
+  ["src/shell/bare-onunload.tsx", "onbeforeunload = ask;", [RULES.unload]],
+  ["src/shell/frame-onunload.tsx", "frame.contentWindow.onbeforeunload = ask;", [RULES.unload]],
+  // A list row's height is one of the two row tokens, on the row and on each of its parts.
+  ["src/shell/row-tall.tsx", '<ListRow className="h-[56px]" title="t" />;', [RULES.rowHeight]],
+  [
+    "src/shell/row-part.tsx",
+    '<ListRow leading={<span className="h-14" />} title="t" />;\n<div className="h-14" />;',
+    [RULES.rowHeight],
+  ],
+  ["src/features/x/row.tsx", '<span className="min-h-10" />;', [RULES.rowHeight]],
+  ["../ui/src/blocks/list-row.tsx", '<div className="h-14" />;', [RULES.rowHeight]],
+  [
+    "src/shell/row-tokens.tsx",
+    '<ListRow className="h-list-row-2" title="t" />;\n<GroupHeader className="h-list-row-1" />;',
+    [],
+  ],
+  // The stripe rule reads the UI package's files too.
+  [
+    "../ui/src/components/stripe.tsx",
+    '<p className="border-l border-l-primary" />;',
+    [RULES.stripe],
+  ],
 ];
 
 const controlPath = (index: number, extension: string) =>
-  `src/${extension === "css" ? "shell" : "pages"}/control-${index}.${extension}`;
+  `src/${extension === "css" ? "shell" : "features/x"}/control-${index}.${extension}`;
 
 let found: DesignViolation[] = [];
 const rulesOf = (path: string) =>
   found.filter((violation) => violation.file === path).map((violation) => violation.rule);
 
 const MAPS_UPSTREAM = {
-  path: "src/pages/x.tsx",
+  path: "src/features/x/x.tsx",
   text: 'export const page = { server: "upstream" };\n<p className="text-sky-700" />;',
 };
 const LINES = {
-  path: "src/pages/lines.tsx",
+  path: "src/features/x/lines.tsx",
   text: `"${"✓".repeat(10)}";\n<p className="text-sky-700" />\n;`,
 };
 
@@ -154,12 +341,23 @@ beforeAll(async () => {
     path: controlPath(index, extension),
     text,
   }));
-  found = await designViolations([...controls, MAPS_UPSTREAM, LINES]);
+  const placed = PLACED.map(([path, text]) => ({ path, text }));
+  found = await designViolations([...controls, ...placed, MAPS_UPSTREAM, LINES]);
 });
 
 describe("design rules", () => {
-  test("the app's own files keep them, the exempt files aside", async () => {
-    expect(await designViolations(sourceFiles())).toEqual([]);
+  // One compile reads both packages; of the UI package's files, the suite checks the stripe rule
+  // and the row heights.
+  test("the app's own files keep them, the exempt files aside, and the UI draws no stripe and keeps its row tokens", async () => {
+    const found = await designViolations([...sourceFiles(), ...uiSourceFiles()]);
+    const ui = (violation: DesignViolation) => violation.file.startsWith("../ui/");
+    expect(found.filter((violation) => !ui(violation))).toEqual([]);
+    // A row block that moves leaves the rule's reach, so the rule must still find both.
+    expect(uiSourceFiles().filter((file) => ROW_FILE.test(file.path)).length).toBe(2);
+    const uiRules: readonly string[] = [RULES.stripe, RULES.rowHeight];
+    expect(found.filter((violation) => ui(violation) && uiRules.includes(violation.rule))).toEqual(
+      []
+    );
   });
 
   test("each exempt file still breaks a rule, so a rebuilt one leaves the list", async () => {
@@ -199,6 +397,10 @@ describe("design rules", () => {
     REFUSED.map((control, index) => [index, ...control] as const)
   )("refuses control %d (%s): %s", (index, extension, _text, rule) => {
     expect(rulesOf(controlPath(index, extension)).join("\n")).toContain(rule);
+  });
+
+  test.each(PLACED)("%s: %s", (path, _text, rules) => {
+    expect(rulesOf(path)).toEqual([...rules]);
   });
 
   test.each(

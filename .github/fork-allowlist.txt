@@ -21,6 +21,7 @@ registry.json
 .agents/skills/navigation/
 .agents/skills/porting-upstream/
 .agents/skills/react-quality/
+.agents/skills/rebuilding-a-page/
 .agents/skills/ui-design-system/
 
 # The fork's checks.
@@ -49,6 +50,40 @@ registry.json
 packages/daemon/internal/ghbranch/ghbranch.go
 packages/daemon/internal/ghbranch/ghbranch_test.go
 
+# A secret request's Inbox row opens the broker's page in a new tab, and the broker walkthrough
+# films it there; proposed upstream too. Remove these lines when upstream merges it.
+docs/site/media/broker/README.md
+docs/site/media/broker/rig.sh
+docs/site/media/broker/screenshots.spec.ts
+docs/site/media/broker/walkthrough.record.ts
+docs/site/media/broker/walkthrough.sh
+docs/site/media/broker/walkthrough/README.md
+docs/site/media/broker/walkthrough/raw/b1-machine.webm
+docs/site/media/broker/walkthrough/raw/b2-approve.webm
+docs/site/media/broker/walkthrough/raw/b3-grants.webm
+docs/site/media/broker/walkthrough/raw/sections.json
+docs/site/media/broker/walkthrough/raw/t1-login.cast
+docs/site/media/broker/walkthrough/raw/t2-session.cast
+docs/site/media/broker/walkthrough/raw/t3-request.cast
+docs/site/media/broker/walkthrough/raw/t4-ran.cast
+docs/site/public/media/broker/walkthrough.jpg
+docs/site/public/media/broker/walkthrough.mp4
+docs/site/public/media/broker/walkthrough.vtt
+docs/site/src/content/docs/broker/guides/approve-a-request.md
+docs/site/src/content/docs/broker/walkthrough.md
+packages/dispatch/e2e/broker-approval.e2e.ts
+packages/dispatch/web/src/features/credentials/CredentialRequestsSection.test.tsx
+packages/dispatch/web/src/features/credentials/CredentialRequestsSection.tsx
+packages/dispatch/web/src/features/credentials/pending.test.tsx
+packages/dispatch/web/src/features/credentials/pending.ts
+
 # The docs build names the repository the fork was forked from.
 .github/scripts/ci_filter_coverage.py
 .github/workflows/docs-site.yaml
+
+# The review of each pull request with upstream's reviewer rules.
+.github/fork-review/
+.github/scripts/fork-review.sh
+.github/scripts/fork-review.test.sh
+.github/workflows/fork-review.yaml
+.github/workflows/fork-review-test.yaml

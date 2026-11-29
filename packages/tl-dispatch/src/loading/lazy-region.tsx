@@ -1,5 +1,6 @@
-import { ErrorBoundary } from "@upstream-dispatch/features/shell/ErrorBoundary";
 import { type ComponentType, lazy, type ReactNode, Suspense, useState } from "react";
+import { ForkView } from "@/upstream/mark";
+import { ErrorBoundary } from "@/upstream/shell";
 
 import { loadNamed, type PropsOf } from "./lazy-named";
 
@@ -28,9 +29,11 @@ export function lazyRegion<Module, Name extends keyof Module>(
   return function LazyRegion(props) {
     return (
       <ErrorBoundary region={region}>
-        <Suspense fallback={fallback}>
-          <View {...props} />
-        </Suspense>
+        <ForkView>
+          <Suspense fallback={fallback}>
+            <View {...props} />
+          </Suspense>
+        </ForkView>
       </ErrorBoundary>
     );
   };

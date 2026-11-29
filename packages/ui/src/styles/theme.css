@@ -24,9 +24,13 @@
   /* A menu, a list box or a tooltip over the page, and a dialog over the scrim. */
   --shadow-popover: 0 8px 24px -8px var(--shadow-tint);
   --shadow-dialog: 0 24px 64px -16px var(--shadow-tint);
-  /* A table row, and a small control: a small button, a menu entry, a pill under a mouse. */
+  /* A table row and a record's property row, and a small control: a small button, a menu entry,
+     a pill under a mouse. */
   --spacing-row: calc(var(--spacing) * 8);
   --spacing-control-sm: calc(var(--spacing) * 7);
+  /* A list row of one line, which a group header also takes, and a list row of two lines. */
+  --spacing-list-row-1: calc(var(--spacing) * 9);
+  --spacing-list-row-2: calc(var(--spacing) * 14);
   /* Every edge Tailwind draws (`border`, `border-t`, `divide-y`) is the one --border-width. */
   --default-border-width: var(--border-width);
   --color-background: var(--background);
@@ -42,6 +46,7 @@
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-faint-foreground: var(--faint-foreground);
+  --color-track: var(--track);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
@@ -67,12 +72,14 @@
   --color-danger: var(--danger);
   --color-danger-tint: var(--danger-tint);
   --color-danger-border: var(--danger-border);
+  --color-danger-faint: var(--danger-faint);
   --color-warning: var(--warning);
   --color-warning-tint: var(--warning-tint);
   --color-warning-border: var(--warning-border);
   --color-success: var(--success);
   --color-success-tint: var(--success-tint);
   --color-success-border: var(--success-border);
+  --color-success-faint: var(--success-faint);
   --color-scrim: var(--scrim);
 }
 
@@ -91,6 +98,8 @@
   --muted: #f2f1ee;
   --muted-foreground: #5d5c59;
   --faint-foreground: #6f6e6b;
+  /* A priority's unfilled bars: far from the filled bars, and visible on each row fill. */
+  --track: #a3a19c;
   /* The highlight step: 1.3:1 or more on a popover, with text at 4.5:1 or more on it. */
   --accent: #e2e0db;
   --accent-foreground: #141414;
@@ -118,12 +127,15 @@
   --danger: #c32b21;
   --danger-tint: #fce8e6;
   --danger-border: #f3b7b0;
+  /* A bar's second value, behind the bar: 1.8:1 or more on each row fill and from the bar. */
+  --danger-faint: #e48a81;
   --warning: #965e00;
   --warning-tint: #fef7e0;
   --warning-border: #f5dfa0;
   --success: #167834;
   --success-tint: #e6f4ea;
   --success-border: #a8d5b5;
+  --success-faint: #6fb383;
   --scrim: #000;
   --shadow-tint: rgb(20 19 17 / 0.14);
   --radius: 8px;
@@ -146,6 +158,7 @@
   --muted: #282622;
   --muted-foreground: #a6a29a;
   --faint-foreground: #908d86;
+  --track: #615f59;
   --accent: #383630;
   --accent-foreground: #f5f4f2;
   /* A destructive button is solid in dark too; destructive text is `danger`. */
@@ -172,12 +185,14 @@
   --danger: #f5a097;
   --danger-tint: #3d1f1c;
   --danger-border: #6e2d28;
+  --danger-faint: #934740;
   --warning: #e8b95b;
   --warning-tint: #3a2e12;
   --warning-border: #6a5420;
   --success: #86d49b;
   --success-tint: #1b3324;
   --success-border: #2e5a3a;
+  --success-faint: #3a744b;
   /* Lighter than in light: the page under it is dark already. */
   --scrim: rgb(0 0 0 / 0.6);
   --shadow-tint: rgb(0 0 0 / 0.5);
@@ -199,6 +214,7 @@
     --muted: #282622;
     --muted-foreground: #a6a29a;
     --faint-foreground: #908d86;
+    --track: #615f59;
     --accent: #383630;
     --accent-foreground: #f5f4f2;
     /* A destructive button is solid in dark too; destructive text is `danger`. */
@@ -225,12 +241,14 @@
     --danger: #f5a097;
     --danger-tint: #3d1f1c;
     --danger-border: #6e2d28;
+    --danger-faint: #934740;
     --warning: #e8b95b;
     --warning-tint: #3a2e12;
     --warning-border: #6a5420;
     --success: #86d49b;
     --success-tint: #1b3324;
     --success-border: #2e5a3a;
+    --success-faint: #3a744b;
     /* Lighter than in light: the page under it is dark already. */
     --scrim: rgb(0 0 0 / 0.6);
     --shadow-tint: rgb(0 0 0 / 0.5);

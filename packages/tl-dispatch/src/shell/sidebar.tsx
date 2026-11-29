@@ -2,19 +2,17 @@ import { Count } from "@legion/ui/components/count";
 import { NavRow } from "@legion/ui/components/nav";
 import { textVariants } from "@legion/ui/lib/typography";
 import { cn } from "@legion/ui/lib/utils";
-import type { AuthenticatedUser } from "@upstream-dispatch/api/types";
-import { unreadRepliesLabel } from "@upstream-dispatch/features/agents/unread";
-import { AgentName } from "@upstream-dispatch/features/refs/AgentName";
 import { PinIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { navCommandName } from "@/commands/destinations";
 import { HotkeyTooltip, LabelIconButton, LabelTooltip } from "@/commands/hotkey-tooltip";
-import { navCommandName } from "@/commands/nav";
 import { useCommand } from "@/commands/use-command";
-import { ReadFailure } from "@/features/read-failure";
+import { unreadRepliesLabel, usePinnedAgent } from "@/data/agent-pins";
+import { ReadFailure } from "@/data/read-failure";
+import type { AuthenticatedUser } from "@/data/session";
 import { PageLink } from "@/navigation/page-link";
-import { agents } from "@/pages/agents";
-import { issue } from "@/pages/issue";
-import { project } from "@/pages/project";
+import { routes } from "@/navigation/routes";
+import { AgentName } from "@/upstream/widgets/agent-name";
 import { FoldSection } from "./fold-section";
 import { PeekButton } from "./peek-button";
 import { CountRetry, RowCountMark } from "./row-count";
@@ -24,7 +22,6 @@ import {
   type SidebarAgent,
   type SidebarData,
   type SidebarItem,
-  usePinnedAgent,
   useSidebarData,
 } from "./sidebar-data";
 
@@ -47,20 +44,18 @@ function PinnedAgentRow({
         render={
           <PageLink
             onClick={onNavigate}
-            page={agents.routes.live}
+            page={routes.agents.live}
             params={{ sessionId: agent.sessionId }}
             replace={replace}
           />
         }
       >
-        <span className="contents" data-upstream-view>
-          <AgentName
-            className="min-w-0 flex-1 truncate"
-            kind="static"
-            sessionId={agent.sessionId}
-            storedTitle={undefined}
-          />
-        </span>
+        <AgentName
+          className="min-w-0 flex-1 truncate"
+          kind="static"
+          sessionId={agent.sessionId}
+          storedTitle={undefined}
+        />
         <Count title={unreadRepliesLabel(agent.unread)} value={agent.unread} />
         <span className={textVariants({ className: "shrink-0", size: "caption", tone: "muted" })}>
           {viewState}
@@ -87,7 +82,7 @@ function IssueRows({
           <NavRow
             aria-current={item.current ? "page" : undefined}
             render={
-              <PageLink onClick={onNavigate} page={issue.routes.issue} params={{ key: item.key }} />
+              <PageLink onClick={onNavigate} page={routes.issue.issue} params={{ key: item.key }} />
             }
           >
             <span className={textVariants({ className: "shrink-0", weight: "medium" })}>
@@ -120,7 +115,7 @@ function ProjectRows({
               render={
                 <PageLink
                   onClick={onNavigate}
-                  page={project.routes.overview}
+                  page={routes.project.overview}
                   params={{ key: item.key }}
                 />
               }

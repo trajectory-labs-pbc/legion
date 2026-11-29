@@ -5,20 +5,27 @@ replaces them one page at a time.
 
 ## Folders
 
-| Folder | Holds | May import |
-| --- | --- | --- |
-| `src/commands` | The command catalog, compiled to upstream's key engine, and the components that read it | no router and no `src/shell` or `src/pages`: commands take callbacks |
-| `src/navigation` | The router: typed links, hooks and the route tree | the only folder that imports `react-router-dom`; no page and no shell |
-| `src/loading` | The chunk loaders, and the skeleton a page shows while it loads | upstream's offline retry and error boundary, and the UI package |
-| `src/writes` | What a surface says of a failed write, and the alert that says it | upstream's write modules, and the UI package |
-| `src/shell` | The frame every page renders in | anything that does not reach upstream's `app.tsx` or `main.tsx` |
-| `src/pages` | One file per page: its named routes, the app that draws it and the upstream views it maps. A page this app serves keeps its parts in a folder of its name | the same as `src/shell` |
-| `src/features` | The domain parts several pages and the shell share: `needs-you`, the one mark for what waits on the reader, and `read-failure`, a failed read's alert with its Retry | the same as `src/shell`; only `needs-you` imports `@legion/ui/components/attention-mark` (`tests/needs-you.test.ts`) |
+| Folder | Holds |
+| --- | --- |
+| `src/upstream` | The seam: the one folder that imports upstream's code, one file for each subject, each a re-export by name, besides `mark.tsx` and the side-effect `write-kinds.ts`; each component a `views/` or `widgets/` file gives draws inside the mark, or is a name `UNMARKED` lists; `tests/upstream.ts` is the tests' door to upstream's test helpers |
+| `src/commands` | The command catalog, compiled to upstream's key engine, and the components that read it |
+| `src/navigation` | The router: each page's addresses (`routes.ts`), typed links, hooks and the route tree |
+| `src/loading` | The chunk loaders, and the skeleton a page shows while it loads |
+| `src/browser` | Upstream's storage keys, read and removed in upstream's names and formats (`storage.ts`), and the unload prompt (`unload.ts`) |
+| `src/stores` | What the fork keeps in the browser: one Zustand store for each concern, each with Zustand's `persist` under the fork's prefix, its version and its actions (`ui-preferences.ts`: what a person sets in the UI; `inbox-preview.ts`: whether this browser shows the new Inbox, until its last pull request), over `browser-kept.ts`'s one storage and other-tab follow; with `storage.ts`, the only files that touch the browser's storage |
+| `src/data` | The hooks through which a view reads and writes Dispatch's data, the signed-in person (`session.ts`, the one file that reads it) and what a surface says of a failed read (`read-failure`, the alert with its Retry) or write; only it and the seam reach the network |
+| `src/shell` | The frame every page renders in |
+| `src/app` | The composition root: the route map (`routes.ts`), the app's providers and the start; only `src/main.tsx` and the tests import it |
+| `src/parts` | The parts several pages and the shell share: `view-header`, a view's header row with its views as tabs; `needs-you`, the one mark for what waits on the reader; `priority`, a priority or an urgency as bars, from one table of levels; only `needs-you` imports `@legion/ui/components/attention-mark`, and only `priority` imports `@legion/ui/components/bars-glyph` (`tests/layers.table.ts`) |
+| `src/features` | Each page's folder, with its route file (`route.tsx`) and, where this app draws the page, its `page.tsx` |
 
-`tests/layering.test.ts` holds the router rules of `src/navigation` and the rules of
-`src/commands`; what `src/loading` imports is a convention. The test resolves every import as the build does (the tsconfig paths and the `@upstream-dispatch` alias), follows them through upstream's code, and
-refuses an import it cannot resolve or a non-literal `import()`. Upstream's code keeps its own
-router imports. No file of the app imports `@base-ui/react`: Base UI comes through `packages/ui`.
+`tests/layers.table.ts` holds the layers and their rules as data, with the list of the imports
+that break a rule today, and `tests/layers.md` gives the reason for each rule and the questions
+that place a new file, so they say what each folder may import. `tests/layering.test.ts`
+checks each import of the app and of its tests against the table. It resolves every import as the build does (the tsconfig paths and the
+`@upstream-dispatch` alias), follows them through upstream's code, and refuses an
+import it cannot resolve or a non-literal `import()`. Upstream's code keeps its own router
+imports. No file of the app imports `@base-ui/react`: Base UI comes through `packages/ui`.
 
 ## Components and theme
 
@@ -58,7 +65,8 @@ binds, and adds the pages with no letter as palette commands. Those keys run as 
 with one difference: an open overlay of this app (a dialog, or a menu or popover that holds the
 focus) stops them, unless the overlay lets them through. The catalog refuses, when it loads, two
 keys live together that one press matches or where one starts the other, as upstream's key engine
-matches them. `CommandId` is typed from it, so a misspelt id fails `tsc`.
+matches them. A chord starts with G or N, and `o` alone opens a row's page, so the catalog also
+refuses any other first step. `CommandId` is typed from it, so a misspelt id fails `tsc`.
 
 A feature gives each command of a context its live state with `defineActions`, whose type check
 refuses a missing or unknown command name, and `useRegisterCommands` registers them with the key
@@ -79,7 +87,8 @@ engine and the command store. Everything else reads the store:
 The files of `src/commands`, one role each:
 
 - `app-catalog.ts`: the app's commands (`APP_CONTEXTS`, `appCatalog`, `CommandId`).
-- `groups.ts`: the sheet's groups. `nav.ts`: the sidebar's destinations and their `G` chords.
+- `groups.ts`: the sheet's groups. `destinations.ts`: the sidebar's destinations, their routes and
+  their `G` chords.
   `upstream-labels.ts`: the sheet's labels for upstream's bindings.
 - `schema.ts`: what a command, a context and a catalog are; `createCatalog` checks a catalog.
 - `keys.ts`: the checks the catalog runs on a key. `key-chips.ts`: the chips a key shows as.
@@ -101,28 +110,32 @@ the network returns.
 
 ## Navigation
 
-Each page file names its routes with `pageRoute`, which keeps the path and search keys as
-literal types. Paths are written in navigation's own grammar, which `src/navigation/path.ts`
+`src/navigation/routes.ts` names each page's addresses with `routePath`, which keeps the path
+and search keys as literal types, and each route file (`src/features/<page>/route.tsx`) puts the
+page's lazy element on them with `pageRoute`. Paths are written in navigation's own grammar, which `src/navigation/path.ts`
 alone reads: `/`-separated text, a `:name` param and a last `*` for the rest of the address.
 `src/navigation` builds everything else from them:
 
 - `pageHref(route, params?, search?)`, `<PageLink page params? search>`, `<Redirect>`,
-  `usePageNavigate()`, `usePageParams(route)`, `usePageSearch(route)` and `useCurrentPage()`, each
+  `usePageNavigate()`, `usePageParams(route)`, `usePageSearch(route)` and `useCurrentRoute()`, each
   typed from the route's path. `params` is required only where the path binds a `:name`.
-- `<PageLink>` starts the route's `prefetch` reads when the pointer rests on it for 100 ms or it
-  takes focus. The pointer leaving before then starts nothing. A read that started runs to its
+- `<PageLink>` starts the `prefetch` reads of the route its address opens in the app's route
+  tree when the pointer rests on it for 100 ms or it takes focus. The pointer leaving before then starts nothing. A read that started runs to its
   answer, since upstream's reads cannot be stopped and the page that opens uses it.
 - `route-tree.tsx` builds a route tree from the pages it is handed, through `routerPath`.
 
 A route also declares its `layout`, whose type is the app's: navigation carries it and reads none
-of it. `PageLayout` in `src/pages/page.ts` says whether the page fills the viewport, has the
+of it. `PageLayout` in `src/shell/page-layout.ts` says whether the page fills the viewport, has the
 margin and frames itself as the outline issue page, and which issue, project and live view it
 shows. Where upstream's parsers decide, the layout is a function of the address.
 
-`src/pages/index.ts` lists the pages and hands them to `createRouteTree`, which gives the outlet
-(`PageRoutes`), `pageAt` and `useCurrentPage()`. The shell reads the address only through the
-layout `useCurrentPage()` returns. `src/pages/index.test.ts` holds every declaration to upstream's
-route rules.
+`src/navigation/route-tree.tsx` holds the app's one route tree: `RouteProvider`, the outlet
+(`PageRoutes`) and `useCurrentRoute<Layout>()`. The shell binds `PageLayout` to it in
+`src/shell/page-layout.ts`. `src/app/routes.ts` lists the pages, and the app's providers hand
+them to `RouteProvider`. The shell reads the address only through the layout
+`useCurrentRoute()` returns. `src/app/routes.test.tsx` holds every declaration to upstream's
+route rules. A route file ends `satisfies AppPage<typeof routes.<id>>`, so tsc fails a page that
+misses, adds or moves a route of the addresses `src/navigation/routes.ts` gives its links.
 
 ### Changing the router
 
@@ -131,7 +144,8 @@ A move to another router (TanStack Router, say) changes these files of this pack
 - `src/navigation/router-path.ts`: the grammar written in the router's syntax (TanStack: `$name`
   for `:name` and `$` for `*`).
 - `src/navigation/provider.tsx`: the router provider. `tests/navigation.tsx`: the one tests use.
-- `src/navigation/route-tree.tsx`: `createRouteTree`: the outlet, `pageAt` and `useCurrentPage`.
+- `src/navigation/route-tree.tsx`: `createRouteTree`, `RouteProvider`, the outlet, `pageAt` and
+  `useCurrentRoute`.
   Each route's `element` becomes the new router's component there.
 - `src/navigation/page-link.tsx`: `PageLink`, `Redirect` and the prefetch on intent.
 - `src/navigation/hooks.ts`: `usePageNavigate`, `usePageParams`, `usePageSearch` and `useAddress`.
@@ -140,7 +154,7 @@ A move to another router (TanStack Router, say) changes these files of this pack
 - The tests under `src/navigation` that call the router (`hooks.test.tsx` reads
   `useNavigationType`).
 
-The page files, `page-route.ts`, `path.ts`, the shell and `tests/layering.ts` (whose rule names
+The route files, `page-route.ts`, `path.ts`, the shell and `tests/layering.ts` (whose rule names
 both routers) stay as they are.
 
 That holds for this package only. More than a hundred of upstream's files import React Router,
@@ -159,12 +173,15 @@ then, a swap means running both routers.
   (`global-commands.ts`).
 - One file per region: `shell-providers.tsx` (the providers upstream's pages read),
   `shell-frame.tsx`, `navigation-drawer.tsx`, `sidebar-region.tsx`, `content-panel.tsx` (the
-  card main and the margin sit in), `main-region.tsx`, `margin-region.tsx` and
-  `shell-dialogs.tsx`. Each takes the values it reads. The navigation
+  card main and the margin sit in), `main-region.tsx`, `margin-region.tsx`, `shell-dialogs.tsx`
+  and `shell-background.tsx` (the parts that draw nothing of their own until they open). Each
+  takes the values it reads. The navigation
   drawer is the UI package's sheet from the left (`navigation-drawer-view.tsx`), a chunk that
   loads when it first opens; the global keys still run in it.
-- `sidebar-data.ts` and `sidebar.tsx`: the sidebar's rows, then their view.
-- `auth-gate.tsx`: the sign-in check before the shell: `shell-skeleton.tsx`, `sign-in-page.tsx`,
+- `sidebar-data.ts` and `sidebar.tsx`: the sidebar's rows, from the reads of
+  `src/data/sidebar.ts`, then their view.
+- `auth-gate.tsx`: the sign-in check before the shell, from `src/data/session.ts` and
+  `src/data/sign-ins.ts`: `shell-skeleton.tsx`, `sign-in-page.tsx`,
   `connection-error-page.tsx`, or the shell for the person signed in, inside
   `signed-in-parts.tsx` (the keys, the agent registry's poller and the ask card).
 - `page-fallbacks.tsx`: what main shows while a page's code loads.
@@ -235,6 +252,9 @@ refuses to start it on a folder with no build.
   a `.each` table's first value gives one name for each row.
 - `bun run build && bun run check:entry-budget`: the entry chunk, with the chunks the page preloads beside it, stays within its budget. The
   shortcuts sheet and the tooltips are their own chunks for it.
+- `bun run build && bun run check:entry-modules`: no page loads before first paint, neither a
+  feature's file other than its route file nor an upstream view, except the modules `EAGER` in
+  `tests/layers.table.ts` names, and each of those does. It reads `.build/entry-modules.json`, which the build writes.
 - `bun run typecheck`, `bun run lint`.
 - `bun run test:browser`: the browser tests (`e2e/*.e2e.ts`) in the local mode. Upstream's
   harness (`packages/dispatch/e2e`) starts a Go server on this app's `dist` (`e2e/server.ts`),
@@ -300,3 +320,11 @@ retracts its open ask, in both modes, and leaves its project, issue, document an
 The flow tests leave an issue each in the run's project: the live-event test's has its title
 changed, the unsent-write test's has its status set to todo, and the sign-out and switch tests'
 are as they were made, since their write never reaches Dispatch.
+
+The Inbox tests (`e2e/inbox/`) write some records as the signed-in person, because only a
+person can write them: an answer, a thread's root comment, a read mark, a snooze and a
+dismissal. Each test makes its own project, because three of them need a project that holds no
+row. When a test ends, it closes its issues, which withdraws their open asks, and it dismisses
+its threads. A deployed run keeps no row in the person's Inbox, but it leaves one project for
+each test, their closed issues, and in the person's name the answers, the thread roots and the
+dismissed threads.
