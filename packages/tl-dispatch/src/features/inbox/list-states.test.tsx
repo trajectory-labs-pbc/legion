@@ -53,6 +53,27 @@ describe("the Inbox list's states", () => {
     });
   });
 
+  test("INB-28 a skeleton shown at 200 ms whose read fails at 251 ms stays until 500 ms, then the failure shows", async () => {
+    await onFakeClock(async () => {
+      const start = Date.now();
+      const view = draw({ state: "loading" });
+      await tick(250);
+      expect(screen.getByRole("status", { name: "Loading your inbox" })).toBeDefined();
+      view.rerender(
+        boundary({ state: "error", error: new Error("down"), retrying: false, retry: () => {} })
+      );
+      await tick(247);
+      expect(Date.now() - start).toBe(499);
+      expect(screen.getByRole("status", { name: "Loading your inbox" })).toBeDefined();
+      expect(screen.queryByRole("alert")).toBeNull();
+      await tick(0);
+      expect(Date.now() - start).toBe(500);
+      expect(screen.queryByRole("status")).toBeNull();
+      expect(screen.getByRole("alert").textContent).toContain("Could not load your inbox.");
+      view.unmount();
+    });
+  });
+
   test("a failed read says Could not load your inbox., and its Retry reads again", async () => {
     const retry = mock(() => {});
     draw({ state: "error", error: new Error("down"), retrying: false, retry });
