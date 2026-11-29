@@ -15,6 +15,7 @@ import { answerPickerReads, plannerMention } from "../../../tests/planner-agent"
 import { settle } from "../../../tests/react";
 import { APP_STYLESHEET, SRC_DIR } from "../../../tests/source";
 import { answerRequests, issueAsk } from "../../../tests/upstream";
+import { setWidth } from "../../../tests/viewport";
 import { signedInClient } from "../../../tests/writes";
 import { DocumentReadView } from "./read-view";
 
@@ -347,18 +348,26 @@ describe("DocumentReadView", () => {
   });
 
   test("on a phone Edit is its 28 px pencil and the copies are 28 px, each with a 44 px target round it", async () => {
+    // Below 1280 px upstream's stylesheet shows every button, so a phone draws one Edit, not two
+    // with one hidden by a class.
+    setWidth(390);
     await draw(HANDBOOK);
-    const edits = screen.getAllByRole("button", { name: "Edit document" });
-    expect(edits).toHaveLength(2);
-    const [words, pencil] = edits;
-    expect(words?.className.split(" ")).toContain("max-md:hidden");
-    expect(words?.textContent).toContain("Edit document");
-    expect(pencil?.className.split(" ")).toContain("md:hidden");
+    const [pencil, ...more] = screen.getAllByRole("button", { name: "Edit document" });
+    expect(more).toHaveLength(0);
+    expect(pencil?.textContent).not.toContain("Edit document");
     expect(pencil?.getAttribute("data-size")).toBe("icon-sm");
     expect(pencil?.hasAttribute("data-hit-area")).toBe(true);
     const copies = document.querySelectorAll('[data-slot="record-copies"] button');
     expect(copies.length).toBeGreaterThan(0);
     for (const copy of copies) expect(copy.hasAttribute("data-hit-area")).toBe(true);
+  });
+
+  test("from 768 px Edit is one button with its words", async () => {
+    setWidth(1024);
+    await draw(HANDBOOK);
+    const [words, ...more] = screen.getAllByRole("button", { name: "Edit document" });
+    expect(more).toHaveLength(0);
+    expect(words?.textContent).toContain("Edit document");
   });
 
   test("a link in the text is underlined at rest", async () => {
