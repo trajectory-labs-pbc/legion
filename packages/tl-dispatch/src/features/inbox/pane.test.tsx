@@ -115,6 +115,25 @@ describe("the Inbox's reading pane", () => {
     expect(shown.querySelector('[data-slot="pane-foot"]')).toBeNull();
   });
 
+  test("from 1024 px the Inbox is a split view: the list keeps its width, an empty state stands where the pane opens", async () => {
+    setWidth(1440);
+    await draw();
+    const list = () => document.querySelector<HTMLElement>('[data-slot="inbox-list"]');
+    const before = list()?.className;
+    expect(before?.split(" ")).toEqual(expect.arrayContaining(["lg:w-2/5", "lg:flex-none"]));
+    const empty = document.querySelector<HTMLElement>('[data-slot="inbox-no-item"]');
+    expect(empty?.className.split(" ")).toEqual(expect.arrayContaining(["hidden", "lg:flex"]));
+    expect(within(empty ?? document.body).getByText("No item open")).toBeDefined();
+    const row = screen.getByText("Which release path?").closest("button");
+    if (row === null) throw new Error("the row draws no button");
+    await userEvent.click(row);
+    expect(pane()).not.toBeNull();
+    expect(document.querySelector('[data-slot="inbox-no-item"]')).toBeNull();
+    expect(list()?.className).toBe(before);
+    const place = document.querySelector<HTMLElement>('[data-slot="inbox-pane-place"]');
+    expect(place?.className.split(" ")).toEqual(expect.arrayContaining(["lg:static", "lg:flex-1"]));
+  });
+
   test("j moves the open row and the pane follows; Escape closes it", async () => {
     await draw(`/?item=${ASKS[0]?.id}`);
     expect(pane()).not.toBeNull();

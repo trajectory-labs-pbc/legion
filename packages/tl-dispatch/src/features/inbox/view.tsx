@@ -23,7 +23,6 @@ import { routes } from "@/navigation/routes";
 import { useUnfoldNamedRow } from "@/parts/fold-group";
 import { useRecordList } from "@/parts/record-list";
 import { ViewHeader } from "@/parts/view-header";
-import { READING_PANE_QUERY, useMediaQuery } from "@/upstream/shell";
 import { emptyList } from "./empty-list";
 import { InboxGroups, type ListCursor } from "./list";
 import { InboxListBoundary } from "./list-states";
@@ -63,8 +62,10 @@ interface Shown {
 
 /**
  * The Inbox: the header, Blocked on you, the secret requests, and the list of the address with
- * its groups. A click or Enter opens a row in the reading pane beside the list from 1280 px, and
- * in a 480 px peek over the list below that; `j` and `k` move the highlight, and the pane follows.
+ * its groups. From 1024 px it is a split view (IV8): the list at two fifths of the width, and at
+ * the right the open row's reading pane, else an empty state, so nothing moves when a row opens.
+ * Below that a row opens in a 480 px peek over the list, the whole width below 768 px. A click or
+ * Enter opens a row; `j` and `k` move the highlight, and the pane follows.
  */
 export function InboxView({ parts: { BlockedOnYou } }: { parts: UpstreamInboxParts }): ReactNode {
   const address = useInboxAddress();
@@ -74,7 +75,6 @@ export function InboxView({ parts: { BlockedOnYou } }: { parts: UpstreamInboxPar
   const secrets = useSecretRequests();
   const session = useSession();
   const navigate = usePageNavigate();
-  const paneBeside = useMediaQuery(READING_PANE_QUERY);
   const [item, openItem] = useInboxItem();
   const [folded, toggleFold] = useInboxFolds(address.group);
   const [shown, setShown] = useState<Shown>();
@@ -170,7 +170,10 @@ export function InboxView({ parts: { BlockedOnYou } }: { parts: UpstreamInboxPar
     <section className="flex min-h-0 flex-1 flex-col">
       <ViewHeader count={count} tabs={TABS} title="Inbox" />
       <div className="relative flex min-h-0 flex-1">
-        <div className="flex min-h-0 min-w-75 flex-1 flex-col overflow-y-auto">
+        <div
+          className="flex min-h-0 min-w-75 flex-1 flex-col overflow-y-auto lg:w-2/5 lg:flex-none"
+          data-slot="inbox-list"
+        >
           {/* Hidden while it draws nothing, so no empty gutter sits above the list. */}
           {address.agent === undefined && address.show !== "dismissed" ? (
             <div className="px-gutter py-3 [&:not(:has(>[data-upstream-view]>*))]:hidden [&>[data-upstream-view]>*]:m-0">
@@ -202,15 +205,28 @@ export function InboxView({ parts: { BlockedOnYou } }: { parts: UpstreamInboxPar
             </InboxListBoundary>
           )}
         </div>
-        {paneRow === undefined ? null : (
+        {paneRow === undefined ? (
+          // The split view's right part while no row is open; it draws from 1024 px only.
+          <div
+            className="hidden min-h-0 flex-1 border-l border-border bg-card lg:flex"
+            data-slot="inbox-no-item"
+          >
+            {count === undefined || count === 0 ? null : (
+              <EmptyState
+                description="Open a row with a click or Enter to read it here."
+                icon={<InboxIcon />}
+                title="No item open"
+              />
+            )}
+          </div>
+        ) : (
           <div
             className={cn(
-              "flex min-h-0",
-              paneBeside
-                ? "w-3/5 shrink-0"
-                : "absolute inset-y-0 right-0 z-20 w-120 max-w-full max-md:w-full",
+              "absolute inset-y-0 right-0 z-20 flex min-h-0 w-120 max-w-full max-md:w-full",
+              "lg:static lg:z-auto lg:w-auto lg:max-w-none lg:flex-1",
               panelMotion
             )}
+            data-slot="inbox-pane-place"
           >
             <InboxPane onAnswered={onAnswered} row={paneRow} />
           </div>
