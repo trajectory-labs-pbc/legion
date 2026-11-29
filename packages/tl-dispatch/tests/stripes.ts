@@ -134,7 +134,11 @@ export function collectStripe(
  * `data-slot`). A zero left width or a neutral left colour counts only among the `sure` words: one
  * that a condition holds may be absent.
  */
-function stripeAt({ words, sure }: ElementWords, stripes: StripeParts, bare: boolean): number {
+function stripeAt(
+  { words, sure, merges = false }: ElementWords,
+  stripes: StripeParts,
+  bare: boolean
+): number {
   const strong = (word: string) => stripes.important.has(word);
   const at = (word: string) => stripes.position.get(word) ?? -1;
   const weight = (word: string) => stripes.weight.get(word) ?? 0;
@@ -144,14 +148,28 @@ function stripeAt({ words, sure }: ElementWords, stripes: StripeParts, bare: boo
     return at(a) > at(b);
   };
   const colours = words.filter((word) => stripes.edgeColours.has(word));
+  // tailwind-merge drops a class for the left edge's colour that a later colour for every edge, of
+  // its variant and importance, follows: under a condition too, as that colour may be present.
+  const dropped = (left: string) =>
+    merges &&
+    words
+      .slice(words.indexOf(left) + 1)
+      .some(
+        (colour) =>
+          stripes.edgeColours.has(colour) &&
+          variantOf(colour) === variantOf(left) &&
+          strong(colour) === strong(left)
+      );
   return words.findIndex((width) => {
     if (!stripes.leftWidths.has(width)) return false;
     const variant = variantOf(width);
     const covers = (set: Set<string>, among: readonly string[], wins: (word: string) => boolean) =>
       among.some((word) => set.has(word) && wins(word) && [variant, ""].includes(variantOf(word)));
     const widthTakenAway = covers(stripes.zeroLefts, sure, (zero) => beats(zero, width));
-    const neutralLeftWins = covers(stripes.neutralLefts, sure, (left) =>
-      colours.every((colour) => colour === left || beats(left, colour))
+    const neutralLeftWins = covers(
+      stripes.neutralLefts,
+      sure,
+      (left) => !dropped(left) && colours.every((colour) => colour === left || beats(left, colour))
     );
     if (widthTakenAway || neutralLeftWins) return false;
     if (colours.length > 0) return true;

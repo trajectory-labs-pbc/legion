@@ -4,8 +4,13 @@ import ts from "typescript";
 import { literal } from "./typescript";
 
 /** The classes of one element, and of them, `sure`, those it has outside any condition: of a
- *  class expression, those that only the parts `passes` names hold. */
-export type ElementWords = { words: readonly string[]; sure: readonly string[] };
+ *  class expression, those that only the parts `passes` names hold. With `merges`, a `cn` or
+ *  `twMerge` call joins them, which drops a class that a later class of its group overrides. */
+export type ElementWords = {
+  words: readonly string[];
+  sure: readonly string[];
+  merges?: boolean;
+};
 
 /** The words of an element that has each of them for sure, as a plain class list does. */
 export const allSure = (words: readonly string[]): ElementWords => ({ words, sure: words });
@@ -25,6 +30,8 @@ export function classWords(node: ts.Node): { word: string; at: ts.Node }[] {
 
 /** The calls that join class lists: their arguments are the classes of one element. */
 const CLASS_CALLS = new Set(["cn", "clsx", "cva", "cx", "twMerge"]);
+/** Of them, those that merge the classes with tailwind-merge. */
+const MERGING_CALLS = new Set(["cn", "twMerge"]);
 
 /** A `className` attribute or a class call: the classes of one element. */
 export function isClassExpression(node: ts.Node): boolean {
@@ -85,12 +92,20 @@ const passes = (node: ts.Node) =>
   ts.isNonNullExpression(node) ||
   ts.isArrayLiteralExpression(node);
 
-/** The words of a class expression: its literals, and the variables that it names; and of them,
- *  `sure`, those it adds outside any condition. */
+/** The words of a class expression: its literals, and the variables that it names; of them,
+ *  `sure`, those it adds outside any condition; and whether a merging call holds any of them. */
 export function expressionWords(node: ts.Node, checker: ts.TypeChecker): ElementWords {
   const words: string[] = [];
   const sure: string[] = [];
+  let merges = false;
   const visit = (child: ts.Node, certain: boolean) => {
+    if (
+      ts.isCallExpression(child) &&
+      ts.isIdentifier(child.expression) &&
+      MERGING_CALLS.has(child.expression.text)
+    ) {
+      merges = true;
+    }
     const found =
       ts.isStringLiteralLike(child) || ts.isTemplateLiteralToken(child)
         ? allSure(child.text.split(/\s+/))
@@ -105,5 +120,5 @@ export function expressionWords(node: ts.Node, checker: ts.TypeChecker): Element
     ts.forEachChild(child, (grandchild) => visit(grandchild, below));
   };
   visit(node, true);
-  return { words, sure };
+  return { words, sure, merges };
 }
