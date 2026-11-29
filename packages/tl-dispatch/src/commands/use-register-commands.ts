@@ -59,14 +59,14 @@ function useStoredSpecs(store: CommandStore, specs: CommandSpecs): void {
 /**
  * Registers a context's specs with the app's key engine and its command store while mounted, so
  * keys, buttons and the sheet read one spec. A page's context also makes its page's scope live,
- * as upstream's page does while it is drawn.
+ * as upstream's page does while it is drawn. A dialog's context pushes no scope: the dialog scope
+ * is on the stack while an overlay of ours is open (`trackEngineStack`), so its keys run then.
  */
 export function useRegisterCommands(catalog: Catalog, context: string, specs: CommandSpecs): void {
   const { scope, own, underOverlays } = contextBindings(catalog, context, specs, appStack);
-  useKeymapScope(scope === "global" ? null : scope);
   const passes = useSyncExternalStore(appStack.subscribe, () => passing(appStack));
   // A page's scope is on the engine's stack while its commands are mounted; the global one always is.
-  useKeymapScope(scope === "global" ? null : scope);
+  useKeymapScope(scope === "global" || scope === DIALOG_SCOPE ? null : scope);
   useEngineBindings(scope, own);
   // Registered only while it can fire, so its chords never swallow a key under another dialog.
   useEngineBindings(
