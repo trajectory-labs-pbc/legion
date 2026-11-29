@@ -4,11 +4,14 @@ import { Button } from "@legion/ui/components/button";
 import { Text } from "@legion/ui/components/text";
 import { recordOutlineClass } from "@legion/ui/lib/record-frame";
 import { cn } from "@legion/ui/lib/utils";
+import { PencilIcon } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 
 import { defineActions } from "@/commands/actions";
 import { appCatalog } from "@/commands/app-catalog";
-import { CommandButton } from "@/commands/command-button";
+import { commandStore } from "@/commands/command-store";
+import { HotkeyTooltip } from "@/commands/hotkey-tooltip";
+import { useCommand } from "@/commands/use-command";
 import { useRegisterCommands } from "@/commands/use-register-commands";
 import { type Ask, useDocumentRead } from "@/data/document-read";
 import { RecordSkeleton } from "@/loading/page-skeleton";
@@ -17,7 +20,7 @@ import { routes } from "@/navigation/routes";
 import { Markdown } from "@/parts/markdown";
 import { PageFailure } from "@/parts/read-view";
 import { DocumentBreadcrumb, RecordCopies, recordHref } from "@/parts/refs";
-import { MD_VIEWPORT_QUERY, useMediaQuery } from "@/upstream/shell";
+import { HeaderButton } from "@/parts/view-header";
 
 import { DocumentAsk, DocumentAsks } from "./ask";
 import { type DocumentSection, documentSections, sectionOf, withoutTitle } from "./sections";
@@ -74,12 +77,26 @@ function Outline({
  * section it quotes (or at the top when it quotes none), and an outline of its sections at the
  * right from 1280 px. Edit opens upstream's live editor on the same address.
  */
+/** Edit, a header control: its words from 768 px, and on a phone its pencil, so the way back
+ *  keeps its words. It runs the command its key runs, and shows while that command is on. */
+function EditButton(): ReactNode {
+  const edit = useCommand("document-read.edit");
+  if (edit === undefined || !edit.enabled) return null;
+  return (
+    <HotkeyTooltip commandId="document-read.edit" label={edit.label}>
+      <HeaderButton
+        icon={PencilIcon}
+        label={edit.label}
+        onClick={() => commandStore.run("document-read.edit")}
+      />
+    </HotkeyTooltip>
+  );
+}
+
 export function DocumentReadView({ project, slug }: { project: string; slug: string }) {
   const read = useDocumentRead(project, slug);
   const navigate = usePageNavigate();
   const sectionElements = useRef(new Map<number, HTMLElement>());
-  // One Edit at a time: below 1280 px upstream's stylesheet shows every button, over `hidden`.
-  const wide = useMediaQuery(MD_VIEWPORT_QUERY);
   useRegisterCommands(
     appCatalog,
     "document-read",
@@ -132,12 +149,7 @@ export function DocumentReadView({ project, slug }: { project: string; slug: str
                   link={recordHref.document(project, slug)}
                   reference={{ kind: "document", project, slug }}
                 />
-                {/* A phone's bar keeps Edit as its pencil, so the way back keeps its words. */}
-                {wide ? (
-                  <CommandButton commandId="document-read.edit" size="sm" />
-                ) : (
-                  <CommandButton commandId="document-read.edit" data-hit-area size="icon-sm" />
-                )}
+                <EditButton />
               </>
             }
           />

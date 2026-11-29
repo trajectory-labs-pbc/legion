@@ -19,9 +19,11 @@ export const recordFrameClass =
 export const recordPanelColumnClass =
   "col-start-2 row-span-2 row-start-1 w-70 min-w-0 overflow-y-auto border-l border-border";
 
-/** The body, which scrolls on its own; the text box and an outline beside it. */
+/** The body, which scrolls on its own; the text box and an outline beside it. Its items keep their
+ *  own height (`items-start`): stretched to the body's, the text would overflow its box and scroll
+ *  past the body's bottom padding, so the last lines would meet the foot. */
 export const recordBodyClass =
-  "col-start-1 row-start-2 flex min-h-0 min-w-0 gap-8 overflow-y-auto px-gutter py-6";
+  "col-start-1 row-start-2 flex min-h-0 min-w-0 items-start gap-8 overflow-y-auto px-gutter py-6";
 
 /** The outline's width beside the text, from 1280 px (`xl`). */
 export const recordOutlineClass = "w-56 shrink-0";

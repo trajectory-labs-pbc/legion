@@ -347,6 +347,8 @@ export const tour: TourSurface = {
         ready: async (page) => {
           await expect(page.getByTestId("document-read-view")).toBeVisible();
           await expect(page.getByRole("heading", { name: "Checking a slow run" })).toBeVisible();
+          // On a phone Edit is its pencil, so the breadcrumb keeps the row.
+          await expectHeaderFits(page);
         },
       },
       {

@@ -205,7 +205,9 @@ const withAddress = (element: ReactNode, path: string) =>
 
 /** The columns of a lane's chart, one a day. */
 const columnsOf = (name: string) => [
-  ...screen.getByRole("img", { name }).querySelectorAll('[data-slot="bar-series-point"]'),
+  ...screen
+    .getByRole("img", { name })
+    .querySelectorAll('[data-slot="bar-series-point"], [data-slot="merge-marks-day"]'),
 ];
 
 describe("Delivery", () => {
@@ -314,7 +316,7 @@ describe("Delivery", () => {
     }
     const key = document.querySelector('[data-slot="delivery-timeline-key"]');
     expect(key?.textContent).toBe(
-      "Deployed or mergedWaiting for productionPale: today, so farTarget 20 deploys a day"
+      "DeployedWaiting for productionPale: today, so farTarget 20 deploys a day"
     );
   });
 
@@ -769,12 +771,29 @@ describe("Delivery's display", () => {
     session_groups: [crew],
   };
   const param = (name: string) => new URLSearchParams(searchNow() ?? "").getAll(name);
-  /** What the merges' key names, each with its swatch's colour. */
+  /** What the merges' key names, each with its swatch's colour; Other's names, which show on
+   *  hover, are left out. */
   const key = () =>
-    [...document.querySelectorAll('[data-slot="delivery-merge-key"] > span')].map((entry) => [
-      entry.textContent,
-      entry.firstElementChild?.className.match(/bg-[a-z0-9-]+/)?.[0],
-    ]);
+    [...document.querySelectorAll('[data-slot="delivery-merge-key"] > span')].map((entry) => {
+      const tone = entry.matches('[data-slot="delivery-merge-key-other"]')
+        ? entry.firstElementChild
+        : entry;
+      const shown = [...(tone?.childNodes ?? [])].filter(
+        (node) => !(node instanceof Element && node.classList.contains("sr-only"))
+      );
+      return [
+        shown.map((node) => node.textContent).join(""),
+        tone?.firstElementChild?.className.match(/bg-[a-z0-9-]+/)?.[0],
+      ];
+    });
+  /** Each day's merges on the timeline, by pull request, each with its mark's colour. */
+  const marks = (name: string) =>
+    columnsOf(name).map((day) =>
+      [...day.querySelectorAll('[data-slot="merge-mark"]')].map((mark) => [
+        mark.getAttribute("data-pr"),
+        mark.getAttribute("class")?.match(/fill-[a-z0-9-]+/)?.[0],
+      ])
+    );
   /** Each merge row's number with its dot's colour, newest first. */
   const dots = () =>
     within(screen.getByRole("region", { name: "Merges" }))
@@ -887,8 +906,66 @@ describe("Delivery's display", () => {
       "Nov 1: 1 waiting for production at the day's end",
       "Nov 2: 2 waiting for production at the day's end (so far)",
     ]);
+    // The lane's name and the key both name api, each with its colour.
     const lanes = within(screen.getByRole("region", { name: "Deploys and merges" }));
-    expect(lanes.getByText("api").firstElementChild?.className).toContain("bg-chart-1");
+    const named = lanes.getAllByText("api");
+    expect(named).toHaveLength(2);
+    for (const name of named) expect(name.firstElementChild?.className).toContain("bg-chart-1");
+    expect(marks("Merges of api, each day")).toEqual([
+      [["api#1", "fill-chart-1"]],
+      [["api#3", "fill-chart-1"]],
+    ]);
+  });
+
+  test("DLV-48 the timeline marks each merge in its value's colour, the day's colours in the key's order", () => {
+    // bo's merge comes first on Nov 1, but ana's colour comes first in the key.
+    const early = {
+      ...shown,
+      prs: (shown.prs ?? []).map((one) =>
+        one.number === 2 ? { ...one, merged_at: "2026-11-01T08:00:00Z" } : one
+      ),
+    };
+    renderApp(<DeliveryBody data={early} display={deliveryDisplay("colorBy=author")} />);
+    expect(marks("Merges and pull requests waiting for production, each day")).toEqual([
+      [
+        ["api#1", "fill-chart-1"],
+        ["web#2", "fill-chart-2"],
+      ],
+      [["api#3", "fill-chart-1"]],
+    ]);
+    // The key sits with the timeline it names, not again over the rows.
+    const timeline = screen.getByRole("region", { name: "Deploys and merges" });
+    expect(timeline.querySelector('[data-slot="delivery-merge-key"]')).not.toBeNull();
+    expect(document.querySelectorAll('[data-slot="delivery-merge-key"]')).toHaveLength(1);
+  });
+
+  test("DLV-48 coloured by parent agent with one chosen, the rest of a day's merges are Other's colour after it", () => {
+    renderApp(
+      <DeliveryBody data={shown} display={deliveryDisplay("colorBy=parentAgent&agents=s8")} />
+    );
+    expect(marks("Merges and pull requests waiting for production, each day")).toEqual([
+      [
+        ["api#1", "fill-muted-foreground"],
+        ["web#2", "fill-muted-foreground"],
+      ],
+      [["api#3", "fill-chart-1"]],
+    ]);
+  });
+
+  test("DLV-33 the key's Other names the values it holds on hover, and to a screen reader", async () => {
+    renderApp(
+      <DeliveryBody data={shown} display={deliveryDisplay("colorBy=parentAgent&agents=group:g1")} />
+    );
+    const other = document.querySelector('[data-slot="delivery-merge-key-other"]');
+    expect(other).not.toBeNull();
+    if (!(other instanceof HTMLElement)) return;
+    expect(other.textContent).toBe("Other: s9, s8");
+    // The keyboard's focus opens it at once, as a hover does after its delay.
+    for (let step = 0; step < 40 && document.activeElement !== other; step += 1) {
+      await userEvent.tab();
+    }
+    expect(document.activeElement).toBe(other);
+    expect(await screen.findByText("s9, s8")).toBeDefined();
   });
 });
 

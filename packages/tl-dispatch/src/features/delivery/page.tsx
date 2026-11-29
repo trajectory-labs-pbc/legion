@@ -30,6 +30,7 @@ import {
   type MergeColour,
   mergeColours,
   mergeLanes,
+  mergesByDay,
   mergeValue,
   valueNames,
 } from "@/data/delivery-display";
@@ -46,7 +47,15 @@ import { SourceFreshness } from "@/parts/source-freshness";
 import { useDocumentTitle } from "@/upstream/shell";
 import { Definitions, failureRateBreakdown, finePercentText, UnownedP0 } from "./definitions";
 import { type DeliveryDetail, DeliveryDetailSheet } from "./details";
-import { DisplayMenu, MERGE_COLOURS, MergeDot, MergeKey, swatchOf } from "./display";
+import {
+  colourRank,
+  DisplayMenu,
+  fillOf,
+  MERGE_COLOURS,
+  MergeDot,
+  MergeKey,
+  swatchOf,
+} from "./display";
 import { DeliveryFilterChips, DeliveryFilterControls, useDeliveryAddress } from "./filters";
 import { DeliveryList } from "./list";
 import {
@@ -65,7 +74,7 @@ import {
   Verdict,
 } from "./measures";
 import { SessionGroupsSheet } from "./session-groups";
-import { DeliveryTimeline } from "./timeline";
+import { DeliveryTimeline, type MergeMark } from "./timeline";
 import { useSetWindow, useWindowControl, WindowDays } from "./window";
 
 export { PipelinePage } from "./pipeline";
@@ -324,6 +333,20 @@ const NO_DISPLAY = deliveryDisplay("");
 const NO_FILTERS = deliveryFilters("");
 
 /** With swimlanes on, the timeline's lane for each value, in its colour, with its merges a day. */
+/** A day's merges as the timeline marks them, each in its value's colour, the colours in the
+ *  key's order and each colour's merges in merge order. */
+function marksOf(
+  merged: readonly DeliveryPR[],
+  display: DeliveryDisplay,
+  colourOf: (value: string) => MergeColour
+): MergeMark[] {
+  const colours = merged.map((pr) => ({ pr, colour: colourOf(mergeValue(pr, display)) }));
+  return colours
+    .map((entry, at) => ({ ...entry, at }))
+    .sort((a, b) => colourRank(a.colour) - colourRank(b.colour) || a.at - b.at)
+    .map(({ pr, colour }) => ({ id: pr.id, fill: fillOf(colour) }));
+}
+
 function timelineLanes(
   data: DeliveryTimelineWithMeasures,
   days: readonly { day: string }[],
@@ -334,13 +357,13 @@ function timelineLanes(
   if (!display.lanes) return undefined;
   const prs = data.prs ?? [];
   const lanes = mergeLanes(data, prs, display, filters);
-  const counts = laneMerges(days, prs, display, lanes);
+  const merged = laneMerges(days, prs, display, lanes);
   return lanes.map((lane) => ({
     key: lane.key,
     label: lane.label,
     // Other's key is no value, so it takes the colour the values left out share.
     swatch: swatchOf(colourOf(lane.key)),
-    counts: counts.get(lane.key) ?? [],
+    marks: (merged.get(lane.key) ?? []).map((day) => marksOf(day, display, colourOf)),
   }));
 }
 
@@ -371,6 +394,17 @@ export function DeliveryBody({
   const days = deliveryDays(data);
   const [detail, setDetail] = useState<DeliveryDetail | null>(null);
   const list = display.mode === "list";
+  const timeline = !list && (prs.length > 0 || (data.runs ?? []).length > 0);
+  // The key of the merges' colours, with the timeline while it shows, else over the rows.
+  const mergeKey = (
+    <MergeKey
+      entries={values.map((value) => ({
+        key: value,
+        label: names.get(value) ?? value,
+        colour: colourOf(value),
+      }))}
+    />
+  );
   const empty = filtered
     ? "No merge of this window matches the filters."
     : "Nothing merged in this window.";
@@ -380,7 +414,7 @@ export function DeliveryBody({
         <Measures data={data} />
         <Definitions measures={data.measures} />
       </div>
-      {list || (prs.length === 0 && (data.runs ?? []).length === 0) ? null : (
+      {timeline ? (
         <section aria-labelledby="delivery-timeline" className="flex flex-col gap-3">
           <Heading id="delivery-timeline" size="group">
             Deploys and merges
@@ -388,6 +422,8 @@ export function DeliveryBody({
           <DeliveryTimeline
             days={days}
             lanes={timelineLanes(data, days, display, filters, colourOf)}
+            mergeKey={mergeKey}
+            merges={mergesByDay(days, prs).map((day) => marksOf(day, display, colourOf))}
             onDay={(day) => {
               const choice = dayWindow(day);
               if (choice !== null) setWindow(choice);
@@ -395,7 +431,7 @@ export function DeliveryBody({
             target={data.measures.targets.deploys_per_day}
           />
         </section>
-      )}
+      ) : null}
       <section aria-labelledby="delivery-runs" className="flex flex-col gap-3">
         <Heading id="delivery-runs" size="group">
           Runs
@@ -428,13 +464,7 @@ export function DeliveryBody({
           </Text>
         ) : (
           <>
-            <MergeKey
-              entries={values.map((value) => ({
-                key: value,
-                label: names.get(value) ?? value,
-                colour: colourOf(value),
-              }))}
-            />
+            {timeline ? null : mergeKey}
             {list ? (
               <DeliveryList
                 colourKey={(row) => mergeValue(row.pr, display)}
