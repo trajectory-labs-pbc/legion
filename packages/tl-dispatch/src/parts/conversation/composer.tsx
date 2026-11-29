@@ -78,8 +78,9 @@ export function Composer({
         {notice}
         <div className="relative">
           {list?.element}
-          {/* One 1 px edge that takes the focus colour, not an outline around the whole row. */}
-          <InputGroup edgeFocus>
+          {/* One rounded box on the card fill, its 1 px edge the border's colour until the field
+              takes the focus, and then the focus colour, not an outline around the whole row. */}
+          <InputGroup className="rounded-xl border-border bg-card" edgeFocus>
             <InputGroupTextarea
               aria-activedescendant={list?.activeId}
               aria-autocomplete={onCaret === undefined ? undefined : "list"}

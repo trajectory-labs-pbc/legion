@@ -1163,6 +1163,18 @@ describe("AgentConversation", () => {
       ]);
     });
 
+    test("LV-31 the box is one rounded box on the card fill, its edge the border's 1 px", async () => {
+      await draw(true);
+      const group = box().closest('[data-slot="input-group"]');
+      const tokens = group?.className.split(" ") ?? [];
+      expect(tokens).toEqual(
+        expect.arrayContaining(["rounded-xl", "border", "border-border", "bg-card"])
+      );
+      expect(tokens.filter((token) => token === "bg-field" || token === "border-input")).toEqual(
+        []
+      );
+    });
+
     test("LV-33 with an empty box Send is greyed and sends nothing", async () => {
       answerSends(({ body }) => json(storedRead("m1", bob, body, Date.now()).message));
       await draw(true);
