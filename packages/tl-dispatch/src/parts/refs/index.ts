@@ -1,5 +1,6 @@
 export {
   AgentBreadcrumb,
+  BroadcastBreadcrumb,
   DocumentBreadcrumb,
   MachineBreadcrumb,
   PriorityBreadcrumb,
@@ -7,6 +8,7 @@ export {
 export {
   AgentLink,
   AskLink,
+  BroadcastLink,
   DocumentLink,
   IssueLink,
   MachineLink,

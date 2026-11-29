@@ -60,6 +60,10 @@ export function MachineLink({ host, ...props }: AnchorProps & { host: string }):
   return <PageLink {...props} page={routes.machines.machine} params={{ machine: host }} />;
 }
 
+export function BroadcastLink({ id, ...props }: AnchorProps & { id: string }): ReactNode {
+  return <PageLink {...props} page={routes.agents.broadcast} params={{ id }} />;
+}
+
 /** A pull request's page outside Dispatch, in a new tab. An address that is not http or https
  *  opens nothing, so it draws a span. */
 export function PullRequestLink({
