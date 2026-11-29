@@ -457,13 +457,13 @@ const CONTROLS = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(", ");
 /** PT2's holders (keyboard-and-feedback.md). An option is none: it holds no control. HTML lets a
- *  `button` take the link or tree row role, not the row, region, group or tab panel role. */
+ *  `button` take the link or tree row role, not the row, region, group or tab panel role, so
+ *  those four hold only on an element with no native control tag. */
 const HOLDERS = [
   "a[href]:not([role])",
   "[role=link]",
   "[role=treeitem]",
-  "[role=row]",
-  `:not(${NATIVE_CONTROLS}):is([tabindex]:not([role]), [role=region], [role=group], [role=tabpanel])`,
+  `:not(${NATIVE_CONTROLS}):is([tabindex]:not([role]), [role=row], [role=region], [role=group], [role=tabpanel])`,
 ].join(", ");
 
 /** A live machine login whose machine name is too long for its cell, so the row cuts it. */
