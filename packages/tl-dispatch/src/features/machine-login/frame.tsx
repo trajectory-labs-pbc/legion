@@ -7,7 +7,7 @@ import { SettingsBreadcrumb } from "@/parts/refs";
 export function MachineLoginFrame({ children }: { children: ReactNode }): ReactNode {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <RecordHeader breadcrumb={<SettingsBreadcrumb name="Machine logins" />} />
+      <RecordHeader breadcrumb={<SettingsBreadcrumb />} />
       {children}
     </div>
   );

@@ -123,14 +123,12 @@ export function PriorityBreadcrumb({ name }: { name?: string }): ReactNode {
 }
 
 /** "Machines", a machine's way back, then its `name` once its title is out of view. */
-/** "Settings", the way back from a page of its own under Settings, then the page's `name`, its h1,
- *  in the bar: the page has no title in its body. */
-export function SettingsBreadcrumb({ name }: { name: string }): ReactNode {
+/** "Settings", the way back from a page of its own under Settings, a chevron on a phone. The
+ *  page's title is the first block of its text box, at the gutter, as a record's is (IV2). */
+export function SettingsBreadcrumb(): ReactNode {
   return (
     <RecordBreadcrumb
-      always
       backOnPhone
-      name={<h1 className="truncate">{name}</h1>}
       trail={[
         { key: "settings", label: "Settings", link: <PageLink page={routes.settings.settings} /> },
       ]}

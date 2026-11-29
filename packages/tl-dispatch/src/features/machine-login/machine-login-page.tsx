@@ -1,3 +1,4 @@
+import { RecordTitle } from "@legion/ui/blocks/record-view";
 import { Button } from "@legion/ui/components/button";
 import { Card } from "@legion/ui/components/card";
 import { Heading, HeadingSection } from "@legion/ui/components/heading";
@@ -89,8 +90,10 @@ export function MachineLoginPage(): ReactNode {
 
   return (
     <MachineLoginFrame>
-      {/* The one text box (IV2): the code's section and the logins' table, each on its measure. */}
+      {/* The one text box (IV2): the page's title, then the code's section and the logins' table,
+          each on its measure. The title starts on the gutter at every width, as the rows do. */}
       <div className={cn(textBoxClass, "min-h-0 flex-1 overflow-y-auto px-gutter py-6")}>
+        <RecordTitle>Machine logins</RecordTitle>
         <section aria-labelledby="machine-code-heading" className="flex flex-col gap-3">
           <Heading id="machine-code-heading" size="section">
             Enter machine login code
