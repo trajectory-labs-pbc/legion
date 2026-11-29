@@ -297,7 +297,7 @@ export async function compiledDeclarations(classes: readonly string[]): Promise<
   return parseCss(compiler.build([...classes])).declarations;
 }
 
-const CLASS_NAME = new RegExp(String.raw`\.((?:${ESCAPE}|[\w-])+)`, "gi");
+const CLASS_NAME = new RegExp(String.raw`\.((?:${ESCAPE}|[\w-])+)`, "g");
 
 /** The class a compiled declaration came from: of the scanned classes the innermost selector that
  *  names one names, the longest. A variant's class holds the class its variant names, so

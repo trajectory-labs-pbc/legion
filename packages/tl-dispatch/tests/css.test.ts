@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { importedPath, parseCss, specificity } from "./css";
+import { ESCAPE, importedPath, parseCss, specificity } from "./css";
 
 describe("css reader", () => {
   test("an escaped paren or quote in a selector does not move a boundary", () => {
@@ -38,6 +38,12 @@ describe("css reader", () => {
     expect(specificity(".\\[\\&_svg\\:not\\(\\[class\\]\\)\\]\\:size-3 svg")).toBe(1001);
     expect(specificity(".\\31 a:hover")).toBe(2000);
     expect(specificity(".hover\\:border-primary:hover")).toBe(2000);
+  });
+
+  test("the escape pattern reads an upper-case hex escape whole, with or without the i flag", () => {
+    for (const flags of ["g", "gi"]) {
+      expect("\\6C ayer".replace(new RegExp(ESCAPE, flags), "x")).toBe("xayer");
+    }
   });
 
   test("reads an at-rule without a block as a statement, with its line", () => {
