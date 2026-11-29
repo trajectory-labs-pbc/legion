@@ -229,6 +229,15 @@ describe("Delivery", () => {
       "https://ci.example.com/runs/10",
     ]);
     expect(rows[0]?.getAttribute("target")).toBe("_blank");
+    // Each row leads with its state's glyph, named, as the app's other states are drawn.
+    const rowOf = (link: HTMLElement) => link.closest<HTMLElement>('[data-slot="list-row"]');
+    expect(
+      rows.map((row) =>
+        within(rowOf(row) ?? row)
+          .getByRole("img")
+          .getAttribute("aria-label")
+      )
+    ).toEqual(["Failed", "Running", "Deployed"]);
   });
 
   test("DLV-6 a window with no run says so under Runs", () => {
@@ -252,8 +261,8 @@ describe("Delivery", () => {
     const section = screen.getByRole("region", { name: "Deploys and merges" });
     expect(section.querySelector("canvas, [data-testid=delivery-chart]")).toBeNull();
     expect(pointsOf("Deploys and failed runs, each day")).toEqual([
-      "Nov 1: 1 deploy, target 1, 1 pull request shipped; 1 run failed: tests (met)",
-      "Nov 2: 0 deploys, target 1, 0 pull requests shipped (so far) (missed)",
+      "Nov 1: 1 deploy, target 1, 1 pull request shipped; 1 run failed: tests",
+      "Nov 2: 0 deploys, target 1, 0 pull requests shipped (so far)",
     ]);
     expect(pointsOf("Merges and pull requests waiting for production, each day")).toEqual([
       "Nov 1: 2 merged (1 api, 1 web); 1 waiting for production at the day's end",
@@ -266,6 +275,41 @@ describe("Delivery", () => {
     expect(merges.querySelectorAll(".fill-track")).toHaveLength(2);
     expect(within(section).getByText("Nov 1")).toBeTruthy();
     expect(within(section).getByText("Nov 2")).toBeTruthy();
+  });
+
+  test("each lane is on its own largest day: a day of none is the stub, a day of one a 4 px bar, and the target is words", () => {
+    const daily = [day("2026-11-01", 10), day("2026-11-02", 1), day("2026-11-03", 0)];
+    const scaled: DeliveryTimelineWithMeasures = {
+      ...busy,
+      measures: {
+        ...busy.measures,
+        targets: { ...busy.measures.targets, deploys_per_day: 20 },
+        measures: { ...busy.measures.measures, daily },
+      },
+    };
+    renderApp(<DeliveryBody data={scaled} />);
+    for (const name of ["Deploys and failed runs, each day", "Deploys each day"]) {
+      const chart = screen.getByRole("img", { name });
+      // No target line: a target of 20 at the top would leave one deploy a 1 px dash.
+      expect(chart.querySelector('[data-slot="bar-series-target"]')).toBeNull();
+      const points = [...chart.querySelectorAll('[data-slot="bar-series-point"]')];
+      expect(points.map((point) => point.getAttribute("data-kind"))).toEqual([
+        "neutral",
+        "neutral",
+        "empty",
+      ]);
+      const drawn = points.map((point) => point.querySelectorAll("rect")[1]);
+      expect(drawn.map((rect) => rect?.getAttribute("height"))).toEqual(["28", "4", "2"]);
+      expect(drawn.map((rect) => rect?.getAttribute("class"))).toEqual([
+        "fill-faint-foreground",
+        "fill-faint-foreground",
+        "fill-track",
+      ]);
+    }
+    const key = document.querySelector('[data-slot="delivery-timeline-key"]');
+    expect(key?.textContent).toBe(
+      "Deployed or mergedWaiting for productionTarget 20 deploys a day"
+    );
   });
 
   test("a window with no merge and no run draws no timeline, not an empty chart", () => {
@@ -412,6 +456,17 @@ describe("Delivery's window", () => {
     const form = await screen.findByRole("form", { name: "Custom range" });
     expect(within(form).getByLabelText("From").getAttribute("value")).toBe("2026-11-03");
     expect(within(form).getByLabelText("To").getAttribute("value")).toBe("2026-11-03");
+  });
+
+  test("the menu ends a window on the last day it holds any of, the day its chart ends on", () => {
+    const { unmount } = withAddress(
+      <WindowControl />,
+      "/delivery?from=2026-08-30T00:00:00Z&to=2026-09-27T20:00:00Z"
+    );
+    expect(screen.getByRole("button", { name: "Window: Aug 30 – Sep 27" })).toBeTruthy();
+    unmount();
+    withAddress(<WindowControl />, "/delivery?from=2026-08-30T00:00:00Z&to=2026-09-27T00:00:00Z");
+    expect(screen.getByRole("button", { name: "Window: Aug 30 – Sep 26" })).toBeTruthy();
   });
 
   test("DLV-4 a range that ends before it starts, or spans over 84 days, is refused and not written", async () => {

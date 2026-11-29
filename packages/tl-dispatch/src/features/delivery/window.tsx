@@ -15,11 +15,11 @@ import { type FormEvent, type ReactNode, useId, useState } from "react";
 import {
   customRange,
   deliveryWindow,
-  lastUtcDate,
   PRESET_LABELS,
   utcDate,
   WINDOW_PRESETS,
   type WindowChoice,
+  windowLastDay,
   windowSearch,
 } from "@/data/delivery";
 import { useAddress, usePageNavigate } from "@/navigation/hooks";
@@ -38,7 +38,7 @@ const dateText = (date: string) => DATE_TEXT.format(new Date(`${date}T00:00:00Z`
 function windowText(choice: WindowChoice): string {
   if (choice.kind === "preset") return PRESET_LABELS[choice.preset];
   const first = utcDate(choice.from);
-  const last = lastUtcDate(choice.to);
+  const last = windowLastDay(choice.to);
   return first === last ? dateText(first) : `${dateText(first)} – ${dateText(last)}`;
 }
 
@@ -114,7 +114,7 @@ function CustomRange({ value, onClose }: { value: WindowChoice; onClose: () => v
   const id = useId();
   const setWindow = useSetWindow();
   const [from, setFrom] = useState(value.kind === "custom" ? utcDate(value.from) : "");
-  const [to, setTo] = useState(value.kind === "custom" ? lastUtcDate(value.to) : "");
+  const [to, setTo] = useState(value.kind === "custom" ? windowLastDay(value.to) : "");
   const [refused, setRefused] = useState<string | null>(null);
   const apply = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

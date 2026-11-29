@@ -106,6 +106,23 @@ describe("BarSeries", () => {
     expect(bar?.getAttribute("height")).toBe("1");
   });
 
+  it("draws a value above 0 at least `least` units high, and a value of 0 one unit high", () => {
+    const { container } = render(
+      <BarSeries
+        floor={10}
+        label="Bars"
+        least={4}
+        points={[
+          { kind: "neutral", label: "one", value: 1 },
+          { kind: "neutral", label: "none", value: 0 },
+          { kind: "neutral", label: "ten", value: 10 },
+        ]}
+      />
+    );
+    const heights = columns(container).map((column) => bars(column)[0]?.getAttribute("height"));
+    expect(heights).toEqual(["4", "1", "28"]);
+  });
+
   it("draws every bar on the floor when the scale's top is 0", () => {
     const [bar] = only({ floor: 0, points: [{ kind: "neutral", label: "none", value: 0 }] });
     expect(bar?.getAttribute("y")).toBe("27");

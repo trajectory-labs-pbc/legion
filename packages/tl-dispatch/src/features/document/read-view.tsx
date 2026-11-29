@@ -144,7 +144,10 @@ export function DocumentReadView({ project, slug }: { project: string; slug: str
         title={read.data.name}
       >
         <DocumentAsks>
-          <article>
+          {/* Each section is its own body, whose heading meets its top edge: the sections are
+              24 px apart, the space a heading takes in the text (GP4), in block flow so an
+              ask's own margin meets it rather than adds to it. */}
+          <article className="space-y-6">
             <OpenAsks asks={asksAt(-1)} />
             {sections.map((section, index) => (
               <div

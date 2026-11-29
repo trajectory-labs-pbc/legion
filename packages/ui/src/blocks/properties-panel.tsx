@@ -88,8 +88,10 @@ function Property({
         className={cn(
           textVariants(),
           "flex min-w-0 flex-1 items-center gap-1.5 whitespace-nowrap",
-          // A chip's value takes its text's width, not a share of a width it has none of.
-          !stacked && "max-lg:flex-initial"
+          // A chip's value takes its text's width, not a share of a width it has none of. Its first
+          // part keeps its own left margin: a ref chip's pull to the text's edge would take that
+          // much from the value's width, and cut a short name.
+          !stacked && "max-lg:flex-initial max-lg:*:first:ml-0"
         )}
       >
         {empty ? (
