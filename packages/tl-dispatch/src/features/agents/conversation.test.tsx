@@ -395,6 +395,10 @@ describe("AgentConversation", () => {
     expect(mine?.className).toContain("items-end");
     expect(mine?.querySelector("footer")).toBeNull();
     const bubble = mine?.querySelector(".bg-muted") as HTMLElement;
+    // A speech bubble: the composer's 12 px corner, and a short line's height.
+    expect(bubble.className.split(" ")).toEqual(
+      expect.arrayContaining(["rounded-xl", "px-4", "py-2"])
+    );
     // A screen reader still reads the time, in the bubble; a pointer finds it in the tooltip.
     expect(bubble.querySelector("time")?.classList.contains("sr-only")).toBe(true);
     expect((await tooltipOf(bubble)).text).toBe(formatInstant(new Date(at)));

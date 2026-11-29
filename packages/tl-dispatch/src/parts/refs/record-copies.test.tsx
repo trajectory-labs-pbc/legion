@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { headerEndClass } from "@legion/ui/lib/header-styles";
 import { useNotices } from "@/stores/notices";
 import { appKeymap } from "@/upstream/keys";
 import { buildDispatchReference } from "@/upstream/routes";
@@ -52,6 +53,14 @@ describe("RecordCopies", () => {
     issue.unmount();
     const agent = mount(<RecordCopies id="0f3a" title="planner" />);
     expect(buttons(agent.container)).toEqual(["Copy ID", "Copy title"]);
+  });
+
+  test("its buttons sit apart by the header end's gap, as the bar's other buttons do", () => {
+    const { container } = mount(<RecordCopies id="0f3a" title="planner" />);
+    const copies = container.querySelector("[data-slot=record-copies]");
+    expect(copies?.className.split(" ")).toEqual(
+      expect.arrayContaining(headerEndClass.split(" ").filter((name) => name.startsWith("gap-")))
+    );
   });
 
   test("copies the link, the ID and the reference, and a toast says what it copied", async () => {

@@ -92,7 +92,9 @@ export function Message({
     );
   }
   const bubble = (
-    <div className={cn("flex max-w-5/6 min-w-0 flex-col gap-2 rounded-md bg-muted p-3", BODY)}>
+    <div
+      className={cn("flex max-w-5/6 min-w-0 flex-col gap-2 rounded-xl bg-muted px-4 py-2", BODY)}
+    >
       {named ? (
         <Text size="caption" tone="muted" weight="medium">
           {name}

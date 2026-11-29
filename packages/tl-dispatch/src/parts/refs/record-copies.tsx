@@ -70,7 +70,8 @@ export function RecordCopies({ link, id, reference, title }: Copies): ReactNode 
   };
   useRegisterCommands(appCatalog, "record", useCopyActions(texts));
   return (
-    <span className="flex shrink-0 items-center" data-slot="record-copies">
+    // The bar's own gap between its buttons, so the copies sit as evenly as the rest of its end.
+    <span className="flex shrink-0 items-center gap-1" data-slot="record-copies">
       {(Object.keys(DONE) as Copy[]).map((what) =>
         texts[what] === undefined ? null : (
           <CommandButton commandId={`record.${what}`} key={what} size="icon-sm" />
