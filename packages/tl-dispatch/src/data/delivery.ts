@@ -4,20 +4,17 @@ import { useEffect, useRef, useState } from "react";
 import { isDeliveryNotConfigured } from "@/upstream/api";
 import type {
   DeliveryPipelineResponse,
-  DeliveryPR,
   DeliveryRun,
   DeliveryTimelineWithMeasures,
 } from "@/upstream/contract";
 import { useSettled } from "@/upstream/data-hooks";
 import { useLiveSocketState } from "@/upstream/live";
 import {
-  colorKeyFor,
   customRange,
   DEFAULT_WINDOW_PRESET,
   type DeliveryFreshness,
   type FreshnessRow,
   liveWindow,
-  PLACEHOLDER_LABELS,
   readWindow,
   sourceFreshness,
   utcDate,
@@ -155,19 +152,6 @@ export function runsFailedFirst(data: DeliveryTimelineWithMeasures): DeliveryRun
 /** The Pipeline's measures, at the day `at` pins, else now. */
 export function usePipeline(at: string | undefined): Read<DeliveryPipelineResponse> {
   return useRead(pipelineQuery(at));
-}
-
-/** The repositories, busiest first: the order in which they take the series' colours. */
-export function reposByCount(data: DeliveryTimelineWithMeasures): string[] {
-  const counts = data.color_counts?.repo ?? {};
-  return Object.keys(counts)
-    .filter((repo) => !(repo in PLACEHOLDER_LABELS))
-    .sort((a, b) => (counts[b] ?? 0) - (counts[a] ?? 0));
-}
-
-/** The repository a merge is coloured by. */
-export function mergeRepo(pr: DeliveryPR): string {
-  return colorKeyFor(pr, "repo");
 }
 
 /** A failed run of a day, by the step that failed first. */

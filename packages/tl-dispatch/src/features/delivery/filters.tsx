@@ -16,6 +16,11 @@ import type { ReactNode } from "react";
 
 import { deliveryWindow, type WindowChoice, windowSearch } from "@/data/delivery";
 import {
+  type DeliveryDisplay,
+  deliveryDisplay,
+  deliveryDisplaySearch,
+} from "@/data/delivery-display";
+import {
   type DeliveryFacetField,
   type DeliveryFacetKey,
   type DeliveryFilters,
@@ -42,28 +47,38 @@ const ICONS: Record<DeliveryFacetKey, LucideIcon> = {
 /** What the search box finds a pull request by, as upstream's says. */
 const SEARCH_FIELDS = "Title or PR id";
 
-/** The Delivery page's address: its window and its filters, and the moves that set one and keep
- *  the other. Each writes the address in place, as upstream's page does, so Back leaves the page. */
+/** The Delivery page's address: its window, its filters and its display, and the moves that set
+ *  one and keep the others. Each writes the address in place, as upstream's page does, so Back
+ *  leaves the page. */
 export function useDeliveryAddress(): {
   window: WindowChoice;
   filters: DeliveryFilters;
+  display: DeliveryDisplay;
   setWindow: (choice: WindowChoice) => void;
   setFilters: (filters: DeliveryFilters) => void;
+  setDisplay: (display: DeliveryDisplay) => void;
 } {
   const { search } = useAddress();
   const navigate = usePageNavigate();
   const window = deliveryWindow(search);
   const filters = deliveryFilters(search);
-  const go = (choice: WindowChoice, next: DeliveryFilters) =>
+  const display = deliveryDisplay(search);
+  const go = (choice: WindowChoice, nextFilters: DeliveryFilters, nextDisplay: DeliveryDisplay) =>
     navigate(routes.delivery.delivery, {
-      search: { ...windowSearch(choice), ...deliveryFilterSearch(next) },
+      search: {
+        ...windowSearch(choice),
+        ...deliveryFilterSearch(nextFilters),
+        ...deliveryDisplaySearch(nextDisplay),
+      },
       replace: true,
     });
   return {
     window,
     filters,
-    setWindow: (choice) => go(choice, filters),
-    setFilters: (next) => go(window, next),
+    display,
+    setWindow: (choice) => go(choice, filters, display),
+    setFilters: (next) => go(window, next, display),
+    setDisplay: (next) => go(window, filters, next),
   };
 }
 

@@ -46,8 +46,8 @@ export interface FilterAction {
 }
 
 /** One field's values, each ticked while it is picked, under a box that narrows a long list by
- *  what is typed in it. */
-function FieldValues({
+ *  what is typed in it. A menu of the page's own can list a field's values with it too. */
+export function FilterValues({
   field,
   onPick,
 }: {
@@ -169,7 +169,7 @@ export function FilterMenu({
             ))}
           </>
         ) : (
-          <FieldValues field={chosen} onPick={(values) => onPick(chosen.id, values)} />
+          <FilterValues field={chosen} onPick={(values) => onPick(chosen.id, values)} />
         )}
       </DropdownMenuContent>
     </DropdownMenu>

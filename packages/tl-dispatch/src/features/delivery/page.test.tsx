@@ -10,6 +10,7 @@ import type {
   DeliveryRun,
   DeliveryTimelineWithMeasures,
 } from "@/data/delivery";
+import { deliveryDisplay } from "@/data/delivery-display";
 import type { DeliverySettings } from "@/data/delivery-settings";
 import { useAddress } from "@/navigation/hooks";
 import { api } from "@/upstream/api";
@@ -711,6 +712,161 @@ describe("Delivery's measures", () => {
       (cell) => cell.textContent
     );
     expect(missed).toEqual(["3", "75%", "0"]);
+  });
+});
+
+describe("Delivery's display", () => {
+  const crew = {
+    created_at: range.from,
+    created_by: { id: "octocat", kind: "user" as const },
+    updated_by: { id: "octocat", kind: "user" as const },
+    id: "g1",
+    name: "Crew",
+    sessions: ["s1"],
+    updated_at: range.from,
+  };
+  /** The busy window, its merges by two authors and two parent agents, counted by the server. */
+  const shown: DeliveryTimelineWithMeasures = {
+    ...busy,
+    color_counts: {
+      author: { ana: 2, bo: 1 },
+      component: {},
+      parent_agent: { "group:g1": 1, s8: 1, s9: 1 },
+      priority: {},
+      repo: { api: 2, web: 1 },
+    },
+    prs: [
+      pr(1, "api", {
+        deployed_at: "2026-11-01T10:00:00Z",
+        deployed_status: "deployed",
+        parent_agent: "s9",
+      }),
+      pr(2, "web", { author: "bo", parent_agent: "group:g1" }),
+      pr(3, "api", { merged_at: "2026-11-02T08:00:00Z", parent_agent: "s8", rework: true }),
+    ],
+    session_groups: [crew],
+  };
+  const param = (name: string) => new URLSearchParams(searchNow() ?? "").getAll(name);
+  /** What the merges' key names, each with its swatch's colour. */
+  const key = () =>
+    [...document.querySelectorAll('[data-slot="delivery-merge-key"] > span')].map((entry) => [
+      entry.textContent,
+      entry.firstElementChild?.className.match(/bg-[a-z0-9-]+/)?.[0],
+    ]);
+  /** Each merge row's number with its dot's colour, newest first. */
+  const dots = () =>
+    within(screen.getByRole("region", { name: "Merges" }))
+      .getAllByRole("link")
+      .map((row) => [
+        row.textContent?.match(/#\d+/)?.[0],
+        row
+          .closest(".group\\/list-row")
+          ?.querySelector(".rounded-full")
+          ?.className.match(/bg-[a-z0-9-]+/)?.[0],
+      ]);
+
+  test("DLV-31 the Display menu writes the colour, the lanes and the chosen agents, and keeps the window and the filters", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const live = fakeDeliveryLive(client);
+    renderApp(
+      <>
+        <DeliveryPage />
+        <Address />
+      </>,
+      { client, path: "/delivery?window=7d&repo=api" }
+    );
+    live.answer(await live.subscription("timeline"), shown);
+    await screen.findByRole("region", { name: "Source freshness" });
+    try {
+      const display = () => userEvent.click(screen.getByRole("button", { name: "Display" }));
+      await display();
+      await userEvent.click(await screen.findByRole("menuitemradio", { name: "Parent agent" }));
+      expect(param("colorBy")).toEqual(["parentAgent"]);
+      await userEvent.click(screen.getByRole("menuitemcheckbox", { name: "Swimlanes" }));
+      expect(param("lanes")).toEqual(["1"]);
+      // The page draws what the address names: a lane a parent agent.
+      expect(
+        screen
+          .getAllByRole("img", { name: /^Merges of .*, each day$/ })
+          .map((lane) => lane.getAttribute("aria-label"))
+      ).toEqual(["Merges of s9, each day", "Merges of Crew, each day", "Merges of s8, each day"]);
+      await userEvent.click(screen.getByRole("menuitem", { name: /^Own colour and lane/ }));
+      const values = await screen.findAllByRole("menuitemcheckbox", { name: /^Crew|^s9/ });
+      expect(values.map((value) => value.textContent)).toEqual(["Crew1", "s91"]);
+      await userEvent.click(values[0] as HTMLElement);
+      expect(param("agents")).toEqual(["group:g1"]);
+      expect(param("window")).toEqual(["7d"]);
+      expect(param("repo")).toEqual(["api"]);
+      await userEvent.keyboard("{Escape}");
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+      // A filter keeps the display.
+      await userEvent.click(screen.getByRole("button", { name: /^Remove the filter Repository/ }));
+      expect(param("repo")).toEqual([]);
+      expect(param("colorBy")).toEqual(["parentAgent"]);
+      expect(param("lanes")).toEqual(["1"]);
+      expect(param("agents")).toEqual(["group:g1"]);
+      // Repository is the default, which the address does not name, nor lanes once off.
+      await display();
+      await userEvent.click(await screen.findByRole("menuitemradio", { name: "Repository" }));
+      await userEvent.click(screen.getByRole("menuitemcheckbox", { name: "Swimlanes" }));
+      expect(param("colorBy")).toEqual([]);
+      expect(param("lanes")).toEqual([]);
+    } finally {
+      live.stop();
+    }
+  });
+
+  test("DLV-32 each merge takes its value's colour, busiest first, under a key that names each", () => {
+    renderApp(<DeliveryBody data={shown} display={deliveryDisplay("colorBy=author")} />);
+    expect(key()).toEqual([
+      ["ana", "bg-chart-1"],
+      ["bo", "bg-chart-2"],
+    ]);
+    expect(dots()).toEqual([
+      ["#3", "bg-chart-1"],
+      ["#1", "bg-chart-1"],
+      ["#2", "bg-chart-2"],
+    ]);
+  });
+
+  test("DLV-32 a placeholder value is faint, as no value of its own", () => {
+    renderApp(<DeliveryBody data={shown} display={deliveryDisplay("colorBy=priority")} />);
+    expect(key()).toEqual([["No issue", "bg-faint-foreground"]]);
+  });
+
+  test("DLV-33 coloured by parent agent, the chosen ones take the colours and the rest share Other", () => {
+    renderApp(
+      <DeliveryBody data={shown} display={deliveryDisplay("colorBy=parentAgent&agents=group:g1")} />
+    );
+    expect(key()).toEqual([
+      ["Crew", "bg-chart-1"],
+      ["Other", "bg-muted-foreground"],
+    ]);
+    expect(dots().map(([, dot]) => dot)).toEqual([
+      "bg-muted-foreground",
+      "bg-muted-foreground",
+      "bg-chart-1",
+    ]);
+  });
+
+  test("DLV-34 with swimlanes, the days split the merges into one lane a value, and what waits takes its own", () => {
+    renderApp(<DeliveryBody data={shown} display={deliveryDisplay("lanes=1")} />);
+    expect(screen.queryByRole("img", { name: /^Merges and pull requests waiting/ })).toBeNull();
+    expect(pointsOf("Merges of api, each day")).toEqual([
+      "Nov 1: api, 1 merged",
+      "Nov 2: api, 1 merged (so far)",
+    ]);
+    expect(pointsOf("Merges of web, each day")).toEqual([
+      "Nov 1: web, 1 merged",
+      "Nov 2: web, 0 merged (so far)",
+    ]);
+    expect(pointsOf("Pull requests waiting for production, each day")).toEqual([
+      "Nov 1: 1 waiting for production at the day's end",
+      "Nov 2: 2 waiting for production at the day's end (so far)",
+    ]);
+    const lanes = within(screen.getByRole("region", { name: "Deploys and merges" }));
+    expect(lanes.getByText("api").firstElementChild?.className).toContain("bg-chart-1");
   });
 });
 

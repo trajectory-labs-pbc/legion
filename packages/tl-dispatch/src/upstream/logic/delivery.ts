@@ -1,6 +1,11 @@
 // Upstream's delivery logic, unchanged. Only src/data reads it.
 
-export { colorKeyFor } from "@upstream-dispatch/features/delivery/lib/colorScale";
+export {
+  COLOR_COUNT_KEYS,
+  COLOR_FACET_OPTIONS,
+  type ColorFacet,
+  colorKeyFor,
+} from "@upstream-dispatch/features/delivery/lib/colorScale";
 export {
   DEPLOYED_LABELS,
   type DeployedFacet,
@@ -17,6 +22,15 @@ export {
   type FreshnessRow,
   sourceFreshness,
 } from "@upstream-dispatch/features/delivery/lib/freshness";
+export {
+  foldLanes,
+  type Lane,
+  LEFT_AXIS_WIDTH,
+  MERGES_LANE,
+  MIN_LANE_WIDTH_PX,
+  OTHER_LANE,
+  RIGHT_SLIDER_WIDTH,
+} from "@upstream-dispatch/features/delivery/lib/lanes";
 export { parentAgentLabel } from "@upstream-dispatch/features/delivery/lib/parentAgent";
 export { storedSessionTitle } from "@upstream-dispatch/features/delivery/lib/sessionTitles";
 export {

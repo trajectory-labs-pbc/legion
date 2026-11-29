@@ -15,20 +15,35 @@ import {
   type DeliveryTimelineWithMeasures,
   dayWindow,
   deliveryDays,
-  mergeRepo,
   type RunOutcome,
-  reposByCount,
   runOutcome,
   runsFailedFirst,
   useDeliveryTimeline,
 } from "@/data/delivery";
-import { deliveryFacetFields, facetPicked } from "@/data/delivery-filters";
+import {
+  agentOptions,
+  type DeliveryDisplay,
+  deliveryDisplay,
+  laneMerges,
+  type MergeColour,
+  mergeColours,
+  mergeLanes,
+  mergeValue,
+  valueNames,
+} from "@/data/delivery-display";
+import {
+  type DeliveryFilters,
+  deliveryFacetFields,
+  deliveryFilters,
+  facetPicked,
+} from "@/data/delivery-filters";
 import { useAddress } from "@/navigation/hooks";
 import { DeliverySettingsForm } from "@/parts/delivery-settings";
 import { PullRequestLink, PullRequestRef } from "@/parts/refs";
 import { SourceFreshness } from "@/parts/source-freshness";
 import { useDocumentTitle } from "@/upstream/shell";
 import { Definitions, failureRateBreakdown, finePercentText, UnownedP0 } from "./definitions";
+import { DisplayMenu, MERGE_COLOURS, MergeDot, MergeKey, swatchOf } from "./display";
 import { DeliveryFilterChips, DeliveryFilterControls, useDeliveryAddress } from "./filters";
 import {
   ChartSlot,
@@ -52,8 +67,6 @@ import { useSetWindow, useWindowControl } from "./window";
 export { PipelinePage } from "./pipeline";
 
 /** The series' colours, in the order the busiest repositories take them. */
-const SERIES_DOTS = ["bg-chart-1", "bg-chart-2", "bg-chart-3", "bg-chart-4", "bg-chart-5"];
-
 /** A verdict in words, for a figure that is not the card's own: "met" or "missed". */
 const metText = (met: boolean) => (met ? "met" : "missed");
 
@@ -184,19 +197,17 @@ function Measures({ data }: { data: DeliveryTimelineWithMeasures }): ReactNode {
   );
 }
 
-/** A merged pull request as one row: its repository's colour, its number and title, then its
- *  repository by name, whether it reached production, and when it merged. Below 768 px the end
- *  keeps one part, the time, else the state, so the title keeps its room. The row opens the pull
- *  request. */
+/** A merged pull request as one row: the colour of its value for the display's facet, its number
+ *  and title, then its repository, whether it reached production, and when it merged. Below
+ *  768 px the end keeps one part, the time, else the state, so the title keeps its room. The row
+ *  opens the pull request. */
 function MergeRow({
   pr,
-  repo,
-  dot,
+  colour,
   now,
 }: {
   pr: DeliveryPR;
-  repo: string;
-  dot: string;
+  colour: MergeColour;
   now: Date;
 }): ReactNode {
   const deployed = pr.deployed_status.replace("_", " ");
@@ -205,7 +216,7 @@ function MergeRow({
       end={
         <span className="flex items-center gap-2">
           <Text className="hidden md:inline" size="caption" tone="muted">
-            {repo}
+            {pr.repo}
           </Text>
           <Text
             className={pr.merged_at === null ? undefined : "hidden md:inline"}
@@ -217,7 +228,7 @@ function MergeRow({
           {pr.merged_at === null ? null : <Time now={now} value={new Date(pr.merged_at)} />}
         </span>
       }
-      leading={<span aria-hidden className={cn("size-2 shrink-0 rounded-full", dot)} />}
+      leading={<MergeDot colour={colour} />}
       render={<PullRequestLink url={pr.url} />}
       // Plain: the row is the link. No glyph: every row here is a pull request, and the dot is
       // the row's one mark.
@@ -274,23 +285,55 @@ function RunRow({ run, now }: { run: DeliveryRun; now: Date }): ReactNode {
   );
 }
 
+const NO_DISPLAY = deliveryDisplay("");
+const NO_FILTERS = deliveryFilters("");
+
+/** With swimlanes on, the timeline's lane for each value, in its colour, with its merges a day. */
+function timelineLanes(
+  data: DeliveryTimelineWithMeasures,
+  days: readonly { day: string }[],
+  display: DeliveryDisplay,
+  filters: DeliveryFilters,
+  colourOf: (value: string) => MergeColour
+) {
+  if (!display.lanes) return undefined;
+  const prs = data.prs ?? [];
+  const lanes = mergeLanes(data, prs, display, filters);
+  const counts = laneMerges(days, prs, display, lanes);
+  return lanes.map((lane) => ({
+    key: lane.key,
+    label: lane.label,
+    // Other's key is no value, so it takes the colour the values left out share.
+    swatch: swatchOf(colourOf(lane.key)),
+    counts: counts.get(lane.key) ?? [],
+  }));
+}
+
 /** The window's measures, its days of deploys and merges, its runs, failed first, and its merges,
  *  newest first, each as the filters leave them (`filtered`, when any is set). The days show only
- *  when the window has a merge or a run to draw, and a click on one narrows the window to it. */
+ *  when the window has a merge or a run to draw, and a click on one narrows the window to it. The
+ *  merges take the colours of their values for the display's facet, under a key, and with
+ *  swimlanes the days split the merges into one lane a value. */
 export function DeliveryBody({
   data,
   filtered = false,
+  display = NO_DISPLAY,
+  filters = NO_FILTERS,
 }: {
   data: DeliveryTimelineWithMeasures;
   filtered?: boolean;
+  display?: DeliveryDisplay;
+  filters?: DeliveryFilters;
 }): ReactNode {
   const [now] = useState(() => new Date());
   const setWindow = useSetWindow();
   const runs = runsFailedFirst(data);
-  const repos = reposByCount(data);
-  const slot = (repo: string) => Math.max(0, repos.indexOf(repo)) % SERIES_DOTS.length;
   const prs = data.prs ?? [];
   const merges = [...prs].sort((a, b) => (b.merged_at ?? "").localeCompare(a.merged_at ?? ""));
+  const colourOf = mergeColours(data, display, MERGE_COLOURS);
+  const names = valueNames(data, prs, display);
+  const values = [...new Set(prs.map((pr) => mergeValue(pr, display)))];
+  const days = deliveryDays(data);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-gutter py-6 *:shrink-0">
       <div className="flex flex-col gap-3">
@@ -303,7 +346,8 @@ export function DeliveryBody({
             Deploys and merges
           </Heading>
           <DeliveryTimeline
-            days={deliveryDays(data)}
+            days={days}
+            lanes={timelineLanes(data, days, display, filters, colourOf)}
             onDay={(day) => {
               const choice = dayWindow(day);
               if (choice !== null) setWindow(choice);
@@ -339,17 +383,25 @@ export function DeliveryBody({
               : "Nothing merged in this window."}
           </Text>
         ) : (
-          <div className="-mx-gutter">
-            {merges.map((pr) => (
-              <MergeRow
-                dot={SERIES_DOTS[slot(mergeRepo(pr))] ?? "bg-chart-1"}
-                key={pr.id}
-                now={now}
-                pr={pr}
-                repo={mergeRepo(pr)}
-              />
-            ))}
-          </div>
+          <>
+            <MergeKey
+              entries={values.map((value) => ({
+                key: value,
+                label: names.get(value) ?? value,
+                colour: colourOf(value),
+              }))}
+            />
+            <div className="-mx-gutter">
+              {merges.map((pr) => (
+                <MergeRow
+                  colour={colourOf(mergeValue(pr, display))}
+                  key={pr.id}
+                  now={now}
+                  pr={pr}
+                />
+              ))}
+            </div>
+          </>
         )}
       </section>
     </div>
@@ -391,7 +443,7 @@ export function DeliveryPage(): ReactNode {
   useDocumentTitle("Delivery · Dispatch");
   const { search } = useAddress();
   const { read, answeredAt } = useDeliveryTimeline(search);
-  const { filters, setFilters } = useDeliveryAddress();
+  const { filters, setFilters, display, setDisplay } = useDeliveryAddress();
   const fields = deliveryFacetFields(read.state === "ready" ? read.data : NO_FACETS, filters);
   const { control, range } = useWindowControl();
   const notSetUp = isNotSetUp(read);
@@ -408,6 +460,14 @@ export function DeliveryPage(): ReactNode {
                 filters={filters}
                 onChange={setFilters}
                 onEditGroups={read.state === "ready" ? () => setEditingGroups(true) : undefined}
+              />
+              <DisplayMenu
+                agents={agentOptions(
+                  read.state === "ready" ? read.data : undefined,
+                  display.agents
+                )}
+                display={display}
+                onChange={setDisplay}
               />
               {control}
             </>
@@ -432,7 +492,9 @@ export function DeliveryPage(): ReactNode {
           <>
             <DeliveryBody
               data={data}
+              display={display}
               filtered={facetPicked(filters) || filters.search.trim() !== ""}
+              filters={filters}
             />
             <SourceFreshness freshness={data.freshness} readAtMs={answeredAt} />
           </>
