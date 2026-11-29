@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { act, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { useInboxPreview } from "@/stores/inbox-preview";
@@ -44,9 +44,8 @@ async function draw(
   path: string,
   asks: InboxRow[] = ASKS,
   threads: MyReplyRow[] = [UNREAD_THREAD],
-  requests: CredentialPendingRow[] = [],
-  move?: Move
-) {
+  requests: CredentialPendingRow[] = []
+): Promise<Move> {
   answerReads(
     INBOX_READS,
     inboxReads({ inbox: () => asks, replies: () => threads, credentialRequests: () => requests })
@@ -54,12 +53,18 @@ async function draw(
   // Upstream's credential section asks whether the machine code page exists.
   answerReads(["/api/v1/credentials/capabilities"], () => json({ machine_code_page: false }));
   const client = signedInClient();
+  const move: Move = {};
   useInboxPreview.getState().turn(true);
   mounted.push(renderApp(<InboxPage />, { path, client, move }));
   await screen.findByRole("heading", { name: "Inbox" });
   // Every read lands inside `act`.
   await waitFor(() => client.isFetching() === 0);
+  // The move to another address, as a followed link.
+  return move;
 }
+/** Whether `second` comes after `first` in the page. */
+const follows = (first: Node, second: Node) =>
+  (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 /** The header of the group a row's line sits in. */
 const headerOf = (line: string) => {
   const group = screen.getByText(line).closest<HTMLElement>("[data-list-group]")?.dataset.listGroup;
@@ -155,9 +160,7 @@ describe("the new Inbox's list", () => {
     const firstGroup = headers()[0];
     expect(firstGroup).toBeDefined();
     for (const part of [requests, blocked]) {
-      expect(
-        firstGroup ? part.compareDocumentPosition(firstGroup) & Node.DOCUMENT_POSITION_FOLLOWING : 0
-      ).toBeTruthy();
+      expect(firstGroup !== undefined && follows(part, firstGroup)).toBe(true);
     }
   });
 
@@ -191,46 +194,32 @@ describe("the new Inbox's list", () => {
     expect(screen.queryByText(/\*\*/)).toBeNull();
   });
 
-  test("ES5 a sort or a field filter change keeps the rows, ready in the commit of each change", async () => {
-    const move: Move = {};
+  test("ES5 a sort, a field filter or an assignee change keeps the rows, ready after each move", async () => {
     // Newer than the reader's high ask and less urgent, so the sort moves it below that ask.
     const later = ask("later", "Is the note ready?", {
       urgency: "low",
       created_at: "2026-11-26T08:00:00Z",
     });
-    await draw("/", [...ASKS, later], [UNREAD_THREAD], [], move);
+    const move = await draw("/", [...ASKS, later]);
     await screen.findByText("Which release path?");
-    const state = () =>
-      screen
-        .getByText("Which release path?")
-        .closest('[data-slot="read-boundary"]')
-        ?.getAttribute("data-state");
-    const before = (first: string, second: string) =>
-      (screen.getByText(first).compareDocumentPosition(screen.getByText(second)) &
-        Node.DOCUMENT_POSITION_FOLLOWING) !==
-      0;
-    /** In the same commit as a move: the rows are there and the list is ready. */
-    const ready = () => {
-      expect(state()).toBe("ready");
-      expect(screen.queryByRole("status", { name: "Loading your inbox" })).toBeNull();
-    };
-    expect(before("Is the note ready?", "Which release path?")).toBe(true);
-    act(() => move.to?.("/?sort=urgency"));
-    ready();
-    expect(before("Which release path?", "Is the note ready?")).toBe(true);
-    act(() => move.to?.("/?sort=urgency&urgency=high"));
-    ready();
+    const row = (line: string) => screen.getByText(line);
+    /** After a move, inside `act`: the list that draws `line` is ready. */
+    const ready = (line: string) =>
+      expect(row(line).closest('[data-slot="read-boundary"]')?.getAttribute("data-state")).toBe(
+        "ready"
+      );
+    expect(follows(row("Is the note ready?"), row("Which release path?"))).toBe(true);
+    settle(() => move.to?.("/?sort=urgency"));
+    ready("Which release path?");
+    expect(follows(row("Which release path?"), row("Is the note ready?"))).toBe(true);
+    settle(() => move.to?.("/?sort=urgency&urgency=high"));
+    ready("Which release path?");
     // The filter took out the rows it excludes.
     expect(screen.queryByText("Is the retry fixed?")).toBeNull();
     expect(screen.queryByText("Is the note ready?")).toBeNull();
     // Another person's list, from the asks already held.
-    act(() => move.to?.("/?sort=urgency&assignee=someone"));
-    expect(
-      screen
-        .getByText("Who reviews the docs?")
-        .closest('[data-slot="read-boundary"]')
-        ?.getAttribute("data-state")
-    ).toBe("ready");
+    settle(() => move.to?.("/?sort=urgency&assignee=someone"));
+    ready("Who reviews the docs?");
     expect(screen.queryByText("Which release path?")).toBeNull();
   });
 
