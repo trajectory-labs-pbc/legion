@@ -286,6 +286,12 @@ const REFUSED: readonly [string, string, string][] = [
   // width of a variant Tailwind puts after the shorthand.
   ["tsx", '<p className="!border-l-4 [border:solid_var(--primary)]">', "coloured left border"],
   ["tsx", '<p className="md:border-l-4 [border:solid_var(--primary)]">', "coloured left border"],
+  // A `var()` with a fallback is one value of a `border-width`.
+  [
+    "css",
+    ".r { border-width: 0 0 0 var(--w, 4px); border-color: var(--primary); }",
+    "coloured left border",
+  ],
   // In a class list, of two equal declarations for one edge the later in the compiled CSS wins:
   // Tailwind puts `[border-color:...]` before `border-primary`.
   [

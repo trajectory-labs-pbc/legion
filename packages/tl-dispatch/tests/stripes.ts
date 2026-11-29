@@ -26,12 +26,18 @@ function colouredEdge(property: string, value: string): boolean {
   return names.some((name) => !NEUTRAL_EDGE.has(name));
 }
 
+/** A box value's sides, a `var()` with a fallback being one, and which of them is the left
+ *  edge's: of two or three values the second, of four the fourth. */
+function sidesOf(value: string): { sides: string[]; left: number } {
+  const sides = split(value, " ").filter((side) => side !== "");
+  return { sides, left: sides.length === 4 ? 3 : sides.length > 1 ? 1 : 0 };
+}
+
 /** Whether a `border-width` value gives the left edge a width the right edge lacks. */
 function leftWidthOf(value: string): boolean {
-  const sides = value.trim().split(/\s+/);
-  const left = sides[sides.length === 1 ? 0 : sides.length === 4 ? 3 : 1];
-  const right = sides[sides.length === 1 ? 0 : 1];
-  return left !== undefined && left !== right && !ZERO.test(left);
+  const { sides, left } = sidesOf(value);
+  const width = sides[left];
+  return width !== undefined && width !== sides[Math.min(1, sides.length - 1)] && !ZERO.test(width);
 }
 
 /** The classes that draw a left edge, those that take its width away, those that give every edge
@@ -83,9 +89,7 @@ export function collectStripe(
     (colouredEdge(property, value) ? stripes.edgeColours : stripes.neutralEdges).add(name);
   }
   if (property === "border-color") {
-    // Of two or three values the second is the left edge's, of four the fourth.
-    const sides = split(value, " ").filter((side) => side !== "");
-    const at = sides.length === 4 ? 3 : sides.length > 1 ? 1 : 0;
+    const { sides, left: at } = sidesOf(value);
     const left = sides[at] ?? value;
     const others = sides.filter((_, index) => index !== at);
     if (sides.length > 1 && !colouredEdge(property, left)) {
