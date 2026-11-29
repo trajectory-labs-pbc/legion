@@ -59,7 +59,9 @@ describe("cn", () => {
     );
     expect(
       unknown.map(
-        (alias) => `${alias}: add its namespace to GROUPS here and to NAMESPACES in cn-tables.ts`
+        (alias) =>
+          `${alias}: cn cannot merge its classes: name it --<namespace>-<name> with that namespace` +
+          " in GROUPS here and in NAMESPACES in cn-tables.ts, or remove it"
       )
     ).toEqual([]);
   });
