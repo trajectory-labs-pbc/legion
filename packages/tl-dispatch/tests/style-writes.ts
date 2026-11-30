@@ -37,7 +37,13 @@ function propertyOfName(name: string): string {
   return name.toLowerCase();
 }
 
-const STYLE_NAME = /(^|_)(styles?|css|sx|STYLES?|SX)$|(Styles?|Css|CSS|Sx|SX)$/;
+/**
+ * A name, of a variable or a key, whose last word is style, styles, css or sx: lower-case as the
+ * whole name or after `_` (`style`, `row_css`), or capitalised or upper-case at its end
+ * (`rowStyle`, `rowCSS`, `ROW_STYLE`, `ROWSTYLE`, `BOXSX`). A lower-case compound such as
+ * `lifestyle` names no style.
+ */
+const STYLE_NAME = /(^|_)(styles?|css|sx)$|(Styles?|Css|Sx|STYLES?|CSS|SX)$/;
 
 /** `el[name]` as `el.style` or `el['style']`, however it is wrapped; `name` is `style` or
  *  `attributeStyleMap`. */
@@ -87,7 +93,7 @@ function isStyleObject(node: ts.ObjectLiteralExpression): boolean {
   if (ts.isPropertyAssignment(parent)) {
     // A value of a record of styles, as `Record<string, CSSProperties>` holds, is a style too.
     return (
-      /^(style|styles|css|sx)$/i.test(parent.name.getText()) ||
+      STYLE_NAME.test(parent.name.getText()) ||
       placeOf(parent.parent).types.some(
         (type) => ts.isTypeReferenceNode(type) && namesCSSProperties(type.typeArguments?.at(-1))
       )
