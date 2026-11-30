@@ -16,6 +16,9 @@ interface MarkdownProps
    *  card or a chat turn. */
   size?: "reading" | "compact";
   className?: string;
+  /** Hears each paint of the body, with the element it painted into, such as for a page's outline
+   *  of its headings. */
+  onPainted?: (body: HTMLElement) => void;
 }
 
 const loadHighlighter = () => import("./highlight");
@@ -50,13 +53,21 @@ function highlightBlocks(blocks: readonly CodeHost[]): void {
  *  the UI package's Markdown typography (`legion-markdown`) and the fork's additions for
  *  upstream's body (`src/markdown.css`). Each code block gets a bar with its language and a copy
  *  of its code, and its code is highlighted when its fence names a language. */
-export function Markdown({ size = "compact", className, ...body }: MarkdownProps): ReactNode {
+export function Markdown({
+  size = "compact",
+  className,
+  onPainted,
+  ...body
+}: MarkdownProps): ReactNode {
   const root = useRef<HTMLDivElement | null>(null);
   const [blocks, setBlocks] = useState<readonly CodeHost[]>([]);
+  const painted = useRef(onPainted);
+  painted.current = onPainted;
   const find = useCallback((element: HTMLElement) => {
     const found = codeHosts(element);
     setBlocks((before) => (sameHosts(before, found) ? before : found));
     highlightBlocks(found);
+    painted.current?.(element);
   }, []);
   // A stored text is painted in the commit that mounts it, before this element's ref is set, so
   // the ref finds that paint's blocks; every later paint calls `onRendered`.

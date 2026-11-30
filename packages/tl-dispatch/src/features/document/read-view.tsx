@@ -1,11 +1,18 @@
+import { Outline, type OutlineItem } from "@legion/ui/blocks/outline";
 import { RecordHeader } from "@legion/ui/blocks/record-header";
 import { RecordView } from "@legion/ui/blocks/record-view";
-import { Button } from "@legion/ui/components/button";
-import { Text } from "@legion/ui/components/text";
 import { recordOutlineClass } from "@legion/ui/lib/record-frame";
 import { cn } from "@legion/ui/lib/utils";
 import { PencilIcon } from "lucide-react";
-import { type ReactNode, useRef } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { defineActions } from "@/commands/actions";
 import { appCatalog } from "@/commands/app-catalog";
@@ -13,9 +20,9 @@ import { commandStore } from "@/commands/command-store";
 import { HotkeyTooltip } from "@/commands/hotkey-tooltip";
 import { useCommand } from "@/commands/use-command";
 import { useRegisterCommands } from "@/commands/use-register-commands";
-import { type Ask, treeSections, useDocumentRead } from "@/data/document-read";
+import { type Ask, type DisplayTree, treeSections, useDocumentRead } from "@/data/document-read";
 import { RecordSkeleton } from "@/loading/page-skeleton";
-import { usePageNavigate } from "@/navigation/hooks";
+import { useAddressHash, usePageNavigate } from "@/navigation/hooks";
 import { routes } from "@/navigation/routes";
 import { Markdown } from "@/parts/markdown";
 import { PageFailure } from "@/parts/read-view";
@@ -23,7 +30,16 @@ import { DocumentBreadcrumb, RecordCopies, recordHref } from "@/parts/refs";
 import { HeaderButton } from "@/parts/view-header";
 
 import { DocumentAsk, DocumentAsks } from "./ask";
-import { documentSections, sectionOf, withoutTitle } from "./sections";
+import {
+  ContentsMenu,
+  OUTLINE_LEAST,
+  outlineItems,
+  paintedHeadings,
+  sameItems,
+  scrollToHeading,
+  useHeadingInView,
+} from "./outline";
+import { sectionOf, withoutTitle } from "./sections";
 
 const useReadActions = defineActions(appCatalog, "document-read", (edit: () => void) => ({
   edit: { run: edit },
@@ -33,49 +49,39 @@ function OpenAsks({ asks }: { asks: readonly Ask[] }): ReactNode {
   return asks.map((ask) => <DocumentAsk ask={ask} key={ask.id} />);
 }
 
-/** The document's headings at its right from 1280 px; a click scrolls to the section. A document
- *  with no headings keeps the column, empty, so its title stays where the skeleton drew it (IV2). */
-function Outline({
-  sections,
+/** The document's headings at its right from 1280 px, the section in view marked; a click
+ *  scrolls to its heading. A document with fewer headings keeps the column, empty, so its title
+ *  stays where the skeleton drew it (IV2). */
+function OutlineColumn({
+  article,
+  headings,
   onPick,
 }: {
-  sections: readonly { readonly heading: string | undefined }[];
-  onPick: (index: number) => void;
+  article: RefObject<HTMLElement | null>;
+  headings: readonly OutlineItem[];
+  onPick: (id: string) => void;
 }): ReactNode {
-  const headed = sections.flatMap((section, index) =>
-    section.heading === undefined ? [] : [{ heading: section.heading, index }]
-  );
-  if (headed.length === 0) {
+  const current = useHeadingInView(article, headings);
+  if (headings.length < OUTLINE_LEAST) {
     return <div aria-hidden className={cn(recordOutlineClass, "hidden xl:block")} />;
   }
   return (
-    <nav
-      aria-label="Outline"
-      className={cn(recordOutlineClass, "sticky top-6 hidden flex-col gap-1 self-start xl:flex")}
-    >
-      <Text className="px-2 pb-1" size="caption" tone="muted" weight="medium">
-        On this page
-      </Text>
-      {headed.map(({ heading, index }) => (
-        <Button
-          className="justify-start truncate"
-          key={index}
-          onClick={() => onPick(index)}
-          size="sm"
-          variant="ghost"
-        >
-          {heading}
-        </Button>
-      ))}
-    </nav>
+    <Outline
+      className={cn(recordOutlineClass, "sticky top-6 hidden self-start xl:flex")}
+      current={current}
+      items={headings}
+      onPick={onPick}
+    />
   );
 }
 
 /**
  * A project document's read view: its Markdown at the reading size, less an opening heading that
  * repeats the title, each open ask after the
- * section it quotes (or at the top when it quotes none), and an outline of its sections at the
- * right from 1280 px. Edit opens upstream's live editor on the same address.
+ * section it quotes (or at the top when it quotes none), and, once it has three headings, an
+ * outline of them at the right from 1280 px and a Contents menu below. An address that names a
+ * heading (`#id`) opens at it, and a pick names its heading in the address. Edit opens upstream's
+ * live editor on the same address.
  */
 /** Edit, a header control: its words from 768 px, and on a phone its pencil, so the way back
  *  keeps its words. It runs the command its key runs, and shows while that command is on. */
@@ -93,11 +99,58 @@ function EditButton(): ReactNode {
   );
 }
 
+/**
+ * The document's text less its title, and its bodies. Each section is its own body, cut from the
+ * tree the server read the whole text into, so a footnote or a link defined in another section
+ * keeps its reading. A text with no tree, from a server of the build before, is one body, so
+ * every definition in it serves all of it.
+ */
+function bodiesOf(markdown: string, name: string, tree: DisplayTree | undefined) {
+  const text = withoutTitle(markdown, name);
+  const sections =
+    tree === undefined
+      ? [{ heading: undefined, markdown: text, tree: undefined }]
+      : treeSections(tree, name).map((section) => ({
+          heading: section.heading,
+          markdown: section.words,
+          tree: section.tree,
+        }));
+  return { text, sections };
+}
+
 export function DocumentReadView({ project, slug }: { project: string; slug: string }) {
   const read = useDocumentRead(project, slug);
   const navigate = usePageNavigate();
-  const sectionElements = useRef(new Map<number, HTMLElement>());
   const article = useRef<HTMLElement>(null);
+  const [headings, setHeadings] = useState<readonly OutlineItem[]>([]);
+  // A section's text paints while the page commits, before the article's ref is set, so the
+  // headings are read once the commit is done.
+  const painted = useCallback(() => {
+    queueMicrotask(() => {
+      if (article.current === null) return;
+      const found = outlineItems(paintedHeadings(article.current));
+      setHeadings((before) => (sameItems(before, found) ? before : found));
+    });
+  }, []);
+  const [hash, replaceHash] = useAddressHash();
+  const scrolledTo = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (hash === "" || scrolledTo.current === hash) return;
+    if (headings.some((heading) => heading.id === hash)) {
+      scrolledTo.current = hash;
+      scrollToHeading(article.current, hash);
+    }
+  }, [hash, headings]);
+  const pick = (id: string) => {
+    scrolledTo.current = id;
+    if (scrollToHeading(article.current, id)) replaceHash(id);
+  };
+  const ready = read.state === "ready" ? read.data : undefined;
+  // A new tree repaints its body, so the cut is kept while the text is the same.
+  const { text, sections } = useMemo(
+    () => bodiesOf(ready?.markdown ?? "", ready?.name ?? "", ready?.tree),
+    [ready?.markdown, ready?.name, ready?.tree]
+  );
   useRegisterCommands(
     appCatalog,
     "document-read",
@@ -125,43 +178,19 @@ export function DocumentReadView({ project, slug }: { project: string; slug: str
     );
   }
 
-  const { id, markdown, name, tree } = read.data;
-  const text = withoutTitle(markdown, name);
+  const { id, tree } = read.data;
   const source = { kind: "artifact", id, issue: undefined } as const;
-  // Each section is its own body, cut from the tree the server read the whole text into, so a
-  // footnote or a link defined in another section keeps its reading. A text with no tree, from a
-  // server of the build before, is one body, so every definition in it serves all of it.
-  const sections =
-    tree === undefined
-      ? [{ heading: undefined, markdown: text, tree: undefined }]
-      : treeSections(tree, name).map((section) => ({
-          heading: section.heading,
-          markdown: section.words,
-          tree: section.tree,
-        }));
-  const headings = tree === undefined ? documentSections(text) : sections;
   const placed = read.data.asks.map((ask) => ({
     ask,
     at: tree === undefined ? -1 : sectionOf(sections, ask.anchor?.quote),
   }));
-  const pick = (index: number) => {
-    if (tree !== undefined) {
-      sectionElements.current.get(index)?.scrollIntoView({ block: "start" });
-      return;
-    }
-    const heading = headings.at(index)?.heading;
-    const found = [...(article.current?.querySelectorAll("h2") ?? [])].find(
-      (element) => element.textContent?.trim() === heading
-    );
-    found?.scrollIntoView({ block: "start" });
-  };
   const asksAt = (index: number) =>
     placed.filter((entry) => entry.at === index).map((entry) => entry.ask);
 
   return (
     <section className="flex min-h-0 flex-1 flex-col" data-testid="document-read-view">
       <RecordView
-        aside={<Outline onPick={pick} sections={headings} />}
+        aside={<OutlineColumn article={article} headings={headings} onPick={pick} />}
         header={
           <RecordHeader
             breadcrumb={breadcrumb}
@@ -171,6 +200,9 @@ export function DocumentReadView({ project, slug }: { project: string; slug: str
                   link={recordHref.document(project, slug)}
                   reference={{ kind: "document", project, slug }}
                 />
+                {headings.length < OUTLINE_LEAST ? null : (
+                  <ContentsMenu headings={headings} onPick={pick} />
+                )}
                 <EditButton />
               </>
             }
@@ -185,17 +217,11 @@ export function DocumentReadView({ project, slug }: { project: string; slug: str
           <article className="space-y-6" ref={article}>
             <OpenAsks asks={asksAt(-1)} />
             {sections.map((section, index) => (
-              <div
-                className="scroll-mt-6"
-                // The sections come from the text, in its order, and have no other identity.
-                key={index}
-                ref={(element) => {
-                  if (element === null) sectionElements.current.delete(index);
-                  else sectionElements.current.set(index, element);
-                }}
-              >
+              // The sections come from the text, in its order, and have no other identity.
+              <div data-section key={index}>
                 <Markdown
                   markdown={section.markdown}
+                  onPainted={painted}
                   referenceText={text}
                   size="reading"
                   source={source}

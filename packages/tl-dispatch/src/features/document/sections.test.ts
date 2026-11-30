@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { documentSections, sectionOf, withoutTitle } from "./sections";
+import { sectionOf, withoutTitle } from "./sections";
 
 const TEXT = [
   "# Rollout plan",
@@ -33,15 +33,13 @@ describe("withoutTitle", () => {
   });
 });
 
-describe("documentSections", () => {
-  test("cuts at each second-level heading outside a code fence", () => {
-    const sections = documentSections(TEXT);
-    expect(sections.map((section) => section.heading)).toEqual([undefined, "Steps", "Risks"]);
-    expect(sections[1]?.markdown).toContain("## not a heading inside a fence");
-  });
-
+describe("sectionOf", () => {
   test("places a quote in the section that holds it, and none for a missing quote", () => {
-    const sections = documentSections(TEXT);
+    const sections = [
+      { heading: undefined, markdown: "Why we stage it." },
+      { heading: "Steps", markdown: "## Steps\n\n1. Drain the queue." },
+      { heading: "Risks", markdown: "## Risks\n\nThe cache may go cold." },
+    ];
     expect(sectionOf(sections, "cache may go cold")).toBe(2);
     expect(sectionOf(sections, "not in the text")).toBe(-1);
     expect(sectionOf(sections, undefined)).toBe(-1);

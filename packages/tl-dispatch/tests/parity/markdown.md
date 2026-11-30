@@ -3,7 +3,7 @@
 The behaviours of upstream's Markdown body that the fork's reading view keeps.
 The list was read from upstream's `features/refs/MarkdownBody.tsx`, `markdown-engine.ts`, `useRenderedMarkdown.tsx`, `task-checkboxes.ts`, `mermaid-diagrams.ts`, `RefPreview.tsx`, `Unfurl.tsx` and `DispatchPicture.tsx`, the `.dispatch-markdown` rules of upstream's `styles.css`, the block schema of `packages/proof-editor` (`editor/schema/block-ids.ts`), and their tests.
 The engine stays upstream's: the parse (a remark and GFM worker, or the server's stored tree), the ProseMirror schema, the painting in slices, the references, the cards, the pictures, the typed blocks, the ask blocks and the diagrams.
-The fork rebuilds the reading view around it: the type scale, the spacing, the lists, quotes, tables and code blocks, a copy button and highlighting on code, an anchor on each heading, and the document's outline.
+The fork rebuilds the reading view around it: the type scale, the spacing, the lists, quotes, tables and code blocks, a copy button and highlighting on code, and the document's outline with heading addresses.
 
 A row marked `inside` holds by upstream's engine alone, which the fork mounts as it stands, and its note names the upstream test that proves it.
 Every other row of a rebuilt region gets a fork test whose name starts with its ID.
@@ -14,7 +14,7 @@ Every other row of a rebuilt region gets a fork test whose name starts with its 
 | --- | --- |
 | Body | no |
 | Type scale | yes |
-| Headings | no |
+| Headings | yes |
 | Lists | yes |
 | Quotes and rules | yes |
 | Tables | yes |
@@ -47,7 +47,7 @@ Every other row of a rebuilt region gets a fork test whose name starts with its 
 | MDV-16 | Lists | Bullet and numbered lists keep their marker, nesting and start number. | | The fork mutes the markers, sets the numbers in even figures, and sets a list 24 px in with its items 4 px apart |
 | MDV-17 | Lists | A tight list item reads as one line: its paragraph is unwrapped. | inside | draws its task checkboxes and unwraps its tight items when it is painted in slices |
 | MDV-18 | Lists | A task item draws one disabled checkbox, ticked as its source is, in every list shape. | inside | a task item draws one disabled checkbox, ticked as its source is, in every list shape |
-| MDV-19 | Quotes and rules | A block quote is set in from the text and muted. | | Upstream draws Typography's quote, italic, with a 4 px line at its left and quote marks; the fork's is upright with a 2 px line in the edge colour and no marks |
+| MDV-19 | Quotes and rules | A block quote is set in from the text and muted. | | Upstream draws Typography's quote, italic, with a 4 px line at its left and quote marks; the fork's is upright with no line and no marks (SU2) |
 | MDV-20 | Quotes and rules | A thematic break draws a rule across the column. | | |
 | MDV-21 | Tables | A GFM table draws its header row, its body rows and each column's alignment. | changed | Upstream's stylesheet reads a column's alignment only in its editor, so its body draws every column at the start; the fork's body keeps the alignment |
 | MDV-22 | Tables | A wide table scrolls inside its own box, never the page. | | |
@@ -84,4 +84,4 @@ Every other row of a rebuilt region gets a fork test whose name starts with its 
 
 ## In the fork only
 
-Planned, and not in upstream: a copy button on each code block, with a toast; syntax highlighting, loaded with its own chunk and never in the entry; a language label on a code block that names one; an anchor beside each heading on hover or focus that copies the heading's link, and a page that scrolls to the heading its address names; and an outline of a long document's headings at the right from 1280 px, with the section in view marked, and a Contents menu in the header below 1280 px.
+Not in upstream: a copy button on each code block, with a toast; syntax highlighting, loaded with its own chunk and never in the entry; a language label on a code block that names one; a document page that scrolls to the heading its address names; and, on a document with three or more headings, an outline of its second- and third-level headings at the right from 1280 px, with the section in view marked, and a Contents menu in the header below 1280 px, a pick naming its heading in the address.
