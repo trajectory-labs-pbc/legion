@@ -1,9 +1,15 @@
 // A project document in its editor (`?mode=edit`), upstream's live editor mounted in the fork's
 // frame: its body draws one Markdown text as the read view draws it, each kind of block in the same
-// type and spacing. The test seeds its own project, so it runs in the local mode only.
+// type and spacing, and a quote typed in it keeps the words typed after it. The tests seed their
+// own projects, so they run in the local mode only.
 import { randomBytes } from "node:crypto";
-import { createProject, createProjectDocument } from "../../dispatch/e2e/api";
-import { connectedDot, documentEditor } from "../../dispatch/e2e/editor";
+import {
+  createIssue,
+  createProject,
+  createProjectDocument,
+  getArtifactText,
+} from "../../dispatch/e2e/api";
+import { connectedDot, documentEditor, openSpec, typeAtEnd } from "../../dispatch/e2e/editor";
 import { deployed, expect, type Page, test } from "./test";
 
 const AGENT = { as: "agent" } as const;
@@ -116,13 +122,84 @@ async function lookOf(page: Page, root: string) {
   );
 }
 
+/** A new project's key, so each test seeds a project of its own. */
+function projectKey(): string {
+  return `E${randomBytes(4).toString("hex").slice(0, 7).toUpperCase()}`;
+}
+
+/** Starts a quote under the editor's last block with `> `, the input the editor turns into a
+ *  quote, and types its words in two runs: the second after the first reaches the server, so a
+ *  save or a redraw between them has had its turn. */
+async function typeQuote(page: Page, artifact: string): Promise<void> {
+  await typeAtEnd(page, "> quoted words");
+  await page.keyboard.type(" and more words");
+  await expect
+    .poll(async () => (await getArtifactText(artifact)).markdown)
+    .toContain("> quoted words and more words");
+  await page.keyboard.type(" and the rest.");
+}
+
+/** Every word typed into the quote is in the editor's one quote, the caret stands at the quote's
+ *  end, and the server holds the quote. */
+async function expectOneQuote(page: Page, artifact: string): Promise<void> {
+  const quoted = "quoted words and more words and the rest.";
+  const quotes = documentEditor(page).locator("blockquote");
+  await expect(quotes).toHaveCount(1);
+  await expect(quotes).toHaveText(quoted);
+  const beforeCaret = await quotes.evaluate((quote) => {
+    const selection = window.getSelection();
+    const node = selection?.anchorNode;
+    if (selection === null || node === null || node === undefined || !quote.contains(node)) {
+      return null;
+    }
+    const range = document.createRange();
+    range.setStart(quote, 0);
+    range.setEnd(node, selection.anchorOffset);
+    return range.toString();
+  });
+  expect(beforeCaret).toBe(quoted);
+  await expect
+    .poll(async () => (await getArtifactText(artifact)).markdown)
+    .toContain(`> ${quoted}`);
+}
+
 test.describe("a document's editor", () => {
-  test.skip(deployed, "the test seeds a project of its own, so it runs in the local mode only");
+  test.skip(deployed, "the tests seed projects of their own, so they run in the local mode only");
+
+  test("keeps the words typed after a quote's `> ` in the quote, with the caret in it", async ({
+    page,
+  }) => {
+    const key = projectKey();
+    await createProject({ default_assignee: "alice", key, name: "Quotes" }, AGENT);
+    const made = await createProjectDocument(key, { content: "First words.", name: "Notes" });
+    await page.setViewportSize({ height: 900, width: 1280 });
+    await page.goto(`/projects/${key}/documents/${made.artifact.slug}?mode=edit`);
+    await expect(documentEditor(page)).toContainText("First words.");
+    await expect(connectedDot(page)).toHaveText("connected");
+
+    await typeQuote(page, made.artifact.id);
+
+    await expectOneQuote(page, made.artifact.id);
+  });
+
+  test("keeps the words typed after a quote's `> ` in an issue's spec, with the caret in it", async ({
+    page,
+  }) => {
+    const key = projectKey();
+    await createProject({ default_assignee: "alice", key, name: "Quotes" }, AGENT);
+    const issue = await createIssue({ project: key, spec: "First words.", title: "A quote" });
+    await page.setViewportSize({ height: 900, width: 1280 });
+    await openSpec(page, issue.key, "First words.");
+
+    await typeQuote(page, issue.primary_artifact_id);
+
+    await expectOneQuote(page, issue.primary_artifact_id);
+  });
 
   test("draws each kind of block in the read view's type, with the read view's space between blocks", async ({
     page,
   }) => {
-    const key = `E${randomBytes(4).toString("hex").slice(0, 7).toUpperCase()}`;
+    const key = projectKey();
     await createProject({ default_assignee: "alice", key, name: "Editor" }, AGENT);
     const made = await createProjectDocument(key, { content: TEXT, name: "Release guide" });
     const path = `/projects/${key}/documents/${made.artifact.slug}`;
