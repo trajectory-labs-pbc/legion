@@ -53,9 +53,12 @@ function member(
   return undefined;
 }
 
-/** `el[name]` as `el.style` or `el['style']`, however it is wrapped; `name` is `style` or
- *  `attributeStyleMap`. */
-const isStyle = (node: ts.Expression | undefined, name: string) => member(node)?.name === name;
+/** `el[name]` as `el.style` or `el['style']`, however it is wrapped, or text that ends in
+ *  `.${name}` as written or past its wrappers, as `a || el.style` or `x as typeof el.style`;
+ *  `name` is `style` or `attributeStyleMap`. */
+const isStyle = (node: ts.Expression | undefined, name: string) =>
+  node !== undefined &&
+  (member(node)?.name === name || [node, bare(node)].some((n) => n.getText().endsWith(`.${name}`)));
 
 /**
  * Whether an object is a style: the `style` prop's, one whose type holds `CSSProperties` in its
@@ -153,12 +156,7 @@ export function styleWrites(node: ts.Node, write: StyleWrite): void {
     if (literalText(attribute)?.toLowerCase() === "style") write(node, node.getText(), "text");
     const assign =
       method === "assign" && on !== undefined && ts.isIdentifier(on) && on.text === "Object";
-    // The target's text too, as `a || el.style` or `await el.style`.
-    if (
-      assign &&
-      first !== undefined &&
-      (isStyle(first, "style") || /\.style$/.test(bare(first).getText()))
-    ) {
+    if (assign && isStyle(first, "style")) {
       for (const source of rest) {
         const inner = bare(source);
         if (ts.isObjectLiteralExpression(inner)) styleObject(inner);

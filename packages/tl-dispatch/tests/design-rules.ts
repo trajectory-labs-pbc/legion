@@ -135,6 +135,7 @@ const FOCUS_PROPERTY = new Set([
 /** A CSS property without its vendor prefix. */
 const unprefixed = (property: string) => property.replace(/^-(webkit|moz|ms|epub)-/, "");
 const TEXT_PROPERTY = new Set(["color", "text-fill-color"]);
+const RADIUS_PROPERTY = /radius$/;
 const MOTION_PROPERTY = /^(transition|animation)(-|$)|^(transform|translate|scale|rotate)$/;
 const HEIGHT_PROPERTY =
   /^(min-|max-)?(height|block-size|logical-height|size)$|^(zoom|aspect-ratio)$|^contain-intrinsic-(height|block-size|size)$/;
@@ -232,7 +233,7 @@ function propertyKind(property: string, value?: string): string | undefined {
     return value === undefined || /gradient\(|image\(|url\(/.test(value) ? "an image" : undefined;
   }
   if (COLOUR_PROPERTY.test(property)) return "a colour";
-  if (/radius$/.test(property)) return "a radius";
+  if (RADIUS_PROPERTY.test(property)) return "a radius";
   if (HEIGHT_PROPERTY.test(property)) return "a height";
   // Before motion, which matches `scale` too.
   if (property === "scale") return "a scale";
@@ -287,7 +288,7 @@ export function declarationProblems(
     }
   }
   // On the name, not the kind: `--shadow-radius` is a colour's kind and still a radius.
-  if (/radius$/.test(property) && !radiusAllowed(value, tokens, circle)) {
+  if (RADIUS_PROPERTY.test(property) && !radiusAllowed(value, tokens, circle)) {
     problems.push(RULES.radius);
   }
   const moves = kind === "motion" || MOTION_PROPERTY.test(property);

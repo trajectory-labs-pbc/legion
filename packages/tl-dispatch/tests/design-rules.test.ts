@@ -120,6 +120,8 @@ const REFUSED: readonly [string, string, string][] = [
   ["tsx", "Object.assign(el.style!, { color: 'red' });", "a colour set in a style"],
   ["tsx", "Object.assign((el.style), { color: 'red' });", "a colour set in a style"],
   ["tsx", "Object.assign(a || el.style, { color: 'red' });", "a colour set in a style"],
+  ["tsx", "Object.assign(el as typeof x.style, { color: 'red' });", "a colour set in a style"],
+  ["tsx", "(a || el.style).color = 'red';", "a colour set in a style"],
   ["tsx", "(el.style as CSSStyleDeclaration).color = 'red';", "a colour set in a style"],
   ["ts", "(<any>el.style).color = 'red';", "a colour set in a style"],
   ["tsx", "(el.style satisfies CSSStyleDeclaration).color = 'red';", "a colour set in a style"],
