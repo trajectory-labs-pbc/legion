@@ -26,19 +26,13 @@ function propertyOfKey(key: string): string {
  *  reader reads it: `style`, `rowStyle`, `ROW_STYLE`, `BOXSX` and `lifestyle` too. */
 const STYLE_NAME = /(^|[a-z_])(style|styles|css|sx)$/i;
 
-/** A `:` in a style's text, but not a URL's `://`. */
-const DECLARATION = /:(?!\/\/)/;
-
-/** Whether a value written to a `style` member can hold a declaration: every string and template
- *  part in it, joined, holds a `:`. An object literal is no text. */
-function declares(value: ts.Expression): boolean {
-  const parts: string[] = [];
-  const visit = (node: ts.Node): void => {
-    if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) parts.push(node.text);
-    else if (!ts.isObjectLiteralExpression(node)) ts.forEachChild(node, visit);
-  };
-  visit(value);
-  return DECLARATION.test(parts.join(""));
+/** Whether a value written to a `style` member can hold a declaration: a string or template part
+ *  in it holds a `:` that does not start `://`. An object literal is no text. */
+function declares(node: ts.Node): boolean {
+  if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
+    return /:(?!\/\/)/.test(node.text);
+  }
+  return !ts.isObjectLiteralExpression(node) && (ts.forEachChild(node, declares) ?? false);
 }
 
 /** A member access through its wrappers, `a.b` or `a['b']`: the object and the member's name,

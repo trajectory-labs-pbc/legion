@@ -183,7 +183,7 @@ const REFUSED: readonly [string, string, string][] = [
     "hides its properties",
   ],
   ["tsx", "el.style = p + ': ' + v;", "hides its properties"],
-  ["tsx", "el.style = 'color' + ': red';", "hides its properties"],
+  ["tsx", "el.style = 'color:' + '//x';", "hides its properties"],
   ["tsx", "el.style = ['color: red', x].join(';');", "hides its properties"],
   ["tsx", "el.style = (0, 'color: red');", "hides its properties"],
   ["tsx", "el.setAttribute('STYLE', 'color: red');", "hides its properties"],
