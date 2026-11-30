@@ -8,6 +8,8 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@legion/ui/components/dropdown-menu";
+import { Meter } from "@legion/ui/components/meter";
+import { ScrollBody } from "@legion/ui/components/scroll-body";
 import { Text } from "@legion/ui/components/text";
 import { KanbanIcon, ListIcon, Settings2Icon } from "lucide-react";
 import { type ReactNode, Suspense } from "react";
@@ -52,19 +54,14 @@ type IssueView = "list" | "board";
 function Progress({ issues }: { issues: readonly IssueSummary[] }): ReactNode {
   const done = issues.filter((issue) => issue.status === "done").length;
   const total = issues.length;
-  const share = total === 0 ? 0 : Math.round((done / total) * 100);
   return (
     <span className="flex shrink-0 items-center gap-2">
-      <span
+      <Meter
         aria-label={`${done} of ${total} done`}
-        aria-valuemax={total}
-        aria-valuemin={0}
-        aria-valuenow={done}
-        className="flex h-1.5 w-24 overflow-hidden bg-track max-md:hidden"
-        role="progressbar"
-      >
-        <span className="block bg-foreground" style={{ width: `${share}%` }} />
-      </span>
+        className="w-24 max-md:hidden"
+        max={total}
+        value={done}
+      />
       <Text className="tabular-nums" size="caption" tone="muted">
         {done} of {total} done
       </Text>
@@ -150,27 +147,6 @@ function BoardDisplay({
   );
 }
 
-/** The scrolling box each tab's body stands in, named by its tab. */
-function Body({
-  label,
-  slot,
-  children,
-}: {
-  label: string;
-  slot: string;
-  children: ReactNode;
-}): ReactNode {
-  return (
-    <section
-      aria-label={label}
-      className="min-h-0 flex-1 overflow-y-auto px-gutter py-3"
-      data-slot={slot}
-    >
-      {children}
-    </section>
-  );
-}
-
 /** The project's issues: upstream's Issues table, or its filters over its board. */
 function Issues({
   project,
@@ -185,7 +161,7 @@ function Issues({
 }): ReactNode {
   useUpstreamTableKeys();
   return (
-    <Body label="Issues" slot="project-issues">
+    <ScrollBody aria-label="Issues" data-slot="project-issues">
       {view === "list" ? (
         <IssuesTable key={project} listing={{ project }} />
       ) : (
@@ -196,7 +172,7 @@ function Issues({
           <IssueBoard key={`board:${project}`} lanes={lanes} project={project} showEdges={edges} />
         </>
       )}
-    </Body>
+    </ScrollBody>
   );
 }
 
@@ -291,18 +267,18 @@ function ProjectView({
       {header}
       {tab === "issues" ? <Issues edges={edges} lanes={lanes} project={key} view={view} /> : null}
       {tab === "documents" ? (
-        <Body label="Documents" slot="project-documents">
+        <ScrollBody aria-label="Documents" data-slot="project-documents">
           <DocumentList project={key} />
-        </Body>
+        </ScrollBody>
       ) : null}
       {opens ? (
         <ReadView noun="this project's architecture sources" read={architecture}>
           {() => (
-            <Body label="Architecture" slot="project-architecture">
+            <ScrollBody aria-label="Architecture" data-slot="project-architecture">
               <Suspense fallback={null}>
                 <ArchitecturePage project={key} />
               </Suspense>
-            </Body>
+            </ScrollBody>
           )}
         </ReadView>
       ) : null}
