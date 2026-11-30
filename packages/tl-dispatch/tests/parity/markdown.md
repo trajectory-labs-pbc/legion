@@ -13,11 +13,11 @@ Every other row of a rebuilt region gets a fork test whose name starts with its 
 | Region | Rebuilt |
 | --- | --- |
 | Body | no |
-| Type scale | no |
+| Type scale | yes |
 | Headings | no |
-| Lists | no |
-| Quotes and rules | no |
-| Tables | no |
+| Lists | yes |
+| Quotes and rules | yes |
+| Tables | yes |
 | Code | no |
 | Links and references | no |
 | Reference cards | no |
@@ -38,18 +38,18 @@ Every other row of a rebuilt region gets a fork test whose name starts with its 
 | MDV-7 | Body | Raw HTML the schema does not support shows as its literal text, with no element made. | inside | raw unsupported HTML renders as literal text with no element created |
 | MDV-8 | Body | A chat turn keeps a single newline as a line break and still formats its blocks; a document reads hard-wrapped lines as one paragraph. | inside | a transcript turn keeps single newlines as line breaks and still formats blocks |
 | MDV-9 | Body | The `inline` form draws the first block's inline marks on one line, with the later blocks' plain text after it. | inside | the inline variant drops a later paragraph's code span instead of leaking it as a bare linkifiable ref |
-| MDV-10 | Type scale | The compact body (a card, a chat turn) takes the size and the colour of the text around it. | | Upstream's `.dispatch-markdown` sets `font-size: inherit` and `color: inherit` |
-| MDV-11 | Type scale | The reading body (a document, an ask's question, a broadcast) is 16 px running text on a relaxed line. | | The fork's reading recipe (`textVariants` size `reading`); upstream draws every body in the surrounding size |
+| MDV-10 | Type scale | The compact body (a card, a chat turn) takes the size and the colour of the text around it. | changed | The fork draws a compact body at the size around it in the text colour, and a trace step's in the step's colour |
+| MDV-11 | Type scale | The reading body (a document, an ask's question, a broadcast) is 16 px running text on a relaxed line. | | The UI package's prose stylesheet applies the reading recipe (`textVariants` size `reading`); upstream draws every body in the surrounding size |
 | MDV-12 | Type scale | The body's first block meets the box's top edge and its last block meets the bottom edge. | | |
-| MDV-13 | Type scale | Paragraphs, lists, quotes, tables and code blocks are one even step apart. | | Upstream's Tailwind Typography `prose-sm` margins |
+| MDV-13 | Type scale | Paragraphs, lists, quotes, tables and code blocks are one even step apart. | | 12 px in the prose stylesheet; upstream's are Tailwind Typography's `prose-sm` margins, a different one for each block |
 | MDV-14 | Headings | A heading inside a compact body reads as bold text at the body's own size, never a page heading. | | Upstream's `.dispatch-markdown :where(h1, …, h6)` rule |
 | MDV-15 | Headings | Each heading carries an id made from its words, and a `data-block-id`. | | Milkdown's heading `id` and proof-editor's block id |
-| MDV-16 | Lists | Bullet and numbered lists keep their marker, nesting and start number. | | |
+| MDV-16 | Lists | Bullet and numbered lists keep their marker, nesting and start number. | | The fork mutes the markers, sets the numbers in even figures, and sets a list 24 px in with its items 4 px apart |
 | MDV-17 | Lists | A tight list item reads as one line: its paragraph is unwrapped. | inside | draws its task checkboxes and unwraps its tight items when it is painted in slices |
 | MDV-18 | Lists | A task item draws one disabled checkbox, ticked as its source is, in every list shape. | inside | a task item draws one disabled checkbox, ticked as its source is, in every list shape |
-| MDV-19 | Quotes and rules | A block quote is set in from the text and muted. | | Upstream draws Typography's quote, italic, with a line at its left and quote marks |
+| MDV-19 | Quotes and rules | A block quote is set in from the text and muted. | | Upstream draws Typography's quote, italic, with a 4 px line at its left and quote marks; the fork's is upright with a 2 px line in the edge colour and no marks |
 | MDV-20 | Quotes and rules | A thematic break draws a rule across the column. | | |
-| MDV-21 | Tables | A GFM table draws its header row, its body rows and each column's alignment. | | |
+| MDV-21 | Tables | A GFM table draws its header row, its body rows and each column's alignment. | changed | Upstream's stylesheet reads a column's alignment only in its editor, so its body draws every column at the start; the fork's body keeps the alignment |
 | MDV-22 | Tables | A wide table scrolls inside its own box, never the page. | | |
 | MDV-23 | Code | A fenced code block keeps its text exactly, in monospace, on its own block, and its long lines scroll. | | Upstream's `pre` from the schema, with `data-language` |
 | MDV-24 | Code | Inline code shows its literal characters, tag-shaped text included, with no backslashes. | inside | a code span containing tag-shaped text renders the literal characters with no backslashes |

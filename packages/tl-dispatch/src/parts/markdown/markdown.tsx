@@ -1,4 +1,3 @@
-import { textVariants } from "@legion/ui/lib/typography";
 import { cn } from "@legion/ui/lib/utils";
 import type { ComponentProps, ReactNode } from "react";
 
@@ -18,17 +17,11 @@ interface MarkdownProps
 }
 
 /** Markdown drawn by upstream's engine (references, pictures, long text off the main thread), in
- *  the fork's typography (`src/markdown.css`). */
+ *  the UI package's Markdown typography (`legion-markdown`) and the fork's additions for
+ *  upstream's body (`src/markdown.css`). */
 export function Markdown({ size = "compact", className, ...body }: MarkdownProps): ReactNode {
   return (
-    <div
-      className={cn(
-        "tl-markdown",
-        size === "reading" && textVariants({ size: "reading" }),
-        className
-      )}
-      data-size={size}
-    >
+    <div className={cn("tl-markdown legion-markdown", className)} data-size={size}>
       <MarkdownBody {...body} />
     </div>
   );

@@ -1,59 +1,15 @@
-/* The fork's Markdown typography: one file, every value a theme token (TY9). It styles upstream's
-   `.dispatch-markdown` body inside the fork's `Markdown` part (src/parts/markdown), and nowhere
-   else. `compact` keeps the size of the text around it (a card, a chat turn); `reading` takes the
-   reading recipe of packages/ui/src/lib/typography.ts, whose heading sizes are the ones below.
-   The column sets the measure. Two classes here outrank the typography plugin's one-class
-   `.prose :where(...)` rules. */
+/* What the fork's Markdown part adds to the UI package's prose stylesheet for upstream's
+   `.dispatch-markdown` body (src/parts/markdown): its edges, a trace step's colour, and a chat
+   turn's own sizes, tables and issue chips. Every value is a theme token (TY9). Each rule names
+   one more class or attribute than the prose rule it answers, so it outranks it. */
 
 .tl-markdown .dispatch-markdown {
-  color: var(--foreground);
   max-width: none;
 }
 
 /* A trace's open step mutes its detail: the body takes the step's colour. */
-[data-slot="trace-collapsible-content"] .tl-markdown .dispatch-markdown {
+[data-slot="trace-collapsible-content"] .tl-markdown.legion-markdown {
   color: inherit;
-}
-
-.tl-markdown[data-size="reading"] .dispatch-markdown :where(h1, h2, h3, h4) {
-  color: var(--foreground);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: var(--tracking-tight);
-  scroll-margin-top: calc(var(--spacing) * 16);
-}
-
-/* The page, section and group headings: 20, 16 and 14 px, each 24 px under the text before it
-   and 12 px over its own (GP4), so it reads with the text it heads. */
-.tl-markdown[data-size="reading"] .dispatch-markdown h1 {
-  font-size: var(--text-xl);
-  line-height: var(--text-xl--line-height);
-  margin: calc(var(--spacing) * 6) 0 calc(var(--spacing) * 3);
-}
-
-.tl-markdown[data-size="reading"] .dispatch-markdown h2 {
-  font-size: var(--text-base);
-  line-height: var(--text-base--line-height);
-  margin: calc(var(--spacing) * 6) 0 calc(var(--spacing) * 3);
-}
-
-.tl-markdown[data-size="reading"] .dispatch-markdown :where(h3, h4) {
-  font-size: var(--text-sm);
-  line-height: var(--text-sm--line-height);
-  margin: calc(var(--spacing) * 6) 0 calc(var(--spacing) * 3);
-}
-
-.tl-markdown .dispatch-markdown :where(p, ul, ol) {
-  margin-block: calc(var(--spacing) * 3);
-}
-
-/* A chat turn's prose: its paragraphs and list items on a 22 px line, 12 px apart as above. A
-   step of the turn's trace keeps its own caption line. */
-[data-from] .tl-markdown .dispatch-markdown :where(p, li) {
-  line-height: calc(var(--spacing) * 5.5);
-}
-
-[data-from] [data-slot="trace-collapsible-content"] .tl-markdown .dispatch-markdown :where(p, li) {
-  line-height: inherit;
 }
 
 /* The body's first and last block meet the box's edges, a heading too: `[data-size]` lifts these
@@ -66,53 +22,14 @@
   margin-bottom: 0;
 }
 
-/* Inline code: a quiet chip, no backticks, 2 px shorter than a 20 px line so chips on two lines
-   do not touch, and no margin, so the text after it sits as close as the text before. */
-.tl-markdown .dispatch-markdown :not(pre) > code {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  font-weight: var(--font-weight-normal);
-  margin: 0;
-  padding: calc(var(--spacing) * 0.25) calc(var(--spacing) * 1);
-  border-radius: var(--radius-sm);
-  background: var(--muted);
-}
-
-.tl-markdown .dispatch-markdown :not(pre) > code::before,
-.tl-markdown .dispatch-markdown :not(pre) > code::after {
-  content: none;
-}
-
-/* A code block: a quiet block, bg-muted with the `md` corner and no edge (SU3); long lines
-   scroll in the box. */
-.tl-markdown .dispatch-markdown pre {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  line-height: var(--text-xs--line-height);
-  color: var(--foreground);
-  background: var(--muted);
-  border: none;
-  border-radius: var(--radius-md);
-  padding: calc(var(--spacing) * 3);
-  overflow-x: auto;
-}
-
-/* A code block's code takes the block's size and line: the typography plugin's small-prose code
-   rule (0.857 em) would otherwise set it under its block, and under inline code. */
-.tl-markdown .dispatch-markdown pre code {
-  font-size: inherit;
-  line-height: inherit;
-}
-
-/* Code in the reading text, in proportion to its 16 px body as the chat's is to its own: a block
-   14 px on a 22 px line, and inline code 14 px. */
-.tl-markdown[data-size="reading"] .dispatch-markdown pre {
-  font-size: var(--text-sm);
+/* A chat turn's prose: its paragraphs and list items on a 22 px line. A step of the turn's trace
+   keeps its own caption line. */
+[data-from] .tl-markdown .dispatch-markdown :where(p, li) {
   line-height: calc(var(--spacing) * 5.5);
 }
 
-.tl-markdown[data-size="reading"] .dispatch-markdown :not(pre) > code {
-  font-size: var(--text-sm);
+[data-from] [data-slot="trace-collapsible-content"] .tl-markdown .dispatch-markdown :where(p, li) {
+  line-height: inherit;
 }
 
 /* A code block in a chat turn: 13 px on a 20 px line, 12 px by 16 px in from its edge. */
@@ -129,60 +46,24 @@
   background: var(--card);
 }
 
-/* A table scrolls inside its own box, never the page. */
-.tl-markdown .dispatch-markdown table {
-  display: block;
-  max-width: 100%;
-  overflow-x: auto;
-  font-size: var(--text-sm);
-  border-collapse: collapse;
+/* A table column keeps the alignment its source gives it, which the engine paints as an attribute
+   that upstream's stylesheet reads only in the editor. */
+.tl-markdown[data-size] .dispatch-markdown :is(th, td)[data-proof-text-align="center"] {
+  text-align: center;
 }
 
-.tl-markdown .dispatch-markdown :where(th, td) {
-  padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 3);
-  border: none;
-  text-align: left;
-  vertical-align: top;
+.tl-markdown[data-size] .dispatch-markdown :is(th, td)[data-proof-text-align="right"] {
+  text-align: right;
 }
 
-/* The typography plugin lines the head and every body row; these take no line of their own. */
-.tl-markdown .dispatch-markdown :where(thead, tbody tr, tfoot) {
-  border: none;
-}
-
-/* One line under the header, none between rows outside a chat turn (SU4). */
-.tl-markdown .dispatch-markdown th {
-  font-weight: var(--font-weight-medium);
-  color: var(--muted-foreground);
-  border-bottom: var(--border-width) solid var(--border);
-}
-
-/* A table in a chat turn, as a chat app sets one: in the turn's own size, its first cell on the
-   paragraph's edge, 36 px rows (no paragraph margin inside a cell) with a hairline between them
-   under the light header. */
+/* A table in a chat turn takes the turn's own size, and no paragraph margin inside a cell. */
 [data-from] .tl-markdown .dispatch-markdown table {
   font-size: inherit;
   line-height: inherit;
 }
 
-[data-from] .tl-markdown .dispatch-markdown :where(th, td) {
-  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
-}
-
-[data-from] .tl-markdown .dispatch-markdown :where(th, td):first-child {
-  padding-left: 0;
-}
-
-[data-from] .tl-markdown .dispatch-markdown :where(th, td):last-child {
-  padding-right: 0;
-}
-
 [data-from] .tl-markdown .dispatch-markdown :where(th, td) > * {
   margin-block: 0;
-}
-
-[data-from] .tl-markdown .dispatch-markdown tbody tr + tr {
-  border-top: var(--border-width) solid var(--border);
 }
 
 /* On a phone a turn's table keeps each cell on one line and scrolls sideways in its own box. */
@@ -190,29 +71,6 @@
   [data-from] .tl-markdown .dispatch-markdown :where(th, td) {
     white-space: nowrap;
   }
-}
-
-/* A quote: muted, set in by 16 px, with no line at its left. */
-.tl-markdown .dispatch-markdown blockquote {
-  font-style: normal;
-  color: var(--muted-foreground);
-  border-left: none;
-  padding-left: calc(var(--spacing) * 4);
-}
-
-.tl-markdown .dispatch-markdown blockquote p::before,
-.tl-markdown .dispatch-markdown blockquote p::after {
-  content: none;
-}
-
-.tl-markdown .dispatch-markdown a {
-  color: var(--foreground);
-  text-decoration-color: var(--faint-foreground);
-  text-underline-offset: calc(var(--spacing) * 1);
-}
-
-.tl-markdown .dispatch-markdown a:hover {
-  text-decoration-color: var(--foreground);
 }
 
 /* An issue a chat turn names: a quiet chip, its key muted before its title. Upstream draws a
@@ -245,9 +103,4 @@
   color: var(--muted-foreground);
   font-weight: var(--font-weight-normal);
   font-variant-numeric: tabular-nums;
-}
-
-.tl-markdown .dispatch-markdown hr {
-  border-color: var(--border);
-  margin-block: calc(var(--spacing) * 8);
 }
