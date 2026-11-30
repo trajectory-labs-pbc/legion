@@ -26,38 +26,19 @@ function propertyOfKey(key: string): string {
  *  reader reads it: `style`, `rowStyle`, `ROW_STYLE`, `BOXSX` and `lifestyle` too. */
 const STYLE_NAME = /(^|[a-z_])(style|styles|css|sx)$/i;
 
-/** A `name:` in a style's text, but not a URL's `scheme://`. */
-const DECLARATION = /[a-z-]\s*:(?!\/\/)/i;
+/** A `:` in a style's text, but not a URL's `://`. */
+const DECLARATION = /:(?!\/\/)/;
 
-/** The operators whose value can be either side, or both joined. */
-const EITHER_SIDE = new Set([
-  ts.SyntaxKind.PlusToken,
-  ts.SyntaxKind.QuestionQuestionToken,
-  ts.SyntaxKind.BarBarToken,
-  ts.SyntaxKind.AmpersandAmpersandToken,
-]);
-
-/** Whether a value written to a `style` member can hold a declaration: a string or a template
- *  part with one, through wrappers, `+`, `?:`, `??`, `||`, `&&` and a template's substitutions.
- *  An object literal is no text. */
-function declares(node: ts.Expression): boolean {
-  const inner = bare(node);
-  if (ts.isStringLiteralLike(inner)) return DECLARATION.test(inner.text);
-  if (ts.isTemplateExpression(inner)) {
-    return (
-      DECLARATION.test(inner.head.text) ||
-      inner.templateSpans.some(
-        (span) => DECLARATION.test(span.literal.text) || declares(span.expression)
-      )
-    );
-  }
-  if (ts.isConditionalExpression(inner))
-    return declares(inner.whenTrue) || declares(inner.whenFalse);
-  return (
-    ts.isBinaryExpression(inner) &&
-    EITHER_SIDE.has(inner.operatorToken.kind) &&
-    (declares(inner.left) || declares(inner.right))
-  );
+/** Whether a value written to a `style` member can hold a declaration: every string and template
+ *  part in it, joined, holds a `:`. An object literal is no text. */
+function declares(value: ts.Expression): boolean {
+  const parts: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) parts.push(node.text);
+    else if (!ts.isObjectLiteralExpression(node)) ts.forEachChild(node, visit);
+  };
+  visit(value);
+  return DECLARATION.test(parts.join(""));
 }
 
 /** A literal's text through its wrappers, as `('color')` and `'style' as string` give theirs. */

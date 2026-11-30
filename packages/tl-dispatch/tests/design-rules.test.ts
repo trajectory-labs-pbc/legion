@@ -176,6 +176,16 @@ const REFUSED: readonly [string, string, string][] = [
   ["tsx", "el.style = on ? 'color: red' : '';", "hides its properties"],
   ["tsx", "el.style = css ?? 'color: red';", "hides its properties"],
   ["tsx", "el.style = on && 'color: red';", "hides its properties"],
+  [
+    "tsx",
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: the text is a control file's source, whose template the rule reads
+    "el.style = `${p}: ${v}`;",
+    "hides its properties",
+  ],
+  ["tsx", "el.style = p + ': ' + v;", "hides its properties"],
+  ["tsx", "el.style = 'color' + ': red';", "hides its properties"],
+  ["tsx", "el.style = ['color: red', x].join(';');", "hides its properties"],
+  ["tsx", "el.style = (0, 'color: red');", "hides its properties"],
   ["tsx", "el.setAttribute('STYLE', 'color: red');", "hides its properties"],
   ["tsx", "el.setAttributeNS(null, 'style', 'color: red');", "hides its properties"],
   ["tsx", "el['attributeStyleMap'].set('color', 'red');", "a colour set in a style"],
@@ -420,7 +430,7 @@ const ALLOWED: readonly [string, string][] = [
   ["tsx", "opts.style = fmtStyle;"],
   ["tsx", "font.style = s;"],
   ["tsx", "chart.options.style = { fontSize: 12 };"],
-  ["tsx", "map.style = 'mapbox://styles/x';"],
+  ["tsx", "map.style = 'tiles://styles/x';"],
   ["tsx", "options.style = 'https://tiles.example/style.json';"],
   ["tsx", "opts.style = { label: 'a:b' };"],
   // `cssText` is no CSS property: as a `setProperty` name, in any case, it sets nothing.
