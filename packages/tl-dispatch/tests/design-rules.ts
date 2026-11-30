@@ -516,15 +516,21 @@ function styleKind(property: string): string | undefined {
   return undefined;
 }
 
-/** The rule a style key breaks, or undefined. */
-function styleKeyRule(key: string): string | undefined {
-  if (key.startsWith("--")) {
+/** The CSS property an object or assignment key sets: camelCase dashed, a dashed key as written. */
+function propertyOfKey(key: string): string {
+  return key.includes("-") ? key : key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+}
+
+/** The CSS property a `setProperty` name sets, lower-cased; a custom property is refused anyway. */
+function propertyOfName(name: string): string {
+  return name.toLowerCase();
+}
+
+/** The rule a style breaks that sets this CSS property, or undefined. */
+function styleRule(property: string): string | undefined {
+  if (property.startsWith("--")) {
     return `a custom property, which can override a theme token ${RULES.style}`;
   }
-  // The CSS property: a dashed key is one already, which `setProperty` reads in any case.
-  const property = key.includes("-")
-    ? key.toLowerCase()
-    : key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
   if (WRAP_OR_SMOOTHING.test(property)) return RULES.wrap;
   const what = styleKind(property);
   return what === undefined ? undefined : `${what} ${RULES.style}`;
@@ -687,8 +693,8 @@ function scriptViolations(
     rule: RULES.upstreamTheme,
   }));
   const refuse = refuserOf(file, source, violations);
-  const styleKey = (node: ts.Node, key: string, property = key) => {
-    const rule = styleKeyRule(property);
+  const styleKey = (node: ts.Node, key: string, property: string) => {
+    const rule = styleRule(property);
     if (rule !== undefined) refuse(node, key, rule);
   };
 
@@ -736,13 +742,14 @@ function scriptViolations(
           const key = ts.isSpreadAssignment(member)
             ? undefined
             : (member.name as ts.ComputedPropertyName).expression;
-          if (key !== undefined && ts.isStringLiteralLike(key)) styleKey(member, key.text);
-          else refuse(member, member.getText(), RULES.styleProp);
+          if (key !== undefined && ts.isStringLiteralLike(key)) {
+            styleKey(member, key.text, propertyOfKey(key.text));
+          } else refuse(member, member.getText(), RULES.styleProp);
         } else if (member.name !== undefined) {
-          styleKey(
-            member,
-            ts.isStringLiteralLike(member.name) ? member.name.text : member.name.getText()
-          );
+          const key = ts.isStringLiteralLike(member.name)
+            ? member.name.text
+            : member.name.getText();
+          styleKey(member, key, propertyOfKey(key));
         }
       }
     }
@@ -758,11 +765,11 @@ function scriptViolations(
       const target = node.left;
       if (ts.isPropertyAccessExpression(target) && /\.style$/.test(target.expression.getText())) {
         if (target.name.text === "cssText") refuse(node, target.getText(), RULES.styleProp);
-        else styleKey(node, target.name.text);
+        else styleKey(node, target.name.text, propertyOfKey(target.name.text));
       }
       if (ts.isElementAccessExpression(target) && /\.style$/.test(target.expression.getText())) {
         const key = target.argumentExpression;
-        if (ts.isStringLiteralLike(key)) styleKey(node, key.text);
+        if (ts.isStringLiteralLike(key)) styleKey(node, key.text, propertyOfKey(key.text));
         else refuse(node, target.getText(), RULES.styleProp);
       }
     }
@@ -773,9 +780,8 @@ function scriptViolations(
       /\.style$/.test(node.expression.expression.getText())
     ) {
       const key = node.arguments[0];
-      // `setProperty` lower-cases any name but a custom property's.
       if (key !== undefined && ts.isStringLiteralLike(key)) {
-        styleKey(node, key.text, key.text.toLowerCase());
+        styleKey(node, key.text, propertyOfName(key.text));
       } else refuse(node, node.getText(), RULES.styleProp);
     }
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
