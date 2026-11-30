@@ -11,8 +11,7 @@ In those regions each row says what upstream does, and its note says what the fo
 The plan for them:
 
 - The issues table is not rebuilt. The project page's List and the Priorities pages' tables mount upstream's IssuesTable, repainted, inside the fork's frame and header, so the ITB rows hold by upstream's own code.
-- The project page's board is upstream's board widget, repainted, behind a List/Board switch with the `v` key.
-- The project page keeps upstream's rules: the bare path opens on Architecture, an unknown project shows Not found, a failed source read does not hide the Architecture tab, and the header has the key chip and the "Blocked on you" pill.
+- The project page is rebuilt around upstream's widgets: its header, tabs, address rules and List/Board switch (`v`) are the fork's, and its List, filters, board and documents are upstream's, mounted and repainted, so their rows hold by upstream's own code.
 - The single Priority page's work list is upstream's IssuesTable with open issues only. Its editing (title, owner, and the description with the changed-meanwhile notice) and its history margin come back, by a rebuild or by mounting upstream's page.
 
 `scripts/check-parity.ts` holds this list to the tests. Each row of a rebuilt region gets a test whose name starts with its ID.
@@ -31,11 +30,11 @@ The plan for them:
 | Priority: Keys and accessibility | no |
 | Priority: Live | no |
 | Priority: Issue page | no |
-| Project: Routing | no |
-| Project: States | no |
-| Project: Header | no |
-| Project: Tabs | no |
-| Project: Issues view | no |
+| Project: Routing | yes |
+| Project: States | yes |
+| Project: Header | yes |
+| Project: Tabs | yes |
+| Project: Issues view | yes |
 | Project: Filters | no |
 | Project: Board | no |
 | Project: Cards | no |
@@ -191,87 +190,87 @@ The plan for them:
 | PRP-72 | Priority: Live | Another person's change to the title, owner or description appears when live updates refresh the priorities. | | |
 | PRP-73 | Priority: Live | The work refreshes when an issue's priorities, status or parent change. | | |
 | PRP-74 | Priority: Issue page | The issue page's priority line (chips and picker) links each chip to `/priorities/<id>`. | | Upstream's own page, not rebuilt. |
-| PRJ-1 | Project: Routing | The bare `/projects/:key` opens on Architecture when the project has a source, by one read of the source list, forwarding nothing. | | Missing: the fork draws the issue list in place. |
-| PRJ-2 | Project: Routing | With no source, the bare path is replaced by `/issues`, and the filter query string goes with it. | | Missing: the fork keeps only `?item=`. |
-| PRJ-3 | Project: Routing | A failed source read shows "Could not load this project's architecture sources." with Retry, never a silent fall back to Issues. | | Missing: the fork treats a failed read as no source and hides the Architecture tab. |
-| PRJ-4 | Project: Routing | `/architecture` draws nothing while the source read is pending. | | Upstream's own page, not rebuilt. |
-| PRJ-5 | Project: Routing | A direct link to `/architecture` on a project with no source shows Not found. | | Upstream's own page, not rebuilt. |
-| PRJ-6 | Project: States | An unknown project key shows "Page not found". | | Missing: the fork shows the key as the title. |
-| PRJ-7 | Project: States | "Loading project…" while the project list loads. | | Partly: the fork shows the key as the title, and the body has its own skeleton. |
-| PRJ-8 | Project: States | A failed project read shows "Could not load this project." | | Missing: the fork says nothing. |
-| PRJ-9 | Project: States | The board's states: "Loading board", "Could not load board.", "No issues in this project." and "No issues match these filters." | changed | The fork's list says "Loading the issues", "Could not load the issues." with Retry (a reason and no Retry on 403/404), and "No issues yet". |
-| PRJ-10 | Project: Header | The document title is "KEY · Name · Dispatch", or "Not found · Dispatch". | | Partly: the fork's title is "Name · Dispatch". |
-| PRJ-11 | Project: Header | The h1 shows the name; a long name truncates and keeps the name as a title tooltip. | | Partly: the fork's h1 truncates with no tooltip. |
-| PRJ-12 | Project: Header | A key chip beside the name links to the Issues tab. | | Missing: no key chip. |
-| PRJ-13 | Project: Header | A "Blocked on you · N" pill links to the Inbox; it counts only the reader's open asks on this project and hides at zero. | | Missing: no pill. |
-| PRJ-14 | Project: Header | On a phone the header wraps, with the tabs on their own line; from `md` it is one strip, and the title gives way first. | changed | The fork draws one 44 px header row in which the title truncates and then the tabs scroll; it adds a count and an "N of M done" bar, hidden below 768 px. |
-| PRJ-15 | Project: Tabs | A "Project" tablist with Issues and Documents, and Architecture first when there is a source. | | Partly: the fork's nav is named "`<name>` views" and puts Architecture last. |
+| PRJ-1 | Project: Routing | The bare `/projects/:key` opens on Architecture when the project has a source, by one read of the source list, forwarding nothing. | | |
+| PRJ-2 | Project: Routing | With no source, the bare path is replaced by `/issues`, and the filter query string goes with it. | | |
+| PRJ-3 | Project: Routing | A failed source read shows "Could not load this project's architecture sources." with Retry, never a silent fall back to Issues. | changed | The Architecture tab stays while the read has failed, beside Issues and Documents. |
+| PRJ-4 | Project: Routing | `/architecture` draws nothing while the source read is pending. | changed | The fork draws the header and still rows there. |
+| PRJ-5 | Project: Routing | A direct link to `/architecture` on a project with no source shows Not found. | | |
+| PRJ-6 | Project: States | An unknown project key shows "Page not found". | | |
+| PRJ-7 | Project: States | "Loading project…" while the project list loads. | changed | The fork's header names the key, over still rows. |
+| PRJ-8 | Project: States | A failed project read shows "Could not load this project." | changed | The fork says "Could not load this project." under the header, with Retry (a reason and no Retry on 403 and 404). |
+| PRJ-9 | Project: Board | The board's states: "Loading board", "Could not load board.", "No issues in this project." and "No issues match these filters." | | Upstream's board, mounted and repainted; the List's states are upstream's Issues table's (ITB). |
+| PRJ-10 | Project: Header | The document title is "KEY · Name · Dispatch", or "Not found · Dispatch". | changed | While the projects load, the title is "KEY · Dispatch". |
+| PRJ-11 | Project: Header | The h1 shows the name; a long name truncates and keeps the name as a title tooltip. | changed | The title truncates first, as in every fork header, with no tooltip; the page's section is named by the whole name. |
+| PRJ-12 | Project: Header | A key chip beside the name links to the Issues tab. | | |
+| PRJ-13 | Project: Header | A "Blocked on you · N" pill links to the Inbox; it counts only the reader's open asks on this project and hides at zero. | changed | The count is the needs-you mark, and below 768 px the words "Blocked on you" are read, not shown. |
+| PRJ-14 | Project: Header | On a phone the header wraps, with the tabs on their own line; from `md` it is one strip, and the title gives way first. | changed | The fork's header is one 44 px row: below 768 px its tabs stand in a strip under it and its controls are glyphs. It adds an "N of M done" bar, its words alone below 768 px. |
+| PRJ-15 | Project: Tabs | A "Project" tablist with Issues and Documents, and Architecture first when there is a source. | changed | The fork's tabs are links in a nav named `<name> views`. |
 | PRJ-16 | Project: Tabs | The active tab is `aria-selected`, and the panels are tabpanels labelled by their tab. | changed | The fork's tabs are links with `aria-current="page"` and no tab roles. |
 | PRJ-17 | Project: Tabs | Choosing a tab moves to `/issues`, `/documents` or `/architecture`. | | |
-| PRJ-18 | Project: Tabs | The header is the same on every tab. | | Partly: Issues draws the fork's header; Documents and Architecture draw upstream's. |
-| PRJ-19 | Project: Issues view | Issues shows the List (the Issues table) by default. | changed | The fork draws rows grouped by status, with folding sticky headers and a peek. |
-| PRJ-20 | Project: Issues view | A List / Board button pair (`aria-pressed`, legend "Issue view") on Issues only. | | Missing: no Board. |
-| PRJ-21 | Project: Issues view | `v` toggles List and Board on Issues, and does nothing on other tabs or in a text field. | | Missing: no `v` key. |
-| PRJ-22 | Project: Issues view | The view choice is saved per signed-in user (`project.issue-view`), not while the identity is pending. | | Missing: no view choice. |
-| PRJ-23 | Project: Issues view | A "Show / Hide Icebox & Done" toggle, on Board only, saved per user. | | Missing: no Board. |
-| PRJ-24 | Project: Issues view | A "Show / Hide lanes" toggle, on Board only, saved per user. | | Missing: no Board. |
-| PRJ-25 | Project: Filters | A "Filters · N active" button (`aria-expanded`, `aria-controls`) opens and closes the controls. | | Missing: no filters. |
-| PRJ-26 | Project: Filters | The open state is saved per login (`project.issue-filters`); the controls open only when filters are active, then stay as left. | | Missing: no filters. |
-| PRJ-27 | Project: Filters | A removable chip per active filter ("Remove Label: x filter", Search, Needs you, Unread, Unclaimed). | | Missing: no filters. |
-| PRJ-28 | Project: Filters | A Labels multi-select over the project's labels, sorted, with "No labels yet." and "Search labels", writes `?label=` per label, and offers "Clear labels". | | Missing: no filters. |
-| PRJ-29 | Project: Filters | Labels must all match, applied by the server, and the board draws the labelled list once that read answers. | | Missing: no filters. |
-| PRJ-30 | Project: Filters | A search box "Search issues" (`?q=`) matches trimmed text against the key or title, ignoring case. | | Missing: no search. |
-| PRJ-31 | Project: Filters | The search is capped at `SEARCH_QUERY_MAX`, and a long `?q=` is cut on a whole code point. | | Missing: no search. |
-| PRJ-32 | Project: Filters | A Needs you chip (`?needs-you=1`) keeps the issues with open asks. | | Missing: no filters. |
-| PRJ-33 | Project: Filters | An Unread chip (`?unread=1`) keeps the issues with events past the reader's last read. | | Missing: no filters. |
-| PRJ-34 | Project: Filters | An Unclaimed chip (`?unclaimed=1`) keeps unclaimed issues and issues whose claim can be taken, and reads the agent registry only while it is on. | | Missing: no filters. |
-| PRJ-35 | Project: Filters | When the agent list cannot be read, a status line says every claim counts as held. | | Missing: no filters. |
-| PRJ-36 | Project: Filters | Every filter is read from and written to the address with a replace, so a filtered view survives a reload. | | Missing: no filters. |
-| PRJ-37 | Project: Filters | List and Board share one filter state in the address; `?status=` belongs to the table and is not counted or chipped. | | Missing: no filters. |
-| PRJ-38 | Project: Board | Nine status columns in lifecycle order, each header a status pill and a count of visible cards; an empty column shows a dashed "Nothing here" drop area. | | Missing: no board. |
-| PRJ-39 | Project: Board | Icebox and Done fold into narrow rails "`<Status>` (collapsed)" with counts and no cards, which still accept drops. | | Missing: no board. |
-| PRJ-40 | Project: Board | With the edges shown, all nine columns are full. | | Missing: no board. |
-| PRJ-41 | Project: Board | Swimlanes by priority, P0 to P3 then "No priority", each "`<P>` lane" with a count and its own nine columns. | | Missing: no board. |
-| PRJ-42 | Project: Board | The board scrolls sideways with snapping, which is off while dragging. | | Missing: no board. |
-| PRJ-43 | Project: Cards | A card is an article named "KEY Title" (tabIndex -1); its title links to the issue, and it has no status pill. | | Missing: no cards. |
-| PRJ-44 | Project: Cards | Each card has a priority select ("Priority of KEY"), disabled in Done. | | Missing: the fork's rows show priority bars only. |
-| PRJ-45 | Project: Cards | A card shows a claim chip, progress chips, an unreachable-route marker, label pills and an "N open asks" badge. | | Missing: the fork's row shows the priority, key, title and avatar. |
-| PRJ-46 | Project: Cards | An unread dot shows when events are past the reader's last read. | | Missing: no unread dot. |
-| PRJ-47 | Project: Moves | The whole card is the drag handle: a mouse after 8 px, a finger after 150 ms. | | Missing: no moves. |
-| PRJ-48 | Project: Moves | A drop on a card lands at its place, and on a column or rail at the end; a drop on itself or an unknown target makes no move. | | Missing: no moves. |
-| PRJ-49 | Project: Moves | A drop into another lane changes the priority with the status and rank in one PATCH. | | Missing: no moves. |
-| PRJ-50 | Project: Moves | The card moves at once; the PATCH names the visible neighbours (`rank.before`/`after`), and the status only on a column change. | | Missing: no moves. |
-| PRJ-51 | Project: Moves | Under a filter, hidden cards keep their places and are never neighbours. | | Missing: no moves. |
-| PRJ-52 | Project: Moves | Moves on one board run one at a time, the second from where the first placed its card. | | Missing: no moves. |
-| PRJ-53 | Project: Moves | A list read in flight when a card moves is dropped; a read asked during an unanswered move waits. | | Missing: no moves. |
-| PRJ-54 | Project: Moves | A failed move puts the card back, rereads and alerts: a stale rank says "The board changed while you were moving this card - refreshed, try again.", and anything else gives the server's message. | | Missing: no moves. |
-| PRJ-55 | Project: Moves | A move the reader stopped says it may have been made. | | Missing: no moves. |
-| PRJ-56 | Project: Moves | A move under a label filter also rereads the unfiltered list. | | Missing: no moves. |
-| PRJ-57 | Project: Moves | The click after a drop or a cancelled drag never follows the card's link; clicks elsewhere and the next press still work. | | Missing: no moves. |
-| PRJ-58 | Project: Moves | Lifting a card closes any open hover card. | | Missing: no moves. |
-| PRJ-59 | Project: Moves | A move refused on one project's board is not shown on another project's board. | | Missing: no moves. |
-| PRJ-60 | Project: Question and dialogs | A status move of a card with a parent or an open child runs a dry run first, and the card stays until it answers. | | Missing: no moves. |
-| PRJ-61 | Project: Question and dialogs | A dialog "Move KEY to `<Status>`?" offers "Move them with it", "Keep as it is" and "Cancel"; the status change goes first, then the rank PATCH, and the card is placed with its children. | | Missing: no moves. |
-| PRJ-62 | Project: Question and dialogs | If the rank PATCH after a landed status change is refused, the status stays and the board says it changed. | | Missing: no moves. |
-| PRJ-63 | Project: Question and dialogs | A refused move of a card with no known parent asks the same question. | | Missing: no moves. |
-| PRJ-64 | Project: Question and dialogs | If the board goes away during a check or a question, the move ends and nothing is written. | | Missing: no moves. |
-| PRJ-65 | Project: Question and dialogs | In-page ConfirmDialog and EpicNameDialog replace `window.confirm` and `window.prompt`: they trap focus, Escape closes them and focus returns. The table and the question mount them. | | Missing: no dialogs. |
-| PRJ-66 | Project: Keys | `j`/`k`/`h`/`l` and the arrows move focus over cards, columns and rails, stopping at the ends; the first key picks the first or last card. | changed | The fork's `j`/`k` and arrows move one row highlight over the open groups, with no `h`/`l`. |
-| PRJ-67 | Project: Keys | With lanes on, roving stays in the focused lane, and the first key lands in P0. | | Missing: no lanes. |
-| PRJ-68 | Project: Keys | Shift+J/K reorder a card; Shift+H/L move it to the top of the next or previous status, stopping at Triage and Done, and focus follows. | | Missing: no moves by key. |
-| PRJ-69 | Project: Keys | A "Board announcements" live region says "KEY → Status, position N of M", or "…, closed" for Done, once the card is placed. | | Missing: no board. |
-| PRJ-70 | Project: Keys | `o` and Enter open the focused card's issue, once. | changed | The fork's Enter and `o` open the highlighted row's page. |
-| PRJ-71 | Project: Keys | `p` focuses the card's priority select. | | Missing: no priority select. |
-| PRJ-72 | Project: Keys | `y` copies the card's `dispatch://` reference and Shift+Y its key, announced. | changed | The fork copies only while the peek is open, through its copy buttons, with a toast. |
-| PRJ-73 | Project: Keys | Escape goes from a control in a card back to the card, then out of the board. | changed | The fork's Escape closes the peek and keeps the highlight. |
-| PRJ-74 | Project: Keys | Space on a card lifts nothing, and the screen-reader instructions name Shift with J/K/H/L. | | Missing: no board. |
-| PRJ-75 | Project: Documents | The project's own documents list with name, kind, size, issue chip, time, copy button and approval chip. | | Upstream's own page, not rebuilt. |
-| PRJ-76 | Project: Documents | New document takes a title alone and opens the new page; a taken name is refused, with `KEY_COMMITTED` handling and a stopped create. | | Upstream's own page, not rebuilt. |
-| PRJ-77 | Project: Documents | Upload with an optional summary, by drop or "Choose file", starts at once and shows its status. | | Upstream's own page, not rebuilt. |
-| PRJ-78 | Project: Documents | The states "Loading project documents", "Could not load documents." and "No documents yet.", and no remove control. | | Upstream's own page, not rebuilt. |
-| PRJ-79 | Project: Live | The project's issue list refreshes from Dispatch's events through the shared query key. | | |
-| PRJ-80 | Project: Peek | Clicking an issue opens its issue page. | | |
-| PRJ-81 | Project: Peek | Hovering the issue link shows a preview card (status, labels, asks, priority, spec opening). | changed | The fork's row key is plain text with no preview; instead a side peek in `?item=` shows the status, priority, assignee and the spec's first 14 lines. |
+| PRJ-18 | Project: Tabs | The header is the same on every tab. | | |
+| PRJ-19 | Project: Issues view | Issues shows the List (the Issues table) by default. | | |
+| PRJ-20 | Project: Issues view | A List / Board button pair (`aria-pressed`, legend "Issue view") on Issues only. | changed | From 768 px the buttons show their words, below it their glyphs. |
+| PRJ-21 | Project: Issues view | `v` toggles List and Board on Issues, and does nothing on other tabs or in a text field. | | |
+| PRJ-22 | Project: Issues view | The view choice is saved per signed-in user (`project.issue-view`), not while the identity is pending. | | |
+| PRJ-23 | Project: Issues view | A "Show / Hide Icebox & Done" toggle, on Board only, saved per user. | changed | A "Show Icebox & Done" check in the Display menu, on Board only. |
+| PRJ-24 | Project: Issues view | A "Show / Hide lanes" toggle, on Board only, saved per user. | changed | A "Show lanes" check in the Display menu, on Board only. |
+| PRJ-25 | Project: Filters | A "Filters · N active" button (`aria-expanded`, `aria-controls`) opens and closes the controls. | | Upstream's filters, mounted over the Board and repainted. |
+| PRJ-26 | Project: Filters | The open state is saved per login (`project.issue-filters`); the controls open only when filters are active, then stay as left. | | Upstream's filters, mounted over the Board and repainted. |
+| PRJ-27 | Project: Filters | A removable chip per active filter ("Remove Label: x filter", Search, Needs you, Unread, Unclaimed). | | Upstream's filters, mounted over the Board and repainted. |
+| PRJ-28 | Project: Filters | A Labels multi-select over the project's labels, sorted, with "No labels yet." and "Search labels", writes `?label=` per label, and offers "Clear labels". | | Upstream's filters, mounted over the Board and repainted. |
+| PRJ-29 | Project: Filters | Labels must all match, applied by the server, and the board draws the labelled list once that read answers. | | Upstream's filters, mounted over the Board and repainted. |
+| PRJ-30 | Project: Filters | A search box "Search issues" (`?q=`) matches trimmed text against the key or title, ignoring case. | | Upstream's filters, mounted over the Board and repainted. |
+| PRJ-31 | Project: Filters | The search is capped at `SEARCH_QUERY_MAX`, and a long `?q=` is cut on a whole code point. | | Upstream's filters, mounted over the Board and repainted. |
+| PRJ-32 | Project: Filters | A Needs you chip (`?needs-you=1`) keeps the issues with open asks. | | Upstream's filters, mounted over the Board and repainted. |
+| PRJ-33 | Project: Filters | An Unread chip (`?unread=1`) keeps the issues with events past the reader's last read. | | Upstream's filters, mounted over the Board and repainted. |
+| PRJ-34 | Project: Filters | An Unclaimed chip (`?unclaimed=1`) keeps unclaimed issues and issues whose claim can be taken, and reads the agent registry only while it is on. | | Upstream's filters, mounted over the Board and repainted. |
+| PRJ-35 | Project: Filters | When the agent list cannot be read, a status line says every claim counts as held. | | Upstream's filters, mounted over the Board and repainted. |
+| PRJ-36 | Project: Filters | Every filter is read from and written to the address with a replace, so a filtered view survives a reload. | | Upstream's filters, mounted over the Board and repainted. |
+| PRJ-37 | Project: Filters | List and Board share one filter state in the address; `?status=` belongs to the table and is not counted or chipped. | | Upstream's filters, mounted over the Board and repainted. |
+| PRJ-38 | Project: Board | Nine status columns in lifecycle order, each header a status pill and a count of visible cards; an empty column shows a dashed "Nothing here" drop area. | | Upstream's board, mounted and repainted. |
+| PRJ-39 | Project: Board | Icebox and Done fold into narrow rails "`<Status>` (collapsed)" with counts and no cards, which still accept drops. | | Upstream's board, mounted and repainted. |
+| PRJ-40 | Project: Board | With the edges shown, all nine columns are full. | | Upstream's board, mounted and repainted. |
+| PRJ-41 | Project: Board | Swimlanes by priority, P0 to P3 then "No priority", each "`<P>` lane" with a count and its own nine columns. | | Upstream's board, mounted and repainted. |
+| PRJ-42 | Project: Board | The board scrolls sideways with snapping, which is off while dragging. | | Upstream's board, mounted and repainted. |
+| PRJ-43 | Project: Cards | A card is an article named "KEY Title" (tabIndex -1); its title links to the issue, and it has no status pill. | | Upstream's board, mounted and repainted. |
+| PRJ-44 | Project: Cards | Each card has a priority select ("Priority of KEY"), disabled in Done. | | Upstream's board, mounted and repainted. |
+| PRJ-45 | Project: Cards | A card shows a claim chip, progress chips, an unreachable-route marker, label pills and an "N open asks" badge. | | Upstream's board, mounted and repainted. |
+| PRJ-46 | Project: Cards | An unread dot shows when events are past the reader's last read. | | Upstream's board, mounted and repainted. |
+| PRJ-47 | Project: Moves | The whole card is the drag handle: a mouse after 8 px, a finger after 150 ms. | | Upstream's board, mounted and repainted. |
+| PRJ-48 | Project: Moves | A drop on a card lands at its place, and on a column or rail at the end; a drop on itself or an unknown target makes no move. | | Upstream's board, mounted and repainted. |
+| PRJ-49 | Project: Moves | A drop into another lane changes the priority with the status and rank in one PATCH. | | Upstream's board, mounted and repainted. |
+| PRJ-50 | Project: Moves | The card moves at once; the PATCH names the visible neighbours (`rank.before`/`after`), and the status only on a column change. | | Upstream's board, mounted and repainted. |
+| PRJ-51 | Project: Moves | Under a filter, hidden cards keep their places and are never neighbours. | | Upstream's board, mounted and repainted. |
+| PRJ-52 | Project: Moves | Moves on one board run one at a time, the second from where the first placed its card. | | Upstream's board, mounted and repainted. |
+| PRJ-53 | Project: Moves | A list read in flight when a card moves is dropped; a read asked during an unanswered move waits. | | Upstream's board, mounted and repainted. |
+| PRJ-54 | Project: Moves | A failed move puts the card back, rereads and alerts: a stale rank says "The board changed while you were moving this card - refreshed, try again.", and anything else gives the server's message. | | Upstream's board, mounted and repainted. |
+| PRJ-55 | Project: Moves | A move the reader stopped says it may have been made. | | Upstream's board, mounted and repainted. |
+| PRJ-56 | Project: Moves | A move under a label filter also rereads the unfiltered list. | | Upstream's board, mounted and repainted. |
+| PRJ-57 | Project: Moves | The click after a drop or a cancelled drag never follows the card's link; clicks elsewhere and the next press still work. | | Upstream's board, mounted and repainted. |
+| PRJ-58 | Project: Moves | Lifting a card closes any open hover card. | | Upstream's board, mounted and repainted. |
+| PRJ-59 | Project: Moves | A move refused on one project's board is not shown on another project's board. | | Upstream's board, mounted and repainted. |
+| PRJ-60 | Project: Question and dialogs | A status move of a card with a parent or an open child runs a dry run first, and the card stays until it answers. | | Upstream's board, mounted and repainted. |
+| PRJ-61 | Project: Question and dialogs | A dialog "Move KEY to `<Status>`?" offers "Move them with it", "Keep as it is" and "Cancel"; the status change goes first, then the rank PATCH, and the card is placed with its children. | | Upstream's board, mounted and repainted. |
+| PRJ-62 | Project: Question and dialogs | If the rank PATCH after a landed status change is refused, the status stays and the board says it changed. | | Upstream's board, mounted and repainted. |
+| PRJ-63 | Project: Question and dialogs | A refused move of a card with no known parent asks the same question. | | Upstream's board, mounted and repainted. |
+| PRJ-64 | Project: Question and dialogs | If the board goes away during a check or a question, the move ends and nothing is written. | | Upstream's board, mounted and repainted. |
+| PRJ-65 | Project: Question and dialogs | In-page ConfirmDialog and EpicNameDialog replace `window.confirm` and `window.prompt`: they trap focus, Escape closes them and focus returns. The table and the question mount them. | | Upstream's board, mounted and repainted. |
+| PRJ-66 | Project: Keys | `j`/`k`/`h`/`l` and the arrows move focus over cards, columns and rails, stopping at the ends; the first key picks the first or last card. | | Upstream's board, mounted and repainted. |
+| PRJ-67 | Project: Keys | With lanes on, roving stays in the focused lane, and the first key lands in P0. | | Upstream's board, mounted and repainted. |
+| PRJ-68 | Project: Keys | Shift+J/K reorder a card; Shift+H/L move it to the top of the next or previous status, stopping at Triage and Done, and focus follows. | | Upstream's board, mounted and repainted. |
+| PRJ-69 | Project: Keys | A "Board announcements" live region says "KEY → Status, position N of M", or "…, closed" for Done, once the card is placed. | | Upstream's board, mounted and repainted. |
+| PRJ-70 | Project: Keys | `o` and Enter open the focused card's issue, once. | | Upstream's board, mounted and repainted. |
+| PRJ-71 | Project: Keys | `p` focuses the card's priority select. | | Upstream's board, mounted and repainted. |
+| PRJ-72 | Project: Keys | `y` copies the card's `dispatch://` reference and Shift+Y its key, announced. | | Upstream's board, mounted and repainted. |
+| PRJ-73 | Project: Keys | Escape goes from a control in a card back to the card, then out of the board. | | Upstream's board, mounted and repainted. |
+| PRJ-74 | Project: Keys | Space on a card lifts nothing, and the screen-reader instructions name Shift with J/K/H/L. | | Upstream's board, mounted and repainted. |
+| PRJ-75 | Project: Documents | The project's own documents list with name, kind, size, issue chip, time, copy button and approval chip. | | Upstream's document list, mounted under the fork's header. |
+| PRJ-76 | Project: Documents | New document takes a title alone and opens the new page; a taken name is refused, with `KEY_COMMITTED` handling and a stopped create. | | Upstream's document list, mounted under the fork's header. |
+| PRJ-77 | Project: Documents | Upload with an optional summary, by drop or "Choose file", starts at once and shows its status. | | Upstream's document list, mounted under the fork's header. |
+| PRJ-78 | Project: Documents | The states "Loading project documents", "Could not load documents." and "No documents yet.", and no remove control. | | Upstream's document list, mounted under the fork's header. |
+| PRJ-79 | Project: Live | The project's issue list refreshes from Dispatch's events through the shared query key. | | Upstream's Issues table, mounted. |
+| PRJ-80 | Project: Peek | Clicking an issue opens its issue page. | | Upstream's Issues table, mounted. |
+| PRJ-81 | Project: Peek | Hovering the issue link shows a preview card (status, labels, asks, priority, spec opening). | | Upstream's Issues table, mounted. |
 | ITB-1 | Issues table: Columns | A checkbox column: "Select `<key>`" on each row, and "Select every row on this page" in the header. | | Missing: the fork's rows have no checkbox. |
 | ITB-2 | Issues table: Columns | The Priority cell shows the issue's priority. | | |
 | ITB-3 | Issues table: Columns | The Queue cell shows "#N", the issue's place in Legion's queue; ties on rank break by created time, and a row with no time goes last. | | Missing: no queue place. |

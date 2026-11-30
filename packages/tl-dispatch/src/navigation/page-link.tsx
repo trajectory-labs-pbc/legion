@@ -128,11 +128,19 @@ export function SearchLink({
   return <Link {...rest} to={{ pathname, search: text === "" ? "" : `?${text}` }} />;
 }
 
-/** Replaces the address with the page's, as a route's element. */
+/** Replaces the address with the page's, as a route's element. `keepSearch` carries the
+ *  address's whole query string over, in place of `search`. */
 export function Redirect<Path extends string, Search extends string>({
   page,
   params,
   search,
-}: ParamsProp<Path> & { page: RoutePath<Path, Search>; search?: PageSearch<Search> }) {
-  return <Navigate replace to={pageHref(page, params, search)} />;
+  keepSearch = false,
+}: ParamsProp<Path> & {
+  page: RoutePath<Path, Search>;
+  search?: PageSearch<Search>;
+  keepSearch?: boolean;
+}) {
+  const current = useLocation().search;
+  const href = pageHref(page, params, keepSearch ? undefined : search);
+  return <Navigate replace to={keepSearch ? `${href}${current}` : href} />;
 }

@@ -59,10 +59,10 @@ export const routes = {
     priority: routePath({ path: "/priorities/:id" }),
   },
   project: {
-    // `item` names the issue the peek shows.
-    overview: routePath({ path: "/projects/:key", search: ["item"] }),
+    // The Issues tab's filters and table keep their own keys, which the bare path carries over.
+    overview: routePath({ path: "/projects/:key" }),
     architecture: routePath({ path: "/projects/:key/architecture" }),
-    issues: routePath({ path: "/projects/:key/issues", search: ["item"] }),
+    issues: routePath({ path: "/projects/:key/issues" }),
     documents: routePath({ path: "/projects/:key/documents" }),
   },
   document: {

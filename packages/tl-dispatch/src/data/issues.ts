@@ -40,10 +40,12 @@ export function useProject(key: string): Read<Project | undefined> {
   });
 }
 
-/** Whether the project has an architecture source, which gives it the Architecture tab. */
-export function useHasArchitecture(project: string): boolean {
-  const sources = useRead(projectArchitectureSourcesQuery(project));
-  return sources.state === "ready" && sources.data.length > 0;
+/** Whether the project has an architecture source, by one read of its source list: it gives the
+ *  project its Architecture tab and opens the project there. */
+export function useHasArchitecture(project: string): Read<boolean> {
+  return useRead(projectArchitectureSourcesQuery(project), {
+    select: (sources) => sources.length > 0,
+  });
 }
 
 /** One issue with its documents; nothing is read while `key` is undefined. */
