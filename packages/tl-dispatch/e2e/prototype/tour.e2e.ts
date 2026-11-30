@@ -74,7 +74,7 @@ for (const surface of SURFACES) {
     test.setTimeout(180_000);
     const stops = await surface.seed();
     for (const stop of stops) {
-      for (const width of WIDTHS) {
+      for (const width of stop.widths ?? WIDTHS) {
         await page.setViewportSize({ height: 900, width });
         await page.goto(stop.path);
         await stop.ready(page);

@@ -14,7 +14,7 @@ Every other row of a rebuilt region gets a fork test whose name starts with its 
 | --- | --- |
 | Body | no |
 | Type scale | yes |
-| Headings | no |
+| Headings | yes |
 | Lists | yes |
 | Quotes and rules | yes |
 | Tables | yes |
@@ -84,4 +84,5 @@ Every other row of a rebuilt region gets a fork test whose name starts with its 
 
 ## In the fork only
 
-Planned, and not in upstream: a copy button on each code block, with a toast; syntax highlighting, loaded with its own chunk and never in the entry; a language label on a code block that names one; an anchor beside each heading on hover or focus that copies the heading's link, and a page that scrolls to the heading its address names; and an outline of a long document's headings at the right from 1280 px, with the section in view marked, and a Contents menu in the header below 1280 px.
+Not in upstream: a copy button on each code block, with a toast; syntax highlighting, loaded with its own chunk and never in the entry; a language label on a code block that names one; a document page that scrolls to the heading its address names; and, on a document with three or more headings, an outline of its second- and third-level headings at the right from 1280 px, with the section in view marked, and a Contents menu in the header below 1280 px, a pick naming its heading in the address.
+Planned: an anchor beside each heading that copies the heading's link.

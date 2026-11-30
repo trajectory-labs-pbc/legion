@@ -38,6 +38,24 @@ export function usePageNavigate(): PageNavigate {
   );
 }
 
+/** The address's fragment without its `#`, such as the heading a link names, and a way to
+ *  replace it where the page is, with no new history entry. */
+export function useAddressHash(): readonly [string, (hash: string) => void] {
+  const { hash, pathname, search } = useLocation();
+  const navigate = useNavigate();
+  const replace = useCallback(
+    (next: string) => void navigate({ pathname, search, hash: next }, { replace: true }),
+    [navigate, pathname, search]
+  );
+  let named = hash.replace(/^#/, "");
+  try {
+    named = decodeURIComponent(named);
+  } catch {
+    // A fragment that is not percent-encoded text names itself.
+  }
+  return [named, replace] as const;
+}
+
 /** Moves to an address that upstream wrote, such as a search hit's `href`. */
 export function useNavigateHref(): (href: string) => void {
   const navigate = useNavigate();

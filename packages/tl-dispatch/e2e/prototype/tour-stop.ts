@@ -11,6 +11,8 @@ export interface TourStop {
   ready: (page: Page) => Promise<void>;
   /** Optional: what to do after `ready` and before the screenshots, such as opening a peek. */
   open?: (page: Page) => Promise<void>;
+  /** Optional: the widths to photograph it at, in place of the tour's wide and phone widths. */
+  widths?: readonly number[];
 }
 
 export interface TourSurface {

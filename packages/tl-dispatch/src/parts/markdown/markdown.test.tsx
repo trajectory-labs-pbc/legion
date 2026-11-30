@@ -135,6 +135,24 @@ describe("Markdown", () => {
     expect(await restingValue(part, ["line-height"])).toBe("var(--leading-relaxed)");
   });
 
+  test("MDV-14 a heading in a compact body is bold text at the body's own size", async () => {
+    await draw("compact");
+    const heading = one("h2");
+    expect(await restingValue(heading, ["font-size"])).toBe("inherit");
+    expect(await restingValue(heading, ["font-weight"])).toBe("600");
+  });
+
+  test("MDV-15 each heading carries an id made from its words and a block id, and a jump to it stops 64 px under the top", async () => {
+    await draw("reading", undefined, "## Ship it now\n\nWords.\n\n### Build & test\n\nMore.");
+    const [ship, build] = [one("h2"), one("h3")];
+    expect([ship.id, build.id]).toEqual(["ship-it-now", "build-&-test"]);
+    expect(ship.getAttribute("data-block-id")).not.toBe("");
+    expect(ship.getAttribute("data-block-id")).not.toBe(build.getAttribute("data-block-id"));
+    expect(await restingValue(ship, ["scroll-margin-top", "scroll-margin"])).toBe(
+      "calc(var(--spacing) * 16)"
+    );
+  });
+
   test.each([
     "reading",
     "compact",

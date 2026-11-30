@@ -2,6 +2,7 @@
 import { expect } from "../test";
 import { tour as broadcasts } from "./broadcasts.tour";
 import { tour as conversation } from "./conversation.tour";
+import { tour as document } from "./document.tour";
 import { tour as inbox } from "./inbox.tour";
 import { tour as machines } from "./machines.tour";
 import { tour as projects } from "./projects.tour";
@@ -28,6 +29,7 @@ export const SURFACES: readonly TourSurface[] = [
   inbox,
   projects,
   conversation,
+  document,
   broadcasts,
   machines,
   search,
