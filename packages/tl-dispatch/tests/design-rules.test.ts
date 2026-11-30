@@ -443,6 +443,7 @@ const ALLOWED: readonly [string, string][] = [
   ["tsx", "options.style = 'https://tiles.example/style.json';"],
   ["tsx", "opts.style = { label: 'a:b' };"],
   ["tsx", "opts.style = mode as 'a:b';"],
+  ["tsx", "opts.style = fn<'a:b'>;"],
   // `cssText` is no CSS property: as a `setProperty` name, in any case, it sets nothing.
   ["tsx", "el.style.setProperty('cssText', 'color: red');"],
   ["tsx", "el.style.setProperty('csstext', 'color: red');"],
