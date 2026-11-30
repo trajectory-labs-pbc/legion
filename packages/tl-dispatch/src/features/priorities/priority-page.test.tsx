@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, jest, test } from "bun:test";
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -8,6 +8,7 @@ import { sessionKey } from "@/data/session";
 import { PageRoutes } from "@/navigation/route-tree";
 import type { IssueSummary, Priorities, PriorityRow } from "@/upstream/contract";
 import { KeymapProvider } from "@/upstream/shell";
+import { RefPreviewHost } from "@/upstream/widgets/ref-preview";
 import { PendingWritesIndicator } from "@/upstream/widgets/status";
 import { renderApp } from "../../../tests/app";
 import { answerReads, holdReads, json, readFailed, waitFor } from "../../../tests/network";
@@ -204,6 +205,7 @@ function draw(
             <GoTo key={to} path={to} />
           ))}
           <PendingWritesIndicator />
+          <RefPreviewHost surface="reference-hover-card" />
         </KeymapProvider>
       </DocumentRuntime.Provider>,
       { path, client }
@@ -229,6 +231,9 @@ function withDescription(markdown: string, read: string, exact = true): Prioriti
     ),
   };
 }
+
+/** A description with a reference to an issue and a link to another site. */
+const READ_LINKS = "See [the design](dispatch://CORE-1) and [the site](https://example.com/page).";
 
 /** Upstream's line under a description the server cannot read as markdown. */
 const NOT_MARKDOWN =
@@ -745,9 +750,8 @@ describe("the priority's keys and regions", () => {
     expect(await within(description).findByText("Speedruns run again.")).toBeDefined();
   });
 
-  test("PRP-26 a reader reads the description in the read view, its links and references live", async () => {
-    const markdown =
-      "See [the design](dispatch://CORE-1) and [the site](https://example.com/page).";
+  test("PRP-26 a reader reads the description in the read view, in no editor, its links live", async () => {
+    const markdown = READ_LINKS;
     draw("/priorities/rocq-lean", {
       writer: false,
       priorities: () => json(withDescription(markdown, markdown)),
@@ -755,10 +759,39 @@ describe("the priority's keys and regions", () => {
     const description = await screen.findByRole("region", { name: "Description" });
     const site = await within(description).findByRole("link", { name: "the site" });
     expect(site.getAttribute("href")).toBe("https://example.com/page");
-    await waitFor(
-      () => description.querySelector('[data-dispatch-ref="dispatch://CORE-1"]') !== null
+    expect(within(description).getByRole("link", { name: "the design" }).getAttribute("href")).toBe(
+      "/issues/CORE-1"
     );
     expect(description.querySelector("[contenteditable]")).toBeNull();
+  });
+
+  test("PRP-26 a reader's reference opens its hover card", async () => {
+    draw("/priorities/rocq-lean", {
+      writer: false,
+      priorities: () => json(withDescription(READ_LINKS, READ_LINKS)),
+    });
+    const description = await screen.findByRole("region", { name: "Description" });
+    const design = await within(description).findByRole("link", { name: "the design" });
+    expect(design.getAttribute("data-dispatch-ref")).toBe("dispatch://CORE-1");
+    act(() => design.focus());
+    const card = await screen.findByRole("tooltip");
+    expect(design.getAttribute("aria-describedby")).toBe(card.id);
+  });
+
+  test("PRP-26 a reader selects the description's words to copy them", async () => {
+    draw("/priorities/rocq-lean", {
+      writer: false,
+      priorities: () => json(withDescription(READ_LINKS, READ_LINKS)),
+    });
+    const description = await screen.findByRole("region", { name: "Description" });
+    await within(description).findByRole("link", { name: "the site" });
+    const body = description.querySelector(".legion-markdown");
+    if (body === null) throw new Error("no read view drawn");
+    // The unit DOM computes no `user-select`, so the class that sets it stands in for it.
+    expect(body.closest(".select-none")).toBeNull();
+    const selection = window.getSelection();
+    selection?.selectAllChildren(body);
+    expect(selection?.toString()).toBe("See the design and the site.");
   });
 
   test("PRP-28 a description the server cannot read as markdown is drawn from its reading, with a line that says so", async () => {
