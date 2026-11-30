@@ -100,6 +100,7 @@ afterEach(() => {
   for (const view of mounted.splice(0)) view.unmount();
   for (const destroy of destroyed.splice(0)) destroy();
   document.body.replaceChildren();
+  runtime = undefined;
 });
 
 /** The document runtime its provider gives the page inside it. */
@@ -212,6 +213,18 @@ describe("the document's editor", () => {
       const winner = await cascadeWinner(words, ["content"], { after: EDITOR_CSS, pseudo });
       expect({ pseudo, content: winner?.value }).toEqual({ pseudo, content: "none" });
     }
+  });
+
+  test("an editor inside a compact provider takes the read view's compact size", async () => {
+    mounted.push(
+      renderApp(
+        <ReadingEditorProvider size="compact">
+          <Runtime />
+        </ReadingEditorProvider>
+      )
+    );
+    const { edit } = await editorBody("Words.");
+    expect(edit.closest(".legion-markdown[data-size='compact']")).not.toBeNull();
   });
 
   test("an empty quote reads Quote in faint type, and only while it is empty", async () => {

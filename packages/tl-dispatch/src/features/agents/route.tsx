@@ -11,10 +11,7 @@ const AgentsPage = lazyNamed(() => import("./page"), "AgentsListPage");
 const broadcastPages = () => import("./broadcast-pages");
 const BroadcastsPage = lazyNamed(broadcastPages, "BroadcastsPage");
 const BroadcastPage = lazyNamed(broadcastPages, "BroadcastPage");
-const AgentArtifactPage = lazyNamed(
-  () => import("@/upstream/views/agents/artifact"),
-  "AgentArtifactPage"
-);
+const AgentArtifactPage = lazyNamed(() => import("./page"), "AgentArtifactRoutePage");
 
 export const agents = {
   id: "agents",

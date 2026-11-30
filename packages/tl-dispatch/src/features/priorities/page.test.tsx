@@ -497,10 +497,10 @@ describe("the peek", () => {
     });
   });
 
-  test("a person's description editor in the peek draws its text in the read view's type", async () => {
+  test("a person's description editor in the peek draws its text in the read view's compact type", async () => {
     const { editors } = await draw("/priorities?item=oss-verify");
     const { box } = await editors.named("Description of #3");
-    expect(box.closest(".legion-markdown[data-size='reading']")).not.toBeNull();
+    expect(box.closest(".legion-markdown[data-size='compact']")).not.toBeNull();
   });
 
   test("PRL-29 the reader's kept text stands above the list once its peek closes, and Use writes it", async () => {

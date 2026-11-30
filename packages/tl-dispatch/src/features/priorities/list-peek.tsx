@@ -36,8 +36,8 @@ export function PriorityListPeek({
       properties={<PriorityProperties place={item.place} row={priority} stacked />}
       title={priority.title}
     >
-      {/* Its editor in the read view's type. */}
-      <ReadingEditorProvider>
+      {/* Its editor in the read view's type, compact as the peek is. */}
+      <ReadingEditorProvider size="compact">
         <PriorityDescription
           boxed={false}
           canWrite={writes.canWrite}

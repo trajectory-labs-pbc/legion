@@ -5,11 +5,7 @@ import { AgentRegistryPoller } from "@/upstream/shell";
 import { RefPreviewHost, useNoEmptyRefPreviews } from "@/upstream/widgets/ref-preview";
 
 // Upstream's whole Inbox, which closed draws nothing: it loads the first time it opens.
-const InboxDrawer = lazyOverlay(
-  "the Inbox drawer",
-  () => import("@/upstream/widgets/inbox-drawer"),
-  "InboxDrawer"
-);
+const InboxDrawer = lazyOverlay("the Inbox drawer", () => import("./inbox-drawer"), "InboxDrawer");
 
 /** What runs behind every page: the recents, the pinned agents, the registry read, the inbox
  *  drawer and the reference previews. */

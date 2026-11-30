@@ -22,6 +22,7 @@ import {
 } from "@/data/agent-filters";
 import { type AgentRowFacts, useAgentsList } from "@/data/agents";
 import { useBroadcastSending } from "@/data/broadcast-send";
+import { lazyNamed } from "@/loading/lazy-named";
 import { usePageNavigate, usePageSearch } from "@/navigation/hooks";
 import { useNavigateWithState } from "@/navigation/page-state";
 import { routes } from "@/navigation/routes";
@@ -32,11 +33,28 @@ import { ReadView } from "@/parts/read-view";
 import { useRecordList } from "@/parts/record-list";
 import { AgentLink } from "@/parts/refs";
 import { ViewHeader } from "@/parts/view-header";
+import { ReadingEditorProvider } from "@/upstream/widgets/reading-editor";
 import { BroadcastComposer, BroadcastSends, useSentToast } from "./broadcast-composer";
 import { AgentsFilterMenu } from "./filter-menu";
 import { AgentPeek } from "./peek";
 import { AgentsSearchBox } from "./search-box";
 import { agentsViews } from "./views";
+
+// Upstream's page of an agent's document, loaded only where it opens.
+const AgentArtifactPage = lazyNamed(
+  () => import("@/upstream/views/agents/artifact"),
+  "AgentArtifactPage"
+);
+
+/** Upstream's page of an agent's document, edited in the read view's type
+ *  (`ReadingEditorProvider`). */
+export function AgentArtifactRoutePage(): ReactNode {
+  return (
+    <ReadingEditorProvider>
+      <AgentArtifactPage />
+    </ReadingEditorProvider>
+  );
+}
 
 /** One agent's row: its state, its name, then what it works on (from 768 px) and when it last
  *  acted (LR2). Its box, at its left edge, ticks it for a broadcast (LR5, LR6); Shift with the
