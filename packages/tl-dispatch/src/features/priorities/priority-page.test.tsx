@@ -190,7 +190,7 @@ function draw(
       { path, client }
     )
   );
-  return { patches, reads };
+  return { editors, patches, reads };
 }
 
 const page = () => screen.findByTestId("priority-page");
@@ -375,5 +375,11 @@ describe("the priority's keys and regions", () => {
     draw();
     const description = await screen.findByRole("region", { name: "Description" });
     expect(description.tagName).toBe("SECTION");
+  });
+
+  test("a writer's description editor draws its text in the read view's type", async () => {
+    const { editors } = draw();
+    const { box } = await editors.named("Description");
+    expect(box.closest(".legion-markdown[data-size='reading']")).not.toBeNull();
   });
 });

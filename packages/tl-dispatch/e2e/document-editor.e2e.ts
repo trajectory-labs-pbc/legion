@@ -196,7 +196,7 @@ test.describe("a document's editor", () => {
     await expectOneQuote(page, issue.primary_artifact_id);
   });
 
-  test("draws each kind of block in the read view's type, with the read view's space between blocks", async ({
+  test("draws each kind of block in the read view's type, with the read view's space between blocks, and so does an issue's spec", async ({
     page,
   }) => {
     const key = projectKey();
@@ -225,5 +225,16 @@ test.describe("a document's editor", () => {
     expect(editLook.kinds).toEqual(readLook.kinds);
     expect(editLook.gaps).toEqual(readLook.gaps);
     expect(editLook.heights).toEqual(readLook.heights);
+
+    // An issue's spec, in upstream's issue page, is edited in the same type.
+    const issue = await createIssue({ project: key, spec: TEXT, title: "Release guide" });
+    await openSpec(page, issue.key, "Last words.");
+    await expect(
+      page.locator(".dispatch-doc .legion-markdown[data-size='reading'] .ProseMirror")
+    ).toHaveCount(1);
+    const specLook = await lookOf(page, ".dispatch-doc .ProseMirror");
+    expect(specLook.kinds).toEqual(readLook.kinds);
+    expect(specLook.gaps).toEqual(readLook.gaps);
+    expect(specLook.heights).toEqual(readLook.heights);
   });
 });
