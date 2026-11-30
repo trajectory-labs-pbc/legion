@@ -150,8 +150,8 @@ const TYPE_PROPERTY = new Set(["font-size", "font-weight", "line-height", "lette
 const typeSet = (property: string, value: string) =>
   TYPE_PROPERTY.has(property) ||
   (property === "text-transform" && /^(uppercase|lowercase)$/.test(value));
-/** What nothing may set: the recipes set the wrap, the root the smoothing. */
-const WRAP_OR_SMOOTHING = /^text-wrap|font-smooth/;
+/** What nothing may set, prefixed or not: the recipes set the wrap, the root the smoothing. */
+const WRAP_OR_SMOOTHING = /^(-?(webkit|moz-?osx)-?)?(text-?wrap|font-?smooth)/i;
 /** A transition that names a scale, alone or inside a transform. */
 const SCALES = /(^|[\s,])(scale|transform)([\s,]|$)/;
 
@@ -489,51 +489,33 @@ function stylesheetViolations(file: SourceFile, tokens: ThemeTokens): DesignViol
 
 const STYLE_COLOUR_KEYS = new Set([
   "background",
-  "background-image",
+  "backgroundImage",
   "fill",
   "stroke",
   "outline",
   "border",
-  "border-top",
-  "border-right",
-  "border-bottom",
-  "border-left",
-  "border-block",
-  "border-inline",
-  "box-shadow",
-  "text-shadow",
+  "borderTop",
+  "borderRight",
+  "borderBottom",
+  "borderLeft",
+  "borderBlock",
+  "borderInline",
+  "boxShadow",
+  "textShadow",
   "filter",
 ]);
 
-/** What a CSS property sets that the style rule governs, or undefined. */
-function styleKind(property: string): string | undefined {
-  if (/colou?r$/.test(property) || STYLE_COLOUR_KEYS.has(property)) return "a colour";
-  if (/radius$/.test(property)) return "a radius";
-  if (/^(min-|max-)?(height|block-size)$/.test(property)) return "a height";
-  if (/^(animation|transition)/.test(property)) return "motion";
-  if (property === "scale") return "a scale";
-  if (property === "cursor") return "a cursor";
+/** What a style key sets that the rules govern, or undefined. */
+function styleKeyKind(key: string): string | undefined {
+  if (key.startsWith("--")) return "a custom property, which can override a theme token";
+  const camel = key.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+  if (/colou?r$/i.test(camel) || STYLE_COLOUR_KEYS.has(camel)) return "a colour";
+  if (/radius$/i.test(camel)) return "a radius";
+  if (/^(min|max)?(height|blockSize)$/i.test(camel)) return "a height";
+  if (/^(animation|transition)/i.test(camel)) return "motion";
+  if (camel === "scale") return "a scale";
+  if (camel === "cursor") return "a cursor";
   return undefined;
-}
-
-/** The CSS property an object or assignment key sets: camelCase dashed, a dashed key as written. */
-function propertyOfKey(key: string): string {
-  return key.includes("-") ? key : key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
-}
-
-/** The CSS property a `setProperty` name sets, lower-cased; a custom property is refused anyway. */
-function propertyOfName(name: string): string {
-  return name.toLowerCase();
-}
-
-/** The rule a style breaks that sets this CSS property, or undefined. */
-function styleRule(property: string): string | undefined {
-  if (property.startsWith("--")) {
-    return `a custom property, which can override a theme token ${RULES.style}`;
-  }
-  if (WRAP_OR_SMOOTHING.test(property)) return RULES.wrap;
-  const what = styleKind(property);
-  return what === undefined ? undefined : `${what} ${RULES.style}`;
 }
 
 const STYLE_NAME = /(^|[a-z_])(style|styles|css|sx)$/i;
@@ -693,9 +675,10 @@ function scriptViolations(
     rule: RULES.upstreamTheme,
   }));
   const refuse = refuserOf(file, source, violations);
-  const styleKey = (node: ts.Node, key: string, property: string) => {
-    const rule = styleRule(property);
-    if (rule !== undefined) refuse(node, key, rule);
+  const styleKey = (node: ts.Node, key: string) => {
+    const what = styleKeyKind(key);
+    if (what !== undefined) refuse(node, key, `${what} ${RULES.style}`);
+    if (WRAP_OR_SMOOTHING.test(key)) refuse(node, key, RULES.wrap);
   };
 
   // Only a file that names a left-width class can draw a stripe.
@@ -742,14 +725,13 @@ function scriptViolations(
           const key = ts.isSpreadAssignment(member)
             ? undefined
             : (member.name as ts.ComputedPropertyName).expression;
-          if (key !== undefined && ts.isStringLiteralLike(key)) {
-            styleKey(member, key.text, propertyOfKey(key.text));
-          } else refuse(member, member.getText(), RULES.styleProp);
+          if (key !== undefined && ts.isStringLiteralLike(key)) styleKey(member, key.text);
+          else refuse(member, member.getText(), RULES.styleProp);
         } else if (member.name !== undefined) {
-          const key = ts.isStringLiteralLike(member.name)
-            ? member.name.text
-            : member.name.getText();
-          styleKey(member, key, propertyOfKey(key));
+          styleKey(
+            member,
+            ts.isStringLiteralLike(member.name) ? member.name.text : member.name.getText()
+          );
         }
       }
     }
@@ -765,11 +747,11 @@ function scriptViolations(
       const target = node.left;
       if (ts.isPropertyAccessExpression(target) && /\.style$/.test(target.expression.getText())) {
         if (target.name.text === "cssText") refuse(node, target.getText(), RULES.styleProp);
-        else styleKey(node, target.name.text, propertyOfKey(target.name.text));
+        else styleKey(node, target.name.text);
       }
       if (ts.isElementAccessExpression(target) && /\.style$/.test(target.expression.getText())) {
         const key = target.argumentExpression;
-        if (ts.isStringLiteralLike(key)) styleKey(node, key.text, propertyOfKey(key.text));
+        if (ts.isStringLiteralLike(key)) styleKey(node, key.text);
         else refuse(node, target.getText(), RULES.styleProp);
       }
     }
@@ -780,9 +762,8 @@ function scriptViolations(
       /\.style$/.test(node.expression.expression.getText())
     ) {
       const key = node.arguments[0];
-      if (key !== undefined && ts.isStringLiteralLike(key)) {
-        styleKey(node, key.text, propertyOfName(key.text));
-      } else refuse(node, node.getText(), RULES.styleProp);
+      if (key !== undefined && ts.isStringLiteralLike(key)) styleKey(node, key.text);
+      else refuse(node, node.getText(), RULES.styleProp);
     }
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const tag = node.tagName.getText();
