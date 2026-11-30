@@ -7,7 +7,12 @@ import { Glob } from "bun";
 import postcss, { AtRule, type Node, type Root, Rule } from "postcss";
 import ts from "typescript";
 
-import { type HeadingSize, headingVariants, type TextSize, textVariants } from "../lib/typography";
+import {
+  type HeadingSize,
+  headingVariants,
+  type TextVariantProps,
+  textVariants,
+} from "../lib/typography";
 import { cn } from "../lib/utils";
 
 // The design rules, checked on the CSS Tailwind generates from the stylesheet and the sources.
@@ -627,7 +632,7 @@ describe("the theme", () => {
       caption: textVariants({ size: "caption", tone: "muted", weight: "medium" }),
       // Its own weight is part of its size.
       figure: textVariants({ size: "figure", tone: "muted" }),
-    } satisfies Record<TextSize, string>;
+    } satisfies Record<NonNullable<TextVariantProps["size"]>, string>;
     const recipes = [
       ...Object.values(headings).map((recipe) => [recipe, "wrap-balance"] as const),
       ...Object.values(texts).map((recipe) => [recipe, "wrap-pretty"] as const),
