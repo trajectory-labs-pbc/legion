@@ -15,7 +15,6 @@ import {
 import { IssueRow, useKeyColumn } from "@/parts/issue-row";
 import { Markdown } from "@/parts/markdown";
 import { ReadView } from "@/parts/read-view";
-import { Peek } from "@/parts/record-list";
 import { PersonRef } from "@/parts/refs";
 import { MD_VIEWPORT_QUERY, useMediaQuery } from "@/upstream/shell";
 
@@ -158,19 +157,5 @@ export function PriorityBody({ row }: { row: PriorityRow }): ReactNode {
         </ReadView>
       </section>
     </>
-  );
-}
-
-/** The priority in a peek over the list (IV3): its kind in the bar, Open priority at the foot. */
-export function PriorityPeek({ row, place }: { row: PriorityRow; place: number }): ReactNode {
-  return (
-    <Peek
-      context="Priority"
-      open={{ label: "Open priority" }}
-      properties={<PriorityProperties place={place} row={row} stacked />}
-      title={row.title}
-    >
-      <PriorityBody row={row} />
-    </Peek>
   );
 }

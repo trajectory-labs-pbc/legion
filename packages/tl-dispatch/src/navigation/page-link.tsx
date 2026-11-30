@@ -7,7 +7,7 @@ import {
   useMemo,
   useRef,
 } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { usePrefetchClient } from "@/data/prefetch";
 
 import { type PageSearch, type Prefetch, pageHref, type RoutePath } from "./page-route";
@@ -113,6 +113,19 @@ export function PageLink<Path extends string, Search extends string>({
       to={pageHref(page, params, search)}
     />
   );
+}
+
+/**
+ * A link to the same page with `search` as its search, such as a tab that one key of the address
+ * names: the router adds an entry for it, and none when it is the address already.
+ */
+export function SearchLink({
+  search,
+  ...rest
+}: Omit<ComponentProps<"a">, "href"> & { search: URLSearchParams }) {
+  const { pathname } = useLocation();
+  const text = search.toString();
+  return <Link {...rest} to={{ pathname, search: text === "" ? "" : `?${text}` }} />;
 }
 
 /** Replaces the address with the page's, as a route's element. */
