@@ -26,6 +26,40 @@ function propertyOfKey(key: string): string {
  *  reader reads it: `style`, `rowStyle`, `ROW_STYLE`, `BOXSX` and `lifestyle` too. */
 const STYLE_NAME = /(^|[a-z_])(style|styles|css|sx)$/i;
 
+/** A `name:` in a style's text, but not a URL's `scheme://`. */
+const DECLARATION = /[a-z-]\s*:(?!\/\/)/i;
+
+/** The operators whose value can be either side, or both joined. */
+const EITHER_SIDE = new Set([
+  ts.SyntaxKind.PlusToken,
+  ts.SyntaxKind.QuestionQuestionToken,
+  ts.SyntaxKind.BarBarToken,
+  ts.SyntaxKind.AmpersandAmpersandToken,
+]);
+
+/** Whether a value written to a `style` member can hold a declaration: a string or a template
+ *  part with one, through wrappers, `+`, `?:`, `??`, `||`, `&&` and a template's substitutions.
+ *  An object literal is no text. */
+function declares(node: ts.Expression): boolean {
+  const inner = bare(node);
+  if (ts.isStringLiteralLike(inner)) return DECLARATION.test(inner.text);
+  if (ts.isTemplateExpression(inner)) {
+    return (
+      DECLARATION.test(inner.head.text) ||
+      inner.templateSpans.some(
+        (span) => DECLARATION.test(span.literal.text) || declares(span.expression)
+      )
+    );
+  }
+  if (ts.isConditionalExpression(inner))
+    return declares(inner.whenTrue) || declares(inner.whenFalse);
+  return (
+    ts.isBinaryExpression(inner) &&
+    EITHER_SIDE.has(inner.operatorToken.kind) &&
+    (declares(inner.left) || declares(inner.right))
+  );
+}
+
 /** A literal's text through its wrappers, as `('color')` and `'style' as string` give theirs. */
 const text = (node: ts.Expression | undefined) =>
   node === undefined ? undefined : literal(bare(node));
@@ -123,15 +157,9 @@ export function styleWrites(node: ts.Node, write: StyleWrite): void {
   ) {
     const target = member(node.left);
     const written = bare(node.left).getText();
-    // Only a string or a template that holds a `:` sets a declaration; any other value, as
-    // `opts.style = 'percent'` or `font.style = s`, is not read as an element's style.
-    const right = bare(node.right);
-    const value = ts.isTemplateExpression(right)
-      ? [right.head, ...right.templateSpans.map((span) => span.literal)].map((part) => part.text)
-      : [literal(right) ?? ""];
-    if (target?.name === "style" && value.some((part) => part.includes(":"))) {
-      write(node, written, "text");
-    }
+    // Only text with a declaration in it is an element's style; any other value, as
+    // `opts.style = 'percent'` or `font.style = s`, is not read as one.
+    if (target?.name === "style" && declares(node.right)) write(node, written, "text");
     if (target !== undefined && isStyle(target.on, "style")) {
       if (target.name === undefined) write(node, written, "name");
       else styleKey(node, target.name);
