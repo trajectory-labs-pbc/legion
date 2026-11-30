@@ -239,6 +239,22 @@ export const APP_CONTEXTS = [
     commands: [{ name: "edit", label: "Edit document", keys: ["e"], icon: PencilIcon }],
   },
   {
+    // A document's margin: its open asks, walked in the document's order. An issue's page keeps
+    // `j` and `k` for its outline, so there the margin's button walks them.
+    name: "margin",
+    parent: "global",
+    scope: "document",
+    commands: [
+      { name: "next-ask", label: "Next ask needing you", keys: ["j"], icon: ArrowDownIcon },
+      {
+        name: "previous-ask",
+        label: "Previous ask needing you",
+        keys: ["k"],
+        icon: ArrowUpIcon,
+      },
+    ],
+  },
+  {
     // The record in view, on its page or in a peek: the copy set upstream offers for its kind, in
     // the bar (IV4, RF4). Each copy keeps upstream's key beside Linear's (KB5). The engine matches
     // a symbol as typed, so `$mod+Shift+,` is written as the `<` it types.

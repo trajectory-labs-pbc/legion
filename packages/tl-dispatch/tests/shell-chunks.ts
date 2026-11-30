@@ -27,11 +27,11 @@ export const outlineIssuePageArrives = () =>
     () => import("@/upstream/views/issue-outline")
   );
 
-/** The chunks the shell itself draws lazily, upstream's margin and the account's menu, and the
+/** The chunks the shell itself draws lazily, the margin and the account's menu, and the
  *  not-found page that the tests' neutral address, `/no-such-page`, draws. */
 export const shellChunksArrive = () =>
   chunksArrive(
-    () => import("@/upstream/widgets/margin"),
+    () => import("@/features/margin"),
     () => import("@/shell/account-menu"),
     () => import("@/features/not-found/page")
   );

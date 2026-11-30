@@ -76,7 +76,11 @@ export function AppShell({ user }: { user: AuthenticatedUser }) {
           sidebarFolded={preferences.sidebarHidden && !shell.inDrawer}
         >
           <MainRegion shell={shell} />
-          <MarginRegion pathname={shell.pathname} preferences={preferences} />
+          <MarginRegion
+            hasMargin={shell.hasMargin}
+            pathname={shell.pathname}
+            preferences={preferences}
+          />
         </ContentPanel>
         <ShellDialogs
           closeCreate={overlays.closeCreate}
