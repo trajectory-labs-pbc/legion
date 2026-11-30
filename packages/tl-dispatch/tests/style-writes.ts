@@ -83,9 +83,13 @@ function member(
  *  `attributeStyleMap`. */
 const isStyle = (node: ts.Expression | undefined, name: string) => member(node)?.name === name;
 
-/** The node an expression stands in, past its wrappers, and the types those wrappers and a
- *  variable declaration there give it. */
-function placeOf(node: ts.Expression): { parent: ts.Node; types: ts.TypeNode[] } {
+/**
+ * Whether an object is a style, as main's reader takes one: the `style` prop's, one whose type
+ * holds `CSSProperties` in its text, one under a variable or a key named as a style, or a value
+ * of another style, as `Record<string, CSSProperties>` holds.
+ */
+function isStyleObject(node: ts.ObjectLiteralExpression): boolean {
+  // The node it stands in past its wrappers, and the types those and a declaration give it.
   const types: ts.TypeNode[] = [];
   let parent = node.parent;
   while (isWrapper(parent)) {
@@ -93,16 +97,6 @@ function placeOf(node: ts.Expression): { parent: ts.Node; types: ts.TypeNode[] }
     parent = parent.parent;
   }
   if (ts.isVariableDeclaration(parent) && parent.type !== undefined) types.push(parent.type);
-  return { parent, types };
-}
-
-/**
- * Whether an object is a style, as main's reader takes one: the `style` prop's, one whose type
- * holds `CSSProperties` in its text, one under a variable or a key named as a style, or a value
- * of another style, as `Record<string, CSSProperties>` holds.
- */
-function isStyleObject(node: ts.ObjectLiteralExpression): boolean {
-  const { parent, types } = placeOf(node);
   if (types.some((type) => type.getText().includes("CSSProperties"))) return true;
   if (ts.isJsxExpression(parent) && ts.isJsxAttribute(parent.parent)) {
     return parent.parent.name.getText() === "style";
@@ -135,7 +129,7 @@ export function styleWrites(node: ts.Node, write: StyleWrite): void {
           ts.isPropertyAssignment(property) &&
           ts.isObjectLiteralExpression(bare(property.initializer));
         if (key === undefined) write(property, property.getText(), "name");
-        else styleKey(property, key, nested ? [] : undefined);
+        else styleKey(property, key, nested ? [] : [propertyOfKey(key)]);
       }
     }
   };

@@ -432,6 +432,7 @@ async function classViolations(
     const circle = name !== undefined && utilityOf(name) === "rounded-full";
     const problems = declarationProblems(declaration, tokens, { circle, fromClass: true });
     const { property, value, context } = declaration;
+    const plain = unprefixed(property);
     // What a class sets on its children, as `divide-x` does, is not the element's own edge. A
     // media query's `>` (`md:` is `@media (width >= 48rem)`), an escaped one in a class name and
     // one inside `:has()` name no child.
@@ -444,12 +445,11 @@ async function classViolations(
           .includes(">")
     );
     if (name !== undefined && !onChildren) {
-      if (LEFT_WIDTH.test(unprefixed(property)) && !/^0(px)?$/.test(value))
-        stripes.leftWidths.add(name);
+      if (LEFT_WIDTH.test(plain) && !/^0(px)?$/.test(value)) stripes.leftWidths.add(name);
       if (property === "border-color") {
         (colouredEdge(property, value) ? stripes.edgeColours : stripes.neutralEdges).add(name);
       }
-      if (LEFT_COLOUR.test(unprefixed(property)) && !colouredEdge(property, value)) {
+      if (LEFT_COLOUR.test(plain) && !colouredEdge(property, value)) {
         stripes.neutralLefts.add(name);
       }
     }
@@ -532,16 +532,6 @@ function stylesheetViolations(file: SourceFile, tokens: ThemeTokens): DesignViol
 
 // ---- Scripts: style props and objects, inline stylesheets, control heights, upstream's theme ----
 
-/** The rule a style breaks that sets this CSS property, or undefined. */
-function styleRule(property: string): string | undefined {
-  if (property.startsWith("--")) {
-    return `a custom property, which can override a theme token ${RULES.style}`;
-  }
-  if (WRAP_OR_SMOOTHING.test(property)) return RULES.wrap;
-  const what = propertyKind(unprefixed(property));
-  return what === undefined ? undefined : `${what} ${RULES.style}`;
-}
-
 const STYLE_COLOUR_KEYS = new Set([
   "background",
   "backgroundImage",
@@ -574,12 +564,15 @@ function styleKeyKind(key: string): string | undefined {
 }
 
 /**
- * The rule main's reader, with the wrap test on the key as written, finds a style key or name to
- * break. It refuses keys no browser reads, as `BACKGROUNDCOLOR` and `minheight`. A write is
- * refused when this or `styleRule` refuses it, with `styleRule`'s message when both do.
+ * The rule a style key or name breaks that sets these CSS properties: the kind the browser's
+ * reading gives, else main's reader's, which refuses keys no browser reads (`BACKGROUNDCOLOR`,
+ * `minheight`); a custom property keeps its own kind; else the wrap test on the key as written.
  */
-function mainKeyRule(key: string): string | undefined {
-  const what = styleKeyKind(key);
+function styleRule(key: string, sets: readonly string[]): string | undefined {
+  const browser = key.startsWith("--") ? [] : sets;
+  const what =
+    browser.map((property) => propertyKind(unprefixed(property))).find((kind) => kind) ??
+    styleKeyKind(key);
   if (what !== undefined) return `${what} ${RULES.style}`;
   return WRAP_OR_SMOOTHING.test(key) ? RULES.wrap : undefined;
 }
@@ -723,10 +716,7 @@ function scriptViolations(
   }));
   const refuse = refuserOf(file, source, violations);
   const write: StyleWrite = (node, text, sets) => {
-    const rule =
-      typeof sets === "string"
-        ? HIDDEN[sets]
-        : (sets.map(styleRule).find((found) => found !== undefined) ?? mainKeyRule(text));
+    const rule = typeof sets === "string" ? HIDDEN[sets] : styleRule(text, sets);
     if (rule !== undefined) refuse(node, text, rule);
   };
 
