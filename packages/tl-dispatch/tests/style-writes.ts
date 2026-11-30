@@ -111,8 +111,7 @@ export function styleWrites(node: ts.Node, write: StyleWrite): void {
     const value = node.initializer;
     const expression =
       value !== undefined && ts.isJsxExpression(value) ? value.expression : undefined;
-    // Only a bare object literal is read here; a wrapped one's keys are read through
-    // `isStyleObject`.
+    // A wrapped object's keys are read through `isStyleObject`.
     if (expression === undefined || !ts.isObjectLiteralExpression(expression)) {
       write(node, node.getText(), "object");
     }

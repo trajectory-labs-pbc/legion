@@ -261,7 +261,7 @@ export function declarationProblems(
   const problems: string[] = [];
   const kind = propertyKind(property, value);
   // An image is held to the colour checks, its value read as a background image's. Any other
-  // value is read by the property as written: no prefixed name takes a name as its value.
+  // value is read by the property as written, so the name-valued skip covers only unprefixed names.
   if (rawColour(kind === "an image" ? "background-image" : declaration.property, value)) {
     problems.push(RULES.raw);
   }
