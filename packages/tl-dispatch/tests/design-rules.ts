@@ -298,7 +298,10 @@ export function declarationProblems(
   if (!fades(property, value)) problems.push(RULES.fade);
   if (property === "cursor" && /\bpointer\b/.test(value)) problems.push(RULES.cursor);
   if (fromClass && typeSet(property, value)) problems.push(RULES.type);
-  if (WRAP_OR_SMOOTHING.test(property)) problems.push(RULES.wrap);
+  // As written too: `-moz-osx-` is a prefix `unprefixed` cuts only in part.
+  if ([declaration.property, property].some((name) => WRAP_OR_SMOOTHING.test(name))) {
+    problems.push(RULES.wrap);
+  }
   return problems;
 }
 

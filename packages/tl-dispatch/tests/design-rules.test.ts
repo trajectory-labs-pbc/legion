@@ -294,6 +294,11 @@ const REFUSED: readonly [string, string, string][] = [
   ["tsx", '<p className="text-nowrap">', "`text-wrap*` property or font smoothing"],
   ["tsx", '<p className="subpixel-antialiased">', "`text-wrap*` property or font smoothing"],
   ["tsx", '<p className="[font-smooth:auto]">', "`text-wrap*` property or font smoothing"],
+  [
+    "tsx",
+    '<p className="[-moz-osx-font-smoothing:grayscale]" />',
+    "`text-wrap*` property or font smoothing",
+  ],
   ["jsx", '<p className="text-sky-700">', "raw colour"],
   ["css", ".x { color: #123456; }", "raw colour"],
   ["css", ".x { color: rebeccapurple; }", "raw colour"],
@@ -363,6 +368,7 @@ const REFUSED: readonly [string, string, string][] = [
   ["css", ".x { text-wrap-mode: nowrap; }", "`text-wrap*` property or font smoothing"],
   ["css", ".x { -webkit-font-smoothing: auto; }", "`text-wrap*` property or font smoothing"],
   ["css", ".x { font-smooth: never; }", "`text-wrap*` property or font smoothing"],
+  ["css", ".x { -moz-osx-font-smoothing: grayscale; }", "`text-wrap*` property or font smoothing"],
 ];
 
 const ALLOWED: readonly [string, string][] = [
