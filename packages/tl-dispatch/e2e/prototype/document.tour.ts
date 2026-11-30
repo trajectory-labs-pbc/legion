@@ -9,13 +9,10 @@ import type { TourSurface } from "./tour-stop";
 
 const AGENT = { as: "agent" } as const;
 
-/** The widths the read view changes at: a phone, the anchors' and the header's 768 px, and the
- *  outline's 1280 px. */
+/** The widths the read view changes at: a phone, the header's 768 px and the outline's 1280 px. */
 const WIDTHS = [390, 768, 1280] as const;
 
 const DOCUMENT = [
-  "# Release guide",
-  "",
   "How a release goes from a green build to every machine, and how to stop one.",
   "",
   "## Before you start",
