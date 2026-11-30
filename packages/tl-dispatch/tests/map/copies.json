@@ -1018,5 +1018,29 @@
     ],
     "commit": "93785f3b6bc62170021021d2d02933efa7a10af4",
     "sha256": "4daff14baa4a37a2470a24f5ed562a7cfff832b69fcacaec730f409d0bc1e9e8"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/margin/ThreadList.tsx",
+    "part": "ThreadList",
+    "copy": "src/features/margin/threads.tsx",
+    "also": [
+      "src/data/margin.ts"
+    ],
+    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
+    "sha256": "9d81d02e1931329e342eca95237510b30367eaa36c00fa6f8971dd5ab10cbdfa"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/margin/CommentsTab.tsx",
+    "part": "CommentsTab",
+    "copy": "src/features/margin/comments.tsx",
+    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
+    "sha256": "08112a9a1dfd5c76fd302a98a92b114239e57d0bf87126e36edbf5d7ecfb38f4"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/margin/ThreadCard.tsx",
+    "part": "ThreadCard",
+    "copy": "src/features/margin/thread.tsx",
+    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
+    "sha256": "e48fdf11e2d1e79e336046911c3ed9d2e0f9adc8c384ed5e960d368fb78fbfae"
   }
 ]

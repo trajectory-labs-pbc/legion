@@ -12,10 +12,10 @@ The composer itself (`../conversation/MentionComposer`) and the ask card (`../in
 | Column | yes |
 | Compact sheet | no |
 | Details drawer | no |
-| Alignment | no |
+| Alignment | yes |
 | Anchors | no |
 | Landing | no |
-| Lists | no |
+| Lists | yes |
 | Threads | no |
 | Thread actions | no |
 | Composer | no |
@@ -102,7 +102,7 @@ The composer itself (`../conversation/MentionComposer`) and the ask card (`../in
 | MRG-72 | Column | An issue's margin offers the tabs "Comments" and "Pinned", Comments first and selected. | | |
 | MRG-73 | Column | A project document's margin offers only the "Comments" tab and the comment composer. | | |
 | MRG-74 | Column | Every new issue or document opens the margin on Comments. | | |
-| MRG-75 | Lists | The Comments tab lists, in order: the "Needs you" heading and open asks, a rule, the decided asks, "Anchored comments", "Discussion", the resolved toggle, and "Decisions". | | |
+| MRG-75 | Lists | The Comments tab lists, in order: the "Needs you" heading and open asks, a rule, the decided asks, "Anchored comments", "Discussion", the resolved toggle, and "Decisions". | changed | The Resolved toggle is a button in the column's head, "Resolved N", not a line in the list |
 | MRG-76 | Lists | An issue's margin lists only threads whose root is anchored to the document on screen; unanchored comments and their replies stay in the Conversation. | inside | unanchored comments and their replies leave the margin; replies to anchored roots stay |
 | MRG-77 | Lists | While the issue's document is still loading, no comment is listed. | inside | does not present unanchored comments while the issue artifact is loading |
 | MRG-78 | Lists | An unanchored root comment is left out of an issue document's margin. | inside | Margin leaves an unanchored root out of document review |
@@ -112,7 +112,7 @@ The composer itself (`../conversation/MentionComposer`) and the ask card (`../in
 | MRG-82 | Lists | Replies written in the same second are ordered by their real time, not by their timestamp text. | inside | replies written in the same second follow their times, not their timestamp strings |
 | MRG-83 | Lists | Unplaced threads written in the same second list newest first. | inside | unplaced threads written in the same second list newest first by time |
 | MRG-84 | Lists | Comments written at the same instant are ordered by id. | inside | comments written at the same instant are ordered by id |
-| MRG-85 | Lists | A "Resolved (N)" toggle counts resolved threads plus folded asks and shows a "Resolved" section while it is on. | | |
+| MRG-85 | Lists | A "Resolved (N)" toggle counts resolved threads plus folded asks and shows a "Resolved" section while it is on. | changed | The toggle is "Resolved N" in the column's head, pressed while on |
 | MRG-86 | Lists | Retracted, withdrawn and declined asks fold behind the resolved toggle; an open ask never folds. | inside | the margin folds a declined ask away with the retracted and the withdrawn |
 | MRG-87 | Lists | Selecting or opening a resolved thread turns the resolved toggle on. | | |
 | MRG-88 | Lists | A thread whose reply has a send out or refused stays in the list it was in while someone resolves or reopens it. | | |
