@@ -152,7 +152,12 @@ export function styleWrites(node: ts.Node, write: StyleWrite): void {
   ) {
     const target = member(node.left);
     const written = bare(node.left).getText();
-    if (target?.name === "style") write(node, written, "text");
+    // A string with no `:` holds no declaration, as `opts.style = 'percent'` and
+    // `font.style = 'italic'` do: such a `style` is no element's.
+    const value = text(node.right);
+    if (target?.name === "style" && (value === undefined || value.includes(":"))) {
+      write(node, written, "text");
+    }
     if (target !== undefined && isStyle(target.on, "style")) {
       if (target.name === undefined) write(node, written, "name");
       else styleKey(node, target.name, propertyOfKey(target.name));

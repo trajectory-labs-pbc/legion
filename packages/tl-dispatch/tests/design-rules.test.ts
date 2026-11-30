@@ -347,6 +347,9 @@ const ALLOWED: readonly [string, string][] = [
   ["tsx", '<a href="#b-r1">'],
   ["tsx", "<p style={{ top: 4, width: '50%' }} />"],
   ["tsx", "const lifestyle = { all: 1 };"],
+  // A `style` member set to a string with no declaration is not an element's style.
+  ["tsx", "opts.style = 'percent';"],
+  ["tsx", "font.style = 'italic';"],
   // A type is a style's by its own name, not by a name that holds `CSSProperties`.
   ["tsx", "const tile: Partial<NotCSSPropertiesLike> = { color: 'red' };"],
   ["tsx", "const tile = { color: 'red' } as NotCSSProperties;"],
