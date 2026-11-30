@@ -173,10 +173,10 @@
   --success-faint: #6fb383;
   /* Code's syntax on a code block's muted fill and on a card, each 4.5:1 or more on both. A
      comment is as quiet as faint text. */
-  --syntax-keyword: #6f42c1;
-  --syntax-string: #0a3069;
+  --syntax-keyword: #a8245f;
+  --syntax-string: #1f6b38;
   --syntax-comment: #676663;
-  --syntax-number: #0550ae;
+  --syntax-number: #8a5300;
   --syntax-title: #953800;
   --scrim: #000;
   --shadow-tint: rgb(20 19 17 / 0.14);
@@ -247,10 +247,10 @@
   --success-tint: #1b3324;
   --success-border: #2e5a3a;
   --success-faint: #3a744b;
-  --syntax-keyword: #d2a8ff;
-  --syntax-string: #a5d6ff;
+  --syntax-keyword: #f29ac0;
+  --syntax-string: #93d4a4;
   --syntax-comment: #97948d;
-  --syntax-number: #79c0ff;
+  --syntax-number: #e6bd6a;
   --syntax-title: #ffa657;
   /* Lighter than in light: the page under it is dark already. */
   --scrim: rgb(0 0 0 / 0.6);
@@ -315,10 +315,10 @@
     --success-tint: #1b3324;
     --success-border: #2e5a3a;
     --success-faint: #3a744b;
-    --syntax-keyword: #d2a8ff;
-    --syntax-string: #a5d6ff;
+    --syntax-keyword: #f29ac0;
+    --syntax-string: #93d4a4;
     --syntax-comment: #97948d;
-    --syntax-number: #79c0ff;
+    --syntax-number: #e6bd6a;
     --syntax-title: #ffa657;
     /* Lighter than in light: the page under it is dark already. */
     --scrim: rgb(0 0 0 / 0.6);
