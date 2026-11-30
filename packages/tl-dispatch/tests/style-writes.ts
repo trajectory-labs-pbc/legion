@@ -1,6 +1,6 @@
 import ts from "typescript";
 
-import { bare, isWrapper, literal } from "./typescript";
+import { bare, isWrapper, literal, literalText } from "./typescript";
 
 /** How a style write hides what it sets: as text, under a name an expression gives, or in a
  *  value that is not an object literal. */
@@ -41,10 +41,6 @@ function declares(value: ts.Expression): boolean {
   return DECLARATION.test(parts.join(""));
 }
 
-/** A literal's text through its wrappers, as `('color')` and `'style' as string` give theirs. */
-const text = (node: ts.Expression | undefined) =>
-  node === undefined ? undefined : literal(bare(node));
-
 /** A member access through its wrappers, `a.b` or `a['b']`: the object and the member's name,
  *  which is undefined when an expression gives it. */
 function member(
@@ -55,7 +51,7 @@ function member(
     return { on: inner.expression, name: inner.name.text };
   }
   if (inner !== undefined && ts.isElementAccessExpression(inner)) {
-    return { on: inner.expression, name: text(inner.argumentExpression) };
+    return { on: inner.expression, name: literalText(inner.argumentExpression) };
   }
   return undefined;
 }
@@ -103,7 +99,7 @@ export function styleWrites(node: ts.Node, write: StyleWrite): void {
       if (ts.isSpreadAssignment(property)) write(property, property.getText(), "object");
       else if (name !== undefined) {
         const key = ts.isComputedPropertyName(name)
-          ? text(name.expression)
+          ? literalText(name.expression)
           : (literal(name) ?? name.getText());
         // An object value, a style of its own, sets no property, as a record's key does not.
         const nested =
@@ -149,7 +145,7 @@ export function styleWrites(node: ts.Node, write: StyleWrite): void {
       (method === "setProperty" && isStyle(on, "style")) ||
       ((method === "set" || method === "append") && isStyle(on, "attributeStyleMap"));
     if (propertyWrite) {
-      const name = text(first);
+      const name = literalText(first);
       // A name is a CSS property's, lower-cased as CSSOM does: `cssText`, which is none, sets
       // nothing here, and a custom property, whose case CSSOM keeps, is refused in any case.
       if (name === undefined) write(node, node.getText(), "name");
@@ -157,7 +153,7 @@ export function styleWrites(node: ts.Node, write: StyleWrite): void {
     }
     const attribute =
       method === "setAttribute" ? first : method === "setAttributeNS" ? rest[0] : undefined;
-    if (text(attribute)?.toLowerCase() === "style") write(node, node.getText(), "text");
+    if (literalText(attribute)?.toLowerCase() === "style") write(node, node.getText(), "text");
     const assign =
       method === "assign" && on !== undefined && ts.isIdentifier(on) && on.text === "Object";
     if (assign && isStyle(first, "style")) {

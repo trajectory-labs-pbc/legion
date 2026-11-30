@@ -18,7 +18,7 @@ import {
   UPSTREAM_WEB,
 } from "./source";
 import { type Hidden, type StyleWrite, styleWrites } from "./style-writes";
-import { bare, literal, parseScript } from "./typescript";
+import { bare, literal, literalText, parseScript } from "./typescript";
 
 export interface DesignViolation {
   file: string;
@@ -880,7 +880,7 @@ function doorViolations(file: SourceFile, source: ts.SourceFile): DesignViolatio
   const visit = (node: ts.Node) => {
     // A literal key through its wrappers, as `window[('fetch')]` gives one.
     const key = ts.isElementAccessExpression(node)
-      ? literal(bare(node.argumentExpression))
+      ? literalText(node.argumentExpression)
       : undefined;
     if (ts.isIdentifier(node)) {
       if (ANYWHERE.has(node.text) || namesAValue(node)) {

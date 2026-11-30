@@ -40,3 +40,7 @@ export function bare(node: ts.Expression): ts.Expression {
   while (isWrapper(inner)) inner = inner.expression;
   return inner;
 }
+
+/** A literal's text through its wrappers, as `('color')` and `'style' as string` give theirs. */
+export const literalText = (node: ts.Expression | undefined) =>
+  node === undefined ? undefined : literal(bare(node));
