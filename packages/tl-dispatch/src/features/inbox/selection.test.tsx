@@ -88,7 +88,14 @@ function answerSnoozes(answer: (id: string) => Response | Promise<Response> = ()
   answerRequests(
     http.put("/api/v1/me/asks/:id/snooze", async ({ params, request }) => {
       const id = String(params.id);
-      const { snoozed_until: until } = (await request.json()) as { snoozed_until: string };
+      const body: unknown = await request.json();
+      const until =
+        typeof body === "object" &&
+        body !== null &&
+        "snoozed_until" in body &&
+        typeof body.snoozed_until === "string"
+          ? body.snoozed_until
+          : "";
       sent.push({ id, until });
       return answer(id);
     })
@@ -372,5 +379,25 @@ describe("the Inbox's selection and its bar", () => {
       },
       threads: [`reply:${THREAD.thread_id}`, `reply:${OTHER_THREAD.thread_id}`],
     });
+  });
+
+  test("INB-103 a refused bulk Dismiss puts the threads back and says so above the list", async () => {
+    answerRequests(
+      http.post("/api/v1/me/inbox/dismiss", () =>
+        json({ code: "NOT_FOUND", error: "no such route" }, 404)
+      )
+    );
+    await draw("/", [MINE], [THREAD, OTHER_THREAD]);
+    await userEvent.click(box("Deploy notes"));
+    await userEvent.click(box("Billing export"));
+    await userEvent.click(screen.getByRole("button", { name: "Dismiss selected threads" }));
+    const said = await screen.findByRole("alert");
+    expect(said.textContent).toStartWith("Could not dismiss 2 threads:");
+    // Above the list, in its column, where the bar that sent it has gone.
+    const scroller = document.querySelector('[data-slot="inbox-list-scroll"]');
+    expect(scroller?.contains(said)).toBe(true);
+    expect(bar()).toBeNull();
+    await screen.findByText("Deploy notes");
+    expect(screen.getByText("Billing export")).toBeDefined();
   });
 });

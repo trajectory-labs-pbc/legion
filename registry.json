@@ -1430,6 +1430,63 @@
       ]
     },
     {
+      "name": "choice-menu",
+      "type": "registry:block",
+      "dependencies": [
+        "@base-ui/react@1.9.0",
+        "class-variance-authority@0.7.1",
+        "cn@0.2.6",
+        "lucide-react@1.70.0"
+      ],
+      "files": [
+        {
+          "path": "packages/ui/src/blocks/choice-menu.tsx",
+          "type": "registry:component",
+          "target": "@components/choice-menu.tsx"
+        },
+        {
+          "path": "packages/ui/src/components/button.tsx",
+          "type": "registry:ui",
+          "target": "@ui/button.tsx"
+        },
+        {
+          "path": "packages/ui/src/components/dropdown-menu.tsx",
+          "type": "registry:ui",
+          "target": "@ui/dropdown-menu.tsx"
+        },
+        {
+          "path": "packages/ui/src/components/kbd.tsx",
+          "type": "registry:ui",
+          "target": "@ui/kbd.tsx"
+        },
+        {
+          "path": "packages/ui/src/components/modal-surface-context.tsx",
+          "type": "registry:ui",
+          "target": "@ui/modal-surface-context.tsx"
+        },
+        {
+          "path": "packages/ui/src/components/spinner.tsx",
+          "type": "registry:ui",
+          "target": "@ui/spinner.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/overlay-parts.ts",
+          "type": "registry:lib",
+          "target": "@lib/overlay-parts.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/overlay-styles.ts",
+          "type": "registry:lib",
+          "target": "@lib/overlay-styles.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/typography.ts",
+          "type": "registry:lib",
+          "target": "@lib/typography.ts"
+        }
+      ]
+    },
+    {
       "name": "draw-boundary",
       "type": "registry:block",
       "dependencies": [],

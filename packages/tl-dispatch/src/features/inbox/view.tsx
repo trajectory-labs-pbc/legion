@@ -22,6 +22,7 @@ import { useSession } from "@/data/session";
 import { useInboxAddress, useInboxItem, useInboxSearch, usePageNavigate } from "@/navigation/hooks";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
+import { FailedWriteAlert } from "@/parts/failed-write";
 import { useUnfoldNamedRow } from "@/parts/fold-group";
 import { useRecordList } from "@/parts/record-list";
 import { HeaderSearch, ViewHeader } from "@/parts/view-header";
@@ -220,15 +221,7 @@ export function InboxView(): ReactNode {
             data-slot="inbox-list-scroll"
           >
             {marks.dismissWrite.refusal === undefined ? null : (
-              <Text
-                className="px-gutter py-2"
-                render={<p />}
-                role="alert"
-                size="caption"
-                tone="danger"
-              >
-                {marks.dismissWrite.refusal}
-              </Text>
+              <FailedWriteAlert failure={{ note: marks.dismissWrite.refusal }} />
             )}
             <SecretRequests now={new Date(data?.now ?? Date.now())} read={secrets} />
             {address.show === "dismissed" ? null : (

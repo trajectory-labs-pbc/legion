@@ -1,12 +1,6 @@
+import { ChoiceMenu } from "@legion/ui/blocks/choice-menu";
 import { SelectionBar } from "@legion/ui/blocks/selection-bar";
 import { Button } from "@legion/ui/components/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@legion/ui/components/dropdown-menu";
-import { ChevronDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { CommandButton } from "@/commands/command-button";
@@ -34,26 +28,15 @@ export function InboxSelectionBar({ marks }: { marks: InboxMarks }): ReactNode {
     >
       {/* The picker stays while its write is out; a second pick then does nothing (INB-100). */}
       {selectedAsks.length === 0 && snoozing === 0 ? null : (
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={<Button aria-label="Snooze selected asks" size="sm" variant="ghost" />}
-          >
-            Snooze…
-            <ChevronDownIcon aria-hidden data-icon="inline-end" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {SNOOZE_PRESETS.map((preset) => (
-              <DropdownMenuItem
-                key={preset.id}
-                onClick={() => {
-                  if (snoozing === 0) marks.snoozePick(preset.until(new Date()));
-                }}
-              >
-                {preset.label}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <ChoiceMenu
+          choices={SNOOZE_PRESETS}
+          label="Snooze…"
+          name="Snooze selected asks"
+          onPick={(id) => {
+            const preset = SNOOZE_PRESETS.find((each) => each.id === id);
+            if (snoozing === 0 && preset !== undefined) marks.snoozePick(preset.until(new Date()));
+          }}
+        />
       )}
       {selectedThreads.length === 0 ? null : (
         <Button
