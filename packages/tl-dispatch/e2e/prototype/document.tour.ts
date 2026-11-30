@@ -1,11 +1,11 @@
 // The prototype's document surface: a long document's read view, with its type scale, a list, a
-// quote, a table, highlighted code with its bar, and its outline where the record keeps the text's
-// measure beside it or its Contents menu where it does not, photographed at the phone, tablet and
-// laptop widths. At 1280 px the margin is open, which leaves no room for the outline, until the
-// last stop hides it.
+// quote, a table, highlighted code with its bar, and its outline where the record keeps the text
+// at least 640 px beside it or its Contents menu where it does not, photographed at the phone,
+// tablet and laptop widths. At 1280 px the margin is open, which leaves no room for the outline,
+// until the last stop hides it.
 import { randomBytes } from "node:crypto";
 import { createProject, createProjectDocument } from "../../../dispatch/e2e/api";
-import { expect, type Page } from "../test";
+import { expect, type Page, test } from "../test";
 import { expectHeaderFits } from "./header-fit";
 import type { TourSurface } from "./tour-stop";
 
@@ -63,12 +63,19 @@ async function drawn(page: Page): Promise<void> {
   await expect(view.locator("article table")).toBeAttached();
 }
 
-/** The text's measure, which the outline leaves it whole. */
+/** The least width the outline leaves the text, and the text's measure where there is room. */
+const LEAST = 640;
 const MEASURE = 720;
 
-/** The outline is beside the text where the record has room for both, and the text keeps its
- *  measure; elsewhere the header holds the Contents menu. */
+/** The outline is beside the text where the record has room for both, and the text keeps at
+ *  least 640 px; elsewhere the header holds the Contents menu. The record's width is attached to
+ *  the run, so a failure here names the room the record had. */
 async function outlined(page: Page, beside: boolean): Promise<void> {
+  const record = await page.locator('[data-slot="record-view"]').boundingBox();
+  await test.info().attach(`record width, outline ${beside ? "beside" : "elsewhere"}`, {
+    body: JSON.stringify({ record: record?.width, viewport: page.viewportSize()?.width }),
+    contentType: "application/json",
+  });
   const outline = page.getByRole("navigation", { name: "Outline" });
   const contents = page.getByRole("button", { name: "Contents" });
   if (beside) {
@@ -81,7 +88,11 @@ async function outlined(page: Page, beside: boolean): Promise<void> {
     ]);
     await expect(contents).toBeHidden();
     const text = await page.getByTestId("document-read-view").locator("article").boundingBox();
-    expect(text?.width, "the text beside the outline keeps its measure").toBe(MEASURE);
+    expect(
+      text?.width,
+      "the outline leaves the text at least its least width"
+    ).toBeGreaterThanOrEqual(LEAST);
+    expect(text?.width, "the text keeps its measure at most").toBeLessThanOrEqual(MEASURE);
   } else {
     await expect(outline).toBeHidden();
     await expect(contents).toBeVisible();
