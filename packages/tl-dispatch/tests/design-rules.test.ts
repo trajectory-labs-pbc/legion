@@ -88,6 +88,7 @@ const REFUSED: readonly [string, string, string][] = [
   ["tsx", "<p style={{ 'text-wrap': 'balance' }} />", "a style or a stylesheet"],
   ["tsx", "<p style={{ 'Text-Wrap': 'balance' }} />", "a style or a stylesheet"],
   ["tsx", "<p style={{ textWrapStyle: 'pretty' }} />", "a style or a stylesheet"],
+  ["tsx", "<p style={{ textWrapMode: 'nowrap' }} />", "a style or a stylesheet"],
   ["tsx", "<p style={{ '-webkit-font-smoothing': 'auto' }} />", "a style or a stylesheet"],
   ["tsx", "<p style={{ MozOsxFontSmoothing: 'grayscale' }} />", "a style or a stylesheet"],
   ["tsx", "<p style={{ '-moz-osx-font-smoothing': 'auto' }} />", "a style or a stylesheet"],
@@ -179,6 +180,7 @@ const REFUSED: readonly [string, string, string][] = [
   ],
   ["css", ".row { border-inline-start-color: var(--danger); }", "coloured left border"],
   ["css", ".x { text-wrap: balance; }", "`text-wrap*` property or font smoothing"],
+  ["css", ".x { text-wrap-mode: nowrap; }", "`text-wrap*` property or font smoothing"],
   ["css", ".x { -webkit-font-smoothing: auto; }", "`text-wrap*` property or font smoothing"],
   ["css", ".x { font-smooth: never; }", "`text-wrap*` property or font smoothing"],
 ];
