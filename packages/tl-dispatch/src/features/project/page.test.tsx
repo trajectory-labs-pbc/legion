@@ -123,11 +123,16 @@ const tabsOf = () =>
 
 describe("the project's address", () => {
   test("PRJ-1 the bare path opens on Architecture when the project has a source, by one read of its sources", async () => {
-    const { sourceReads } = draw("/projects/CORE", { sources: () => json([SOURCE]) });
+    const { architectureReads, sourceReads } = draw("/projects/CORE", {
+      sources: () => json([SOURCE]),
+    });
     await waitFor(() => where.path === "/projects/CORE/architecture");
     const tab = await screen.findByRole("link", { name: "Architecture" });
     expect(tab.getAttribute("aria-current")).toBe("page");
     expect(sourceReads.asked).toHaveLength(1);
+    // The Architecture pane's chunk has arrived and the pane asks for its tree, so the lazy
+    // region resolves inside this test and not as the next one starts.
+    await waitFor(() => architectureReads.asked.length > 0);
   });
 
   test("PRJ-2 with no source the bare path is replaced by Issues, its filters carried over", async () => {
