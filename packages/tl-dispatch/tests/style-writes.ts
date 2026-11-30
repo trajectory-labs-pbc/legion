@@ -89,18 +89,19 @@ export function styleWrites(node: ts.Node, write: StyleWrite): void {
     write(at, key, key === "cssText" ? "text" : sets);
 
   const styleObject = (object: ts.ObjectLiteralExpression) => {
-    for (const member of object.properties) {
-      const name = member.name;
-      if (ts.isSpreadAssignment(member)) write(member, member.getText(), "object");
+    for (const property of object.properties) {
+      const name = property.name;
+      if (ts.isSpreadAssignment(property)) write(property, property.getText(), "object");
       else if (name !== undefined) {
         const key = ts.isComputedPropertyName(name)
           ? text(name.expression)
           : (literal(name) ?? name.getText());
         // An object value, a style of its own, sets no property, as a record's key does not.
         const nested =
-          ts.isPropertyAssignment(member) && ts.isObjectLiteralExpression(bare(member.initializer));
-        if (key === undefined) write(member, member.getText(), "name");
-        else styleKey(member, key, nested ? [] : undefined);
+          ts.isPropertyAssignment(property) &&
+          ts.isObjectLiteralExpression(bare(property.initializer));
+        if (key === undefined) write(property, property.getText(), "name");
+        else styleKey(property, key, nested ? [] : undefined);
       }
     }
   };

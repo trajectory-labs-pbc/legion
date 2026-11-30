@@ -124,7 +124,7 @@ const NAME_VALUES = new Set([
 const SKIPPED = /^@(keyframes|property)\b|^@layer properties$/;
 const MOTION_GUARD = /^@media.*prefers-reduced-motion:\s*no-preference/;
 const COLOUR_PROPERTY =
-  /(^|-)colou?r$|^(fill|stroke|background|background-image|outline|border|border-(top|right|bottom|left|block|inline|block-start|block-end|inline-start|inline-end|start|end|before|after)|border-image(-source)?|(column-|row-)?rule|text-decoration|text-stroke|list-style(-image)?|color-scheme|filter|backdrop-filter)$|(^|-)text-emphasis$|shadow|gradient/;
+  /(^|-)colou?r$|^(fill|stroke|background|background-image|outline|border|border-(top|right|bottom|left|block|inline|block-start|block-end|inline-start|inline-end|start|end|before|after)|border-image(-source)?|(column-|row-)?rule|text-decoration|text-stroke|color-scheme|filter|backdrop-filter)$|(^|-)text-emphasis$|shadow|gradient/;
 const FOCUS_PROPERTY = new Set([
   "outline-color",
   "--tw-outline-color",
@@ -137,7 +137,7 @@ const unprefixed = (property: string) => property.replace(/^-(webkit|moz|ms|epub
 const TEXT_PROPERTY = new Set(["color", "text-fill-color"]);
 const MOTION_PROPERTY = /^(transition|animation)(-|$)|^(transform|translate|scale|rotate)$/;
 const HEIGHT_PROPERTY =
-  /^(min-|max-)?(height|block-size|logical-height|size)$|^(zoom|aspect-ratio)$|^contain-intrinsic-(height|block-size|size)$/;
+  /^(min-|max-)?(height|block-size|logical-height)$|^(zoom|aspect-ratio)$|^contain-intrinsic-(height|block-size|size)$/;
 /** `value` with every parenthesised group taken out, nested ones too. */
 function outsideParentheses(value: string): string {
   let rest = value;
