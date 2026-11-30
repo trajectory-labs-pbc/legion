@@ -539,23 +539,46 @@ function styleRule(property: string): string | undefined {
   return what === undefined ? undefined : `${what} ${RULES.style}`;
 }
 
+const STYLE_COLOUR_KEYS = new Set([
+  "background",
+  "backgroundImage",
+  "fill",
+  "stroke",
+  "outline",
+  "border",
+  "borderTop",
+  "borderRight",
+  "borderBottom",
+  "borderLeft",
+  "borderBlock",
+  "borderInline",
+  "boxShadow",
+  "textShadow",
+  "filter",
+]);
+
+/** What a style key sets that the rules govern, or undefined: main's reader, unchanged. */
+function styleKeyKind(key: string): string | undefined {
+  if (key.startsWith("--")) return "a custom property, which can override a theme token";
+  const camel = key.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+  if (/colou?r$/i.test(camel) || STYLE_COLOUR_KEYS.has(camel)) return "a colour";
+  if (/radius$/i.test(camel)) return "a radius";
+  if (/^(min|max)?(height|blockSize)$/i.test(camel)) return "a height";
+  if (/^(animation|transition)/i.test(camel)) return "motion";
+  if (camel === "scale") return "a scale";
+  if (camel === "cursor") return "a cursor";
+  return undefined;
+}
+
 /**
- * The rule main's reader found a style key or name to break: camelised and read in any case, so
- * it refuses keys no browser reads, as `BACKGROUNDCOLOR` and `minheight`. A write is refused when
- * this or `styleRule` refuses it, with `styleRule`'s message when both do.
+ * The rule main's reader, with the wrap test on the key as written, finds a style key or name to
+ * break. It refuses keys no browser reads, as `BACKGROUNDCOLOR` and `minheight`. A write is
+ * refused when this or `styleRule` refuses it, with `styleRule`'s message when both do.
  */
 function mainKeyRule(key: string): string | undefined {
-  const camel = key.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
-  const what = /colou?r$/i.test(camel)
-    ? "a colour"
-    : /radius$/i.test(camel)
-      ? "a radius"
-      : /^(min|max)?(height|blockSize)$/i.test(camel)
-        ? "a height"
-        : /^(animation|transition)/i.test(camel)
-          ? "motion"
-          : undefined;
-  return what === undefined ? undefined : `${what} ${RULES.style}`;
+  const what = styleKeyKind(key);
+  if (what !== undefined) return `${what} ${RULES.style}`;
+  return WRAP_OR_SMOOTHING.test(key) ? RULES.wrap : undefined;
 }
 
 const NATIVE_CONTROL = new Set(["button", "input", "select", "textarea"]);
