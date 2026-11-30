@@ -148,6 +148,7 @@ const REFUSED: readonly [string, string, string][] = [
   ["css", ".x { -webkit-transition: transform 1s; }", "motion only"],
   ["css", ".x { -webkit-animation: spin 1s; }", "motion only"],
   ["css", ".x { -webkit-transform: scale(1.1); }", "motion only"],
+  ["css", ".x { scale: 2; }", "motion only"],
   ["css", ".x { -moz-transition: transform 1s; }", "motion only"],
   [
     "css",
