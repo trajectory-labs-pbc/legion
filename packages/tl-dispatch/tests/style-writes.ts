@@ -1,0 +1,134 @@
+import ts from "typescript";
+
+import { bare, isWrapper, literal } from "./typescript";
+
+/** How a style write hides what it sets: as text, under a name an expression gives, or in a
+ *  value that is not an object literal. */
+export type Hidden = "text" | "name" | "object";
+
+/** Takes one style write: the CSS properties its key may set, or how it hides them. */
+export type StyleWrite = (node: ts.Node, text: string, sets: readonly string[] | Hidden) => void;
+
+/**
+ * The CSS property an object or assignment key sets: camelCase dashed, a dashed key as written.
+ * A leading `webkit-` (or `ms-`, which sets nothing) is then read as its prefix, as Chromium does.
+ */
+function propertyOfKey(key: string): string {
+  const dashed = key.includes("-")
+    ? key
+    : key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+  return dashed.replace(/^(webkit|ms)-/, "-$1-");
+}
+
+/**
+ * The CSS property a `setProperty` or style-map name sets, lower-cased as CSSOM does; a custom
+ * property, whose case CSSOM keeps, is refused whatever its case.
+ */
+function propertyOfName(name: string): string {
+  return name.toLowerCase();
+}
+
+const STYLE_NAME = /(^|_)(styles?|css|sx|STYLES?|SX)$|(Styles?|Css|CSS|Sx|SX)$/;
+
+/** `el.style` or `el['style']` (or another member `name`), however it is wrapped. */
+function isStyle(node: ts.Expression | undefined, name = "style"): boolean {
+  if (node === undefined) return false;
+  const inner = bare(node);
+  return ts.isPropertyAccessExpression(inner)
+    ? inner.name.text === name
+    : ts.isElementAccessExpression(inner) && literal(inner.argumentExpression) === name;
+}
+
+function isStyleObject(node: ts.ObjectLiteralExpression): boolean {
+  let parent = node.parent;
+  while (isWrapper(parent)) {
+    if ("type" in parent && parent.type.getText().includes("CSSProperties")) return true;
+    parent = parent.parent;
+  }
+  if (ts.isJsxExpression(parent) && ts.isJsxAttribute(parent.parent)) {
+    return parent.parent.name.getText() === "style";
+  }
+  if (ts.isVariableDeclaration(parent)) {
+    return (
+      STYLE_NAME.test(parent.name.getText()) ||
+      (parent.type?.getText().includes("CSSProperties") ?? false)
+    );
+  }
+  if (ts.isPropertyAssignment(parent))
+    return /^(style|styles|css|sx)$/i.test(parent.name.getText());
+  return false;
+}
+
+/** Gives `write` each style write `node` makes, if it makes any: a style prop or object, an
+ *  assignment to `el.style`, a `setProperty`, a style-map write, `setAttribute('style')` or an
+ *  `Object.assign` to `el.style`. */
+export function styleWrites(node: ts.Node, write: StyleWrite): void {
+  const styleKey = (at: ts.Node, key: string, property: string) =>
+    write(at, key, key === "cssText" ? "text" : [property]);
+
+  const styleObject = (object: ts.ObjectLiteralExpression) => {
+    for (const member of object.properties) {
+      const name = member.name;
+      if (ts.isSpreadAssignment(member)) write(member, member.getText(), "object");
+      else if (name !== undefined) {
+        const key = ts.isComputedPropertyName(name)
+          ? literal(name.expression)
+          : (literal(name) ?? name.getText());
+        if (key === undefined) write(member, member.getText(), "name");
+        else styleKey(member, key, propertyOfKey(key));
+      }
+    }
+  };
+
+  if (ts.isObjectLiteralExpression(node) && isStyleObject(node)) styleObject(node);
+  if (ts.isJsxAttribute(node) && node.name.getText() === "style") {
+    const value = node.initializer;
+    const expression =
+      value !== undefined && ts.isJsxExpression(value) ? value.expression : undefined;
+    if (expression === undefined || !ts.isObjectLiteralExpression(bare(expression))) {
+      write(node, node.getText(), "object");
+    }
+  }
+  if (
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+    node.operatorToken.kind <= ts.SyntaxKind.LastAssignment
+  ) {
+    const target = bare(node.left);
+    if (isStyle(target)) write(node, target.getText(), "text");
+    if (ts.isPropertyAccessExpression(target) && isStyle(target.expression)) {
+      styleKey(node, target.name.text, propertyOfKey(target.name.text));
+    }
+    if (ts.isElementAccessExpression(target) && isStyle(target.expression)) {
+      const key = literal(target.argumentExpression);
+      if (key === undefined) write(node, target.getText(), "name");
+      else styleKey(node, key, propertyOfKey(key));
+    }
+  }
+  if (ts.isCallExpression(node)) {
+    const callee = bare(node.expression);
+    const method = ts.isPropertyAccessExpression(callee) ? callee.name.text : undefined;
+    const on = ts.isPropertyAccessExpression(callee) ? callee.expression : undefined;
+    const [first, ...rest] = node.arguments;
+    const propertyWrite =
+      (method === "setProperty" && isStyle(on)) ||
+      ((method === "set" || method === "append") && isStyle(on, "attributeStyleMap"));
+    if (propertyWrite) {
+      const name = literal(first);
+      if (name === undefined) write(node, node.getText(), "name");
+      else styleKey(node, name, propertyOfName(name));
+    }
+    const attribute =
+      method === "setAttribute" ? first : method === "setAttributeNS" ? rest[0] : undefined;
+    if (literal(attribute)?.toLowerCase() === "style") write(node, node.getText(), "text");
+    const assign =
+      method === "assign" && on !== undefined && ts.isIdentifier(on) && on.text === "Object";
+    if (assign && isStyle(first)) {
+      for (const source of rest) {
+        const inner = bare(source);
+        if (ts.isObjectLiteralExpression(inner)) styleObject(inner);
+        else write(source, source.getText(), "object");
+      }
+    }
+  }
+}

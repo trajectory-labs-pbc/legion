@@ -18,3 +18,25 @@ export function literal(node: ts.Node | undefined): string | undefined {
     ? node.text
     : undefined;
 }
+
+type Wrapper =
+  | ts.ParenthesizedExpression
+  | ts.NonNullExpression
+  | ts.AsExpression
+  | ts.TypeAssertion
+  | ts.SatisfiesExpression;
+
+/** Parentheses, `!`, `as`, `<T>` or `satisfies`. */
+export const isWrapper = (node: ts.Node): node is Wrapper =>
+  ts.isParenthesizedExpression(node) ||
+  ts.isNonNullExpression(node) ||
+  ts.isAsExpression(node) ||
+  ts.isTypeAssertionExpression(node) ||
+  ts.isSatisfiesExpression(node);
+
+/** `node` without its wrappers. */
+export function bare(node: ts.Expression): ts.Expression {
+  let inner = node;
+  while (isWrapper(inner)) inner = inner.expression;
+  return inner;
+}

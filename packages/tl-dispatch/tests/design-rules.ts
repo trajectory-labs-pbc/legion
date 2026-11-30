@@ -17,6 +17,7 @@ import {
   UI_STYLESHEET,
   UPSTREAM_WEB,
 } from "./source";
+import { type Hidden, type StyleWrite, styleWrites } from "./style-writes";
 import { literal, parseScript } from "./typescript";
 
 export interface DesignViolation {
@@ -519,25 +520,6 @@ function styleKind(property: string): string | undefined {
   return undefined;
 }
 
-/**
- * The CSS property an object or assignment key sets: camelCase dashed, a dashed key as written.
- * A leading `webkit-` (or `ms-`, which sets nothing) is then read as its prefix, as Chromium does.
- */
-function propertyOfKey(key: string): string {
-  const dashed = key.includes("-")
-    ? key
-    : key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
-  return dashed.replace(/^(webkit|ms)-/, "-$1-");
-}
-
-/**
- * The CSS property a `setProperty` or style-map name sets, lower-cased as CSSOM does; a custom
- * property, whose case CSSOM keeps, is refused whatever its case.
- */
-function propertyOfName(name: string): string {
-  return name.toLowerCase();
-}
-
 /** The rule a style breaks that sets this CSS property, or undefined. */
 function styleRule(property: string): string | undefined {
   if (property.startsWith("--")) {
@@ -548,7 +530,6 @@ function styleRule(property: string): string | undefined {
   return what === undefined ? undefined : `${what} ${RULES.style}`;
 }
 
-const STYLE_NAME = /(^|_)(styles?|css|sx|STYLES?|SX)$|(Styles?|Css|CSS|Sx|SX)$/;
 const NATIVE_CONTROL = new Set(["button", "input", "select", "textarea"]);
 const UI_CONTROL = new Set([
   "Button",
@@ -560,57 +541,6 @@ const UI_CONTROL = new Set([
   "ComboboxInput",
   "InputGroup",
 ]);
-
-type Wrapper =
-  | ts.ParenthesizedExpression
-  | ts.NonNullExpression
-  | ts.AsExpression
-  | ts.TypeAssertion
-  | ts.SatisfiesExpression;
-
-/** Parentheses, `!`, `as`, `<T>` or `satisfies`. */
-const isWrapper = (node: ts.Node): node is Wrapper =>
-  ts.isParenthesizedExpression(node) ||
-  ts.isNonNullExpression(node) ||
-  ts.isAsExpression(node) ||
-  ts.isTypeAssertionExpression(node) ||
-  ts.isSatisfiesExpression(node);
-
-/** `node` without its wrappers. */
-function bare(node: ts.Expression): ts.Expression {
-  let inner = node;
-  while (isWrapper(inner)) inner = inner.expression;
-  return inner;
-}
-
-/** `el.style` or `el['style']` (or another member `name`), however it is wrapped. */
-function isStyle(node: ts.Expression | undefined, name = "style"): boolean {
-  if (node === undefined) return false;
-  const inner = bare(node);
-  return ts.isPropertyAccessExpression(inner)
-    ? inner.name.text === name
-    : ts.isElementAccessExpression(inner) && literal(inner.argumentExpression) === name;
-}
-
-function isStyleObject(node: ts.ObjectLiteralExpression): boolean {
-  let parent = node.parent;
-  while (isWrapper(parent)) {
-    if ("type" in parent && parent.type.getText().includes("CSSProperties")) return true;
-    parent = parent.parent;
-  }
-  if (ts.isJsxExpression(parent) && ts.isJsxAttribute(parent.parent)) {
-    return parent.parent.name.getText() === "style";
-  }
-  if (ts.isVariableDeclaration(parent)) {
-    return (
-      STYLE_NAME.test(parent.name.getText()) ||
-      (parent.type?.getText().includes("CSSProperties") ?? false)
-    );
-  }
-  if (ts.isPropertyAssignment(parent))
-    return /^(style|styles|css|sx)$/i.test(parent.name.getText());
-  return false;
-}
 
 /** The words of every string literal under `node`, with the node that holds each. */
 function classWords(node: ts.Node): { word: string; at: ts.Node }[] {
@@ -718,6 +648,13 @@ function refuserOf(file: SourceFile, source: ts.SourceFile, violations: DesignVi
     });
 }
 
+/** The rule a style write breaks that hides what it sets. */
+const HIDDEN: Record<Hidden, string> = {
+  text: RULES.styleText,
+  name: RULES.styleName,
+  object: RULES.styleProp,
+};
+
 function scriptViolations(
   file: SourceFile,
   source: ts.SourceFile,
@@ -731,23 +668,12 @@ function scriptViolations(
     rule: RULES.upstreamTheme,
   }));
   const refuse = refuserOf(file, source, violations);
-  const styleKey = (node: ts.Node, key: string, property: string) => {
-    const rule = key === "cssText" ? RULES.styleText : styleRule(property);
-    if (rule !== undefined) refuse(node, key, rule);
-  };
-
-  const styleObject = (node: ts.ObjectLiteralExpression) => {
-    for (const member of node.properties) {
-      const name = member.name;
-      if (ts.isSpreadAssignment(member)) refuse(member, member.getText(), RULES.styleProp);
-      else if (name !== undefined) {
-        const key = ts.isComputedPropertyName(name)
-          ? literal(name.expression)
-          : (literal(name) ?? name.getText());
-        if (key === undefined) refuse(member, member.getText(), RULES.styleName);
-        else styleKey(member, key, propertyOfKey(key));
-      }
-    }
+  const write: StyleWrite = (node, text, sets) => {
+    const rule =
+      typeof sets === "string"
+        ? HIDDEN[sets]
+        : sets.map(styleRule).find((found) => found !== undefined);
+    if (rule !== undefined) refuse(node, text, rule);
   };
 
   // Only a file that names a left-width class can draw a stripe.
@@ -785,59 +711,7 @@ function scriptViolations(
         }
       }
     }
-    if (ts.isObjectLiteralExpression(node) && isStyleObject(node)) styleObject(node);
-    if (ts.isJsxAttribute(node) && node.name.getText() === "style") {
-      const value = node.initializer;
-      const expression =
-        value !== undefined && ts.isJsxExpression(value) ? value.expression : undefined;
-      if (expression === undefined || !ts.isObjectLiteralExpression(bare(expression))) {
-        refuse(node, node.getText(), RULES.styleProp);
-      }
-    }
-    if (
-      ts.isBinaryExpression(node) &&
-      node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
-      node.operatorToken.kind <= ts.SyntaxKind.LastAssignment
-    ) {
-      const target = bare(node.left);
-      if (isStyle(target)) refuse(node, target.getText(), RULES.styleText);
-      if (ts.isPropertyAccessExpression(target) && isStyle(target.expression)) {
-        styleKey(node, target.name.text, propertyOfKey(target.name.text));
-      }
-      if (ts.isElementAccessExpression(target) && isStyle(target.expression)) {
-        const key = literal(target.argumentExpression);
-        if (key === undefined) refuse(node, target.getText(), RULES.styleName);
-        else styleKey(node, key, propertyOfKey(key));
-      }
-    }
-    if (ts.isCallExpression(node)) {
-      const callee = bare(node.expression);
-      const method = ts.isPropertyAccessExpression(callee) ? callee.name.text : undefined;
-      const on = ts.isPropertyAccessExpression(callee) ? callee.expression : undefined;
-      const [first, ...rest] = node.arguments;
-      const propertyWrite =
-        (method === "setProperty" && isStyle(on)) ||
-        ((method === "set" || method === "append") && isStyle(on, "attributeStyleMap"));
-      if (propertyWrite) {
-        const name = literal(first);
-        if (name === undefined) refuse(node, node.getText(), RULES.styleName);
-        else styleKey(node, name, propertyOfName(name));
-      }
-      const attribute =
-        method === "setAttribute" ? first : method === "setAttributeNS" ? rest[0] : undefined;
-      if (literal(attribute)?.toLowerCase() === "style") {
-        refuse(node, node.getText(), RULES.styleText);
-      }
-      const assign =
-        method === "assign" && on !== undefined && ts.isIdentifier(on) && on.text === "Object";
-      if (assign && isStyle(first)) {
-        for (const source of rest) {
-          const inner = bare(source);
-          if (ts.isObjectLiteralExpression(inner)) styleObject(inner);
-          else refuse(source, source.getText(), RULES.styleProp);
-        }
-      }
-    }
+    styleWrites(node, write);
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const tag = node.tagName.getText();
       if (tag === "style") refuse(node, "<style>", RULES.styleTag);
