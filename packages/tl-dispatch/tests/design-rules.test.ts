@@ -77,6 +77,7 @@ const REFUSED: readonly [string, string, string][] = [
   ["tsx", "el.style.setProperty('-WEBKIT-FONT-SMOOTHING', 'auto');", "a style or a stylesheet"],
   ["tsx", "el.style.setProperty('HEIGHT', '30px');", "a height set in a style"],
   ["tsx", "el.style.setProperty('COLOR', 'red');", "a colour set in a style"],
+  ["tsx", "el.style.setProperty('Transition', 'all 1s');", "motion set in a style"],
   ["tsx", "<p style={{ textDecoration: 'underline red' }} />", "a colour set in a style"],
   ["tsx", "<p style={{ WebkitTransition: 'all 1s' }} />", "motion set in a style"],
   ["tsx", "<p style={{ msTransition: 'all 1s' }} />", "motion set in a style"],
@@ -302,6 +303,8 @@ const ALLOWED: readonly [string, string][] = [
   ["tsx", "<p style={{ 'Box-Shadow': '0 0 1px red' }} />"],
   ["tsx", "<p style={{ '-Webkit-Transition': 'all 1s' }} />"],
   ["tsx", "el.style.setProperty('webkit-transition', 'all 1s');"],
+  // A capitalised object key with no vendor prefix sets nothing.
+  ["tsx", "<p style={{ Height: 30 }} />"],
   ["css", "@media (prefers-reduced-motion: no-preference) { .x { animation: spin 1s; } }"],
   ["css", ":root { --input: color-mix(in srgb, var(--foreground) 48%, var(--background)); }"],
   // A stylesheet answers upstream's markup, so it may set type; a class may not.
