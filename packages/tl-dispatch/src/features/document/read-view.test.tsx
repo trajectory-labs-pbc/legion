@@ -3,6 +3,8 @@ import { recordOutlineClass } from "@legion/ui/lib/record-frame";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
+import { type ReactNode, useEffect } from "react";
+import { useLocation } from "react-router-dom";
 
 import type { Ask } from "@/data/document-read";
 import { KeymapProvider } from "@/upstream/shell";
@@ -104,10 +106,25 @@ const {
 });
 const ASK: Ask = askFields;
 
+/** The address the page is at, as the page last left it. */
+const address = { hash: "" };
+
+function Address(): ReactNode {
+  const { hash } = useLocation();
+  useEffect(() => {
+    address.hash = hash;
+  }, [hash]);
+  return null;
+}
+
 /** Draws the read view of a document holding `markdown` and `asks`, once its Markdown has
- *  painted. The text comes with the tree the server reads it into, unless `stored` is false, as
- *  from a server of the build before. */
-async function draw(markdown: string, asks: readonly Ask[] = [], { stored = true } = {}) {
+ *  painted, at the document's address and `hash`. The text comes with the tree the server reads
+ *  it into, unless `stored` is false, as from a server of the build before. */
+async function draw(
+  markdown: string,
+  asks: readonly Ask[] = [],
+  { stored = true, hash = "" } = {}
+) {
   answerReads(["/api/v1/projects/CORE/artifacts/handbook-md"], () =>
     json({ id: "art-1", name: "Release handbook" })
   );
@@ -120,9 +137,10 @@ async function draw(markdown: string, asks: readonly Ask[] = [], { stored = true
   mounted.push(
     renderApp(
       <KeymapProvider>
+        <Address />
         <DocumentReadView project="CORE" slug="handbook-md" />
       </KeymapProvider>,
-      { path: "/projects/CORE/documents/handbook-md", client }
+      { path: `/projects/CORE/documents/handbook-md${hash}`, client }
     )
   );
   await screen.findByRole("heading", { level: 1, name: "Release handbook" });
@@ -132,6 +150,19 @@ async function draw(markdown: string, asks: readonly Ask[] = [], { stored = true
 }
 
 const outline = () => document.querySelector('nav[aria-label="Outline"]');
+const entries = () => [...(outline()?.querySelectorAll("button") ?? [])];
+
+/** Records each element scrolled into view, until the test ends. */
+function watchScrolls(): Element[] {
+  const scrolled: Element[] = [];
+  const scroll = spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (
+    this: Element
+  ) {
+    scrolled.push(this);
+  });
+  cleanups.push(() => scroll.mockRestore());
+  return scrolled;
+}
 
 describe("DocumentReadView", () => {
   test("the document's name is the text's first block, the page's h1, with the document under it", async () => {
@@ -160,28 +191,102 @@ describe("DocumentReadView", () => {
     expect(cells).toEqual(["Command", "What it does"]);
   });
 
-  test("the outline lists the ## headings in order, and neither a ### heading nor a ## line inside a code block", async () => {
+  test("the outline lists the ## and ### headings in order, a ### set in, and no ## line inside a code block", async () => {
     await draw(HANDBOOK);
+    await waitFor(() => outline() !== null);
     expect(outline()?.textContent ?? "").toContain("On this page");
-    const entries = [...(outline()?.querySelectorAll("button") ?? [])].map((b) => b.textContent);
-    expect(entries).toEqual(["Install", "Usage"]);
+    expect(entries().map((entry) => entry.textContent)).toEqual(["Install", "Build", "Usage"]);
+    expect(entries().map((entry) => entry.classList.contains("ps-6"))).toEqual([
+      false,
+      true,
+      false,
+    ]);
   });
 
-  test("a click in the outline scrolls the text to that heading's section", async () => {
+  test("the outline lists the text's headings and not an open ask's question", async () => {
+    await draw(HANDBOOK, [ASK]);
+    const ask = await screen.findByRole("region", { name: "Is the install guide still right?" });
+    expect(ask.querySelector("h2, h3")?.textContent).toBe("Is the install guide still right?");
+    await waitFor(() => outline() !== null);
+    expect(entries().map((entry) => entry.textContent)).toEqual(["Install", "Build", "Usage"]);
+  });
+
+  test("a click in the outline scrolls the text to that heading and names it in the address", async () => {
     await draw(HANDBOOK);
-    const scrolled: Element[] = [];
-    const scroll = spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (
+    await waitFor(() => outline() !== null);
+    const scrolled = watchScrolls();
+    const before = document.querySelector("article h2#usage");
+    const usage = entries().find((button) => button.textContent === "Usage");
+    await userEvent.click(usage ?? document.body);
+    expect(scrolled.map((element) => [element.tagName, element.id])).toEqual([["H2", "usage"]]);
+    expect(address.hash).toBe("#usage");
+    // A new address keeps the text as it was painted.
+    expect(document.querySelector("article h2#usage") === before).toBe(true);
+  });
+
+  test("two headings with the same words each have their own entry and address", async () => {
+    await draw(
+      ["## Setup", "", "One.", "", "## Notes", "", "Two.", "", "## Notes", "", "Three."].join("\n")
+    );
+    await waitFor(() => outline() !== null);
+    const scrolled = watchScrolls();
+    const second = entries().at(2);
+    expect(second?.textContent).toBe("Notes");
+    await userEvent.click(second ?? document.body);
+    expect(scrolled.map((element) => element.nextElementSibling?.textContent)).toEqual(["Three."]);
+    expect(address.hash).toBe("#notes-2");
+  });
+
+  test("the outline marks the section whose heading the body has scrolled past", async () => {
+    await draw(HANDBOOK);
+    await waitFor(() => outline() !== null);
+    const body = document.querySelector('[data-slot="record-view-body"]');
+    // A picked heading stops 64 px under the body's top (MDV-15), which still reads as in view.
+    const tops = new Map([
+      ["install", -300],
+      ["build", 64],
+      ["usage", 500],
+    ]);
+    const rect = spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
       this: Element
     ) {
-      scrolled.push(this);
+      return DOMRect.fromRect({ y: tops.get(this.id) ?? 0, width: 10, height: 10 });
     });
-    cleanups.push(() => scroll.mockRestore());
-    const usage = [...(outline()?.querySelectorAll("button") ?? [])].find(
-      (button) => button.textContent === "Usage"
-    );
-    settle(() => usage?.click());
-    expect(scrolled).toHaveLength(1);
-    expect(scrolled[0]?.querySelector("h2")?.textContent).toBe("Usage");
+    cleanups.push(() => rect.mockRestore());
+    settle(() => body?.dispatchEvent(new Event("scroll")));
+    const marked = () =>
+      entries().flatMap((entry) =>
+        entry.getAttribute("aria-current") === "location" ? [entry.textContent] : []
+      );
+    expect(marked()).toEqual(["Build"]);
+    tops.set("build", 120);
+    settle(() => body?.dispatchEvent(new Event("scroll")));
+    expect(marked()).toEqual(["Install"]);
+  });
+
+  test("an address that names a heading opens the document at that heading", async () => {
+    const scrolled = watchScrolls();
+    await draw(HANDBOOK, [], { hash: "#build" });
+    await waitFor(() => scrolled.length > 0);
+    expect(scrolled.map((element) => element.textContent)).toEqual(["Build"]);
+  });
+
+  test("below 1280 px the header's Contents menu lists the headings, and a pick scrolls to one", async () => {
+    await draw(HANDBOOK);
+    const contents = await screen.findByRole("button", { name: "Contents" });
+    expect(contents.classList.contains("xl:hidden")).toBe(true);
+    await userEvent.click(contents);
+    const items = await screen.findAllByRole("menuitem");
+    expect(items.map((item) => item.textContent)).toEqual(["Install", "Build", "Usage"]);
+    expect(items.map((item) => item.getAttribute("data-inset") === "true")).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    const scrolled = watchScrolls();
+    await userEvent.click(items[1] ?? document.body);
+    expect(scrolled.map((element) => element.textContent)).toEqual(["Build"]);
+    expect(address.hash).toBe("#build");
   });
 
   test("a document with no headings keeps the outline's column, empty, so the title stays put", async () => {
@@ -193,11 +298,20 @@ describe("DocumentReadView", () => {
     for (const name of recordOutlineClass.split(" ")) expect(aside?.classList).toContain(name);
   });
 
+  test("a document with two headings has no outline and no Contents menu", async () => {
+    await draw(FOOTNOTED);
+    // The outline and the menu would come with the headings, read after the text paints.
+    await settle(async () => {});
+    expect(document.querySelectorAll("article h2")).toHaveLength(2);
+    expect(outline()).toBeNull();
+    expect(screen.queryByRole("button", { name: "Contents" })).toBeNull();
+  });
+
   test("an open ask is part of the text: its question, its quote set in with no line, its options as rows in one box", async () => {
     await draw(HANDBOOK, [ASK]);
     const ask = await screen.findByRole("region", { name: "Is the install guide still right?" });
     // After the section it quotes, not at the top.
-    expect(ask.closest(".scroll-mt-6")?.querySelector("h2")?.textContent).toBe("Install");
+    expect(ask.closest("[data-section]")?.querySelector("h2")?.textContent).toBe("Install");
     expect(ask.className.split(" ")).not.toContain("border");
     const quote = ask.querySelector("blockquote");
     expect(quote?.textContent).toBe("make install");
