@@ -94,7 +94,7 @@ function isStyleObject(node: ts.ObjectLiteralExpression): boolean {
  *  `Object.assign` to `el.style`. */
 export function styleWrites(node: ts.Node, write: StyleWrite): void {
   // An object or assignment key: there `cssText` sets the whole style as text.
-  const styleKey = (at: ts.Node, key: string, sets = [propertyOfKey(key)]) =>
+  const styleKey = (at: ts.Node, key: string, sets: readonly string[]) =>
     write(at, key, key === "cssText" ? "text" : sets);
 
   const styleObject = (object: ts.ObjectLiteralExpression) => {
@@ -137,7 +137,7 @@ export function styleWrites(node: ts.Node, write: StyleWrite): void {
     if (target?.name === "style" && declares(node.right)) write(node, written, "text");
     if (target !== undefined && isStyle(target.on, "style")) {
       if (target.name === undefined) write(node, written, "name");
-      else styleKey(node, target.name);
+      else styleKey(node, target.name, [propertyOfKey(target.name)]);
     }
   }
   if (ts.isCallExpression(node)) {
