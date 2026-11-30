@@ -119,8 +119,9 @@ function isStyleObject(node: ts.ObjectLiteralExpression): boolean {
  *  assignment to `el.style`, a `setProperty`, a style-map write, `setAttribute('style')` or an
  *  `Object.assign` to `el.style`. */
 export function styleWrites(node: ts.Node, write: StyleWrite): void {
-  const styleKey = (at: ts.Node, key: string, property: string) =>
-    write(at, key, key === "cssText" ? "text" : [property, propertyOfAnyCase(key)]);
+  // An object or assignment key: there `cssText` sets the whole style as text.
+  const styleKey = (at: ts.Node, key: string) =>
+    write(at, key, key === "cssText" ? "text" : [propertyOfKey(key), propertyOfAnyCase(key)]);
 
   const styleObject = (object: ts.ObjectLiteralExpression) => {
     for (const member of object.properties) {
@@ -131,7 +132,7 @@ export function styleWrites(node: ts.Node, write: StyleWrite): void {
           ? text(name.expression)
           : (literal(name) ?? name.getText());
         if (key === undefined) write(member, member.getText(), "name");
-        else styleKey(member, key, propertyOfKey(key));
+        else styleKey(member, key);
       }
     }
   };
@@ -160,7 +161,7 @@ export function styleWrites(node: ts.Node, write: StyleWrite): void {
     }
     if (target !== undefined && isStyle(target.on, "style")) {
       if (target.name === undefined) write(node, written, "name");
-      else styleKey(node, target.name, propertyOfKey(target.name));
+      else styleKey(node, target.name);
     }
   }
   if (ts.isCallExpression(node)) {
@@ -173,8 +174,9 @@ export function styleWrites(node: ts.Node, write: StyleWrite): void {
       ((method === "set" || method === "append") && isStyle(on, "attributeStyleMap"));
     if (propertyWrite) {
       const name = text(first);
+      // A name is a CSS property's, so `cssText`, which is none, sets nothing here.
       if (name === undefined) write(node, node.getText(), "name");
-      else styleKey(node, name, propertyOfName(name));
+      else write(node, name, [propertyOfName(name), propertyOfAnyCase(name)]);
     }
     const attribute =
       method === "setAttribute" ? first : method === "setAttributeNS" ? rest[0] : undefined;

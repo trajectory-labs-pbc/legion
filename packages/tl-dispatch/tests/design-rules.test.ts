@@ -163,7 +163,6 @@ const REFUSED: readonly [string, string, string][] = [
   ["tsx", "<p style={{ zoom: 2 }} />", "a height set in a style"],
   ["tsx", "<p style={{ aspectRatio: '1' }} />", "a height set in a style"],
   ["tsx", "el.setAttribute('style', 'color: red');", "hides its properties"],
-  ["tsx", "el.style.setProperty('cssText', 'color: red');", "hides its properties"],
   ["tsx", "el.attributeStyleMap.set('color', 'red');", "a colour set in a style"],
   ["tsx", "el.attributeStyleMap.append('transition', 'all 1s');", "motion set in a style"],
   ["tsx", "Object.assign(el.style, theme);", "so the rule can read it"],
@@ -350,6 +349,9 @@ const ALLOWED: readonly [string, string][] = [
   // A `style` member set to a string with no declaration is not an element's style.
   ["tsx", "opts.style = 'percent';"],
   ["tsx", "font.style = 'italic';"],
+  // `cssText` is no CSS property: as a `setProperty` name, in any case, it sets nothing.
+  ["tsx", "el.style.setProperty('cssText', 'color: red');"],
+  ["tsx", "el.style.setProperty('csstext', 'color: red');"],
   // A type is a style's by its own name, not by a name that holds `CSSProperties`.
   ["tsx", "const tile: Partial<NotCSSPropertiesLike> = { color: 'red' };"],
   ["tsx", "const tile = { color: 'red' } as NotCSSProperties;"],
