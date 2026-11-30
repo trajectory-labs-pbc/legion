@@ -286,10 +286,11 @@ export function declarationProblems(
       problems.push(RULES.textOpacity);
     }
   }
-  if (kind === "a radius" && !radiusAllowed(value, tokens, circle)) {
+  // On the name, not the kind: `--shadow-radius` is a colour's kind and still a radius.
+  if (/radius$/.test(property) && !radiusAllowed(value, tokens, circle)) {
     problems.push(RULES.radius);
   }
-  const moves = kind === "motion" || kind === "a scale";
+  const moves = kind === "motion" || MOTION_PROPERTY.test(property);
   if (moves && !context.some((prelude) => MOTION_GUARD.test(prelude))) {
     problems.push(RULES.motion);
   }

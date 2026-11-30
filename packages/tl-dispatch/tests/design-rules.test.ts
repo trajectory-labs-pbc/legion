@@ -44,6 +44,10 @@ const REFUSED: readonly [string, string, string][] = [
   ["css", ".x { --tw-shadow: var(--shadow-lg); }", "colour outside"],
   ["tsx", '<p className="rounded-[calc(infinity*1px)]">', "radius"],
   ["css", ".x { border-radius: calc(infinity * 1px); }", "radius"],
+  // A name that also holds a colour word is still held to the radius and motion rules.
+  ["css", ".x { --shadow-radius: 9px; }", "radius"],
+  ["tsx", '<p className="[--shadow-radius:9px]" />', "radius"],
+  ["css", ".x { transition-shadow: 1s; }", "motion only"],
   ["tsx", '<div className="transition-all">', "motion"],
   ["tsx", '<div className="translate-x-1">', "motion"],
   ["tsx", '<div className="hover:scale-105">', "motion"],
