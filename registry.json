@@ -937,6 +937,18 @@
       ]
     },
     {
+      "name": "meter",
+      "type": "registry:ui",
+      "dependencies": ["cn@0.2.6"],
+      "files": [
+        {
+          "path": "packages/ui/src/components/meter.tsx",
+          "type": "registry:ui",
+          "target": "@ui/meter.tsx"
+        }
+      ]
+    },
+    {
       "name": "modal-surface-context",
       "type": "registry:ui",
       "dependencies": [],
@@ -1001,6 +1013,18 @@
           "path": "packages/ui/src/components/radio-group.tsx",
           "type": "registry:ui",
           "target": "@ui/radio-group.tsx"
+        }
+      ]
+    },
+    {
+      "name": "scroll-body",
+      "type": "registry:ui",
+      "dependencies": ["cn@0.2.6"],
+      "files": [
+        {
+          "path": "packages/ui/src/components/scroll-body.tsx",
+          "type": "registry:ui",
+          "target": "@ui/scroll-body.tsx"
         }
       ]
     },

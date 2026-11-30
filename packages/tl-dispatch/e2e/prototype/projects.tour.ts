@@ -155,7 +155,6 @@ async function seed(): Promise<TourStop[]> {
   await seedMeasuresFixture();
   await seedPipelineRows();
 
-  const first = keys[0] ?? "";
   const window = new URLSearchParams({ from: FIXTURE_WINDOW.from, to: FIXTURE_WINDOW.to });
   return [
     {
@@ -168,7 +167,14 @@ async function seed(): Promise<TourStop[]> {
       },
     },
     { name: "priorities-peek", path: `/priorities?item=${fleet.id}`, ready: peekOf(fleet.id) },
-    { name: "priority", path: `/priorities/${fleet.id}`, ready: rowOf(first) },
+    {
+      name: "priority",
+      path: `/priorities/${fleet.id}`,
+      // Upstream's page until it is rebuilt: its work is upstream's Issues table.
+      ready: async (page) => {
+        await expect(page.getByText(ISSUES[0]?.title ?? "").first()).toBeVisible();
+      },
+    },
     {
       name: "project",
       path: `/projects/${PROJECT}/issues`,

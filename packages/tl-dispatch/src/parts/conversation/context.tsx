@@ -1,7 +1,7 @@
 import { Button } from "@legion/ui/components/button";
+import { Meter } from "@legion/ui/components/meter";
 import { Popover, PopoverContent, PopoverTrigger } from "@legion/ui/components/popover";
 import { Text } from "@legion/ui/components/text";
-import { cn } from "cn";
 import type { ReactNode } from "react";
 
 /** A share this high is nearly full: the ring turns to the danger colour and the panel says
@@ -77,19 +77,13 @@ export function Context({
             {figures}
           </Text>
         </div>
-        <span
+        <Meter
           aria-label="Context used"
-          aria-valuemax={100}
-          aria-valuemin={0}
-          aria-valuenow={share}
-          className="flex h-1.5 w-full overflow-hidden bg-track"
-          role="progressbar"
-        >
-          <span
-            className={cn("block", near ? "bg-danger" : "bg-foreground")}
-            style={{ width: `${share}%` }}
-          />
-        </span>
+          className="w-full"
+          max={100}
+          tone={near ? "danger" : "default"}
+          value={share}
+        />
         <Text render={<p />} size="caption" tone="muted">
           {near ? NEARLY_FULL_TEXT : FILLING_TEXT}
         </Text>
