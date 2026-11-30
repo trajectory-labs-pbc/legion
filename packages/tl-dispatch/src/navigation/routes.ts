@@ -62,7 +62,9 @@ export const routes = {
     // The Issues tab's filters and table keep their own keys, which the bare path carries over.
     overview: routePath({ path: "/projects/:key" }),
     architecture: routePath({ path: "/projects/:key/architecture" }),
-    issues: routePath({ path: "/projects/:key/issues" }),
+    // `only`, `onlyLabel` and `nofilter` narrow the table to named issues, as a priority's
+    // "Open in" link asks (upstream's `selectIssues`).
+    issues: routePath({ path: "/projects/:key/issues", search: ["only", "onlyLabel", "nofilter"] }),
     documents: routePath({ path: "/projects/:key/documents" }),
   },
   document: {

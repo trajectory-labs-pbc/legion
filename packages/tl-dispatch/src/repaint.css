@@ -589,6 +589,13 @@ button[class~="disabled:opacity-40"]:disabled {
   border-color: var(--input);
 }
 
+/* A priority's title, upstream's field drawn as the heading of the fork's priority page, takes
+   a record title's type (`RecordTitle`), as on every other record page. */
+[data-slot="priority-title"] :is(h1, textarea) {
+  font-size: var(--text-xl);
+  line-height: var(--text-xl--line-height);
+}
+
 /* Upstream's pills and chips are `rounded-full` with side padding; a dot, an avatar or a round
    icon button has none. A pill takes the Badge's corner, a theme token, and sentence case, and
    keeps its own padding and colours. A floating button (`shadow-lg`) keeps its shape. */

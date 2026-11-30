@@ -12,7 +12,9 @@ The plan for them:
 
 - The issues table is not rebuilt. The project page's List and the Priorities pages' tables mount upstream's IssuesTable, repainted, inside the fork's frame and header, so the ITB rows hold by upstream's own code.
 - The project page is rebuilt around upstream's widgets: its header, tabs, address rules and List/Board switch (`v`) are the fork's, and its List, filters, board and documents are upstream's, mounted and repainted, so their rows hold by upstream's own code.
-- The single Priority page is upstream's page, mounted as it stands until its rebuild: its work list is upstream's IssuesTable over the open issues, and its title, owner and description are written in place, with the changed-meanwhile notice and the history margin.
+- The single Priority page is the fork's page around upstream's widgets. Its header, states, keys and regions are the fork's, drawn over upstream's logic and reads.
+  A writer's title and owner are upstream's InPlaceField and a writer's description is upstream's PriorityDescription, mounted and repainted, so the "Fields", "Description editor" and "Writes in the fields" rows hold by upstream's own code.
+  The work list is upstream's IssuesTable and the margin upstream's PriorityMargin, mounted; the "Open in" links above the table and its address under `w` are the fork's ("Work frame").
 
 `scripts/check-parity.ts` holds this list to the tests. Each row of a rebuilt region gets a test whose name starts with its ID.
 
@@ -20,14 +22,17 @@ The plan for them:
 | --- | --- |
 | Priorities list | yes |
 | Priorities list: open items | no |
-| Priority: Header | no |
+| Priority: Header | yes |
 | Priority: Fields | no |
 | Priority: Description | no |
+| Priority: Description editor | no |
 | Priority: Work | no |
+| Priority: Work frame | no |
 | Priority: Margin | no |
 | Priority: Writes | no |
-| Priority: States | no |
-| Priority: Keys and accessibility | no |
+| Priority: Writes in the fields | no |
+| Priority: States | yes |
+| Priority: Keys and accessibility | yes |
 | Priority: Live | no |
 | Priority: Issue page | no |
 | Project: Routing | yes |
@@ -116,80 +121,83 @@ The plan for them:
 | PRL-46 | Priorities list: open items | A failed read says "Could not load the priorities." with Retry. | | Not checked against the rebuilt list yet. |
 | PRL-47 | Priorities list: open items | The list's view survives a tab switch: what a reader set on the priorities is there when they come back to the tab. | | Not checked against the rebuilt list yet. |
 | PRL-48 | Priorities list: open items | The table is named "Priorities table", in a section named "Priorities". | | Not checked against the rebuilt list yet. |
-| PRP-1 | Priority: Header | A link "‹ Priorities" back to `/priorities` stands above the header, and above the error and not-found states. | | Upstream's page, mounted until the rebuild. |
-| PRP-2 | Priority: Header | The title is the page's h1, whole and wrapping, and its accessible name is the title alone. | | Upstream's page, mounted until the rebuild. |
-| PRP-3 | Priority: Header | The header shows no order and no counts: no "#2", and no Active, Triage or Backlog counts. | | Upstream's page, mounted until the rebuild. |
-| PRP-4 | Priority: Header | No tab strip, no version control, no delete. | | Upstream's page, mounted until the rebuild. |
-| PRP-5 | Priority: Fields | A writer opens the title for editing by click, focus, Enter or Space; a reader who may not write sees a plain h1. | | Upstream's page, mounted until the rebuild. |
-| PRP-6 | Priority: Fields | An opened title takes focus with the cursor at the end, keeps the heading's type, and wraps and grows so nothing below moves. | | Upstream's page, mounted until the rebuild. |
-| PRP-7 | Priority: Fields | The title saves 500 ms after typing stops, on blur, and on Enter, which leaves; there is no Save button. | | Upstream's page, mounted until the rebuild. |
-| PRP-8 | Priority: Fields | The Enter that ends an input-method composition neither writes nor leaves. | | Upstream's page, mounted until the rebuild. |
-| PRP-9 | Priority: Fields | Unsaved typing is written once when the field is removed or on pagehide. | | Upstream's page, mounted until the rebuild. |
-| PRP-10 | Priority: Fields | Only changed, trimmed text is written; leaving without typing writes nothing. | | Upstream's page, mounted until the rebuild. |
-| PRP-11 | Priority: Fields | An emptied title writes nothing, and on leaving the old title comes back. | | Upstream's page, mounted until the rebuild. |
-| PRP-12 | Priority: Fields | The title holds at most `ISSUE_TITLE_MAX` characters, and pasted line breaks are dropped. | | Upstream's page, mounted until the rebuild. |
-| PRP-13 | Priority: Fields | The owner is a chip "Owner `<name>`"; for a writer the chip is a button. | | Upstream's page, mounted until the rebuild. |
-| PRP-14 | Priority: Fields | An empty owner reads "No owner" to a reader; a writer's chip says "Who holds it". | | Upstream's page, mounted until the rebuild. |
-| PRP-15 | Priority: Fields | The owner chip opens a combobox "Owner" that suggests every owner in use and accepts new text. | | Upstream's page, mounted until the rebuild. |
-| PRP-16 | Priority: Fields | Leaving the owner field saves the owner, with no conflict check, and the chip shows it. | | Upstream's page, mounted until the rebuild. |
-| PRP-17 | Priority: Fields | The owner's conflict notice sits on its own line under the chips. | | Upstream's page, mounted until the rebuild. |
-| PRP-18 | Priority: Description | The description shows as rendered markdown. | | Upstream's page, mounted until the rebuild. |
-| PRP-19 | Priority: Description | `dispatch://` references and issue keys show as links. | | Upstream's page, mounted until the rebuild. |
-| PRP-20 | Priority: Description | The description is drawn from the server's `description_tree`, with no parse on the page. | | Upstream's page, mounted until the rebuild. |
-| PRP-21 | Priority: Description | An empty description reads "No description is written." to a reader, and "… Write one below." to a writer, above an empty editor. | | Upstream's page, mounted until the rebuild. |
-| PRP-22 | Priority: Description | The description is in a card under a toggle ("Description" / "Description, closed"), open at first. | | Upstream's page, mounted until the rebuild. |
-| PRP-23 | Priority: Description | A writer edits it in place in the documents' editor (textbox "Description"), with no edit mode and no Save. | | Upstream's page, mounted until the rebuild. |
-| PRP-24 | Priority: Description | An edit saves as markdown 500 ms after typing, on blur, once on pagehide and on close; opening and leaving saves nothing. | | Upstream's page, mounted until the rebuild. |
-| PRP-25 | Priority: Description | Selecting text offers no Comment, Suggest or Ask, and there are no comment or suggestion marks. | | Upstream's page, mounted until the rebuild. |
-| PRP-26 | Priority: Description | A reader who may not write sees the same editor, read-only (`aria-readonly`). | | Upstream's page, mounted until the rebuild. |
-| PRP-27 | Priority: Description | Tab moves from the toggle into the editor, whose box shows a focus ring. | | Upstream's page, mounted until the rebuild. |
-| PRP-28 | Priority: Description | A description the server cannot parse as markdown is read-only for everyone, drawn from the tree, with a line that says so. | | Upstream's page, mounted until the rebuild. |
-| PRP-29 | Priority: Description | A text the editor cannot render shows "This description could not be drawn: `<reason>`". | | Upstream's page, mounted until the rebuild. |
-| PRP-30 | Priority: Description | A writer's editor has the reference picker and its hint; a read-only reader has neither. | | Upstream's page, mounted until the rebuild. |
-| PRP-31 | Priority: Description | While a kept text exists, the description and its notice stay visible even with the toggle closed. | | Upstream's page, mounted until the rebuild. |
-| PRP-32 | Priority: Work | The work lists the issues that advance this priority across every project. | | Upstream's page, mounted until the rebuild. |
-| PRP-33 | Priority: Work | Only open issues are listed (`open: true`). | | Upstream's page, mounted until the rebuild. |
-| PRP-34 | Priority: Work | Clicking a row opens its issue. | | Upstream's page, mounted until the rebuild. |
-| PRP-35 | Priority: Work | The table opens with Key, Title, Status and Project, and the other columns hidden. | | Upstream's page, mounted until the rebuild. |
-| PRP-36 | Priority: Work | A Columns menu offers Claimed by, Updated, Priority, Queue, Epic, Assignee and Advances (by priority title). | | Upstream's page, mounted until the rebuild. |
-| PRP-37 | Priority: Work | Titles wrap to eight lines, and a longer one ends in "…" with a tooltip; Key, Project and Status are as wide as their contents. | | Upstream's page, mounted until the rebuild. |
-| PRP-38 | Priority: Work | A status bar above the table counts the issues by status, with a legend. | | Upstream's page, mounted until the rebuild. |
-| PRP-39 | Priority: Work | Row checkboxes ("Select CORE-1") and a selection bar with Start. | | Upstream's page, mounted until the rebuild. |
-| PRP-40 | Priority: Work | Filters, search, sort and pages are kept in the address under the `w` prefix. | | Upstream's page, mounted until the rebuild. |
-| PRP-41 | Priority: Work | Each project with work gets "Open in `<PROJECT>`", a link to its table filtered to these issues (`?only=…&onlyLabel=<title>&nofilter=1`). | | Upstream's page, mounted until the rebuild. |
-| PRP-42 | Priority: Work | With no work, the list shows an empty message. | | Upstream's page, mounted until the rebuild. |
-| PRP-43 | Priority: Work | Placeholder rows while loading, and "Could not load …" with Retry on failure. | | Upstream's page, mounted until the rebuild. |
-| PRP-44 | Priority: Margin | A margin "Margin" beside the page, 280 px on large screens, holds only the history. | | Upstream's page, mounted until the rebuild. |
-| PRP-45 | Priority: Margin | The history lists what happened, newest first, each entry with who and when (`GET /priorities/{id}/history`). | | Upstream's page, mounted until the rebuild. |
-| PRP-46 | Priority: Margin | Entries read in plain words ("related the issue X", "wrote the title “…”", "moved the order", "ended this priority", …). | | Upstream's page, mounted until the rebuild. |
-| PRP-47 | Priority: Margin | Setting who may see the priority gets no entry. | | Upstream's page, mounted until the rebuild. |
-| PRP-48 | Priority: Margin | Each day is named once, as a heading above that day's newest entry. | | Upstream's page, mounted until the rebuild. |
-| PRP-49 | Priority: Margin | Back-to-back writes of one field by one actor fold into one entry; another field or actor breaks the run, and relation entries never merge. | | Upstream's page, mounted until the rebuild. |
-| PRP-50 | Priority: Margin | "Loading what happened" while loading, and an alert "Could not load what happened to this priority." on failure. | | Upstream's page, mounted until the rebuild. |
-| PRP-51 | Priority: Writes | Edit controls show only for a person who may write (`useIsHuman`); anyone else reads. | | Upstream's page, mounted until the rebuild. |
-| PRP-52 | Priority: Writes | One priority's changes are sent in order. | | Upstream's page, mounted until the rebuild. |
-| PRP-53 | Priority: Writes | Title and description saves name the text they replace, and Dispatch refuses a stale one (409 `PRIORITY_CHANGED`). | | Upstream's page, mounted until the rebuild. |
-| PRP-54 | Priority: Writes | The pending-changes indicator names each save ("Rename the priority “X” to “Y”", …). | | Upstream's page, mounted until the rebuild. |
-| PRP-55 | Priority: Writes | The reader's own save coming back changes nothing they see, and an older read never undoes newer typing. | | Upstream's page, mounted until the rebuild. |
-| PRP-56 | Priority: Writes | Another person's change during unsaved typing shows their change, stops the pending save and keeps the reader's text in a notice. | | Upstream's page, mounted until the rebuild. |
-| PRP-57 | Priority: Writes | The notice is an alert "`<Field>`, changed by another person" with "Use my text" and "Keep their text", several kept texts newest first. | | Upstream's page, mounted until the rebuild. |
-| PRP-58 | Priority: Writes | The title's notice sits outside the heading, and the field and heading point to it (`aria-describedby`). | | Upstream's page, mounted until the rebuild. |
-| PRP-59 | Priority: Writes | "Use my text" restores and saves at once; "Keep their text" drops it and saves nothing. | | Upstream's page, mounted until the rebuild. |
-| PRP-60 | Priority: Writes | A save refused as stale offers the reader's text beside the field after a reread, with nothing on the indicator and no Retry. | | Upstream's page, mounted until the rebuild. |
-| PRP-61 | Priority: Writes | Kept texts survive leaving and reloading: on leaving they move to the pending-changes indicator, and coming back shows them again. | | Upstream's page, mounted until the rebuild. |
-| PRP-62 | Priority: Writes | A page that shows no priority leaves refused saves on the indicator. | | Upstream's page, mounted until the rebuild. |
-| PRP-63 | Priority: Writes | If the server later shows the kept text saved, it goes away. | | Upstream's page, mounted until the rebuild. |
-| PRP-64 | Priority: Writes | A save that failed for another reason keeps the text and is not resent, with Retry on the indicator; a newer success clears older stopped saves. | | Upstream's page, mounted until the rebuild. |
-| PRP-65 | Priority: States | "Loading the priority" placeholder while loading. | | Upstream's page, mounted until the rebuild. |
-| PRP-66 | Priority: States | A failure says "Could not load the priority." with Retry. | | Upstream's page, mounted until the rebuild. |
-| PRP-67 | Priority: States | An unknown id says "No priority of that id is written." with the link back. | | Upstream's page, mounted until the rebuild. |
-| PRP-68 | Priority: States | Moving from one priority's page to another redraws from scratch. | | Upstream's page, mounted until the rebuild. |
-| PRP-69 | Priority: Keys and accessibility | On the work rows `j` and `k` move, `x` selects and Enter opens. | | Upstream's page, mounted until the rebuild. |
-| PRP-70 | Priority: Keys and accessibility | The work is a region "Work advancing this priority". | | Upstream's page, mounted until the rebuild. |
-| PRP-71 | Priority: Keys and accessibility | The description is a section "Description". | | Upstream's page, mounted until the rebuild. |
-| PRP-72 | Priority: Live | Another person's change to the title, owner or description appears when live updates refresh the priorities. | | Upstream's page, mounted until the rebuild. |
-| PRP-73 | Priority: Live | The work refreshes when an issue's priorities, status or parent change. | | Upstream's page, mounted until the rebuild. |
-| PRP-74 | Priority: Issue page | The issue page's priority line (chips and picker) links each chip to `/priorities/<id>`. | | Upstream's page, mounted until the rebuild. |
+| PRP-1 | Priority: Header | The breadcrumb's "Priorities" link leads back to `/priorities` over the page, its failure and its not-found state. | changed | Upstream draws a link "‹ Priorities" above the header and as the not-found state's action, and none over the failure. |
+| PRP-2 | Priority: Header | The title is the page's h1, whole and wrapping, and its accessible name is the title alone. | | |
+| PRP-3 | Priority: Header | The header shows no order and no counts: no "#2", and no Active, Triage or Backlog counts. | | |
+| PRP-4 | Priority: Header | No tab strip, no version control, no delete. | | |
+| PRP-5 | Priority: Fields | A writer opens the title for editing by click, focus, Enter or Space. | | Upstream's InPlaceField, mounted for a writer and repainted. |
+| PRP-6 | Priority: Fields | An opened title takes focus with the cursor at the end, keeps the heading's type, and wraps and grows so nothing below moves. | | Upstream's InPlaceField, mounted for a writer and repainted. |
+| PRP-7 | Priority: Fields | The title saves 500 ms after typing stops, on blur, and on Enter, which leaves; there is no Save button. | | Upstream's InPlaceField, mounted for a writer and repainted. |
+| PRP-8 | Priority: Fields | The Enter that ends an input-method composition neither writes nor leaves. | | Upstream's InPlaceField, mounted for a writer and repainted. |
+| PRP-9 | Priority: Fields | Unsaved typing is written once when the field is removed or on pagehide. | | Upstream's InPlaceField, mounted for a writer and repainted. |
+| PRP-10 | Priority: Fields | Only changed, trimmed text is written; leaving without typing writes nothing. | | Upstream's InPlaceField, mounted for a writer and repainted. |
+| PRP-11 | Priority: Fields | An emptied title writes nothing, and on leaving the old title comes back. | | Upstream's InPlaceField, mounted for a writer and repainted. |
+| PRP-12 | Priority: Fields | The title holds at most `ISSUE_TITLE_MAX` characters, and pasted line breaks are dropped. | | Upstream's InPlaceField, mounted for a writer and repainted. |
+| PRP-13 | Priority: Fields | A writer's owner is a chip button "Owner `<name>`". | | Upstream's InPlaceField, mounted for a writer and repainted. |
+| PRP-14 | Priority: Fields | A writer's chip of an empty owner says "Who holds it". | | Upstream's InPlaceField, mounted for a writer and repainted. |
+| PRP-15 | Priority: Fields | The owner chip opens a combobox "Owner" that suggests every owner the priorities name ("No owner" among them while a priority has none) and accepts new text. | | Upstream's InPlaceField, mounted for a writer and repainted. |
+| PRP-16 | Priority: Fields | The owner saves as the title does (500 ms after typing stops, on leaving, on Enter), with no conflict check, and the chip shows it; its kept texts live in the field and go with it. | | Upstream's InPlaceField, mounted for a writer and repainted. |
+| PRP-17 | Priority: Fields | The owner's conflict notice sits on its own line under the chips. | | Upstream's InPlaceField, mounted for a writer and repainted. |
+| PRP-18 | Priority: Description | The description shows as rendered markdown. | | Upstream's PriorityDescription draws it for every reader until the read view is rebuilt. |
+| PRP-19 | Priority: Description | `dispatch://` references and issue keys show as links. | | Upstream's PriorityDescription draws it for every reader until the read view is rebuilt. |
+| PRP-20 | Priority: Description | The description is drawn from the server's `description_tree`, with no parse on the page. | | Upstream's PriorityDescription draws it for every reader until the read view is rebuilt. |
+| PRP-21 | Priority: Description | An empty description reads "No description is written." to a reader, and "… Write one below." to a writer, above an empty editor. | | Upstream's PriorityDescription draws it for every reader until the read view is rebuilt. |
+| PRP-22 | Priority: Description | The description is in a card under a toggle ("Description" / "Description, closed"), open at first. | | Upstream's PriorityDescription draws it for every reader until the read view is rebuilt. |
+| PRP-23 | Priority: Description editor | A writer edits it in place in the documents' editor (textbox "Description"), with no edit mode and no Save. | | Upstream's PriorityDescription, mounted for a writer and repainted. |
+| PRP-24 | Priority: Description editor | An edit saves as markdown 500 ms after typing, on blur, once on pagehide and on close; opening and leaving saves nothing. | | Upstream's PriorityDescription, mounted for a writer and repainted. |
+| PRP-25 | Priority: Description editor | Selecting text offers no Comment, Suggest or Ask, and there are no comment or suggestion marks. | | Upstream's PriorityDescription, mounted for a writer and repainted. |
+| PRP-26 | Priority: Description | A reader who may not write sees the same editor, read-only (`aria-readonly`). | | Upstream's PriorityDescription draws it for every reader until the read view is rebuilt. |
+| PRP-27 | Priority: Description editor | Tab moves from the toggle into the editor, whose box shows a focus ring. | | Upstream's PriorityDescription, mounted for a writer and repainted. |
+| PRP-28 | Priority: Description | A description the server cannot parse as markdown is read-only for everyone, drawn from the tree, with a line that says so. | | Upstream's PriorityDescription draws it for every reader until the read view is rebuilt. |
+| PRP-29 | Priority: Description | A text the editor cannot render shows "This description could not be drawn: `<reason>`". | | Upstream's PriorityDescription draws it for every reader until the read view is rebuilt. |
+| PRP-30 | Priority: Description editor | A writer's editor has the reference picker and its hint; a read-only reader has neither. | | Upstream's PriorityDescription, mounted for a writer and repainted. |
+| PRP-31 | Priority: Description | While a kept text exists, the description and its notice stay visible even with the toggle closed. | | Upstream's PriorityDescription draws it for every reader until the read view is rebuilt. |
+| PRP-32 | Priority: Work | The work lists the issues that advance this priority across every project. | | Upstream's Issues table, mounted and repainted. |
+| PRP-33 | Priority: Work | The table reads the open issues (`open: true`), and the whole listing once its status filter asks for done ones; the "Open in" links group the open ones. | | Upstream's Issues table, mounted and repainted. |
+| PRP-34 | Priority: Work | Clicking a row opens its issue. | | Upstream's Issues table, mounted and repainted. |
+| PRP-35 | Priority: Work | The table opens with Key, Title, Status and Project, and the other columns hidden. | | Upstream's Issues table, mounted and repainted. |
+| PRP-36 | Priority: Work | A Columns menu offers Claimed by, Updated, Priority, Queue, Epic, Assignee and Advances (by priority title). | | Upstream's Issues table, mounted and repainted. |
+| PRP-37 | Priority: Work | Titles wrap to eight lines, and a longer one ends in "…" with a tooltip; Key, Project and Status are as wide as their contents. | | Upstream's Issues table, mounted and repainted. |
+| PRP-38 | Priority: Work | A status bar above the table counts the issues by status, with a legend. | | Upstream's Issues table, mounted and repainted. |
+| PRP-39 | Priority: Work | Row checkboxes ("Select CORE-1") and a selection bar with Start. | | Upstream's Issues table, mounted and repainted. |
+| PRP-40 | Priority: Work frame | Filters, search, sort and pages are kept in the address under the `w` prefix. | | Not checked against the rebuilt page yet. |
+| PRP-41 | Priority: Work frame | Each project with work gets "Open in `<PROJECT>`", a link to its table filtered to these issues (`?only=…&onlyLabel=<title>&nofilter=1`). | | Not checked against the rebuilt page yet. |
+| PRP-42 | Priority: Work | With no work, the list shows an empty message. | | Upstream's Issues table, mounted and repainted. |
+| PRP-43 | Priority: Work | Placeholder rows while loading, and "Could not load …" with Retry on failure. | | Upstream's Issues table, mounted and repainted. |
+| PRP-44 | Priority: Margin | A margin "Margin" beside the page, 280 px on large screens and under the page with a line above it below them, holds only the history. | | Upstream's PriorityMargin, mounted as it stands. |
+| PRP-45 | Priority: Margin | The history lists what happened, newest first, each entry with who and when (`GET /priorities/{id}/history`). | | Upstream's PriorityMargin, mounted as it stands. |
+| PRP-46 | Priority: Margin | Entries read in plain words ("related the issue X", "wrote the title “…”", "moved the order", "ended this priority", …). | | Upstream's PriorityMargin, mounted as it stands. |
+| PRP-47 | Priority: Margin | Setting who may see the priority gets no entry. | | Upstream's PriorityMargin, mounted as it stands. |
+| PRP-48 | Priority: Margin | Each day is named once, as a heading above that day's newest entry. | | Upstream's PriorityMargin, mounted as it stands. |
+| PRP-49 | Priority: Margin | Back-to-back writes of one field by one actor fold into one entry; another field, another actor or another session of the same person breaks the run, and relation entries never merge. | | Upstream's PriorityMargin, mounted as it stands. |
+| PRP-50 | Priority: Margin | "Loading what happened" while loading, and an alert "Could not load what happened to this priority." on failure. | | Upstream's PriorityMargin, mounted as it stands. |
+| PRP-51 | Priority: Writes | Edit controls show only for a person who may write (`useIsHuman`); anyone else reads. | | Not checked against the rebuilt page yet. |
+| PRP-52 | Priority: Writes | One priority's changes are sent in order. | | Not checked against the rebuilt page yet. |
+| PRP-53 | Priority: Writes | Title and description saves name the text they replace, and Dispatch refuses a stale one (409 `PRIORITY_CHANGED`). | | Not checked against the rebuilt page yet. |
+| PRP-54 | Priority: Writes | The pending-changes indicator names each save ("Rename the priority “X” to “Y”", …). | | Not checked against the rebuilt page yet. |
+| PRP-55 | Priority: Writes in the fields | The reader's own save coming back changes nothing they see, and an older read never undoes newer typing. | | Upstream's InPlaceField and PriorityDescription hold it, mounted. |
+| PRP-56 | Priority: Writes in the fields | Another person's change during unsaved typing shows their change, stops the pending save and keeps the reader's text in a notice. | | Upstream's InPlaceField and PriorityDescription hold it, mounted. |
+| PRP-57 | Priority: Writes in the fields | The notice is an alert "`<Field>`, changed by another person" with "Use my text" and "Keep their text", several kept texts newest first. | | Upstream's InPlaceField and PriorityDescription hold it, mounted. |
+| PRP-58 | Priority: Writes in the fields | The title's notice sits outside the heading, and the field and heading point to it (`aria-describedby`). | | Upstream's InPlaceField and PriorityDescription hold it, mounted. |
+| PRP-59 | Priority: Writes in the fields | "Use my text" restores and saves at once; "Keep their text" drops it and saves nothing. | | Upstream's InPlaceField and PriorityDescription hold it, mounted. |
+| PRP-60 | Priority: Writes | A save refused as stale offers the reader's text beside the field after a reread, with nothing on the indicator and no Retry. | | Not checked against the rebuilt page yet. |
+| PRP-61 | Priority: Writes | Kept texts survive leaving and reloading: on leaving they move to the pending-changes indicator, and coming back shows them again. | | Not checked against the rebuilt page yet. |
+| PRP-62 | Priority: Writes | A page that shows no priority leaves refused saves on the indicator. | | Not checked against the rebuilt page yet. |
+| PRP-63 | Priority: Writes in the fields | If the server later shows the kept text saved, it goes away. | | Upstream's InPlaceField and PriorityDescription hold it, mounted. |
+| PRP-64 | Priority: Writes | A save that failed for another reason keeps the text and is not resent, with Retry on the indicator; a newer success clears older stopped saves. | | Not checked against the rebuilt page yet. |
+| PRP-65 | Priority: States | "Loading the priority" placeholder while loading. | | |
+| PRP-66 | Priority: States | A failure says "Could not load the priority." with Retry; a refusal for good (403, 404) says why, with no Retry. | changed | Upstream offers Retry on every failure. |
+| PRP-67 | Priority: States | An unknown id says "No priority of that id is written." with the link back. | | |
+| PRP-68 | Priority: States | Moving from one priority's page to another redraws from scratch. | | |
+| PRP-69 | Priority: Keys and accessibility | On the work rows `j` and `k` move, `x` selects and Enter opens. | | |
+| PRP-70 | Priority: Keys and accessibility | The work is a region "Work advancing this priority". | | |
+| PRP-71 | Priority: Keys and accessibility | The description is a section "Description". | | |
+| PRP-72 | Priority: Live | Another person's change to the title, owner or description appears when live updates refresh the priorities. | | Not checked against the rebuilt page yet. |
+| PRP-73 | Priority: Live | The work refreshes when an issue's priorities, status or parent change. | | Not checked against the rebuilt page yet. |
+| PRP-74 | Priority: Issue page | The issue page's priority line (chips and picker) links each chip to `/priorities/<id>`. | | Upstream's issue page, mounted; its chip opens the fork's page. |
+| PRP-75 | Priority: Header | The document's title is "`<title>` · Dispatch". | changed | Upstream sets none. |
+| PRP-76 | Priority: Header | A reader who may not write reads the title as a record's title, which no click, focus or key opens. | changed | Upstream draws a plain h1 in its own heading type. |
+| PRP-77 | Priority: Header | A reader who may not write reads the owner as a property "Owner" with its name, or "No owner". | changed | Upstream draws a chip "Owner `<name>`", or "No owner" alone. |
 | PRJ-1 | Project: Routing | The bare `/projects/:key` opens on Architecture when the project has a source, by one read of the source list, forwarding nothing. | | |
 | PRJ-2 | Project: Routing | With no source, the bare path is replaced by `/issues`, and the filter query string goes with it. | | |
 | PRJ-3 | Project: Routing | A failed source read shows "Could not load this project's architecture sources." with Retry, never a silent fall back to Issues. | changed | The Architecture tab stays while the read has failed, beside Issues and Documents. |

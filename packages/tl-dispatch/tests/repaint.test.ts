@@ -539,6 +539,17 @@ const isPill = (classes: string) =>
 const inBodyText = (classes: string) =>
   classes.split(" ").some((name) => name === "text-sm" || name === "text-base");
 
+/** The type upstream's in-place title is drawn in, read and opened (`InPlaceField.tsx`). */
+const TITLE_TYPE = upstreamClasses("features/priorities/InPlaceField.tsx", "text-[22px] leading-7");
+/** A record title's type, as `RecordTitle`'s `text-xl` sets it, with no leading of its own. */
+const RECORD_TITLE_TYPE = {
+  "font-size": "var(--text-xl)",
+  "line-height": "var(--text-xl--line-height)",
+};
+/** Upstream's in-place title as the fork's priority page draws it: in its title slot. */
+const priorityTitle = (tag: "h1" | "textarea") =>
+  sample(`<div data-slot="priority-title"><${tag} class="${TITLE_TYPE}"></${tag}></div>`, tag);
+
 /** Each of upstream's `rounded-full` class lists whose corner or type is not what it should be:
  *  the Badge's for a pill, the circle for anything else. */
 function pillProblems(declarations: readonly CssDeclaration[]): string[] {
@@ -1476,6 +1487,14 @@ describe("the repaint of upstream's pages", async () => {
     expect(roundedFull.filter(isPill).length).toBeGreaterThanOrEqual(30);
     expect(roundedFull.filter((classes) => !isPill(classes)).length).toBeGreaterThanOrEqual(20);
     expect(pillProblems(declarations)).toEqual([]);
+  });
+
+  test("sets a priority's title, read and written, in a record title's type, and no other heading", () => {
+    for (const tag of ["h1", "textarea"] as const) {
+      expect(mismatches(declarations, priorityTitle(tag), RECORD_TITLE_TYPE)).toEqual([]);
+    }
+    // Upstream's own pages keep their headings' type.
+    expect(computed(declarations, withClasses(TITLE_TYPE, "h1"), "font-size")).toBe("22px");
   });
 
   test("fails when the pill rule reaches a dot", async () => {

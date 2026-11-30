@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 
-import type { Priorities, PriorityRow } from "@/upstream/contract";
+import type { IssueSummary, Priorities, PriorityRow } from "@/upstream/contract";
 import { usePlainHeadline } from "@/upstream/data-hooks";
 import {
   BACKLOG_STATUSES,
   buildPriorityItems,
   type IssueListing,
+  issueProject,
   matchesPrioritySearch,
   ownerOf,
   PRIORITY_COLUMNS,
@@ -15,15 +16,17 @@ import {
   runningIssueStatuses,
   writeTableView,
 } from "@/upstream/logic/priorities";
-import { prioritiesQuery } from "@/upstream/queries";
+import { advancesIssuesQuery, prioritiesQuery } from "@/upstream/queries";
 import { type Read, useRead } from "./read";
 
 export {
   ISSUE_TITLE_MAX,
   NEVER_MOVED,
   NOTHING_KEPT,
+  ownerOf,
   type PriorityItem,
   rankMove,
+  selectIssues,
   textWriteLabel,
   usedOn,
   usePriorityWrites,
@@ -179,4 +182,24 @@ export function usePriorityExcerpt(row: PriorityRow): {
     surface: "priority-description",
   });
   return { text: plain.text?.text, reads: plain.reads };
+}
+
+/** The keys of the open issues advancing a priority, by project. */
+export type WorkByProject = ReadonlyMap<string, readonly string[]>;
+
+function byProject(issues: readonly IssueSummary[]): WorkByProject {
+  const grouped = new Map<string, string[]>();
+  for (const issue of issues) {
+    const project = issueProject(issue.key);
+    const keys = grouped.get(project);
+    if (keys === undefined) grouped.set(project, [issue.key]);
+    else keys.push(issue.key);
+  }
+  return grouped;
+}
+
+/** The open issues advancing the priority `id`, by project, as upstream's page groups them for
+ *  its "Open in" links: the same read as the work table's open listing. */
+export function usePriorityWork(id: string): Read<WorkByProject> {
+  return useRead(advancesIssuesQuery({ advances: id }, true), { select: byProject });
 }

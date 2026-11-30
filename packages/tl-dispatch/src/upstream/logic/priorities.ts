@@ -23,4 +23,8 @@ export {
   usePriorityWrites,
 } from "@upstream-dispatch/features/priorities/priority-writes";
 export type { IssueListing } from "@upstream-dispatch/features/project/issues-table-data";
-export { runningIssueStatuses } from "@upstream-dispatch/features/project/issues-table-model";
+export {
+  runningIssueStatuses,
+  selectIssues,
+} from "@upstream-dispatch/features/project/issues-table-model";
+export { issueProject } from "@upstream-dispatch/lib/issue-key";
