@@ -12,6 +12,7 @@
   "exports": {
     "./globals.css": "./src/styles/globals.css",
     "./theme.css": "./src/styles/theme.css",
+    "./prose.css": "./src/styles/prose.css",
     "./components/*": "./src/components/*.tsx",
     "./lib/*": "./src/lib/*.ts",
     "./blocks/*": "./src/blocks/*.tsx"

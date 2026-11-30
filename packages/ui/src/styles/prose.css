@@ -1,0 +1,145 @@
+/* A Markdown body's typography: the HTML a Markdown engine paints inside an element that has the
+   `legion-markdown` class and a `data-size`. `reading` is the reading recipe (TY9), with the page,
+   section and group headings; `compact` keeps the size of the text around it, as in a card or a
+   chat turn. The rules sit outside every layer, and each names the class and the attribute, so
+   they outrank a typography plugin's one-class `.prose :where(…)` rules. A rule that applies a
+   recipe of lib/typography.ts applies nothing else, and styles.test.ts holds the two equal. */
+
+.legion-markdown[data-size] {
+  @apply text-foreground;
+}
+
+.legion-markdown[data-size="reading"] {
+  @apply text-base leading-relaxed;
+}
+
+/* The page, section and group headings, each 24 px under the text before it and 12 px over its
+   own (GP4), so it reads with the text it heads. A heading in a compact body is bold text at the
+   body's own size. */
+.legion-markdown[data-size="reading"] :where(h1, h2, h3, h4) {
+  @apply mt-6 mb-3 scroll-mt-16 text-foreground;
+}
+
+.legion-markdown[data-size="reading"] h1 {
+  @apply text-xl font-semibold tracking-tight wrap-anywhere;
+}
+
+.legion-markdown[data-size="reading"] h2 {
+  @apply text-base font-semibold tracking-tight;
+}
+
+.legion-markdown[data-size="reading"] :where(h3, h4) {
+  @apply text-sm font-semibold tracking-tight;
+}
+
+/* Every block is one step, 12 px, from the next. */
+.legion-markdown[data-size] :where(p, ul, ol, blockquote, pre, table) {
+  @apply my-3;
+}
+
+/* A list: its markers muted and its numbers in even figures, 24 px in, which holds a two-figure
+   number and a task's box, its items 4 px apart, and a list in an item no further from it. */
+.legion-markdown[data-size] :where(ul, ol) {
+  @apply ps-6;
+}
+
+.legion-markdown[data-size] :where(li) {
+  @apply my-1 ps-0;
+}
+
+.legion-markdown[data-size] li > :where(ul, ol) {
+  @apply my-1;
+}
+
+.legion-markdown[data-size] :where(li)::marker {
+  @apply text-muted-foreground;
+}
+
+/* A marker takes no custom property, so its figures are set here rather than by `tabular-nums`. */
+.legion-markdown[data-size] ol > li::marker {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A quote is typography, not a card: muted, upright, 16 px in, with a 2 px line in the edge
+   colour at its start and no quote marks. */
+.legion-markdown[data-size] blockquote {
+  @apply border-s-2 border-border ps-4 font-normal not-italic text-muted-foreground;
+}
+
+.legion-markdown[data-size] blockquote p::before,
+.legion-markdown[data-size] blockquote p::after {
+  content: none;
+}
+
+/* Inline code: a quiet chip, no backticks, 2 px shorter than a 20 px line so chips on two lines
+   do not touch, and no margin, so the text after it sits as close as the text before. */
+.legion-markdown[data-size] :not(pre) > code {
+  @apply m-0 rounded-sm bg-muted px-1 py-0.25 font-mono text-xs font-normal;
+}
+
+.legion-markdown[data-size] :not(pre) > code::before,
+.legion-markdown[data-size] :not(pre) > code::after {
+  content: none;
+}
+
+/* A code block: the code block's look, the muted fill with the `md` corner and no edge (SU3);
+   long lines scroll in the box. */
+.legion-markdown[data-size] pre {
+  @apply overflow-x-auto rounded-md border-0 bg-muted p-3 font-mono text-xs text-foreground;
+}
+
+/* A code block's code takes the block's size and line, never a smaller code rule of its own. */
+.legion-markdown[data-size] pre code {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+/* Code in the reading text, in proportion to its 16 px body as the chat's is to its own: a block
+   14 px on a 22 px line, and inline code 14 px. */
+.legion-markdown[data-size="reading"] pre {
+  @apply text-sm leading-5.5;
+}
+
+.legion-markdown[data-size="reading"] :not(pre) > code {
+  @apply text-sm;
+}
+
+/* A table, as the Table component draws one: 36 px rows whose cells wrap, the first and last
+   cells on the text's edges, the header muted, and a hairline under it and between the rows. A
+   wide table scrolls inside its own box, never the page. */
+.legion-markdown[data-size] table {
+  @apply block max-w-full overflow-x-auto border-collapse text-sm;
+}
+
+.legion-markdown[data-size] :where(thead, tbody tr, tfoot) {
+  @apply border-0;
+}
+
+.legion-markdown[data-size] :where(th, td) {
+  @apply border-0 px-3 py-2 text-start align-top;
+}
+
+.legion-markdown[data-size] :where(th, td):first-child {
+  @apply ps-0;
+}
+
+.legion-markdown[data-size] :where(th, td):last-child {
+  @apply pe-0;
+}
+
+.legion-markdown[data-size] th {
+  @apply border-b border-border font-medium text-muted-foreground;
+}
+
+.legion-markdown[data-size] tbody tr + tr {
+  @apply border-t border-border;
+}
+
+/* A link: the text's own colour, underlined in the faint colour, which darkens under a pointer. */
+.legion-markdown[data-size] a {
+  @apply text-foreground decoration-faint-foreground underline-offset-4 hover:decoration-foreground;
+}
+
+.legion-markdown[data-size] hr {
+  @apply my-8 border-border;
+}

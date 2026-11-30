@@ -1,8 +1,9 @@
-/* The package's Tailwind entry: Tailwind, the theme, the dark variant and the base rules the
-   components rely on. An app imports it once, before its own @source lines. An app with its
-   own Tailwind entry imports theme.css instead. */
+/* The package's Tailwind entry: Tailwind, the theme, a Markdown body's typography, the dark
+   variant and the base rules the components rely on. An app imports it once, before its own
+   @source lines. An app with its own Tailwind entry imports theme.css and prose.css instead. */
 @import "tailwindcss";
 @import "./theme.css";
+@import "./prose.css";
 
 /* Dark follows the OS setting unless the root has .light; a .dark class on an ancestor turns it on. */
 @custom-variant dark {

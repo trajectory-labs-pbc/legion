@@ -10,6 +10,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import { ListRowDisc } from "#registry/legion/blocks/list-row";
 import { GroupHeaderSkeleton } from "#registry/legion/blocks/list-row-skeleton";
+import { headingVariants, textVariants } from "#registry/legion/lib/typography";
 import { Avatar, AvatarFallback, AvatarGroupCount } from "#registry/legion/ui/avatar";
 
 // The design rules, checked on the CSS Tailwind generates from the stylesheet and the sources.
@@ -256,6 +257,7 @@ describe("the generated CSS", () => {
     expect(sourced.sort()).toEqual(directories.sort());
     expect([...new Glob("**/*.css").scanSync(src)].sort()).toEqual([
       "styles/globals.css",
+      "styles/prose.css",
       "styles/theme.css",
     ]);
     expect(generated.toString()).toContain(".motion-safe\\:duration-\\(--duration-popup\\)");
@@ -394,6 +396,40 @@ describe("the design-rule check fails", () => {
       problems.some((problem) => problem.includes(reason)),
       problems.join("\n")
     ).toBe(true);
+  });
+});
+
+/** Each declaration of the rules at `selector`, as `property: value`, sorted. */
+function declarationsAt(css: Root, selector: string): string[] {
+  const found: string[] = [];
+  css.walkDecls((decl) => {
+    if (where(decl) === selector) found.push(`${decl.prop}: ${decl.value}`);
+  });
+  return found.sort();
+}
+
+/** The declarations Tailwind generates for a recipe's classes, as `property: value`, sorted. */
+async function recipeDeclarations(recipe: string): Promise<string[]> {
+  const classes = recipe.split(" ").filter(Boolean);
+  const css = await generate({ extra: classes });
+  return classes.flatMap((name) => declarationsAt(css, `@layer utilities > .${name}`)).sort();
+}
+
+// A Markdown body's reading text and its three heading levels, and the recipe each one takes.
+const PROSE_RECIPES: readonly (readonly [string, string])[] = [
+  ['.legion-markdown[data-size="reading"]', textVariants({ size: "reading" })],
+  ['.legion-markdown[data-size="reading"] h1', headingVariants({ size: "page" })],
+  ['.legion-markdown[data-size="reading"] h2', headingVariants({ size: "section" })],
+  ['.legion-markdown[data-size="reading"] :where(h3, h4)', headingVariants({ size: "group" })],
+];
+
+describe("the prose stylesheet", () => {
+  it.each(
+    PROSE_RECIPES
+  )("sets %s in its recipe of the type scale, and nothing else", async (selector, recipe) => {
+    const expected = await recipeDeclarations(recipe);
+    expect(expected.length).toBeGreaterThan(0);
+    expect(declarationsAt(generated, selector)).toEqual(expected);
   });
 });
 
