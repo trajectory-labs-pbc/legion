@@ -243,6 +243,12 @@ const REFUSED: readonly [string, string, string][] = [
   ["tsx", "const lifestyle = { textWrap: 'balance' };", "a style or a stylesheet"],
   // A key whose value is an object is read by main's reading alone, as main reads it.
   ["tsx", "<p style={{ background: {} }} />", "a colour set in a style"],
+  // Every object under a style-named variable is a style: a variant map's keys are read too.
+  [
+    "tsx",
+    "const buttonStyles = { variants: { color: { primary: 'x' } } };",
+    "a colour set in a style",
+  ],
   [
     "tsx",
     "const tile: Omit<CSSProperties, 'color'> = { background: 'red' };",
