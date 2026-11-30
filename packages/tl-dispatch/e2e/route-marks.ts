@@ -150,12 +150,12 @@ export function routeMarks(s: Seeded): Readonly<Record<string, RouteMark>> {
     // the project's, so the title cannot tell them apart.
     "/projects/:key/architecture": {
       href: `${project}/architecture`,
-      mark: s.local ? { role: "tabpanel", name: "Architecture" } : NOT_FOUND,
+      mark: s.local ? region("Architecture") : NOT_FOUND,
       reads: `/api/v1${project}/architecture-sources`,
     },
     "/projects/:key/issues": {
       href: `${project}/issues`,
-      mark: { role: "list", name: "Issues" },
+      mark: region("Project issues"),
     },
     "/projects/:key/documents": { href: `${project}/documents`, mark: region("Project documents") },
     "/projects/:key/documents/:slug": {

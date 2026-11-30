@@ -1,3 +1,4 @@
+import { api } from "@/upstream/api";
 import type {
   CredentialPendingResponse,
   CredentialPendingRow,
@@ -90,4 +91,17 @@ export function oldestWaiting(
       (earlier, at) => (earlier === undefined || compareTimestamps(at, earlier) < 0 ? at : earlier),
       undefined
     );
+}
+
+/**
+ * How many of the reader's own questions wait on them in one project, as upstream's project
+ * header counts them: the project's open asks, read under upstream's key for that list, that
+ * `waitingOnYou` keeps. No credential request counts, since a request belongs to no project, and
+ * nothing counts until the login resolves.
+ */
+export function useProjectWaitingOnYou(project: string): number {
+  const asks = useRead({ queryKey: ["inbox", project], queryFn: () => api.getInbox(project) });
+  const session = useSession();
+  const viewer = session.state === "ready" ? session.data.login : undefined;
+  return asks.state === "ready" ? waitingOnYou(asks.data, viewer).length : 0;
 }
