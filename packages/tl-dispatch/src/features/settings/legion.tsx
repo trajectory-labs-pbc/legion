@@ -1,7 +1,8 @@
+import { FailureNotice } from "@legion/ui/blocks/failure-notice";
+import { Field, FieldRow } from "@legion/ui/blocks/field-row";
 import { SettingsSection } from "@legion/ui/blocks/settings-section";
 import { Button } from "@legion/ui/components/button";
 import { Input } from "@legion/ui/components/input";
-import { Label } from "@legion/ui/components/label";
 import {
   Table,
   TableBody,
@@ -15,7 +16,6 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { type LegionDaemonSettings, useLegionDaemonSettings } from "@/data/legion-daemons";
 import { ReadFailure } from "@/data/read-failure";
 import { TableSkeleton } from "@/loading/table-skeleton";
-import { FailedWriteAlert } from "@/parts/failed-write";
 import { Timestamp } from "@/upstream/widgets/timestamp";
 import { ProjectSelect } from "./project-select";
 
@@ -114,9 +114,8 @@ export function LegionDaemonsSection(): ReactNode {
           </TableBody>
         </Table>
         {human ? (
-          <form className="flex flex-wrap items-end gap-3" onSubmit={submit}>
-            <div className="flex min-w-40 flex-1 flex-col gap-1">
-              <Label htmlFor="legion-project">Legion project</Label>
+          <FieldRow onSubmit={submit}>
+            <Field grow htmlFor="legion-project" label="Legion project">
               <ProjectSelect
                 disabled={writing}
                 id="legion-project"
@@ -124,9 +123,8 @@ export function LegionDaemonsSection(): ReactNode {
                 projects={legion.projects}
                 value={project}
               />
-            </div>
-            <div className="flex min-w-40 flex-1 flex-col gap-1">
-              <Label htmlFor="legion-state-url">Legion daemon state URL</Label>
+            </Field>
+            <Field grow htmlFor="legion-state-url" label="Legion daemon state URL">
               <Input
                 className="font-mono"
                 disabled={writing}
@@ -136,13 +134,13 @@ export function LegionDaemonsSection(): ReactNode {
                 required
                 value={stateUrl}
               />
-            </div>
+            </Field>
             <Button disabled={writing} type="submit" variant="outline">
               Save Legion daemon
             </Button>
-          </form>
+          </FieldRow>
         ) : null}
-        {failure === undefined ? null : <FailedWriteAlert failure={failure} />}
+        {failure === undefined ? null : <FailureNotice {...failure} />}
       </>
     );
   }

@@ -1,3 +1,4 @@
+import { FailureNotice } from "@legion/ui/blocks/failure-notice";
 import { LoadingState } from "@legion/ui/blocks/loading-state";
 import { SettingsFoot, SettingsRow } from "@legion/ui/blocks/settings-section";
 import { Button } from "@legion/ui/components/button";
@@ -15,7 +16,6 @@ import {
 } from "@/data/delivery-settings";
 import { ReadFailure, readFailureOf } from "@/data/read-failure";
 import { useSkeletonDue } from "@/loading/page-skeleton";
-import { FailedWriteAlert } from "@/parts/failed-write";
 
 /** The characters that separate the entries of a list field, as a character class's body: line
  *  breaks, and commas or spaces too, since neither a GitHub login nor an `owner/repo` holds one. */
@@ -299,9 +299,7 @@ function DeliveryFields({ record }: { record: DeliverySettings | null }): ReactN
           Save delivery settings
         </Button>
       </SettingsFoot>
-      {save.error === undefined ? null : (
-        <FailedWriteAlert failure={{ note: saveFailureNote(save.error) }} />
-      )}
+      {save.error === undefined ? null : <FailureNotice note={saveFailureNote(save.error)} />}
     </form>
   );
 }

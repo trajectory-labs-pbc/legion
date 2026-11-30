@@ -1,7 +1,8 @@
+import { FailureNotice } from "@legion/ui/blocks/failure-notice";
+import { Field, FieldRow } from "@legion/ui/blocks/field-row";
 import { SettingsSection } from "@legion/ui/blocks/settings-section";
 import { Button } from "@legion/ui/components/button";
 import { Input } from "@legion/ui/components/input";
-import { Label } from "@legion/ui/components/label";
 import {
   Table,
   TableBody,
@@ -20,7 +21,6 @@ import {
 } from "@/data/architecture-sources";
 import { ReadFailure, readFailureOf } from "@/data/read-failure";
 import { TableSkeleton } from "@/loading/table-skeleton";
-import { FailedWriteAlert } from "@/parts/failed-write";
 import { Timestamp } from "@/upstream/widgets/timestamp";
 import { ProjectSelect } from "./project-select";
 
@@ -167,9 +167,8 @@ export function ArchitectureSourcesSection(): ReactNode {
             <SourceRows list={{ ...list, rows: sources.data }} />
           </TableBody>
         </Table>
-        <form className="flex flex-wrap items-end gap-3" onSubmit={submit}>
-          <div className="flex min-w-40 flex-1 flex-col gap-1">
-            <Label htmlFor="architecture-source-project">Source project</Label>
+        <FieldRow onSubmit={submit}>
+          <Field grow htmlFor="architecture-source-project" label="Source project">
             <ProjectSelect
               disabled={save.pending}
               id="architecture-source-project"
@@ -177,9 +176,8 @@ export function ArchitectureSourcesSection(): ReactNode {
               projects={projects.data}
               value={project}
             />
-          </div>
-          <div className="flex min-w-40 flex-1 flex-col gap-1">
-            <Label htmlFor="architecture-source-repository">Source repository</Label>
+          </Field>
+          <Field grow htmlFor="architecture-source-repository" label="Source repository">
             <Input
               className="font-mono"
               disabled={save.pending}
@@ -190,9 +188,8 @@ export function ArchitectureSourcesSection(): ReactNode {
               required
               value={repository}
             />
-          </div>
-          <div className="flex min-w-32 flex-col gap-1">
-            <Label htmlFor="architecture-source-branch">Branch</Label>
+          </Field>
+          <Field className="min-w-32" htmlFor="architecture-source-branch" label="Branch">
             <Input
               className="font-mono"
               disabled={save.pending}
@@ -201,11 +198,11 @@ export function ArchitectureSourcesSection(): ReactNode {
               required
               value={branch}
             />
-          </div>
+          </Field>
           <Button disabled={remove.pending} loading={save.pending} type="submit" variant="outline">
             Add source
           </Button>
-        </form>
+        </FieldRow>
       </>
     );
   }
@@ -217,9 +214,9 @@ export function ArchitectureSourcesSection(): ReactNode {
       title="Architecture sources"
     >
       {body}
-      {save.failure === undefined ? null : <FailedWriteAlert failure={save.failure} />}
-      {remove.failure === undefined ? null : <FailedWriteAlert failure={remove.failure} />}
-      {refresh.failure === undefined ? null : <FailedWriteAlert failure={refresh.failure} />}
+      {save.failure === undefined ? null : <FailureNotice {...save.failure} />}
+      {remove.failure === undefined ? null : <FailureNotice {...remove.failure} />}
+      {refresh.failure === undefined ? null : <FailureNotice {...refresh.failure} />}
     </SettingsSection>
   );
 }

@@ -30,7 +30,7 @@ const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  *  upstream's control name, with "ask N of M" after the key when its issue has more than one; a
  *  thread's names its whole line, which a test matches by its first line. */
 function markName(seeded: Seeded): RegExp | string {
-  if (seeded.kind === "thread") return seeded.text.split("\n", 1)[0];
+  if (seeded.kind === "thread") return seeded.text.split("\n", 1)[0] ?? seeded.text;
   const ask = { id: seeded.id, issue_key: seeded.issue, question: seeded.text };
   const key = literal(seeded.issue);
   const name = literal(controlName(ask, undefined, seeded.text));

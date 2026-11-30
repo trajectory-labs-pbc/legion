@@ -141,7 +141,7 @@ describe("the Agents page", () => {
     ]);
     expect(tabs.map((tab) => tab.getAttribute("aria-current"))).toEqual(["page", null]);
     // The view is a tab, not a control at the header's right.
-    expect(screen.getAllByRole("link", { name: "Broadcasts" })).toEqual([tabs[1]]);
+    expect(screen.getAllByRole("link", { name: "Broadcasts" })).toEqual(tabs.slice(1, 2));
   });
 
   test("a group's header shows its state as its rows draw it", async () => {

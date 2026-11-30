@@ -90,7 +90,8 @@ describe("the check", () => {
     const [first, ...rest] = eager;
     const result = run([`${src}/shell/app-shell.tsx`, ...rest]);
     expect(result.exitCode).toBe(1);
-    expect(result.stderr.toString()).toContain(first?.slice("packages/tl-dispatch/".length));
+    expect(first).toBeDefined();
+    expect(result.stderr.toString()).toContain(first?.slice("packages/tl-dispatch/".length) ?? "");
   });
 
   test("passes when only the modules EAGER names do", () => {
