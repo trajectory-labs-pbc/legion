@@ -100,13 +100,17 @@ async function lookOf(page: Page, root: string) {
           return [kind, Object.fromEntries(PROPERTIES.map((p) => [p, style.getPropertyValue(p)]))];
         })
       );
-      // The text's blocks in reading order, and the space above each but the first.
+      // The text's blocks in reading order, and the space above each but the first, each named
+      // by its kind: the editor holds a code block in a box of its own where the read view has
+      // the `pre` alone.
       const blocks = [...document.querySelectorAll(`${root} > *`)].filter(
         (block) => block.getBoundingClientRect().height > 0
       );
+      const kindOf = (block: Element) =>
+        block.matches("pre, .proof-code-block") ? "code block" : block.tagName.toLowerCase();
       const gaps = blocks.slice(1).map((block, at) => {
         const above = blocks[at]?.getBoundingClientRect().bottom ?? 0;
-        return `${block.tagName.toLowerCase()}: ${Math.round(block.getBoundingClientRect().top - above)}`;
+        return `${kindOf(block)}: ${Math.round(block.getBoundingClientRect().top - above)}`;
       });
       const heights = Object.fromEntries(
         Object.entries(tall).map(([kind, selector]) => [
@@ -127,15 +131,24 @@ function projectKey(): string {
   return `E${randomBytes(4).toString("hex").slice(0, 7).toUpperCase()}`;
 }
 
+/** What stands before the words of the editor's quote: the empty quote's placeholder, or none. */
+function quotePlaceholder(page: Page): Promise<string> {
+  return documentEditor(page)
+    .locator("blockquote > p")
+    .evaluate((words) => getComputedStyle(words, "::before").content);
+}
+
 /** Starts a quote under the editor's last block with `> `, the input the editor turns into a
- *  quote, and waits for the empty quote to reach the server, as a person pauses before the words.
- *  Then it types the words in two runs, the second after the first reaches the server, so a save
- *  or a redraw between them has had its turn. */
+ *  quote, and waits for the empty quote to reach the server, as a person pauses before the words;
+ *  the empty quote reads its placeholder. Then it types the words in two runs, the second after
+ *  the first reaches the server, so a save or a redraw between them has had its turn. */
 async function typeQuote(page: Page, artifact: string): Promise<void> {
   const before = (await getArtifactText(artifact)).token;
   await typeAtEnd(page, "> ");
   await expect.poll(async () => (await getArtifactText(artifact)).token).not.toBe(before);
+  expect(await quotePlaceholder(page)).toBe('"Quote"');
   await page.keyboard.type("quoted words");
+  expect(await quotePlaceholder(page)).toBe("none");
   await page.keyboard.type(" and more words");
   await expect
     .poll(async () => (await getArtifactText(artifact)).markdown)

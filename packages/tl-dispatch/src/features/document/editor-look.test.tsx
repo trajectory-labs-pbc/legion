@@ -7,6 +7,7 @@ import * as Y from "yjs";
 import { Markdown } from "@/parts/markdown";
 import { ReadingEditorProvider } from "@/upstream/widgets/reading-editor";
 import { renderApp } from "../../../tests/app";
+import { cascadeWinner } from "../../../tests/cascade";
 import { type BoxProperty, computedBox } from "../../../tests/computed";
 import { waitFor } from "../../../tests/network";
 import { PACKAGE_ROOT } from "../../../tests/source";
@@ -123,6 +124,24 @@ async function bothBodies(): Promise<{ read: Element; edit: Element }> {
     )
   );
   await waitFor(() => document.querySelector(".dispatch-markdown table") !== null);
+  const { edit } = await editorBody(TEXT);
+  const read = document.querySelector(".dispatch-markdown");
+  if (read === null) throw new Error("the read view did not draw");
+  return { read, edit };
+}
+
+/** The editor's body holding `text`, mounted as `bothBodies` mounts it, with its handle. A test
+ *  that draws no read view renders the provider here. */
+async function editorBody(text: string) {
+  if (runtime === undefined) {
+    mounted.push(
+      renderApp(
+        <ReadingEditorProvider>
+          <Runtime />
+        </ReadingEditorProvider>
+      )
+    );
+  }
   if (runtime === undefined) throw new Error("no document runtime");
   const article = document.createElement("article");
   article.className = "dispatch-doc relative";
@@ -138,11 +157,10 @@ async function bothBodies(): Promise<{ read: Element; edit: Element }> {
     ydoc: new Y.Doc(),
   });
   destroyed.push(() => handle.destroy());
-  handle.setMarkdown(TEXT);
-  const read = document.querySelector(".dispatch-markdown");
+  handle.setMarkdown(text);
   const edit = root.querySelector(".ProseMirror");
-  if (read === null || edit === null) throw new Error("a body did not draw");
-  return { read, edit };
+  if (edit === null) throw new Error("the editor did not draw");
+  return { edit, handle };
 }
 
 describe("the document's editor", () => {
@@ -184,5 +202,50 @@ describe("the document's editor", () => {
     expect(
       await computedBox(wrapper, ["margin-top", "margin-bottom"], { after: EDITOR_CSS })
     ).toEqual({ "margin-top": 0, "margin-bottom": 0 });
+  });
+
+  test("draws no quote marks round a quote's words, which would stand round the caret as it types", async () => {
+    const { edit } = await bothBodies();
+    const words = edit.querySelector("blockquote > p");
+    if (words === null) throw new Error("the editor drew no quote");
+    for (const pseudo of ["::before", "::after"]) {
+      const winner = await cascadeWinner(words, ["content"], { after: EDITOR_CSS, pseudo });
+      expect({ pseudo, content: winner?.value }).toEqual({ pseudo, content: "none" });
+    }
+  });
+
+  test("an empty quote reads Quote in faint type, and only while it is empty", async () => {
+    const { edit, handle } = await editorBody("First words.\n\n> Quoted.");
+    const before = async (property: string) => {
+      const words = edit.querySelector("blockquote > p");
+      if (words === null) throw new Error("the editor drew no quote");
+      const winner = await cascadeWinner(words, [property], {
+        after: EDITOR_CSS,
+        pseudo: "::before",
+      });
+      return winner?.value;
+    };
+    // Where the quote's words start and end in the editor's document.
+    let words = { from: 0, to: 0 };
+    handle.view.state.doc.descendants((node, at) => {
+      const first = node.firstChild;
+      if (node.type.name === "blockquote" && first !== null) {
+        words = { from: at + 2, to: at + 2 + first.content.size };
+      }
+      return true;
+    });
+    expect(await before("content")).toBe("none");
+
+    // The quote as `> ` leaves it: a paragraph that holds nothing.
+    handle.view.dispatch(handle.view.state.tr.delete(words.from, words.to));
+    expect(edit.querySelector("blockquote > p")?.textContent).toBe("");
+    expect(await before("content")).toBe('"Quote"');
+    expect(await before("color")).toBe("var(--faint-foreground)");
+    expect(await before("float")).toBe("left");
+    expect(await before("height")).toBe("0");
+
+    // The first word typed takes its place.
+    handle.view.dispatch(handle.view.state.tr.insertText("W", words.from));
+    expect(await before("content")).toBe("none");
   });
 });

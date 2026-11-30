@@ -142,3 +142,16 @@
 .legion-markdown[data-size] .milkdown .proof-code-block > pre {
   margin-block: calc(var(--spacing) * 3);
 }
+
+/* An empty quote, as `> ` leaves it, reads "Quote" in faint type, so the person sees the caret
+   is in a quote. Its paragraph holds only the editor's trailing break. Floated with no height,
+   the word takes no room on the line, so the caret and the first words stand at its start. */
+.legion-markdown[data-size] .milkdown
+  blockquote
+  > p:only-child:has(> br.ProseMirror-trailingBreak:only-child)::before {
+  content: "Quote";
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--faint-foreground);
+}
