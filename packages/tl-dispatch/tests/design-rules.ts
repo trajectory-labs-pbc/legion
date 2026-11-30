@@ -518,6 +518,25 @@ function styleKind(property: string): string | undefined {
   return undefined;
 }
 
+/**
+ * The CSS property an object or assignment key sets: camelCase dashed, a dashed key as written.
+ * A leading `webkit-` (or `ms-`, which sets nothing) is then read as its prefix, as Chromium does.
+ */
+function propertyOfKey(key: string): string {
+  const dashed = key.includes("-")
+    ? key
+    : key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+  return dashed.replace(/^(webkit|ms)-/, "-$1-");
+}
+
+/**
+ * The CSS property a `setProperty` or style-map name sets, lower-cased as CSSOM does; a custom
+ * property, whose case CSSOM keeps, is refused whatever its case.
+ */
+function propertyOfName(name: string): string {
+  return name.toLowerCase();
+}
+
 /** The rule a style breaks that sets this CSS property, or undefined. */
 function styleRule(property: string): string | undefined {
   if (property.startsWith("--")) {
@@ -711,15 +730,7 @@ function scriptViolations(
     rule: RULES.upstreamTheme,
   }));
   const refuse = refuserOf(file, source, violations);
-  // A camelCase key is dashed and a dashed one read as written; a leading `webkit-` (or `ms-`,
-  // which sets nothing) is then read as its prefix, as Chromium reads it.
-  const styleKey = (
-    node: ts.Node,
-    key: string,
-    property = (
-      key.includes("-") ? key : key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
-    ).replace(/^(webkit|ms)-/, "-$1-")
-  ) => {
+  const styleKey = (node: ts.Node, key: string, property: string) => {
     const rule = key === "cssText" ? RULES.styleText : styleRule(property);
     if (rule !== undefined) refuse(node, key, rule);
   };
@@ -733,7 +744,7 @@ function scriptViolations(
           ? literal(name.expression)
           : (literal(name) ?? name.getText());
         if (key === undefined) refuse(member, member.getText(), RULES.styleName);
-        else styleKey(member, key);
+        else styleKey(member, key, propertyOfKey(key));
       }
     }
   };
@@ -790,12 +801,12 @@ function scriptViolations(
       const target = bare(node.left);
       if (isStyle(target)) refuse(node, target.getText(), RULES.styleText);
       if (ts.isPropertyAccessExpression(target) && isStyle(target.expression)) {
-        styleKey(node, target.name.text);
+        styleKey(node, target.name.text, propertyOfKey(target.name.text));
       }
       if (ts.isElementAccessExpression(target) && isStyle(target.expression)) {
         const key = literal(target.argumentExpression);
         if (key === undefined) refuse(node, target.getText(), RULES.styleName);
-        else styleKey(node, key);
+        else styleKey(node, key, propertyOfKey(key));
       }
     }
     if (ts.isCallExpression(node)) {
@@ -807,10 +818,9 @@ function scriptViolations(
         (method === "setProperty" && isStyle(on)) ||
         ((method === "set" || method === "append") && isStyle(on, "attributeStyleMap"));
       if (propertyWrite) {
-        // CSSOM lower-cases the name; a custom property is refused whatever its case.
         const name = literal(first);
         if (name === undefined) refuse(node, node.getText(), RULES.styleName);
-        else styleKey(node, name, name.toLowerCase());
+        else styleKey(node, name, propertyOfName(name));
       }
       const attribute =
         method === "setAttribute" ? first : method === "setAttributeNS" ? rest[0] : undefined;
