@@ -27,12 +27,13 @@ function propertyOfKey(key: string): string {
 const STYLE_NAME = /(^|[a-z_])(style|styles|css|sx)$/i;
 
 /** Whether a value written to a `style` member can hold a declaration: a string or template part
- *  in it holds a `:` that does not start `://`. An object literal is no text. */
+ *  in it holds a `:` that does not start `://`. An object literal and a type are no text. */
 function declares(node: ts.Node): boolean {
   if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
     return /:(?!\/\/)/.test(node.text);
   }
-  return !ts.isObjectLiteralExpression(node) && (ts.forEachChild(node, declares) ?? false);
+  if (ts.isObjectLiteralExpression(node) || ts.isTypeNode(node)) return false;
+  return ts.forEachChild(node, declares) ?? false;
 }
 
 /** A member access through its wrappers, `a.b` or `a['b']`: the object and the member's name,
