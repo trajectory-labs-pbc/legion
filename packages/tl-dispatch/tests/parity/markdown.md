@@ -18,7 +18,7 @@ Every other row of a rebuilt region gets a fork test whose name starts with its 
 | Lists | yes |
 | Quotes and rules | yes |
 | Tables | yes |
-| Code | no |
+| Code | yes |
 | Links and references | no |
 | Reference cards | no |
 | Pictures | no |

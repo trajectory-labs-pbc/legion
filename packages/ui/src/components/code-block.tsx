@@ -3,7 +3,8 @@ import type { ComponentProps } from "react";
 
 import { textVariants } from "#registry/legion/lib/typography";
 
-/** A block of code or of a tool's raw text: monospaced on the muted fill, in the text's colour. */
+/** A block of code or of a tool's raw text: monospaced on the muted fill, in the text's colour. A
+ *  `CodeBlockBar` in it sits over its top end. */
 function CodeBlock({
   size = "default",
   className,
@@ -15,7 +16,7 @@ function CodeBlock({
       data-size={size}
       className={cn(
         textVariants({ size: size === "sm" ? "caption" : "body" }),
-        "min-w-0 overflow-hidden rounded-md bg-muted text-foreground",
+        "relative min-w-0 overflow-hidden rounded-md bg-muted text-foreground",
         className
       )}
       {...props}
@@ -48,4 +49,31 @@ function CodeBlockContent({
   );
 }
 
-export { CodeBlock, CodeBlockContent };
+/** A code block's bar, over its top end: its language as a muted caption, then its actions (a
+ *  `CopyButton`). Its block is a `CodeBlock`, or any element placed `relative`. */
+function CodeBlockBar({
+  language,
+  className,
+  children,
+  ...props
+}: ComponentProps<"div"> & { language?: string }) {
+  return (
+    <div
+      data-slot="code-block-bar"
+      className={cn("absolute end-2 top-2 flex items-center gap-1 select-none", className)}
+      {...props}
+    >
+      {language === undefined ? null : (
+        <span
+          data-slot="code-block-language"
+          className={textVariants({ size: "caption", tone: "muted" })}
+        >
+          {language}
+        </span>
+      )}
+      {children}
+    </div>
+  );
+}
+
+export { CodeBlock, CodeBlockBar, CodeBlockContent };

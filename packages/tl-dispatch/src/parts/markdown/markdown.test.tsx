@@ -1,6 +1,9 @@
-import { afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 
+import { useNotices } from "@/stores/notices";
 import { renderApp } from "../../../tests/app";
 import { restingValue } from "../../../tests/cascade";
 import { waitFor } from "../../../tests/network";
@@ -44,20 +47,59 @@ beforeAll(async () => {
   await warmMarkdownRenderer();
 });
 
+/** Code a person pastes: a block in a language the highlighter does not know, then TypeScript
+ *  with a keyword, a string holding markup, a number and a comment; a block that names no
+ *  language; and a Mermaid diagram. */
+const CODE = [
+  "```klingon",
+  "Qapla'",
+  "```",
+  "",
+  "```ts",
+  'const greeting = "<img src=x onerror=alert(1)>"; // say hello',
+  "const count = 42;",
+  "```",
+  "",
+  "```",
+  "plain text",
+  "```",
+  "",
+  "```mermaid",
+  "graph TD; A-->B",
+  "```",
+].join("\n");
+
 const mounted: { unmount(): void }[] = [];
+let copied: string[] = [];
+const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+beforeEach(() => {
+  copied = [];
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: {
+      writeText: (text: string) => {
+        copied.push(text);
+        return Promise.resolve();
+      },
+    },
+  });
+});
 afterEach(() => {
   for (const view of mounted.splice(0)) view.unmount();
+  if (clipboard === undefined) Reflect.deleteProperty(navigator, "clipboard");
+  else Object.defineProperty(navigator, "clipboard", clipboard);
 });
 
-/** Draws `TEXT` at `size`, inside `around`, once its Markdown has painted; returns the part. */
+/** Draws `text` at `size`, inside `around`, once its Markdown has painted; returns the part. */
 async function draw(
   size: "reading" | "compact",
-  around: (body: ReactNode) => ReactNode = (body) => body
+  around: (body: ReactNode) => ReactNode = (body) => body,
+  text = TEXT
 ) {
   mounted.push(
-    renderApp(around(<Markdown markdown={TEXT} size={size} tree={displayTree(TEXT)} />))
+    renderApp(around(<Markdown markdown={text} size={size} tree={displayTree(text)} />))
   );
-  await waitFor(() => document.querySelector(".dispatch-markdown p") !== null);
+  await waitFor(() => document.querySelector(".dispatch-markdown :is(p, pre)") !== null);
   const part = document.querySelector(".legion-markdown");
   const body = document.querySelector(".dispatch-markdown");
   if (part === null || body === null) throw new Error("no Markdown body");
@@ -189,5 +231,61 @@ describe("Markdown", () => {
     );
     expect(await restingValue(one("td"), ["padding-inline-start", "padding-left"])).toBe("0px");
     expect(await restingValue(cell, ["padding-inline-end", "padding-right"])).toBe("0px");
+  });
+
+  test("MDV-23 a fenced code block keeps its text, in monospace on its own block, and its code scrolls inside it", async () => {
+    await draw("reading");
+    const pre = one("pre");
+    const code = one("pre > code");
+    expect(code.textContent).toBe("make release");
+    expect(await restingValue(pre, ["font-family"])).toContain("Geist Mono");
+    expect(await restingValue(pre, ["position"])).toBe("relative");
+    expect(await restingValue(pre, ["overflow", "overflow-x"])).toBe("hidden");
+    expect(await restingValue(code, ["display"])).toBe("block");
+    expect(await restingValue(code, ["overflow-x"])).toBe("auto");
+  });
+
+  test("a code block's bar comes ahead of its code, names its language and copies its code, which a toast confirms", async () => {
+    await draw("reading");
+    const bar = one("pre > [data-code-bar] [data-slot='code-block-bar']");
+    // A screen reader reaches the language and the copy before the code they belong to.
+    expect(one("pre").firstElementChild === bar.parentElement).toBe(true);
+    expect(bar.querySelector("[data-slot='code-block-language']")?.textContent).toBe("sh");
+    await userEvent.click(screen.getByRole("button", { name: "Copy code" }));
+    expect(copied).toEqual(["make release"]);
+    expect(useNotices.getState().current).toMatchObject({ text: "Copied code" });
+  });
+
+  test("code whose fence names a language is drawn as tokens, its text unchanged and its markup kept as text", async () => {
+    await draw("compact", undefined, CODE);
+    const code = one("pre[data-language='ts'] > code");
+    await waitFor(() => code.querySelector(".token") !== null);
+    const keyword = code.querySelector(".token.keyword");
+    expect(keyword?.textContent).toBe("const");
+    expect(await restingValue(keyword ?? code, ["color"])).toBe("var(--syntax-keyword)");
+    const string = code.querySelector(".token.string");
+    expect(string?.textContent).toBe('"<img src=x onerror=alert(1)>"');
+    expect(await restingValue(string ?? code, ["color"])).toBe("var(--syntax-string)");
+    expect(code.querySelector("img")).toBeNull();
+    expect(code.querySelector(".token.number")?.textContent).toBe("42");
+    expect(code.querySelector(".token.comment")?.textContent).toBe("// say hello");
+    expect(code.textContent).toBe(
+      'const greeting = "<img src=x onerror=alert(1)>"; // say hello\nconst count = 42;'
+    );
+  });
+
+  test("code with no language, or one the highlighter does not know, stays plain; a Mermaid fence has no bar", async () => {
+    await draw("compact", undefined, CODE);
+    await waitFor(() => one("pre[data-language='ts'] > code").querySelector(".token") !== null);
+    const blocks = [...document.querySelectorAll(".dispatch-markdown pre")];
+    const plain = blocks.find((pre) => pre.textContent?.includes("plain text"));
+    const unknown = one("pre[data-language='klingon']");
+    for (const pre of [plain, unknown]) {
+      expect(pre?.querySelector(":scope > code .token")).toBeNull();
+      expect(pre?.querySelector("[data-slot='code-block-bar']")).not.toBeNull();
+    }
+    expect(plain?.querySelector("[data-slot='code-block-language']")).toBeNull();
+    const diagram = blocks.filter((pre) => pre.textContent?.includes("graph TD"));
+    for (const pre of diagram) expect(pre.querySelector("[data-code-bar]")).toBeNull();
   });
 });

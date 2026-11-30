@@ -615,6 +615,18 @@ const TEXT_PAIRS: readonly (readonly [string, string])[] = [
   ["faint-foreground", "secondary"],
   ["faint-foreground", "row-selected"],
   ["muted-foreground", "sidebar-accent"],
+  // Code's syntax on a code block, and on a card, where the reader's own message sets its code.
+  ...["muted", "card"].flatMap((ground) =>
+    [
+      "syntax-keyword",
+      "syntax-string",
+      "syntax-comment",
+      "syntax-number",
+      "syntax-title",
+      "success",
+      "danger",
+    ].map((token) => [token, ground] as const)
+  ),
 ];
 
 // Each colour, the surface under it and the contrast it keeps there: text 4.5:1; the focus
