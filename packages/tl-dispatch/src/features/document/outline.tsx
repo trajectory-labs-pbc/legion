@@ -72,7 +72,7 @@ export function scrollToHeading(article: HTMLElement | null, id: string): boolea
 }
 
 /** The id of the section in view: the last heading at or above the body's top edge as it
- *  scrolls, or the first heading before any is. */
+ *  scrolls, or the first heading before any is. It reads the places at most once a frame. */
 export function useHeadingInView(
   article: RefObject<HTMLElement | null>,
   items: readonly OutlineItem[]
@@ -88,9 +88,20 @@ export function useHeadingInView(
       const passed = headings.filter(({ element }) => element.getBoundingClientRect().top <= edge);
       setCurrent((passed.at(-1) ?? headings.at(0))?.id);
     };
+    // A scroll asks for one read on the next frame, however many scroll events come before it.
+    let frame: number | undefined;
+    const scrolled = () => {
+      frame ??= requestAnimationFrame(() => {
+        frame = undefined;
+        read();
+      });
+    };
     read();
-    body.addEventListener("scroll", read, { passive: true });
-    return () => body.removeEventListener("scroll", read);
+    body.addEventListener("scroll", scrolled, { passive: true });
+    return () => {
+      body.removeEventListener("scroll", scrolled);
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
   }, [article, items]);
   return current;
 }

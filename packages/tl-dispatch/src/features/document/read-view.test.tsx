@@ -152,6 +152,10 @@ async function draw(
 const outline = () => document.querySelector('nav[aria-label="Outline"]');
 const entries = () => [...(outline()?.querySelectorAll("button") ?? [])];
 
+/** Waits for the next frame, and lets what it ran draw. */
+const nextFrame = () =>
+  settle(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
+
 /** Records each element scrolled into view, until the test ends. */
 function watchScrolls(): Element[] {
   const scrolled: Element[] = [];
@@ -253,15 +257,40 @@ describe("DocumentReadView", () => {
       return DOMRect.fromRect({ y: tops.get(this.id) ?? 0, width: 10, height: 10 });
     });
     cleanups.push(() => rect.mockRestore());
-    settle(() => body?.dispatchEvent(new Event("scroll")));
+    body?.dispatchEvent(new Event("scroll"));
+    await nextFrame();
     const marked = () =>
       entries().flatMap((entry) =>
         entry.getAttribute("aria-current") === "location" ? [entry.textContent] : []
       );
     expect(marked()).toEqual(["Build"]);
     tops.set("build", 120);
-    settle(() => body?.dispatchEvent(new Event("scroll")));
+    body?.dispatchEvent(new Event("scroll"));
+    await nextFrame();
     expect(marked()).toEqual(["Install"]);
+  });
+
+  test("the outline hears the scroll from a passive listener and reads the headings' places once a frame", async () => {
+    const listen = spyOn(HTMLElement.prototype, "addEventListener");
+    cleanups.push(() => listen.mockRestore());
+    await draw(HANDBOOK);
+    await waitFor(() => outline() !== null);
+    const body = document.querySelector('[data-slot="record-view-body"]');
+    const scrolls = listen.mock.calls.filter(([type], at) => {
+      return type === "scroll" && listen.mock.contexts.at(at) === body;
+    });
+    expect(scrolls.map(([, , options]) => options)).toEqual([{ passive: true }]);
+    let reads = 0;
+    const rect = spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(() => {
+      reads += 1;
+      return DOMRect.fromRect({ y: 0, width: 10, height: 10 });
+    });
+    cleanups.push(() => rect.mockRestore());
+    for (let scroll = 0; scroll < 5; scroll += 1) body?.dispatchEvent(new Event("scroll"));
+    expect(reads).toBe(0);
+    await nextFrame();
+    // The body's top and each of the three headings', once.
+    expect(reads).toBe(4);
   });
 
   test("an address that names a heading opens the document at that heading", async () => {
