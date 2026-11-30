@@ -23,23 +23,6 @@ function propertyOfKey(key: string): string {
 }
 
 /**
- * The property a key or name gives read without its case, as main's reader read every key: its
- * words dashed and lower-cased, so `Height`, `HEIGHT` and `MinHeight` give `height` and
- * `min-height`. A browser sets nothing for most of them; refusing them keeps the rule no weaker.
- */
-function propertyOfAnyCase(key: string): string {
-  return propertyOfKey(key.replace(/([a-z\d])([A-Z])/g, "$1-$2").toLowerCase());
-}
-
-/**
- * The CSS property a `setProperty` or style-map name sets, lower-cased as CSSOM does; a custom
- * property, whose case CSSOM keeps, is refused whatever its case.
- */
-function propertyOfName(name: string): string {
-  return name.toLowerCase();
-}
-
-/**
  * A name, of a variable or a key, whose last word is style, styles, css or sx: lower-case as the
  * whole name or after `_` (`style`, `row_css`), or capitalised or upper-case at its end
  * (`rowStyle`, `rowCSS`, `ROW_STYLE`, `ROWSTYLE`, `BOXSX`). The whole name is read in any case
@@ -136,11 +119,7 @@ export function styleWrites(node: ts.Node, write: StyleWrite): void {
   // An object or assignment key: there `cssText` sets the whole style as text. In an object only
   // main's reading takes for a style, a key is read main's way alone.
   const styleKey = (at: ts.Node, key: string, own = true) =>
-    write(
-      at,
-      key,
-      key === "cssText" ? "text" : own ? [propertyOfKey(key), propertyOfAnyCase(key)] : []
-    );
+    write(at, key, key === "cssText" ? "text" : own ? [propertyOfKey(key)] : []);
 
   const styleObject = (object: ts.ObjectLiteralExpression, own = true) => {
     for (const member of object.properties) {
@@ -197,9 +176,10 @@ export function styleWrites(node: ts.Node, write: StyleWrite): void {
       ((method === "set" || method === "append") && isStyle(on, "attributeStyleMap"));
     if (propertyWrite) {
       const name = text(first);
-      // A name is a CSS property's, so `cssText`, which is none, sets nothing here.
+      // A name is a CSS property's, lower-cased as CSSOM does: `cssText`, which is none, sets
+      // nothing here, and a custom property, whose case CSSOM keeps, is refused in any case.
       if (name === undefined) write(node, node.getText(), "name");
-      else write(node, name, [propertyOfName(name), propertyOfAnyCase(name)]);
+      else write(node, name, [name.toLowerCase()]);
     }
     const attribute =
       method === "setAttribute" ? first : method === "setAttributeNS" ? rest[0] : undefined;

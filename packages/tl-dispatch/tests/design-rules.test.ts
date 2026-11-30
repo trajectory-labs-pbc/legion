@@ -84,10 +84,6 @@ const REFUSED: readonly [string, string, string][] = [
   ["tsx", "el.style.setProperty('minHeight', '30px');", "a height set in a style"],
   ["tsx", "el.style.Height = '30px';", "a height set in a style"],
   ["tsx", "el.style['MinHeight'] = '30px';", "a height set in a style"],
-  // Keys a browser reads as setting nothing, refused as their case-free reading names a kind.
-  ["tsx", "<p style={{ 'Box-Shadow': '0 0 1px red' }} />", "a colour set in a style"],
-  ["tsx", "<p style={{ '-Webkit-Transition': 'all 1s' }} />", "motion set in a style"],
-  ["tsx", "el.style.setProperty('webkit-transition', 'all 1s');", "motion set in a style"],
   ["tsx", "<p style={{ textDecoration: 'underline red' }} />", "a colour set in a style"],
   ["tsx", "<p style={{ WebkitTransition: 'all 1s' }} />", "motion set in a style"],
   ["tsx", "<p style={{ msTransition: 'all 1s' }} />", "motion set in a style"],
@@ -387,6 +383,10 @@ const ALLOWED: readonly [string, string][] = [
   ],
   ["tsx", '<a href="#b-r1">'],
   ["tsx", "<p style={{ top: 4, width: '50%' }} />"],
+  // Keys a browser reads as setting nothing, which main passes too.
+  ["tsx", "<p style={{ 'Box-Shadow': '0 0 1px red' }} />"],
+  ["tsx", "<p style={{ '-Webkit-Transition': 'all 1s' }} />"],
+  ["tsx", "el.style.setProperty('webkit-transition', 'all 1s');"],
   // An object only main's reading takes for a style has its keys read main's way alone.
   ["tsx", "const lifestyle = { all: 1 };"],
   // A `style` member set to a string with no declaration is not an element's style.
