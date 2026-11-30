@@ -9,7 +9,8 @@ The composer itself (`../conversation/MentionComposer`) and the ask card (`../in
 
 | Region | Rebuilt |
 | --- | --- |
-| Placement | no |
+| Column | yes |
+| Compact sheet | no |
 | Details drawer | no |
 | Alignment | no |
 | Anchors | no |
@@ -27,27 +28,27 @@ The composer itself (`../conversation/MentionComposer`) and the ask card (`../in
 
 | ID | Region | Item | Mark | Note |
 | --- | --- | --- | --- | --- |
-| MRG-1 | Placement | On a desktop issue or document page the margin is a column at the right of the page, 384 px wide by default, labelled "Review margin". | | |
-| MRG-2 | Placement | On a page with no document surface (Inbox, a project, Settings, Agents) the desktop margin draws nothing and takes no width, and keeps the reader's collapse choice for the next issue. | | |
-| MRG-3 | Placement | The "Resize margin" handle at the column's left edge widens the margin when dragged left and narrows it when dragged right. | | |
-| MRG-4 | Placement | With the handle focused, ArrowLeft widens the margin by 24 px and ArrowRight narrows it by 24 px. | | |
-| MRG-5 | Placement | A double-click on the handle puts the width back to 384 px. | | |
-| MRG-6 | Placement | The width never goes below 280 px or above 60 % of the window. | | |
-| MRG-7 | Placement | The handle is a vertical separator that reports its current, minimum and maximum width and controls the margin. | | |
-| MRG-8 | Placement | The width the reader sets is handed to the shell, which keeps it across loads. | | |
-| MRG-9 | Placement | "Hide margin" (›) collapses the desktop margin to a narrow rail labelled "Collapsed margin" with a "Show margin" (‹) button. | | |
-| MRG-10 | Placement | Collapsed to its rail, the margin stays mounted and hidden, so an open composer and its unsent text survive. | | |
-| MRG-11 | Placement | Each compose the margin shows opens a collapsed rail again. | | |
-| MRG-12 | Placement | Below the desktop width the margin is a bar at the foot of the screen labelled "Review panel", with a drag handle and a button reading "Review (N)" where N is the open asks. | | |
-| MRG-13 | Placement | The bar's button is named "Open review panel (N open asks)" or "Close review panel (N open asks)", with "ask" for one. | | |
-| MRG-14 | Placement | Pressing the bar opens or closes the sheet; a vertical drag of 12 px or more opens it (upward) or closes it (downward) instead. | | |
-| MRG-15 | Placement | Open, the compact sheet is a modal dialog up to 85 % of the screen high over a dimmed backdrop; a press on the backdrop or Escape closes it. | | |
-| MRG-16 | Placement | Closed, the compact bar holds a band at the foot of the screen that floating controls keep clear of. | | |
-| MRG-17 | Placement | On a compact screen anything new for the margin (a composer, a document item link, a block filter, a focused mark) opens the sheet; on a desktop nothing opens. | | |
-| MRG-18 | Placement | On a phone, a mark click or a card tap opens the thread full-screen as a "Thread" dialog with a "Back" button. | | |
-| MRG-19 | Placement | The phone thread's Back is disabled while its reply is sending; Back and Escape close the thread and leave the review sheet open. | | |
-| MRG-20 | Placement | Closing the compact sheet also closes an open phone thread. | | |
-| MRG-21 | Placement | The margin's code loads after the page's first paint, and nothing is drawn in its place until it arrives. | | |
+| MRG-1 | Column | On a desktop issue or document page the margin is a column at the right of the page, 384 px wide by default, labelled "Review margin". | | |
+| MRG-2 | Column | On a page with no document surface (Inbox, a project, Settings, Agents) the desktop margin draws nothing and takes no width, and keeps the reader's collapse choice for the next issue. | | |
+| MRG-3 | Column | The "Resize margin" handle at the column's left edge widens the margin when dragged left and narrows it when dragged right. | | |
+| MRG-4 | Column | With the handle focused, ArrowLeft widens the margin by 24 px and ArrowRight narrows it by 24 px. | | |
+| MRG-5 | Column | A double-click on the handle puts the width back to 384 px. | | |
+| MRG-6 | Column | The width never goes below 280 px or above 60 % of the window. | | |
+| MRG-7 | Column | The handle is a vertical separator that reports its current, minimum and maximum width and controls the margin. | | |
+| MRG-8 | Column | The width the reader sets is handed to the shell, which keeps it across loads. | | |
+| MRG-9 | Column | "Hide margin" (›) collapses the desktop margin to a narrow rail labelled "Collapsed margin" with a "Show margin" (‹) button. | changed | Hide margin is a 28 px icon button in the column's head, and the rail's Show margin is one too; upstream's are 44 px glyph buttons, › and ‹ |
+| MRG-10 | Column | Collapsed to its rail, the margin stays mounted and hidden, so an open composer and its unsent text survive. | | |
+| MRG-11 | Column | Each compose the margin shows opens a collapsed rail again. | | |
+| MRG-12 | Compact sheet | Below the desktop width the margin is a bar at the foot of the screen labelled "Review panel", with a drag handle and a button reading "Review (N)" where N is the open asks. | | |
+| MRG-13 | Compact sheet | The bar's button is named "Open review panel (N open asks)" or "Close review panel (N open asks)", with "ask" for one. | | |
+| MRG-14 | Compact sheet | Pressing the bar opens or closes the sheet; a vertical drag of 12 px or more opens it (upward) or closes it (downward) instead. | | |
+| MRG-15 | Compact sheet | Open, the compact sheet is a modal dialog up to 85 % of the screen high over a dimmed backdrop; a press on the backdrop or Escape closes it. | | |
+| MRG-16 | Compact sheet | Closed, the compact bar holds a band at the foot of the screen that floating controls keep clear of. | | |
+| MRG-17 | Compact sheet | On a compact screen anything new for the margin (a composer, a document item link, a block filter, a focused mark) opens the sheet; on a desktop nothing opens. | | |
+| MRG-18 | Compact sheet | On a phone, a mark click or a card tap opens the thread full-screen as a "Thread" dialog with a "Back" button. | | |
+| MRG-19 | Compact sheet | The phone thread's Back is disabled while its reply is sending; Back and Escape close the thread and leave the review sheet open. | | |
+| MRG-20 | Compact sheet | Closing the compact sheet also closes an open phone thread. | | |
+| MRG-21 | Column | The margin's code loads after the page's first paint, and nothing is drawn in its place until it arrives. | | |
 | MRG-22 | Details drawer | On the new issue page the margin is the "Details" drawer over the right of the page, closed on every load, headed by the page's own name for it and a Close button. | | |
 | MRG-23 | Details drawer | The drawer keeps the reader's width and has its own resize handle at its leading edge, with the same arrow keys and double-click reset. | | |
 | MRG-24 | Details drawer | The drawer draws only what the page put in the margin's slot, and nothing while the page has put nothing there. | | |
@@ -98,9 +99,9 @@ The composer itself (`../conversation/MentionComposer`) and the ask card (`../in
 | MRG-69 | Landing | A stream of scrolls after one relayout does not keep the hold's grace window open. | inside | a stream of scrolls after one relayout does not slide the window along |
 | MRG-70 | Landing | A relayout's own scroll that arrives after a long task does not end the hold. | inside | a relayout's own scroll that lands after a long task leaves the hold alone |
 | MRG-71 | Landing | Opening a composer ends the hold and scrolls the composer into view in the margin. | | |
-| MRG-72 | Lists | An issue's margin offers the tabs "Comments" and "Pinned", Comments first and selected. | | |
-| MRG-73 | Lists | A project document's margin offers only the "Comments" tab and the comment composer. | | |
-| MRG-74 | Lists | Every new issue or document opens the margin on Comments. | | |
+| MRG-72 | Column | An issue's margin offers the tabs "Comments" and "Pinned", Comments first and selected. | | |
+| MRG-73 | Column | A project document's margin offers only the "Comments" tab and the comment composer. | | |
+| MRG-74 | Column | Every new issue or document opens the margin on Comments. | | |
 | MRG-75 | Lists | The Comments tab lists, in order: the "Needs you" heading and open asks, a rule, the decided asks, "Anchored comments", "Discussion", the resolved toggle, and "Decisions". | | |
 | MRG-76 | Lists | An issue's margin lists only threads whose root is anchored to the document on screen; unanchored comments and their replies stay in the Conversation. | inside | unanchored comments and their replies leave the margin; replies to anchored roots stay |
 | MRG-77 | Lists | While the issue's document is still loading, no comment is listed. | inside | does not present unanchored comments while the issue artifact is loading |
@@ -116,7 +117,7 @@ The composer itself (`../conversation/MentionComposer`) and the ask card (`../in
 | MRG-87 | Lists | Selecting or opening a resolved thread turns the resolved toggle on. | | |
 | MRG-88 | Lists | A thread whose reply has a send out or refused stays in the list it was in while someone resolves or reopens it. | | |
 | MRG-89 | Lists | With nothing to list and nothing loading, the tab says "No comments, asks, or suggestions on this document." | | |
-| MRG-90 | Lists | With no issue or document open, the margin says "Open an issue or document to review its margin." | | |
+| MRG-90 | Column | With no issue or document open, the margin says "Open an issue or document to review its margin." | | |
 | MRG-91 | Lists | A document opened at its current name lists that document's comments, and none of another document's. | inside | the margin of a document opened at its current name, not its slug, lists that document's comments |
 | MRG-92 | Threads | A collapsed card shows the quoted document text, a two-line preview of the root, and " · edited" beside it when the root was edited. | | |
 | MRG-93 | Threads | A collapsed card with replies says "N reply" or "N replies" and " · last reply" with its time. | | |
@@ -235,7 +236,7 @@ The composer itself (`../conversation/MentionComposer`) and the ask card (`../in
 | MRG-206 | Pinned tab | A pinned post edited and then deleted reads as deleted, with no edited mark. | | |
 | MRG-207 | Pinned tab | Pinned cards whose reload fails keep what they showed and read as edited, then deleted, as corrections arrive. | | |
 | MRG-208 | Pinned tab | Pinned events are read in batches of 50 ids and listed in event order, and only while the Pinned tab is open. | inside | pinned lookup chunks 51 ids and combines results by sequence |
-| MRG-209 | Errors and live updates | An issue margin still loading its issue says "Loading margin…"; one that failed says "Could not load this issue's margin." with Retry. | | |
+| MRG-209 | Column | An issue margin still loading its issue says "Loading margin…"; one that failed says "Could not load this issue's margin." with Retry. | | |
 | MRG-210 | Errors and live updates | A failed read of the asks says "Could not load this document's asks." with Retry. | | |
 | MRG-211 | Errors and live updates | A failed read of the comments says "Could not load this document's comments." with Retry, in place of the thread list. | | |
 | MRG-212 | Errors and live updates | A read of the comments made while an action is out waits for that action's answer, so the card does not flicker back. | inside | a read of the comments asked while a resolve is out waits for its answer, and the margin shows what it reads then |
@@ -248,3 +249,6 @@ The composer itself (`../conversation/MentionComposer`) and the ask card (`../in
 | MRG-219 | Asks | An option that needs words, or Other, opens the reader's own words; "Ask back" puts a question back to the asker instead of answering. | | |
 | MRG-220 | Asks | An ask's replies form a thread under it, with one reply box. | | |
 | MRG-221 | Asks | The margin's open-ask count is what waits on the reader, and the compact bar names it. | | |
+| MRG-222 | Column | The head's "Needs you" button says how many open asks wait on the reader, and each press selects the next one in the document's order, going round; with none it is not drawn. | | |
+| MRG-223 | Column | On a document `j` and `k` select the next and the previous open ask, and the button's tooltip names the key; an issue's page keeps `j` and `k` for its outline. | | |
+| MRG-224 | Column | With no open ask the head has no Needs you, and `j` selects nothing. | | |

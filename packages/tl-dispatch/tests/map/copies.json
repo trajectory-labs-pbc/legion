@@ -1007,5 +1007,16 @@
     "copy": "src/features/priorities/fault-list.tsx",
     "commit": "c6e674809a210e7f3076d15e88f4027c8e2d1661",
     "sha256": "2ce0aae3bd055947f47718acaecfa459f76138231c04a55621db7c8420aa3239"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/margin/Margin.tsx",
+    "part": "Margin",
+    "copy": "src/features/margin/pane.tsx",
+    "also": [
+      "src/features/margin/resize-handle.tsx",
+      "src/features/margin/header.tsx"
+    ],
+    "commit": "93785f3b6bc62170021021d2d02933efa7a10af4",
+    "sha256": "4daff14baa4a37a2470a24f5ed562a7cfff832b69fcacaec730f409d0bc1e9e8"
   }
 ]

@@ -310,11 +310,8 @@ describe("AppShell", () => {
       '[data-testid="desktop-margin-shell"]'
     );
     expect(column?.hidden).toBe(false);
-    // Upstream's column sits in its own mark inside the mark of upstream's error boundary, and
-    // neither draws a box.
-    const mark = column?.parentElement;
-    const boundary = mark?.parentElement;
-    expect(mark?.matches(".contents[data-upstream-view]")).toBe(true);
+    // The column sits in the mark of upstream's error boundary, which draws no box, beside main.
+    const boundary = column?.parentElement;
     expect(boundary?.matches(".contents[data-upstream-view]")).toBe(true);
     expect(boundary?.parentElement).toBe(view.container.querySelector("main")?.parentElement);
   });
