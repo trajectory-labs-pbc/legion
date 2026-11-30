@@ -890,6 +890,10 @@ function doorViolations(file: SourceFile, source: ts.SourceFile): DesignViolatio
     if (rule !== undefined) push(node, node.getText(), rule);
   };
   const visit = (node: ts.Node) => {
+    // A literal key through its wrappers, as `window[('fetch')]` gives one.
+    const key = ts.isElementAccessExpression(node)
+      ? literal(bare(node.argumentExpression))
+      : undefined;
     if (ts.isIdentifier(node)) {
       if (ANYWHERE.has(node.text) || namesAValue(node)) {
         refuse(node, doorRule(file.path, node.text));
@@ -900,11 +904,8 @@ function doorViolations(file: SourceFile, source: ts.SourceFile): DesignViolatio
       !ANYWHERE.has(node.name.text)
     ) {
       refuse(node, doorRule(file.path, node.name.text));
-    } else if (
-      ts.isElementAccessExpression(node) &&
-      ts.isStringLiteralLike(node.argumentExpression)
-    ) {
-      refuse(node, doorRule(file.path, node.argumentExpression.text));
+    } else if (key !== undefined) {
+      refuse(node, doorRule(file.path, key));
     } else if (
       ((ts.isVariableDeclaration(node) || ts.isParameter(node)) &&
         node.initializer !== undefined &&

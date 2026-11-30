@@ -467,6 +467,7 @@ const PLACED: readonly [string, string, readonly string[]][] = [
   ["src/shell/self-fetch.tsx", 'self.fetch("/x");', [RULES.network]],
   ["src/shell/window-window.tsx", 'globalThis.window.fetch("/x");', [RULES.network]],
   ["src/shell/keyed-fetch.tsx", 'window["fetch"]("/x");', [RULES.network]],
+  ["src/shell/wrapped-key-fetch.tsx", 'window[("fetch" as const)]("/x");', [RULES.network]],
   ["src/shell/cast-fetch.ts", '(<any>window).fetch("/x");', [RULES.network]],
   ["src/data/inbox/fetch.ts", 'fetch("/api/v1/inbox");', []],
   ["src/upstream/fetch.ts", "new WebSocket(url);", []],
