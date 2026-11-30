@@ -27,7 +27,8 @@ export type HeadingSize = NonNullable<VariantProps<typeof headingVariants>["size
 
 export const textVariants = cva("", {
   variants: {
-    // Code is inline: the wrap style belongs to its block, so it wraps with its paragraph.
+    // Inline code takes no wrap class: the browser reads the wrap style on the block, so it wraps
+    // with its block.
     code: {
       true: "font-mono",
       false: "wrap-pretty",
