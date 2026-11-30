@@ -31,8 +31,9 @@ export { answerDraft, setAnswerDraft } from "@upstream-dispatch/features/inbox/a
 export { isDecisionAsk } from "@upstream-dispatch/features/inbox/ask-decision";
 export { createDraftStore, DRAFT_KEPT_UNITS } from "@upstream-dispatch/features/inbox/draft-store";
 export { issueAsk } from "@upstream-dispatch/features/inbox/inbox-fixture";
-// The margin's issue, CORE-1, with its spec as its one document.
+// The margin's issue, CORE-1, with its spec as its one document, and a comment on its words.
 export {
+  comment as marginComment,
   issue as marginIssue,
   specArtifact as marginSpec,
 } from "@upstream-dispatch/features/margin/margin-fixture";

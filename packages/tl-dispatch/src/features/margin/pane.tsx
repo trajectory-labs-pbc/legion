@@ -1,8 +1,8 @@
+import { FailureNotice } from "@legion/ui/blocks/failure-notice";
 import { Button } from "@legion/ui/components/button";
 import { Text } from "@legion/ui/components/text";
 import { PanelRightOpenIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
-
 import {
   asksInOrder,
   clampMarginWidth,
@@ -19,12 +19,8 @@ import {
   useMediaQuery,
 } from "@/upstream/shell";
 import { Margin as UpstreamMargin } from "@/upstream/widgets/margin";
-import {
-  CommentsTab,
-  MarginComposerSlot,
-  MarginKeptDrafts,
-  PinnedTab,
-} from "@/upstream/widgets/margin-parts";
+import { MarginComposerSlot, MarginKeptDrafts, PinnedTab } from "@/upstream/widgets/margin-parts";
+import { CommentsList } from "./comments";
 import { MarginHeader } from "./header";
 import { ResizeHandle } from "./resize-handle";
 
@@ -57,6 +53,17 @@ export function MarginPane(props: MarginPaneProps): ReactNode {
     );
   }
   return <MarginColumn {...props} />;
+}
+
+/** The head's Resolved, on the Comments tab while it lists a resolved thread or a folded ask. */
+function resolvedOf(model: MarginSheetModel) {
+  const count = model.items.resolvedThreads.length + model.items.foldedAskCount;
+  if (count === 0 || model.tab.value !== "comments") return undefined;
+  return {
+    count,
+    shown: model.selection.showResolved,
+    onToggle: model.actions.onToggleResolved,
+  };
 }
 
 /** The tabs an owner's margin has: a document's has Comments alone. */
@@ -134,11 +141,12 @@ function MarginColumn({
             onStep={step}
             onTab={tab.set}
             open={order.length}
+            resolved={resolvedOf(model)}
             tab={tab.value}
             tabs={tabsOf(model)}
           />
           <div
-            className="min-h-0 flex-1 overflow-y-auto px-3 pb-6"
+            className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 pt-3 pb-6"
             ref={(element) => {
               items.marginRef.current = element;
             }}
@@ -153,28 +161,23 @@ function MarginColumn({
 
 /** What the column holds under its head, by the owner's state and the tab. */
 function MarginBody({ model, covered }: { model: MarginSheetModel; covered: boolean }): ReactNode {
-  const { actions, composer, filter, items, placement, selection, tab } = model;
+  const { actions, composer, filter, items, tab } = model;
   const { owner, visibleArtifact } = items;
   const comments = tab.value === "comments";
   return (
     <>
       {owner === undefined ? (
-        <Text className="pt-3" render={<p />} tone="muted">
+        <Text render={<p />} tone="muted">
           Open an issue or document to review its margin.
         </Text>
       ) : null}
       {owner?.kind === "issue" && visibleArtifact === undefined && items.issuePending ? (
-        <Text className="pt-3" render={<p />} tone="muted">
+        <Text render={<p />} tone="muted">
           Loading margin…
         </Text>
       ) : null}
       {owner?.kind === "issue" && visibleArtifact === undefined && items.issueError ? (
-        <div className="flex items-center gap-2 pt-3" role="alert">
-          <Text render={<p />}>Could not load this issue's margin.</Text>
-          <Button onClick={actions.onRetryIssue} size="xs" variant="outline">
-            Retry
-          </Button>
-        </div>
+        <FailureNotice note={"Could not load this issue's margin."} retry={actions.onRetryIssue} />
       ) : null}
       {tab.value === "pinned" && owner?.kind === "issue" ? (
         <PinnedTab
@@ -186,7 +189,7 @@ function MarginBody({ model, covered }: { model: MarginSheetModel; covered: bool
         />
       ) : null}
       {filter.blockId === undefined ? null : (
-        <div className="flex items-center justify-between gap-2 pt-3">
+        <div className="flex items-center justify-between gap-2">
           <Text tone="muted">References for this block</Text>
           <Button onClick={filter.clear} size="xs" variant="ghost">
             Clear filter
@@ -212,42 +215,7 @@ function MarginBody({ model, covered }: { model: MarginSheetModel; covered: bool
         />
       ) : null}
       {comments && owner !== undefined && visibleArtifact !== undefined ? (
-        <CommentsTab
-          actionFailure={items.actionFailure}
-          answeredAsksPending={items.answeredAsksPending}
-          artifactSlug={visibleArtifact.slug}
-          asksPending={items.asksPending}
-          blockPlacements={placement.blockPlacements}
-          commentsError={items.commentsError}
-          commentsPending={items.commentsPending}
-          decisions={items.decisions}
-          editingCommentId={selection.editingCommentId}
-          expandedThreadKey={selection.expandedThreadKey}
-          foldedAskCount={items.foldedAskCount}
-          historicalAsks={items.historicalAsks}
-          hoveredItemId={selection.hoveredItemId}
-          hoveredMarkId={selection.hoveredMarkId}
-          isClosed={items.isClosed}
-          markPlacements={placement.markPlacements}
-          needsYou={items.needsYou}
-          onAction={actions.onAction}
-          onEdit={actions.onEdit}
-          onEditingChange={actions.onEditingChange}
-          onRetryAction={actions.onRetryAction}
-          onRetryAnsweredAsk={actions.onRetryAnsweredAsk}
-          onRetryComments={actions.onRetryComments}
-          onSelectCard={items.onSelectCard}
-          onToggleResolved={actions.onToggleResolved}
-          onToggleThread={actions.onToggleThread}
-          owner={owner}
-          pendingActionIds={items.pendingActionIds}
-          resolvedThreads={items.resolvedThreads}
-          savingCommentEditId={selection.savingCommentEditId}
-          selectedItemId={selection.selectedItemId}
-          showResolved={selection.showResolved}
-          threads={items.threads}
-          viewerLogin={items.viewerLogin}
-        />
+        <CommentsList artifactSlug={visibleArtifact.slug} model={model} owner={owner} />
       ) : null}
     </>
   );

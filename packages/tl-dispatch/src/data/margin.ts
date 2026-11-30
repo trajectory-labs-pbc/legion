@@ -1,15 +1,54 @@
 // The margin's model, read through upstream's logic: what its column draws and the widths it takes.
+import { hashKey, type MutationKey } from "@tanstack/react-query";
+
 import type { Ask } from "@/upstream/contract";
+import {
+  buildIssuePath,
+  buildProjectPath,
+  type MarginOwner,
+  type MarkPlacement,
+  type Thread,
+  type ThreadComment,
+  useHeldSend,
+  useUnsentDrafts,
+} from "@/upstream/logic/margin";
 
 export {
+  buildIssuePath,
+  buildProjectPath,
+  type CommentActionFailure,
   clampMarginWidth,
+  composerNameOf,
+  composerOwner,
   DEFAULT_MARGIN_WIDTH,
+  itemRoute,
   MARGIN_WIDTH_STEP,
+  type MarginItemAction,
+  type MarginOwner,
   type MarginSheetModel,
   type MarginTab,
+  type MarkPlacement,
   MIN_MARGIN_WIDTH,
+  marginReplySendKey,
   maxMarginWidth,
+  POST_MARK_WORDS,
+  type PostDeletion,
+  passageItem,
+  postDeletion,
+  type SaveCommentEdit,
+  type Thread,
+  type ThreadComment,
+  textSourceOf,
+  threadLayout,
+  threadMarkId,
+  useCardStack,
+  useHeldSend,
+  useHeldSends,
+  useHeldSendsUnder,
   useMarginSheet,
+  useMarkThreadRead,
+  useThreadOrder,
+  useUnsentDrafts,
 } from "@/upstream/logic/margin";
 
 /** Where a mark stands in its document, as the document reports it to the margin. */
@@ -51,6 +90,60 @@ export function stepAsk(
 ): Ask | undefined {
   if (order.length === 0) return undefined;
   const at = order.findIndex((ask) => ask.id === current);
-  if (at === -1) return step === 1 ? order[0] : order[order.length - 1];
-  return order[(at + step + order.length) % order.length];
+  if (at === -1) return order.at(step === 1 ? 0 : -1);
+  return order.at((at + step) % order.length);
+}
+
+/** The send of an edit of comment `id`: upstream's name, so an edit the issue's Conversation holds
+ *  is the same edit here. */
+export const commentEditSendKey = (id: string): MutationKey => ["comment-edit", id];
+/** The name a send goes under: a reply's, an edit's. */
+export type SendKey = MutationKey;
+
+/** Whether a thread keeps a reply the reader left: typed and not sent, or refused. */
+export function useReplyKept(key: SendKey): boolean {
+  const held = useHeldSend(key);
+  const unsent = useUnsentDrafts().useKept(hashKey(key));
+  return held?.status === "refused" || unsent;
+}
+
+/** The name every comment edit's send sits beneath. */
+export const COMMENT_EDIT_SENDS: MutationKey = ["comment-edit"];
+
+/** A thread that stands beside the document: its words are marked, or its block is still there. */
+export function isAnchoredThread(thread: Thread): boolean {
+  return (
+    thread.anchor !== null &&
+    (!thread.anchor.orphaned || typeof thread.anchor.block_id === "string")
+  );
+}
+
+/** Where the document placed a thread's words, or its block's for words that are gone. */
+export function threadPlacement(
+  thread: Thread,
+  marks: ReadonlyMap<string, MarkPlacement>,
+  blocks: ReadonlyMap<string, MarkPlacement>
+): MarkPlacement | undefined {
+  const anchor = thread.anchor;
+  if (anchor === null) return undefined;
+  if (!anchor.orphaned) return marks.get(anchor.mark_id);
+  return typeof anchor.block_id === "string" ? blocks.get(anchor.block_id) : undefined;
+}
+
+/** The document as it read when `comment` was written, naming the comment: what "View original
+ *  text" opens for a comment whose words have changed since. */
+export function originalTextPath(
+  comment: ThreadComment,
+  owner: MarginOwner,
+  artifactSlug: string
+): string | undefined {
+  const version = comment.anchor?.version;
+  if (version === undefined) return undefined;
+  const path =
+    comment.issue_key !== null
+      ? buildIssuePath({ key: comment.issue_key, kind: "artifact", slug: artifactSlug, version })
+      : owner.kind === "document"
+        ? buildProjectPath({ kind: "document", project: owner.project, slug: owner.slug, version })
+        : undefined;
+  return path === undefined ? undefined : `${path}&comment=${comment.id}`;
 }

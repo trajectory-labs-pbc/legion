@@ -24,7 +24,8 @@ const useJumpActions = defineActions(
 /**
  * The margin's head, one 36 px row: its tabs (Comments, and Pinned on an issue), the open asks
  * that wait on the reader as one button that says their count and walks them in the document's
- * order (`j` and `k` on a document), and Hide margin.
+ * order (`j` and `k` on a document), Resolved, which shows the resolved threads and the asks folded
+ * with them, and Hide margin.
  */
 export function MarginHeader({
   tabs,
@@ -32,6 +33,7 @@ export function MarginHeader({
   onTab,
   open,
   onStep,
+  resolved,
   onHide,
 }: {
   tabs: readonly MarginTab[];
@@ -39,6 +41,8 @@ export function MarginHeader({
   onTab: (tab: MarginTab) => void;
   open: number;
   onStep: (by: 1 | -1) => void;
+  /** The resolved threads and folded asks, when the tab lists any. */
+  resolved: { count: number; shown: boolean; onToggle: () => void } | undefined;
   onHide: () => void;
 }): ReactNode {
   useRegisterCommands(appCatalog, "margin", useJumpActions({ open, step: onStep }));
@@ -69,6 +73,16 @@ export function MarginHeader({
               <span>Needs you</span>
             </Button>
           </HotkeyTooltip>
+        )}
+        {resolved === undefined ? null : (
+          <Button
+            aria-pressed={resolved.shown}
+            onClick={resolved.onToggle}
+            size="sm"
+            variant="ghost"
+          >
+            Resolved {resolved.count}
+          </Button>
         )}
         <HotkeyTooltip commandId="global.toggle-margin" label="Hide margin">
           <Button aria-label="Hide margin" onClick={onHide} size="icon-sm" variant="ghost">
