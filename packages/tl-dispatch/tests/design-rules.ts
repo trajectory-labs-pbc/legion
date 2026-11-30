@@ -137,7 +137,7 @@ const unprefixed = (property: string) => property.replace(/^-(webkit|moz|ms|epub
 const TEXT_PROPERTY = new Set(["color", "text-fill-color"]);
 const MOTION_PROPERTY = /^(transition|animation)(-|$)|^(transform|translate|scale|rotate)$/;
 const HEIGHT_PROPERTY =
-  /^(min-|max-)?(height|block-size|logical-height)$|^(zoom|aspect-ratio)$|^contain-intrinsic-(height|block-size|size)$/;
+  /^(min-|max-)?(height|block-size|logical-height|size)$|^(zoom|aspect-ratio)$|^contain-intrinsic-(height|block-size|size)$/;
 /** `value` with every parenthesised group taken out, nested ones too. */
 function outsideParentheses(value: string): string {
   let rest = value;

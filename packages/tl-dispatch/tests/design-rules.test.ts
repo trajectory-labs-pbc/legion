@@ -92,6 +92,8 @@ const REFUSED: readonly [string, string, string][] = [
   ["tsx", "<p style={{ WebkitLogicalHeight: 30 }} />", "a height set in a style"],
   ["tsx", "<p style={{ WebkitBorderStart: '1px solid red' }} />", "a colour set in a style"],
   ["tsx", "<p style={{ rowRule: '1px solid red' }} />", "a colour set in a style"],
+  // WebKit sets a width and a height for `size` on an element.
+  ["tsx", "<p style={{ minSize: 30 }} />", "a height set in a style"],
   ["tsx", "el.style.cssText += 'color: red';", "hides its properties"],
   ["tsx", "el.style.color ||= 'red';", "a colour set in a style"],
   ["tsx", "el.style.cssText &&= 'color: red';", "hides its properties"],
@@ -393,8 +395,6 @@ const ALLOWED: readonly [string, string][] = [
   ["tsx", "<p style={{ 'Box-Shadow': '0 0 1px red' }} />"],
   ["tsx", "<p style={{ '-Webkit-Transition': 'all 1s' }} />"],
   ["tsx", "el.style.setProperty('webkit-transition', 'all 1s');"],
-  // `size` is a printed page's property, which main passes too.
-  ["tsx", "<p style={{ minSize: 30 }} />"],
   // A `style` member set to a string with no declaration is not an element's style.
   ["tsx", "opts.style = 'percent';"],
   ["tsx", "font.style = 'italic';"],
