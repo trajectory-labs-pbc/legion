@@ -28,20 +28,22 @@ interface RouteTree<Page, Layout> {
 export function createRouteTree<Layout, Page extends RoutedPage<Layout>>(
   pages: readonly Page[]
 ): RouteTree<Page, Layout> {
-  type Routed = Pick<CurrentPage<Page, Layout>, "page" | "route">;
+  // The page and route of each router route, found by the route the router matched.
+  const routed = new Map<RouteObject, Pick<CurrentPage<Page, Layout>, "page" | "route">>();
   const routes: RouteObject[] = pages.flatMap((page) =>
-    Object.values(page.routes).map((route) => ({
-      path: routerPath(route.path),
-      element: route.element,
-      handle: { page, route } satisfies Routed,
-    }))
+    Object.values(page.routes).map((route) => {
+      const object: RouteObject = { path: routerPath(route.path), element: route.element };
+      routed.set(object, { page, route });
+      return object;
+    })
   );
   return {
     routes,
     pageAt(pathname, search = "") {
       const match = matchRoutes(routes, pathname)?.at(-1);
-      if (match === undefined) return undefined;
-      const { page, route } = match.route.handle as Routed;
+      const found = match === undefined ? undefined : routed.get(match.route);
+      if (match === undefined || found === undefined) return undefined;
+      const { page, route } = found;
       return { page, route, params: match.params, layout: layoutAt(route, { pathname, search }) };
     },
   };
@@ -66,6 +68,7 @@ export function RouteProvider({
 export function useRouteTree<Page = unknown, Layout = unknown>(): RouteTree<Page, Layout> {
   const tree = useContext(TreeContext);
   if (tree === undefined) throw new Error("a route is read outside the app's RouteProvider");
+  // The one cast left: navigation names no app type, so the app's one reader names its own.
   return tree as RouteTree<Page, Layout>;
 }
 

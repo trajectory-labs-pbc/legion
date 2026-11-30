@@ -2,6 +2,7 @@ import { ListRow } from "@legion/ui/blocks/list-row";
 import { MetricCard, MetricGrid } from "@legion/ui/blocks/metric-grid";
 import { SettingsSection } from "@legion/ui/blocks/settings-section";
 import { Heading } from "@legion/ui/components/heading";
+import { ScrollBody } from "@legion/ui/components/scroll-body";
 import { StateGlyph, type StateShape } from "@legion/ui/components/state-glyph";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
@@ -394,7 +395,7 @@ export function DeliveryBody({
     ? "No merge of this window matches the filters."
     : "Nothing merged in this window.";
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-gutter py-6 *:shrink-0">
+    <ScrollBody className="flex flex-col gap-6 py-6 *:shrink-0">
       <div className="flex flex-col gap-3">
         <Measures data={data} />
         <Definitions measures={data.measures} />
@@ -482,7 +483,7 @@ export function DeliveryBody({
         )}
       </section>
       <DeliveryDetailSheet data={data} detail={detail} onClose={() => setDetail(null)} />
-    </div>
+    </ScrollBody>
   );
 }
 
@@ -490,7 +491,7 @@ export function DeliveryBody({
  *  A save brings the timeline, as Dispatch answers the page's live read once they exist. */
 function DeliverySetUp(): ReactNode {
   return (
-    <div className={cn(textBoxClass, "min-h-0 flex-1 overflow-y-auto px-gutter py-6")}>
+    <ScrollBody className={cn(textBoxClass, "py-6")}>
       <SettingsSection
         description="Once set, this page shows the merged pull requests of the authors you name, the production deploys that shipped them, and the pipeline failures in between."
         id="delivery-set-up"
@@ -498,7 +499,7 @@ function DeliverySetUp(): ReactNode {
       >
         <DeliverySettingsForm initial={null} />
       </SettingsSection>
-    </div>
+    </ScrollBody>
   );
 }
 

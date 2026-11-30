@@ -19,7 +19,9 @@ export interface Copies {
   title?: string;
 }
 
-type Copy = "copy-link" | "copy-id" | "copy-reference" | "copy-title";
+/** The copies in the bar's order. */
+const COPIES = ["copy-link", "copy-id", "copy-reference", "copy-title"] as const;
+type Copy = (typeof COPIES)[number];
 
 const DONE: Record<Copy, string> = {
   "copy-link": "Copied link",
@@ -72,7 +74,7 @@ export function RecordCopies({ link, id, reference, title }: Copies): ReactNode 
   return (
     // The bar's own gap between its buttons, so the copies sit as evenly as the rest of its end.
     <span className="flex shrink-0 items-center gap-1" data-slot="record-copies">
-      {(Object.keys(DONE) as Copy[]).map((what) =>
+      {COPIES.map((what) =>
         texts[what] === undefined ? null : (
           // Below 1280 px the finger's 44 px is a box round the 28 px button, not its size.
           <CommandButton commandId={`record.${what}`} data-hit-area key={what} size="icon-sm" />

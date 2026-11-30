@@ -48,7 +48,7 @@ test("the one text box with one primary action: Look up, then Approve once a req
   const view = renderPage();
   // The code's section and the logins' table each take the text box's 720 px measure, set by the
   // box and not by the page; only a pane's list takes the full width (IV2).
-  const code = view.container.querySelector("section");
+  const code = view.container.querySelector('section[aria-labelledby="machine-code-heading"]');
   const logins = await screen.findByRole("region", { name: "Machine logins" });
   for (const block of [code, logins]) {
     expect(block?.parentElement?.className).toContain(textBoxClass);

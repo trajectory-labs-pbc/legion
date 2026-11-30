@@ -8,7 +8,8 @@ import type { PathParams } from "./path";
  *  page that moved here handed over, for the page to read and check. Its own module, so only the
  *  pages that read it carry it. */
 export function usePageState(): unknown {
-  return useLocation().state as unknown;
+  const state: unknown = useLocation().state;
+  return state;
 }
 
 /** Moves to a page with what it hands over beside the address, which the page reads with

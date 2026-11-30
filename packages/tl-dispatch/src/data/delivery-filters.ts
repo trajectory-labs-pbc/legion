@@ -27,12 +27,10 @@ export const DELIVERY_FACETS: readonly { readonly key: FacetKey; readonly name: 
   { key: "author", name: "Author" },
 ];
 
-const REWORK_VALUES = Object.keys(REWORK_LABELS) as ReworkFacet[];
-const DEPLOYED_VALUES = Object.keys(DEPLOYED_LABELS) as DeployedFacet[];
-const isRework = (value: string): value is ReworkFacet =>
-  (REWORK_VALUES as string[]).includes(value);
-const isDeployed = (value: string): value is DeployedFacet =>
-  (DEPLOYED_VALUES as string[]).includes(value);
+const isRework = (value: string): value is ReworkFacet => Object.hasOwn(REWORK_LABELS, value);
+const isDeployed = (value: string): value is DeployedFacet => Object.hasOwn(DEPLOYED_LABELS, value);
+const REWORK_VALUES = Object.keys(REWORK_LABELS).filter(isRework);
+const DEPLOYED_VALUES = Object.keys(DEPLOYED_LABELS).filter(isDeployed);
 
 /** The facets and the search the address names, as upstream's page reads them: each facet's key
  *  once for each value (`?repo=a&repo=b`), and `q`. A Rework or Deployed value the server does
@@ -125,8 +123,8 @@ function valueLabel(
   data: FacetData,
   children: ReadonlyMap<string, number>
 ): string {
-  if (key === "rework") return REWORK_LABELS[value as ReworkFacet] ?? value;
-  if (key === "deployed") return DEPLOYED_LABELS[value as DeployedFacet] ?? value;
+  if (key === "rework") return isRework(value) ? REWORK_LABELS[value] : value;
+  if (key === "deployed") return (isDeployed(value) ? DEPLOYED_LABELS[value] : undefined) ?? value;
   const placeholder = PLACEHOLDER_LABELS[value];
   if (placeholder !== undefined) return placeholder;
   if (key === "issue") return `${value} — ${data.issue_titles?.[value] ?? ""}`;
