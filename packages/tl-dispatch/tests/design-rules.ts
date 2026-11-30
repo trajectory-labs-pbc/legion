@@ -549,7 +549,8 @@ const STYLE_COLOUR_KEYS = new Set([
   "filter",
 ]);
 
-/** What a style key sets that the rules govern, or undefined: main's reader, unchanged. */
+/** What a style key sets that the rules govern, or undefined, read by its camelised name in any
+ *  case. */
 function styleKeyKind(key: string): string | undefined {
   if (key.startsWith("--")) return "a custom property, which can override a theme token";
   const camel = key.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
@@ -564,7 +565,7 @@ function styleKeyKind(key: string): string | undefined {
 
 /**
  * The rule a style key or name breaks that sets these CSS properties: the kind the browser's
- * reading gives, else main's reader's, which refuses keys no browser reads (`BACKGROUNDCOLOR`,
+ * reading gives, else `styleKeyKind`'s, which refuses keys no browser reads (`BACKGROUNDCOLOR`,
  * `minheight`); a custom property keeps its own kind; else the wrap test on the key as written.
  */
 function styleRule(key: string, sets: readonly string[]): string | undefined {

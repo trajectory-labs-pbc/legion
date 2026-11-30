@@ -22,8 +22,8 @@ function propertyOfKey(key: string): string {
   return dashed.replace(/^(webkit|ms)-/, "-$1-");
 }
 
-/** A name, of a variable or a key, that ends in style, styles, css or sx in any case, as main's
- *  reader reads it: `style`, `rowStyle`, `ROW_STYLE`, `BOXSX` and `lifestyle` too. */
+/** A name, of a variable or a key, that ends in style, styles, css or sx in any case: `style`,
+ *  `rowStyle`, `ROW_STYLE`, `BOXSX` and `lifestyle` too. */
 const STYLE_NAME = /(^|[a-z_])(style|styles|css|sx)$/i;
 
 /** Whether a value written to a `style` member can hold a declaration: a string or template part
@@ -56,9 +56,9 @@ function member(
 const isStyle = (node: ts.Expression | undefined, name: string) => member(node)?.name === name;
 
 /**
- * Whether an object is a style, by one test, wider than main's: the `style` prop's, one whose type
- * holds `CSSProperties` in its text, one under a variable or a key named as a style, or a value
- * of another style, as `Record<string, CSSProperties>` holds.
+ * Whether an object is a style: the `style` prop's, one whose type holds `CSSProperties` in its
+ * text, one under a variable or a key named as a style, or a value of another style, as
+ * `Record<string, CSSProperties>` holds.
  */
 function isStyleObject(node: ts.ObjectLiteralExpression): boolean {
   // The node it stands in past its wrappers, and the types those and a declaration give it.
@@ -111,7 +111,8 @@ export function styleWrites(node: ts.Node, write: StyleWrite): void {
     const value = node.initializer;
     const expression =
       value !== undefined && ts.isJsxExpression(value) ? value.expression : undefined;
-    // Only a bare object literal, as main read it; a wrapped one's keys are read and refused too.
+    // Only a bare object literal is read here; a wrapped one's keys are read through
+    // `isStyleObject`.
     if (expression === undefined || !ts.isObjectLiteralExpression(expression)) {
       write(node, node.getText(), "object");
     }

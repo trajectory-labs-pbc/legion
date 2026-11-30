@@ -218,8 +218,8 @@ const REFUSED: readonly [string, string, string][] = [
   ["tsx", "const rows = { rowStyle: { color: 'red' } };", "a colour set in a style"],
   ["tsx", "const rows = { sTyle: { color: 'red' } };", "a colour set in a style"],
   ["tsx", "const sTyle = { color: 'red' };", "a colour set in a style"],
-  // Every form main refuses stays refused: main's camelised, case-free key kinds, its style
-  // names, its `CSSProperties` text test and its literal style prop.
+  // Key kinds read by the camelised name in any case, the style names, the `CSSProperties`
+  // text test and the literal style prop.
   ["tsx", "<p style={{ BACKGROUNDCOLOR: 'red' }} />", "a colour set in a style"],
   ["tsx", "el.style.setProperty('MINHEIGHT', '30px');", "a height set in a style"],
   ["tsx", "<p style={{ transitionduration: '1s' }} />", "motion set in a style"],
@@ -246,7 +246,7 @@ const REFUSED: readonly [string, string, string][] = [
   ["tsx", "const tile: CSSProperties | undefined = { color: 'red' };", "a colour set in a style"],
   ["css", ".x { list-style-image: linear-gradient(var(--nope), var(--nope)); }", "colour outside"],
   ["tsx", "el.style.setProperty('boxShadow', 'none');", "a colour set in a style"],
-  // Every key kind main reads, in an object main takes for a style by its name or its type.
+  // Every key kind `styleKeyKind` reads, in an object taken for a style by its name or its type.
   ["tsx", "const lifestyle = { all: 1 };", "every property set in a style"],
   ["tsx", "const lifestyle = { background: 'red' };", "a colour set in a style"],
   ["tsx", "const lifestyle = { boxShadow: 'none' };", "a colour set in a style"],
@@ -254,7 +254,7 @@ const REFUSED: readonly [string, string, string][] = [
   ["tsx", "const lifestyle = { scale: 2 };", "a scale set in a style"],
   ["tsx", "const lifestyle = { '--x': 'red' };", "a custom property"],
   ["tsx", "const lifestyle = { textWrap: 'balance' };", "a style or a stylesheet"],
-  // A key whose value is an object is read by main's reading alone, as main reads it.
+  // A key whose value is an object is read by `styleKeyKind` alone.
   ["tsx", "<p style={{ background: {} }} />", "a colour set in a style"],
   // Every object under a style-named variable is a style: a variant map's keys are read too.
   [
@@ -422,7 +422,7 @@ const ALLOWED: readonly [string, string][] = [
   ],
   ["tsx", '<a href="#b-r1">'],
   ["tsx", "<p style={{ top: 4, width: '50%' }} />"],
-  // Keys a browser reads as setting nothing, which main passes too.
+  // Keys a browser reads as setting nothing.
   ["tsx", "<p style={{ 'Box-Shadow': '0 0 1px red' }} />"],
   ["tsx", "<p style={{ '-Webkit-Transition': 'all 1s' }} />"],
   ["tsx", "el.style.setProperty('webkit-transition', 'all 1s');"],
@@ -448,6 +448,8 @@ const ALLOWED: readonly [string, string][] = [
   ["css", ":root { --input: color-mix(in srgb, var(--foreground) 48%, var(--background)); }"],
   // A custom property is read as one, whatever it names.
   ["css", ":root { --font-smoothing: auto; --text-wrap: balance; }"],
+  // A wrap name under a prefix no browser gives it is no wrap property.
+  ["css", ".x { -moz-text-wrap: balance; }"],
   // A key that only starts with a wrap name names no wrap property.
   ["tsx", "<p style={{ textWrapper: 'x' }} />"],
   ["tsx", "const styles = { textWrapper: 'px-2' };"],
