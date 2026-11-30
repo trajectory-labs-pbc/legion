@@ -237,7 +237,7 @@ function propertyKind(property: string, value?: string): string | undefined {
   if (property === "scale") return "a scale";
   if (MOTION_PROPERTY.test(property)) return "motion";
   if (property === "scroll-behavior") {
-    return value === undefined || value === "smooth" ? "motion" : undefined;
+    return value === undefined || /^smooth\b/i.test(value) ? "motion" : undefined;
   }
   if (property === "cursor") return "a cursor";
   if (property === "all") return "every property";
