@@ -39,8 +39,9 @@ function propertyOfName(name: string): string {
 
 const STYLE_NAME = /(^|_)(styles?|css|sx|STYLES?|SX)$|(Styles?|Css|CSS|Sx|SX)$/;
 
-/** `el.style` or `el['style']` (or another member `name`), however it is wrapped. */
-function isStyle(node: ts.Expression | undefined, name = "style"): boolean {
+/** `el[name]` as `el.style` or `el['style']`, however it is wrapped; `name` is `style` or
+ *  `attributeStyleMap`. */
+function isStyle(node: ts.Expression | undefined, name: string): boolean {
   if (node === undefined) return false;
   const inner = bare(node);
   return ts.isPropertyAccessExpression(inner)
@@ -131,11 +132,11 @@ export function styleWrites(node: ts.Node, write: StyleWrite): void {
     node.operatorToken.kind <= ts.SyntaxKind.LastAssignment
   ) {
     const target = bare(node.left);
-    if (isStyle(target)) write(node, target.getText(), "text");
-    if (ts.isPropertyAccessExpression(target) && isStyle(target.expression)) {
+    if (isStyle(target, "style")) write(node, target.getText(), "text");
+    if (ts.isPropertyAccessExpression(target) && isStyle(target.expression, "style")) {
       styleKey(node, target.name.text, propertyOfKey(target.name.text));
     }
-    if (ts.isElementAccessExpression(target) && isStyle(target.expression)) {
+    if (ts.isElementAccessExpression(target) && isStyle(target.expression, "style")) {
       const key = literal(target.argumentExpression);
       if (key === undefined) write(node, target.getText(), "name");
       else styleKey(node, key, propertyOfKey(key));
@@ -147,7 +148,7 @@ export function styleWrites(node: ts.Node, write: StyleWrite): void {
     const on = ts.isPropertyAccessExpression(callee) ? callee.expression : undefined;
     const [first, ...rest] = node.arguments;
     const propertyWrite =
-      (method === "setProperty" && isStyle(on)) ||
+      (method === "setProperty" && isStyle(on, "style")) ||
       ((method === "set" || method === "append") && isStyle(on, "attributeStyleMap"));
     if (propertyWrite) {
       const name = literal(first);
@@ -163,7 +164,7 @@ export function styleWrites(node: ts.Node, write: StyleWrite): void {
       assignOn !== undefined &&
       ts.isIdentifier(assignOn) &&
       assignOn.text === "Object";
-    if (assign && isStyle(first)) {
+    if (assign && isStyle(first, "style")) {
       for (const source of rest) {
         const inner = bare(source);
         if (ts.isObjectLiteralExpression(inner)) styleObject(inner);

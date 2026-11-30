@@ -189,7 +189,11 @@ const REFUSED: readonly [string, string, string][] = [
   ["tsx", "<p style={{ [name]: 'red' }} />", "named by an expression"],
   ["tsx", "<p style={{ ...base }} />", "so the rule can read it"],
   ["tsx", "const tile = { color: 'red' } satisfies CSSProperties;", "a colour set in a style"],
-  ["tsx", "const tile: Partial<React.CSSProperties> = { color: 'red' };", "a colour set in a style"],
+  [
+    "tsx",
+    "const tile: Partial<React.CSSProperties> = { color: 'red' };",
+    "a colour set in a style",
+  ],
   ["tsx", "const tile: CSSProperties | undefined = { color: 'red' };", "a colour set in a style"],
   ["css", ".x { list-style-image: linear-gradient(var(--nope), var(--nope)); }", "colour outside"],
   ["tsx", "el.style.setProperty('boxShadow', 'none');", "a colour set in a style"],
