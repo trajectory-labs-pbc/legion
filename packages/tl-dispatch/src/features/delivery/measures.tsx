@@ -46,7 +46,8 @@ export function judged(
   return (higher ? value >= target : value <= target) ? "met" : "missed";
 }
 
-/** One bar a day: its value, judged on the target, faint while the day is still running. */
+/** One bar a day: its value, judged on the target. The day still running is drawn in the same
+ *  tones; its text says so far. */
 export function dayPoints<Day extends { day: string; partial: boolean }>(
   days: readonly Day[] | null,
   value: (day: Day) => number | null,
@@ -57,8 +58,8 @@ export function dayPoints<Day extends { day: string; partial: boolean }>(
     const v = value(day);
     const label = `${day.day}: ${v === null ? "nothing measured" : text(v)}${day.partial ? " (so far)" : ""}`;
     return v === null
-      ? { kind: "empty", label, partial: day.partial }
-      : { kind: judged(v, target, higher), label, partial: day.partial, value: v };
+      ? { kind: "empty", label }
+      : { kind: judged(v, target, higher), label, value: v };
   });
 }
 
@@ -84,11 +85,35 @@ export function KeyTone({
   );
 }
 
-/** The key's word for the day still running, which BarSeries fades to 40 %, as upstream's partial
- *  bar. */
-export const PALE_TODAY = (
-  <KeyTone swatch="bg-faint-foreground opacity-40">Pale: today, so far</KeyTone>
-);
+/** The line under a delivery page's header: its days and when Dispatch answered, then `end`, such
+ *  as the sources' freshness, after a dot. */
+export function DaysLine({
+  slot,
+  end,
+  children,
+}: {
+  slot: string;
+  end?: ReactNode;
+  children: ReactNode;
+}): ReactNode {
+  return (
+    <Text
+      className="flex flex-wrap items-center gap-x-1.5 gap-y-1 px-gutter pt-3"
+      data-slot={slot}
+      render={<div />}
+      size="caption"
+      tone="muted"
+    >
+      <span>{children}</span>
+      {end === undefined ? null : (
+        <>
+          <span aria-hidden>·</span>
+          {end}
+        </>
+      )}
+    </Text>
+  );
+}
 
 /** The fewest pixels a day with a count above 0 is high, so one deploy is a bar, not a dash. */
 export const LEAST_BAR = 4;
@@ -103,9 +128,7 @@ export function countPoints<Day extends { day: string; partial: boolean }>(
   return (days ?? []).map((day) => {
     const v = value(day);
     const label = `${day.day}: ${text(v)}${day.partial ? " (so far)" : ""}`;
-    return v === 0
-      ? { kind: "empty", label, partial: day.partial }
-      : { kind: "neutral", label, partial: day.partial, value: v };
+    return v === 0 ? { kind: "empty", label } : { kind: "neutral", label, value: v };
   });
 }
 

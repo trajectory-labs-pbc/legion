@@ -27,7 +27,8 @@ type Measures = DeliveryTimelineWithMeasures["measures"];
 /** The P0 issues the P0 card names by key before it counts the rest. */
 const UNOWNED_P0_SHOWN = 6;
 
-/** A rate from 0 to 1 as a percentage with two decimals: 4.96% meets a 5% target, 5.00% does not. */
+/** A rate from 0 to 1 as a percentage with two decimals: 4.96% meets a 5% target, 5.00% does not.
+ *  Every change failure rate on the page reads this way, so one rate has one value. */
 export function finePercentText(rate: number): string {
   return `${(rate * 100).toFixed(2)}%`;
 }
@@ -106,13 +107,13 @@ function DefinitionFigures({ measures }: { measures: Measures["measures"] }): Re
     },
     {
       label: "Change failure rate, per pull request",
-      value: percentText(perPR.rate),
+      value: finePercentText(perPR.rate),
       secondary: `${perPR.confirmed} confirmed (${perPR.reverts} reverts), ${perPR.pending} pending, ${perPR.rejected} rejected of ${perPR.total} pull requests. Incidents: no source yet.`,
     },
     {
       label: "Change failure rate, per deploy",
-      value: percentText(perDeploy.rate),
-      secondary: `${perDeploy.confirmed} of ${perDeploy.total} deploys; ${percentText(perDeploy.upper_bound_rate)} if every pending flag is confirmed`,
+      value: finePercentText(perDeploy.rate),
+      secondary: `${perDeploy.confirmed} of ${perDeploy.total} deploys; ${finePercentText(perDeploy.upper_bound_rate)} if every pending flag is confirmed`,
     },
     {
       label: "Time to restore",
@@ -203,7 +204,8 @@ function DayTable({ measures }: { measures: Measures }): ReactNode {
   );
 }
 
-/** Five measures the cards do not show, always in view, as upstream's strip shows them. */
+/** Five measures, always in view, as upstream's strip shows them, each to the same decimals as its
+ *  card and the fold. */
 function Strip({ measures }: { measures: Measures["measures"] }): ReactNode {
   const stats = [
     { label: "Deploy frequency", value: `${measures.deploy_frequency.per_day.toFixed(2)} a day` },
@@ -213,7 +215,7 @@ function Strip({ measures }: { measures: Measures["measures"] }): ReactNode {
     },
     {
       label: "Change failure rate, per pull request",
-      value: percentText(measures.change_failure_rate.per_pr.rate),
+      value: finePercentText(measures.change_failure_rate.per_pr.rate),
     },
     { label: "Time to restore", value: minutesText(measures.time_to_restore.median_minutes) },
     { label: "Rework share", value: percentText(measures.rework_share) },
@@ -232,20 +234,18 @@ function Strip({ measures }: { measures: Measures["measures"] }): ReactNode {
   );
 }
 
-/** Upstream's strip of five more measures, then its "Definitions & alternatives", folded under
- *  the cards: each measure by each of its definitions, then the window's days in a table. */
+/** Upstream's strip of five more measures, then its "Definitions & alternatives" on the gutter
+ *  under it, folded: each measure by each of its definitions, then the window's days in a table. */
 export function Definitions({ measures }: { measures: Measures }): ReactNode {
   return (
     <Collapsible className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
-        <Strip measures={measures.measures} />
-        <CollapsibleTrigger
-          render={<Button className="group/fold ml-auto" size="sm" variant="link" />}
-        >
-          <FoldMark />
-          Definitions &amp; alternatives
-        </CollapsibleTrigger>
-      </div>
+      <Strip measures={measures.measures} />
+      <CollapsibleTrigger
+        render={<Button className="group/fold self-start" size="sm" variant="link" />}
+      >
+        <FoldMark />
+        Definitions &amp; alternatives
+      </CollapsibleTrigger>
       <CollapsibleContent className="flex flex-col gap-6">
         <DefinitionFigures measures={measures.measures} />
         <DayTable measures={measures} />
