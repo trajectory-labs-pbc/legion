@@ -18,7 +18,7 @@ import {
   UPSTREAM_WEB,
 } from "./source";
 import { type Hidden, type StyleWrite, styleWrites } from "./style-writes";
-import { literal, parseScript } from "./typescript";
+import { bare, literal, parseScript } from "./typescript";
 
 export interface DesignViolation {
   file: string;
@@ -356,11 +356,11 @@ function variantOf(word: string): string {
 /**
  * Whether `words`, the classes of one element, draw a stripe. A left width draws one beside a
  * colour for every edge, unless a neutral left colour of its variant, or of none, overrides it.
- * With `bare`, a left width with no neutral colour draws one too: the edge then takes the text's
+ * With `inApp`, a left width with no neutral colour draws one too: the edge then takes the text's
  * colour, as nothing in the app gives it the border's (the UI package's parts take it from
  * `data-slot`).
  */
-function drawsStripe(words: readonly string[], stripes: StripeParts, bare = false): boolean {
+function drawsStripe(words: readonly string[], stripes: StripeParts, inApp = false): boolean {
   return words.some((width) => {
     if (!stripes.leftWidths.has(width)) return false;
     const variant = variantOf(width);
@@ -368,7 +368,7 @@ function drawsStripe(words: readonly string[], stripes: StripeParts, bare = fals
       words.some((word) => set.has(word) && [variant, ""].includes(variantOf(word)));
     if (covers(stripes.neutralLefts)) return false;
     if (words.some((word) => stripes.edgeColours.has(word))) return true;
-    return bare && !covers(stripes.neutralEdges);
+    return inApp && !covers(stripes.neutralEdges);
   });
 }
 
@@ -783,19 +783,11 @@ function doorRule(path: string, name: string): string | undefined {
 
 /** `window`, `self` or `globalThis`, or a member that is the window: `….window`, `….defaultView`. */
 function isGlobalObject(node: ts.Expression): boolean {
-  let bare = node;
-  while (
-    ts.isParenthesizedExpression(bare) ||
-    ts.isNonNullExpression(bare) ||
-    ts.isAsExpression(bare) ||
-    ts.isSatisfiesExpression(bare)
-  ) {
-    bare = bare.expression;
-  }
-  if (ts.isIdentifier(bare)) return GLOBAL_OBJECT.has(bare.text);
+  const inner = bare(node);
+  if (ts.isIdentifier(inner)) return GLOBAL_OBJECT.has(inner.text);
   return (
-    ts.isPropertyAccessExpression(bare) &&
-    (GLOBAL_OBJECT.has(bare.name.text) || bare.name.text === "defaultView")
+    ts.isPropertyAccessExpression(inner) &&
+    (GLOBAL_OBJECT.has(inner.name.text) || inner.name.text === "defaultView")
   );
 }
 
