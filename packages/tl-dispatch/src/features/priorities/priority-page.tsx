@@ -25,6 +25,7 @@ import { RecordSkeleton } from "@/loading/page-skeleton";
 import { usePageParams } from "@/navigation/hooks";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
+import { Markdown } from "@/parts/markdown";
 import { PageFailure } from "@/parts/read-view";
 import { PriorityBreadcrumb } from "@/parts/refs";
 import { useDocumentTitle } from "@/upstream/shell";
@@ -33,6 +34,12 @@ import { IssuesTable } from "@/upstream/widgets/issues-table";
 import { PriorityDescription } from "@/upstream/widgets/priority-description";
 import { PriorityMargin } from "@/upstream/widgets/priority-margin";
 import { ReadingEditorProvider } from "@/upstream/widgets/reading-editor";
+
+/** What a reader reads where no description is written, as upstream's description says. */
+const NONE_WRITTEN = "No description is written.";
+/** Upstream's line under a description the server's parser does not take whole. */
+const NOT_MARKDOWN =
+  "Dispatch cannot read this description as markdown, so it cannot be edited on this page.";
 
 /** The address prefix the work under the priority keeps its view under, as upstream's page. */
 const WORK_PREFIX = "w";
@@ -208,9 +215,18 @@ function PriorityShown({
                   Description
                 </Button>
               </div>
-              {/* Drawn while closed too where it keeps the reader's text beside it, so the notice
-                  of a refused write stays on the page. Its editor is in the read view's type. */}
-              {open || keptDescription.length > 0 ? (
+              {/* A reader who may not write reads it in the read view. A writer's editor is drawn
+                  while closed too where it keeps the reader's text beside it, so the notice of a
+                  refused write stays on the page; it is in the read view's type. */}
+              {!canWrite ? (
+                open ? (
+                  <ReadDescription
+                    description={description}
+                    exact={descriptionTreeExact}
+                    tree={descriptionTree}
+                  />
+                ) : null
+              ) : open || keptDescription.length > 0 ? (
                 <ReadingEditorProvider>
                   <PriorityDescription
                     boxed={false}
@@ -243,6 +259,36 @@ function PriorityShown({
         </div>
       </ScrollBody>
     </Frame>
+  );
+}
+
+/** The description as a reader who may not write reads it: the server's reading of it
+ *  (`description_tree`) in the read view, with upstream's line where the server's parser does not
+ *  take it whole (`exact`), or upstream's words where none is written. */
+function ReadDescription({
+  description,
+  exact,
+  tree,
+}: {
+  description: string;
+  exact: PriorityItem["priority"]["description_tree_exact"];
+  tree: PriorityItem["priority"]["description_tree"];
+}): ReactNode {
+  if (description.trim() === "")
+    return (
+      <Text render={<p />} tone="muted">
+        {NONE_WRITTEN}
+      </Text>
+    );
+  return (
+    <>
+      <Markdown markdown={description} size="reading" tree={tree} />
+      {tree !== undefined && exact === false ? (
+        <Text render={<p />} tone="muted">
+          {NOT_MARKDOWN}
+        </Text>
+      ) : null}
+    </>
   );
 }
 
