@@ -1,7 +1,8 @@
+import { FailureNotice } from "@legion/ui/blocks/failure-notice";
+import { Field, FieldRow } from "@legion/ui/blocks/field-row";
 import { SettingsSection } from "@legion/ui/blocks/settings-section";
 import { Button } from "@legion/ui/components/button";
 import { Input } from "@legion/ui/components/input";
-import { Label } from "@legion/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -31,7 +32,6 @@ import {
 } from "@/data/projects-settings";
 import { ReadFailure, readFailureOf } from "@/data/read-failure";
 import { TableSkeleton } from "@/loading/table-skeleton";
-import { FailedWriteAlert } from "@/parts/failed-write";
 import { Timestamp } from "@/upstream/widgets/timestamp";
 
 const HEADINGS = ["Key", "Name", "Default assignee", "Default repository", "Created"] as const;
@@ -129,9 +129,7 @@ function DefaultAssigneeCell({
         unread={unread}
       />
       {write.refusal === null ? null : (
-        <FailedWriteAlert
-          failure={{ note: write.refusal, retry: write.retry, retrying: write.pending }}
-        />
+        <FailureNotice note={write.refusal} retry={write.retry} retrying={write.pending} />
       )}
     </div>
   );
@@ -213,9 +211,7 @@ function DefaultRepositoryCell({
         </p>
       ) : null}
       {write.refusal === null ? null : (
-        <FailedWriteAlert
-          failure={{ note: write.refusal, retry: write.retry, retrying: write.pending }}
-        />
+        <FailureNotice note={write.refusal} retry={write.retry} retrying={write.pending} />
       )}
     </div>
   );
@@ -321,9 +317,8 @@ export function ProjectsSection(): ReactNode {
           {defaultsFault === undefined ? null : (
             <ReadFailure fault={defaultsFault} noun="the default assignees" />
           )}
-          <form className="flex flex-wrap items-end gap-3" onSubmit={submit}>
-            <div className="flex w-32 flex-col gap-1">
-              <Label htmlFor="project-key">Key</Label>
+          <FieldRow onSubmit={submit}>
+            <Field className="w-32" htmlFor="project-key" label="Key">
               <Input
                 className="font-mono"
                 disabled={create.pending}
@@ -336,9 +331,8 @@ export function ProjectsSection(): ReactNode {
                 required
                 value={key}
               />
-            </div>
-            <div className="flex min-w-40 flex-1 flex-col gap-1">
-              <Label htmlFor="project-name">Name</Label>
+            </Field>
+            <Field grow htmlFor="project-name" label="Name">
               <Input
                 disabled={create.pending}
                 id="project-name"
@@ -348,9 +342,8 @@ export function ProjectsSection(): ReactNode {
                 required
                 value={name}
               />
-            </div>
-            <div className="flex min-w-40 flex-col gap-1">
-              <Label htmlFor="project-default-assignee">Default assignee</Label>
+            </Field>
+            <Field className="min-w-40" htmlFor="project-default-assignee" label="Default assignee">
               <AssigneeSelect
                 assignee={newAssignee === "" ? undefined : newAssignee}
                 disabled={create.pending || newAssignee === ""}
@@ -359,18 +352,18 @@ export function ProjectsSection(): ReactNode {
                 onPick={setAssignee}
                 onReach={settings.wantUsers}
               />
-            </div>
+            </Field>
             <Button loading={create.pending} type="submit" variant="outline">
               New project
             </Button>
-          </form>
+          </FieldRow>
           {create.unanswered === undefined ? null : (
             <p className={MUTED} role="status">
               Project {create.unanswered} was made, but Dispatch lost its answer, so it may take a
               moment to appear.
             </p>
           )}
-          {create.failure === undefined ? null : <FailedWriteAlert failure={create.failure} />}
+          {create.failure === undefined ? null : <FailureNotice {...create.failure} />}
         </>
       )}
     </SettingsSection>

@@ -1,3 +1,5 @@
+import { FailureNotice } from "@legion/ui/blocks/failure-notice";
+import { Field, FieldRow } from "@legion/ui/blocks/field-row";
 import { SettingsSection } from "@legion/ui/blocks/settings-section";
 import { Alert, AlertDescription, AlertTitle } from "@legion/ui/components/alert";
 import {
@@ -42,7 +44,6 @@ import {
 } from "@/data/agent-tokens";
 import { ReadFailure, readFailureOf } from "@/data/read-failure";
 import { TableSkeleton } from "@/loading/table-skeleton";
-import { FailedWriteAlert } from "@/parts/failed-write";
 import { PhoneRows, RowSheet } from "@/parts/revocable";
 import { MD_VIEWPORT_QUERY, useCopyFeedback, useMediaQuery } from "@/upstream/shell";
 import { Timestamp } from "@/upstream/widgets/timestamp";
@@ -454,9 +455,8 @@ export function AgentTokensSection(): ReactNode {
         </Table>
       )}
       <form className="flex flex-col gap-4" onSubmit={submit}>
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="flex min-w-40 flex-1 flex-col gap-1">
-            <Label htmlFor="agent-token-name">Token label</Label>
+        <FieldRow>
+          <Field grow htmlFor="agent-token-name" label="Token label">
             <Input
               id="agent-token-name"
               onChange={(event) => {
@@ -467,11 +467,11 @@ export function AgentTokensSection(): ReactNode {
               required
               value={name}
             />
-          </div>
+          </Field>
           <Button loading={list.minting} type="submit" variant="outline">
             New token
           </Button>
-        </div>
+        </FieldRow>
         <TokenScopeChoices
           chosen={scopes}
           disabled={list.minting}
@@ -490,7 +490,7 @@ export function AgentTokensSection(): ReactNode {
         )}
       </RowSheet>
       <LostMintNote list={list} replaceAsk={replaceAsk} />
-      {list.mintFailure === undefined ? null : <FailedWriteAlert failure={list.mintFailure} />}
+      {list.mintFailure === undefined ? null : <FailureNotice {...list.mintFailure} />}
       {list.shown === undefined ? null : (
         <ShownToken key={list.shown.id} token={list.shown.token} />
       )}

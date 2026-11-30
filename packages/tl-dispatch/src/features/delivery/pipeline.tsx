@@ -2,6 +2,12 @@ import { MetricCard, MetricGrid } from "@legion/ui/blocks/metric-grid";
 import { EmptyState } from "@legion/ui/blocks/states";
 import { type BarKind, type BarPoint, BarSeries } from "@legion/ui/components/bar-series";
 import { Button } from "@legion/ui/components/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@legion/ui/components/collapsible";
+import { FoldMark } from "@legion/ui/components/fold-mark";
 import { Heading } from "@legion/ui/components/heading";
 import {
   Table,
@@ -30,12 +36,13 @@ import { SourceFreshness } from "@/parts/source-freshness";
 import { useDocumentTitle } from "@/upstream/shell";
 import {
   ChartSlot,
+  DaysLine,
   DeliveryHeader,
   DeliveryRead,
   ExternalLink,
   Figure,
+  KeyTone,
   minutesText,
-  PALE_TODAY,
   percentText,
   Verdict,
 } from "./measures";
@@ -73,12 +80,11 @@ function spreadPoints(
     const so = day.partial ? " (today, so far)" : "";
     const { median_minutes: median, p90_minutes: p90 } = day;
     if (median === null || p90 === null) {
-      return { kind: "empty", label: `${dayText(day.day)}${so}: no ${noun}`, partial: day.partial };
+      return { kind: "empty", label: `${dayText(day.day)}${so}: no ${noun}` };
     }
     return {
       kind: verdict(median, target),
       label: `${dayText(day.day)}${so}: median ${minutesText(median)}, p90 ${minutesText(p90)}, ${count(day.n, noun.replace(/s$/, ""), noun)}`,
-      partial: day.partial,
       value: median,
       behind: { value: p90, kind: verdict(p90, target) },
     };
@@ -171,8 +177,8 @@ function RunCard({
               const so = day.partial ? " (today, so far)" : "";
               const label = `${dayText(day.day)}${so}: ${day.success_rate === null ? "no runs" : `${percentText(day.success_rate)} success`}`;
               return day.success_rate === null
-                ? { kind: "empty", label, partial: day.partial }
-                : { kind: "neutral", label, partial: day.partial, value: day.success_rate };
+                ? { kind: "empty", label }
+                : { kind: "neutral", label, value: day.success_rate };
             })}
           />
         )}
@@ -224,8 +230,7 @@ function LeadTimeCard({
         target={target}
       />
       <Text data-slot="pipeline-judged" render={<p />} size="caption" tone="muted">
-        {longest ? "Longest" : "Median"} today {minutesText(todayValue)}, 7 days{" "}
-        <Text tone={met === false ? "danger" : "default"}>{minutesText(week)}</Text>
+        {longest ? "Longest" : "Median"} today {minutesText(todayValue)}, 7 days {minutesText(week)}
       </Text>
       <Text render={<p />} size="caption" tone="muted">
         {longest
@@ -393,9 +398,12 @@ function FailingJobs({
 export function PipelineDays({
   days,
   answeredAt,
+  end,
 }: {
   days: readonly string[];
   answeredAt: number;
+  /** What follows on the line, such as the sources' freshness. */
+  end?: ReactNode;
 }): ReactNode {
   const first = days[0];
   const last = days.at(-1);
@@ -404,9 +412,9 @@ export function PipelineDays({
       ? "Last 7 days (UTC)"
       : `Last 7 days, ${dayText(first)} – ${dayText(last)} (UTC)`;
   return (
-    <Text className="px-gutter pt-3" data-slot="pipeline-days" size="caption" tone="muted">
+    <DaysLine end={end} slot="pipeline-days">
       {answeredAt > 0 ? `${span} · Answered ${ANSWERED.format(answeredAt)}` : span}
-    </Text>
+    </DaysLine>
   );
 }
 
@@ -418,12 +426,7 @@ export function PipelineBody({ data }: { data: DeliveryPipelineResponse }): Reac
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-gutter py-6 *:shrink-0">
       <div className="flex flex-col gap-3">
-        <Text data-slot="pipeline-note" render={<p />} size="caption" tone="muted">
-          Each day holds the runs that started on it. The timeline's window and filters do not apply
-          here. Times are wall clock. Success is the share of runs that passed, of those that passed
-          or failed; cancelled runs and jobs are counted beside it, not in it.
-        </Text>
-        <MetricGrid label="Pipeline measures">
+        <MetricGrid className="*:auto-rows-fr" label="Pipeline measures">
           <RunCard
             detail="PR checks on a pull request, from the run's start to its last job"
             timing={checks.run}
@@ -463,9 +466,37 @@ export function PipelineBody({ data }: { data: DeliveryPipelineResponse }): Reac
             title="PR open to merge"
           />
         </MetricGrid>
-        <Text data-slot="pipeline-key" render={<p />} size="caption" tone="muted">
-          {PALE_TODAY}
+        <Text
+          className="flex flex-wrap items-center gap-x-3 gap-y-1"
+          data-slot="pipeline-key"
+          render={<p />}
+          size="caption"
+          tone="muted"
+        >
+          <KeyTone swatch="bg-track">Faint: the p90, behind each median</KeyTone>
+          <span>Each card's last bar is today, so far</span>
         </Text>
+        <Collapsible className="flex flex-col gap-2">
+          <CollapsibleTrigger
+            render={<Button className="group/fold self-start" size="sm" variant="link" />}
+          >
+            <FoldMark />
+            Definitions
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <Text
+              className="max-w-180"
+              data-slot="pipeline-note"
+              render={<p />}
+              size="caption"
+              tone="muted"
+            >
+              Each day holds the runs that started on it. The timeline's window and filters do not
+              apply here. Times are wall clock. Success is the share of runs that passed, of those
+              that passed or failed; cancelled runs and jobs are counted beside it, not in it.
+            </Text>
+          </CollapsibleContent>
+        </Collapsible>
       </div>
       <SlowestJobs jobs={checks.slowest_jobs} />
       <FailingJobs jobs={checks.failing_jobs} now={now} />
@@ -502,9 +533,12 @@ export function PipelinePage(): ReactNode {
       <DeliveryRead noun="the pipeline" read={read} setUp={<PipelineSetUp />}>
         {(data) => (
           <>
-            <PipelineDays answeredAt={answeredAt} days={data.days ?? []} />
+            <PipelineDays
+              answeredAt={answeredAt}
+              days={data.days ?? []}
+              end={<SourceFreshness freshness={data.freshness} readAtMs={answeredAt} />}
+            />
             <PipelineBody data={data} />
-            <SourceFreshness freshness={data.freshness} readAtMs={answeredAt} />
           </>
         )}
       </DeliveryRead>

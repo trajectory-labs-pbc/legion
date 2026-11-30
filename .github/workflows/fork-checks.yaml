@@ -73,6 +73,9 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Type-check
         run: bun run typecheck
+      # The stricter flags, counted only in this package's files: upstream's source does not pass them.
+      - name: Type-check with the strict flags
+        run: bun run check:strict-types
       - name: Lint
         run: bun run lint
       # A pin hashed again, renamed or removed since the pull request's base names its outcome and
