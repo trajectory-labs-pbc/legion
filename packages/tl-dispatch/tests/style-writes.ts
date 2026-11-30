@@ -61,7 +61,7 @@ function member(
 const isStyle = (node: ts.Expression | undefined, name: string) => member(node)?.name === name;
 
 /**
- * Whether an object is a style, as main's reader takes one: the `style` prop's, one whose type
+ * Whether an object is a style, by one test, wider than main's: the `style` prop's, one whose type
  * holds `CSSProperties` in its text, one under a variable or a key named as a style, or a value
  * of another style, as `Record<string, CSSProperties>` holds.
  */
