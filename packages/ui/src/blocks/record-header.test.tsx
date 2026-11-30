@@ -6,6 +6,8 @@ import { HeaderStartContext } from "#registry/legion/lib/header-start";
 import {
   recordBodyClass,
   recordFrameClass,
+  recordOutlineClass,
+  recordOutlineFrameClass,
   recordPanelColumnClass,
 } from "#registry/legion/lib/record-frame";
 
@@ -62,7 +64,11 @@ describe("RecordHeader", () => {
     );
     const outline = render(<RecordFrameSkeleton side="outline" />).container;
     expect(classes(outline.querySelector("[data-slot=outline-skeleton]"))).toEqual(
-      expect.arrayContaining(["w-56", "hidden", "xl:block"])
+      recordOutlineClass.split(" ")
+    );
+    // The frame the outline asks for its room, as the record's own.
+    expect(classes(outline.querySelector("[data-slot=record-frame-skeleton]"))).toContain(
+      recordOutlineFrameClass
     );
   });
 

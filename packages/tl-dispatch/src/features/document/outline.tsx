@@ -1,14 +1,16 @@
 import type { OutlineItem } from "@legion/ui/blocks/outline";
+import { Button } from "@legion/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@legion/ui/components/dropdown-menu";
+import { recordOutlineElsewhereClass } from "@legion/ui/lib/record-frame";
 import { TableOfContentsIcon } from "lucide-react";
 import { type ReactNode, type RefObject, useEffect, useState } from "react";
 
-import { HeaderButton } from "@/parts/view-header";
+import { LabelTooltip } from "@/commands/hotkey-tooltip";
 
 /** A heading the page painted, as its outline lists it. */
 export interface PaintedHeading extends OutlineItem {
@@ -106,7 +108,8 @@ export function useHeadingInView(
   return current;
 }
 
-/** The outline below 1280 px, where it has no column: a Contents menu in the header. */
+/** The outline where it has no room beside the text: a Contents menu in the header, its glyph
+ *  alone, so the breadcrumb beside it keeps its words; its tooltip names it. */
 export function ContentsMenu({
   headings,
   onPick,
@@ -116,9 +119,21 @@ export function ContentsMenu({
 }): ReactNode {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        render={<HeaderButton className="xl:hidden" icon={TableOfContentsIcon} label="Contents" />}
-      />
+      <LabelTooltip label="Contents">
+        <DropdownMenuTrigger
+          render={
+            <Button
+              aria-label="Contents"
+              className={recordOutlineElsewhereClass}
+              data-hit-area
+              size="icon-sm"
+              variant="ghost"
+            />
+          }
+        >
+          <TableOfContentsIcon aria-hidden />
+        </DropdownMenuTrigger>
+      </LabelTooltip>
       <DropdownMenuContent align="end" className="max-w-80 min-w-56">
         {headings.map((heading) => (
           <DropdownMenuItem

@@ -49,9 +49,9 @@ function OpenAsks({ asks }: { asks: readonly Ask[] }): ReactNode {
   return asks.map((ask) => <DocumentAsk ask={ask} key={ask.id} />);
 }
 
-/** The document's headings at its right from 1280 px, the section in view marked; a click
- *  scrolls to its heading. A document with fewer headings keeps the column, empty, so its title
- *  stays where the skeleton drew it (IV2). */
+/** The document's headings at its right where the record keeps the text's measure beside them,
+ *  the section in view marked; a click scrolls to its heading. A document with fewer headings
+ *  keeps the column, empty, so its title stays where the skeleton drew it (IV2). */
 function OutlineColumn({
   article,
   headings,
@@ -63,11 +63,11 @@ function OutlineColumn({
 }): ReactNode {
   const current = useHeadingInView(article, headings);
   if (headings.length < OUTLINE_LEAST) {
-    return <div aria-hidden className={cn(recordOutlineClass, "hidden xl:block")} />;
+    return <div aria-hidden className={recordOutlineClass} />;
   }
   return (
     <Outline
-      className={cn(recordOutlineClass, "sticky top-6 hidden self-start xl:flex")}
+      className={cn(recordOutlineClass, "sticky top-6 self-start")}
       current={current}
       items={headings}
       onPick={onPick}
@@ -79,7 +79,8 @@ function OutlineColumn({
  * A project document's read view: its Markdown at the reading size, less an opening heading that
  * repeats the title, each open ask after the
  * section it quotes (or at the top when it quotes none), and, once it has three headings, an
- * outline of them at the right from 1280 px and a Contents menu below. An address that names a
+ * outline of them at the right where it fits beside the text, and a Contents menu where it does
+ * not. An address that names a
  * heading (`#id`) opens at it, and a pick names its heading in the address. Edit opens upstream's
  * live editor on the same address.
  */

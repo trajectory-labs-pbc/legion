@@ -112,6 +112,38 @@ const one = (selector: string): Element => {
   return found;
 };
 
+/** One heading of each level, then a line of text. */
+const HEADINGS = ["# Page", "", "## Section", "", "### Group", "", "#### Step", "", "Words."].join(
+  "\n"
+);
+
+const SEMIBOLD = "var(--font-weight-semibold)";
+
+/** A theme token's size in px, as the compiled stylesheet sets it on the root. */
+async function tokenPx(value: string | undefined): Promise<number> {
+  const token = /^var\((--text-[a-z0-9]+)\)$/.exec(value ?? "")?.at(1);
+  if (token === undefined) throw new Error(`not a text token: ${value}`);
+  const size = await restingValue(document.documentElement, [token]);
+  const rem = /^([0-9.]+)rem$/.exec(size ?? "")?.at(1);
+  if (rem === undefined) throw new Error(`${token} is not in rem: ${size}`);
+  return Number(rem) * 16;
+}
+
+/** Each heading level's drawn size in px, and the weights they are drawn in. */
+async function headingSizes() {
+  const sizeOf = async (tag: string) => tokenPx(await restingValue(one(tag), ["font-size"]));
+  const weights = await Promise.all(
+    ["h1", "h2", "h3", "h4"].map((tag) => restingValue(one(tag), ["font-weight"]))
+  );
+  return {
+    h1: await sizeOf("h1"),
+    h2: await sizeOf("h2"),
+    h3: await sizeOf("h3"),
+    h4: await sizeOf("h4"),
+    weights: [...new Set(weights)],
+  };
+}
+
 const MARGIN_TOP = ["margin-top", "margin-block", "margin"];
 const MARGIN_BOTTOM = ["margin-bottom", "margin-block", "margin"];
 const STEP = "calc(var(--spacing) * 3)";
@@ -135,11 +167,24 @@ describe("Markdown", () => {
     expect(await restingValue(part, ["line-height"])).toBe("var(--leading-relaxed)");
   });
 
-  test("MDV-14 a heading in a compact body is bold text at the body's own size", async () => {
-    await draw("compact");
-    const heading = one("h2");
-    expect(await restingValue(heading, ["font-size"])).toBe("inherit");
-    expect(await restingValue(heading, ["font-weight"])).toBe("600");
+  test("MDV-14 each heading is semibold and larger than the one under it: h2 above the body's size, h3 at it, and a compact body's one step down", async () => {
+    await draw("reading", undefined, HEADINGS);
+    const reading = await headingSizes();
+    mounted.splice(0).at(0)?.unmount();
+    await draw("compact", undefined, HEADINGS);
+    const compact = await headingSizes();
+    // A reading body is 16 px; a compact one is the 14 px of the chat and the card around it.
+    expect(reading).toEqual({ h1: 20, h2: 18, h3: 16, h4: 16, weights: [SEMIBOLD] });
+    expect(compact).toEqual({ h1: 18, h2: 16, h3: 14, h4: 14, weights: [SEMIBOLD] });
+    for (const [body, sizes] of [
+      [16, reading],
+      [14, compact],
+    ] as const) {
+      expect(sizes.h2).toBeGreaterThan(body);
+      expect(sizes.h3).toBeGreaterThanOrEqual(body);
+      expect(sizes.h1).toBeGreaterThan(sizes.h2);
+      expect(sizes.h2).toBeGreaterThan(sizes.h3);
+    }
   });
 
   test("MDV-15 each heading carries an id made from its words and a block id, and a jump to it stops 64 px under the top", async () => {
@@ -234,16 +279,28 @@ describe("Markdown", () => {
     expect(await restingValue(second, ["border-top-width"])).toBe("var(--border-width)");
   });
 
-  test("MDV-22 a table's rows are 36 px, its edge cells on the text's edges, and it scrolls in its own box", async () => {
+  test("MDV-22 a table's rows are the row token's 32 px, its edge cells on the text's edges, and it scrolls in its own box", async () => {
     await draw("reading");
     const table = one("table");
     expect(await restingValue(table, ["display"])).toBe("block");
     expect(await restingValue(table, ["overflow-x"])).toBe("auto");
     expect(await restingValue(table, ["max-width"])).toBe("100%");
     const cell = one("td + td");
-    expect(await restingValue(cell, ["padding-block", "padding-top"])).toBe(
-      "calc(var(--spacing) * 2)"
-    );
+    // A 20 px line, 6 px over and under it, in a row at least the row token high (`h-row`, which
+    // the theme inlines).
+    for (const each of [cell, one("th")]) {
+      expect(await restingValue(each, ["height"])).toBe("calc(var(--spacing) * 8)");
+      expect(await restingValue(each, ["padding-block", "padding-top"])).toBe(
+        "calc(var(--spacing) * 1.5)"
+      );
+    }
+    // The engine paints a cell's words as a paragraph, which adds no step of its own.
+    const cellWords = document.querySelectorAll(".dispatch-markdown :is(th, td) > p");
+    expect(cellWords.length).toBeGreaterThan(0);
+    for (const words of cellWords) {
+      expect(await restingValue(words, MARGIN_TOP)).toBe("0px");
+      expect(await restingValue(words, MARGIN_BOTTOM)).toBe("0px");
+    }
     expect(await restingValue(one("td"), ["padding-inline-start", "padding-left"])).toBe("0px");
     expect(await restingValue(cell, ["padding-inline-end", "padding-right"])).toBe("0px");
   });
@@ -265,6 +322,18 @@ describe("Markdown", () => {
     const bar = one("pre > [data-code-bar] [data-slot='code-block-bar']");
     // A screen reader reaches the language and the copy before the code they belong to.
     expect(one("pre").firstElementChild === bar.parentElement).toBe(true);
+    // A row of its own over the code, never on its first line: the language at its start, the
+    // copy at its end, and a line under it.
+    expect(await restingValue(one("pre > [data-code-bar]"), ["display"])).toBe("block");
+    expect(await restingValue(bar, ["position"])).toBeUndefined();
+    expect(await restingValue(bar, ["display"])).toBe("flex");
+    expect(await restingValue(bar, ["justify-content"])).toBe("space-between");
+    expect(await restingValue(bar, ["border-bottom-width"])).toBe("var(--border-width)");
+    expect(await restingValue(bar, ["border-color"])).toBe("var(--border)");
+    expect(bar.firstElementChild?.getAttribute("data-slot")).toBe("code-block-language");
+    expect(bar.lastElementChild?.querySelector("button")?.getAttribute("aria-label")).toBe(
+      "Copy code"
+    );
     expect(bar.querySelector("[data-slot='code-block-language']")?.textContent).toBe("sh");
     await userEvent.click(screen.getByRole("button", { name: "Copy code" }));
     expect(copied).toEqual(["make release"]);

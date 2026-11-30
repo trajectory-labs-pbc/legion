@@ -415,12 +415,17 @@ async function recipeDeclarations(recipe: string): Promise<string[]> {
   return classes.flatMap((name) => declarationsAt(css, `@layer utilities > .${name}`)).sort();
 }
 
-// A Markdown body's reading text and its three heading levels, and the recipe each one takes.
+// A Markdown body's reading text and its three heading levels in each body, and the recipe
+// each one takes: a reading h2 and a compact h1 at 18 px, between the page's and the section's.
+const BETWEEN = "text-lg font-semibold tracking-tight";
 const PROSE_RECIPES: readonly (readonly [string, string])[] = [
   ['.legion-markdown[data-size="reading"]', textVariants({ size: "reading" })],
   ['.legion-markdown[data-size="reading"] h1', headingVariants({ size: "page" })],
-  ['.legion-markdown[data-size="reading"] h2', headingVariants({ size: "section" })],
-  ['.legion-markdown[data-size="reading"] :where(h3, h4)', headingVariants({ size: "group" })],
+  ['.legion-markdown[data-size="reading"] h2', BETWEEN],
+  ['.legion-markdown[data-size="reading"] :where(h3, h4)', headingVariants({ size: "section" })],
+  ['.legion-markdown[data-size="compact"] h1', `${BETWEEN} wrap-anywhere`],
+  ['.legion-markdown[data-size="compact"] h2', headingVariants({ size: "section" })],
+  ['.legion-markdown[data-size="compact"] :where(h3, h4)', headingVariants({ size: "group" })],
 ];
 
 describe("the prose stylesheet", () => {

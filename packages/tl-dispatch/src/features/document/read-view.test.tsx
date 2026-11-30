@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, describe, expect, spyOn, test } from "bun:test";
-import { recordOutlineClass } from "@legion/ui/lib/record-frame";
+import { recordBodyClass, recordOutlineClass } from "@legion/ui/lib/record-frame";
+import { textBoxClass } from "@legion/ui/lib/typography";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
@@ -300,17 +301,50 @@ describe("DocumentReadView", () => {
     expect(scrolled.map((element) => element.textContent)).toEqual(["Build"]);
   });
 
-  test("below 1280 px the header's Contents menu lists the headings, and a pick scrolls to one", async () => {
+  test("the outline shows beside the text only where the record keeps the text's measure beside it, and the Contents menu only where it does not", async () => {
+    await draw(HANDBOOK);
+    await waitFor(() => outline() !== null);
+    const contents = await screen.findByRole("button", { name: "Contents" });
+    // The record's frame is the container both ask, so an open margin narrows what they read.
+    const frame = document.querySelector('[data-slot="record-view"]');
+    expect(frame?.classList).toContain("@container/record");
+    expect(frame?.contains(contents)).toBe(true);
+    // The text's 720 px measure, the body's gap and the outline's width, between the gutters.
+    const step = (classes: string, prefix: string) =>
+      Number(
+        classes
+          .split(" ")
+          .find((name) => name.startsWith(prefix))
+          ?.slice(prefix.length)
+      ) * 4;
+    const least =
+      2 * 24 +
+      step(textBoxClass, "*:max-w-") +
+      step(recordBodyClass, "gap-") +
+      step(recordOutlineClass, "w-");
+    expect(least).toBe(1024);
+    const at = `@min-[${least / 16}rem]/record:`;
+    expect(outline()?.classList).toContain("hidden");
+    expect(outline()?.classList).toContain(`${at}flex`);
+    expect(contents.classList).toContain(`${at}hidden`);
+    for (const name of contents.classList) expect(name.startsWith("xl:")).toBe(false);
+  });
+
+  test("the header's Contents menu, its glyph alone, lists the headings, a ### set in, and a pick scrolls to one", async () => {
     await draw(HANDBOOK);
     const contents = await screen.findByRole("button", { name: "Contents" });
-    expect(contents.classList.contains("xl:hidden")).toBe(true);
+    // Its glyph alone, so the breadcrumb beside it keeps its words.
+    expect(contents.textContent).toBe("");
+    expect(contents.querySelector("svg")).not.toBeNull();
     await userEvent.click(contents);
     const items = await screen.findAllByRole("menuitem");
     expect(items.map((item) => item.textContent)).toEqual(["Install", "Build", "Usage"]);
-    expect(items.map((item) => item.getAttribute("data-inset") === "true")).toEqual([
-      false,
-      true,
-      false,
+    const start = ["padding-inline-start", "padding-left", "padding-inline"];
+    const starts = await Promise.all(items.map((item) => restingValue(item, start)));
+    expect(starts).toEqual([
+      "calc(var(--spacing) * 2)",
+      "calc(var(--spacing) * 8)",
+      "calc(var(--spacing) * 2)",
     ]);
     const scrolled = watchScrolls();
     await userEvent.click(items[1] ?? document.body);

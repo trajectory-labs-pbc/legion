@@ -73,7 +73,7 @@ function DropdownMenuItem({
   return (
     <MenuPrimitive.Item
       data-slot="dropdown-menu-item"
-      data-inset={inset}
+      data-inset={inset || undefined}
       data-variant={variant}
       className={cn(ITEM_CLASS, DESTRUCTIVE_CLASS, className)}
       {...props}
@@ -150,7 +150,7 @@ function DropdownMenuLabel({
   return (
     <MenuPrimitive.GroupLabel
       data-slot="dropdown-menu-label"
-      data-inset={inset}
+      data-inset={inset || undefined}
       className={cn(
         "px-2 py-1.5 text-xs font-medium text-muted-foreground data-[inset]:pl-8",
         className
@@ -188,7 +188,7 @@ function DropdownMenuSubTrigger({
   return (
     <MenuPrimitive.SubmenuTrigger
       data-slot="dropdown-menu-sub-trigger"
-      data-inset={inset}
+      data-inset={inset || undefined}
       className={cn(
         ITEM_CLASS,
         "data-popup-open:bg-accent data-popup-open:text-accent-foreground data-popup-open:inset-ring data-popup-open:inset-ring-muted-foreground",

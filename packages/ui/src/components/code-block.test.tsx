@@ -22,7 +22,7 @@ describe("CodeBlock", () => {
     expect(screen.getByText("long").parentElement?.className).toContain("whitespace-pre-wrap");
   });
 
-  it("holds a bar over its top end, with the language and the actions", () => {
+  it("holds a bar as its first row, the language at its start and the actions at its end, with a line under it", () => {
     render(
       <CodeBlock>
         <CodeBlockBar language="ts">
@@ -34,11 +34,16 @@ describe("CodeBlock", () => {
     const block = document.querySelector('[data-slot="code-block"]');
     const bar = document.querySelector('[data-slot="code-block-bar"]');
     expect(block?.className.split(" ")).toContain("relative");
-    expect(bar?.className.split(" ")).toEqual(
-      expect.arrayContaining(["absolute", "end-2", "top-2"])
+    const classes = bar?.className.split(" ") ?? [];
+    expect(classes).toEqual(
+      expect.arrayContaining(["flex", "justify-between", "border-b", "border-border"])
     );
-    expect(bar?.querySelector('[data-slot="code-block-language"]')?.textContent).toBe("ts");
-    expect(screen.getByRole("button", { name: "Copy" }).parentElement === bar).toBe(true);
+    expect(classes).not.toContain("absolute");
+    expect(bar?.firstElementChild?.getAttribute("data-slot")).toBe("code-block-language");
+    expect(bar?.firstElementChild?.textContent).toBe("ts");
+    const actions = screen.getByRole("button", { name: "Copy" }).parentElement;
+    expect(actions?.parentElement === bar && actions === bar?.lastElementChild).toBe(true);
+    expect(actions?.className.split(" ")).toContain("ms-auto");
   });
 
   it("names no language when it has none", () => {

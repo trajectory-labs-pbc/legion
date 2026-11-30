@@ -35,7 +35,7 @@ export const textVariants = cva("", {
       // A large number, such as a metric's value: its weight and figures are part of its size.
       figure: "text-base font-semibold tabular-nums",
       // Reading text (TY9): a description, a spec, a document, an ask's question. Its headings are
-      // 20, 16 and 14 px, the page, section and group headings, so none is larger than its
+      // 20, 18 and 16 px, so a section's stands above the text and none is larger than its
       // record's title; the column sets its measure.
       reading: "text-base leading-relaxed",
     },

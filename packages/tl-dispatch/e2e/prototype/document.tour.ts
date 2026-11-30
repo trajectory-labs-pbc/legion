@@ -1,6 +1,8 @@
 // The prototype's document surface: a long document's read view, with its type scale, a list, a
-// quote, a table, highlighted code with its bar, and its outline (from 1280 px) or its Contents
-// menu (below), photographed at the phone, tablet and laptop widths.
+// quote, a table, highlighted code with its bar, and its outline where the record keeps the text's
+// measure beside it or its Contents menu where it does not, photographed at the phone, tablet and
+// laptop widths. At 1280 px the margin is open, which leaves no room for the outline, until the
+// last stop hides it.
 import { randomBytes } from "node:crypto";
 import { createProject, createProjectDocument } from "../../../dispatch/e2e/api";
 import { expect, type Page } from "../test";
@@ -9,7 +11,7 @@ import type { TourSurface } from "./tour-stop";
 
 const AGENT = { as: "agent" } as const;
 
-/** The widths the read view changes at: a phone, the header's 768 px and the outline's 1280 px. */
+/** The widths the read view changes at: a phone, the header's 768 px and the margin's 1280 px. */
 const WIDTHS = [390, 768, 1280] as const;
 
 const DOCUMENT = [
@@ -61,12 +63,15 @@ async function drawn(page: Page): Promise<void> {
   await expect(view.locator("article table")).toBeAttached();
 }
 
-/** From 1280 px the outline is beside the text; below it the header holds the Contents menu. */
-async function outlined(page: Page): Promise<void> {
-  const wide = (page.viewportSize()?.width ?? 0) >= 1280;
+/** The text's measure, which the outline leaves it whole. */
+const MEASURE = 720;
+
+/** The outline is beside the text where the record has room for both, and the text keeps its
+ *  measure; elsewhere the header holds the Contents menu. */
+async function outlined(page: Page, beside: boolean): Promise<void> {
   const outline = page.getByRole("navigation", { name: "Outline" });
   const contents = page.getByRole("button", { name: "Contents" });
-  if (wide) {
+  if (beside) {
     await expect(outline).toBeVisible();
     await expect(outline.getByRole("button")).toHaveText([
       "Before you start",
@@ -75,6 +80,8 @@ async function outlined(page: Page): Promise<void> {
       "Stopping a release",
     ]);
     await expect(contents).toBeHidden();
+    const text = await page.getByTestId("document-read-view").locator("article").boundingBox();
+    expect(text?.width, "the text beside the outline keeps its measure").toBe(MEASURE);
   } else {
     await expect(outline).toBeHidden();
     await expect(contents).toBeVisible();
@@ -94,13 +101,14 @@ export const tour: TourSurface = {
         name: "reading",
         path,
         widths: WIDTHS,
+        // At 1280 px the open margin leaves the text no room for the outline beside it.
         ready: async (page) => {
           await drawn(page);
-          await outlined(page);
+          await outlined(page, false);
         },
       },
       {
-        // Below 1280 px the outline is the header's Contents menu.
+        // Where the outline has no room, it is the header's Contents menu.
         name: "contents",
         path,
         widths: [390, 768],
@@ -118,6 +126,21 @@ export const tour: TourSurface = {
         ready: async (page) => {
           await drawn(page);
           await expect(page.getByRole("heading", { name: "Where it goes first" })).toBeInViewport();
+        },
+      },
+      {
+        // With the margin hidden the record has room, and the outline stands beside the text. The
+        // margin stays hidden for the rest of this browser's visit, so this stop is the last.
+        name: "outline",
+        path,
+        widths: [1280],
+        ready: async (page) => {
+          await drawn(page);
+          await outlined(page, false);
+        },
+        open: async (page) => {
+          await page.getByRole("button", { name: "Hide margin" }).click();
+          await outlined(page, true);
         },
       },
     ];

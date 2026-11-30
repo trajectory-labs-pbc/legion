@@ -1,9 +1,10 @@
 /* A Markdown body's typography: the HTML a Markdown engine paints inside an element that has the
-   `legion-markdown` class and a `data-size`. `reading` is the reading recipe (TY9), with the page,
-   section and group headings; `compact` keeps the size of the text around it, as in a card or a
-   chat turn. The rules sit outside every layer, and each names the class and the attribute, so
-   they outrank a typography plugin's one-class `.prose :where(…)` rules. A rule that applies a
-   recipe of lib/typography.ts applies nothing else, and styles.test.ts holds the two equal. */
+   `legion-markdown` class and a `data-size`. `reading` is the reading recipe (TY9); `compact`
+   keeps the size of the text around it, as in a card or a chat turn. Each level of heading is
+   semibold and larger than the one under it, a compact body's a step under a reading body's. The
+   rules sit outside every layer, and each names the class and the attribute, so they outrank a
+   typography plugin's one-class `.prose :where(…)` rules. styles.test.ts holds each heading rule
+   and the reading body's to their recipes, and nothing else. */
 
 .legion-markdown[data-size] {
   @apply text-foreground;
@@ -13,9 +14,8 @@
   @apply text-base leading-relaxed;
 }
 
-/* The page, section and group headings, each 24 px under the text before it and 12 px over its
-   own (GP4), so it reads with the text it heads. A heading in a compact body is bold text at the
-   body's own size. */
+/* A reading body's headings, each 24 px under the text before it and 12 px over its own (GP4), so
+   it reads with the text it heads. */
 .legion-markdown[data-size="reading"] :where(h1, h2, h3, h4) {
   @apply mt-6 mb-3 scroll-mt-16 text-foreground;
 }
@@ -25,10 +25,23 @@
 }
 
 .legion-markdown[data-size="reading"] h2 {
-  @apply text-base font-semibold tracking-tight;
+  @apply text-lg font-semibold tracking-tight;
 }
 
 .legion-markdown[data-size="reading"] :where(h3, h4) {
+  @apply text-base font-semibold tracking-tight;
+}
+
+/* A compact body's headings, each a step under the reading body's. */
+.legion-markdown[data-size="compact"] h1 {
+  @apply text-lg font-semibold tracking-tight wrap-anywhere;
+}
+
+.legion-markdown[data-size="compact"] h2 {
+  @apply text-base font-semibold tracking-tight;
+}
+
+.legion-markdown[data-size="compact"] :where(h3, h4) {
   @apply text-sm font-semibold tracking-tight;
 }
 
@@ -83,13 +96,18 @@
 }
 
 /* A code block: the code block's look, the muted fill with the `md` corner and no edge (SU3).
-   Its code scrolls inside it, so its bar (`CodeBlockBar`) stays over its top end. */
+   Its bar (`CodeBlockBar`) is a row of its own over the code, and its code scrolls under it. */
 .legion-markdown[data-size] pre {
   @apply relative overflow-hidden rounded-md border-0 bg-muted p-0 font-mono text-xs text-foreground;
 }
 
 .legion-markdown[data-size] pre > code {
   @apply block overflow-x-auto p-3;
+}
+
+/* The element a code block's bar is drawn into, at the block's start. */
+.legion-markdown[data-size] pre > [data-code-bar] {
+  @apply block;
 }
 
 /* A code block's code takes the block's size and line, never a smaller code rule of its own. */
@@ -138,9 +156,9 @@
   color: var(--danger);
 }
 
-/* A table, as the Table component draws one: 36 px rows whose cells wrap, the first and last
-   cells on the text's edges, the header muted, and a hairline under it and between the rows. A
-   wide table scrolls inside its own box, never the page. */
+/* A table, as the Table component draws one: rows the row token high whose cells wrap, the
+   first and last cells on the text's edges, the header muted, and a hairline under it and between
+   the rows. A wide table scrolls inside its own box, never the page. */
 .legion-markdown[data-size] table {
   @apply block max-w-full overflow-x-auto border-collapse text-sm;
 }
@@ -150,7 +168,12 @@
 }
 
 .legion-markdown[data-size] :where(th, td) {
-  @apply border-0 px-3 py-2 text-start align-top;
+  @apply h-row border-0 px-3 py-1.5 text-start align-top;
+}
+
+/* The engine paints a cell's words as a paragraph, which adds no step of its own. */
+.legion-markdown[data-size] :where(th, td) > :where(p) {
+  @apply my-0;
 }
 
 .legion-markdown[data-size] :where(th, td):first-child {

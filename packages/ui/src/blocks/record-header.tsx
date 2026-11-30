@@ -7,6 +7,7 @@ import {
   recordBodyClass,
   recordFrameClass,
   recordOutlineClass,
+  recordOutlineFrameClass,
   recordPanelColumnClass,
 } from "#registry/legion/lib/record-frame";
 import { textBoxCentred, textBoxClass } from "#registry/legion/lib/typography";
@@ -34,7 +35,10 @@ function RecordHeader({ breadcrumb, end }: { breadcrumb: ReactNode; end?: ReactN
  *  `RecordView`, so the first paint loads the frame's classes and not the view. */
 function RecordFrameSkeleton({ side }: { side?: "panel" | "outline" }) {
   return (
-    <div className={recordFrameClass} data-slot="record-frame-skeleton">
+    <div
+      className={cn(recordFrameClass, side === "outline" && recordOutlineFrameClass)}
+      data-slot="record-frame-skeleton"
+    >
       <div className={cn(headerBarClass, "col-start-1 row-start-1")}>
         {useHeaderStart()}
         <Skeleton className="h-3 w-40" />
@@ -47,7 +51,7 @@ function RecordFrameSkeleton({ side }: { side?: "panel" | "outline" }) {
           <Skeleton className="h-5 w-2/3" />
         </div>
         {side === "outline" ? (
-          <div className={cn("hidden xl:block", recordOutlineClass)} data-slot="outline-skeleton" />
+          <div className={recordOutlineClass} data-slot="outline-skeleton" />
         ) : null}
       </div>
     </div>

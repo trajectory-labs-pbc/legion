@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 import { textVariants } from "#registry/legion/lib/typography";
 
 /** A block of code or of a tool's raw text: monospaced on the muted fill, in the text's colour. A
- *  `CodeBlockBar` in it sits over its top end. */
+ *  `CodeBlockBar` in it is its first row. */
 function CodeBlock({
   size = "default",
   className,
@@ -49,8 +49,9 @@ function CodeBlockContent({
   );
 }
 
-/** A code block's bar, over its top end: its language as a muted caption, then its actions (a
- *  `CopyButton`). Its block is a `CodeBlock`, or any element placed `relative`. */
+/** A code block's bar, a row of its own over the code with a line under it, so it never covers
+ *  the code: its language as a muted caption at its start, its actions (a `CopyButton`) at its
+ *  end. */
 function CodeBlockBar({
   language,
   className,
@@ -60,7 +61,10 @@ function CodeBlockBar({
   return (
     <div
       data-slot="code-block-bar"
-      className={cn("absolute end-2 top-2 flex items-center gap-1 select-none", className)}
+      className={cn(
+        "flex items-center justify-between gap-2 border-b border-border py-0.5 ps-3 pe-1 select-none",
+        className
+      )}
       {...props}
     >
       {language === undefined ? null : (
@@ -71,7 +75,7 @@ function CodeBlockBar({
           {language}
         </span>
       )}
-      {children}
+      <div className="ms-auto flex items-center gap-1">{children}</div>
     </div>
   );
 }

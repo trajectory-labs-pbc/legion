@@ -25,5 +25,13 @@ export const recordPanelColumnClass =
 export const recordBodyClass =
   "col-start-1 row-start-2 flex min-h-0 min-w-0 items-start gap-8 overflow-y-auto px-gutter py-6";
 
-/** The outline's width beside the text, from 1280 px (`xl`). */
-export const recordOutlineClass = "w-56 shrink-0";
+/** A record's frame that holds an outline: a container, so the outline asks the room the record
+ *  has, which an open margin narrows, and not the viewport's. */
+export const recordOutlineFrameClass = "@container/record";
+
+/** The outline's column beside the text, 224 px, where the record keeps the text's 720 px measure
+ *  beside it: 24 + 720 + 32 + 224 + 24 = 1024 px. */
+export const recordOutlineClass = "hidden w-56 shrink-0 @min-[64rem]/record:flex";
+
+/** What stands in for the outline where it has no room, such as a Contents menu. */
+export const recordOutlineElsewhereClass = "@min-[64rem]/record:hidden";

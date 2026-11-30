@@ -13,6 +13,7 @@ import {
   RecordTitleOutContext,
   recordBodyClass,
   recordFrameClass,
+  recordOutlineFrameClass,
   recordPanelColumnClass,
 } from "#registry/legion/lib/record-frame";
 import { headingVariants, textBoxCentred, textBoxClass } from "#registry/legion/lib/typography";
@@ -105,7 +106,7 @@ function RecordView({
   /** A `PropertiesPanel`; none while the page hides it. */
   panel?: ReactNode;
   /** What stays beside the text as it scrolls, such as a document's outline; it shows itself
-   *  only where it fits. */
+   *  only where it fits, which it asks of the frame (`recordOutlineClass`). */
   aside?: ReactNode;
   /** The body: the description, the record's children, its activity. */
   children: ReactNode;
@@ -117,7 +118,10 @@ function RecordView({
   const drawsPanel = isDrawn(panel);
   return (
     <RecordTitleOutContext value={titleOut}>
-      <div className={recordFrameClass} data-slot="record-view">
+      <div
+        className={cn(recordFrameClass, isDrawn(aside) && recordOutlineFrameClass)}
+        data-slot="record-view"
+      >
         <div className="col-start-1 row-start-1 min-w-0">{header}</div>
         {drawsPanel && wide ? (
           <div className={recordPanelColumnClass} data-slot="record-view-panel">

@@ -1,11 +1,11 @@
-// FR3 and TY1 on a drawn header: the title shows whole, each control at its right is 28 px, and an
-// empty field's placeholder fits its box.
+// FR3 and TY1 on a drawn header: the title, or a record's way back, shows whole, each control at
+// its right is 28 px, and an empty field's placeholder fits its box.
 import { expect, type Page } from "../test";
 
 /**
  * The view header's title fits its box, its buttons and fields are at most 28 px high, and the
- * placeholder of each empty field in it shows whole. A record page's header holds a breadcrumb,
- * not a title, so there only its controls are measured.
+ * placeholder of each empty field in it shows whole. A record page's header holds a breadcrumb in
+ * place of a title: each step back it shows is whole, where the record's own name may be cut.
  */
 export async function expectHeaderFits(page: Page): Promise<void> {
   const view = page.locator("[data-slot=view-header]");
@@ -17,6 +17,13 @@ export async function expectHeaderFits(page: Page): Promise<void> {
     const title = header.locator("h1");
     const cut = await title.evaluate((element) => element.scrollWidth > element.clientWidth);
     expect(cut, `the header's title is cut at ${width} px`).toBe(false);
+  } else {
+    for (const step of await header.locator("[data-slot=breadcrumb-link]").all()) {
+      if (!(await step.isVisible())) continue;
+      const cut = await step.evaluate((element) => element.scrollWidth > element.clientWidth);
+      const name = await step.textContent();
+      expect(cut, `the breadcrumb's "${name}" is cut at ${width} px`).toBe(false);
+    }
   }
   const controls = header.locator("[data-slot=button], [data-slot=input-group]");
   for (const control of await controls.all()) {
