@@ -82,10 +82,14 @@
   content: none;
 }
 
-/* A code block: the code block's look, the muted fill with the `md` corner and no edge (SU3);
-   long lines scroll in the box. */
+/* A code block: the code block's look, the muted fill with the `md` corner and no edge (SU3).
+   Its code scrolls inside it, so its bar (`CodeBlockBar`) stays over its top end. */
 .legion-markdown[data-size] pre {
-  @apply overflow-x-auto rounded-md border-0 bg-muted p-3 font-mono text-xs text-foreground;
+  @apply relative overflow-hidden rounded-md border-0 bg-muted p-0 font-mono text-xs text-foreground;
+}
+
+.legion-markdown[data-size] pre > code {
+  @apply block overflow-x-auto p-3;
 }
 
 /* A code block's code takes the block's size and line, never a smaller code rule of its own. */
@@ -102,6 +106,36 @@
 
 .legion-markdown[data-size="reading"] :not(pre) > code {
   @apply text-sm;
+}
+
+/* Code's syntax: a highlighter's token classes, each in its theme colour; a diff's added and
+   removed lines in the success and danger colours. */
+.legion-markdown[data-size] pre .token:is(.keyword, .atrule, .important, .selector) {
+  color: var(--syntax-keyword);
+}
+
+.legion-markdown[data-size] pre .token:is(.string, .char, .attr-value, .regex, .url) {
+  color: var(--syntax-string);
+}
+
+.legion-markdown[data-size] pre .token:is(.comment, .prolog, .doctype, .cdata) {
+  color: var(--syntax-comment);
+}
+
+.legion-markdown[data-size] pre .token:is(.number, .boolean, .constant, .symbol) {
+  color: var(--syntax-number);
+}
+
+.legion-markdown[data-size] pre .token:is(.function, .class-name, .tag, .builtin) {
+  color: var(--syntax-title);
+}
+
+.legion-markdown[data-size] pre .token.inserted {
+  color: var(--success);
+}
+
+.legion-markdown[data-size] pre .token.deleted {
+  color: var(--danger);
 }
 
 /* A table, as the Table component draws one: 36 px rows whose cells wrap, the first and last

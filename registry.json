@@ -125,6 +125,11 @@
           "success-tint": "#e6f4ea",
           "success-border": "#a8d5b5",
           "success-faint": "#6fb383",
+          "syntax-keyword": "#6f42c1",
+          "syntax-string": "#0a3069",
+          "syntax-comment": "#676663",
+          "syntax-number": "#0550ae",
+          "syntax-title": "#953800",
           "scrim": "#000",
           "shadow-tint": "rgb(20 19 17 / 0.14)",
           "radius": "8px",
@@ -183,6 +188,11 @@
           "success-tint": "#1b3324",
           "success-border": "#2e5a3a",
           "success-faint": "#3a744b",
+          "syntax-keyword": "#d2a8ff",
+          "syntax-string": "#a5d6ff",
+          "syntax-comment": "#97948d",
+          "syntax-number": "#79c0ff",
+          "syntax-title": "#ffa657",
           "scrim": "rgb(0 0 0 / 0.6)",
           "shadow-tint": "rgb(0 0 0 / 0.5)"
         }
@@ -256,6 +266,11 @@
             "--success-tint": "#1b3324",
             "--success-border": "#2e5a3a",
             "--success-faint": "#3a744b",
+            "--syntax-keyword": "#d2a8ff",
+            "--syntax-string": "#a5d6ff",
+            "--syntax-comment": "#97948d",
+            "--syntax-number": "#79c0ff",
+            "--syntax-title": "#ffa657",
             "--scrim": "rgb(0 0 0 / 0.6)",
             "--shadow-tint": "rgb(0 0 0 / 0.5)"
           }
@@ -647,6 +662,33 @@
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
+        }
+      ]
+    },
+    {
+      "name": "copy-button",
+      "type": "registry:ui",
+      "dependencies": [
+        "@base-ui/react@1.9.0",
+        "class-variance-authority@0.7.1",
+        "cn@0.2.6",
+        "lucide-react@1.70.0"
+      ],
+      "files": [
+        {
+          "path": "packages/ui/src/components/copy-button.tsx",
+          "type": "registry:ui",
+          "target": "@ui/copy-button.tsx"
+        },
+        {
+          "path": "packages/ui/src/components/button.tsx",
+          "type": "registry:ui",
+          "target": "@ui/button.tsx"
+        },
+        {
+          "path": "packages/ui/src/components/spinner.tsx",
+          "type": "registry:ui",
+          "target": "@ui/spinner.tsx"
         }
       ]
     },
