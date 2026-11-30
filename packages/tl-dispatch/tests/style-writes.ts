@@ -157,7 +157,12 @@ export function styleWrites(node: ts.Node, write: StyleWrite): void {
     if (literalText(attribute)?.toLowerCase() === "style") write(node, node.getText(), "text");
     const assign =
       method === "assign" && on !== undefined && ts.isIdentifier(on) && on.text === "Object";
-    if (assign && isStyle(first, "style")) {
+    // The target's text too, as `a || el.style` or `await el.style`.
+    if (
+      assign &&
+      first !== undefined &&
+      (isStyle(first, "style") || /\.style$/.test(bare(first).getText()))
+    ) {
       for (const source of rest) {
         const inner = bare(source);
         if (ts.isObjectLiteralExpression(inner)) styleObject(inner);
