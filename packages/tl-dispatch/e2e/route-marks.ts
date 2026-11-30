@@ -142,7 +142,7 @@ export function routeMarks(s: Seeded): Readonly<Record<string, RouteMark>> {
     "/priorities": { href: "/priorities", mark: heading("Priorities") },
     "/priorities/:id": {
       href: `/priorities/${s.priority}`,
-      mark: region("Work"),
+      mark: region("Work advancing this priority"),
     },
     "/projects/:key": { href: project, mark: heading(s.projectName) },
     // A project with no architecture source draws the not-found page here, after it reads the

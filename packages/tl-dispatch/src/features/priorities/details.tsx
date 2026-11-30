@@ -1,20 +1,10 @@
-import { ListView } from "@legion/ui/blocks/list-view";
 import { PropertiesPanel, Property } from "@legion/ui/blocks/properties-panel";
-import { Heading } from "@legion/ui/components/heading";
 import { StateGlyph, type StateShape } from "@legion/ui/components/state-glyph";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
 import type { ReactNode } from "react";
 
-import {
-  type PriorityCounts,
-  type PriorityRow,
-  priorityCounts,
-  usePriorityIssues,
-} from "@/data/priority";
-import { IssueRow, useKeyColumn } from "@/parts/issue-row";
-import { Markdown } from "@/parts/markdown";
-import { ReadView } from "@/parts/read-view";
+import { type PriorityCounts, type PriorityRow, priorityCounts } from "@/data/priority";
 import { PersonRef } from "@/parts/refs";
 import { MD_VIEWPORT_QUERY, useMediaQuery } from "@/upstream/shell";
 
@@ -101,61 +91,6 @@ export function PriorityProperties({
           {countWords(counts)}
         </Text>
       ) : null}
-    </>
-  );
-}
-
-/**
- * A priority's description, then the issues that advance it, a titled `ListView` on the same
- * measure, its rows pulled out by the gutter (IV2). Its blocks are the text box's own, so the
- * record page and the peek each place them; the list reads as a section (ES4, ES6).
- */
-export function PriorityBody({ row }: { row: PriorityRow }): ReactNode {
-  const issues = usePriorityIssues(row.id);
-  // One key column, as wide as the longest key, so the titles line up (LR2).
-  const { listRef, keyWidth } = useKeyColumn(
-    issues.state === "ready" ? issues.data.map((issue) => issue.key) : []
-  );
-  return (
-    <>
-      {row.description.trim() === "" ? (
-        <Text render={<p />} tone="muted">
-          No description.
-        </Text>
-      ) : (
-        <Markdown markdown={row.description} size="reading" />
-      )}
-      <section aria-label="Work" className="flex flex-col gap-3">
-        <Heading size="group">Work</Heading>
-        <ReadView
-          empty={
-            <Text render={<p />} tone="muted">
-              No issue advances this priority.
-            </Text>
-          }
-          isEmpty={(rows) => rows.length === 0}
-          kind="section"
-          noun="the work"
-          read={issues}
-        >
-          {(rows) => (
-            <div ref={listRef}>
-              <ListView
-                aria-label="Issues"
-                groups={[
-                  {
-                    key: "work",
-                    rows: rows.map((issue) => ({
-                      key: issue.key,
-                      node: <IssueRow issue={issue} keyWidth={keyWidth} />,
-                    })),
-                  },
-                ]}
-              />
-            </div>
-          )}
-        </ReadView>
-      </section>
     </>
   );
 }

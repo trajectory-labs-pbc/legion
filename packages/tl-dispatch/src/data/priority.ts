@@ -1,5 +1,5 @@
-import type { IssueSummary, Priorities, PriorityRow } from "@/upstream/contract";
-import { advancesIssuesQuery, prioritiesQuery } from "@/upstream/queries";
+import type { Priorities, PriorityRow } from "@/upstream/contract";
+import { prioritiesQuery } from "@/upstream/queries";
 import { type Read, useRead } from "./read";
 
 // An issue's priority and an ask's urgency, as the server's contract gives them.
@@ -48,9 +48,4 @@ export function usePriority(id: string): Read<PriorityRow | undefined> {
   return useRead(prioritiesQuery(), {
     select: (answer) => rowsOf(answer).find((row) => row.id === id),
   });
-}
-
-/** The issues that advance a priority, every project's. */
-export function usePriorityIssues(id: string): Read<IssueSummary[]> {
-  return useRead(advancesIssuesQuery({ advances: id }));
 }

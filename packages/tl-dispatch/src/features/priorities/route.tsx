@@ -6,10 +6,13 @@ import { routes } from "@/navigation/routes";
 import type { AppPage } from "@/shell/page-layout";
 import { prioritiesQuery } from "@/upstream/queries";
 
-// One import for both pages: each import names the chunk's dependencies again in the entry.
-const page = () => import("./page");
-const PrioritiesPage = lazyNamed(page, "PrioritiesPage");
-const PriorityPage = lazyNamed(page, "PriorityPage");
+const PrioritiesPage = lazyNamed(() => import("./page"), "PrioritiesPage");
+// One priority is upstream's page until it is rebuilt: its title, owner and description written
+// in place, the work advancing it in upstream's Issues table, and its history in the margin.
+const PriorityPage = lazyNamed(
+  () => import("@/upstream/views/priorities/priority"),
+  "PriorityPage"
+);
 
 export const priorities = {
   id: "priorities",
@@ -24,7 +27,8 @@ export const priorities = {
     priority: pageRoute({
       ...routes.priorities.priority,
       element: <PriorityPage />,
-      layout: recordLayout({ side: "panel" }),
+      // Upstream's page draws its own frame, and its margin.
+      layout: recordLayout({ upstream: () => true }),
       prefetch: () => [prefetchOf(prioritiesQuery())],
     }),
   },

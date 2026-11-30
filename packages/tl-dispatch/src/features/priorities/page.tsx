@@ -171,5 +171,3 @@ function FaultTab({
   );
   return <FaultList fault={fault} titles={titles} />;
 }
-
-export { PriorityPage } from "./priority-page";
