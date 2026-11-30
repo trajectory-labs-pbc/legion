@@ -77,6 +77,17 @@ const REFUSED: readonly [string, string, string][] = [
   ["tsx", "el.style.setProperty('HEIGHT', '30px');", "a height set in a style"],
   ["tsx", "el.style.setProperty('COLOR', 'red');", "a colour set in a style"],
   ["tsx", "el.style.setProperty('Transition', 'all 1s');", "motion set in a style"],
+  ["tsx", "<p style={{ Height: 30 }} />", "a height set in a style"],
+  ["tsx", "<p style={{ Transition: 'all 1s' }} />", "motion set in a style"],
+  ["tsx", "<p style={{ 'Border-Radius': '4px' }} />", "a radius set in a style"],
+  ["tsx", "<p style={{ 'BACKGROUND-COLOR': 'red' }} />", "a colour set in a style"],
+  ["tsx", "el.style.setProperty('minHeight', '30px');", "a height set in a style"],
+  ["tsx", "el.style.Height = '30px';", "a height set in a style"],
+  ["tsx", "el.style['MinHeight'] = '30px';", "a height set in a style"],
+  // Keys a browser reads as setting nothing, refused as their case-free reading names a kind.
+  ["tsx", "<p style={{ 'Box-Shadow': '0 0 1px red' }} />", "a colour set in a style"],
+  ["tsx", "<p style={{ '-Webkit-Transition': 'all 1s' }} />", "motion set in a style"],
+  ["tsx", "el.style.setProperty('webkit-transition', 'all 1s');", "motion set in a style"],
   ["tsx", "<p style={{ textDecoration: 'underline red' }} />", "a colour set in a style"],
   ["tsx", "<p style={{ WebkitTransition: 'all 1s' }} />", "motion set in a style"],
   ["tsx", "<p style={{ msTransition: 'all 1s' }} />", "motion set in a style"],
@@ -305,13 +316,6 @@ const ALLOWED: readonly [string, string][] = [
   ["tsx", "<p style={({ top: 4 })} />"],
   ["tsx", '<div className="motion-safe:scroll-smooth">'],
   ["css", ".x { scroll-behavior: auto; }"],
-  // Keys that set nothing: an odd-case dashed key, and a `setProperty` name with a vendor
-  // prefix but no leading dash.
-  ["tsx", "<p style={{ 'Box-Shadow': '0 0 1px red' }} />"],
-  ["tsx", "<p style={{ '-Webkit-Transition': 'all 1s' }} />"],
-  ["tsx", "el.style.setProperty('webkit-transition', 'all 1s');"],
-  // A capitalised object key with no vendor prefix sets nothing.
-  ["tsx", "<p style={{ Height: 30 }} />"],
   ["css", "@media (prefers-reduced-motion: no-preference) { .x { animation: spin 1s; } }"],
   ["css", ":root { --input: color-mix(in srgb, var(--foreground) 48%, var(--background)); }"],
   // A custom property is read as one, whatever it names.

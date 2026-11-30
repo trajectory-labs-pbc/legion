@@ -21,6 +21,15 @@ function propertyOfKey(key: string): string {
 }
 
 /**
+ * The property a key or name gives read without its case, as main's reader read every key: its
+ * words dashed and lower-cased, so `Height`, `HEIGHT` and `MinHeight` give `height` and
+ * `min-height`. A browser sets nothing for most of them; refusing them keeps the rule no weaker.
+ */
+function propertyOfAnyCase(key: string): string {
+  return propertyOfKey(key.replace(/([a-z\d])([A-Z])/g, "$1-$2").toLowerCase());
+}
+
+/**
  * The CSS property a `setProperty` or style-map name sets, lower-cased as CSSOM does; a custom
  * property, whose case CSSOM keeps, is refused whatever its case.
  */
@@ -64,7 +73,7 @@ function isStyleObject(node: ts.ObjectLiteralExpression): boolean {
  *  `Object.assign` to `el.style`. */
 export function styleWrites(node: ts.Node, write: StyleWrite): void {
   const styleKey = (at: ts.Node, key: string, property: string) =>
-    write(at, key, key === "cssText" ? "text" : [property]);
+    write(at, key, key === "cssText" ? "text" : [property, propertyOfAnyCase(key)]);
 
   const styleObject = (object: ts.ObjectLiteralExpression) => {
     for (const member of object.properties) {
