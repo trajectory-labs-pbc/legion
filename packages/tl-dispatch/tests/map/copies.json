@@ -781,10 +781,7 @@
     "file": "packages/dispatch/web/src/features/settings/ArchitectureSourcesSection.tsx",
     "part": "*",
     "copy": "src/features/settings/architecture.tsx",
-    "also": [
-      "src/data/architecture-sources.ts",
-      "src/parts/failed-write/failed-write.tsx"
-    ],
+    "also": ["src/data/architecture-sources.ts"],
     "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
     "sha256": "432d2ae05d2691387242d8993a99441023321ac5caf012d9e183073801e6e32b",
     "outcome": "ported",

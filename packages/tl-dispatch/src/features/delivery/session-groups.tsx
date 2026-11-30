@@ -1,3 +1,4 @@
+import { FailureNotice } from "@legion/ui/blocks/failure-notice";
 import { Button } from "@legion/ui/components/button";
 import { Checkbox } from "@legion/ui/components/checkbox";
 import { Heading } from "@legion/ui/components/heading";
@@ -12,7 +13,6 @@ import {
 import { Text } from "@legion/ui/components/text";
 import { XIcon } from "lucide-react";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
-
 import {
   type DeliverySessionGroup,
   type SessionGroupChange,
@@ -20,7 +20,6 @@ import {
   sessionGroupChanges,
   useSessionGroupsEditing,
 } from "@/data/delivery-session-groups";
-import { FailedWriteAlert } from "@/parts/failed-write";
 import { AgentName } from "@/upstream/widgets/agent-name";
 
 /** One group: its name, renamable, its members, each removable, and the selected sessions to
@@ -232,9 +231,7 @@ export function SessionGroupsSheet({
               </Text>
             )}
           </section>
-          {editing.failure === undefined ? null : (
-            <FailedWriteAlert failure={{ note: editing.failure }} />
-          )}
+          {editing.failure === undefined ? null : <FailureNotice note={editing.failure} />}
           {groups.length === 0 ? null : (
             <section aria-labelledby={`${id}-groups`} className="flex flex-col gap-3">
               <Heading id={`${id}-groups`} size="group">
