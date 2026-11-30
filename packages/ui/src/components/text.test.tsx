@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { render, screen } from "@testing-library/react";
 
+import { type TextVariantProps, textVariants } from "#registry/legion/lib/typography";
 import { Text } from "#registry/legion/ui/text";
 
 describe("Text", () => {
@@ -25,11 +26,10 @@ describe("Text", () => {
     ]);
   });
 
-  it("sets code in the mono face with no wrap of its own, and passes no `code` attribute", () => {
-    render(<Text code>abc-123</Text>);
-    const text = screen.getByText("abc-123");
-    expect(text.className.split(" ").sort()).toEqual(["font-mono", "text-sm"]);
-    expect(text.hasAttribute("code")).toBe(false);
+  it("wraps every call pretty: no option of the recipe takes the wrap away", () => {
+    // Code is `font-mono` at its caller, so the recipe has no code value to drop the wrap with.
+    const code = { code: true } as unknown as TextVariantProps;
+    expect(textVariants(code).split(" ")).toContain("wrap-pretty");
   });
 
   it("draws as the element its caller renders", () => {
