@@ -194,7 +194,7 @@ describe("Markdown", () => {
     expect(await restingValue(one("li > ul"), MARGIN_TOP)).toBe("var(--spacing)");
   });
 
-  test("MDV-19 a quote is muted and upright, 16 px in, with a 2 px line in the edge colour", async () => {
+  test("MDV-19 a quote is muted and upright, 16 px in, with no line and no quote marks", async () => {
     await draw("reading");
     const quote = one("blockquote");
     expect(await restingValue(quote, ["color"])).toBe("var(--muted-foreground)");
@@ -203,10 +203,7 @@ describe("Markdown", () => {
       "calc(var(--spacing) * 4)"
     );
     expect(await restingValue(quote, ["border-inline-start-width", "border-left-width"])).toBe(
-      "2px"
-    );
-    expect(await restingValue(quote, ["border-color", "border-inline-start-color"])).toBe(
-      "var(--border)"
+      "0px"
     );
     expect(await restingValue(one("blockquote p"), ["content"], { pseudo: "::before" })).toBe(
       "none"

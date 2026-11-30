@@ -536,6 +536,67 @@ function tokensOnly(value: string): boolean {
   return !/\d/.test(left);
 }
 
+/** A left edge's longhand or shorthand in a stylesheet. */
+const LEFT_SIDE = /^border-(left|inline-start)(-width)?$/;
+
+/** Whether one width of a border value is wider than a 1 px divider: `medium`, `thick`, or a
+ *  length over 1 px (a `rem` or an `em` at 16 px). */
+function wideWidth(token: string): boolean {
+  if (token === "medium" || token === "thick") return true;
+  const match = /^(\d*\.?\d+)(px|rem|em)$/.exec(token);
+  if (match === null) return false;
+  const size = Number(match[1]) * (match[2] === "px" ? 1 : 16);
+  return size > 1;
+}
+
+/** Whether a declaration draws a left edge wider than 1 px (SU2): a left side's shorthand or
+ *  width, or the left side of `border-width`. */
+function wideLeftEdge(property: string, value: string): boolean {
+  const sides = value.trim().split(/\s+/);
+  if (property === "border-width") {
+    const left = sides.at(sides.length === 1 ? 0 : sides.length === 4 ? 3 : 1);
+    return left !== undefined && wideWidth(left);
+  }
+  return LEFT_SIDE.test(property) && sides.some(wideWidth);
+}
+
+/** A left edge's colour class (`border-l-primary`, `border-s-(--x)`), as against its width. */
+const LEFT_COLOUR_CLASS = /^border-(l|s)-(?!\d|\[\d|\(\d|px$)(.+)$/;
+/** An every-edge colour class. */
+const EDGE_COLOUR_CLASS =
+  /^border-(?!(?:l|r|s|e|t|b|x|y)(?:-|$)|\d|\[\d|\(\d|px$|solid$|dashed$|dotted$|double$|none$|hidden$|collapse$|separate$|spacing)(.+)$/;
+/** The neutral edge colours a class names. */
+const NEUTRAL_EDGE_CLASS = new Set(["border", "sidebar-border", "input", "muted", "transparent"]);
+
+/**
+ * The SU2 rules an `@apply` of a stylesheet breaks, read from its class names as a script's are:
+ * a left edge wider than 1 px, and a left edge in a colour other than a neutral border's.
+ */
+function appliedEdgeProblems(file: string, prelude: string): string[] {
+  const utilities = prelude
+    .split(/\s+/)
+    .filter((word) => word !== "" && word !== "!important")
+    .map(utilityOf);
+  const problems = utilities.flatMap((utility) =>
+    classNameProblems(utility, file).filter((rule) => rule === RULES.leftWidth)
+  );
+  const leftColours = utilities.flatMap((utility) => {
+    const colour = LEFT_COLOUR_CLASS.exec(utility)?.[2];
+    return colour === undefined ? [] : [colour];
+  });
+  const hasLeft = utilities.some((utility) => /^border-(l|s)($|-)/.test(utility));
+  const edgeColours = utilities.flatMap((utility) => {
+    const colour = EDGE_COLOUR_CLASS.exec(utility)?.[1];
+    return colour === undefined ? [] : [colour];
+  });
+  const coloured =
+    leftColours.some((colour) => !NEUTRAL_EDGE_CLASS.has(colour)) ||
+    (hasLeft &&
+      leftColours.length === 0 &&
+      edgeColours.some((colour) => !NEUTRAL_EDGE_CLASS.has(colour)));
+  return coloured ? [...problems, RULES.stripe] : problems;
+}
+
 function stylesheetViolations(file: SourceFile, tokens: ThemeTokens): DesignViolation[] {
   const parsed = parseCss(file.text);
   const violations: DesignViolation[] = stylesheetStripes(parsed.declarations).map(
@@ -552,6 +613,30 @@ function stylesheetViolations(file: SourceFile, tokens: ThemeTokens): DesignViol
         file: file.path,
         line: declaration.line,
         text: `${declaration.property}: ${declaration.value}`,
+        rule,
+      });
+    }
+    if (
+      LEFT_WIDTH_SCOPE.test(file.path) &&
+      !declaration.context.some((prelude) => SKIPPED.test(prelude)) &&
+      wideLeftEdge(declaration.property, declaration.value)
+    ) {
+      violations.push({
+        file: file.path,
+        line: declaration.line,
+        text: `${declaration.property}: ${declaration.value}`,
+        rule: RULES.leftWidth,
+      });
+    }
+  }
+  // A stylesheet's `@apply` draws the classes it names, so it keeps the left-edge rule (SU2) as a
+  // script's classes do, in either package.
+  for (const statement of parsed.statements.filter((entry) => entry.name === "apply")) {
+    for (const rule of appliedEdgeProblems(file.path, statement.prelude)) {
+      violations.push({
+        file: file.path,
+        line: statement.line,
+        text: `@apply ${statement.prelude}`,
         rule,
       });
     }

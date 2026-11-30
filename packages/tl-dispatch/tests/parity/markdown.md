@@ -47,7 +47,7 @@ Every other row of a rebuilt region gets a fork test whose name starts with its 
 | MDV-16 | Lists | Bullet and numbered lists keep their marker, nesting and start number. | | The fork mutes the markers, sets the numbers in even figures, and sets a list 24 px in with its items 4 px apart |
 | MDV-17 | Lists | A tight list item reads as one line: its paragraph is unwrapped. | inside | draws its task checkboxes and unwraps its tight items when it is painted in slices |
 | MDV-18 | Lists | A task item draws one disabled checkbox, ticked as its source is, in every list shape. | inside | a task item draws one disabled checkbox, ticked as its source is, in every list shape |
-| MDV-19 | Quotes and rules | A block quote is set in from the text and muted. | | Upstream draws Typography's quote, italic, with a 4 px line at its left and quote marks; the fork's is upright with a 2 px line in the edge colour and no marks |
+| MDV-19 | Quotes and rules | A block quote is set in from the text and muted. | | Upstream draws Typography's quote, italic, with a 4 px line at its left and quote marks; the fork's is upright with no line and no marks (SU2) |
 | MDV-20 | Quotes and rules | A thematic break draws a rule across the column. | | |
 | MDV-21 | Tables | A GFM table draws its header row, its body rows and each column's alignment. | changed | Upstream's stylesheet reads a column's alignment only in its editor, so its body draws every column at the start; the fork's body keeps the alignment |
 | MDV-22 | Tables | A wide table scrolls inside its own box, never the page. | | |
