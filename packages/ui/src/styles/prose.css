@@ -60,10 +60,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* A quote is typography, not a card: muted, upright, 16 px in, with a 2 px line in the edge
-   colour at its start and no quote marks. */
+/* A quote is muted text set 16 px in (SU2): upright, with no line at its start and no quote
+   marks. */
 .legion-markdown[data-size] blockquote {
-  @apply border-s-2 border-border ps-4 font-normal not-italic text-muted-foreground;
+  @apply border-s-0 ps-4 font-normal not-italic text-muted-foreground;
 }
 
 .legion-markdown[data-size] blockquote p::before,

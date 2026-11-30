@@ -409,6 +409,31 @@ const PLACED: readonly [string, string, readonly string[]][] = [
     [RULES.leftWidth],
   ],
   ["src/features/x/divider.tsx", '<div className="border-l border-border border-l-0" />;', []],
+  // A stylesheet of either package keeps the same left edge, in its `@apply` and its own
+  // declarations: a quote is muted text set in, with no line.
+  [
+    "../ui/src/styles/quote.css",
+    ".q { @apply border-s-2 border-border ps-4; }",
+    [RULES.leftWidth, RULES.apply],
+  ],
+  [
+    "../ui/src/styles/raw.css",
+    ".q { border-inline-start: 2px solid var(--border); }\n" +
+      ".r { border-left-width: 0.25rem; }\n.s { border-width: 0 0 0 3px; }",
+    [RULES.leftWidth, RULES.leftWidth, RULES.leftWidth],
+  ],
+  [
+    "../ui/src/styles/stripe.css",
+    ".q { @apply border-s border-primary; }\n.r { @apply border-l-danger border-l; }",
+    [RULES.stripe, RULES.stripe, RULES.apply, RULES.apply],
+  ],
+  ["src/edge.css", ".q { @apply border-l-4 border-border; }", [RULES.leftWidth, RULES.apply]],
+  [
+    "../ui/src/styles/divider.css",
+    ".d { @apply border-s border-border; }\n.e { border-left: 1px solid var(--border); }\n" +
+      ".f { @apply border-b-2 border-primary border-collapse; }",
+    [RULES.apply, RULES.apply],
+  ],
   // The spacing rule reads the UI package too: only a component's own padding takes `2.5`, and
   // only there may a sheet keep clear of the safe area.
   ["../ui/src/blocks/spaced.tsx", '<p className="p-5" />;', [RULES.spacing]],
