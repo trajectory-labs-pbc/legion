@@ -29,18 +29,21 @@ describe("registry.json", () => {
 
   it("installs the theme's base rules beside the stylesheet's, and its utilities", () => {
     const theme = buildRegistry().items.find((item) => item.name === "theme");
-    const css = (theme as { css?: Record<string, Record<string, unknown>> } | undefined)?.css;
-    const base = css?.["@layer base"];
-    expect(base?.['svg.lucide[stroke-width="2"]']).toEqual({
-      "stroke-width": "var(--icon-stroke)",
-    });
-    expect(base?.body).toEqual({ "@apply bg-background text-foreground": {} });
-    expect(base?.html).toEqual({
-      "-webkit-font-smoothing": "antialiased",
-      "-moz-osx-font-smoothing": "grayscale",
-    });
-    expect(css?.["@utility wrap-balance"]).toEqual({ "text-wrap-style": "balance" });
-    expect(css?.["@utility wrap-pretty"]).toEqual({ "text-wrap-style": "pretty" });
+    // Each named rule is matched whole; other rules may sit beside them.
+    expect(theme?.css).toEqual(
+      expect.objectContaining({
+        "@layer base": expect.objectContaining({
+          'svg.lucide[stroke-width="2"]': { "stroke-width": "var(--icon-stroke)" },
+          body: { "@apply bg-background text-foreground": {} },
+          html: {
+            "-webkit-font-smoothing": "antialiased",
+            "-moz-osx-font-smoothing": "grayscale",
+          },
+        }),
+        "@utility wrap-balance": { "text-wrap-style": "balance" },
+        "@utility wrap-pretty": { "text-wrap-style": "pretty" },
+      })
+    );
   });
 
   it("refuses two rules with one selector, of which the JSON would keep only the last", () => {
