@@ -1,6 +1,6 @@
 // The prototype's broadcasts surface: the Broadcasts list, a peek at one broadcast, that
 // broadcast's page, whose three recipients answered, failed and are still waiting, and the Agents
-// page's composer over the strip of its sends.
+// page's composer, with the toast of a send it made.
 import { randomUUID } from "node:crypto";
 import { type FakeSession, setLiveSessions } from "../../../dispatch/e2e/agents";
 import { createBroadcast, replyToMessageDelivery } from "../../../dispatch/e2e/api";
@@ -38,9 +38,9 @@ async function selectTwo(page: Page) {
   await box("Runbook writer").setChecked(false);
 }
 
-/** The Agents page's composer with two agents selected and a draft, over a Sends strip of one
- *  made broadcast. Dispatch's answer to the first send is held until the second is composed, so
- *  the page stays when it lands, as it does for a reader already writing the next one. */
+/** The Agents page's composer with two agents selected and a draft, and the toast of one made
+ *  broadcast. Dispatch's answer to the first send is held until the second is composed, so the
+ *  page stays when it lands, as it does for a reader already writing the next one. */
 async function composeOverASend(page: Page) {
   let release = () => {};
   const held = new Promise<void>((resolve) => {
@@ -61,9 +61,13 @@ async function composeOverASend(page: Page) {
   } finally {
     release();
   }
-  const sends = page.getByRole("region", { name: "Sends" });
-  await expect(sends.getByRole("link", { name: "Sent to 2 agents" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Broadcast to 2 of 2 selected" })).toBeVisible();
+  const toast = page.getByTestId("notice");
+  await expect(toast).toContainText("Sent to 2 agents");
+  await expect(toast.getByRole("link", { name: "Open" })).toBeVisible();
+  // The pointer on the toast holds it (TO2), so it is still there when the shots are taken.
+  await toast.getByText("Sent to 2 agents").hover();
+  await expect(page.getByRole("region", { name: "Sends" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Send to 2" })).toBeVisible();
   await page.unroute("**/api/v1/broadcasts");
 }
 

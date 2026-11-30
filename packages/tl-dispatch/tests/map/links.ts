@@ -242,11 +242,19 @@ export const OWN_ELEMENTS: Readonly<Record<string, { own: string; upstream: stri
       '< Navigate replace to = { buildInboxPath ( { filters : { type : [ "reply" ] } } ) } / >',
   },
   "/projects/:key": {
-    own: "< ProjectIssuesPage page = { routes . project . overview } / >",
+    own: "< ProjectPage page = { routes . project . overview } / >",
+    upstream: "< ProjectPage / >",
+  },
+  "/projects/:key/architecture": {
+    own: '< ProjectPage page = { routes . project . architecture } tab = "architecture" / >',
     upstream: "< ProjectPage / >",
   },
   "/projects/:key/issues": {
-    own: "< ProjectIssuesPage page = { routes . project . issues } / >",
+    own: '< ProjectPage page = { routes . project . issues } tab = "issues" / >',
+    upstream: "< ProjectPage / >",
+  },
+  "/projects/:key/documents": {
+    own: '< ProjectPage page = { routes . project . documents } tab = "documents" / >',
     upstream: "< ProjectPage / >",
   },
 };

@@ -63,6 +63,7 @@ serveDist("tl-dispatch");
 // empty that database.
 const { DATABASE_URL: _shellDatabase, ...shell } = process.env;
 const [stack] = await startStacks(1, { env: shell });
+if (stack === undefined) throw new Error("e2e/local-stack.ts: the pool started no stack");
 const dir = mkdtempSync(join(tmpdir(), "tl-dispatch-deployed-"));
 let status = 1;
 try {

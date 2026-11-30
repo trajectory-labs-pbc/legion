@@ -67,6 +67,13 @@ export interface Seeded {
   text: string;
 }
 
+/** The seeded record at `index` (negative counts from the end); a missing one fails the test. */
+export function nth(seeded: readonly Seeded[], index: number): Seeded {
+  const record = seeded.at(index);
+  if (record === undefined) throw new Error(`no seeded record at ${index} of ${seeded.length}`);
+  return record;
+}
+
 /** A project key no other test of any run has: a letter, then nine letters or digits. */
 const projectKey = () => `I${randomBytes(5).toString("hex").slice(0, 9).toUpperCase()}`;
 

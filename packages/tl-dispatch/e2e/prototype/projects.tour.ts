@@ -1,6 +1,7 @@
 // Surface B of the prototype's tour: the priorities, a project's issues, Delivery and Pipeline.
 // Each `ready` waits for what only the fork draws: its one-line rows (`data-record-id`), its
-// peek (the "Peek" region), its progress bar, or its metric cards.
+// peek (the "Peek" region), its progress words, or its metric cards; a project's List and Board
+// are upstream's, under the fork's header.
 import { expect, type Page } from "@playwright/test";
 
 import { createIssue, createPriority, createProject, patchIssue } from "../../../dispatch/e2e/api";
@@ -157,7 +158,15 @@ async function seed(): Promise<TourStop[]> {
   const first = keys[0] ?? "";
   const window = new URLSearchParams({ from: FIXTURE_WINDOW.from, to: FIXTURE_WINDOW.to });
   return [
-    { name: "priorities", path: "/priorities", ready: rowOf(fleet.id) },
+    {
+      name: "priorities",
+      path: "/priorities",
+      ready: async (page) => {
+        await rowOf(fleet.id)(page);
+        // On a phone the tabs stand in a strip under the header, so the title is never cut.
+        await expectHeaderFits(page);
+      },
+    },
     { name: "priorities-peek", path: `/priorities?item=${fleet.id}`, ready: peekOf(fleet.id) },
     { name: "priority", path: `/priorities/${fleet.id}`, ready: rowOf(first) },
     {
@@ -165,13 +174,22 @@ async function seed(): Promise<TourStop[]> {
       path: `/projects/${PROJECT}/issues`,
       ready: async (page) => {
         await expect(page.getByText(/of 16 done/)).toBeVisible();
-        await rowOf(first)(page);
+        // Upstream's Issues table, under the fork's header.
+        await expect(page.getByText(ISSUES[0]?.title ?? "").first()).toBeVisible();
+        await expectHeaderFits(page);
       },
     },
     {
-      name: "project-peek",
-      path: `/projects/${PROJECT}/issues?item=${first}`,
-      ready: peekOf(first),
+      name: "project-board",
+      path: `/projects/${PROJECT}/issues`,
+      ready: async (page) => {
+        // The board is kept for the reader once chosen, so `v` is pressed only from the List.
+        const board = page.getByRole("region", { name: "Project board" });
+        await expect(page.getByText(/of 16 done/)).toBeVisible();
+        if (!(await board.isVisible())) await page.keyboard.press("v");
+        await expect(board).toBeVisible();
+        await expectHeaderFits(page);
+      },
     },
     {
       name: "delivery",

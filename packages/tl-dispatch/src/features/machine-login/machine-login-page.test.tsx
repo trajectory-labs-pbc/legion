@@ -3,6 +3,7 @@ import { expect, jest, spyOn, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { RouteProvider } from "@/navigation/route-tree";
 import { ApiError, api, NetworkError } from "@/upstream/api";
 import type { RecordResponse } from "@/upstream/contract";
 import { stoppedWriteNote } from "@/upstream/writes";
@@ -39,9 +40,11 @@ function renderPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <MemoryNavigationProvider path="/credentials/machine">
-      <QueryClientProvider client={queryClient}>
-        <MachineLoginPage />
-      </QueryClientProvider>
+      <RouteProvider pages={[]}>
+        <QueryClientProvider client={queryClient}>
+          <MachineLoginPage />
+        </QueryClientProvider>
+      </RouteProvider>
     </MemoryNavigationProvider>
   );
 }
@@ -187,9 +190,11 @@ async function stoppedPage(
   const user = userOnFakeClock();
   render(
     <MemoryNavigationProvider path="/credentials/machine">
-      <QueryClientProvider client={queryClient}>
-        <MachineLoginPage />
-      </QueryClientProvider>
+      <RouteProvider pages={[]}>
+        <QueryClientProvider client={queryClient}>
+          <MachineLoginPage />
+        </QueryClientProvider>
+      </RouteProvider>
     </MemoryNavigationProvider>
   );
   await user.click(screen.getByLabelText("Code shown on the machine"));

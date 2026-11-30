@@ -18,6 +18,7 @@ import { useAddress } from "@/navigation/hooks";
 import { api } from "@/upstream/api";
 import { renderApp } from "../../../tests/app";
 import { fakeDeliveryLive } from "../../../tests/live";
+import { setWidth } from "../../../tests/viewport";
 import { DeliveryBody, DeliveryPage, PipelinePage } from "./page";
 import { PipelineBody } from "./pipeline";
 import { useWindowControl } from "./window";
@@ -280,7 +281,37 @@ describe("Delivery", () => {
     });
     expect(merges.querySelectorAll(".fill-track")).toHaveLength(2);
     expect(within(section).getByText("Nov 1")).toBeTruthy();
-    expect(within(section).getByText("Nov 2")).toBeTruthy();
+    // The day still running is named Today under its column, and drawn in the same tones.
+    expect(within(section).getByText("Today")).toBeTruthy();
+    expect(within(section).queryByText("Nov 2")).toBeNull();
+    // Class strings, not the elements, so a failure prints a short list.
+    const faded = [...document.querySelectorAll("rect")]
+      .map((rect) => rect.getAttribute("class") ?? "")
+      .filter((name) => name.includes("opacity"));
+    expect(faded).toEqual([]);
+  });
+
+  test("DLV-48 the day still running is drawn in the same tones as a finished day", () => {
+    const daily = [day("2026-11-01", 2), day("2026-11-02", 3, true)];
+    renderApp(
+      <DeliveryBody
+        data={{
+          ...busy,
+          measures: { ...busy.measures, measures: { ...busy.measures.measures, daily } },
+        }}
+      />
+    );
+    for (const name of ["Deploys and failed runs, each day", "Deploys each day"]) {
+      const points = [
+        ...screen.getByRole("img", { name }).querySelectorAll('[data-slot="bar-series-point"]'),
+      ];
+      expect(
+        points.map((point) => point.querySelectorAll("rect")[1]?.getAttribute("class"))
+      ).toEqual(["fill-faint-foreground", "fill-faint-foreground"]);
+    }
+    const marks = [...document.querySelectorAll('[data-slot="merge-mark"]')];
+    expect(marks.length).toBeGreaterThan(0);
+    for (const mark of marks) expect(mark.getAttribute("class")).not.toContain("opacity");
   });
 
   test("each lane is on its own largest day: a day of none is the stub, a day of one a 4 px bar, and the target is words", () => {
@@ -312,10 +343,20 @@ describe("Delivery", () => {
         "fill-track",
       ]);
     }
+    // One key line: the merges' colours, then the tones the lanes draw in, then the target.
     const key = document.querySelector('[data-slot="delivery-timeline-key"]');
-    expect(key?.textContent).toBe(
-      "DeployedWaiting for productionPale: today, so farTarget 20 deploys a day"
+    expect(key?.firstElementChild?.getAttribute("data-slot")).toBe("delivery-merge-key");
+    expect(key?.lastElementChild?.textContent).toBe(
+      "DeployedWaiting for productionTarget 20 deploys a day"
     );
+    expect(
+      [...(key?.lastElementChild?.querySelectorAll("span[aria-hidden]") ?? [])].map(
+        (swatch) => swatch.className
+      )
+    ).toEqual([
+      expect.stringContaining("bg-faint-foreground"),
+      expect.stringContaining("bg-track"),
+    ]);
   });
 
   test("a window with no merge and no run draws no timeline, not an empty chart", () => {
@@ -530,16 +571,34 @@ describe("Pipeline", () => {
         ?.querySelectorAll("li") ?? []),
     ].map((item) => item.textContent);
 
-  test("DLV-50 a line says what the days count, and the key names the pale bar of the day still running", () => {
+  test("DLV-50 a folded note says what the days count, and the key names the faint p90 and today's bar", async () => {
     renderApp(<PipelineBody data={idle} />);
+    // The note is folded under Definitions, so the cards lead the page.
+    expect(document.querySelector('[data-slot="pipeline-note"]')).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Definitions" }));
     const note = document.querySelector('[data-slot="pipeline-note"]');
     expect(note?.textContent).toContain("Each day holds the runs that started on it.");
     expect(note?.textContent).toContain("The timeline's window and filters do not apply here.");
     expect(note?.textContent).toContain("Times are wall clock.");
     expect(note?.textContent).toContain("cancelled runs and jobs are counted beside it, not in it");
+    expect(note?.className).toContain("max-w-180");
+    // The key names the faint p90 behind each median, and that each card's last bar is today.
     const key = document.querySelector('[data-slot="pipeline-key"]');
-    expect(key?.textContent).toBe("Pale: today, so far");
-    expect(key?.querySelector("span[aria-hidden]")?.className).toContain("opacity-40");
+    expect(key?.textContent).toBe(
+      "Faint: the p90, behind each medianEach card's last bar is today, so far"
+    );
+    expect(key?.querySelector("span[aria-hidden]")?.className).toContain("bg-track");
+  });
+
+  test("DLV-50 today's bars are drawn in the day's own tones, none faded", () => {
+    renderApp(<PipelineBody data={week} />);
+    const charts = screen.getAllByRole("img");
+    expect(charts.length).toBeGreaterThan(0);
+    // Class strings, not the elements, so a failure prints a short list.
+    const faded = [...document.querySelectorAll("rect")]
+      .map((rect) => rect.getAttribute("class") ?? "")
+      .filter((name) => name.includes("opacity"));
+    expect(faded).toEqual([]);
   });
 
   test("DLV-51 the cards are upstream's, in its order, each saying what it measures, and a stage the settings do not name has none", () => {
@@ -655,9 +714,10 @@ describe("Pipeline", () => {
     ]);
     const judged = (name: string) => card(name).querySelector('[data-slot="pipeline-judged"]');
     expect(judged("Merge to production")?.textContent).toBe("Longest today 30 min, 7 days 1.3 h");
-    expect(judged("Merge to production")?.lastElementChild?.className).toContain("text-danger");
+    // The judged figure stays in the line's own size and tone; the card's badge gives the verdict.
+    expect(judged("Merge to production")?.children).toHaveLength(0);
+    expect(within(card("Merge to production")).getByText("Missed")).toBeDefined();
     expect(judged("PR open to merge")?.textContent).toBe("Median today No data, 7 days 1.7 h");
-    expect(judged("PR open to merge")?.lastElementChild?.className).not.toContain("text-danger");
     expect(
       within(card("Merge to production")).getByText(
         "Target under 1.0 h for every change, the dashed line"
@@ -1061,10 +1121,26 @@ describe("Delivery's measures", () => {
     ).toEqual([
       "2.00 a dayDeploy frequency",
       "30 minLead time, merge \u2192 production",
-      "4%Change failure rate, per pull request",
+      "4.00%Change failure rate, per pull request",
       "1.3 hTime to restore",
       "25%Rework share",
     ]);
+  });
+
+  test("DLV-29 a measure has one value on the page: its card, the strip and the fold round it alike", async () => {
+    renderApp(<DeliveryBody data={measured} />);
+    const strip = screen.getByRole("list", { name: "Measures at a glance" });
+    expect(card("Deploys").textContent).toContain("2.00a day");
+    expect(within(strip).getByText("2.00 a day")).toBeDefined();
+    expect(card("Change failure rate").textContent).toContain("4.96%");
+    await userEvent.click(screen.getByRole("button", { name: "Definitions & alternatives" }));
+    expect(definitions()).toContain(
+      "Change failure rate, per deploy4.96%1 of 20 deploys; 15.00% if every pending flag is confirmed"
+    );
+    // The fold's control is on the gutter under the strip, not at the strip's end.
+    const fold = screen.getByRole("button", { name: "Definitions & alternatives" });
+    expect(fold.className).toContain("self-start");
+    expect(fold.previousElementSibling).toBe(strip);
   });
 
   test("DLV-29 the folded definitions give both other lead times, both failure rates, the time to restore and the rework share", async () => {
@@ -1076,8 +1152,8 @@ describe("Delivery's measures", () => {
       "Lead time, merge \u2192 production30 minmedianp90 40 min, max 1.5 h",
       "Lead time, first commit \u2192 production5.0 hmedianp90 10.0 h",
       "Lead time, PR opened \u2192 production2.0 hmedianp90 3.3 h",
-      "Change failure rate, per pull request4%2 confirmed (1 reverts), 1 pending, 3 rejected of 50 pull requests. Incidents: no source yet.",
-      "Change failure rate, per deploy5%1 of 20 deploys; 15% if every pending flag is confirmed",
+      "Change failure rate, per pull request4.00%2 confirmed (1 reverts), 1 pending, 3 rejected of 50 pull requests. Incidents: no source yet.",
+      "Change failure rate, per deploy4.96%1 of 20 deploys; 15.00% if every pending flag is confirmed",
       "Time to restore1.3 hmedianFrom a broken pull request's deploy to its fix's deploy",
       "Rework share25%Of the merged pull requests in the filters and window",
     ]);
@@ -1289,6 +1365,15 @@ describe("Delivery's display", () => {
       "Nov 1: 1 waiting for production at the day's end",
       "Nov 2: 2 waiting for production at the day's end (so far)",
     ]);
+    // What waits is drawn in the waiting tone the one key line names, not in the deploys' tone.
+    const waiting = screen.getByRole("img", {
+      name: "Pull requests waiting for production, each day",
+    });
+    expect(waiting.querySelectorAll(".fill-track").length).toBeGreaterThan(0);
+    expect(waiting.querySelector(".fill-faint-foreground")).toBeNull();
+    expect(document.querySelector('[data-slot="delivery-timeline-key"]')?.textContent).toContain(
+      "Waiting for production"
+    );
     // The lane's name and the key both name api, each with its colour.
     const lanes = within(screen.getByRole("region", { name: "Deploys and merges" }));
     const named = lanes.getAllByText("api");
@@ -1904,6 +1989,31 @@ describe("Delivery's page", () => {
     }
   });
 
+  test("DLV-44 below 768 px the window is its glyph, named by its days, and the line under the header shows them", async () => {
+    setWidth(390);
+    const { live, sub } = await open("/delivery?window=7d");
+    try {
+      live.answer(sub, {
+        ...quiet,
+        window: { from: "2026-10-05T12:00:00Z", to: "2026-10-12T12:00:00Z" },
+      });
+      await waitFor(() =>
+        expect(
+          document.querySelector('[data-slot="delivery-window-days"]')?.textContent
+        ).toStartWith("Oct 5 \u2013 Oct 12 \u00b7 Answered ")
+      );
+      const trigger = screen.getByRole("button", { name: "Window: Last 7 days" });
+      expect(trigger.getAttribute("data-size")).toBe("icon-sm");
+      // A ghost glyph button, as the header's other glyph buttons are.
+      expect(trigger.getAttribute("data-variant")).toBe("ghost");
+      const shown = trigger.cloneNode(true) as HTMLElement;
+      for (const hidden of shown.querySelectorAll(".sr-only")) hidden.remove();
+      expect(shown.textContent).toBe("");
+    } finally {
+      live.stop();
+    }
+  });
+
   test("DLV-29 the fold stays open while another window is read, and once it arrives", async () => {
     const { live, sub } = await open("/delivery?window=7d");
     try {
@@ -2027,17 +2137,20 @@ describe("Delivery before it is set up", () => {
   });
 });
 
-describe("the sources' freshness at the foot", () => {
+describe("the sources' freshness on the line under the header", () => {
   /** Sources checked a moment ago, so none is red for its age. */
   const fresh = () => ({
     ...freshness,
     last_event_at: new Date().toISOString(),
     last_reconcile_at: new Date().toISOString(),
   });
-  const source = (name: string) =>
-    screen
-      .getByRole("region", { name: "Source freshness" })
-      .querySelector(`[data-source="${name}"]`);
+  const entry = () =>
+    within(screen.getByRole("region", { name: "Source freshness" })).getByRole("button");
+  /** Opens the sources from the line's one entry. */
+  const openSources = async () => {
+    await userEvent.click(entry());
+  };
+  const source = (name: string) => document.querySelector(`[data-source="${name}"]`);
 
   test("DLV-11 while the page's socket is open its reconciled and event sources say Live, and Reconnecting in red once it is lost", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -2045,7 +2158,12 @@ describe("the sources' freshness at the foot", () => {
     try {
       renderApp(<DeliveryPage />, { client, path: "/delivery" });
       live.answer(await live.subscription("timeline"), { ...quiet, freshness: fresh() });
-      await screen.findByRole("region", { name: "Source freshness" });
+      const region = await screen.findByRole("region", { name: "Source freshness" });
+      // One quiet entry at the end of the days line, and nothing at the panel's foot.
+      expect(region.closest('[data-slot="delivery-window-days"]')).not.toBeNull();
+      await waitFor(() => expect(entry().textContent).toBe("Sources current"));
+      expect(entry().className).not.toContain("text-danger");
+      await openSources();
       for (const name of ["prs", "runs", "ci", "events"]) {
         expect(source(name)?.textContent).toMatch(/^(PRs|Deploy runs|PR CI|Events) Live/);
         expect(source(name)?.hasAttribute("data-red")).toBe(false);
@@ -2055,12 +2173,32 @@ describe("the sources' freshness at the foot", () => {
       await waitFor(() => expect(source("prs")?.textContent).toStartWith("PRs Reconnecting"));
       expect(source("prs")?.hasAttribute("data-red")).toBe(true);
       expect(source("events")?.textContent).toStartWith("Events Reconnecting");
+      expect(entry().textContent).toBe("4 sources not current");
+      expect(entry().className).toContain("text-danger");
     } finally {
       live.stop();
     }
   });
 
-  test("DLV-13 the Pipeline's foot holds the same line, from its own answer", async () => {
+  test("DLV-10 a source with no check yet is quiet until Dispatch's verdict names it stale", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const live = fakeDeliveryLive(client);
+    try {
+      renderApp(<PipelinePage />, { client, path: "/pipeline" });
+      live.answer(await live.subscription("pipeline"), { ...idle, freshness });
+      await screen.findByRole("region", { name: "Source freshness" });
+      await waitFor(() => expect(entry().textContent).toBe("4 sources not checked yet"));
+      live.verdict(freshness, ["prs"]);
+      await waitFor(() => expect(entry().textContent).toBe("1 source not current"));
+      await openSources();
+      expect(source("prs")?.getAttribute("data-state")).toBe("stale");
+      expect(source("runs")?.getAttribute("data-state")).toBe("unchecked");
+    } finally {
+      live.stop();
+    }
+  });
+
+  test("DLV-13 the Pipeline's days line holds the same entry, from its own answer", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const live = fakeDeliveryLive(client);
     try {
@@ -2069,7 +2207,10 @@ describe("the sources' freshness at the foot", () => {
         ...idle,
         freshness: { ...fresh(), last_error: "GitHub answered 502" },
       });
-      await screen.findByRole("region", { name: "Source freshness" });
+      const region = await screen.findByRole("region", { name: "Source freshness" });
+      expect(region.closest('[data-slot="pipeline-days"]')).not.toBeNull();
+      expect(entry().textContent).toBe("3 sources not current");
+      await openSources();
       expect(source("ci")?.textContent).toEndWith(": GitHub answered 502");
       expect(source("ci")?.hasAttribute("data-red")).toBe(true);
       expect(source("agents")?.hasAttribute("data-red")).toBe(false);

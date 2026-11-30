@@ -17,7 +17,7 @@ The logic stays upstream's (the tiered search, the filters, the offers, the scop
 
 | ID | Region | Item | Mark | Note |
 | --- | --- | --- | --- | --- |
-| SRC-1 | Results | Hits are grouped under their issue or document, the matched words are marked, and a done issue's hits are dimmed | changed | A hit is a two-line list row with its snippet on the first line, cut there; upstream wraps the snippet to two lines |
+| SRC-1 | Results | Hits are grouped under their issue or document, the matched words are marked, and a done issue's hits are dimmed | changed | A hit is one 36 px row with its kind's 16 px glyph and its snippet cut on its line, and an issue whose own text matched is that hit's row, with no heading over it; upstream wraps the snippet to two lines under a heading, with a kind chip |
 | SRC-2 | Results | When the list holds fewer hits than the query matched, it says "Showing the best N of M matches" | | |
 | SRC-3 | Results | An edited post's hit carries the edited mark | | |
 | SRC-4 | Results | A deleted post's hit draws the deleted line in place of its snippet, with no edited mark | | |
@@ -30,7 +30,7 @@ The logic stays upstream's (the tiered search, the filters, the offers, the scop
 | SRC-12 | Messages | "Searching…" while the search is out | | |
 | SRC-13 | Messages | A failed search says so, and its Retry searches again | | |
 | SRC-14 | Messages | A search that finds nothing says so in the person's words | | |
-| SRC-15 | Messages | The operator forms are listed, and the ones the query uses are marked "in use" | | |
+| SRC-15 | Messages | The operator forms are listed, and the ones the query uses are marked "in use" | changed | The forms are the field's help, shown from the help button at the end of the filter row; upstream lists them under the field |
 | SRC-16 | Messages | When meaning search is not running, it says so and still shows the keyword hits | | |
 | SRC-17 | Messages | A project list that failed to load says so under a query, with a Retry | | |
 | SRC-18 | Messages | The keys that drive the palette are named at its foot | | |
@@ -50,8 +50,8 @@ The logic stays upstream's (the tiered search, the filters, the offers, the scop
 | SRC-40 | Filters | A filter chip narrows the search, reads back as field, operator and value, and comes off again | | |
 | SRC-41 | Filters | The page's project is the search's context, not a chip | | |
 | SRC-42 | Filters | An author is taken on Enter, not while it is typed | | |
-| SRC-43 | Filters | The Project menu lists the projects, and the one picked narrows the search | | |
-| SRC-44 | Filters | An updated-since day narrows the search to posts updated from the start of that day | | |
+| SRC-43 | Filters | The Project menu lists the projects, and the one picked narrows the search | changed | Project is one of the Filter button's fields, and its projects show in the filter row; upstream draws a Project menu beside the field |
+| SRC-44 | Filters | An updated-since day narrows the search to posts updated from the start of that day | changed | Updated since is one of the Filter button's fields, and its day box shows in the filter row; upstream draws the box beside the field |
 | SRC-50 | Scope | The scope line names the issue the page is on, and is absent where the page names nothing | | |
 | SRC-51 | Scope | Backspace on an empty box widens the scope to the project; on words it removes a letter | | |
 | SRC-52 | Scope | Tab narrows the scope to the block the writing cursor was in | | |

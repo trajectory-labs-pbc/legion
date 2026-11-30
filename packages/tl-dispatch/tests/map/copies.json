@@ -781,10 +781,7 @@
     "file": "packages/dispatch/web/src/features/settings/ArchitectureSourcesSection.tsx",
     "part": "*",
     "copy": "src/features/settings/architecture.tsx",
-    "also": [
-      "src/data/architecture-sources.ts",
-      "src/parts/failed-write/failed-write.tsx"
-    ],
+    "also": ["src/data/architecture-sources.ts"],
     "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
     "sha256": "432d2ae05d2691387242d8993a99441023321ac5caf012d9e183073801e6e32b",
     "outcome": "ported",
@@ -975,5 +972,40 @@
     ],
     "commit": "ffbc5a6cdc65b83ecfb9fc87c70ecf416d5aba9b",
     "sha256": "169c71ecb77d39cbf2b3ccbe83c711c9c02bbd5b032df1cfec30b55e9529be53"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/priorities/PrioritiesPage.tsx",
+    "part": "FAULT_OPENS",
+    "copy": "src/features/priorities/fault-list.tsx",
+    "commit": "c6e674809a210e7f3076d15e88f4027c8e2d1661",
+    "sha256": "10656cc9c97927e99ee8eecc470acd3f8079d692698292e3fca2eda778c3c4ea"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/priorities/PrioritiesPage.tsx",
+    "part": "FAULT_WIDTHS",
+    "copy": "src/features/priorities/fault-list.tsx",
+    "commit": "c6e674809a210e7f3076d15e88f4027c8e2d1661",
+    "sha256": "1ca03cd6e8fc9033d4286a1e9d70730899b494f53603ab9c5e4eeeaec8c2c186"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/priorities/PrioritiesPage.tsx",
+    "part": "FAULT_PINS",
+    "copy": "src/features/priorities/fault-list.tsx",
+    "commit": "c6e674809a210e7f3076d15e88f4027c8e2d1661",
+    "sha256": "6c0167c36c3914c757605230d6d864e0a8c7f277ade1efeaaa594d67d540e055"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/priorities/PrioritiesPage.tsx",
+    "part": "NO_PRIORITY_LAYOUT",
+    "copy": "src/features/priorities/fault-list.tsx",
+    "commit": "c6e674809a210e7f3076d15e88f4027c8e2d1661",
+    "sha256": "e6000cf997ac0a7651d9f497d27768b75a9cb3624706a5e552913195ce558067"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/priorities/PrioritiesPage.tsx",
+    "part": "BACKLOG_LAYOUT",
+    "copy": "src/features/priorities/fault-list.tsx",
+    "commit": "c6e674809a210e7f3076d15e88f4027c8e2d1661",
+    "sha256": "2ce0aae3bd055947f47718acaecfa459f76138231c04a55621db7c8420aa3239"
   }
 ]

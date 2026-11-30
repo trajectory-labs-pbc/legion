@@ -217,8 +217,8 @@ describe("each page's layout", () => {
 
   test.each<[string, PageLayout["skeleton"]]>([
     ["/agents", "grouped-list"],
-    ["/projects/ACME/issues", "grouped-list"],
-    ["/projects/ACME", "grouped-list"],
+    ["/projects/ACME/issues", "list"],
+    ["/projects/ACME", "list"],
     ["/", "grouped-two-line-list"],
     ["/?group=priority", "grouped-two-line-list"],
     ["/?group=none", "two-line-list"],

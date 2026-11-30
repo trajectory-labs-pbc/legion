@@ -1,12 +1,10 @@
 import { lazyNamed } from "@/loading/lazy-named";
-import { groupedListLayout } from "@/navigation/page";
+import { listLayout } from "@/navigation/page";
 import { pageRoute } from "@/navigation/page-route";
 import { routes } from "@/navigation/routes";
 import type { AppPage } from "@/shell/page-layout";
 
-const ProjectIssuesPage = lazyNamed(() => import("./page"), "ProjectIssuesPage");
-// The architecture and the documents stay upstream's until they are rebuilt.
-const ProjectPage = lazyNamed(() => import("@/upstream/views/project"), "ProjectPage");
+const ProjectPage = lazyNamed(() => import("./page"), "ProjectPage");
 
 export const project = {
   id: "project",
@@ -14,16 +12,24 @@ export const project = {
   routes: {
     overview: pageRoute({
       ...routes.project.overview,
-      element: <ProjectIssuesPage page={routes.project.overview} />,
-      layout: groupedListLayout,
+      element: <ProjectPage page={routes.project.overview} />,
+      layout: listLayout,
     }),
-    architecture: pageRoute({ ...routes.project.architecture, element: <ProjectPage /> }),
+    architecture: pageRoute({
+      ...routes.project.architecture,
+      element: <ProjectPage page={routes.project.architecture} tab="architecture" />,
+      layout: listLayout,
+    }),
     issues: pageRoute({
       ...routes.project.issues,
-      element: <ProjectIssuesPage page={routes.project.issues} />,
-      layout: groupedListLayout,
+      element: <ProjectPage page={routes.project.issues} tab="issues" />,
+      layout: listLayout,
     }),
-    documents: pageRoute({ ...routes.project.documents, element: <ProjectPage /> }),
+    documents: pageRoute({
+      ...routes.project.documents,
+      element: <ProjectPage page={routes.project.documents} tab="documents" />,
+      layout: listLayout,
+    }),
   },
   views: ["features/project/**", "features/architecture/**"],
 } satisfies AppPage<typeof routes.project>;

@@ -1,8 +1,7 @@
 import { Button } from "@legion/ui/components/button";
-import { Heading } from "@legion/ui/components/heading";
 import { InputGroup, InputGroupAddon, InputGroupTextarea } from "@legion/ui/components/input-group";
 import { Text } from "@legion/ui/components/text";
-import { ArrowUpRightIcon, CornerDownRightIcon, XIcon } from "lucide-react";
+import { CornerDownRightIcon, XIcon } from "lucide-react";
 import { Fragment, type ReactNode, useId } from "react";
 
 import { defineActions } from "@/commands/actions";
@@ -15,23 +14,62 @@ import {
   type BroadcastCreated,
   type Composer,
   MODE_CHOICES,
+  type Recipient,
   type SendRow,
-  useSentLine,
+  sentText,
 } from "@/data/broadcast-send";
 import { useBroadcastLine, useBroadcastText } from "@/data/broadcasts";
 import { useReferenceDraft } from "@/data/reference-draft";
 import { PickerMenu, StopTrying, useReferenceField } from "@/parts/conversation";
-import { AgentLink, AgentRef, BroadcastLink } from "@/parts/refs";
+import { ActorFace, AgentLink, AgentRef, BroadcastLink } from "@/parts/refs";
+import { useNotices } from "@/stores/notices";
 
 const useBroadcastActions = defineActions(appCatalog, "broadcast", (composer: Composer) => ({
   send: { enabled: composer.refusal === undefined, run: composer.send },
 }));
 
+/** A selected agent as RF1's 24 px chip at both widths: its face and name, the link to its live
+ *  view, then the mark inside the chip that takes it out of the selection. Below 1280 px each
+ *  keeps its size, and the finger's 44 px is a box drawn round it (`data-hit-area`). */
+function RecipientChip({
+  recipient,
+  onRemove,
+}: {
+  recipient: Recipient;
+  onRemove: () => void;
+}): ReactNode {
+  return (
+    <li className="flex h-6 min-w-0 max-w-full items-center rounded-md hover:bg-secondary">
+      <AgentLink
+        className="relative flex h-6 min-w-0 items-center gap-1.5 rounded-md pl-1.5 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        data-hit-area
+        sessionId={recipient.sessionId}
+      >
+        <ActorFace kind="agent" name={recipient.name} />
+        <span className="min-w-0 truncate">
+          {recipient.note === undefined ? recipient.name : `${recipient.name} · ${recipient.note}`}
+        </span>
+      </AgentLink>
+      <Button
+        aria-label={`Remove ${recipient.name} from this broadcast`}
+        className="relative text-muted-foreground"
+        data-hit-area
+        onClick={onRemove}
+        size="icon-xs"
+        variant="ghost"
+      >
+        <XIcon aria-hidden />
+      </Button>
+    </li>
+  );
+}
+
 /**
  * The broadcast a selection is waiting to become, at the foot of the Agents list: who it goes to,
- * each selected session a chip that takes it out of the selection and says why the send leaves it
- * out or cannot vouch for it; the message, with the composer's reference picker; how it is
- * delivered; and Send, which names how many it reaches, or why it refuses.
+ * each selected session a chip that links its live view, says why the send leaves it out or
+ * cannot vouch for it, and takes it out of the selection; the message, with the composer's
+ * reference picker; how it is delivered; and Send, which names how many it reaches, or why it
+ * refuses. How many are selected is the selection bar's to say (LR5).
  */
 export function BroadcastComposer({
   composer,
@@ -53,31 +91,14 @@ export function BroadcastComposer({
       : undefined;
   return (
     <section aria-label="Broadcast" className="flex flex-col gap-2 px-gutter py-3">
-      <Heading size="group">{composer.heading}</Heading>
-      <ul aria-label="Selected agents" className="flex flex-wrap gap-1">
+      {/* Pulled out by a chip's padding, so each line's first face sits on the text's edge. */}
+      <ul aria-label="Selected agents" className="-mx-1.5 flex flex-wrap gap-1">
         {composer.recipients.map((recipient) => (
-          // The chip keeps the name; the agent's live link sits beside it, as upstream's does.
-          <li className="flex items-center" key={recipient.sessionId}>
-            <Button
-              aria-label={`Remove ${recipient.name} from this broadcast`}
-              onClick={() => onDeselect(recipient.sessionId)}
-              size="xs"
-              variant="outline"
-            >
-              {recipient.note === undefined
-                ? recipient.name
-                : `${recipient.name} · ${recipient.note}`}
-              <XIcon aria-hidden data-icon="inline-end" />
-            </Button>
-            <Button
-              aria-label={`Open live conversation with ${recipient.name}`}
-              render={<AgentLink sessionId={recipient.sessionId} />}
-              size="icon-xs"
-              variant="ghost"
-            >
-              <ArrowUpRightIcon aria-hidden />
-            </Button>
-          </li>
+          <RecipientChip
+            key={recipient.sessionId}
+            onRemove={() => onDeselect(recipient.sessionId)}
+            recipient={recipient}
+          />
         ))}
       </ul>
       <div className="relative">
@@ -157,17 +178,22 @@ export function BroadcastComposer({
   );
 }
 
-/** A made broadcast's words: how many it reached, a link to its page, then the rest. */
-function SentLine({ created }: { created: BroadcastCreated }): ReactNode {
-  const { reached, rest } = useSentLine(created);
-  return (
-    <>
-      <BroadcastLink id={created.id} state={{ excluded: created.excluded ?? [] }}>
-        {reached}
-      </BroadcastLink>
-      {rest}
-    </>
-  );
+/** Says a made send in a toast, one line with a link to its broadcast (TO1); the link carries
+ *  the sessions the send left out, as the page's own move there does. */
+export function useSentToast(): (created: BroadcastCreated) => void {
+  const say = useNotices((state) => state.say);
+  return (created) =>
+    say(
+      sentText(created),
+      false,
+      <Button
+        render={<BroadcastLink id={created.id} state={{ excluded: created.excluded ?? [] }} />}
+        size="xs"
+        variant="ghost"
+      >
+        Open
+      </Button>
+    );
 }
 
 /** One send's row: what became of it, its message on one line, and what can be done with it. */
@@ -195,7 +221,7 @@ function SendRowView({
     <li className="flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1">
       {whole.reads}
       <Text role="status" size="caption" tone={send.failed ? "danger" : "muted"}>
-        {row.status === "sent" ? <SentLine created={row.created} /> : send.line}
+        {send.line}
       </Text>
       <Text className="min-w-0 flex-1 truncate" size="caption" title={whole.text} tone="muted">
         {line}
@@ -239,8 +265,8 @@ function SendRowView({
 }
 
 /**
- * The page's sends, newest press first, above the composer: a send outlives the composer, which
- * goes at each press. Each row says what became of its send in upstream's words, and offers what
+ * The page's sends not yet made, newest press first, above the composer: a send outlives the
+ * composer, which goes at each press, and a made one leaves for a toast. Each row says what became of its send in upstream's words, and offers what
  * upstream's does: Stop trying a late one, Discard a queued one, Retry, Restore draft and, for one
  * Dispatch can no longer send on its own, Discard a failed one.
  */

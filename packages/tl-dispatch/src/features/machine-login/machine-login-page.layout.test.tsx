@@ -190,9 +190,19 @@ test("the headline names the machine and what it asks, over its durations and it
   );
   const approver = screen.getByText("Approver: ada");
   for (const row of [lasts, expires, approver]) expect(row.className).toContain("h-8");
-  // The page's header names the page; the record's headline carries no suffix of its own.
-  expect(headline.textContent).not.toMatch(/Machine login$/);
-  expect(screen.getAllByText(/Machine login$/)).toHaveLength(1);
+  // The page's bar names the page; the record's headline carries no suffix of its own.
+  expect(headline.textContent).not.toMatch(/Machine logins?$/);
+  const title = screen.getByRole("heading", { level: 1 });
+  expect(title.textContent).toBe("Machine logins");
+  // The title is the text box's first block, on the gutter at every width, as a record's is; the
+  // bar holds the way back alone, Settings, the page it lives under (IV4).
+  const block = title.closest("[data-slot=record-title]");
+  expect(block?.parentElement?.firstElementChild).toBe(block);
+  expect(block?.parentElement?.className).toContain(textBoxClass);
+  expect(title.closest("[data-slot=record-header]")).toBeNull();
+  const back = screen.getByRole("link", { name: "Settings" });
+  expect(back.getAttribute("href")).toBe("/settings");
+  expect(back.closest("[data-slot=record-header]")?.textContent).toBe("Settings");
 });
 
 test("the policy text folds behind a marked trigger, and only the question's Revoke is destructive", async () => {

@@ -24,6 +24,7 @@ import {
 import { useAddress } from "@/navigation/hooks";
 import { HeaderButton } from "@/parts/view-header";
 import { useDeliveryAddress } from "./filters";
+import { DaysLine } from "./measures";
 
 const CUSTOM = "custom";
 
@@ -49,15 +50,18 @@ const ANSWERED = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeS
 export function WindowDays({
   window,
   answeredAt,
+  end,
 }: {
   window: { from: string; to: string };
   answeredAt: number;
+  /** What follows on the line, such as the sources' freshness. */
+  end?: ReactNode;
 }): ReactNode {
   const days = windowText({ kind: "custom", from: window.from, to: window.to });
   return (
-    <Text className="px-gutter pt-3" data-slot="delivery-window-days" size="caption" tone="muted">
+    <DaysLine end={end} slot="delivery-window-days">
       {answeredAt > 0 ? `${days} · Answered ${ANSWERED.format(answeredAt)}` : days}
-    </Text>
+    </DaysLine>
   );
 }
 
@@ -84,15 +88,7 @@ function DeliveryWindow({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={
-          <HeaderButton
-            aria-label={`Window: ${text}`}
-            icon={CalendarDays}
-            label={text}
-            short={text}
-            variant="outline"
-          />
-        }
+        render={<HeaderButton aria-label={`Window: ${text}`} icon={CalendarDays} label={text} />}
       />
       <DropdownMenuContent align="end">
         <DropdownMenuRadioGroup

@@ -4,6 +4,7 @@ export {
   DocumentBreadcrumb,
   MachineBreadcrumb,
   PriorityBreadcrumb,
+  SettingsBreadcrumb,
 } from "./breadcrumb";
 export { BroadcastLink } from "./broadcast-link";
 export {

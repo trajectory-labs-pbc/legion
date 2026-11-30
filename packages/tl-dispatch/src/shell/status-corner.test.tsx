@@ -143,6 +143,23 @@ describe("StatusCorner", () => {
     });
   });
 
+  test("a notice with an action draws it at its end, and goes after 8 s rather than 5", async () => {
+    await onFakeClock(async () => {
+      const view = corner();
+      const status = () => view.container.querySelector('[role="status"] [data-testid="notice"]');
+      settle(() =>
+        useNotices.getState().say("Sent to 2 agents", false, <button type="button">Open</button>)
+      );
+      expect(status()?.lastElementChild?.textContent).toBe("Open");
+      expect(status()?.textContent).toBe("Sent to 2 agentsOpen");
+      settle(() => jest.advanceTimersByTime(7_999));
+      expect(status()).not.toBeNull();
+      settle(() => jest.advanceTimersByTime(1));
+      expect(status()).toBeNull();
+      view.unmount();
+    });
+  });
+
   test("control: a refused sign-out stays while its retry is out", async () => {
     let cleared = 0;
     await onFakeClock(async () => {

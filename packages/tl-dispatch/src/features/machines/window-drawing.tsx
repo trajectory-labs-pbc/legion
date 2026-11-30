@@ -23,6 +23,16 @@ const MIN_PANE_HEIGHT_PX = 42;
  *  `width × 2R / C`. */
 const CELL_ASPECT = 2;
 
+/** Half the width of the line between two panes. The layout's divider is one cell, which is
+ *  twice as tall as it is wide, so drawn at its cells it is thicker going across than going down;
+ *  each pane reaches the divider's middle and stops this far from it, so every line is one width. */
+const DIVIDER_HALF_PX = 1;
+
+/** Where a pane's edge sits, `from` cells along a side of `total`: the window's own edge, or the
+ *  middle of the divider there, less half the line. */
+const paneEdge = (from: number, total: number): string =>
+  from <= 0 ? "0%" : `calc(${(from / total) * 100}% + ${DIVIDER_HALF_PX}px)`;
+
 /** The width laid out at until the drawing has measured itself: a laptop's. */
 const ASSUMED_WIDTH_PX = 1440;
 
@@ -220,8 +230,8 @@ function PaneRows({
 
 /**
  * One tmux window, drawn: a box at the window's own aspect, holding one rectangle per pane at the
- * percentages its layout gives. The gap between two panes is the one-cell divider the layout
- * encodes, so the proportions are the layout's alone. A window whose panes would be too small to
+ * percentages its layout gives. The line between two panes stands where the layout's one-cell
+ * divider does, at one width each way, so the proportions are the layout's alone. A window whose panes would be too small to
  * read, or whose layout is absent or unreadable, is a list of its panes with the reason; a pane
  * the layout does not name is listed under the window either way.
  */
@@ -283,10 +293,16 @@ export function WindowDrawing({
               data-testid="window-pane"
               key={cell.paneId}
               style={{
-                left: `${(cell.x / shape.layout.root.width) * 100}%`,
-                top: `${(cell.y / shape.layout.root.height) * 100}%`,
-                right: `${100 - ((cell.x + cell.width) / shape.layout.root.width) * 100}%`,
-                bottom: `${100 - ((cell.y + cell.height) / shape.layout.root.height) * 100}%`,
+                left: paneEdge(cell.x - 0.5, shape.layout.root.width),
+                top: paneEdge(cell.y - 0.5, shape.layout.root.height),
+                right: paneEdge(
+                  shape.layout.root.width - (cell.x + cell.width + 0.5),
+                  shape.layout.root.width
+                ),
+                bottom: paneEdge(
+                  shape.layout.root.height - (cell.y + cell.height + 0.5),
+                  shape.layout.root.height
+                ),
               }}
             >
               <PaneBody byId={byId} compact={false} pane={pane} paneIndex={paneIndex} />

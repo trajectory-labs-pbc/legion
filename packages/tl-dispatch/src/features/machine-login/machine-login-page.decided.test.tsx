@@ -3,6 +3,7 @@ import { expect, spyOn, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { RouteProvider } from "@/navigation/route-tree";
 import { api } from "@/upstream/api";
 import type { RecordResponse } from "@/upstream/contract";
 import { MemoryNavigationProvider } from "../../../tests/navigation";
@@ -37,9 +38,11 @@ async function lookUp() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <MemoryNavigationProvider path="/credentials/machine">
-      <QueryClientProvider client={queryClient}>
-        <MachineLoginPage />
-      </QueryClientProvider>
+      <RouteProvider pages={[]}>
+        <QueryClientProvider client={queryClient}>
+          <MachineLoginPage />
+        </QueryClientProvider>
+      </RouteProvider>
     </MemoryNavigationProvider>
   );
   await user.click(screen.getByLabelText("Code shown on the machine"));

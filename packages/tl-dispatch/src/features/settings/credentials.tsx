@@ -74,6 +74,7 @@ export function GrantsSection(): ReactNode {
         rowName={(grant) =>
           `the grant of ${(grant.names ?? []).join(", ")} to ${enrollmentOf(grant)}`
         }
+        title={enrollmentOf}
         unrevocable={unrevocable}
       />
     </SettingsSection>
@@ -121,6 +122,7 @@ export function SignInsSection(): ReactNode {
         })}
         rowKey={(signIn) => signIn.signin_id}
         rowName={(signIn) => `your sign-in on ${signIn.machine}`}
+        title={(signIn) => signIn.machine}
       />
     </SettingsSection>
   );

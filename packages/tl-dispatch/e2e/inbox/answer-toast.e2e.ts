@@ -4,7 +4,7 @@ import type { Locator } from "@playwright/test";
 
 import { drawer } from "../../../dispatch/e2e/inbox-drawer";
 import { centre, main, openSettings, row, topOf } from "./page";
-import { expect, type InboxSeed, type Seeded, test } from "./seed";
+import { expect, type InboxSeed, nth, type Seeded, test } from "./seed";
 
 /** Puts the pointer on the 12th of the 20 `seeded` rows as the list draws them, newest first,
  *  withdraws the 5th, and checks that the held row does not move. */
@@ -14,7 +14,7 @@ async function holdWhileAboveLeaves(
   inbox: InboxSeed
 ): Promise<void> {
   const order = [...seeded].reverse();
-  const [above, held] = [order[4], order[11]];
+  const [above, held] = [nth(order, 4), nth(order, 11)];
   const heldRow = row(scope, held);
   await centre(heldRow);
   await heldRow.hover();

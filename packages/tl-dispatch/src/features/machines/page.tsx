@@ -42,7 +42,8 @@ function MachinePeek({ machine, now }: { machine: MachineRowFacts; now: Date }):
       testId="machine-peek"
       title={machine.host}
     >
-      <ReadView kind="pane" noun="the sessions" read={read}>
+      {/* A titled list in the pane: its rows reach the pane's edges, their glyphs on the text's (IV2). */}
+      <ReadView kind="section" noun="the sessions" read={read}>
         {(facts) => <MachineSessions now={now} sessions={facts.sessions} />}
       </ReadView>
     </Peek>

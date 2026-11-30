@@ -124,16 +124,42 @@ export function usePipelineAnsweredAt(at: string | undefined): number {
   return useAnsweredAt(pipelineQuery(at).queryKey);
 }
 
+/** How a source's row reads: `stale` where upstream's rule makes it red for a cause (a failed
+ *  check, no check for three passes, Dispatch's stale verdict, the live connection lost, pull
+ *  requests GitHub no longer gives), `unchecked` where it is red only because no check is recorded
+ *  yet and nothing failed, else `current`. */
+export type SourceState = "stale" | "unchecked" | "current";
+
+export type SourceRow = FreshnessRow & { readonly state: SourceState };
+
+/** Whether `name` has no check recorded and no failure, in the verdict the rows were read from. */
+function neverChecked(name: FreshnessRow["name"], freshness: DeliveryFreshness): boolean {
+  if (name === "prs" || name === "runs" || name === "ci") {
+    return freshness.last_reconcile_at === null && freshness.last_error === null;
+  }
+  return name === "events" && freshness.last_event_at === null;
+}
+
 /** Each source's freshness row, as upstream's rule gives it from the body's `freshness`, the time
- *  the page was answered and the page's live socket, again each second so the ages move. */
-export function useSourceFreshness(freshness: DeliveryFreshness, readAtMs: number): FreshnessRow[] {
+ *  the page was answered and the page's live socket, again each second so the ages move, with
+ *  its state. */
+export function useSourceFreshness(freshness: DeliveryFreshness, readAtMs: number): SourceRow[] {
   const live = useLiveSocketState();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const tick = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(tick);
   }, []);
-  return sourceFreshness(freshness, now, readAtMs, live);
+  const verdict = live.verdict?.freshness ?? freshness;
+  const stale = new Set<string>(live.verdict?.stale ?? []);
+  return sourceFreshness(freshness, now, readAtMs, live).map((row) => ({
+    ...row,
+    state: !row.red
+      ? "current"
+      : neverChecked(row.name, verdict) && !stale.has(row.name)
+        ? "unchecked"
+        : "stale",
+  }));
 }
 
 /** How a deploy run ended: it failed (a job failed, or production refused it), it reached

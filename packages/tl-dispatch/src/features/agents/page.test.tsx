@@ -141,7 +141,7 @@ describe("the Agents page", () => {
     ]);
     expect(tabs.map((tab) => tab.getAttribute("aria-current"))).toEqual(["page", null]);
     // The view is a tab, not a control at the header's right.
-    expect(screen.getAllByRole("link", { name: "Broadcasts" })).toEqual([tabs[1]]);
+    expect(screen.getAllByRole("link", { name: "Broadcasts" })).toEqual(tabs.slice(1, 2));
   });
 
   test("a group's header shows its state as its rows draw it", async () => {
@@ -203,10 +203,10 @@ describe("the Agents page", () => {
     // Its tool call is the conversation's; the peek shows the text alone.
     expect(turns[1]?.textContent).not.toContain("status");
     expect(peek.querySelector("[data-slot=peek-turns]")?.classList.contains("text-sm")).toBe(true);
-    // The turns sit at the body's foot, the newest above the Open button.
-    expect(peek.querySelector("[data-slot=pane-text]")?.classList.contains("justify-end")).toBe(
-      true
-    );
+    // The turns follow the properties one body gap down (GP4), not pushed to the body's foot.
+    const text = peek.querySelector("[data-slot=pane-text]");
+    expect(text?.classList.contains("justify-end")).toBe(false);
+    expect(text?.classList.contains("flex-1")).toBe(false);
     // What the registry says of it is named for what it is: a role and a directory.
     const properties = [...peek.querySelectorAll("[data-slot=property] dt")].map(
       (term) => term.textContent

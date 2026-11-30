@@ -119,6 +119,28 @@ export function useInboxSearch(): readonly [string, (typed: string) => void] {
   return [q, type];
 }
 
+/**
+ * The address's search, and the move that writes `next` in its place on the same path: over the
+ * address's entry, or as a new one with `push`. A key the page does not name stays as it was,
+ * since the caller edits a copy of what it read.
+ */
+export function useAddressSearch(): readonly [
+  URLSearchParams,
+  (next: URLSearchParams, options?: { push?: boolean }) => void,
+] {
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  const params = useMemo(() => new URLSearchParams(search), [search]);
+  const write = useCallback(
+    (next: URLSearchParams, { push = false }: { push?: boolean } = {}) => {
+      const text = next.toString();
+      navigate(text === "" ? pathname : `${pathname}?${text}`, { replace: !push });
+    },
+    [navigate, pathname]
+  );
+  return [params, write];
+}
+
 /** The address as text, for upstream's helpers that read it. */
 export function useAddress(): PageAddress {
   const { pathname, search } = useLocation();

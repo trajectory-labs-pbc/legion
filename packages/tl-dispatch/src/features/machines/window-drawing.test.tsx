@@ -71,11 +71,16 @@ test("a window is drawn at its own aspect, each pane at the layout's place", () 
   expect(drawing.dataset.drawn).toBe("layout");
   const layout = within(drawing).getByTestId("window-layout");
   expect(layout.style.aspectRatio).toBe(`${80 / 48} / 1`);
-  const lower = within(drawing).getAllByTestId("window-pane")[2] as HTMLElement;
-  expect(lower.style.left).toBe(`${(41 / 80) * 100}%`);
-  expect(lower.style.top).toBe(`${(13 / 24) * 100}%`);
-  expect(lower.style.right).toBe("0%");
-  expect(lower.style.bottom).toBe("0%");
+  const [upper, left, lower] = within(drawing).getAllByTestId("window-pane") as HTMLElement[];
+  // Each pane reaches the middle of the layout's divider, then stops 1 px short of it: the line
+  // between two panes is 2 px going down and going across, whatever the cells' shape.
+  expect(lower?.style.left).toBe(`calc(${(40.5 / 80) * 100}% + 1px)`);
+  expect(lower?.style.top).toBe(`calc(${(12.5 / 24) * 100}% + 1px)`);
+  expect(lower?.style.right).toBe("0%");
+  expect(lower?.style.bottom).toBe("0%");
+  expect(left?.style.right).toBe(`calc(${(39.5 / 80) * 100}% + 1px)`);
+  expect(upper?.style.bottom).toBe(`calc(${(11.5 / 24) * 100}% + 1px)`);
+  expect([upper?.style.left, upper?.style.top, upper?.style.right]).toEqual(["0%", "0%", "0%"]);
 });
 
 test("a pane box too narrow to read draws the window as a list, and says why", () => {

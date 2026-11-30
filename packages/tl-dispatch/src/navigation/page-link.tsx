@@ -7,7 +7,7 @@ import {
   useMemo,
   useRef,
 } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { usePrefetchClient } from "@/data/prefetch";
 
 import { type PageSearch, type Prefetch, pageHref, type RoutePath } from "./page-route";
@@ -115,11 +115,32 @@ export function PageLink<Path extends string, Search extends string>({
   );
 }
 
-/** Replaces the address with the page's, as a route's element. */
+/**
+ * A link to the same page with `search` as its search, such as a tab that one key of the address
+ * names: the router adds an entry for it, and none when it is the address already.
+ */
+export function SearchLink({
+  search,
+  ...rest
+}: Omit<ComponentProps<"a">, "href"> & { search: URLSearchParams }) {
+  const { pathname } = useLocation();
+  const text = search.toString();
+  return <Link {...rest} to={{ pathname, search: text === "" ? "" : `?${text}` }} />;
+}
+
+/** Replaces the address with the page's, as a route's element. `keepSearch` carries the
+ *  address's whole query string over, in place of `search`. */
 export function Redirect<Path extends string, Search extends string>({
   page,
   params,
   search,
-}: ParamsProp<Path> & { page: RoutePath<Path, Search>; search?: PageSearch<Search> }) {
-  return <Navigate replace to={pageHref(page, params, search)} />;
+  keepSearch = false,
+}: ParamsProp<Path> & {
+  page: RoutePath<Path, Search>;
+  search?: PageSearch<Search>;
+  keepSearch?: boolean;
+}) {
+  const current = useLocation().search;
+  const href = pageHref(page, params, keepSearch ? undefined : search);
+  return <Navigate replace to={keepSearch ? `${href}${current}` : href} />;
 }
