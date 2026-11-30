@@ -215,6 +215,9 @@ const ALLOWED: readonly [string, string][] = [
   ["css", ":root { --input: color-mix(in srgb, var(--foreground) 48%, var(--background)); }"],
   // A custom property is read as one, whatever it names.
   ["css", ":root { --font-smoothing: auto; --text-wrap: balance; }"],
+  // A key that only starts with a wrap name names no wrap property.
+  ["tsx", "<p style={{ textWrapper: 'x' }} />"],
+  ["tsx", "const styles = { textWrapper: 'px-2' };"],
   // A stylesheet answers upstream's markup, so it may set type; a class may not.
   ["css", ".x { font-size: 13px; font-weight: 500; }"],
   // A left edge in the neutral colour, a whole box in a colour, and a left edge of no width.
