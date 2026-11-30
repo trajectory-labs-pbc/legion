@@ -40,10 +40,12 @@ function propertyOfName(name: string): string {
 /**
  * A name, of a variable or a key, whose last word is style, styles, css or sx: lower-case as the
  * whole name or after `_` (`style`, `row_css`), or capitalised or upper-case at its end
- * (`rowStyle`, `rowCSS`, `ROW_STYLE`, `ROWSTYLE`, `BOXSX`). A lower-case compound such as
- * `lifestyle` names no style.
+ * (`rowStyle`, `rowCSS`, `ROW_STYLE`, `ROWSTYLE`, `BOXSX`). The whole name is read in any case
+ * too (`sTyle`). A lower-case compound such as `lifestyle` names no style.
  */
 const STYLE_NAME = /(^|_)(styles?|css|sx)$|(Styles?|Css|Sx|STYLES?|CSS|SX)$/;
+const isStyleName = (name: string) =>
+  STYLE_NAME.test(name) || STYLE_NAME.test(name.toLowerCase());
 
 /** A literal's text through its wrappers, as `('color')` and `'style' as string` give theirs. */
 const text = (node: ts.Expression | undefined) =>
@@ -102,11 +104,11 @@ function isStyleObject(node: ts.ObjectLiteralExpression): boolean {
   if (ts.isJsxExpression(parent) && ts.isJsxAttribute(parent.parent)) {
     return parent.parent.name.getText() === "style";
   }
-  if (ts.isVariableDeclaration(parent)) return STYLE_NAME.test(parent.name.getText());
+  if (ts.isVariableDeclaration(parent)) return isStyleName(parent.name.getText());
   if (ts.isPropertyAssignment(parent)) {
     // A value of a record of styles, as `Record<string, CSSProperties>` holds, is a style too.
     return (
-      STYLE_NAME.test(parent.name.getText()) ||
+      isStyleName(parent.name.getText()) ||
       placeOf(parent.parent).types.some(
         (type) => ts.isTypeReferenceNode(type) && namesCSSProperties(type.typeArguments?.at(-1))
       )

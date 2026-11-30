@@ -196,6 +196,8 @@ const REFUSED: readonly [string, string, string][] = [
   ["tsx", "Object['assign'](el.style, { color: 'red' });", "a colour set in a style"],
   ["tsx", "const BOXSX = { color: 'red' };", "a colour set in a style"],
   ["tsx", "const rows = { rowStyle: { color: 'red' } };", "a colour set in a style"],
+  ["tsx", "const rows = { sTyle: { color: 'red' } };", "a colour set in a style"],
+  ["tsx", "const sTyle = { color: 'red' };", "a colour set in a style"],
   ["tsx", "el.style.setProperty(name, 'red');", "named by an expression"],
   ["tsx", "el.style[name] = 'red';", "named by an expression"],
   ["tsx", "<p style={{ [name]: 'red' }} />", "named by an expression"],
