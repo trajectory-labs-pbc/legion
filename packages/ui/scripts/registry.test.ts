@@ -30,18 +30,20 @@ describe("registry.json", () => {
   it("installs the theme's base rules beside the stylesheet's, and its utilities", () => {
     const theme = buildRegistry().items.find((item) => item.name === "theme");
     // Each named rule is matched whole; other rules may sit beside them.
-    expect(theme?.css).toEqual(
+    expect(theme).toEqual(
       expect.objectContaining({
-        "@layer base": expect.objectContaining({
-          'svg.lucide[stroke-width="2"]': { "stroke-width": "var(--icon-stroke)" },
-          body: { "@apply bg-background text-foreground": {} },
-          html: {
-            "-webkit-font-smoothing": "antialiased",
-            "-moz-osx-font-smoothing": "grayscale",
-          },
+        css: expect.objectContaining({
+          "@layer base": expect.objectContaining({
+            'svg.lucide[stroke-width="2"]': { "stroke-width": "var(--icon-stroke)" },
+            body: { "@apply bg-background text-foreground": {} },
+            html: {
+              "-webkit-font-smoothing": "antialiased",
+              "-moz-osx-font-smoothing": "grayscale",
+            },
+          }),
+          "@utility wrap-balance": { "text-wrap-style": "balance" },
+          "@utility wrap-pretty": { "text-wrap-style": "pretty" },
         }),
-        "@utility wrap-balance": { "text-wrap-style": "balance" },
-        "@utility wrap-pretty": { "text-wrap-style": "pretty" },
       })
     );
   });
