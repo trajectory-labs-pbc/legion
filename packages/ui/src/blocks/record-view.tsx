@@ -14,6 +14,7 @@ import {
   recordBodyClass,
   recordFrameClass,
   recordOutlineFrameClass,
+  recordOutlineTextClass,
   recordPanelColumnClass,
 } from "#registry/legion/lib/record-frame";
 import { headingVariants, textBoxCentred, textBoxClass } from "#registry/legion/lib/typography";
@@ -129,7 +130,15 @@ function RecordView({
           </div>
         ) : null}
         <div className={recordBodyClass} data-slot="record-view-body" ref={body}>
-          <div className={cn(textBoxClass, textBoxCentred, "flex-1")} data-slot="record-view-text">
+          <div
+            className={cn(
+              textBoxClass,
+              textBoxCentred,
+              "flex-1",
+              isDrawn(aside) && recordOutlineTextClass
+            )}
+            data-slot="record-view-text"
+          >
             {isDrawn(title) ? (
               <RecordTitle leading={leading} ref={titleBlock}>
                 {title}

@@ -49,7 +49,7 @@ function OpenAsks({ asks }: { asks: readonly Ask[] }): ReactNode {
   return asks.map((ask) => <DocumentAsk ask={ask} key={ask.id} />);
 }
 
-/** The document's headings at its right where the record keeps the text's measure beside them,
+/** The document's headings at its right where the record keeps the text at least 640 px beside them,
  *  the section in view marked; a click scrolls to its heading. A document with fewer headings
  *  keeps the column, empty, so its title stays where the skeleton drew it (IV2). */
 function OutlineColumn({

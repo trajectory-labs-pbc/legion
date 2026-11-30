@@ -29,9 +29,12 @@ export const recordBodyClass =
  *  has, which an open margin narrows, and not the viewport's. */
 export const recordOutlineFrameClass = "@container/record";
 
-/** The outline's column beside the text, 224 px, where the record keeps the text's 720 px measure
- *  beside it: 24 + 720 + 32 + 224 + 24 = 1024 px. */
-export const recordOutlineClass = "hidden w-56 shrink-0 @min-[64rem]/record:flex";
+/** The outline's column beside the text, 224 px, where the record keeps the text at least 640 px
+ *  beside it: 24 + 640 + 32 + 224 + 24 = 944 px. Wider, the text grows to its 720 px measure. */
+export const recordOutlineClass = "hidden w-56 shrink-0 @min-[59rem]/record:flex";
+
+/** The text beside an outline, which never narrows it under 640 px. */
+export const recordOutlineTextClass = "@min-[59rem]/record:min-w-160";
 
 /** What stands in for the outline where it has no room, such as a Contents menu. */
-export const recordOutlineElsewhereClass = "@min-[64rem]/record:hidden";
+export const recordOutlineElsewhereClass = "@min-[59rem]/record:hidden";

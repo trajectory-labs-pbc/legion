@@ -1,5 +1,9 @@
 import { afterEach, beforeAll, describe, expect, spyOn, test } from "bun:test";
-import { recordBodyClass, recordOutlineClass } from "@legion/ui/lib/record-frame";
+import {
+  recordBodyClass,
+  recordOutlineClass,
+  recordOutlineTextClass,
+} from "@legion/ui/lib/record-frame";
 import { textBoxClass } from "@legion/ui/lib/typography";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -301,7 +305,7 @@ describe("DocumentReadView", () => {
     expect(scrolled.map((element) => element.textContent)).toEqual(["Build"]);
   });
 
-  test("the outline shows beside the text only where the record keeps the text's measure beside it, and the Contents menu only where it does not", async () => {
+  test("the outline shows beside the text only where the record keeps the text at least 640 px beside it, and the Contents menu only where it does not", async () => {
     await draw(HANDBOOK);
     await waitFor(() => outline() !== null);
     const contents = await screen.findByRole("button", { name: "Contents" });
@@ -309,21 +313,26 @@ describe("DocumentReadView", () => {
     const frame = document.querySelector('[data-slot="record-view"]');
     expect(frame?.classList).toContain("@container/record");
     expect(frame?.contains(contents)).toBe(true);
-    // The text's 720 px measure, the body's gap and the outline's width, between the gutters.
+    // The least the outline leaves the text, the body's gap and the outline's width, between the
+    // gutters; wider, the text grows to its measure.
     const step = (classes: string, prefix: string) =>
       Number(
         classes
           .split(" ")
+          .map((name) => name.split(":").at(-1) ?? "")
           .find((name) => name.startsWith(prefix))
           ?.slice(prefix.length)
       ) * 4;
     const least =
       2 * 24 +
-      step(textBoxClass, "*:max-w-") +
+      step(recordOutlineTextClass, "min-w-") +
       step(recordBodyClass, "gap-") +
       step(recordOutlineClass, "w-");
-    expect(least).toBe(1024);
+    expect(least).toBe(944);
+    expect(step(textBoxClass, "max-w-")).toBe(720);
     const at = `@min-[${least / 16}rem]/record:`;
+    const text = document.querySelector('[data-slot="record-view-text"]');
+    expect(text?.classList).toContain(`${at}min-w-160`);
     expect(outline()?.classList).toContain("hidden");
     expect(outline()?.classList).toContain(`${at}flex`);
     expect(contents.classList).toContain(`${at}hidden`);
