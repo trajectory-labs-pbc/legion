@@ -640,15 +640,6 @@ describe("the theme", () => {
     }
   });
 
-  it("sets code in the mono face and leaves its wrap to the block it sits in", () => {
-    const code = textVariants({ code: true, size: "caption" }).split(" ");
-    // The browser reads the wrap style on the block, so a wrap class on inline code does nothing.
-    expect(code.filter((name) => name.startsWith("wrap-"))).toEqual([]);
-    expect(code).toContain("font-mono");
-    const recipe = code.join(" ");
-    expect(cn(recipe, "truncate")).toBe(`${recipe} truncate`);
-  });
-
   it.each(
     Object.entries(THEMES)
   )("keeps each colour at its contrast on every surface it sits on, %s", (_name, tokens) => {

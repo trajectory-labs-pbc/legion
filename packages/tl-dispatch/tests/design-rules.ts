@@ -155,8 +155,8 @@ const TYPE_PROPERTY = new Set(["font-size", "font-weight", "line-height", "lette
 const typeSet = (property: string, value: string) =>
   TYPE_PROPERTY.has(property) ||
   (property === "text-transform" && /^(uppercase|lowercase)$/.test(value));
-/** What nothing may set: the recipes set the wrap, the root the smoothing. */
-const WRAP_OR_SMOOTHING = /^text-wrap|font-smooth/;
+/** What nothing may set, prefixed or not: the recipes set the wrap, the root the smoothing. */
+const WRAP_OR_SMOOTHING = /^(-?(webkit|moz-?osx)-?)?(text-?wrap|font-?smooth)/i;
 /** A transition that names a scale, alone or inside a transform. */
 const SCALES = /(^|[\s,])(scale|transform)([\s,]|$)/;
 
