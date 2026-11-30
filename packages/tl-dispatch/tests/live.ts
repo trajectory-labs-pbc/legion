@@ -2,6 +2,7 @@ import { expect } from "bun:test";
 import type { QueryClient } from "@tanstack/react-query";
 import { waitFor } from "@testing-library/react";
 
+import type { DeliveryFreshness } from "@/data/delivery";
 import type { DispatchEvent } from "@/upstream/contract";
 import { liveSocketFor } from "@/upstream/live";
 import { settle } from "./react";
@@ -49,6 +50,8 @@ export function fakeDeliveryLive(client: QueryClient): {
   pipelineAt(): string | undefined;
   refuse(sub: string, code: string, message: string): void;
   answer(sub: string, body: Parameters<typeof snapshotFrame>[1]): void;
+  /** Dispatch's freshness verdict, as it sends one to every subscriber when it changes. */
+  verdict(freshness: DeliveryFreshness, stale: readonly string[]): void;
   /** The network ends the page's socket; the page reconnects on its own clock. */
   drop(): void;
   stop(): void;
@@ -74,6 +77,9 @@ export function fakeDeliveryLive(client: QueryClient): {
     },
     answer(sub, body) {
       settle(() => sockets.latest().receive(snapshotFrame(sub, body)));
+    },
+    verdict(freshness, stale) {
+      settle(() => sockets.latest().receive({ type: "freshness", freshness, stale: [...stale] }));
     },
     drop() {
       settle(() => sockets.latest().drop());

@@ -1,11 +1,10 @@
 import { type BarPoint, BarSeries } from "@legion/ui/components/bar-series";
 import { Text } from "@legion/ui/components/text";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@legion/ui/components/tooltip";
-import { cn } from "@legion/ui/lib/utils";
 import { Fragment, type MouseEvent, type ReactNode, useId } from "react";
 
 import type { DeliveryDay } from "@/data/delivery";
-import { KeyTone, LEAST_BAR, PALE_TODAY } from "./measures";
+import { KeyTone, LEAST_BAR } from "./measures";
 
 const DAY_TEXT = new Intl.DateTimeFormat("en-US", {
   month: "short",
@@ -29,8 +28,8 @@ function deployPoint(day: DeliveryDay, target: number): BarPoint {
       ? ""
       : `; ${count(day.failed.length, "run")} failed: ${steps.join(", ")}`;
   const label = `${dayText(day.day)}: ${count(day.deploys, "deploy")}, target ${target}, ${count(day.shipped, "pull request")} shipped${failed}${day.partial ? " (so far)" : ""}`;
-  if (day.deploys === 0) return { kind: "empty", label, partial: day.partial };
-  return { kind: "neutral", label, partial: day.partial, value: day.deploys };
+  if (day.deploys === 0) return { kind: "empty", label };
+  return { kind: "neutral", label, value: day.deploys };
 }
 
 /** A day's merges, by repository, with the merged pull requests still waiting for production at
@@ -133,7 +132,7 @@ function MergeMarks({
                 )}
                 {merged.map((mark, at) => (
                   <rect
-                    className={cn(mark.fill, day.partial && "opacity-40")}
+                    className={mark.fill}
                     data-pr={mark.id}
                     data-slot="merge-mark"
                     // A unit between marks while they are tall enough to keep one.
@@ -161,16 +160,19 @@ function MergeMarks({
 
 /** The merged pull requests still waiting for production at a day's end, on a lane of their own
  *  while the merges are split into lanes. */
-function waitingPoint(day: DeliveryDay): BarPoint {
-  const label = `${dayText(day.day)}: ${day.waiting} waiting for production at the day's end${day.partial ? " (so far)" : ""}`;
-  if (day.waiting === 0) return { kind: "empty", label, partial: day.partial };
-  return { kind: "neutral", label, partial: day.partial, value: day.waiting };
+function waitingText(day: DeliveryDay): string {
+  return `${dayText(day.day)}: ${day.waiting} waiting for production at the day's end${day.partial ? " (so far)" : ""}`;
 }
 
+/** A day with no merge in any lane, as the waiting lane draws it. */
+const NO_MERGES: readonly MergeMark[] = [];
+
 /**
- * The window's deploys and merges on one row of days, across the content's width, under a key of
- * its tones, today's pale bar among them, and the daily target in words: a lane of the deploys a day and a lane of the
- * merges, with what still waits for production behind them, each lane on its own largest day.
+ * The window's deploys and merges on one row of days, across the content's width, under one key
+ * line: the merges' colours, the deploys' tone, the waiting tone and the daily target in words. A
+ * lane of the deploys a day and a lane of the merges, with what still waits for production behind
+ * them, each lane on its own largest day. The last day, while it is still running, is named Today
+ * under its column, and drawn in the same tones as the rest.
  * Each day's tooltip says what upstream's timeline showed at its instants: the pull requests
  * shipped, the failed runs by their step, the merges by repository and the rework. A click on a
  * day's column narrows the window to that day, in place of upstream's drag. With swimlanes
@@ -216,19 +218,22 @@ export function DeliveryTimeline({
   );
   return (
     <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2">
-      <Text
+      <div
         className="col-span-2 flex flex-wrap items-center gap-x-3 gap-y-1"
         data-slot="delivery-timeline-key"
-        render={<p />}
-        size="caption"
-        tone="muted"
       >
-        <KeyTone swatch="bg-faint-foreground">Deployed</KeyTone>
-        {lanes === undefined ? <KeyTone swatch="bg-track">Waiting for production</KeyTone> : null}
-        {PALE_TODAY}
-        <span>Target {count(target, "deploy")} a day</span>
-      </Text>
-      {mergeKey === undefined ? null : <div className="col-span-2">{mergeKey}</div>}
+        {mergeKey}
+        <Text
+          className="flex flex-wrap items-center gap-x-3 gap-y-1"
+          render={<p />}
+          size="caption"
+          tone="muted"
+        >
+          <KeyTone swatch="bg-faint-foreground">Deployed</KeyTone>
+          <KeyTone swatch="bg-track">Waiting for production</KeyTone>
+          <span>Target {count(target, "deploy")} a day</span>
+        </Text>
+      </div>
       <Text size="caption" tone="muted">
         Deploys
       </Text>
@@ -278,11 +283,12 @@ export function DeliveryTimeline({
             Waiting
           </Text>
           {lane(
-            <BarSeries
-              floor={1}
+            <MergeMarks
+              days={days}
               label="Pull requests waiting for production, each day"
-              least={LEAST_BAR}
-              points={days.map(waitingPoint)}
+              marks={days.map(() => NO_MERGES)}
+              texts={days.map(waitingText)}
+              waiting={days.map((day) => day.waiting)}
             />
           )}
         </>
@@ -298,7 +304,7 @@ export function DeliveryTimeline({
           </Text>
           {last === first ? null : (
             <Text className="tabular-nums" size="caption" tone="muted">
-              {dayText(last.day)}
+              {last.partial ? "Today" : dayText(last.day)}
             </Text>
           )}
         </div>

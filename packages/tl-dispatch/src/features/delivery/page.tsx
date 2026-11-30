@@ -88,7 +88,7 @@ function Measures({ data }: { data: DeliveryTimelineWithMeasures }): ReactNode {
   const perDeploy = measures.change_failure_rate.per_deploy;
   const daily = measures.daily;
   return (
-    <MetricGrid label="Delivery measures">
+    <MetricGrid className="*:auto-rows-fr" label="Delivery measures">
       <MetricCard
         detail={`Target ${targets.deploys_per_day} a day`}
         end={<Verdict met={status.deploys_per_day} />}
@@ -97,7 +97,7 @@ function Measures({ data }: { data: DeliveryTimelineWithMeasures }): ReactNode {
         <Figure
           secondary={`${measures.deploy_frequency.successful_deploys} deploys`}
           unit="a day"
-          value={measures.deploy_frequency.per_day.toFixed(1)}
+          value={measures.deploy_frequency.per_day.toFixed(2)}
         />
         {/* The bars are on their own largest day; the target is the card's words, and each day's
             text says whether it met it, as upstream's bar colour did. */}
@@ -573,14 +573,17 @@ export function DeliveryPage(): ReactNode {
       <DeliveryRead noun="the delivery timeline" read={read} setUp={<DeliverySetUp />}>
         {(data) => (
           <>
-            <WindowDays answeredAt={answeredAt} window={data.window} />
+            <WindowDays
+              answeredAt={answeredAt}
+              end={<SourceFreshness freshness={data.freshness} readAtMs={answeredAt} />}
+              window={data.window}
+            />
             <DeliveryBody
               data={data}
               display={display}
               filtered={facetPicked(filters) || filters.search.trim() !== ""}
               filters={filters}
             />
-            <SourceFreshness freshness={data.freshness} readAtMs={answeredAt} />
           </>
         )}
       </DeliveryRead>
