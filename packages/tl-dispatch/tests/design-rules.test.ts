@@ -75,6 +75,9 @@ const REFUSED: readonly [string, string, string][] = [
   ["tsx", "<p style={{ '--font-smoothing': 'auto' }} />", "a custom property"],
   ["tsx", "el.style.setProperty('Text-Wrap', 'balance');", "a style or a stylesheet"],
   ["tsx", "el.style.setProperty('-WEBKIT-FONT-SMOOTHING', 'auto');", "a style or a stylesheet"],
+  ["tsx", "el.style.setProperty('HEIGHT', '30px');", "a height set in a style"],
+  ["tsx", "el.style.setProperty('COLOR', 'red');", "a colour set in a style"],
+  ["tsx", "el.style.setProperty('Transition', 'all 1s');", "motion set in a style"],
   ["tsx", "<p style={styles} />", "object literal"],
   ["tsx", "const panelStyle = { backgroundColor: 'red' };", "a colour set in a style"],
   ["tsx", "element.style.borderRadius = '4px';", "a radius set in a style"],
@@ -192,6 +195,8 @@ const ALLOWED: readonly [string, string][] = [
   ],
   ["tsx", '<a href="#b-r1">'],
   ["tsx", "<p style={{ top: 4, width: '50%' }} />"],
+  // A capitalised object key with no vendor prefix sets nothing.
+  ["tsx", "<p style={{ Height: 30 }} />"],
   ["css", "@media (prefers-reduced-motion: no-preference) { .x { animation: spin 1s; } }"],
   ["css", ":root { --input: color-mix(in srgb, var(--foreground) 48%, var(--background)); }"],
   // A stylesheet answers upstream's markup, so it may set type; a class may not.

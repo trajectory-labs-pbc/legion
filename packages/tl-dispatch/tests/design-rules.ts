@@ -687,8 +687,8 @@ function scriptViolations(
     rule: RULES.upstreamTheme,
   }));
   const refuse = refuserOf(file, source, violations);
-  const styleKey = (node: ts.Node, key: string) => {
-    const rule = styleKeyRule(key);
+  const styleKey = (node: ts.Node, key: string, property = key) => {
+    const rule = styleKeyRule(property);
     if (rule !== undefined) refuse(node, key, rule);
   };
 
@@ -773,8 +773,10 @@ function scriptViolations(
       /\.style$/.test(node.expression.expression.getText())
     ) {
       const key = node.arguments[0];
-      if (key !== undefined && ts.isStringLiteralLike(key)) styleKey(node, key.text);
-      else refuse(node, node.getText(), RULES.styleProp);
+      // `setProperty` lower-cases any name but a custom property's.
+      if (key !== undefined && ts.isStringLiteralLike(key)) {
+        styleKey(node, key.text, key.text.toLowerCase());
+      } else refuse(node, node.getText(), RULES.styleProp);
     }
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const tag = node.tagName.getText();
