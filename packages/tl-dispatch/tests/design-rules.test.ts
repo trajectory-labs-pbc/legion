@@ -222,7 +222,8 @@ const REFUSED: readonly [string, string, string][] = [
   ["tsx", "const tile: CSSProperties | undefined = { color: 'red' };", "a colour set in a style"],
   ["css", ".x { list-style-image: linear-gradient(var(--nope), var(--nope)); }", "colour outside"],
   ["tsx", "el.style.setProperty('boxShadow', 'none');", "a colour set in a style"],
-  // Every key kind main reads, in an object only main takes for a style.
+  // Every key kind main reads, in an object main takes for a style by its name or its type.
+  ["tsx", "const lifestyle = { all: 1 };", "every property set in a style"],
   ["tsx", "const lifestyle = { background: 'red' };", "a colour set in a style"],
   ["tsx", "const lifestyle = { boxShadow: 'none' };", "a colour set in a style"],
   ["tsx", "const lifestyle = { cursor: 'default' };", "a cursor set in a style"],
@@ -387,8 +388,6 @@ const ALLOWED: readonly [string, string][] = [
   ["tsx", "<p style={{ 'Box-Shadow': '0 0 1px red' }} />"],
   ["tsx", "<p style={{ '-Webkit-Transition': 'all 1s' }} />"],
   ["tsx", "el.style.setProperty('webkit-transition', 'all 1s');"],
-  // An object only main's reading takes for a style has its keys read main's way alone.
-  ["tsx", "const lifestyle = { all: 1 };"],
   // A `style` member set to a string with no declaration is not an element's style.
   ["tsx", "opts.style = 'percent';"],
   ["tsx", "font.style = 'italic';"],

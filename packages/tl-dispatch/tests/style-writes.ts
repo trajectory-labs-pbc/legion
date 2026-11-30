@@ -7,8 +7,8 @@ import { bare, isWrapper, literal } from "./typescript";
 export type Hidden = "text" | "name" | "object";
 
 /** Takes one style write: for a key or a name, `text` is that key or name and `sets` the CSS
- *  properties it may set, none in an object only main's reading takes for a style; else `sets`
- *  says how the write hides them. */
+ *  properties it may set, none for a key whose value is an object; else `sets` says how the
+ *  write hides them. */
 export type StyleWrite = (node: ts.Node, text: string, sets: readonly string[] | Hidden) => void;
 
 /**
@@ -22,14 +22,9 @@ function propertyOfKey(key: string): string {
   return dashed.replace(/^(webkit|ms)-/, "-$1-");
 }
 
-/**
- * A name, of a variable or a key, whose last word is style, styles, css or sx: lower-case as the
- * whole name or after `_` (`style`, `row_css`), or capitalised or upper-case at its end
- * (`rowStyle`, `rowCSS`, `ROW_STYLE`, `ROWSTYLE`, `BOXSX`). The whole name is read in any case
- * too (`sTyle`). A lower-case compound such as `lifestyle` names no style.
- */
-const STYLE_NAME = /(^|_)(styles?|css|sx)$|(Styles?|Css|Sx|STYLES?|CSS|SX)$/;
-const isStyleName = (name: string) => STYLE_NAME.test(name) || STYLE_NAME.test(name.toLowerCase());
+/** A name, of a variable or a key, that ends in style, styles, css or sx in any case, as main's
+ *  reader reads it: `style`, `rowStyle`, `ROW_STYLE`, `BOXSX` and `lifestyle` too. */
+const STYLE_NAME = /(^|[a-z_])(style|styles|css|sx)$/i;
 
 /** A literal's text through its wrappers, as `('color')` and `'style' as string` give theirs. */
 const text = (node: ts.Expression | undefined) =>
@@ -54,21 +49,6 @@ function member(
  *  `attributeStyleMap`. */
 const isStyle = (node: ts.Expression | undefined, name: string) => member(node)?.name === name;
 
-/** Whether `type` is `CSSProperties` by its own name (`React.CSSProperties` too), alone, in a
- *  union or an intersection, or inside `Partial`, `Readonly` or `Required`. */
-function namesCSSProperties(type: ts.TypeNode | undefined): boolean {
-  if (type === undefined) return false;
-  if (ts.isParenthesizedTypeNode(type)) return namesCSSProperties(type.type);
-  if (ts.isUnionTypeNode(type) || ts.isIntersectionTypeNode(type)) {
-    return type.types.some(namesCSSProperties);
-  }
-  if (!ts.isTypeReferenceNode(type)) return false;
-  const name = type.typeName;
-  const own = (ts.isIdentifier(name) ? name : name.right).text;
-  if (/^(Partial|Readonly|Required)$/.test(own)) return namesCSSProperties(type.typeArguments?.[0]);
-  return own === "CSSProperties";
-}
-
 /** The node an expression stands in, past its wrappers, and the types those wrappers and a
  *  variable declaration there give it. */
 function placeOf(node: ts.Expression): { parent: ts.Node; types: ts.TypeNode[] } {
@@ -82,46 +62,33 @@ function placeOf(node: ts.Expression): { parent: ts.Node; types: ts.TypeNode[] }
   return { parent, types };
 }
 
-/** Whether main's reader took an object for a style: by a type whose text holds `CSSProperties`
- *  or by a variable's name that ends in style, styles, css or sx (`lifestyle`). */
-function isMainStyleObject(node: ts.ObjectLiteralExpression): boolean {
-  const { parent, types } = placeOf(node);
-  return (
-    types.some((type) => type.getText().includes("CSSProperties")) ||
-    (ts.isVariableDeclaration(parent) &&
-      /(^|[a-z_])(style|styles|css|sx)$/i.test(parent.name.getText()))
-  );
-}
-
+/**
+ * Whether an object is a style, as main's reader takes one: the `style` prop's, one whose type
+ * holds `CSSProperties` in its text, one under a variable or a key named as a style, or a value
+ * of another style, as `Record<string, CSSProperties>` holds.
+ */
 function isStyleObject(node: ts.ObjectLiteralExpression): boolean {
   const { parent, types } = placeOf(node);
-  if (types.some(namesCSSProperties)) return true;
+  if (types.some((type) => type.getText().includes("CSSProperties"))) return true;
   if (ts.isJsxExpression(parent) && ts.isJsxAttribute(parent.parent)) {
     return parent.parent.name.getText() === "style";
   }
-  if (ts.isVariableDeclaration(parent)) return isStyleName(parent.name.getText());
-  if (ts.isPropertyAssignment(parent)) {
-    // A value of a record of styles, as `Record<string, CSSProperties>` holds, is a style too.
-    return (
-      isStyleName(parent.name.getText()) ||
-      placeOf(parent.parent).types.some(
-        (type) => ts.isTypeReferenceNode(type) && namesCSSProperties(type.typeArguments?.at(-1))
-      )
-    );
-  }
-  return false;
+  if (ts.isVariableDeclaration(parent)) return STYLE_NAME.test(parent.name.getText());
+  return (
+    ts.isPropertyAssignment(parent) &&
+    (STYLE_NAME.test(parent.name.getText()) || isStyleObject(parent.parent))
+  );
 }
 
 /** Gives `write` each style write `node` makes, if it makes any: a style prop or object, an
  *  assignment to `el.style`, a `setProperty`, a style-map write, `setAttribute('style')` or an
  *  `Object.assign` to `el.style`. */
 export function styleWrites(node: ts.Node, write: StyleWrite): void {
-  // An object or assignment key: there `cssText` sets the whole style as text. In an object only
-  // main's reading takes for a style, a key is read main's way alone.
-  const styleKey = (at: ts.Node, key: string, own = true) =>
-    write(at, key, key === "cssText" ? "text" : own ? [propertyOfKey(key)] : []);
+  // An object or assignment key: there `cssText` sets the whole style as text.
+  const styleKey = (at: ts.Node, key: string, sets = [propertyOfKey(key)]) =>
+    write(at, key, key === "cssText" ? "text" : sets);
 
-  const styleObject = (object: ts.ObjectLiteralExpression, own = true) => {
+  const styleObject = (object: ts.ObjectLiteralExpression) => {
     for (const member of object.properties) {
       const name = member.name;
       if (ts.isSpreadAssignment(member)) write(member, member.getText(), "object");
@@ -129,16 +96,16 @@ export function styleWrites(node: ts.Node, write: StyleWrite): void {
         const key = ts.isComputedPropertyName(name)
           ? text(name.expression)
           : (literal(name) ?? name.getText());
+        // An object value, a style of its own, sets no property, as a record's key does not.
+        const nested =
+          ts.isPropertyAssignment(member) && ts.isObjectLiteralExpression(bare(member.initializer));
         if (key === undefined) write(member, member.getText(), "name");
-        else styleKey(member, key, own);
+        else styleKey(member, key, nested ? [] : undefined);
       }
     }
   };
 
-  if (ts.isObjectLiteralExpression(node)) {
-    if (isStyleObject(node)) styleObject(node);
-    else if (isMainStyleObject(node)) styleObject(node, false);
-  }
+  if (ts.isObjectLiteralExpression(node) && isStyleObject(node)) styleObject(node);
   if (ts.isJsxAttribute(node) && node.name.getText() === "style") {
     const value = node.initializer;
     const expression =
