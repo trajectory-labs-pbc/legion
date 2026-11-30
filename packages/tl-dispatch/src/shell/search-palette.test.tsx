@@ -247,10 +247,33 @@ describe("results", () => {
     expect(
       document.getElementById(optionIdOf(results[1] as SearchResult))?.hasAttribute("data-muted")
     ).toBe(false);
-    // A hit is a two-line row: its text on the first line, cut there.
-    expect(document.getElementById(optionIdOf(results[0] as SearchResult))?.className).toContain(
-      "h-list-row-2"
+    // A hit is one 36 px row, its glyph in the 16 px slot, its kind said by the glyph, not a chip.
+    for (const option of screen.getAllByRole("option")) {
+      expect(option.className).toContain("h-list-row-1");
+      expect(option.querySelector("[data-slot=list-row-disc]")).toBeNull();
+      expect(option.querySelector("[data-slot=badge]")).toBeNull();
+    }
+    const kinds = screen
+      .getAllByRole("option")
+      .map((option) => option.querySelector("[role=img]")?.getAttribute("aria-label"));
+    expect(kinds.slice(0, 2)).toEqual(["doc", "comment"]);
+    // The issue whose own text matched is that hit's row: its status, key and text, no heading.
+    const headings = [...document.querySelectorAll("#search-results > [role=presentation]")];
+    expect(headings.map((heading) => heading.textContent?.startsWith("LEGION-2"))).toEqual([true]);
+    const own = document.getElementById(optionIdOf(results[1] as SearchResult));
+    expect(own?.querySelector("[role=img]")?.getAttribute("aria-label")).toBe("Status: Todo");
+    expect(own?.querySelector("[data-slot=list-row-content]")?.textContent).toStartWith(
+      "LEGION-3Research sextant history."
     );
+    // A document hit under an issue names the document before its text.
+    expect(document.getElementById(optionIdOf(results[0] as SearchResult))?.textContent).toContain(
+      "spec.mdThe sextant measures altitude."
+    );
+    // A match is the full ink on the selected row's fill, never the browser's yellow.
+    for (const mark of screen.getAllByText("sextant", { selector: "mark" })) {
+      expect(mark.className).toContain("bg-row-selected");
+      expect(mark.className).toContain("text-foreground");
+    }
     expect(screen.queryByText(/^Showing the best/)).toBeNull();
   });
 
@@ -280,7 +303,7 @@ describe("results", () => {
     await searchFor(user, "sextant");
     const option = (result: SearchResult) => document.getElementById(optionIdOf(result));
     await waitFor(() => expect(option(edited)?.textContent).toContain("edited"));
-    expect(option(standing)?.textContent).toContain("comment");
+    await waitFor(() => expect(option(standing)?.textContent).toContain("diagram"));
     expect(option(standing)?.textContent).not.toContain("edited");
   });
 
@@ -497,6 +520,9 @@ describe("messages", () => {
     cleanups.push(() => search.mockRestore());
     await renderPalette();
     await searchFor(user, '"brass sextant" -steel');
+    // The forms are the field's help, shown on asking.
+    expect(screen.queryByRole("list", { name: "What the words can do" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "What the words can do" }));
     const forms = screen.getByRole("list", { name: "What the words can do" });
     const inUse = (name: string) =>
       forms.querySelector(`[data-operator="${name}"]`)?.getAttribute("data-in-use");
@@ -798,6 +824,9 @@ describe("filters", () => {
     await renderPalette();
     await searchFor(user, "sextant");
     expect(search).toHaveBeenLastCalledWith("sextant", { keywords_only: true }, aborts);
+    // No field is a control of its own before the results: the Filter button lists them.
+    expect(screen.queryByRole("button", { name: "Status" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Filter" }));
     await user.click(screen.getByRole("button", { name: "Status" }));
     await user.click(screen.getByRole("button", { name: "In progress" }));
     await waitFor(() =>
@@ -817,6 +846,7 @@ describe("filters", () => {
         screen.getByTestId("search-filters").querySelector("[data-slot=filter-chip]")
       ).toBeNull()
     );
+    await user.click(screen.getByRole("button", { name: "Filter" }));
     expect(screen.getByRole("button", { name: "Status" })).toBeDefined();
   });
 
@@ -831,6 +861,7 @@ describe("filters", () => {
       aborts
     );
     expect(screen.queryByRole("button", { name: /^Remove the filter Project/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Filter" }));
     expect(screen.getByRole("button", { name: "Project" })).toBeDefined();
   });
 
@@ -839,6 +870,8 @@ describe("filters", () => {
     const search = answerSearch(results);
     await renderPalette();
     await searchFor(user, "sextant");
+    await user.click(screen.getByRole("button", { name: "Filter" }));
+    await user.click(screen.getByRole("button", { name: "Author" }));
     await user.click(screen.getByRole("searchbox", { name: "Author" }));
     await user.keyboard("ali");
     await tick(KEYSTROKE_DEBOUNCE_MS);
@@ -860,6 +893,7 @@ describe("filters", () => {
     answerReads(["/api/v1/projects"], () => json([{ key: "CORE", name: "Core platform" }]));
     await renderPalette();
     await searchFor(user, "sextant");
+    await user.click(screen.getByRole("button", { name: "Filter" }));
     await user.click(screen.getByRole("button", { name: "Project" }));
     await user.click(await screen.findByRole("button", { name: "CORE" }));
     await waitFor(() =>
@@ -876,6 +910,8 @@ describe("filters", () => {
     const search = answerSearch(results);
     await renderPalette();
     await searchFor(user, "sextant");
+    await user.click(screen.getByRole("button", { name: "Filter" }));
+    await user.click(screen.getByRole("button", { name: "Updated since" }));
     act(() => {
       fireEvent.change(screen.getByLabelText("Updated since"), {
         target: { value: "2026-10-01" },

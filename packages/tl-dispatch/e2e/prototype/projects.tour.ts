@@ -157,7 +157,15 @@ async function seed(): Promise<TourStop[]> {
   const first = keys[0] ?? "";
   const window = new URLSearchParams({ from: FIXTURE_WINDOW.from, to: FIXTURE_WINDOW.to });
   return [
-    { name: "priorities", path: "/priorities", ready: rowOf(fleet.id) },
+    {
+      name: "priorities",
+      path: "/priorities",
+      ready: async (page) => {
+        await rowOf(fleet.id)(page);
+        // On a phone the tabs stand in a strip under the header, so the title is never cut.
+        await expectHeaderFits(page);
+      },
+    },
     { name: "priorities-peek", path: `/priorities?item=${fleet.id}`, ready: peekOf(fleet.id) },
     { name: "priority", path: `/priorities/${fleet.id}`, ready: rowOf(first) },
     {

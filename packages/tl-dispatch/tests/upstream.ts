@@ -13,6 +13,8 @@ export {
 } from "@upstream-dispatch/__tests__/live-socket-harness";
 export { answerRequests } from "@upstream-dispatch/__tests__/network";
 export { renderWithQueries } from "@upstream-dispatch/__tests__/query-provider";
+// The documents' editor a test drives through its own transactions, and the runtime that records it.
+export { recordedEditors, writeAtEnd } from "@upstream-dispatch/__tests__/recorded-editors";
 export { stopTheLateWrite } from "@upstream-dispatch/__tests__/stop-late-write";
 export { userOnFakeClock } from "@upstream-dispatch/__tests__/user";
 export { LabelPill, StatusPill } from "@upstream-dispatch/components/Pill";
@@ -24,6 +26,7 @@ export { DeliverySettingsForm } from "@upstream-dispatch/features/delivery/Deliv
 // The search palette's answers as the server reads them, and the attribute a document's block
 // carries, which the palette's scope reads at the cursor.
 export { BLOCK_ID_ATTRIBUTE } from "@upstream-dispatch/features/doc/block-id";
+export { DocumentRuntime } from "@upstream-dispatch/features/doc/runtime";
 export { answerDraft, setAnswerDraft } from "@upstream-dispatch/features/inbox/answer-drafts";
 export { isDecisionAsk } from "@upstream-dispatch/features/inbox/ask-decision";
 export { createDraftStore, DRAFT_KEPT_UNITS } from "@upstream-dispatch/features/inbox/draft-store";

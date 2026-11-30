@@ -12,7 +12,8 @@ const AGENT = { as: "agent" } as const;
 const PERSON = "alice";
 const WORD = "sextant";
 
-/** Opens the palette by its key, searches the word and narrows it to `project` with a chip. */
+/** Opens the palette by its key, searches the word and narrows it to `project` with a chip, picked
+ *  from the Filter button. */
 async function openPalette(page: Page, project: string): Promise<void> {
   await page.locator("body").focus();
   await page.keyboard.press("Control+k");
@@ -21,6 +22,7 @@ async function openPalette(page: Page, project: string): Promise<void> {
   await expect(search).toBeFocused();
   await search.fill(WORD);
   await expect(dialog.getByRole("option").first()).toBeVisible();
+  await dialog.getByRole("button", { name: "Filter" }).click();
   await dialog.getByRole("button", { name: "Project" }).click();
   await dialog.getByRole("button", { exact: true, name: project }).click();
   await expect(

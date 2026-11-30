@@ -20,6 +20,7 @@ import {
   stopTheLateWrite,
   userOnFakeClock,
 } from "../../../tests/upstream";
+import { setWidth } from "../../../tests/viewport";
 import { AgentTokensSection } from "./agent-tokens";
 
 const token: AgentToken = {
@@ -67,6 +68,12 @@ function box(label: string, subject: string): HTMLElement {
 
 const isOn = (label: string, subject: string) =>
   box(label, subject).getAttribute("aria-checked") === "true";
+
+/** Opens the token named `name`'s details, where its scopes' boxes are. */
+async function openToken(user: UserEvent, name: string): Promise<HTMLElement> {
+  await user.click(await screen.findByRole("button", { name }));
+  return screen.findByRole("dialog", { name });
+}
 
 /** Answers the question a press opened, named `title`, with the button named `answer`. */
 async function answer(user: UserEvent, title: string, answerName: string) {
@@ -174,7 +181,7 @@ test("Settings copies a new token through the legacy clipboard fallback", async 
 // A token's two scopes are what it may do. The row shows the set the token holds and writes back
 // the whole set, since the PATCH replaces it; each box carries the other where the server would
 // refuse the pair. A writing token is offered no Read only box, and no PATCH sends `read`.
-test("a token's row shows the scopes it holds, and each change sends the whole set", async () => {
+test("a token's details show the scopes it holds, and each change sends the whole set", async () => {
   const user = userEvent.setup();
   const personOnly: AgentToken = { ...token, scopes: ["person"] };
   spy(spyOn(api, "listAgentTokens").mockResolvedValue([personOnly]));
@@ -186,6 +193,10 @@ test("a token's row shows the scopes it holds, and each change sends the whole s
   renderSection();
 
   await screen.findByRole("cell", { name: "dsp_AbCdEf12…" });
+  // The row says what the token may do on one line; its boxes are in its details.
+  expect(screen.getByRole("cell", { name: "Act as you" })).toBeDefined();
+  expect(screen.queryByRole("checkbox", { name: "Act as you (architect)" })).toBeNull();
+  await openToken(user, "architect");
   expect(isOn("Act as you", "architect")).toBe(true);
   expect(isOn("Approve and control credentials", "architect")).toBe(false);
 
@@ -386,7 +397,7 @@ test("the mint form sends read alone for a token that only reads", async () => {
 });
 
 // A read-only token's scopes never change, so its row shows them as words and offers no box.
-test("a read-only token's row shows its scopes and offers no box to change them", async () => {
+test("a read-only token's details show its scopes and offer no box to change them", async () => {
   const reader: AgentToken = {
     ...token,
     id: "33333333-3333-3333-3333-333333333333",
@@ -395,8 +406,10 @@ test("a read-only token's row shows its scopes and offers no box to change them"
   };
   spy(spyOn(api, "listAgentTokens").mockResolvedValue([reader, token]));
   const setAgentTokenScopes = spy(spyOn(api, "setAgentTokenScopes"));
+  const user = userEvent.setup();
   renderSection();
 
+  await openToken(user, "reader");
   const shown = await screen.findByRole("list", { name: "What reader may do" });
   expect(Array.from(shown.querySelectorAll("li"), (item) => item.textContent)).toEqual([
     "Act as you",
@@ -405,6 +418,9 @@ test("a read-only token's row shows its scopes and offers no box to change them"
   for (const [, label] of MINT_BOXES) {
     expect(screen.queryByRole("checkbox", { name: `${label} (reader)` })).toBeNull();
   }
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await openToken(user, "architect");
   expect(isOn("Act as you", "architect")).toBe(true);
   expect(isOn("Approve and control credentials", "architect")).toBe(true);
   expect(screen.queryByRole("checkbox", { name: "Read only (architect)" })).toBeNull();
@@ -656,6 +672,7 @@ test("a list read asked before a scope change answered does not put back the sco
     spyOn(api, "setAgentTokenScopes").mockReturnValue(changed.promise)
   );
 
+  await openToken(user, "architect");
   await user.click(box("Approve and control credentials", "architect"));
   await waitFor(() =>
     expect(setAgentTokenScopes).toHaveBeenCalledWith(
@@ -706,4 +723,41 @@ test("a mint the reader stopped says Retry asks again under its key", async () =
   } finally {
     realClock();
   }
+});
+
+test("a token's row is one line: what it may do is a cut caption, and its Revoke is the outline one every list has", async () => {
+  spy(spyOn(api, "listAgentTokens").mockResolvedValue([token]));
+  renderSection();
+
+  const scopes = await screen.findByRole("cell", {
+    name: "Act as you · Approve and control credentials",
+  });
+  expect(scopes.className).toContain("truncate");
+  expect(scopes.querySelector("ul, input, [role=checkbox]")).toBeNull();
+  const revoke = screen.getByRole("button", { name: "Revoke architect" });
+  expect(revoke.getAttribute("data-variant")).toBe("outline");
+  expect(revoke.getAttribute("data-size")).toBe("sm");
+});
+
+test("below 768 px each token is a line of its name and its last use, which opens its details", async () => {
+  setWidth(390);
+  const user = userEvent.setup();
+  spy(spyOn(api, "listAgentTokens").mockResolvedValue([token]));
+  const revokeAgentToken = spy(spyOn(api, "revokeAgentToken").mockResolvedValue());
+  renderSection();
+
+  const list = await screen.findByRole("list", { name: "Agent tokens" });
+  expect(screen.queryByRole("table")).toBeNull();
+  const line = within(list).getByRole("button", { name: /^architect/ });
+  expect(line.textContent).toBe("architectNever used");
+
+  await user.click(line);
+  const details = within(await screen.findByRole("dialog", { name: "architect" }));
+  expect(details.getByText("dsp_AbCdEf12…")).toBeDefined();
+  expect(isOn("Act as you", "architect")).toBe(true);
+  const revoke = details.getByRole("button", { name: "Revoke architect" });
+  expect(revoke.getAttribute("data-variant")).toBe("outline");
+  await user.click(revoke);
+  await answer(user, "Revoke architect?", "Revoke");
+  await waitFor(() => expect(revokeAgentToken).toHaveBeenCalledWith(token.id, keyedAttempt));
 });

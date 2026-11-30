@@ -1,5 +1,5 @@
 import { FilterChip, FilterChips } from "@legion/ui/blocks/filter-chips";
-import { ListRow, ListRowDisc } from "@legion/ui/blocks/list-row";
+import { ListRow } from "@legion/ui/blocks/list-row";
 import { Alert, AlertAction, AlertTitle } from "@legion/ui/components/alert";
 import { Badge } from "@legion/ui/components/badge";
 import { Button } from "@legion/ui/components/button";
@@ -7,16 +7,8 @@ import { Input } from "@legion/ui/components/input";
 import { Kbd, KbdSequence } from "@legion/ui/components/kbd";
 import { textVariants } from "@legion/ui/lib/typography";
 import { cn } from "@legion/ui/lib/utils";
-import { ChevronDownIcon } from "lucide-react";
-import {
-  type FocusEvent,
-  Fragment,
-  type ReactNode,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { CircleHelpIcon, ListFilterIcon } from "lucide-react";
+import { Fragment, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { rowChips } from "@/commands/key-chips";
 import { ReadFailure } from "@/data/read-failure";
@@ -33,6 +25,7 @@ import type {
   SearchPaletteModel,
 } from "@/data/search-palette";
 import { StatusGlyph, statusLabel } from "@/parts/status";
+import { HeaderButton } from "@/parts/view-header";
 import { MarkdownBody } from "@/upstream/widgets/markdown-body";
 import {
   AskResolutionLine,
@@ -45,8 +38,12 @@ import {
 import { Timestamp } from "@/upstream/widgets/timestamp";
 
 const CAPTION_MUTED = textVariants({ size: "caption", tone: "muted" });
-/** The matched words of a hit: the full ink, underlined; amber is the needs-you mark's alone. */
-const HIGHLIGHT = "text-foreground underline underline-offset-2";
+/** The matched words of a hit: the full ink on the selected row's fill, which holds its contrast
+ *  in both schemes; amber is the needs-you mark's alone, and the browser's own yellow is no token. */
+const HIGHLIGHT = cn(
+  textVariants({ weight: "medium" }),
+  "rounded-sm bg-row-selected text-foreground no-underline"
+);
 
 /**
  * The palette's rows and everything drawn around its box: the scope line above it (`head`), and
@@ -113,18 +110,43 @@ function PaletteBody({ model }: { model: SearchPaletteModel }): ReactNode {
     sizes.observe(list);
     return () => sizes.disconnect();
   }, [activeId]);
+  const [helping, setHelping] = useState(false);
+  const helpId = useId();
   return (
     <>
-      <div className="shrink-0 border-b border-border">
-        <Filters filters={model.filters} model={model} />
-        <Operators inUse={model.operators} />
-        {model.degraded ? (
-          <p className={cn(CAPTION_MUTED, "px-3 pb-2")} data-testid="search-degraded" role="status">
-            Searching words only: meaning search is not running, so a hit that uses other words may
-            be missing.
-          </p>
-        ) : null}
-      </div>
+      <Filters
+        filters={model.filters}
+        help={
+          <Button
+            aria-controls={helpId}
+            aria-expanded={helping}
+            aria-label="What the words can do"
+            data-hit-area
+            onClick={() => setHelping(!helping)}
+            size="icon-sm"
+            type="button"
+            variant="ghost"
+          >
+            <CircleHelpIcon aria-hidden />
+          </Button>
+        }
+        model={model}
+      />
+      {helping || model.degraded ? (
+        <div className="shrink-0 border-b border-border">
+          {helping ? <Operators id={helpId} inUse={model.operators} /> : null}
+          {model.degraded ? (
+            <p
+              className={cn(CAPTION_MUTED, "px-gutter py-2")}
+              data-testid="search-degraded"
+              role="status"
+            >
+              Searching words only: meaning search is not running, so a hit that uses other words
+              may be missing.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       {model.rows.length === 0 ? null : (
         <div
           className="min-h-20 flex-1 overflow-y-auto py-1"
@@ -265,7 +287,8 @@ function commandRowParts(row: CommandRow) {
   }
 }
 
-/** The hits of one issue or document, under a heading naming it; a done issue's are dimmed. */
+/** The hits of one issue or document, dimmed for a done issue. An issue whose own text matched is
+ *  that hit's row; otherwise a heading names the issue or the document, and its hits follow. */
 function Hits({
   activeId,
   group,
@@ -275,14 +298,17 @@ function Hits({
   group: HitGroup;
   onSelect: (row: PaletteRow) => void;
 }): ReactNode {
+  const lead = group.leads ? group.rows[0] : undefined;
   return (
     <>
-      <GroupHeading id={group.id}>
-        {group.status === undefined ? null : <StatusGlyph status={group.status} />}
-        <span className={textVariants({ size: "caption", weight: "medium" })}>{group.key}</span>
-        <span className="min-w-0 flex-1 truncate">{group.name}</span>
-        {group.status === undefined ? null : <span>{statusLabel(group.status)}</span>}
-      </GroupHeading>
+      {lead === undefined ? (
+        <GroupHeading id={group.id}>
+          {group.status === undefined ? null : <StatusGlyph status={group.status} />}
+          <span className={textVariants({ size: "caption", weight: "medium" })}>{group.key}</span>
+          <span className="min-w-0 flex-1 truncate">{group.name}</span>
+          {group.status === undefined ? null : <span>{statusLabel(group.status)}</span>}
+        </GroupHeading>
+      ) : null}
       <fieldset
         aria-label={`${group.key ?? ""}: ${group.name ?? ""}`}
         className="min-w-0"
@@ -291,8 +317,9 @@ function Hits({
         {group.rows.map((row) => (
           <HitOption
             active={row.id === activeId}
+            group={group}
+            issueRow={row === lead}
             key={row.id}
-            muted={group.muted}
             onSelect={onSelect}
             row={row}
           />
@@ -302,22 +329,47 @@ function Hits({
   );
 }
 
+/**
+ * One hit as a row: a 16 px glyph, then its text with the matched words marked. The issue's own
+ * hit is the issue's row: its status glyph, its key, its text, its status word. A hit in a
+ * document under an issue names the document first, quietly.
+ */
 function HitOption({
   active,
-  muted,
+  group,
+  issueRow,
   onSelect,
   row,
 }: {
   active: boolean;
-  muted: boolean;
+  group: HitGroup;
+  issueRow: boolean;
   onSelect: (row: PaletteRow) => void;
   row: ResultRow;
 }): ReactNode {
   const { result } = row;
   const hit = hitOf(result);
   const ask = result.ask;
-  const description =
-    ask === undefined ? result.artifact?.name : <AskLine ask={ask} source={hit.record} />;
+  const status = issueRow ? group.status : undefined;
+  const text =
+    hit.deleted === null ? (
+      <MarkdownPreview
+        highlightClassName={HIGHLIGHT}
+        lines={1}
+        markdown={hit.snippet}
+        source={hit.record}
+        surface="search-result"
+        tree={result.snippet_tree}
+      />
+    ) : (
+      <DeletedBody deleted={hit.deleted} />
+    );
+  // The document's name, where the group is not the document already.
+  const document =
+    result.artifact !== undefined && result.owner.kind === "issue"
+      ? result.artifact.name
+      : undefined;
+  const lead = issueRow ? group.key : document;
   return (
     // A row is one control: a click or Enter anywhere in it opens what it found, so nothing in it
     // is a link of its own.
@@ -325,35 +377,37 @@ function HitOption({
       <Option
         active={active}
         data-dispatch-ref={hit.trigger?.["data-dispatch-ref"]}
-        data-muted={muted ? "" : undefined}
+        data-muted={group.muted ? "" : undefined}
         onSelect={onSelect}
         row={row}
       >
         {{
-          className: muted ? "text-muted-foreground" : undefined,
-          leading: (
-            <ListRowDisc>
-              {hit.kind === undefined ? null : <RefKindIcon kind={hit.kind} />}
-            </ListRowDisc>
-          ),
-          title:
-            hit.deleted === null ? (
-              <MarkdownPreview
-                highlightClassName={HIGHLIGHT}
-                lines={1}
-                markdown={hit.snippet}
-                source={hit.record}
-                surface="search-result"
-                tree={result.snippet_tree}
-              />
-            ) : (
-              <DeletedBody deleted={hit.deleted} />
+          className: group.muted ? "text-muted-foreground" : undefined,
+          leading:
+            status !== undefined ? (
+              <StatusGlyph status={status} />
+            ) : hit.kind === undefined ? undefined : (
+              // The glyph names the kind, as the chip beside it once did.
+              <span aria-label={hit.kindText} className="flex" role="img">
+                <RefKindIcon kind={hit.kind} />
+              </span>
             ),
-          description,
+          title:
+            lead === undefined ? (
+              text
+            ) : (
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="shrink-0 text-muted-foreground">{lead}</span>
+                <span className="min-w-0 truncate">{text}</span>
+              </span>
+            ),
+          description: ask === undefined ? undefined : <AskLine ask={ask} source={hit.record} />,
           end: (
             <>
               <EditedMark at={result.edited_at} deleted={hit.deleted} />
-              <Badge variant="muted">{hit.kindText}</Badge>
+              {status === undefined ? null : (
+                <span className={CAPTION_MUTED}>{statusLabel(status)}</span>
+              )}
             </>
           ),
         }}
@@ -421,17 +475,37 @@ function AskLine({
   );
 }
 
-/** The four filters: a chip for each one set, and a control for each one not. */
+type FilterName = "project" | "status" | "author" | "updatedSince";
+
+const FILTER_FIELDS: readonly { name: FilterName; label: string }[] = [
+  { label: "Project", name: "project" },
+  { label: "Status", name: "status" },
+  { label: "Author", name: "author" },
+  { label: "Updated since", name: "updatedSince" },
+];
+
+/**
+ * The filters as one row (LR9): a chip for each one set, then the Filter button, which lists the
+ * fields not set and then the chosen field's values, in the row itself: the palette's rows are its
+ * dialog's options, and a menu's would join the rows the arrows walk. `help` sits at the row's end.
+ */
 function Filters({
   filters,
+  help,
   model,
 }: {
   filters: SearchBarFilters;
+  help: ReactNode;
   model: SearchPaletteModel;
 }): ReactNode {
+  // What the picker shows: the fields, one field's values, or nothing.
+  const [picking, setPicking] = useState<"fields" | FilterName | undefined>(undefined);
   const [author, setAuthor] = useState("");
   const dayId = useId();
-  const set = (patch: SearchBarFilters) => model.setFilters({ ...filters, ...patch });
+  const set = (patch: SearchBarFilters) => {
+    setPicking(undefined);
+    model.setFilters({ ...filters, ...patch });
+  };
   // An author is taken on Enter or when the box is left, so a half-typed login never searches.
   const takeAuthor = () => {
     const typed = author.trim();
@@ -440,9 +514,34 @@ function Filters({
       set({ author: typed });
     }
   };
+  const unset = FILTER_FIELDS.filter(({ name }) => filters[name] === undefined);
+  const choice = (text: string, onPick: () => void) => (
+    <Button
+      data-hit-area
+      key={text}
+      // The press keeps the focus where it is, so the row does not move under the pointer.
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={onPick}
+      size="sm"
+      type="button"
+      variant="ghost"
+    >
+      {text}
+    </Button>
+  );
+  const values = (
+    emptyText: string,
+    options: readonly { text: string; value: string }[],
+    name: "project" | "status"
+  ) =>
+    options.length === 0 ? (
+      <span className={CAPTION_MUTED}>{emptyText}</span>
+    ) : (
+      options.map(({ text, value }) => choice(text, () => set({ [name]: value })))
+    );
   return (
-    <div data-testid="search-filters">
-      <FilterChips>
+    <div className="shrink-0" data-testid="search-filters">
+      <FilterChips end={help}>
         {filterChipsOf(filters).map((chip) => (
           <FilterChip
             field={chip.field}
@@ -452,25 +551,30 @@ function Filters({
             value={chip.value}
           />
         ))}
-        {filters.project === undefined ? (
-          <FilterMenu
-            emptyText="No projects yet"
-            label="Project"
-            onPick={(project) => set({ project })}
-            options={model.projects.map((project) => ({ text: project.key, value: project.key }))}
+        {unset.length === 0 ? null : (
+          <HeaderButton
+            aria-expanded={picking !== undefined}
+            icon={ListFilterIcon}
+            label="Filter"
+            onClick={() => setPicking(picking === undefined ? "fields" : undefined)}
+            type="button"
           />
-        ) : null}
-        {filters.status === undefined ? (
-          <FilterMenu
-            emptyText="No statuses"
-            label="Status"
-            onPick={(status) => set({ status })}
-            options={STATUS_OPTIONS}
-          />
-        ) : null}
-        {filters.author === undefined ? (
+        )}
+        {picking === "fields"
+          ? unset.map(({ label, name }) => choice(label, () => setPicking(name)))
+          : null}
+        {picking === "project"
+          ? values(
+              "No projects yet",
+              model.projects.map((project) => ({ text: project.key, value: project.key })),
+              "project"
+            )
+          : null}
+        {picking === "status" ? values("No statuses", STATUS_OPTIONS, "status") : null}
+        {picking === "author" ? (
           <Input
             aria-label="Author"
+            autoFocus
             className="w-32"
             onBlur={takeAuthor}
             onChange={(event) => setAuthor(event.target.value)}
@@ -485,7 +589,7 @@ function Filters({
             value={author}
           />
         ) : null}
-        {filters.updatedSince === undefined ? (
+        {picking === "updatedSince" ? (
           // A browser draws an empty date box as its own format alone, so the words stay beside it.
           <label className={cn(CAPTION_MUTED, "inline-flex items-center gap-2")} htmlFor={dayId}>
             Updated since
@@ -505,84 +609,14 @@ function Filters({
   );
 }
 
-/**
- * One value picked from a short list. The list is plain buttons drawn in place, not a menu of
- * options: the palette's rows are its dialog's options, and a second set would join the rows the
- * arrows walk. An item takes the press without the focus, so the list stays open for its click.
- */
-function FilterMenu({
-  emptyText,
-  label,
-  onPick,
-  options,
-}: {
-  emptyText: string;
-  label: string;
-  onPick: (value: string) => void;
-  options: readonly { text: string; value: string }[];
-}): ReactNode {
-  const [open, setOpen] = useState(false);
-  const listId = useId();
-  const wrapper = useRef<HTMLDivElement>(null);
-  // The focus leaving the trigger and the list closes the list, as a press outside it would.
-  const closeOnLeave = (event: FocusEvent<HTMLButtonElement>) => {
-    if (wrapper.current?.contains(event.relatedTarget) !== true) setOpen(false);
-  };
-  return (
-    <div className="relative" ref={wrapper}>
-      <Button
-        aria-controls={listId}
-        aria-expanded={open}
-        onBlur={closeOnLeave}
-        onClick={() => setOpen(!open)}
-        size="sm"
-        type="button"
-        variant="outline"
-      >
-        {label}
-        <ChevronDownIcon aria-hidden data-icon="inline-end" />
-      </Button>
-      {open ? (
-        <ul
-          aria-label={label}
-          className="absolute z-10 mt-1 max-h-64 w-48 overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-popover"
-          id={listId}
-        >
-          {options.length === 0 ? (
-            <li className={cn(CAPTION_MUTED, "px-2 py-1.5")}>{emptyText}</li>
-          ) : (
-            options.map(({ text, value }) => (
-              <li key={value}>
-                <Button
-                  className="w-full justify-start"
-                  onBlur={closeOnLeave}
-                  onClick={() => {
-                    setOpen(false);
-                    onPick(value);
-                  }}
-                  onMouseDown={(event) => event.preventDefault()}
-                  size="sm"
-                  type="button"
-                  variant="ghost"
-                >
-                  {text}
-                </Button>
-              </li>
-            ))
-          )}
-        </ul>
-      ) : null}
-    </div>
-  );
-}
-
 /** What the words can do, and which of it this query does: the search's own reading of it. */
-function Operators({ inUse }: { inUse: readonly string[] }): ReactNode {
+function Operators({ id, inUse }: { id: string; inUse: readonly string[] }): ReactNode {
   return (
     <ul
       aria-label="What the words can do"
-      className={cn(CAPTION_MUTED, "flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2")}
+      className={cn(CAPTION_MUTED, "flex flex-wrap items-center gap-x-4 gap-y-1 px-gutter py-2")}
       data-testid="search-operators"
+      id={id}
     >
       {OPERATOR_FORMS.map(({ form, name, what }) => {
         const used = inUse.includes(name);

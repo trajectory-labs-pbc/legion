@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { MachineLoginPage } from "@/features/machine-login/machine-login-page";
+import { RouteProvider } from "@/navigation/route-tree";
 import type { LauncherCredentialResp, RecordResponse } from "@/upstream/contract";
 import { MemoryNavigationProvider } from "./navigation";
 
@@ -46,11 +47,13 @@ export const machineLogin = (credential_id: string, host: string): LauncherCrede
 export function renderMachineLoginPage(): ReturnType<typeof render> {
   return render(
     <MemoryNavigationProvider path="/credentials/machine">
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
-        <MachineLoginPage />
-      </QueryClientProvider>
+      <RouteProvider pages={[]}>
+        <QueryClientProvider
+          client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+        >
+          <MachineLoginPage />
+        </QueryClientProvider>
+      </RouteProvider>
     </MemoryNavigationProvider>
   );
 }

@@ -17,13 +17,15 @@ import type { CommandDefinition, CommandIcon } from "./schema";
  * A page the sidebar lists and a `G` chord jumps to: the sidebar draws its row from the entry,
  * and the catalog makes its `go-*` command from it.
  */
-interface NavDestination {
+export interface NavDestination {
   route: RoutePath;
   label: string;
   icon: CommandIcon;
   /** The letter after `G`: upstream's where it binds one, else a letter of the label that no
    *  other `G` chord holds. */
   key: string;
+  /** Pages under it that live at another address, which mark its row too. */
+  under?: readonly RoutePath[];
 }
 
 /** The sidebar's destinations by name, in the sidebar's order. */
@@ -44,7 +46,13 @@ export const NAV_DESTINATIONS = {
   },
   pipeline: { route: routes.delivery.pipeline, label: "Pipeline", icon: WorkflowIcon, key: "l" },
   machines: { route: routes.machines.list, label: "Machines", icon: ServerIcon, key: "m" },
-  settings: { route: routes.settings.settings, label: "Settings", icon: SettingsIcon, key: "s" },
+  settings: {
+    route: routes.settings.settings,
+    label: "Settings",
+    icon: SettingsIcon,
+    key: "s",
+    under: [routes["machine-login"].machine],
+  },
 } as const satisfies Readonly<Record<string, NavDestination>>;
 
 export type NavName = keyof typeof NAV_DESTINATIONS;

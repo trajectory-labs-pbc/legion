@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
+import { listOutset } from "@legion/ui/lib/typography";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
@@ -148,6 +149,9 @@ test("the peek is in the address, lists the machine's sessions, and Escape close
   await draw(`/machines?item=${HOST}`, [session("a".repeat(16), "Planner", PLACE)]);
   const peek = await screen.findByTestId("machine-peek");
   expect(within(peek).getByText("Planner")).toBeTruthy();
+  // The sessions reach the pane's edges, their glyphs on the text's (IV2).
+  const sessions = within(peek).getByRole("list", { name: "Sessions" });
+  expect(sessions.parentElement?.className).toContain(listOutset);
   const current = document.querySelector('[data-slot=list-row][aria-current="true"]');
   expect(current?.textContent).toContain(HOST);
   await userEvent.keyboard("{Escape}");
@@ -208,6 +212,9 @@ test("a machine no session names says that, rather than drawing nothing", async 
   // Upstream offers the Agents link even here.
   const agents = screen.getByRole("link", { name: "Agents on this machine" });
   expect(agents.getAttribute("href")).toBe("/agents?machine=ghost");
+  // The header's ghost button, led by the Agents glyph, so it reads as a control.
+  expect(agents.getAttribute("data-variant")).toBe("ghost");
+  expect(agents.firstElementChild?.tagName.toLowerCase()).toBe("svg");
 });
 
 test("the page states the age of its oldest report and marks a stale drawing", async () => {

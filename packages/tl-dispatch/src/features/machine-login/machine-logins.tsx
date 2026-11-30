@@ -15,6 +15,8 @@ import { type RevocableColumn, RevocableTable, type RevokeQuestion } from "@/par
 import { Timestamp } from "@/upstream/widgets/timestamp";
 
 const CUT_CELL = "w-1/4 max-w-0";
+// The machine's name takes the width the other columns leave, and is cut only past it.
+const NAME_CELL = "w-full max-w-0";
 
 // A pod login (`person` set) and a service's token login have no approver.
 function approvedBy(login: LauncherCredentialResp): string {
@@ -51,7 +53,7 @@ function columns(newCredential: string | undefined): RevocableColumn<LauncherCre
   return [
     {
       header: "Machine",
-      className: CUT_CELL,
+      className: NAME_CELL,
       cell: (login) => (
         <>
           <TruncatedText text={machineName(login)} />
@@ -71,6 +73,8 @@ function columns(newCredential: string | undefined): RevocableColumn<LauncherCre
     },
     {
       header: "Credential",
+      // One line, as every cell of a row (LR1).
+      className: "whitespace-nowrap",
       cell: (login) => (
         <>
           <span className={textVariants({ className: "font-mono", size: "caption" })}>
@@ -152,6 +156,7 @@ export const MachineLogins = memo(function MachineLogins({
         question={question}
         rowKey={(login) => login.credential_id}
         rowName={loginName}
+        title={machineName}
       />
     </section>
   );
