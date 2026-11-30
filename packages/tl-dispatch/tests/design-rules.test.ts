@@ -241,6 +241,8 @@ const REFUSED: readonly [string, string, string][] = [
   ["tsx", "const lifestyle = { scale: 2 };", "a scale set in a style"],
   ["tsx", "const lifestyle = { '--x': 'red' };", "a custom property"],
   ["tsx", "const lifestyle = { textWrap: 'balance' };", "a style or a stylesheet"],
+  // A key whose value is an object is read by main's reading alone, as main reads it.
+  ["tsx", "<p style={{ background: {} }} />", "a colour set in a style"],
   [
     "tsx",
     "const tile: Omit<CSSProperties, 'color'> = { background: 'red' };",
