@@ -383,15 +383,27 @@ export function useRecipientRetry(recipient: RecipientFacts): RecordWrite<Messag
   });
 }
 
+/** Whether an item of the address's state is a session the send left out. */
+function isExclusion(item: unknown): item is BroadcastExclusion {
+  return (
+    typeof item === "object" &&
+    item !== null &&
+    typeof Reflect.get(item, "reason") === "string" &&
+    typeof Reflect.get(item, "session_id") === "string" &&
+    typeof Reflect.get(item, "title") === "string"
+  );
+}
+
 /** The sessions a send left out, as the composer hands them over when it moves to the broadcast:
  *  they are no fact of the broadcast, so only the sender sees them, once. One line, or none. */
 export function useExcludedLine(state: unknown): string | undefined {
   const text = useAgentText();
   if (typeof state !== "object" || state === null) return undefined;
-  const excluded = Reflect.get(state, "excluded");
-  if (!Array.isArray(excluded) || excluded.length === 0) return undefined;
+  const held: unknown = Reflect.get(state, "excluded");
+  const excluded = Array.isArray(held) ? held.filter(isExclusion) : [];
+  if (excluded.length === 0) return undefined;
   const parts = excludedParts(
-    (excluded as BroadcastExclusion[]).map((item) => ({
+    excluded.map((item) => ({
       reason: item.reason,
       sessionId: item.session_id,
       storedTitle: item.title,

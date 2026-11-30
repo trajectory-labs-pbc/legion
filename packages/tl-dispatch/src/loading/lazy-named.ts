@@ -22,6 +22,7 @@ export function lazyNamed<Module, Name extends keyof Module>(
 ): LazyExoticComponent<ComponentType<PropsOf<Module[Name]>>> {
   return lazy(() =>
     loadNamed(load, name).then((component) => ({
+      // A cast tsc cannot avoid: it does not narrow `Module[Name]` by the conditional `PropsOf`.
       default: component as ComponentType<PropsOf<Module[Name]>>,
     }))
   );

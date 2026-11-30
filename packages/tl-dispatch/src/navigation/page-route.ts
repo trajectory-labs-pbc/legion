@@ -56,9 +56,14 @@ export function layoutAt<Layout>(
   address: PageAddress
 ): Layout | undefined {
   const { layout } = route;
-  return typeof layout === "function"
-    ? (layout as (address: PageAddress) => Layout)(address)
-    : layout;
+  return isLayoutOf(layout) ? layout(address) : layout;
+}
+
+/** Whether a route's layout is made from the address. A layout itself is data, never a function. */
+function isLayoutOf<Layout>(
+  layout: Layout | ((address: PageAddress) => Layout)
+): layout is (address: PageAddress) => Layout {
+  return typeof layout === "function";
 }
 
 /** Keeps the path and the search keys as literals, so links to the route are typed. */

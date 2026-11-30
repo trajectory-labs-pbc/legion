@@ -14,7 +14,8 @@ export function lazyRegion<Module, Name extends keyof Module>(
   load: () => Promise<Module>,
   name: Name
 ): ComponentType<PropsOf<Module[Name]> & object> {
-  // The lazy component takes the props its own component takes, which is what this one is given.
+  // A cast tsc cannot avoid: it cannot spread props into a generic component, and the lazy
+  // component takes the props its own component takes, which is what this one is given.
   const View = lazyNamed(load, name) as unknown as ComponentType<object>;
   return function LazyRegion(props) {
     return (

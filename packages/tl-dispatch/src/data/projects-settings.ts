@@ -134,6 +134,14 @@ type SettingSave<TAnswer, TValue> = Mutation<
   KeyedPress<SettingPick<TValue>>
 >;
 
+/** The pick a save in the mutation cache carries, which the cache types as unknown. */
+function pickOf(save: { state: { variables: unknown } } | undefined): unknown {
+  const press = save?.state.variables;
+  return typeof press === "object" && press !== null && "variables" in press
+    ? press.variables
+    : undefined;
+}
+
 /** What a row reads from one project's saves of one setting. */
 export interface ProjectSettingWrite<TValue> {
   /** Whether any save of this project is still out or waiting. */
@@ -198,8 +206,7 @@ function useProjectSettingWrite<TAnswer extends object, TValue, TRows>({
       const waiting = queryClient
         .getMutationCache()
         .findAll({ exact: true, mutationKey, status: "pending" });
-      const last = waiting.at(-1) as SettingSave<TAnswer, TValue> | undefined;
-      if (last?.state.variables?.variables !== pick) {
+      if (pickOf(waiting.at(-1)) !== pick) {
         return { superseded: true };
       }
       return save(pick.value, bounds);
@@ -260,15 +267,16 @@ function useProjectSettingWrite<TAnswer extends object, TValue, TRows>({
       const newestSave = queryClient
         .getMutationCache()
         .findAll({ exact: true, mutationKey })
-        .at(-1) as SettingSave<TAnswer, TValue> | undefined;
-      const press = newestSave?.state.status === "error" ? newestSave.state.variables : undefined;
-      if (press === undefined) {
+        .at(-1);
+      const failed = newestSave?.state.status === "error" ? pickOf(newestSave) : undefined;
+      if (failed === undefined || newest?.pick === undefined) {
         return;
       }
       // A press this row made and the reader stopped is made again as that press; any other is
-      // retried as a new pick of the same value.
-      if (!mutation.again(press)) {
-        mutation.mutate({ value: press.variables.value });
+      // retried as a new pick of the same value, which `saves` holds deep-equal.
+      const press = mutation.stopped((pick) => pick === failed);
+      if (press === undefined || !mutation.again(press)) {
+        mutation.mutate({ value: newest.pick.value });
       }
     },
     shown: pendingPicks.at(-1)?.pick,

@@ -15,12 +15,18 @@ const SKELETON_DELAY_MS = 200;
  * skeleton of that navigation is drawn, so the route's fallback and the read's loading state that
  * replaces it wait 200 ms in all, not 200 ms each.
  */
-const wait = {
-  navigation: undefined as string | undefined,
+const wait: {
+  navigation: string | undefined;
+  due: boolean;
+  timer: ReturnType<typeof setTimeout> | undefined;
+  holders: number;
+  listeners: Set<() => void>;
+} = {
+  navigation: undefined,
   due: false,
-  timer: undefined as ReturnType<typeof setTimeout> | undefined,
+  timer: undefined,
   holders: 0,
-  listeners: new Set<() => void>(),
+  listeners: new Set(),
 };
 
 /** The navigation the address is on: the router's key for its history entry. */

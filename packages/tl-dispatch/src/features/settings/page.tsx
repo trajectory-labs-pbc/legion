@@ -1,4 +1,5 @@
 import { SettingsRow, SettingsSection } from "@legion/ui/blocks/settings-section";
+import { ScrollBody } from "@legion/ui/components/scroll-body";
 import { Switch } from "@legion/ui/components/switch";
 import { Text } from "@legion/ui/components/text";
 import { textBoxClass } from "@legion/ui/lib/typography";
@@ -45,7 +46,7 @@ export function SettingsPage(): ReactNode {
   return (
     <section className="flex min-h-0 flex-1 flex-col">
       <ViewHeader title="Settings" />
-      <div className={cn(textBoxClass, "min-h-0 flex-1 overflow-y-auto px-gutter py-6")}>
+      <ScrollBody className={cn(textBoxClass, "py-6")}>
         <Text render={<p />} tone="muted">
           Manage the projects, the agent tokens and the settings of this Dispatch.
         </Text>
@@ -69,7 +70,7 @@ export function SettingsPage(): ReactNode {
           <IssuePagePreference />
           <LegionDaemonsSection />
         </div>
-      </div>
+      </ScrollBody>
     </section>
   );
 }

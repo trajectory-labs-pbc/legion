@@ -1,3 +1,4 @@
+import { ScrollBody } from "@legion/ui/components/scroll-body";
 import type { ReactNode } from "react";
 
 import { useUpstreamTableKeys } from "@/commands/upstream-table-keys";
@@ -67,7 +68,7 @@ export function FaultList({
 }): ReactNode {
   useUpstreamTableKeys();
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-gutter py-3" data-slot="fault-list">
+    <ScrollBody data-slot="fault-list">
       {fault === "none" ? (
         <IssuesTable
           empty="No issue is in flight under no priority."
@@ -86,6 +87,6 @@ export function FaultList({
           stateKey="k"
         />
       )}
-    </div>
+    </ScrollBody>
   );
 }
