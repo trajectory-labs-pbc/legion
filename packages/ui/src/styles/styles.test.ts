@@ -605,7 +605,7 @@ describe("the theme", () => {
 
   it("smooths text once, on the root", () => {
     const smoothing: string[] = [];
-    generated.walkDecls(/font-smoothing$/, (decl) => {
+    generated.walkDecls(/font-smooth(ing)?$/, (decl) => {
       smoothing.push(`${where(decl)} { ${decl.prop}: ${decl.value} }`);
     });
     expect(smoothing).toEqual([
