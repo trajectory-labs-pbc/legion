@@ -367,7 +367,7 @@ describe("the priority's writes", () => {
     await screen.findByText("Speedruns run again.");
     expect(within(header()).queryByRole("button")).toBeNull();
     expect(screen.queryAllByRole("textbox")).toEqual([]);
-    expect(reader.editors.handles).toEqual([]);
+    expect(reader.editors.handles).toHaveLength(0);
   });
 
   test("PRP-52 a change made while an earlier one to the priority is out waits for it", async () => {
@@ -681,7 +681,7 @@ describe("the priority's keys and regions", () => {
     expect(grown.closest(".legion-markdown[data-size='reading']")).not.toBeNull();
     expect(description.textContent).not.toContain("Speedruns");
     expect(within(description).queryByRole("textbox")).toBeNull();
-    expect(editors.handles).toEqual([]);
+    expect(editors.handles).toHaveLength(0);
   });
 
   test("PRP-21 an empty description says none is written to a reader, with nothing under it", async () => {
@@ -690,7 +690,7 @@ describe("the priority's keys and regions", () => {
     expect(within(description).getByText("No description is written.")).toBeDefined();
     expect(description.textContent).not.toContain("Write one below.");
     expect(description.querySelector(".legion-markdown")).toBeNull();
-    expect(editors.handles).toEqual([]);
+    expect(editors.handles).toHaveLength(0);
   });
 
   test("PRP-21 an empty description is, for a writer, the prompt above the empty editor", async () => {
@@ -800,7 +800,7 @@ describe("the priority's keys and regions", () => {
     const description = await screen.findByRole("region", { name: "Description" });
     expect((await within(description).findByText("apart")).tagName).toBe("EM");
     expect(within(description).getByText(NOT_MARKDOWN)).toBeDefined();
-    expect(editors.handles).toEqual([]);
+    expect(editors.handles).toHaveLength(0);
     for (const view of mounted.splice(0)) view.unmount();
     const writer = draw("/priorities/rocq-lean", { priorities: answer });
     const { box } = await writer.editors.named("Description");
