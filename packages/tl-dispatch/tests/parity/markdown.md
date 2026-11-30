@@ -3,7 +3,7 @@
 The behaviours of upstream's Markdown body that the fork's reading view keeps.
 The list was read from upstream's `features/refs/MarkdownBody.tsx`, `markdown-engine.ts`, `useRenderedMarkdown.tsx`, `task-checkboxes.ts`, `mermaid-diagrams.ts`, `RefPreview.tsx`, `Unfurl.tsx` and `DispatchPicture.tsx`, the `.dispatch-markdown` rules of upstream's `styles.css`, the block schema of `packages/proof-editor` (`editor/schema/block-ids.ts`), and their tests.
 The engine stays upstream's: the parse (a remark and GFM worker, or the server's stored tree), the ProseMirror schema, the painting in slices, the references, the cards, the pictures, the typed blocks, the ask blocks and the diagrams.
-The fork rebuilds the reading view around it: the type scale, the spacing, the lists, quotes, tables and code blocks, a copy button and highlighting on code, an anchor on each heading, and the document's outline.
+The fork rebuilds the reading view around it: the type scale, the spacing, the lists, quotes, tables and code blocks, a copy button and highlighting on code, and the document's outline with heading addresses.
 
 A row marked `inside` holds by upstream's engine alone, which the fork mounts as it stands, and its note names the upstream test that proves it.
 Every other row of a rebuilt region gets a fork test whose name starts with its ID.
@@ -85,4 +85,3 @@ Every other row of a rebuilt region gets a fork test whose name starts with its 
 ## In the fork only
 
 Not in upstream: a copy button on each code block, with a toast; syntax highlighting, loaded with its own chunk and never in the entry; a language label on a code block that names one; a document page that scrolls to the heading its address names; and, on a document with three or more headings, an outline of its second- and third-level headings at the right from 1280 px, with the section in view marked, and a Contents menu in the header below 1280 px, a pick naming its heading in the address.
-Planned: an anchor beside each heading that copies the heading's link.
