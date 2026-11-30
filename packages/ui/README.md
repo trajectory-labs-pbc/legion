@@ -64,9 +64,9 @@ installs from the default branch, not from the ref you asked for.
 - `src/styles/styles.test.ts` compiles the stylesheet with Tailwind over the package's sources and
   checks the CSS it generates: no shadow but the theme's two and the 1px inset edge, opacity fades
   of 150 to 200 ms only, no pointer cursor, no arbitrary properties, one set of dark values, text
-  smoothed once on the root, and no `text-wrap*` property but `text-wrap-style`. The heading and
-  body recipes set their wrap class; code sets none. No recipe sets a `whitespace-*` class, and
-  each keeps every class beside `truncate`. It checks corners from the theme too: `--radius` is
+  smoothed once on the root, and no `text-wrap*` property but `text-wrap-style`. Each heading and
+  text recipe sets its wrap class and no `whitespace-*` class, and keeps every class beside
+  `truncate`. It checks corners from the theme too: `--radius` is
   one length, each step is `--radius` times 0.5 to 1.5, and
   the only other radius is `rounded-full`, which a source check allows on seven parts only: the
   radio item and its dot, the switch and its thumb, the slider thumb, the avatar and the avatar
