@@ -128,10 +128,14 @@ function projectKey(): string {
 }
 
 /** Starts a quote under the editor's last block with `> `, the input the editor turns into a
- *  quote, and types its words in two runs: the second after the first reaches the server, so a
- *  save or a redraw between them has had its turn. */
+ *  quote, and waits for the empty quote to reach the server, as a person pauses before the words.
+ *  Then it types the words in two runs, the second after the first reaches the server, so a save
+ *  or a redraw between them has had its turn. */
 async function typeQuote(page: Page, artifact: string): Promise<void> {
-  await typeAtEnd(page, "> quoted words");
+  const before = (await getArtifactText(artifact)).token;
+  await typeAtEnd(page, "> ");
+  await expect.poll(async () => (await getArtifactText(artifact)).token).not.toBe(before);
+  await page.keyboard.type("quoted words");
   await page.keyboard.type(" and more words");
   await expect
     .poll(async () => (await getArtifactText(artifact)).markdown)
