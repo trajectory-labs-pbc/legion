@@ -189,6 +189,8 @@ const REFUSED: readonly [string, string, string][] = [
   ["tsx", "<p style={{ [name]: 'red' }} />", "named by an expression"],
   ["tsx", "<p style={{ ...base }} />", "so the rule can read it"],
   ["tsx", "const tile = { color: 'red' } satisfies CSSProperties;", "a colour set in a style"],
+  ["tsx", "const tile: Partial<React.CSSProperties> = { color: 'red' };", "a colour set in a style"],
+  ["tsx", "const tile: CSSProperties | undefined = { color: 'red' };", "a colour set in a style"],
   ["css", ".x { list-style-image: linear-gradient(var(--nope), var(--nope)); }", "colour outside"],
   ["tsx", "el.style.setProperty('boxShadow', 'none');", "a colour set in a style"],
   ["tsx", "<p style={{ 'text-wrap': 'balance' }} />", "a style or a stylesheet"],
@@ -316,6 +318,9 @@ const ALLOWED: readonly [string, string][] = [
   ["tsx", '<a href="#b-r1">'],
   ["tsx", "<p style={{ top: 4, width: '50%' }} />"],
   ["tsx", "const lifestyle = { all: 1 };"],
+  // A type is a style's by its own name, not by a name that holds `CSSProperties`.
+  ["tsx", "const tile: Partial<NotCSSPropertiesLike> = { color: 'red' };"],
+  ["tsx", "const tile = { color: 'red' } as NotCSSProperties;"],
   ["tsx", "<p style={{ transformOrigin: 'top' }} />"],
   ["tsx", "el.style.transformOrigin = 'top';"],
   ["tsx", "<p style={{ top: 4 } satisfies CSSProperties} />"],
@@ -447,6 +452,12 @@ const PLACED: readonly [string, string, readonly string[]][] = [
   ["src/shell/onunload.tsx", "window.onbeforeunload = ask;", [RULES.unload]],
   ["src/shell/bare-onunload.tsx", "onbeforeunload = ask;", [RULES.unload]],
   ["src/shell/frame-onunload.tsx", "frame.contentWindow.onbeforeunload = ask;", [RULES.unload]],
+  // A record of styles: each value is a style object, and the record's own keys are not.
+  [
+    "src/features/x/tiles.tsx",
+    "const tiles: Record<string, CSSProperties> = { content: { color: 'red' } };",
+    [`a colour ${RULES.style}`],
+  ],
   // A list row's height is one of the two row tokens, on the row and on each of its parts.
   ["src/shell/row-tall.tsx", '<ListRow className="h-[56px]" title="t" />;', [RULES.rowHeight]],
   [

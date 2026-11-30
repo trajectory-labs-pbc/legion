@@ -48,23 +48,50 @@ function isStyle(node: ts.Expression | undefined, name = "style"): boolean {
     : ts.isElementAccessExpression(inner) && literal(inner.argumentExpression) === name;
 }
 
-function isStyleObject(node: ts.ObjectLiteralExpression): boolean {
+/** Whether `type` is `CSSProperties` by its own name (`React.CSSProperties` too), alone, in a
+ *  union or an intersection, or inside `Partial`, `Readonly` or `Required`. */
+function namesCSSProperties(type: ts.TypeNode | undefined): boolean {
+  if (type === undefined) return false;
+  if (ts.isParenthesizedTypeNode(type)) return namesCSSProperties(type.type);
+  if (ts.isUnionTypeNode(type) || ts.isIntersectionTypeNode(type)) {
+    return type.types.some(namesCSSProperties);
+  }
+  if (!ts.isTypeReferenceNode(type)) return false;
+  const name = type.typeName;
+  const own = (ts.isIdentifier(name) ? name : name.right).text;
+  if (/^(Partial|Readonly|Required)$/.test(own)) return namesCSSProperties(type.typeArguments?.[0]);
+  return own === "CSSProperties";
+}
+
+/** The node an expression stands in, past its wrappers, and the types those wrappers and a
+ *  variable declaration there give it. */
+function placeOf(node: ts.Expression): { parent: ts.Node; types: ts.TypeNode[] } {
+  const types: ts.TypeNode[] = [];
   let parent = node.parent;
   while (isWrapper(parent)) {
-    if ("type" in parent && parent.type.getText().includes("CSSProperties")) return true;
+    if ("type" in parent) types.push(parent.type);
     parent = parent.parent;
   }
+  if (ts.isVariableDeclaration(parent) && parent.type !== undefined) types.push(parent.type);
+  return { parent, types };
+}
+
+function isStyleObject(node: ts.ObjectLiteralExpression): boolean {
+  const { parent, types } = placeOf(node);
+  if (types.some(namesCSSProperties)) return true;
   if (ts.isJsxExpression(parent) && ts.isJsxAttribute(parent.parent)) {
     return parent.parent.name.getText() === "style";
   }
-  if (ts.isVariableDeclaration(parent)) {
+  if (ts.isVariableDeclaration(parent)) return STYLE_NAME.test(parent.name.getText());
+  if (ts.isPropertyAssignment(parent)) {
+    // A value of a record of styles, as `Record<string, CSSProperties>` holds, is a style too.
     return (
-      STYLE_NAME.test(parent.name.getText()) ||
-      (parent.type?.getText().includes("CSSProperties") ?? false)
+      /^(style|styles|css|sx)$/i.test(parent.name.getText()) ||
+      placeOf(parent.parent).types.some(
+        (type) => ts.isTypeReferenceNode(type) && namesCSSProperties(type.typeArguments?.at(-1))
+      )
     );
   }
-  if (ts.isPropertyAssignment(parent))
-    return /^(style|styles|css|sx)$/i.test(parent.name.getText());
   return false;
 }
 
