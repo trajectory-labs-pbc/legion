@@ -22,6 +22,12 @@
   margin-bottom: 0;
 }
 
+/* A tight list's item holds its words with no step, as the engine draws a tight item that holds
+   only words; an item that holds a list too, and the editor's every item, keep a paragraph. */
+.legion-markdown[data-size] li[data-spread="false"] > p {
+  margin-block: 0;
+}
+
 /* A chat turn's prose: its paragraphs and list items on a 22 px line. A step of the turn's trace
    keeps its own caption line. */
 [data-from] .tl-markdown .dispatch-markdown :where(p, li) {
@@ -106,4 +112,33 @@
   color: var(--muted-foreground);
   font-weight: var(--font-weight-normal);
   font-variant-numeric: tabular-nums;
+}
+
+/* The document's editor, whose root holds the prose classes (`ReadingEditorProvider`), so the
+   prose stylesheet draws its body as it draws the read view's. Its library sets a line of its
+   own on the body and its paragraphs, and wraps a code block in a box with a step of its own; these take both back,
+   and its body's first and last block meet its edges as the read view's do. */
+.legion-markdown[data-size] .milkdown .editor {
+  line-height: inherit;
+}
+
+/* `:where` keeps this under upstream's rollback of an ask card's own type in a block's slots. */
+.legion-markdown[data-size] .milkdown :where(p) {
+  line-height: inherit;
+}
+
+.legion-markdown[data-size] .milkdown .editor > :first-child {
+  margin-top: 0;
+}
+
+.legion-markdown[data-size] .milkdown .editor > :last-child {
+  margin-bottom: 0;
+}
+
+.legion-markdown[data-size] .milkdown .proof-code-block {
+  margin-block: 0;
+}
+
+.legion-markdown[data-size] .milkdown .proof-code-block > pre {
+  margin-block: calc(var(--spacing) * 3);
 }

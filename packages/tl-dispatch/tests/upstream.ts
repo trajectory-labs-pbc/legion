@@ -28,7 +28,12 @@ export { DeliverySettingsForm } from "@upstream-dispatch/features/delivery/Deliv
 // The search palette's answers as the server reads them, and the attribute a document's block
 // carries, which the palette's scope reads at the cursor.
 export { BLOCK_ID_ATTRIBUTE } from "@upstream-dispatch/features/doc/block-id";
-export { DocumentRuntime } from "@upstream-dispatch/features/doc/runtime";
+export {
+  DocumentRuntime,
+  type DocumentRuntimeValue,
+} from "@upstream-dispatch/features/doc/runtime";
+// The block schema a document's page builds its editor with, for a test that mounts the editor.
+export { compiledBlockSchema } from "@upstream-dispatch/features/doc/schema";
 export { answerDraft, setAnswerDraft } from "@upstream-dispatch/features/inbox/answer-drafts";
 export { isDecisionAsk } from "@upstream-dispatch/features/inbox/ask-decision";
 export { createDraftStore, DRAFT_KEPT_UNITS } from "@upstream-dispatch/features/inbox/draft-store";

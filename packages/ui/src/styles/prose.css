@@ -167,7 +167,9 @@
   @apply border-0;
 }
 
-.legion-markdown[data-size] :where(th, td) {
+/* `:is`, not `:where`, so a cell rule of an editor's own that names the element no more than this
+   one loses to it, which comes later. */
+.legion-markdown[data-size] :is(th, td) {
   @apply h-row border-0 px-3 py-1.5 text-start align-top;
 }
 
