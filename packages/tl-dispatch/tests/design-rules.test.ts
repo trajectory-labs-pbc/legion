@@ -198,6 +198,21 @@ const REFUSED: readonly [string, string, string][] = [
   ["tsx", "const rows = { rowStyle: { color: 'red' } };", "a colour set in a style"],
   ["tsx", "const rows = { sTyle: { color: 'red' } };", "a colour set in a style"],
   ["tsx", "const sTyle = { color: 'red' };", "a colour set in a style"],
+  // Every form main refuses stays refused: main's camelised, case-free key kinds, its style
+  // names, its `CSSProperties` text test and its literal style prop.
+  ["tsx", "<p style={{ BACKGROUNDCOLOR: 'red' }} />", "a colour set in a style"],
+  ["tsx", "el.style.setProperty('MINHEIGHT', '30px');", "a height set in a style"],
+  ["tsx", "<p style={{ transitionduration: '1s' }} />", "motion set in a style"],
+  ["tsx", "const rowstyle = { color: 'red' };", "a colour set in a style"],
+  ["tsx", "const lifestyle = { color: 'red' };", "a colour set in a style"],
+  [
+    "tsx",
+    "const tile: Partial<NotCSSPropertiesLike> = { color: 'red' };",
+    "a colour set in a style",
+  ],
+  ["tsx", "const tile = { color: 'red' } as NotCSSProperties;", "a colour set in a style"],
+  ["tsx", "<p style={{ top: 4 } satisfies CSSProperties} />", "so the rule can read it"],
+  ["tsx", "<p style={({ top: 4 })} />", "so the rule can read it"],
   ["tsx", "el.style.setProperty(name, 'red');", "named by an expression"],
   ["tsx", "el.style[name] = 'red';", "named by an expression"],
   ["tsx", "<p style={{ [name]: 'red' }} />", "named by an expression"],
@@ -347,6 +362,7 @@ const ALLOWED: readonly [string, string][] = [
   ],
   ["tsx", '<a href="#b-r1">'],
   ["tsx", "<p style={{ top: 4, width: '50%' }} />"],
+  // An object only main's reading takes for a style has its keys read main's way alone.
   ["tsx", "const lifestyle = { all: 1 };"],
   // A `style` member set to a string with no declaration is not an element's style.
   ["tsx", "opts.style = 'percent';"],
@@ -354,13 +370,8 @@ const ALLOWED: readonly [string, string][] = [
   // `cssText` is no CSS property: as a `setProperty` name, in any case, it sets nothing.
   ["tsx", "el.style.setProperty('cssText', 'color: red');"],
   ["tsx", "el.style.setProperty('csstext', 'color: red');"],
-  // A type is a style's by its own name, not by a name that holds `CSSProperties`.
-  ["tsx", "const tile: Partial<NotCSSPropertiesLike> = { color: 'red' };"],
-  ["tsx", "const tile = { color: 'red' } as NotCSSProperties;"],
   ["tsx", "<p style={{ transformOrigin: 'top' }} />"],
   ["tsx", "el.style.transformOrigin = 'top';"],
-  ["tsx", "<p style={{ top: 4 } satisfies CSSProperties} />"],
-  ["tsx", "<p style={({ top: 4 })} />"],
   ["tsx", '<div className="motion-safe:scroll-smooth">'],
   ["css", ".x { scroll-behavior: auto; }"],
   ["css", "@media (prefers-reduced-motion: no-preference) { .x { animation: spin 1s; } }"],

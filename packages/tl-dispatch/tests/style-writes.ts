@@ -6,7 +6,9 @@ import { bare, isWrapper, literal } from "./typescript";
  *  value that is not an object literal. */
 export type Hidden = "text" | "name" | "object";
 
-/** Takes one style write: the CSS properties its key may set, or how it hides them. */
+/** Takes one style write: for a key or a name, `text` is that key or name and `sets` the CSS
+ *  properties it may set, none in an object only main's reading takes for a style; else `sets`
+ *  says how the write hides them. */
 export type StyleWrite = (node: ts.Node, text: string, sets: readonly string[] | Hidden) => void;
 
 /**
@@ -97,6 +99,17 @@ function placeOf(node: ts.Expression): { parent: ts.Node; types: ts.TypeNode[] }
   return { parent, types };
 }
 
+/** Whether main's reader took an object for a style: by a type whose text holds `CSSProperties`
+ *  or by a variable's name that ends in style, styles, css or sx (`lifestyle`). */
+function isMainStyleObject(node: ts.ObjectLiteralExpression): boolean {
+  const { parent, types } = placeOf(node);
+  return (
+    types.some((type) => type.getText().includes("CSSProperties")) ||
+    (ts.isVariableDeclaration(parent) &&
+      /(^|[a-z_])(style|styles|css|sx)$/i.test(parent.name.getText()))
+  );
+}
+
 function isStyleObject(node: ts.ObjectLiteralExpression): boolean {
   const { parent, types } = placeOf(node);
   if (types.some(namesCSSProperties)) return true;
@@ -120,11 +133,16 @@ function isStyleObject(node: ts.ObjectLiteralExpression): boolean {
  *  assignment to `el.style`, a `setProperty`, a style-map write, `setAttribute('style')` or an
  *  `Object.assign` to `el.style`. */
 export function styleWrites(node: ts.Node, write: StyleWrite): void {
-  // An object or assignment key: there `cssText` sets the whole style as text.
-  const styleKey = (at: ts.Node, key: string) =>
-    write(at, key, key === "cssText" ? "text" : [propertyOfKey(key), propertyOfAnyCase(key)]);
+  // An object or assignment key: there `cssText` sets the whole style as text. In an object only
+  // main's reading takes for a style, a key is read main's way alone.
+  const styleKey = (at: ts.Node, key: string, own = true) =>
+    write(
+      at,
+      key,
+      key === "cssText" ? "text" : own ? [propertyOfKey(key), propertyOfAnyCase(key)] : []
+    );
 
-  const styleObject = (object: ts.ObjectLiteralExpression) => {
+  const styleObject = (object: ts.ObjectLiteralExpression, own = true) => {
     for (const member of object.properties) {
       const name = member.name;
       if (ts.isSpreadAssignment(member)) write(member, member.getText(), "object");
@@ -133,17 +151,21 @@ export function styleWrites(node: ts.Node, write: StyleWrite): void {
           ? text(name.expression)
           : (literal(name) ?? name.getText());
         if (key === undefined) write(member, member.getText(), "name");
-        else styleKey(member, key);
+        else styleKey(member, key, own);
       }
     }
   };
 
-  if (ts.isObjectLiteralExpression(node) && isStyleObject(node)) styleObject(node);
+  if (ts.isObjectLiteralExpression(node)) {
+    if (isStyleObject(node)) styleObject(node);
+    else if (isMainStyleObject(node)) styleObject(node, false);
+  }
   if (ts.isJsxAttribute(node) && node.name.getText() === "style") {
     const value = node.initializer;
     const expression =
       value !== undefined && ts.isJsxExpression(value) ? value.expression : undefined;
-    if (expression === undefined || !ts.isObjectLiteralExpression(bare(expression))) {
+    // Only a bare object literal, as main read it; a wrapped one's keys are read and refused too.
+    if (expression === undefined || !ts.isObjectLiteralExpression(expression)) {
       write(node, node.getText(), "object");
     }
   }

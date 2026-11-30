@@ -539,6 +539,25 @@ function styleRule(property: string): string | undefined {
   return what === undefined ? undefined : `${what} ${RULES.style}`;
 }
 
+/**
+ * The rule main's reader found a style key or name to break: camelised and read in any case, so
+ * it refuses keys no browser reads, as `BACKGROUNDCOLOR` and `minheight`. A write is refused when
+ * this or `styleRule` refuses it, with `styleRule`'s message when both do.
+ */
+function mainKeyRule(key: string): string | undefined {
+  const camel = key.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+  const what = /colou?r$/i.test(camel)
+    ? "a colour"
+    : /radius$/i.test(camel)
+      ? "a radius"
+      : /^(min|max)?(height|blockSize)$/i.test(camel)
+        ? "a height"
+        : /^(animation|transition)/i.test(camel)
+          ? "motion"
+          : undefined;
+  return what === undefined ? undefined : `${what} ${RULES.style}`;
+}
+
 const NATIVE_CONTROL = new Set(["button", "input", "select", "textarea"]);
 const UI_CONTROL = new Set([
   "Button",
@@ -681,7 +700,7 @@ function scriptViolations(
     const rule =
       typeof sets === "string"
         ? HIDDEN[sets]
-        : sets.map(styleRule).find((found) => found !== undefined);
+        : (sets.map(styleRule).find((found) => found !== undefined) ?? mainKeyRule(text));
     if (rule !== undefined) refuse(node, text, rule);
   };
 
