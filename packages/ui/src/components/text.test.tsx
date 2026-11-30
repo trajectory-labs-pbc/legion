@@ -25,10 +25,10 @@ describe("Text", () => {
     ]);
   });
 
-  it("sets code in the mono face, not wrapped pretty, and passes no `code` attribute", () => {
+  it("sets code in the mono face with no wrap of its own, and passes no `code` attribute", () => {
     render(<Text code>abc-123</Text>);
     const text = screen.getByText("abc-123");
-    expect(text.className.split(" ").sort()).toEqual(["font-mono", "text-sm", "wrap-auto"]);
+    expect(text.className.split(" ").sort()).toEqual(["font-mono", "text-sm"]);
     expect(text.hasAttribute("code")).toBe(false);
   });
 
