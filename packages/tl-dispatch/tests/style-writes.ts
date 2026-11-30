@@ -130,8 +130,12 @@ export function styleWrites(node: ts.Node, write: StyleWrite): void {
     const attribute =
       method === "setAttribute" ? first : method === "setAttributeNS" ? rest[0] : undefined;
     if (literal(attribute)?.toLowerCase() === "style") write(node, node.getText(), "text");
+    const assignOn = on === undefined ? undefined : bare(on);
     const assign =
-      method === "assign" && on !== undefined && ts.isIdentifier(on) && on.text === "Object";
+      method === "assign" &&
+      assignOn !== undefined &&
+      ts.isIdentifier(assignOn) &&
+      assignOn.text === "Object";
     if (assign && isStyle(first)) {
       for (const source of rest) {
         const inner = bare(source);

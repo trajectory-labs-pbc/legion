@@ -126,6 +126,12 @@ const REFUSED: readonly [string, string, string][] = [
   ["tsx", "(el.style.setProperty)('color', 'red');", "a colour set in a style"],
   ["tsx", "(el.attributeStyleMap).set('color', 'red');", "a colour set in a style"],
   ["tsx", "(Object.assign)(el.style, { color: 'red' });", "a colour set in a style"],
+  ["tsx", "(Object).assign(el.style, { color: 'red' });", "a colour set in a style"],
+  [
+    "tsx",
+    "(Object as ObjectConstructor).assign(el.style, { color: 'red' });",
+    "a colour set in a style",
+  ],
   [
     "css",
     ".x { -webkit-text-fill-color: color-mix(in oklab, var(--foreground) 40%, transparent); }",
