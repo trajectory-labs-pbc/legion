@@ -15,7 +15,7 @@ import {
   row,
   search,
 } from "./page";
-import { expect, test } from "./seed";
+import { expect, nth, test } from "./seed";
 
 const CREDENTIAL = "LEDGER_API_KEY";
 
@@ -95,7 +95,7 @@ test("INB-5 ?item= selects the ask it names and shows it in the reading pane", a
   inbox,
   page,
 }) => {
-  const [first] = await inbox.asks(2, "Which lease moves");
+  const first = nth(await inbox.asks(2, "Which lease moves"), 0);
   await inbox.open({ item: first.id });
   await expectOpen(page, first);
   await expect(readingPane(page).getByText(first.text).first()).toBeVisible();
@@ -149,7 +149,8 @@ test("INB-9 a selection replaces the history entry, so Back leaves the Inbox in 
   inbox,
   page,
 }) => {
-  const [first, second, third, fourth] = await inbox.asks(4, "Which window replays");
+  const asks = await inbox.asks(4, "Which window replays");
+  const [first, second, third, fourth] = [nth(asks, 0), nth(asks, 1), nth(asks, 2), nth(asks, 3)];
   await openSettings(page);
   await inbox.open({ item: fourth.id });
   await expectOpen(page, fourth);
