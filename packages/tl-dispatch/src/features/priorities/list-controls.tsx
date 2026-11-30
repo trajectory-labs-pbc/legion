@@ -48,7 +48,7 @@ export function PrioritiesSearch({
     <HeaderSearch
       label="Search priorities"
       onChange={onChange}
-      placeholder="Search priorities: title, owner"
+      placeholder="Search"
       title="Title, owner"
       value={value}
     />

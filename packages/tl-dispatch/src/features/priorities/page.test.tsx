@@ -457,7 +457,8 @@ describe("the list's view", () => {
     const user = userEvent.setup();
     await draw("/priorities");
     const search = screen.getByRole("searchbox", { name: "Search priorities" });
-    expect(search.getAttribute("placeholder")).toBe("Search priorities: title, owner");
+    expect(search.getAttribute("placeholder")).toBe("Search");
+    expect(search.getAttribute("title")).toBe("Title, owner");
     await user.type(search, "BET");
     expect(where()).toBe("REPLACE /priorities?p.q=BET");
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
