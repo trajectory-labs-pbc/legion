@@ -93,10 +93,18 @@ async function seedMachineLogin(): Promise<void> {
   await setMachineLogins([{ code: MACHINE_CODE, record }]);
 }
 
+/** The requests each page's holds caught. */
+const held = new WeakMap<Page, string[]>();
 /** Holds every request to `url` unanswered. */
 const hold = (url: string | RegExp) => async (page: Page) => {
-  await page.route(url, () => undefined);
+  await page.route(url, (route) => {
+    held.set(page, [...(held.get(page) ?? []), route.request().url()]);
+  });
 };
+/** Fails unless a hold caught a request: one that matches no chunk holds no fallback. */
+async function somethingHeld(page: Page): Promise<void> {
+  expect(held.get(page) ?? [], "the requests a hold caught").not.toEqual([]);
+}
 /** A page view's chunk, named for its seam file: `views/issue.tsx` builds `issue-<hash>.js`. */
 const viewChunk = (name: string) => new RegExp(`/assets/${name}-[\\w-]{8}\\.js$`, "u");
 const ISSUE_CHUNK = viewChunk("issue");
@@ -268,6 +276,7 @@ const regions: readonly Region[] = [
     prepare: hold(viewChunk("page")),
     ready: (page) => [page.getByRole("status", { name: "Loading the page" })],
     settles: false,
+    drawn: somethingHeld,
   },
   {
     name: "issue page fallback",
@@ -276,6 +285,7 @@ const regions: readonly Region[] = [
     prepare: hold(ISSUE_CHUNK),
     ready: (page) => [page.locator(`${MAIN} [aria-busy="true"]`)],
     settles: false,
+    drawn: somethingHeld,
   },
   // The issue frame draws upstream's icon rail and page in the fork's frame.
   {
@@ -297,7 +307,10 @@ const regions: readonly Region[] = [
     },
     ready: (page) => [page.locator(`${MAIN} [aria-busy="true"]`)],
     settles: false,
-    drawn: issueFrameDrawn,
+    drawn: async (page) => {
+      await somethingHeld(page);
+      await issueFrameDrawn(page);
+    },
   },
   {
     name: "loading page",
