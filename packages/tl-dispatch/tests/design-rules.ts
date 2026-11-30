@@ -260,8 +260,9 @@ export function declarationProblems(
   if (context.some((prelude) => SKIPPED.test(prelude))) return [];
   const problems: string[] = [];
   const kind = propertyKind(property, value);
-  // An image is held to the colour checks, its value read as a background image's.
-  if (rawColour(kind === "an image" ? "background-image" : property, value)) {
+  // An image is held to the colour checks, its value read as a background image's. Any other
+  // value is read by the property as written: no prefixed name takes a name as its value.
+  if (rawColour(kind === "an image" ? "background-image" : declaration.property, value)) {
     problems.push(RULES.raw);
   }
   if (LEFT_EDGE.test(property) && colouredEdge(property, value)) problems.push(RULES.stripe);

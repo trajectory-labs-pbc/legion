@@ -194,6 +194,9 @@ const REFUSED: readonly [string, string, string][] = [
   ["tsx", "<p style={{ content: 'none' }} />", "an image set in a style"],
   ["css", ".x::before { content: linear-gradient(red, blue); }", "raw colour"],
   ["tsx", '<p className="[content:linear-gradient(red,blue)]">', "raw colour"],
+  // A prefixed name no browser reads as a name-valued property: its colour word is a colour.
+  ["css", ".x { -webkit-content: red; }", "raw colour"],
+  ["tsx", '<p className="[-webkit-content:red]" />', "raw colour"],
   ["tsx", "<p style={{ scrollBehavior: 'smooth' }} />", "motion set in a style"],
   ["css", ".x { scroll-behavior: smooth; }", "motion only"],
   ["css", ".x { scroll-behavior: smooth !important; }", "motion only"],
