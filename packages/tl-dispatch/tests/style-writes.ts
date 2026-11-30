@@ -122,10 +122,13 @@ export function styleWrites(node: ts.Node, write: StyleWrite): void {
   ) {
     const target = member(node.left);
     const written = bare(node.left).getText();
-    // A string with no `:` holds no declaration, as `opts.style = 'percent'` and
-    // `font.style = 'italic'` do: such a `style` is no element's.
-    const value = text(node.right);
-    if (target?.name === "style" && (value === undefined || value.includes(":"))) {
+    // Only a string or a template that holds a `:` sets a declaration; any other value, as
+    // `opts.style = 'percent'` or `font.style = s`, is not read as an element's style.
+    const right = bare(node.right);
+    const value = ts.isTemplateExpression(right)
+      ? [right.head, ...right.templateSpans.map((span) => span.literal)].map((part) => part.text)
+      : [literal(right) ?? ""];
+    if (target?.name === "style" && value.some((part) => part.includes(":"))) {
       write(node, written, "text");
     }
     if (target !== undefined && isStyle(target.on, "style")) {

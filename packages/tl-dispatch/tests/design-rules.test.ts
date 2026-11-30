@@ -164,6 +164,12 @@ const REFUSED: readonly [string, string, string][] = [
   ["tsx", "Object.assign(el.style, theme);", "so the rule can read it"],
   ["tsx", "Object.assign(el.style, { color: 'red' } as object);", "a colour set in a style"],
   ["tsx", "el.style = 'color: red';", "hides its properties"],
+  [
+    "tsx",
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: the text is a control file's source, whose template the rule reads
+    "el.style = `color: ${tone}`;",
+    "hides its properties",
+  ],
   ["tsx", "el['style'] = 'color: red';", "hides its properties"],
   ["tsx", "el.setAttribute('STYLE', 'color: red');", "hides its properties"],
   ["tsx", "el.setAttributeNS(null, 'style', 'color: red');", "hides its properties"],
@@ -391,6 +397,10 @@ const ALLOWED: readonly [string, string][] = [
   // A `style` member set to a string with no declaration is not an element's style.
   ["tsx", "opts.style = 'percent';"],
   ["tsx", "font.style = 'italic';"],
+  ["tsx", "opts.style = pct ? 'percent' : 'decimal';"],
+  ["tsx", "opts.style = fmtStyle;"],
+  ["tsx", "font.style = s;"],
+  ["tsx", "chart.options.style = { fontSize: 12 };"],
   // `cssText` is no CSS property: as a `setProperty` name, in any case, it sets nothing.
   ["tsx", "el.style.setProperty('cssText', 'color: red');"],
   ["tsx", "el.style.setProperty('csstext', 'color: red');"],
