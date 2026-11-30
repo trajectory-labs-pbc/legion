@@ -303,6 +303,18 @@ const REFUSED: readonly [string, string, string][] = [
     "coloured left border",
   ],
   ["css", ".row { border-inline-start-color: var(--danger); }", "coloured left border"],
+  ["css", ".row { -webkit-border-start: 3px solid var(--primary); }", "coloured left border"],
+  ["css", ".row { -webkit-border-start-color: var(--danger); }", "coloured left border"],
+  [
+    "css",
+    ".row { -webkit-border-start-width: 4px; border-color: var(--primary); }",
+    "coloured left border",
+  ],
+  [
+    "css",
+    ".row { -webkit-border-inline-start-width: 4px; border-color: var(--primary); }",
+    "coloured left border",
+  ],
   ["css", ".x { text-wrap: balance; }", "`text-wrap*` property or font smoothing"],
   ["css", ".x { -webkit-font-smoothing: auto; }", "`text-wrap*` property or font smoothing"],
   ["css", ".x { font-smooth: never; }", "`text-wrap*` property or font smoothing"],

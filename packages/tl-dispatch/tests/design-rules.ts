@@ -185,9 +185,10 @@ function varNames(value: string): string[] {
 /** The colours a left edge may take: the theme's neutral borders, the muted fill that a row
  *  card's edge takes, or none. */
 const NEUTRAL_EDGE = new Set(["--border", "--sidebar-border", "--input", "--muted"]);
-const LEFT_EDGE = /^border-(left|inline-start|inline)(-color)?$/;
-const LEFT_COLOUR = /^border-(left|inline-start|inline)-color$/;
-const LEFT_WIDTH = /^border-(left|inline-start|inline)-width$/;
+// `start` is WebKit's older name for the inline start edge (`-webkit-border-start`).
+const LEFT_EDGE = /^border-(left|inline-start|inline|start)(-color)?$/;
+const LEFT_COLOUR = /^border-(left|inline-start|inline|start)-color$/;
+const LEFT_WIDTH = /^border-(left|inline-start|inline|start)-width$/;
 
 /** Whether an edge's colour, or a border shorthand's, is other than a neutral border or none. A
  *  shorthand's `*-width` token is its width, as `var(--border-width)` is. */
@@ -440,11 +441,12 @@ async function classViolations(
           .includes(">")
     );
     if (name !== undefined && !onChildren) {
-      if (LEFT_WIDTH.test(property) && !/^0(px)?$/.test(value)) stripes.leftWidths.add(name);
+      if (LEFT_WIDTH.test(unprefixed(property)) && !/^0(px)?$/.test(value))
+        stripes.leftWidths.add(name);
       if (property === "border-color") {
         (colouredEdge(property, value) ? stripes.edgeColours : stripes.neutralEdges).add(name);
       }
-      if (LEFT_COLOUR.test(property) && !colouredEdge(property, value)) {
+      if (LEFT_COLOUR.test(unprefixed(property)) && !colouredEdge(property, value)) {
         stripes.neutralLefts.add(name);
       }
     }
@@ -479,7 +481,7 @@ function stylesheetStripes(declarations: readonly CssDeclaration[]): CssDeclarat
   return [...rules.values()].flatMap((rule) => {
     const width = rule.find(
       ({ property, value }) =>
-        (LEFT_WIDTH.test(property) && !/^0(px)?$/.test(value)) ||
+        (LEFT_WIDTH.test(unprefixed(property)) && !/^0(px)?$/.test(value)) ||
         (property === "border-width" && leftWidthOf(value))
     );
     const coloured = rule.some(
@@ -487,7 +489,8 @@ function stylesheetStripes(declarations: readonly CssDeclaration[]): CssDeclarat
         (property === "border-color" || property === "border") && colouredEdge(property, value)
     );
     const neutral = rule.some(
-      ({ property, value }) => LEFT_COLOUR.test(property) && !colouredEdge(property, value)
+      ({ property, value }) =>
+        LEFT_COLOUR.test(unprefixed(property)) && !colouredEdge(property, value)
     );
     return width !== undefined && coloured && !neutral ? [width] : [];
   });
