@@ -32,6 +32,7 @@ import { InPlaceField } from "@/upstream/widgets/in-place-field";
 import { IssuesTable } from "@/upstream/widgets/issues-table";
 import { PriorityDescription } from "@/upstream/widgets/priority-description";
 import { PriorityMargin } from "@/upstream/widgets/priority-margin";
+import { ReadingEditorProvider } from "@/upstream/widgets/reading-editor";
 
 /** The address prefix the work under the priority keeps its view under, as upstream's page. */
 const WORK_PREFIX = "w";
@@ -208,22 +209,24 @@ function PriorityShown({
                 </Button>
               </div>
               {/* Drawn while closed too where it keeps the reader's text beside it, so the notice
-                  of a refused write stays on the page. */}
+                  of a refused write stays on the page. Its editor is in the read view's type. */}
               {open || keptDescription.length > 0 ? (
-                <PriorityDescription
-                  boxed={false}
-                  canWrite={canWrite}
-                  description={description}
-                  descriptionTree={descriptionTree}
-                  descriptionTreeExact={descriptionTreeExact}
-                  kept={keptDescription}
-                  keptMadeOn={(text) => keptMadeOn(id, "description", text)}
-                  label="Description"
-                  onKeptChange={(texts) => keep(id, "description", texts)}
-                  onSave={(next, from, on) =>
-                    describe(id, next, from, on, textWriteLabel("description", title, next))
-                  }
-                />
+                <ReadingEditorProvider>
+                  <PriorityDescription
+                    boxed={false}
+                    canWrite={canWrite}
+                    description={description}
+                    descriptionTree={descriptionTree}
+                    descriptionTreeExact={descriptionTreeExact}
+                    kept={keptDescription}
+                    keptMadeOn={(text) => keptMadeOn(id, "description", text)}
+                    label="Description"
+                    onKeptChange={(texts) => keep(id, "description", texts)}
+                    onSave={(next, from, on) =>
+                      describe(id, next, from, on, textWriteLabel("description", title, next))
+                    }
+                  />
+                </ReadingEditorProvider>
               ) : null}
             </section>
             <section aria-label="Work advancing this priority" className="flex flex-col gap-2">

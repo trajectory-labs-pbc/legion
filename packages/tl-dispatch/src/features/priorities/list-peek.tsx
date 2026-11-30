@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { PriorityItem } from "@/data/priority-list";
 import { Peek } from "@/parts/record-list";
 import { PriorityDescription } from "@/upstream/widgets/priority-description";
+import { ReadingEditorProvider } from "@/upstream/widgets/reading-editor";
 import { PriorityProperties } from "./details";
 
 /** What the peek's description editor writes and keeps, which the list holds (`usePriorityWrites`). */
@@ -35,18 +36,21 @@ export function PriorityListPeek({
       properties={<PriorityProperties place={item.place} row={priority} stacked />}
       title={priority.title}
     >
-      <PriorityDescription
-        boxed={false}
-        canWrite={writes.canWrite}
-        description={priority.description}
-        descriptionTree={priority.description_tree}
-        descriptionTreeExact={priority.description_tree_exact}
-        kept={writes.kept}
-        keptMadeOn={writes.keptMadeOn}
-        label={`Description of ${item.order}`}
-        onKeptChange={writes.onKeptChange}
-        onSave={writes.onSave}
-      />
+      {/* Its editor in the read view's type. */}
+      <ReadingEditorProvider>
+        <PriorityDescription
+          boxed={false}
+          canWrite={writes.canWrite}
+          description={priority.description}
+          descriptionTree={priority.description_tree}
+          descriptionTreeExact={priority.description_tree_exact}
+          kept={writes.kept}
+          keptMadeOn={writes.keptMadeOn}
+          label={`Description of ${item.order}`}
+          onKeptChange={writes.onKeptChange}
+          onSave={writes.onSave}
+        />
+      </ReadingEditorProvider>
     </Peek>
   );
 }
