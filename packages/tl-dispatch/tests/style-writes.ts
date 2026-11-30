@@ -44,8 +44,7 @@ function propertyOfName(name: string): string {
  * too (`sTyle`). A lower-case compound such as `lifestyle` names no style.
  */
 const STYLE_NAME = /(^|_)(styles?|css|sx)$|(Styles?|Css|Sx|STYLES?|CSS|SX)$/;
-const isStyleName = (name: string) =>
-  STYLE_NAME.test(name) || STYLE_NAME.test(name.toLowerCase());
+const isStyleName = (name: string) => STYLE_NAME.test(name) || STYLE_NAME.test(name.toLowerCase());
 
 /** A literal's text through its wrappers, as `('color')` and `'style' as string` give theirs. */
 const text = (node: ts.Expression | undefined) =>
