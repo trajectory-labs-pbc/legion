@@ -136,6 +136,8 @@ const FOCUS_PROPERTY = new Set([
 const unprefixed = (property: string) => property.replace(/^-(webkit|moz|ms|epub)-/, "");
 const TEXT_PROPERTY = new Set(["color", "text-fill-color"]);
 const MOTION_PROPERTY = /^(transition|animation)(-|$)|^(transform|translate|scale|rotate)$/;
+const HEIGHT_PROPERTY =
+  /^(min-|max-)?(height|block-size|logical-height|size)$|^(zoom|aspect-ratio)$|^contain-intrinsic-(height|block-size|size)$/;
 /** `value` with every parenthesised group taken out, nested ones too. */
 function outsideParentheses(value: string): string {
   let rest = value;
@@ -219,6 +221,30 @@ function radiusAllowed(
 }
 
 /**
+ * What a CSS property sets that the rules govern, or undefined. A style's value is not read, so
+ * without `value` a `content` is an image and a `scroll-behavior` motion whatever they hold; with
+ * it, a `content` is an image only when it paints, and a scroll is motion only when smooth.
+ */
+function propertyKind(property: string, value?: string): string | undefined {
+  if (/^list-style(-image)?$/.test(property)) return "an image";
+  if (property === "content") {
+    return value === undefined || /gradient\(|image\(|url\(/.test(value) ? "an image" : undefined;
+  }
+  if (COLOUR_PROPERTY.test(property)) return "a colour";
+  if (/radius$/.test(property)) return "a radius";
+  if (HEIGHT_PROPERTY.test(property)) return "a height";
+  // Before motion, which matches `scale` too.
+  if (property === "scale") return "a scale";
+  if (MOTION_PROPERTY.test(property)) return "motion";
+  if (property === "scroll-behavior") {
+    return value === undefined || value === "smooth" ? "motion" : undefined;
+  }
+  if (property === "cursor") return "a cursor";
+  if (property === "all") return "every property";
+  return undefined;
+}
+
+/**
  * The rules one declaration breaks. `circle` is set for the CSS of `rounded-full` alone, whose
  * size the script rule checks; no other class or stylesheet sets an infinite radius. `fromClass`
  * is set for a class's CSS, which may not set type; a stylesheet may.
@@ -232,14 +258,13 @@ export function declarationProblems(
   const property = unprefixed(declaration.property);
   if (context.some((prelude) => SKIPPED.test(prelude))) return [];
   const problems: string[] = [];
-  // A `content` that paints an image is held as a background image.
-  const paint =
-    property === "content" && /gradient\(|image\(|url\(/.test(value)
-      ? "background-image"
-      : property;
-  if (rawColour(paint, value)) problems.push(RULES.raw);
+  const kind = propertyKind(property, value);
+  // An image is held to the colour checks, its value read as a background image's.
+  if (rawColour(kind === "an image" ? "background-image" : property, value)) {
+    problems.push(RULES.raw);
+  }
   if (LEFT_EDGE.test(property) && colouredEdge(property, value)) problems.push(RULES.stripe);
-  if (COLOUR_PROPERTY.test(paint)) {
+  if (kind === "a colour" || kind === "an image") {
     const names = varNames(value);
     if (names.some((name) => !name.startsWith("--tw-") && !tokens.colours.has(name))) {
       problems.push(RULES.outside);
@@ -259,15 +284,14 @@ export function declarationProblems(
       problems.push(RULES.textOpacity);
     }
   }
-  if (/radius$/.test(property) && !radiusAllowed(value, tokens, circle)) {
+  if (kind === "a radius" && !radiusAllowed(value, tokens, circle)) {
     problems.push(RULES.radius);
   }
-  const moves =
-    MOTION_PROPERTY.test(property) || (property === "scroll-behavior" && value === "smooth");
+  const moves = kind === "motion" || kind === "a scale";
   if (moves && !context.some((prelude) => MOTION_GUARD.test(prelude))) {
     problems.push(RULES.motion);
   }
-  if (property === "scale" || (/^transition(-property)?$/.test(property) && SCALES.test(value))) {
+  if (kind === "a scale" || (/^transition(-property)?$/.test(property) && SCALES.test(value))) {
     problems.push(RULES.scale);
   }
   if (!fades(property, value)) problems.push(RULES.fade);
@@ -502,31 +526,13 @@ function stylesheetViolations(file: SourceFile, tokens: ThemeTokens): DesignViol
 
 // ---- Scripts: style props and objects, inline stylesheets, control heights, upstream's theme ----
 
-/** What a CSS property sets that the style rule governs, or undefined. */
-function styleKind(property: string): string | undefined {
-  if (/^(list-style(-image)?|content)$/.test(property)) return "an image";
-  if (COLOUR_PROPERTY.test(property)) return "a colour";
-  if (/radius$/.test(property)) return "a radius";
-  if (
-    /^(min-|max-)?(height|block-size|logical-height|size)$|^(zoom|aspect-ratio)$/.test(property) ||
-    /^contain-intrinsic-(height|block-size|size)$/.test(property)
-  )
-    return "a height";
-  // Before motion, which matches `scale` too.
-  if (property === "scale") return "a scale";
-  if (MOTION_PROPERTY.test(property) || property === "scroll-behavior") return "motion";
-  if (property === "cursor") return "a cursor";
-  if (property === "all") return "every property";
-  return undefined;
-}
-
 /** The rule a style breaks that sets this CSS property, or undefined. */
 function styleRule(property: string): string | undefined {
   if (property.startsWith("--")) {
     return `a custom property, which can override a theme token ${RULES.style}`;
   }
   if (WRAP_OR_SMOOTHING.test(property)) return RULES.wrap;
-  const what = styleKind(unprefixed(property));
+  const what = propertyKind(unprefixed(property));
   return what === undefined ? undefined : `${what} ${RULES.style}`;
 }
 
