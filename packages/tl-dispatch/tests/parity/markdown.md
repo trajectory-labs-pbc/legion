@@ -24,8 +24,8 @@ Every other row of a rebuilt region gets a fork test whose name starts with its 
 | Pictures | no |
 | Typed and ask blocks | no |
 | Diagrams | no |
-| Footnotes | no |
-| Surfaces | no |
+| Footnotes | yes |
+| Surfaces | yes |
 
 | ID | Region | Item | Mark | Note |
 | --- | --- | --- | --- | --- |
@@ -75,12 +75,12 @@ Every other row of a rebuilt region gets a fork test whose name starts with its 
 | MDV-44 | Typed and ask blocks | A container directive the schema refuses shows its fence lines, and the body still formats. | inside | a container directive the schema refuses shows its fence lines and the body still formats |
 | MDV-45 | Diagrams | A mermaid block draws its diagram, its source closed behind "Mermaid source". | inside | a mermaid block draws its diagram in the preview's shadow root, its source closed behind Mermaid source |
 | MDV-46 | Diagrams | A source the renderer refuses shows the reason and its source open, and no diagram. | inside | a source the renderer refuses shows the reason and its source open, and no diagram |
-| MDV-47 | Footnotes | A footnote reference links to its definition, which is drawn at the foot of the body. | untested | Upstream's schema carries GFM footnotes, and no upstream test draws one |
+| MDV-47 | Footnotes | A footnote's reference is its label raised, and its definition is a block headed by its label, where the text holds it. | | Upstream's schema carries GFM footnotes, and no upstream test draws one |
 | MDV-48 | Surfaces | An agent's turns, assistant and reasoning text alike, are drawn as Markdown. | inside | the agent transcript renders assistant and reasoning text as Markdown |
 | MDV-49 | Surfaces | A streaming assistant turn formats what has closed and shows the rest as it stands. | inside | a streaming assistant turn formats what has closed and shows the rest as it stands |
 | MDV-50 | Surfaces | A reference's hover card draws a comment's body and an ask's question formatted. | inside | the reference hover card renders a comment's body and an ask's question formatted |
-| MDV-51 | Surfaces | A document is read with its text whole: a footnote or a link definition in one part serves the whole text. | | The fork's read view cuts the document at each `##` and draws each part as its own body, so a definition in a later part does not serve an earlier one |
-| MDV-52 | Surfaces | A document's text is drawn from the stored tree, with the document as its source, so a `#id` of its own questions links. | | The fork's read view passes the Markdown alone: no `markdown_tree` and no `source` |
+| MDV-51 | Surfaces | A document is read with its text whole: a footnote or a link definition in one part serves the whole text. | | The read view cuts the tree the server read the whole text into, not the text; with no tree it draws the text as one body |
+| MDV-52 | Surfaces | A document's text is drawn from the stored tree, with the document as its source, so a `#id` of its own questions links. | | |
 
 ## In the fork only
 
