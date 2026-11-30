@@ -2,6 +2,8 @@
 // tests read. A module that the seam gives is read through the seam, its test-only names included.
 export { DISPATCH_HREF_REFERENCES } from "@legion/contracts";
 export { quietConsoleError } from "@upstream-dispatch/__tests__/act-warnings";
+// The tree the server reads a stored text into, read by the page's own engine once it is warm.
+export { displayTree } from "@upstream-dispatch/__tests__/display-trees";
 export { onFakeClock, realClock, settle, tick } from "@upstream-dispatch/__tests__/fake-clock";
 export { nextFrame } from "@upstream-dispatch/__tests__/frames";
 export { keyedAttempt } from "@upstream-dispatch/__tests__/keyed-attempt";

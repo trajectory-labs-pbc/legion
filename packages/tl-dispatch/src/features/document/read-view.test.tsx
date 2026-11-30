@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterEach, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { recordOutlineClass } from "@legion/ui/lib/record-frame";
 import { compile } from "@tailwindcss/node";
@@ -14,19 +14,26 @@ import { answerReads, json, waitFor } from "../../../tests/network";
 import { answerPickerReads, plannerMention } from "../../../tests/planner-agent";
 import { settle } from "../../../tests/react";
 import { APP_STYLESHEET, SRC_DIR } from "../../../tests/source";
-import { answerRequests, issueAsk } from "../../../tests/upstream";
+import {
+  answerRequests,
+  displayTree,
+  issueAsk,
+  warmMarkdownRenderer,
+} from "../../../tests/upstream";
 import { setWidth } from "../../../tests/viewport";
 import { signedInClient } from "../../../tests/writes";
 import { DocumentReadView } from "./read-view";
 
-/** A document as a person writes one: a lead, two sections, a link, a code block whose `##` line
- *  is code and no heading, and a table. */
+/** A document as a person writes one: a lead, two sections, a link, a `###` step inside the
+ *  first, a code block whose `##` line is code and no heading, and a table. */
 const HANDBOOK = [
   "How the team ships a release.",
   "",
   "## Install",
   "",
   "Read the [install guide](https://example.com/install) first.",
+  "",
+  "### Build",
   "",
   "```sh",
   "## not a heading, inside the fence",
@@ -38,6 +45,33 @@ const HANDBOOK = [
   "| Command | What it does |",
   "| --- | --- |",
   "| `make` | Builds the release |",
+].join("\n");
+
+// The server's reading of each text is built by the page's own engine.
+beforeAll(async () => {
+  await warmMarkdownRenderer();
+});
+
+/** A footnote called in one section and defined in a later one. */
+const FOOTNOTED = [
+  "## Install",
+  "",
+  "Run the installer.[^1]",
+  "",
+  "## Notes",
+  "",
+  "[^1]: Only on Linux.",
+].join("\n");
+
+/** A link whose definition is in a later section. */
+const DEFINED_LINK = [
+  "## Install",
+  "",
+  "Read the [guide][install] first.",
+  "",
+  "## Links",
+  "",
+  "[install]: https://example.com/install",
 ].join("\n");
 
 const mounted: { unmount(): void }[] = [];
@@ -74,12 +108,15 @@ const {
 const ASK: Ask = askFields;
 
 /** Draws the read view of a document holding `markdown` and `asks`, once its Markdown has
- *  painted. */
-async function draw(markdown: string, asks: readonly Ask[] = []) {
+ *  painted. The text comes with the tree the server reads it into, unless `stored` is false, as
+ *  from a server of the build before. */
+async function draw(markdown: string, asks: readonly Ask[] = [], { stored = true } = {}) {
   answerReads(["/api/v1/projects/CORE/artifacts/handbook-md"], () =>
     json({ id: "art-1", name: "Release handbook" })
   );
-  answerReads(["/api/v1/artifacts/art-1/text"], () => json({ markdown }));
+  answerReads(["/api/v1/artifacts/art-1/text"], () =>
+    json(stored ? { markdown, markdown_tree: displayTree(markdown) } : { markdown })
+  );
   answerReads(["/api/v1/artifacts/art-1/asks"], () => json(asks));
   answerReads([`/api/v1/asks/${ASK.id}`], () => json({ ask: ASK, ...thread }));
   const client = signedInClient();
@@ -170,7 +207,7 @@ describe("DocumentReadView", () => {
     expect(cells).toEqual(["Command", "What it does"]);
   });
 
-  test("the outline lists the ## headings in order, and not a ## line inside a code block", async () => {
+  test("the outline lists the ## headings in order, and neither a ### heading nor a ## line inside a code block", async () => {
     await draw(HANDBOOK);
     expect(outline()?.textContent ?? "").toContain("On this page");
     const entries = [...(outline()?.querySelectorAll("button") ?? [])].map((b) => b.textContent);
@@ -385,5 +422,74 @@ describe("DocumentReadView", () => {
     const link = screen.getByRole("link", { name: "install guide" });
     const decoration = await restingValue(link, ["text-decoration", "text-decoration-line"]);
     expect(decoration).toBe("underline");
+  });
+
+  test("MDV-51 a footnote whose definition is in a later section draws as a footnote, not as its label's characters", async () => {
+    await draw(FOOTNOTED);
+    await waitFor(() => document.querySelector('sup[data-type="footnote_reference"]') !== null);
+    expect(document.querySelector("article")?.textContent).not.toContain("[^1]");
+  });
+
+  test("MDV-47 a footnote's reference is its label raised, and its definition a labelled block where the text holds it", async () => {
+    await draw(FOOTNOTED);
+    await waitFor(() => document.querySelector('dl[data-type="footnote_definition"]') !== null);
+    expect(document.querySelector('sup[data-type="footnote_reference"]')?.textContent).toBe("1");
+    const definition = document.querySelector('dl[data-type="footnote_definition"]');
+    expect(definition?.querySelector("dt")?.textContent).toBe("1");
+    expect(definition?.querySelector("dd")?.textContent).toContain("Only on Linux.");
+  });
+
+  test("MDV-51 a link whose definition is in a later section links to its address", async () => {
+    await draw(DEFINED_LINK);
+    const link = await screen.findByRole("link", { name: "guide" });
+    expect(link.getAttribute("href")).toBe("https://example.com/install");
+  });
+
+  test("MDV-51 a text with no tree, from a server of the build before, is drawn whole", async () => {
+    await draw(DEFINED_LINK, [], { stored: false });
+    const link = await screen.findByRole("link", { name: "guide" });
+    expect(link.getAttribute("href")).toBe("https://example.com/install");
+  });
+
+  test("MDV-52 the text is drawn from the tree the server read it into", async () => {
+    answerReads(["/api/v1/projects/CORE/artifacts/handbook-md"], () =>
+      json({ id: "art-1", name: "Release handbook" })
+    );
+    answerReads(["/api/v1/artifacts/art-1/text"], () =>
+      json({ markdown: "From the text.", markdown_tree: displayTree("From the tree.") })
+    );
+    answerReads(["/api/v1/artifacts/art-1/asks"], () => json([]));
+    mounted.push(
+      renderApp(
+        <KeymapProvider>
+          <DocumentReadView project="CORE" slug="handbook-md" />
+        </KeymapProvider>,
+        { path: "/projects/CORE/documents/handbook-md", client: signedInClient() }
+      )
+    );
+    expect(await screen.findByText("From the tree.")).toBeDefined();
+    expect(screen.queryByText("From the text.")).toBeNull();
+  });
+
+  test("MDV-52 a #id of one of the document's own questions links to its ask", async () => {
+    const {
+      thread: asked,
+      issue: _on,
+      ...fields
+    } = issueAsk({
+      id: "ask-9",
+      question: "Which way round?",
+    });
+    answerReads(["/api/v1/references/questions"], () =>
+      json({
+        document: "art-1",
+        questions: [{ ask: "ask-9", block_id: "q1", reference: "dispatch://CORE-7/ask/ask-9" }],
+      })
+    );
+    answerReads(["/api/v1/asks/ask-9"], () => json({ ask: fields, ...asked }));
+    await draw("See #q1 for the rollout.");
+    await waitFor(
+      () => document.querySelector('a[data-dispatch-ref="dispatch://CORE-7/ask/ask-9"]') !== null
+    );
   });
 });

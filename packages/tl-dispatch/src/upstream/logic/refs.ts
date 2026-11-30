@@ -9,3 +9,5 @@ export {
   REF_PICKER_WORDS,
   type RefPickerInsertion,
 } from "@upstream-dispatch/features/refs/ref-picker";
+// The words of a stored text's tree, as the server matches a quote against them.
+export { wordsOf } from "@upstream-dispatch/features/refs/tree-fragment";

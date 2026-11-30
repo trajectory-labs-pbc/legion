@@ -7,7 +7,10 @@ import { MarkdownBody } from "@/upstream/widgets/markdown-body";
 type BodyProps = ComponentProps<typeof MarkdownBody>;
 
 interface MarkdownProps
-  extends Pick<BodyProps, "markdown" | "source" | "tree" | "surface" | "softBreaks"> {
+  extends Pick<
+    BodyProps,
+    "markdown" | "referenceText" | "source" | "tree" | "surface" | "softBreaks"
+  > {
   /** `reading` is the reading recipe (TY9); `compact` keeps the size of the text around it, as in a
    *  card or a chat turn. */
   size?: "reading" | "compact";

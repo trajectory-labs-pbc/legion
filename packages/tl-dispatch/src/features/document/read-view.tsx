@@ -13,7 +13,7 @@ import { commandStore } from "@/commands/command-store";
 import { HotkeyTooltip } from "@/commands/hotkey-tooltip";
 import { useCommand } from "@/commands/use-command";
 import { useRegisterCommands } from "@/commands/use-register-commands";
-import { type Ask, useDocumentRead } from "@/data/document-read";
+import { type Ask, treeSections, useDocumentRead } from "@/data/document-read";
 import { RecordSkeleton } from "@/loading/page-skeleton";
 import { usePageNavigate } from "@/navigation/hooks";
 import { routes } from "@/navigation/routes";
@@ -23,7 +23,7 @@ import { DocumentBreadcrumb, RecordCopies, recordHref } from "@/parts/refs";
 import { HeaderButton } from "@/parts/view-header";
 
 import { DocumentAsk, DocumentAsks } from "./ask";
-import { type DocumentSection, documentSections, sectionOf, withoutTitle } from "./sections";
+import { documentSections, sectionOf, withoutTitle } from "./sections";
 
 const useReadActions = defineActions(appCatalog, "document-read", (edit: () => void) => ({
   edit: { run: edit },
@@ -39,7 +39,7 @@ function Outline({
   sections,
   onPick,
 }: {
-  sections: readonly DocumentSection[];
+  sections: readonly { readonly heading: string | undefined }[];
   onPick: (index: number) => void;
 }): ReactNode {
   const headed = sections.flatMap((section, index) =>
@@ -97,6 +97,7 @@ export function DocumentReadView({ project, slug }: { project: string; slug: str
   const read = useDocumentRead(project, slug);
   const navigate = usePageNavigate();
   const sectionElements = useRef(new Map<number, HTMLElement>());
+  const article = useRef<HTMLElement>(null);
   useRegisterCommands(
     appCatalog,
     "document-read",
@@ -124,22 +125,43 @@ export function DocumentReadView({ project, slug }: { project: string; slug: str
     );
   }
 
-  const sections = documentSections(withoutTitle(read.data.markdown, read.data.name));
-  const placed = read.data.asks.map((ask) => ({ ask, at: sectionOf(sections, ask.anchor?.quote) }));
+  const { id, markdown, name, tree } = read.data;
+  const text = withoutTitle(markdown, name);
+  const source = { kind: "artifact", id, issue: undefined } as const;
+  // Each section is its own body, cut from the tree the server read the whole text into, so a
+  // footnote or a link defined in another section keeps its reading. A text with no tree, from a
+  // server of the build before, is one body, so every definition in it serves all of it.
+  const sections =
+    tree === undefined
+      ? [{ heading: undefined, markdown: text, tree: undefined }]
+      : treeSections(tree, name).map((section) => ({
+          heading: section.heading,
+          markdown: section.words,
+          tree: section.tree,
+        }));
+  const headings = tree === undefined ? documentSections(text) : sections;
+  const placed = read.data.asks.map((ask) => ({
+    ask,
+    at: tree === undefined ? -1 : sectionOf(sections, ask.anchor?.quote),
+  }));
+  const pick = (index: number) => {
+    if (tree !== undefined) {
+      sectionElements.current.get(index)?.scrollIntoView({ block: "start" });
+      return;
+    }
+    const heading = headings.at(index)?.heading;
+    const found = [...(article.current?.querySelectorAll("h2") ?? [])].find(
+      (element) => element.textContent?.trim() === heading
+    );
+    found?.scrollIntoView({ block: "start" });
+  };
   const asksAt = (index: number) =>
     placed.filter((entry) => entry.at === index).map((entry) => entry.ask);
 
   return (
     <section className="flex min-h-0 flex-1 flex-col" data-testid="document-read-view">
       <RecordView
-        aside={
-          <Outline
-            onPick={(index) =>
-              sectionElements.current.get(index)?.scrollIntoView({ block: "start" })
-            }
-            sections={sections}
-          />
-        }
+        aside={<Outline onPick={pick} sections={headings} />}
         header={
           <RecordHeader
             breadcrumb={breadcrumb}
@@ -160,7 +182,7 @@ export function DocumentReadView({ project, slug }: { project: string; slug: str
           {/* Each section is its own body, whose heading meets its top edge: the sections are
               24 px apart, the space a heading takes in the text (GP4), in block flow so an
               ask's own margin meets it rather than adds to it. */}
-          <article className="space-y-6">
+          <article className="space-y-6" ref={article}>
             <OpenAsks asks={asksAt(-1)} />
             {sections.map((section, index) => (
               <div
@@ -172,7 +194,13 @@ export function DocumentReadView({ project, slug }: { project: string; slug: str
                   else sectionElements.current.set(index, element);
                 }}
               >
-                <Markdown markdown={section.markdown} size="reading" />
+                <Markdown
+                  markdown={section.markdown}
+                  referenceText={text}
+                  size="reading"
+                  source={source}
+                  tree={section.tree}
+                />
                 <OpenAsks asks={asksAt(index)} />
               </div>
             ))}
