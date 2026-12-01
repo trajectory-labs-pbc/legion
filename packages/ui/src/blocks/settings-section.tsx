@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from "react";
-import { isDrawn } from "#registry/legion/lib/utils";
+import { cn, isDrawn } from "#registry/legion/lib/utils";
 import { Heading, HeadingSection } from "#registry/legion/ui/heading";
 import { Label } from "#registry/legion/ui/label";
 import { Text } from "#registry/legion/ui/text";
@@ -79,17 +79,21 @@ interface SettingsControlProps {
 }
 
 /** One setting: its label and description at the left, its one control at the right with an
- *  error line under it; stacked on a narrow screen. The error's region is always drawn, so a
+ *  error line under it; stacked on a narrow screen. A field takes half the row; a compact
+ *  control, such as a switch, keeps its own width and leaves the rest to the description. The error's region is always drawn, so a
  *  reader hears an error once when it appears or changes (TO3: a failure is an alert). */
 function SettingsRow({
   id,
   label,
   description,
   error,
+  control = "field",
   children,
 }: {
   /** The control's id. */
   id: string;
+  /** How wide the control is from the small breakpoint: half the row, or its own width. */
+  control?: "field" | "compact";
   label: ReactNode;
   description?: ReactNode;
   /** One line under the control, such as a refused write. */
@@ -113,7 +117,9 @@ function SettingsRow({
           </Text>
         )}
       </div>
-      <div className="flex min-w-0 flex-col sm:w-1/2">
+      <div
+        className={cn("flex min-w-0 flex-col", control === "field" ? "sm:w-1/2" : "sm:shrink-0")}
+      >
         <div className="flex sm:justify-end">
           {children({
             id,

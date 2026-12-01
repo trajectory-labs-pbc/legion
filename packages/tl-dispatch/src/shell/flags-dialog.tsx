@@ -8,6 +8,7 @@ import {
 } from "@legion/ui/components/dialog";
 import { Switch } from "@legion/ui/components/switch";
 import { textVariants } from "@legion/ui/lib/typography";
+import { useRef } from "react";
 
 import { FLAG_IDS, FLAGS, type FlagId, useFlag, useFlags } from "@/stores/flags";
 
@@ -17,7 +18,7 @@ function FlagRow({ id }: { id: FlagId }) {
   const turn = useFlags((flags) => flags.turn);
   const { label, description } = FLAGS[id];
   return (
-    <SettingsRow description={description} id={`flag-${id}`} label={label}>
+    <SettingsRow control="compact" description={description} id={`flag-${id}`} label={label}>
       {(control) => (
         <Switch {...control} checked={on} onCheckedChange={(checked) => turn(id, checked)} />
       )}
@@ -34,9 +35,12 @@ export function FlagsDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  // The dialog itself takes the focus as it opens, so no switch shows a ring before a key moves
+  // to it; Tab reaches the first switch.
+  const popup = useRef<HTMLDivElement>(null);
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent>
+      <DialogContent initialFocus={popup} ref={popup}>
         <DialogHeader>
           <DialogTitle>Flags</DialogTitle>
           <DialogDescription>
@@ -47,9 +51,11 @@ export function FlagsDialog({
         {FLAG_IDS.length === 0 ? (
           <p className={textVariants({ tone: "muted" })}>Nothing is being rebuilt now.</p>
         ) : (
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col divide-y rounded-lg border">
             {FLAG_IDS.map((id) => (
-              <FlagRow id={id} key={id} />
+              <div className="px-4 py-3" key={id}>
+                <FlagRow id={id} />
+              </div>
             ))}
           </div>
         )}
