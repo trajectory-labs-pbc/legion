@@ -211,8 +211,10 @@
     "file": "packages/dispatch/web/vite.config.ts",
     "part": "default.resolve",
     "copy": "vite.config.ts",
-    "commit": "85f90626dfd3e8e4f81f46036e9673933f771411",
-    "sha256": "5350b4da99ac53cf6947daf273f339d303bc8fd4982bc80c1cfc134642929d6c"
+    "commit": "6cc7414fbcd2c55911aac3a7e3349c5d9b0eaf3c",
+    "sha256": "c8f0a332bfd87a8aacfbacb9347f94fe9d2929df4995a8731c30a8d75398679e",
+    "outcome": "ported",
+    "reason": "the @legion/contracts/http-status alias reaches the fork build through mergeConfig of upstream config, ahead of the plain @legion/contracts alias as upstream orders it; no fork change"
   },
   {
     "file": "packages/dispatch/web/vite.config.ts",
