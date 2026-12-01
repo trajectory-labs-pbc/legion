@@ -153,9 +153,9 @@ func servesOneOf(names ...string) func(ghrepo.Repository) bool {
 	}
 }
 
-// A role's gh bundle holds one directory per owner account its App is installed on, and nothing
-// smaller: each of them holds that owner's own installation lease at the role's own
-// permissions, the implement App's write set or the review App's review set, and each reaches
+// A role's gh bundle holds at most one directory per owner account its App is installed on, and
+// nothing smaller: each of them holds that owner's own installation lease asked for at the role's
+// own permissions, the implement App's write set or the review App's review set, and each reaches
 // every repository its installation holds, so no repository of an installed owner needs a
 // directory of its own and none has one. An owner none of whose repositories the rename rule
 // serves is an owner of the bundle all the same: the installation is what decides. A
@@ -627,7 +627,7 @@ func TestGitHubCredentialBundlesARenamedPairAsOneOwner(t *testing.T) {
 }
 
 // A resolving pair moves one repository, never an owner: every directory named for an owner the
-// App is installed on holds that owner's own lease, at the role's own permissions and whichever
+// App is installed on holds that owner's own lease, asked for at the role's permissions and whichever
 // repository the issue is recorded on, and only a name no installation answers for — an owner a
 // pair moved a repository away from while the App is installed on no such account — holds the
 // lease of the owner that serves the moved repository (INFRA-2543 R2).
@@ -1499,8 +1499,8 @@ func TestAFailedMintForTheIssuesOwnOwnerFailsTheBundle(t *testing.T) {
 }
 
 // A bundle's default is the directory its issue's own repository routes to, the one `legion gh`
-// and `legion git-credential` answer that repository from (ghconfig.RouteDir, cmd/legion's
-// ghConfigDirFor), and never the recorded owner's by name alone. With the App installed on both
+// and `legion git-credential` answer that repository from (ghconfig.RouteDir, ghroute.DirFor),
+// and never the recorded owner's by name alone. With the App installed on both
 // accounts of the pair sjawhar/legion -> cybermonklabs/legion, sjawhar's directory holds
 // sjawhar's own lease, which cannot write the repository that moved: an issue recorded on
 // sjawhar/legion defaults to the cybermonklabs directory, whose lease can, and so does one
