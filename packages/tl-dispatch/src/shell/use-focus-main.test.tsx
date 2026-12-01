@@ -65,9 +65,12 @@ describe("useFocusMainOnPageChange", () => {
     "/projects/ab",
     "/agents/s-1/live",
     "/",
-  ])("SHL-32 at %s, is upstream's: the issue, else the project page, else the address", (pathname) => {
-    expect(identity(pathname)).toBe(
-      parseIssuePath(pathname)?.key ?? parseProjectPath(pathname)?.project ?? pathname
-    );
-  });
+  ])(
+    "SHL-32 at %s, is upstream's: the issue, else the project page, else the address",
+    (pathname) => {
+      expect(identity(pathname)).toBe(
+        parseIssuePath(pathname)?.key ?? parseProjectPath(pathname)?.project ?? pathname
+      );
+    }
+  );
 });

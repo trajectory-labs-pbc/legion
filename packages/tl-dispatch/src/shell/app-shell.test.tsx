@@ -149,59 +149,61 @@ describe("AppShell", () => {
     return { part, button };
   }
 
-  test.each(
-    foldKeys
-  )("%s folds the sidebar away: the panel fills the window under a row that shows it again", async (_key, init) => {
-    const { part, button } = await foldable();
-    expect(part("main-content")?.getAttribute("data-shell-layout")).toBe("standard");
-    expect(part("panel-header")).toBeNull();
-    expect(part("sidebar")?.className).toContain("w-(--sidebar-width)");
-    expect(part("content-panel")?.className).not.toContain("md:ml-(--panel-inset)");
-    press(init);
-    expect(part("main-content")?.getAttribute("data-shell-layout")).toBe("full-width");
-    expect(part("sidebar")).toBeNull();
-    // Inset 8 px on all four sides, with a 44 px row on top that holds only Show sidebar and
-    // stays in view while the page scrolls, over a strip that hides the page in the inset.
-    expect(part("content-panel")?.className.split(" ")).toEqual(
-      expect.arrayContaining(["md:ml-(--panel-inset)", "[--panel-row:--spacing(11)]"])
-    );
-    const row = part("panel-header");
-    expect(row?.parentElement).toBe(part("content-panel"));
-    expect(row?.className.split(" ")).toEqual(
-      expect.arrayContaining([
-        "h-(--panel-row)",
-        "border-b",
-        "sticky",
-        "top-(--panel-inset)",
-        "bg-card",
-        "before:h-(--panel-inset)",
-        "before:bg-background",
-      ])
-    );
-    expect(
-      [...(row?.querySelectorAll("button") ?? [])].map((b) => b.getAttribute("aria-label"))
-    ).toEqual(["Show sidebar"]);
-    press(init);
-    expect(part("main-content")?.getAttribute("data-shell-layout")).toBe("standard");
-    expect(part("panel-header")).toBeNull();
-    expect(button("Show sidebar")).toBeNull();
-  });
+  test.each(foldKeys)(
+    "%s folds the sidebar away: the panel fills the window under a row that shows it again",
+    async (_key, init) => {
+      const { part, button } = await foldable();
+      expect(part("main-content")?.getAttribute("data-shell-layout")).toBe("standard");
+      expect(part("panel-header")).toBeNull();
+      expect(part("sidebar")?.className).toContain("w-(--sidebar-width)");
+      expect(part("content-panel")?.className).not.toContain("md:ml-(--panel-inset)");
+      press(init);
+      expect(part("main-content")?.getAttribute("data-shell-layout")).toBe("full-width");
+      expect(part("sidebar")).toBeNull();
+      // Inset 8 px on all four sides, with a 44 px row on top that holds only Show sidebar and
+      // stays in view while the page scrolls, over a strip that hides the page in the inset.
+      expect(part("content-panel")?.className.split(" ")).toEqual(
+        expect.arrayContaining(["md:ml-(--panel-inset)", "[--panel-row:--spacing(11)]"])
+      );
+      const row = part("panel-header");
+      expect(row?.parentElement).toBe(part("content-panel"));
+      expect(row?.className.split(" ")).toEqual(
+        expect.arrayContaining([
+          "h-(--panel-row)",
+          "border-b",
+          "sticky",
+          "top-(--panel-inset)",
+          "bg-card",
+          "before:h-(--panel-inset)",
+          "before:bg-background",
+        ])
+      );
+      expect(
+        [...(row?.querySelectorAll("button") ?? [])].map((b) => b.getAttribute("aria-label"))
+      ).toEqual(["Show sidebar"]);
+      press(init);
+      expect(part("main-content")?.getAttribute("data-shell-layout")).toBe("standard");
+      expect(part("panel-header")).toBeNull();
+      expect(button("Show sidebar")).toBeNull();
+    }
+  );
 
-  test.each(
-    foldKeys
-  )("%s from inside the sidebar hands the focus to Show sidebar, and back to Hide sidebar", async (_key, init) => {
-    const { part, button } = await foldable();
-    settle(() => part("sidebar")?.querySelector<HTMLElement>("a[href]")?.focus());
-    expect(part("sidebar")?.contains(document.activeElement)).toBe(true);
-    // The focused button shows its tooltip, which places itself a moment later.
-    const placed = () => sleep(50);
-    press(init);
-    expect(document.activeElement).toBe(button("Show sidebar"));
-    await placed();
-    press(init);
-    expect(document.activeElement).toBe(button("Hide sidebar"));
-    await placed();
-  });
+  test.each(foldKeys)(
+    "%s from inside the sidebar hands the focus to Show sidebar, and back to Hide sidebar",
+    async (_key, init) => {
+      const { part, button } = await foldable();
+      settle(() => part("sidebar")?.querySelector<HTMLElement>("a[href]")?.focus());
+      expect(part("sidebar")?.contains(document.activeElement)).toBe(true);
+      // The focused button shows its tooltip, which places itself a moment later.
+      const placed = () => sleep(50);
+      press(init);
+      expect(document.activeElement).toBe(button("Show sidebar"));
+      await placed();
+      press(init);
+      expect(document.activeElement).toBe(button("Hide sidebar"));
+      await placed();
+    }
+  );
 
   test.each(foldKeys)("%s from the page leaves the focus where it is", async (_key, init) => {
     const { part } = await foldable();
@@ -215,17 +217,18 @@ describe("AppShell", () => {
     expect(document.activeElement).toBe(main);
   });
 
-  test.each([
-    767, 768,
-  ])("below 768 px the navigation is a drawer under a top bar, and from 768 px a column: %i px", async (width) => {
-    setWidth(width);
-    const view = await mount();
-    const column = view.container.querySelector('[data-testid="sidebar"]');
-    const menu = menuButton(view.container);
-    expect([column !== null, menu !== undefined]).toEqual(
-      width < 768 ? [false, true] : [true, false]
-    );
-  });
+  test.each([767, 768])(
+    "below 768 px the navigation is a drawer under a top bar, and from 768 px a column: %i px",
+    async (width) => {
+      setWidth(width);
+      const view = await mount();
+      const column = view.container.querySelector('[data-testid="sidebar"]');
+      const menu = menuButton(view.container);
+      expect([column !== null, menu !== undefined]).toEqual(
+        width < 768 ? [false, true] : [true, false]
+      );
+    }
+  );
 
   test("draws the inverted L: the sidebar on the window's ground, main in an inset rounded card", async () => {
     setWidth(1440);

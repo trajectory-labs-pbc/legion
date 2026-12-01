@@ -1554,13 +1554,16 @@ describe("the repaint of upstream's pages", async () => {
        :root { --left-control: var(--border); }
        ${DARK_QUERY} { :root:not(.light) { --left-control: var(--destructive); } }`,
     ],
-  ])("fails, in dark alone, when a card's left side differs from its right through %s", async (_how, rule) => {
-    const changed = await generate(`${repaintText}\n${rule}`);
-    for (const media of Object.values(VIEWS)) {
-      expect(stripedCards(changed, media, "light")).toEqual([]);
-      expect(stripedCards(changed, media, "dark")).toEqual(["an ask on the issue page"]);
+  ])(
+    "fails, in dark alone, when a card's left side differs from its right through %s",
+    async (_how, rule) => {
+      const changed = await generate(`${repaintText}\n${rule}`);
+      for (const media of Object.values(VIEWS)) {
+        expect(stripedCards(changed, media, "light")).toEqual([]);
+        expect(stripedCards(changed, media, "dark")).toEqual(["an ask on the issue page"]);
+      }
     }
-  });
+  );
 
   test("fails when a card's stripe comes back, or a selected card's left side keeps the theme's edge", async () => {
     const stripe = /\.rounded-xl\.border-l-4 \{[^}]*\}/;
