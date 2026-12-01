@@ -213,7 +213,18 @@ test("the New Inbox flag turns the new Inbox on, which stays after a reload, and
 test("the new Inbox's j, k and arrows move the pane's row from 1280 px, and the focus under it", async ({
   inbox,
   page,
-}) => {
+}, testInfo) => {
+  /** Light and dark screenshots of the page as it is, for the pull request's review. */
+  const keep = async (name: string) => {
+    for (const colorScheme of SCHEMES) {
+      await page.emulateMedia({ colorScheme });
+      await page.screenshot({
+        animations: "disabled",
+        path: testInfo.outputPath(`${name}-${colorScheme}.png`),
+      });
+    }
+    await page.emulateMedia({ colorScheme: "light" });
+  };
   // Older rows first, enough to scroll the list; then three rows of "Needs you", the newest first.
   await inbox.asks(30, "Which shard replays the ledger");
   await inbox.ask("withOptions", "Which region takes the first wave?");
@@ -263,6 +274,7 @@ test("the new Inbox's j, k and arrows move the pane's row from 1280 px, and the 
   const headerBottom = await header.evaluate((node) => node.getBoundingClientRect().bottom);
   const rowTop = await runner.evaluate((node) => node.getBoundingClientRect().top);
   expect(rowTop).toBeGreaterThanOrEqual(headerBottom - 1);
+  await keep("list-keys-1440");
 
   // Under 1280 px the pane goes, and j moves the focus to a row instead (the unit tests hold the
   // rest of that case).
@@ -271,4 +283,5 @@ test("the new Inbox's j, k and arrows move the pane's row from 1280 px, and the 
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press("j");
   await expect(main(page).locator('[data-slot="list-row-content"]').first()).toBeFocused();
+  await keep("list-keys-1024");
 });
