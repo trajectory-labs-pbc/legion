@@ -452,8 +452,10 @@
     "file": "packages/dispatch/web/src/features/credentials/MachineLoginPage.tsx",
     "part": "*",
     "copy": "src/features/machine-login/machine-login-page.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "1fa5bbd32573eb8b4d491a79379b44eb2f3156b83f54962c394b4d26892139e4"
+    "commit": "a869784c4e0f81729a12fe51d17dc1de8b5fa1f3",
+    "sha256": "55a97385be55e6d4a8780088f34f81052603d51c68041bcbe27ac91ecd38033a",
+    "outcome": "closed",
+    "reason": "930a53482 widens upstream's page to max-w-4xl so its six-column logins table stops scrolling sideways: a layout fix of a view the fork replaced, whose one 720 px column already shows every column by cutting a long name or approver (MLS-10)"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/MachineLoginRoute.tsx",
