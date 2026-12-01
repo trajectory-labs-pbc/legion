@@ -7,6 +7,7 @@ import {
   DialogTitle,
 } from "@legion/ui/components/dialog";
 import { Switch } from "@legion/ui/components/switch";
+import { textVariants } from "@legion/ui/lib/typography";
 
 import { FLAG_IDS, FLAGS, type FlagId, useFlag, useFlags } from "@/stores/flags";
 
@@ -43,11 +44,15 @@ export function FlagsDialog({
             browser in place of upstream's.
           </DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col gap-4">
-          {FLAG_IDS.map((id) => (
-            <FlagRow id={id} key={id} />
-          ))}
-        </div>
+        {FLAG_IDS.length === 0 ? (
+          <p className={textVariants({ tone: "muted" })}>Nothing is being rebuilt now.</p>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {FLAG_IDS.map((id) => (
+              <FlagRow id={id} key={id} />
+            ))}
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );

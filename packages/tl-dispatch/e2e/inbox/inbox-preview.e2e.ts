@@ -1,4 +1,4 @@
-// Check `inbox-preview`, the page's part: upstream's Inbox until the New Inbox flag is turned on
+// Check the Inbox page's preview: upstream's Inbox until the New Inbox flag is turned on
 // in the Flags dialog (the palette's Flags), the new Inbox at once and after a reload, and
 // upstream's again once the flag is off (the account menu's Flags, by keyboard). Upstream's Inbox
 // is the one that draws a row with its select checkbox (page.ts's `row`). The test also keeps the
@@ -38,7 +38,7 @@ async function runWithKeys(page: Page, option: Locator) {
   await input.press("Enter");
 }
 
-test("the palette turns the new Inbox on, which stays after a reload, and off again", async ({
+test("the New Inbox flag turns the new Inbox on, which stays after a reload, and off again", async ({
   inbox,
   page,
 }, testInfo) => {
@@ -189,8 +189,9 @@ test("the palette turns the new Inbox on, which stays after a reload, and off ag
   await fold.click();
   await page.emulateMedia({ colorScheme: "light" });
 
-  // The account menu's Flags, then the keyboard alone: Tab to the switch and Space.
-  await page.getByRole("button", { name: /^Signed in as/ }).click();
+  // The account menu's Flags, then the switch by keyboard: Tab to it and Space.
+  const account = page.getByRole("button", { name: /^Signed in as/ });
+  await account.click();
   await page.getByRole("menuitem", { name: "Flags" }).click();
   await expect(flagsDialog(page)).toBeVisible();
   for (let step = 0; step < 10; step += 1) {
@@ -201,6 +202,9 @@ test("the palette turns the new Inbox on, which stays after a reload, and off ag
   await page.keyboard.press("Space");
   await expect(newInboxSwitch(page)).toHaveAttribute("aria-checked", "false");
   await page.keyboard.press("Escape");
+  await expect(flagsDialog(page)).toHaveCount(0);
+  // Focus goes back to the account button the menu was opened from.
+  await expect(account).toBeFocused();
   await expect(row(main(page), release)).toBeVisible();
   await expect(newView(page)).toHaveCount(0);
 });

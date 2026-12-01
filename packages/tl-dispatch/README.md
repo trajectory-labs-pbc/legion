@@ -16,7 +16,7 @@ replaces them one page at a time.
 | `src/data` | The hooks through which a view reads and writes Dispatch's data, the signed-in person (`session.ts`, the one file that reads it) and what a surface says of a failed read (`read-failure`, the alert with its Retry) or write; only it and the seam reach the network |
 | `src/shell` | The frame every page renders in |
 | `src/app` | The composition root: the route map (`routes.ts`), the app's providers and the start; only `src/main.tsx` and the tests import it |
-| `src/parts` | The parts several pages and the shell share: `view-header`, a view's header row with its views as tabs; `needs-you`, the one mark for what waits on the reader; `priority`, a priority or an urgency as bars, from one table of levels; only `needs-you` imports `@legion/ui/components/attention-mark`, and only `priority` imports `@legion/ui/components/bars-glyph` (`tests/layers.table.ts`) |
+| `src/parts` | The parts several pages and the shell share: `view-header`, a view's header row with its views as tabs; `needs-you`, the one mark for what waits on the reader; `priority`, a priority or an urgency as bars, from one table of levels; `flags`, `<Flagged>`, which draws a part's new view while its flag is on, else upstream's; only `needs-you` imports `@legion/ui/components/attention-mark`, and only `priority` imports `@legion/ui/components/bars-glyph` (`tests/layers.table.ts`) |
 | `src/features` | Each page's folder, with its route file (`route.tsx`) and, where this app draws the page, its `page.tsx` |
 
 `tests/layers.table.ts` holds the layers and their rules as data, with the list of the imports
@@ -171,7 +171,7 @@ then, a swap means running both routers.
 - `use-shell-layout.ts`: `useShellLayout()`, the current page's layout on this viewport, with
   the reader's choices from `use-shell-preferences.ts` (the folded sidebar and margin).
 - `use-shell-overlays.ts`: `useShellOverlays()`, the navigation drawer, search, a new issue, the
-  inbox drawer and the shortcuts sheet, and the global commands that open them
+  inbox drawer, the shortcuts sheet and the Flags dialog, and the global commands that open them
   (`global-commands.ts`).
 - One file per region: `shell-providers.tsx` (the providers upstream's pages read),
   `shell-frame.tsx`, `navigation-drawer.tsx`, `sidebar-region.tsx`, `content-panel.tsx` (the
