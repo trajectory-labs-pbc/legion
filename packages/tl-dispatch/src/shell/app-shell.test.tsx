@@ -3,9 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 import { type ReactNode, useState } from "react";
 import { commandStore } from "@/commands/command-store";
+import { useInboxPreview } from "@/stores/inbox-preview";
 import { liveViewsOf, readRecents, userPreferenceStorageKey } from "@/upstream/data-hooks";
 import { userAgentStateQuery } from "@/upstream/queries";
-import { ShellNavigationButton } from "@/upstream/shell";
+import { DOCUMENT_SCROLL_ATTRIBUTE, ShellNavigationButton } from "@/upstream/shell";
 import { renderApp } from "../../tests/app";
 import type { Move } from "../../tests/navigation";
 import { holdReads, holdShellReads, waitFor } from "../../tests/network";
@@ -47,13 +48,13 @@ async function mount(path = "/no-such-page", client = signedInClient(), move?: M
   return view;
 }
 
-/** Mounts the shell at the Inbox's address, with `element` drawn as the Inbox page. */
-async function mountInbox(element: ReactNode) {
+/** Mounts the shell at the Inbox's address `path`, with `element` drawn as the Inbox page. */
+async function mountInbox(element: ReactNode, path = "/") {
   const view = renderApp(
     <SignedInParts>
       <AppShell user={reader} />
     </SignedInParts>,
-    { path: "/", client: signedInClient(), inbox: element }
+    { path, client: signedInClient(), inbox: element }
   );
   mounted.push(view);
   await shellChunksArrive();
@@ -410,6 +411,31 @@ describe("AppShell", () => {
     settle(() => pageControl.draw?.(true));
     expect(view.container.querySelector('main button[aria-label="Open navigation"]')).toBeNull();
     expect(view.container.querySelector('[data-testid="sidebar"]')).not.toBeNull();
+  });
+
+  /** Whether the page scrolls as one document, rather than filling the viewport. */
+  const scrollsAsDocument = (root: HTMLElement) =>
+    root.querySelector("main")?.hasAttribute(DOCUMENT_SCROLL_ATTRIBUTE);
+
+  test.each([
+    [375, "/", true],
+    [375, "/?item=ask%3Aa1", false],
+    [1440, "/", false],
+  ] as const)(
+    "SHL-48 upstream's Inbox at %i px at %s scrolls as one document: %p",
+    async (width, path, document) => {
+      setWidth(width);
+      const view = await mountInbox(<div />, path);
+      expect(scrollsAsDocument(view.container)).toBe(document);
+    }
+  );
+
+  test("SHL-48 the new Inbox below the reading pane's width scrolls as one document with a row in its address", async () => {
+    useInboxPreview.getState().turn(true);
+    mounted.push({ unmount: () => useInboxPreview.getState().turn(false) });
+    setWidth(375);
+    const view = await mountInbox(<div />, "/?item=ask%3Aa1");
+    expect(scrollsAsDocument(view.container)).toBe(true);
   });
 
   // Each part's duty has its own test; these say only that the shell mounts the part.

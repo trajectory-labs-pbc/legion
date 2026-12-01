@@ -8,7 +8,8 @@ import { useIssuePageChoice } from "@/upstream/shell";
 export interface PageLayout {
   /**
    * The page owns its scroller and gets exactly the viewport; `"reading-pane"`: only while the
-   * Inbox's reading pane shows.
+   * Inbox's reading pane shows, and on upstream's Inbox also below its width while the reader has
+   * a row open (`useInboxFillsViewport`).
    */
   readonly fillsViewport?: boolean | "reading-pane";
   /** The page draws to the panel's edges: main has no padding, and the page pads itself. */

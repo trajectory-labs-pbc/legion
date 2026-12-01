@@ -66,3 +66,4 @@ The package's README, "Checks", has the rules.
 | SHL-45 | Layout | On a phone, the Inbox's own bar in the top bar's place once the Inbox draws it (`ShellNavigation`'s `hold`) | | |
 | SHL-46 | Routes | Where the reader draws today's issue page, an address only the new page knows (`unknownToShell`) names no issue and no project: no sidebar row is the page, and a new issue preselects no project | | |
 | SHL-47 | Providers | `KeepNewIssuePage`: `?issue_page=new` kept on the moves and links within that issue | | |
+| SHL-48 | Layout | Below the reading pane's width, upstream's Inbox fills the viewport while the reader has a row open (`useInboxFillsViewport`); the new Inbox keeps the pane's width alone | | |
