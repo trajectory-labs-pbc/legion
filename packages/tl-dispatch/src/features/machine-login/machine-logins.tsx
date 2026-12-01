@@ -54,19 +54,13 @@ function approvedBy(login: LauncherCredentialResp): string {
   return `No one: ${login.subject}`;
 }
 
-/** What a login is called in its Revoke's name and in a refused revoke's line. */
+/** What a login is called in its Revoke's name and question, and in a refused revoke's line. */
 const loginKind = (login: LauncherCredentialResp) =>
   signInScopes(login) === null ? "machine login" : "Dispatch sign-in";
 
 // The credential id tells apart two logins of one service on one host.
 const loginName = (login: LauncherCredentialResp) =>
   `the ${loginKind(login)} for ${machineName(login)}, credential ${login.credential_id}`;
-
-/** The title of a login's revoke question: a machine login by its machine, a sign-in as one. */
-const revokeQuestion = (login: LauncherCredentialResp) =>
-  signInScopes(login) === null
-    ? `Revoke ${machineName(login)}?`
-    : `Revoke the Dispatch sign-in for ${machineName(login)}?`;
 
 /** What revoking a login ends, and what logs in again after it. */
 function revokeOutcome(login: LauncherCredentialResp): string {
@@ -135,7 +129,9 @@ function RevokeQuestionDialog({
         login === undefined ? null : (
           <AlertDialogContent finalFocus={() => finalFocus(login)}>
             <AlertDialogHeader>
-              <AlertDialogTitle>{revokeQuestion(login)}</AlertDialogTitle>
+              <AlertDialogTitle>
+                Revoke the {loginKind(login)} for {machineName(login)}?
+              </AlertDialogTitle>
               <AlertDialogDescription>
                 Credential {login.credential_id}. {revokeOutcome(login)}
               </AlertDialogDescription>
