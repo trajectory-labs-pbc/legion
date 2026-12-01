@@ -87,10 +87,15 @@ STAGES = [
 # link script, run in packages/ui and again from packages/tl-dispatch, then Vite's build of the
 # fork's app. The app imports the dashboard's markdown and diagram modules, whose Web Workers Vite
 # bundles on their own, so the dashboard's worker rows are the app's too, and so is its config.
+# The app's bundle leaves out the packages it imports by a bare name: the lint job installs only the
+# root workspaces, and the app and the UI package each install their own in the stage. The bundle
+# still follows the tsconfig paths into the repository, so each file it reads there is held to the
+# COPY lines; the image's smoke build runs on every pull request and reads the rest.
 # These come last so that upstream's lines above stay as upstream writes them.
 TL_DISPATCH_LINK = [("bundle", "packages/ui", "scripts/link-root-packages.ts", ["--target", "bun"])]
 TL_DISPATCH_BUILDS = [
-    ("bundle", "packages/tl-dispatch", "src/main.tsx", ["--target", "browser", "--conditions", "bun"]),
+    ("bundle", "packages/tl-dispatch", "src/main.tsx",
+     ["--target", "browser", "--conditions", "bun", "--packages", "external"]),
     *(build for build in WEB_BUILDS if build[2].endswith(".worker.ts")),
     ("bundle", "packages/tl-dispatch", "vite.config.ts", ["--target", "bun", "--packages", "external"]),
 ]
