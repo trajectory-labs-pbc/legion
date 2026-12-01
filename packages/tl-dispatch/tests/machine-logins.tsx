@@ -11,13 +11,10 @@ export async function confirmRevoke(user: UserEvent): Promise<void> {
 }
 
 /** A person's machine login request, still waiting for a decision. */
-export const pendingRecord = ({
-  dispatch_scopes = null,
-  ...overrides
-}: Partial<RecordResponse> = {}): RecordResponse => ({
+export const pendingRecord = (overrides: Partial<RecordResponse> = {}): RecordResponse => ({
   approver: "ada",
   decided: null,
-  dispatch_scopes,
+  dispatch_scopes: null,
   enrollment: null,
   expires_at: "2026-09-27T01:00:00Z",
   identifiers: ["worker-7.example.com"],

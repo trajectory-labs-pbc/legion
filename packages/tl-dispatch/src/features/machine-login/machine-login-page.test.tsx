@@ -17,11 +17,10 @@ import {
 import { MachineLoginPage } from "./machine-login-page";
 
 function machineRecord(overrides: Partial<RecordResponse> = {}): RecordResponse {
-  const { dispatch_scopes = null, ...rest } = overrides;
   return {
     approver: "ada",
     decided: null,
-    dispatch_scopes,
+    dispatch_scopes: null,
     enrollment: null,
     expires_at: "2026-09-27T01:00:00Z",
     identifiers: ["worker-7.example.com"],
@@ -34,7 +33,7 @@ function machineRecord(overrides: Partial<RecordResponse> = {}): RecordResponse 
     service: null,
     session: { enrollment: null, request: null },
     state: "pending",
-    ...rest,
+    ...overrides,
   };
 }
 
