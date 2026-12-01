@@ -42,6 +42,10 @@ registry.json
 .github/workflows/fork-worker-image.yaml
 .github/workflows/release-envoy-listener.yaml
 
+# With no release tags of its own, the two-build checks pair a tree with main's commit before it.
+packages/envoy/scripts/build-dispatch-build.sh
+packages/envoy/scripts/README.md
+
 # The leak scan masks links to the pull request's own repository, which on a fork is not upstream's.
 .github/scripts/check-pr-text.sh
 .github/scripts/check-private-names-test-lib.sh
