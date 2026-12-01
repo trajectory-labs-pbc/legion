@@ -5,8 +5,12 @@ import type { Ask } from "@/upstream/contract";
 import {
   buildIssuePath,
   buildProjectPath,
+  buildReferencePath,
+  itemRoute,
+  type MarginItemAction,
   type MarginOwner,
   type MarkPlacement,
+  postDeletion,
   type Thread,
   type ThreadComment,
   useHeldSend,
@@ -109,6 +113,46 @@ export function useReplyKept(key: SendKey): boolean {
 
 /** The name every comment edit's send sits beneath. */
 export const COMMENT_EDIT_SENDS: MutationKey = ["comment-edit"];
+
+/** What resolving a thread does now: resolve it, reopen it, or nothing. A closed issue takes
+ *  neither, a suggestion still to decide is closed by Accept or Reject, and a decided one that is
+ *  resolved stays so. */
+export function resolveActionOf(
+  thread: Thread,
+  isClosed: boolean
+): Extract<MarginItemAction, "resolve" | "reopen"> | undefined {
+  const root = thread.root.comment;
+  const suggestion = root.suggestion;
+  if (isClosed) return undefined;
+  if (suggestion !== null && suggestion.accepted !== null) {
+    return thread.resolved ? undefined : "resolve";
+  }
+  if (suggestion !== null && !thread.resolved && root.anchor?.orphaned !== true) return undefined;
+  return thread.resolved ? "reopen" : "resolve";
+}
+
+/** Whether the reader may edit `comment` now: their own, standing, on an open issue, while no
+ *  edit in the margin is saving. */
+export function canEditPost(
+  comment: ThreadComment,
+  reader: { login: string; isClosed: boolean; savingCommentEditId: string | undefined }
+): boolean {
+  return (
+    reader.savingCommentEditId === undefined &&
+    !reader.isClosed &&
+    postDeletion(comment) === null &&
+    comment.author.kind === "user" &&
+    comment.author.id === reader.login
+  );
+}
+
+/** The address of `comment`'s own page, whole, for a copied link: on its issue, or on its
+ *  document when it has no issue. */
+export function commentLink(comment: ThreadComment, owner: MarginOwner): string | undefined {
+  const route = itemRoute("comment", comment, owner.kind === "document" ? owner : undefined);
+  if (route === undefined) return undefined;
+  return new URL(buildReferencePath(route), window.location.origin).href;
+}
 
 /** A thread that stands beside the document: its words are marked, or its block is still there. */
 export function isAnchoredThread(thread: Thread): boolean {

@@ -1,18 +1,40 @@
 import { FailureNotice } from "@legion/ui/blocks/failure-notice";
-import { ThreadByline, ThreadItem, ThreadQuote } from "@legion/ui/blocks/thread";
+import {
+  ThreadActions,
+  ThreadByline,
+  ThreadItem,
+  ThreadNotice,
+  ThreadPost,
+  ThreadQuote,
+} from "@legion/ui/blocks/thread";
 import { Badge } from "@legion/ui/components/badge";
 import { Button } from "@legion/ui/components/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@legion/ui/components/dropdown-menu";
 import { Text } from "@legion/ui/components/text";
 import { TextChange } from "@legion/ui/components/text-change";
 import { Time } from "@legion/ui/components/time";
 import { cn } from "@legion/ui/lib/utils";
-import { CopyIcon } from "lucide-react";
+import {
+  AtSignIcon,
+  CheckIcon,
+  EllipsisIcon,
+  LinkIcon,
+  PencilIcon,
+  RotateCcwIcon,
+} from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { LabelTooltip } from "@/commands/hotkey-tooltip";
+import { HotkeyTooltip } from "@/commands/hotkey-tooltip";
 import {
   COMMENT_EDIT_SENDS,
   type CommentActionFailure,
+  canEditPost,
   commentEditSendKey,
+  commentLink,
   composerNameOf,
   composerOwner,
   itemRoute,
@@ -23,6 +45,7 @@ import {
   type PostDeletion,
   passageItem,
   postDeletion,
+  resolveActionOf,
   type SaveCommentEdit,
   type SendKey,
   type ThreadComment,
@@ -132,6 +155,7 @@ export function Thread(props: ThreadProps): ReactNode {
         props.onSelect();
       }}
     >
+      {decidableSuggestion(props) ? null : <ThreadToolbar {...props} />}
       <SuggestionHead {...props} />
       {expanded ? (
         <OpenThread {...props} />
@@ -169,19 +193,29 @@ export function Thread(props: ThreadProps): ReactNode {
   );
 }
 
-/** A suggestion's label, with Accept and Reject while it can still be decided. */
-function SuggestionHead({ thread, isClosed, onAction }: ThreadProps): ReactNode {
+/** A suggestion the reader can still accept or reject. The server refuses a decision on words
+ *  that are gone (409 ANCHOR_ORPHANED): such a suggestion is closed with Resolve, as a comment is. */
+function decidableSuggestion({ thread, isClosed }: ThreadProps): boolean {
   const root = thread.root.comment;
-  const suggestion = root.suggestion;
-  if (suggestion === null) return null;
-  // The server refuses a decision on words that are gone (409 ANCHOR_ORPHANED): such a suggestion
-  // is closed with Resolve, as a comment is.
-  const decidable =
-    !isClosed && suggestion.accepted === null && !thread.resolved && root.anchor?.orphaned !== true;
+  return (
+    !isClosed &&
+    root.suggestion !== null &&
+    root.suggestion.accepted === null &&
+    !thread.resolved &&
+    root.anchor?.orphaned !== true
+  );
+}
+
+/** A suggestion's label, with Accept and Reject while it can still be decided, and then the
+ *  thread's toolbar, which would cover them at the thread's corner. */
+function SuggestionHead(props: ThreadProps): ReactNode {
+  const { thread, onAction } = props;
+  const root = thread.root.comment;
+  if (root.suggestion === null) return null;
   return (
     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
       <Badge variant="muted">Suggestion</Badge>
-      {decidable ? (
+      {decidableSuggestion(props) ? (
         <span className="flex items-center gap-1">
           <Button
             aria-label="Accept suggestion"
@@ -199,9 +233,114 @@ function SuggestionHead({ thread, isClosed, onAction }: ThreadProps): ReactNode 
           >
             Reject
           </Button>
+          <ThreadToolbar {...props} inline />
         </span>
       ) : null}
     </div>
+  );
+}
+
+/** The thread's toolbar: Resolve, or Reopen once resolved, with the key that does it for the
+ *  selected thread, then the root's More menu. */
+function ThreadToolbar({
+  inline = false,
+  ...props
+}: ThreadProps & { inline?: boolean }): ReactNode {
+  const { thread, isClosed, expanded, onAction, onEditingChange, onToggle } = props;
+  const root = thread.root.comment;
+  const action = resolveActionOf(thread, isClosed);
+  const menu = postMenuOf(props, root);
+  if (action === undefined && menu === undefined) return null;
+  const label = action === "reopen" ? "Reopen thread" : "Resolve thread";
+  return (
+    <ThreadActions className={inline ? "static" : undefined} label="Thread actions" of="thread">
+      {action === undefined ? null : (
+        <HotkeyTooltip commandId="margin-thread.resolve" label={label}>
+          <Button
+            aria-label={label}
+            onClick={() => onAction(root.id, action)}
+            size="icon-xs"
+            variant="ghost"
+          >
+            {action === "reopen" ? <RotateCcwIcon aria-hidden /> : <CheckIcon aria-hidden />}
+          </Button>
+        </HotkeyTooltip>
+      )}
+      {menu === undefined ? null : (
+        <PostMenu
+          {...menu}
+          onEdit={() => {
+            onEditingChange(root.id);
+            if (!expanded) onToggle();
+          }}
+        />
+      )}
+    </ThreadActions>
+  );
+}
+
+/** What a post's More menu offers: Edit to its author, and its link and reference. */
+interface PostMenuItems {
+  editable: boolean;
+  link: string | undefined;
+  reference: string | undefined;
+}
+
+function postMenuOf(
+  { owner, isClosed, viewerLogin, savingCommentEditId, editingCommentId }: ThreadProps,
+  comment: ThreadComment
+): PostMenuItems | undefined {
+  const editable =
+    editingCommentId !== comment.id &&
+    canEditPost(comment, { isClosed, login: viewerLogin, savingCommentEditId });
+  const route = itemRoute("comment", comment, owner.kind === "document" ? owner : undefined);
+  if (!editable && route === undefined) return undefined;
+  return {
+    editable,
+    link: commentLink(comment, owner),
+    reference: route === undefined ? undefined : referenceOf(route),
+  };
+}
+
+/** Puts `text` on the clipboard, and a toast says `done`. */
+function copy(text: string, done: string) {
+  const say = useNotices.getState().say;
+  navigator.clipboard.writeText(text).then(
+    () => say(done),
+    () => say("Could not copy. Select the text and copy it.", true)
+  );
+}
+
+/** A post's More menu: Edit, Copy link and Copy reference, as the post allows. */
+function PostMenu({ editable, link, reference, onEdit }: PostMenuItems & { onEdit(): void }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={<Button aria-label="More actions" size="icon-xs" variant="ghost" />}
+      >
+        <EllipsisIcon aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {editable ? (
+          <DropdownMenuItem onClick={onEdit}>
+            <PencilIcon aria-hidden />
+            Edit
+          </DropdownMenuItem>
+        ) : null}
+        {link === undefined ? null : (
+          <DropdownMenuItem onClick={() => copy(link, "Copied link")}>
+            <LinkIcon aria-hidden />
+            Copy link
+          </DropdownMenuItem>
+        )}
+        {reference === undefined ? null : (
+          <DropdownMenuItem onClick={() => copy(reference, "Copied reference")}>
+            <AtSignIcon aria-hidden />
+            Copy reference
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -339,17 +478,11 @@ function TextChanged({ children }: { children?: ReactNode }): ReactNode {
 
 /** An open thread: the root, its actions, who resolved it, the replies and the reply box. */
 function OpenThread(props: ThreadProps): ReactNode {
-  const { thread, owner, isClosed, pendingAction, onAction, expanded } = props;
+  const { thread, owner, isClosed, pendingAction, expanded } = props;
   const root = thread.root.comment;
   const rootDeleted = postDeletion(root);
   const suggestion = root.suggestion;
   const decided = suggestion !== null && suggestion.accepted !== null;
-  const decidable =
-    !isClosed &&
-    suggestion !== null &&
-    suggestion.accepted === null &&
-    !thread.resolved &&
-    root.anchor?.orphaned !== true;
   const newestReply = thread.replies.at(-1);
   // An open thread is read once its newest reply has been on screen.
   const markRead = useMarkThreadRead({
@@ -391,24 +524,11 @@ function OpenThread(props: ThreadProps): ReactNode {
   return (
     <>
       <Post {...props} comment={root} isRoot />
-      {isClosed ? null : (
-        <div className="mt-1 flex flex-wrap items-center gap-1">
-          {decidable ? null : thread.resolved && !decided ? (
-            <Button onClick={() => onAction(root.id, "reopen")} size="xs" variant="ghost">
-              Reopen
-            </Button>
-          ) : thread.resolved ? null : (
-            <Button onClick={() => onAction(root.id, "resolve")} size="xs" variant="ghost">
-              Resolve
-            </Button>
-          )}
-          {pendingAction ? (
-            <Text render={<span role="status" />} size="caption" tone="muted">
-              Saving…
-            </Text>
-          ) : null}
-        </div>
-      )}
+      {pendingAction ? (
+        <Text className="mt-1 block" render={<span role="status" />} size="caption" tone="muted">
+          Saving…
+        </Text>
+      ) : null}
       {thread.resolved && root.resolved_by !== null && root.resolved_at !== null ? (
         <Text className="mt-1 block" render={<p />} size="caption" tone="muted">
           {verb} by <ActorRef actor={root.resolved_by} /> ·{" "}
@@ -434,7 +554,10 @@ function OpenThread(props: ThreadProps): ReactNode {
                     source={textSourceOf("comment", quoted?.id, quoted?.issue_key)}
                   />
                 )}
-                <Post {...props} comment={reply} isRoot={false} />
+                <ThreadPost>
+                  <Post {...props} comment={reply} isRoot={false} />
+                  <ReplyActions {...props} comment={reply} />
+                </ThreadPost>
               </li>
             );
           })}
@@ -445,18 +568,26 @@ function OpenThread(props: ThreadProps): ReactNode {
   );
 }
 
-/** One post of an open thread, the root or a reply: its words, its byline, and Edit for its
- *  author; or the editor while they edit it. */
+/** A reply's own More menu, at its corner while it is hovered or holds the focus. */
+function ReplyActions(props: ThreadProps & { comment: ThreadComment }): ReactNode {
+  const menu = postMenuOf(props, props.comment);
+  if (menu === undefined) return null;
+  return (
+    <ThreadActions label="Reply actions" of="post">
+      <PostMenu {...menu} onEdit={() => props.onEditingChange(props.comment.id)} />
+    </ThreadActions>
+  );
+}
+
+/** One post of an open thread, the root or a reply: its words and one quiet byline; or the editor
+ *  while its author edits it. */
 function Post({
   comment,
   isRoot,
   owner,
   artifactSlug,
   now,
-  isClosed,
-  viewerLogin,
   editingCommentId,
-  savingCommentEditId,
   onEditingChange,
   onEdit,
 }: ThreadProps & { comment: ThreadComment; isRoot: boolean }): ReactNode {
@@ -486,13 +617,6 @@ function Post({
   const suggestion = comment.suggestion;
   const original =
     isRoot && anchor?.orphaned ? originalTextPath(comment, owner, artifactSlug) : undefined;
-  const canEdit =
-    savingCommentEditId === undefined &&
-    !isClosed &&
-    deleted === null &&
-    comment.author.kind === "user" &&
-    comment.author.id === viewerLogin;
-  const route = itemRoute("comment", comment, owner.kind === "document" ? owner : undefined);
   return (
     <div>
       {anchor === null ? null : <Quote words={anchor.quote} />}
@@ -518,16 +642,6 @@ function Post({
         at={<Time now={now} value={new Date(comment.created_at)} />}
         author={<ActorRef actor={comment.author} />}
         edited={deleted === null && comment.edited_at !== null}
-        end={
-          <>
-            {canEdit ? (
-              <Button onClick={() => onEditingChange(comment.id)} size="xs" variant="ghost">
-                Edit
-              </Button>
-            ) : null}
-            {route === undefined ? null : <CopyReference reference={referenceOf(route)} />}
-          </>
-        }
       />
       {deleted === null ? null : <DeletedCommentEdit commentId={comment.id} />}
     </div>
@@ -563,24 +677,6 @@ function OriginalText({ path }: { path: string }): ReactNode {
   );
 }
 
-/** Puts the post's `dispatch://` address on the clipboard, and a toast says so. */
-function CopyReference({ reference }: { reference: string }): ReactNode {
-  const copy = () => {
-    const say = useNotices.getState().say;
-    navigator.clipboard.writeText(reference).then(
-      () => say("Copied reference"),
-      () => say("Could not copy. Select the text and copy it.", true)
-    );
-  };
-  return (
-    <LabelTooltip label="Copy reference">
-      <Button aria-label="Copy reference" onClick={copy} size="icon-xs" variant="ghost">
-        <CopyIcon aria-hidden />
-      </Button>
-    </LabelTooltip>
-  );
-}
-
 /**
  * The edit the reader kept for a comment deleted since: Dispatch saves no edit of a deleted post,
  * so it waits in this browser, none of its words drawn, with Copy my edit and Discard my edit.
@@ -599,44 +695,46 @@ function DeletedCommentEdit({ commentId }: { commentId: string }): ReactNode {
   const draft = refused?.draft.draft ?? (held === undefined ? kept?.draft : undefined);
   if (draft === undefined) return null;
   return (
-    <div className="mt-2 space-y-1">
-      <Text render={<div role="status" />} size="caption" tone="muted">
-        <p>
-          This comment was deleted, and Dispatch saves no edit of a deleted comment. Your unsaved
-          edit is kept in this browser.
-        </p>
-        {copy === "copied" ? <p>Your edit is copied.</p> : null}
-        {copy === "refused" ? (
-          <Text render={<p />} size="caption" tone="danger">
-            Your edit was not copied: this browser refused the clipboard. It is still kept here.
-          </Text>
-        ) : null}
-      </Text>
-      <div className="flex flex-wrap gap-1">
-        <Button
-          onClick={() => {
-            navigator.clipboard.writeText(draft.body).then(
-              () => setCopy("copied"),
-              () => setCopy("refused")
-            );
-          }}
-          size="xs"
-          variant="ghost"
-        >
-          Copy my edit
-        </Button>
-        <Button
-          onClick={() => {
-            if (refused !== undefined) store.discard(key);
-            else unsent.forgetAway(name, { anchor: undefined, replyTo: null });
-          }}
-          size="xs"
-          variant="ghost"
-        >
-          Discard my edit
-        </Button>
-      </div>
-    </div>
+    <ThreadNotice
+      actions={
+        <>
+          <Button
+            onClick={() => {
+              navigator.clipboard.writeText(draft.body).then(
+                () => setCopy("copied"),
+                () => setCopy("refused")
+              );
+            }}
+            size="xs"
+            variant="ghost"
+          >
+            Copy my edit
+          </Button>
+          <Button
+            onClick={() => {
+              if (refused !== undefined) store.discard(key);
+              else unsent.forgetAway(name, { anchor: undefined, replyTo: null });
+            }}
+            size="xs"
+            variant="ghost"
+          >
+            Discard my edit
+          </Button>
+        </>
+      }
+      className="mt-2"
+    >
+      <p>
+        This comment was deleted, and Dispatch saves no edit of a deleted comment. Your unsaved edit
+        is kept in this browser.
+      </p>
+      {copy === "copied" ? <p>Your edit is copied.</p> : null}
+      {copy === "refused" ? (
+        <Text render={<p />} size="caption" tone="danger">
+          Your edit was not copied: this browser refused the clipboard. It is still kept here.
+        </Text>
+      ) : null}
+    </ThreadNotice>
   );
 }
 
@@ -647,13 +745,14 @@ function KeptReplyLine({ thread, replyMutationKey, onToggle }: ThreadProps): Rea
   const kept = useReplyKept(replyMutationKey);
   if (postDeletion(root) !== null || !kept) return null;
   return (
-    <div className="mt-1 flex flex-wrap items-center gap-1">
-      <Text render={<p role="status" />} size="caption" tone="muted">
-        <KeptReply actor={root.author} press="Reply" />
-      </Text>
-      <Button onClick={onToggle} size="xs" variant="ghost">
-        Reply
-      </Button>
-    </div>
+    <ThreadNotice
+      actions={
+        <Button onClick={onToggle} size="xs" variant="ghost">
+          Reply
+        </Button>
+      }
+    >
+      <KeptReply actor={root.author} press="Reply" />
+    </ThreadNotice>
   );
 }

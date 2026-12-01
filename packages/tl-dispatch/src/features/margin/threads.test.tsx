@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http } from "msw";
+import { HttpResponse, http } from "msw";
 
 import type { Ask } from "@/upstream/contract";
 import {
@@ -11,6 +11,7 @@ import {
   docComment,
   draw,
   openAsk,
+  opener,
   shared,
 } from "../../../tests/margin";
 import { waitFor } from "../../../tests/network";
@@ -114,7 +115,7 @@ describe("the threads beside the document", () => {
     const user = userEvent.setup();
     answerDocument([], () => [docComment("a", { mark: "m-a" })]);
     await draw();
-    await user.click(within(screen.getByTestId("margin-comment-a")).getByRole("button"));
+    await user.click(opener("a"));
     const field = await screen.findByRole("textbox");
     await user.type(field, "my reply");
     const thread = screen.getByTestId("margin-comment-a");
@@ -122,6 +123,55 @@ describe("the threads beside the document", () => {
     await waitFor(() => box("a")?.style.marginTop === "200px");
     expect(screen.getByTestId("margin-comment-a")).toBe(thread);
     expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe("my reply");
+  });
+});
+
+describe("opening a thread", () => {
+  test("MRG-95 opening one thread closes the one open before", async () => {
+    const user = userEvent.setup();
+    answerDocument([], () => [
+      docComment("a", { created_at: "2026-09-09T00:00:00Z", mark: "m-a" }),
+      docComment("b", { created_at: "2026-09-09T00:01:00Z", mark: "m-b" }),
+    ]);
+    await draw();
+    const thread = (id: string) => screen.getByTestId(`margin-comment-${id}`);
+    const open = (id: string) => user.click(opener(id));
+    await open("a");
+    expect(thread("a").getAttribute("aria-expanded")).toBe("true");
+    await open("b");
+    expect(thread("b").getAttribute("aria-expanded")).toBe("true");
+    expect(thread("a").getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
+describe("the selected thread's key", () => {
+  test("r resolves the selected thread, and reopens it once resolved", async () => {
+    const user = userEvent.setup();
+    const sent: string[] = [];
+    let resolved = false;
+    const answer = (action: string, now: boolean) =>
+      http.post(`/api/v1/comments/:id/${action}`, ({ params }) => {
+        sent.push(`${action} ${String(params.id)}`);
+        resolved = now;
+        return HttpResponse.json(docComment("b", { resolved }));
+      });
+    answerRequests(answer("resolve", true), answer("reopen", false));
+    answerDocument([], () => [
+      docComment("a", { created_at: "2026-09-09T00:00:00Z" }),
+      docComment("b", { created_at: "2026-09-09T00:01:00Z", resolved }),
+    ]);
+    await draw();
+    await user.click(opener("b"));
+    // The reply box takes the focus; the key is the page's once it leaves.
+    act(() => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    });
+    await user.keyboard("r");
+    await waitFor(() => sent.length === 1);
+    await waitFor(() => screen.queryByRole("button", { name: /^Resolved 1/ }) !== null);
+    await user.keyboard("r");
+    await waitFor(() => sent.length === 2);
+    expect(sent).toEqual(["resolve b", "reopen b"]);
   });
 });
 
@@ -209,7 +259,7 @@ describe("the Comments tab's lists", () => {
     );
     answerDocument([], () => [docComment("a", { mark: "m-a", resolved })]);
     const { client } = await draw();
-    await user.click(within(screen.getByTestId("margin-comment-a")).getByRole("button"));
+    await user.click(opener("a"));
     await user.type(await screen.findByRole("textbox"), "On it{Control>}{Enter}{/Control}");
     await waitFor(() => replies.length === 1);
     resolved = true;

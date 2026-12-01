@@ -3,6 +3,7 @@ import {
   ArrowUpIcon,
   AtSignIcon,
   CheckCheckIcon,
+  CheckIcon,
   ChevronsDownIcon,
   CopyIcon,
   CornerDownLeftIcon,
@@ -253,6 +254,13 @@ export const APP_CONTEXTS = [
         icon: ArrowUpIcon,
       },
     ],
+  },
+  {
+    // The thread selected in a document's margin: `r` resolves it, or reopens it once resolved.
+    name: "margin-thread",
+    parent: "global",
+    scope: "document",
+    commands: [{ name: "resolve", label: "Resolve thread", keys: ["r"], icon: CheckIcon }],
   },
   {
     // The record in view, on its page or in a peek: the copy set upstream offers for its kind, in

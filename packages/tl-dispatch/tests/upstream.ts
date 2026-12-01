@@ -4,6 +4,11 @@ export { DISPATCH_HREF_REFERENCES } from "@legion/contracts";
 export { quietConsoleError } from "@upstream-dispatch/__tests__/act-warnings";
 export { onFakeClock, realClock, settle, tick } from "@upstream-dispatch/__tests__/fake-clock";
 export { nextFrame } from "@upstream-dispatch/__tests__/frames";
+// What is on screen, which happy-dom does not compute: a test says it, and a dwell lasts it out.
+export {
+  dwellOn,
+  installIntersectionObserver,
+} from "@upstream-dispatch/__tests__/intersection-observer";
 export { keyedAttempt } from "@upstream-dispatch/__tests__/keyed-attempt";
 export {
   errorFrame,
@@ -46,7 +51,11 @@ export {
   referenceTriggerProps,
 } from "@upstream-dispatch/features/refs/RefPreview";
 export { searchAnswer } from "@upstream-dispatch/features/search/search-fixture";
-export { agentRow, replyRow } from "@upstream-dispatch/features/threads/replies-fixture";
+export {
+  agentRow,
+  replyRow,
+  seedUnread,
+} from "@upstream-dispatch/features/threads/replies-fixture";
 export { useFootInset } from "@upstream-dispatch/hooks/useFootInset";
 export {
   ASK_BLOCK_PILL_BLOCKING_BG,

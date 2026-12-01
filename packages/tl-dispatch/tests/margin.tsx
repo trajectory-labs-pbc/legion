@@ -2,7 +2,7 @@
 // margin's provider at a document or an issue, the reads it makes answered, and what a test drives
 // through the margin's shared state.
 import { afterEach } from "bun:test";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { type ReactNode, useState } from "react";
 import { useCommand } from "@/commands/use-command";
 import { MarginPane } from "@/features/margin";
@@ -149,6 +149,13 @@ export async function draw(
   await waitFor(() => client.isFetching() === 0);
   return { client, widths };
 }
+
+/** The button that opens thread `id`: the closed card's, not one of its toolbar's. */
+export const opener = (id: string) =>
+  within(screen.getByTestId(`margin-comment-${id}`)).getByRole("button", {
+    expanded: false,
+    name: (_name, element) => element.closest('[role="toolbar"]') === null,
+  });
 
 export const column = () =>
   document.querySelector<HTMLElement>('[data-testid="desktop-margin-shell"]');

@@ -16,7 +16,7 @@ The composer itself (`../conversation/MentionComposer`) and the ask card (`../in
 | Anchors | no |
 | Landing | no |
 | Lists | yes |
-| Threads | no |
+| Threads | yes |
 | Thread actions | no |
 | Composer | no |
 | Drafts kept | no |
@@ -123,7 +123,7 @@ The composer itself (`../conversation/MentionComposer`) and the ask card (`../in
 | MRG-93 | Threads | A collapsed card with replies says "N reply" or "N replies" and " · last reply" with its time. | | |
 | MRG-94 | Threads | A collapsed preview flattens a list-only body onto one line. | | |
 | MRG-95 | Threads | Pressing a collapsed card expands its thread; on a desktop, opening one thread closes the one open before. | | |
-| MRG-96 | Threads | An expanded card shows the quoted text, the root's body as Markdown, a byline of author, time and edited mark, and a copy-reference button. | | |
+| MRG-96 | Threads | An expanded card shows the quoted text, the root's body as Markdown, a byline of author, time and edited mark, and a copy-reference button. | changed | The byline is one line with no buttons; Copy reference is in each post's More menu, beside Edit and Copy link, at the thread's top right and each reply's |
 | MRG-97 | Threads | An agent author or resolver links to its live conversation. | | |
 | MRG-98 | Threads | Inline code renders as code, and a comment that names several references shows a card for each. | | |
 | MRG-99 | Threads | Replies are listed flat under the root in a "Replies" list. | | |
@@ -136,7 +136,7 @@ The composer itself (`../conversation/MentionComposer`) and the ask card (`../in
 | MRG-106 | Threads | An orphaned comment says "Text changed." with a "View original text" link to the document version it was made on, naming the comment. | | |
 | MRG-107 | Threads | A deleted comment reads as deleted where its body was; its replies keep their own text. | | |
 | MRG-108 | Threads | A deleted comment offers no Edit and its thread no reply box; a live reply under it keeps its Edit. | | |
-| MRG-109 | Threads | A card's delivery controls sit outside the collapsed card's toggle and do not open it. | | |
+| MRG-109 | Threads | A card's delivery controls sit outside the collapsed card's toggle and do not open it. | untested | No test can fail here: the fork's thread has no delivery controls, and upstream draws them only on a card the Conversation tab hosts, never in its margin |
 | MRG-110 | Threads | On a closed issue a thread still takes and sends a reply, but Resolve, Reopen, Edit, Accept and Reject are hidden. | | |
 | MRG-111 | Threads | The author of a comment sees "Edit" on it; any other reader does not. | | |
 | MRG-112 | Threads | Edit opens an inline editor ("Edit comment") whose "Save" sends the new body; the comment then carries its edited mark. | | |
@@ -145,7 +145,7 @@ The composer itself (`../conversation/MentionComposer`) and the ask card (`../in
 | MRG-115 | Threads | An edit kept over a comment deleted since closes and waits under the deleted line, saying "This comment was deleted, and Dispatch saves no edit of a deleted comment. Your unsaved edit is kept in this browser." | | |
 | MRG-116 | Threads | "Copy my edit" puts the whole kept edit on the clipboard and draws none of it; "Discard my edit" drops it. | | |
 | MRG-117 | Threads | A copy the browser refuses says "Your edit was not copied: this browser refused the clipboard. It is still kept here." | | |
-| MRG-118 | Thread actions | An open expanded thread offers "Resolve"; a resolved one offers "Reopen" and says "Resolved by" its resolver and the time. | | |
+| MRG-118 | Thread actions | An open expanded thread offers "Resolve"; a resolved one offers "Reopen" and says "Resolved by" its resolver and the time. | changed | Resolve and Reopen are icon buttons, "Resolve thread" and "Reopen thread", in the toolbar at the thread's top right, and `r` does the same to the selected thread |
 | MRG-119 | Thread actions | A suggestion card shows a "Suggestion" label and the change as struck-out old text over inserted new text. | | |
 | MRG-120 | Thread actions | An open suggestion offers "Accept" and "Reject" (named "Accept suggestion" and "Reject suggestion") on the collapsed and expanded card, once each. | | |
 | MRG-121 | Thread actions | Accept or Reject on a collapsed card acts without selecting or expanding it. | | |

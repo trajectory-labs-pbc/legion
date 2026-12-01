@@ -43,6 +43,7 @@ export {
 export {
   buildIssuePath,
   buildProjectPath,
+  buildReferencePath,
   itemRoute,
 } from "@upstream-dispatch/features/refs/routes";
 export { textSourceOf } from "@upstream-dispatch/features/refs/text-references";

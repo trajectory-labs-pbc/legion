@@ -1,11 +1,16 @@
 import { Heading } from "@legion/ui/components/heading";
 import { type ReactNode, useCallback, useMemo } from "react";
 
+import { defineActions } from "@/commands/actions";
+import { appCatalog } from "@/commands/app-catalog";
+import { useRegisterCommands } from "@/commands/use-register-commands";
 import {
   isAnchoredThread,
+  type MarginItemAction,
   type MarginOwner,
   type MarginSheetModel,
   marginReplySendKey,
+  resolveActionOf,
   type Thread as ThreadModel,
   threadMarkId,
   threadPlacement,
@@ -26,6 +31,34 @@ function anchorElement(thread: ThreadModel): HTMLElement | null {
 }
 
 const keyOf = (thread: ThreadModel): string => thread.key;
+
+/** `r` on the selected thread: Resolve, or Reopen once it is resolved. */
+const useThreadKeys = defineActions(
+  appCatalog,
+  "margin-thread",
+  ({
+    thread,
+    isClosed,
+    onAction,
+  }: {
+    thread: ThreadModel | undefined;
+    isClosed: boolean;
+    onAction: (id: string, action: MarginItemAction) => void;
+  }) => {
+    const action = thread === undefined ? undefined : resolveActionOf(thread, isClosed);
+    return {
+      resolve: {
+        enabled: action !== undefined,
+        label: action === "reopen" ? "Reopen thread" : "Resolve thread",
+        run: () => {
+          if (thread !== undefined && action !== undefined) {
+            onAction(thread.root.comment.id, action);
+          }
+        },
+      },
+    };
+  }
+);
 
 /**
  * The document's threads: those beside their words, each at its words' height and 8 px under the
@@ -67,6 +100,14 @@ export function Threads({
     [blockPlacements, markPlacements]
   );
   const { cardRef, region, topOf } = useCardStack(anchored, keyOf, wantedTop);
+  const selected = [...threads, ...items.resolvedThreads].find(
+    (thread) => thread.key === selection.selectedItemId
+  );
+  useRegisterCommands(
+    appCatalog,
+    "margin-thread",
+    useThreadKeys({ isClosed: items.isClosed, onAction: actions.onAction, thread: selected })
+  );
   const draw = (thread: ThreadModel) => (
     <Thread
       actionFailure={items.actionFailure?.id === thread.key ? items.actionFailure : undefined}

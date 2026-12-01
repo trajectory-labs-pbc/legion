@@ -1,7 +1,14 @@
 import { describe, expect, it } from "bun:test";
 import { render, screen } from "@testing-library/react";
 
-import { ThreadByline, ThreadItem, ThreadQuote } from "#registry/legion/blocks/thread";
+import {
+  ThreadActions,
+  ThreadByline,
+  ThreadItem,
+  ThreadNotice,
+  ThreadPost,
+  ThreadQuote,
+} from "#registry/legion/blocks/thread";
 
 describe("ThreadItem", () => {
   it("is quiet at rest and takes the selected row's colour while active", () => {
@@ -29,19 +36,57 @@ describe("ThreadQuote", () => {
 });
 
 describe("ThreadByline", () => {
-  it("says the author and the time, marks an edited post, and puts `end` after them", () => {
-    const { rerender } = render(
-      <ThreadByline
-        at={<span>5m</span>}
-        author={<span>alice</span>}
-        end={<button type="button">Edit</button>}
-      />
-    );
+  it("says the author and the time on one line, and marks an edited post", () => {
+    const { rerender } = render(<ThreadByline at={<span>5m</span>} author={<span>alice</span>} />);
     const line = screen.getByText("alice").closest("p");
     expect(line?.textContent).toBe("alice·5m");
-    expect(screen.getByRole("button", { name: "Edit" })).toBeDefined();
     rerender(<ThreadByline at={<span>5m</span>} author={<span>alice</span>} edited />);
     expect(screen.getByText("alice").closest("p")?.textContent).toBe("alice·5medited");
+  });
+});
+
+describe("ThreadNotice", () => {
+  it("reads its words out as a status and puts its actions after them", () => {
+    const { rerender } = render(
+      <ThreadNotice actions={<button type="button">Reply</button>}>
+        Your reply is kept.
+      </ThreadNotice>
+    );
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe("Your reply is kept.");
+    expect(status.className).toContain("text-muted-foreground");
+    const reply = screen.getByRole("button", { name: "Reply" });
+    expect(status.compareDocumentPosition(reply) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(status.contains(reply)).toBe(false);
+    rerender(<ThreadNotice>Your reply is kept.</ThreadNotice>);
     expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
+describe("ThreadActions", () => {
+  it("is a named toolbar, hidden at rest, shown while its thread or post is hovered or focused, and always on touch", () => {
+    render(
+      <ThreadItem aria-label="Thread">
+        <ThreadActions label="Thread actions" of="thread">
+          <button type="button">Resolve</button>
+        </ThreadActions>
+        <ThreadPost>
+          <ThreadActions label="Reply actions" of="post">
+            <button type="button">More</button>
+          </ThreadActions>
+        </ThreadPost>
+      </ThreadItem>
+    );
+    const thread = screen.getByRole("toolbar", { name: "Thread actions" }).className.split(" ");
+    const post = screen.getByRole("toolbar", { name: "Reply actions" }).className.split(" ");
+    for (const classes of [thread, post]) {
+      expect(classes).toContain("opacity-0");
+      expect(classes).toContain("pointer-coarse:opacity-100");
+    }
+    expect(thread).toContain("group-hover/thread:opacity-100");
+    expect(thread).toContain("group-focus-within/thread:opacity-100");
+    expect(post).toContain("group-hover/post:opacity-100");
+    expect(post).toContain("group-focus-within/post:opacity-100");
+    expect(screen.getByRole("article", { name: "Thread" }).className).toContain("group/thread");
   });
 });
