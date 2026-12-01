@@ -1,17 +1,10 @@
 import { ListView, type ListViewGroup } from "@legion/ui/blocks/list-view";
-import {
-  type FocusEvent,
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type FocusEvent, type ReactNode, type RefObject, useRef, useState } from "react";
 
 import { defineActions } from "@/commands/actions";
 import { appCatalog } from "@/commands/app-catalog";
 import { useRegisterCommands } from "@/commands/use-register-commands";
-import { closestMatching, roveFocus } from "@/upstream/shell";
+import { roveFocus } from "@/upstream/shell";
 
 /** A group of a `List`: its `end` is its Show more, there while rows wait behind it. */
 export type ListGroup = ListViewGroup;
@@ -28,7 +21,7 @@ export interface ListPane {
 
 /** A row of `list-row`, and the part of it that takes the focus and the click. */
 const ROW = '[data-slot="list-row"]';
-const ROW_FOCUS = '[data-slot="list-row-content"]';
+export const ROW_FOCUS = '[data-slot="list-row-content"]';
 
 /** Where the focus is, for the keys' gates: on a row, inside one, elsewhere in the list, in the
  *  pane, or outside both. */
@@ -42,33 +35,16 @@ function placeOf(list: HTMLElement | null, pane: HTMLElement | null): FocusPlace
   return focused.closest(ROW) === null ? "list" : "in-row";
 }
 
-/** The place of the focus, read again on each move of it. */
-function useFocusPlace(
-  list: RefObject<HTMLElement | null>,
-  pane: RefObject<HTMLElement | null> | undefined
-): FocusPlace {
-  const [place, setPlace] = useState<FocusPlace>("outside");
-  useEffect(() => {
-    const read = () => setPlace(placeOf(list.current, pane?.current ?? null));
-    read();
-    // A focus that leaves for nothing fires no `focusin`, so `focusout` reads it too.
-    document.addEventListener("focusin", read);
-    document.addEventListener("focusout", read);
-    return () => {
-      document.removeEventListener("focusin", read);
-      document.removeEventListener("focusout", read);
-    };
-  }, [list, pane]);
-  return place;
-}
-
 interface ListActions {
   /** The group in hand, which holds the focus, while rows wait behind its Show more. */
   more: string | undefined;
   onShowMore: (key: string) => void;
   hasRows: boolean;
-  place: FocusPlace;
+  /** Where the focus is now, read at the press. */
+  place: () => FocusPlace;
   pane: ListPane | undefined;
+  /** The focusable part of the row the pane shows; null while no drawn row is selected. */
+  selectedRow: () => HTMLElement | null;
   /** Moves the row in hand one step: the pane's row, else the focus. */
   move: (delta: 1 | -1) => void;
   back: () => void;
@@ -77,10 +53,18 @@ interface ListActions {
 const useListActions = defineActions(
   appCatalog,
   "inbox",
-  ({ more, onShowMore, hasRows, place, pane, move, back }: ListActions) => {
+  ({ more, onShowMore, hasRows, place, pane, selectedRow, move, back }: ListActions) => {
     // Beside the pane the arrows move while the focus is anywhere in the list; without it, while
     // a row has the focus, so a control inside the row keeps its arrows.
-    const arrows = pane === undefined ? place === "row" : place !== "pane" && place !== "outside";
+    const arrows = () => {
+      const at = place();
+      return pane === undefined ? at === "row" : at !== "pane" && at !== "outside";
+    };
+    // From the pane, only while a drawn row is selected to come back to.
+    const backFrom = () => {
+      const at = place();
+      return at === "pane" ? selectedRow() !== null : at === "row" || at === "in-row";
+    };
     return {
       "show-more": {
         enabled: more !== undefined,
@@ -90,13 +74,15 @@ const useListActions = defineActions(
       },
       "next-row": { enabled: hasRows, run: () => move(1) },
       "previous-row": { enabled: hasRows, run: () => move(-1) },
-      "next-row-arrow": { enabled: hasRows && arrows, run: () => move(1) },
-      "previous-row-arrow": { enabled: hasRows && arrows, run: () => move(-1) },
-      "open-row": { enabled: pane !== undefined, run: () => pane?.openLink()?.click() },
-      "back-to-row": {
-        enabled: place === "row" || place === "in-row" || (pane !== undefined && place === "pane"),
-        run: back,
+      "next-row-arrow": { enabled: hasRows, when: arrows, run: () => move(1) },
+      "previous-row-arrow": { enabled: hasRows, when: arrows, run: () => move(-1) },
+      // Only beside the pane until a row draws its own page's link.
+      "open-row": {
+        enabled: pane !== undefined,
+        when: () => (pane?.openLink() ?? null) !== null,
+        run: () => pane?.openLink()?.click(),
       },
+      "back-to-row": { enabled: hasRows, when: backFrom, run: back },
     };
   }
 );
@@ -109,13 +95,13 @@ const groupOf = (element: EventTarget | null) =>
 
 /** The focusable part of the row that holds `element`. */
 const rowFocusOf = (element: Element | null) =>
-  closestMatching(element, ROW)?.querySelector<HTMLElement>(ROW_FOCUS) ?? null;
+  element?.closest(ROW)?.querySelector<HTMLElement>(ROW_FOCUS) ?? null;
 
 /**
  * A page's list over `list-view`, with the list's commands, at upstream's meanings. `j` and `k`
  * move to the next and previous row, and so do the arrows while the focus is in the list. Beside
  * a reading pane they move the pane's row and the focus stays where it is, else they move the
- * focus. `o` opens the pane's row's page. Escape brings the focus back to the row from inside it
+ * focus. `o` opens the pane's row's page, beside the pane only for now. Escape brings the focus back to the row from inside it
  * or from the pane, then leaves the row. `Shift+→` draws more rows of the group in hand, the one
  * that holds the focus. A command is off while it has nothing to act on, so its key stays the
  * browser's.
@@ -133,7 +119,7 @@ export function List({
 }): ReactNode {
   const listRef = useRef<HTMLUListElement>(null);
   const [inHand, setInHand] = useState<string | undefined>(undefined);
-  const place = useFocusPlace(listRef, pane?.region);
+  const place = () => placeOf(listRef.current, pane?.region.current ?? null);
   const leave = (event: FocusEvent<HTMLUListElement>) => {
     if (!event.currentTarget.contains(event.relatedTarget)) setInHand(undefined);
   };
@@ -146,11 +132,11 @@ export function List({
       roveFocus(rows(), rowFocusOf(document.activeElement), delta);
       return;
     }
-    if (placeOf(listRef.current, pane.region.current) === "pane") selectedRow()?.focus();
+    if (place() === "pane") selectedRow()?.focus();
     pane.step(delta);
   };
   const back = () => {
-    if (pane !== undefined && placeOf(listRef.current, pane.region.current) === "pane") {
+    if (place() === "pane") {
       selectedRow()?.focus();
       return;
     }
@@ -167,6 +153,7 @@ export function List({
       hasRows: groups.some((group) => group.rows.length > 0),
       place,
       pane,
+      selectedRow,
       move,
       back,
     })

@@ -58,7 +58,7 @@ export {
 } from "@upstream-dispatch/features/shell/DeploymentResilience";
 // The whole signed-in app is its child; its chord indicator is the one element it draws.
 export { KeymapProvider } from "@upstream-dispatch/features/shell/KeymapProvider";
-export { closestMatching, roveFocus } from "@upstream-dispatch/features/shell/roving";
+export { roveFocus } from "@upstream-dispatch/features/shell/roving";
 export {
   type ShellNavigation,
   ShellNavigationContext,

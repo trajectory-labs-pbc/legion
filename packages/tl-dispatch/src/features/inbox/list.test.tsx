@@ -356,6 +356,33 @@ describe("the reading pane", () => {
     expect(document.activeElement).toBe(document.body);
   });
 
+  /** Presses `name`, and says whether the app left it to the browser. */
+  const leftToBrowser = (name: string) => {
+    const event = new KeyboardEvent("keydown", { key: name, cancelable: true });
+    settle(() => appKeymap.handleKeyDown(event));
+    return !event.defaultPrevented;
+  };
+
+  test("INB-109 the arrows read the focus as they are pressed: a focused row taken out of the page leaves them the browser's", async () => {
+    setWidth(1024);
+    await draw("/");
+    await screen.findByText("Which release path?");
+    key("j");
+    const focused = rowFocus()[0] as HTMLElement;
+    expect(document.activeElement).toBe(focused);
+    // A node taken out of the page fires no focusout, so only a read at the press sees it gone.
+    const row = focused.closest('[data-slot="list-row"]') as HTMLElement;
+    const parent = row.parentElement as HTMLElement;
+    const next = row.nextSibling;
+    parent.removeChild(row);
+    try {
+      expect(leftToBrowser("ArrowDown")).toBe(true);
+      expect(document.activeElement).not.toBe(rowFocus()[0]);
+    } finally {
+      parent.insertBefore(row, next);
+    }
+  });
+
   test("INB-23 under 1280 px there is no pane, and a row is no button", async () => {
     setWidth(1024);
     await draw("/");

@@ -15,12 +15,10 @@ import { UPSTREAM_LABELS } from "./upstream-labels";
 const upstream = upstreamKeyRegistrations();
 
 /**
- * The upstream view a context's page draws in place of, by context: the page draws one or the
- * other (the "New Inbox" flag), never both, so their keys never meet in the scope.
+ * Upstream's Inbox, which the Inbox page draws in place of the new one (the "New Inbox" flag in
+ * `src/features/inbox/page.tsx`), never beside it, so its keys never meet the `inbox` context's.
  */
-const DRAWN_IN_PLACE_OF: Readonly<Partial<Record<string, string>>> = {
-  inbox: "../dispatch/web/src/features/inbox/Inbox.tsx",
-};
+const UPSTREAM_INBOX = "../dispatch/web/src/features/inbox/Inbox.tsx";
 
 /**
  * Each catalog key that clashes with a key an upstream page binds: one starts the other, which
@@ -40,7 +38,7 @@ function clashesWithUpstream(
           const sameScope =
             theirs.scope === context.scope &&
             theirs.scope !== "dialog" &&
-            theirs.file !== DRAWN_IN_PLACE_OF[context.name];
+            !(context.name === "inbox" && theirs.file === UPSTREAM_INBOX);
           if (refuses(checker, theirs.keys) || (sameScope && clashes(checker, theirs.keys))) {
             found.push(
               `${context.name}.${command.name} (${keys}) and ${theirs.file}:${theirs.line} (${theirs.keys})`
@@ -119,9 +117,8 @@ describe("upstream's key registrations", () => {
         commands: [{ name: "next-row", label: "Next row", keys: ["j"] }],
       },
     ];
-    const upstreamInbox = "../dispatch/web/src/features/inbox/Inbox.tsx";
     const readingPane = "../dispatch/web/src/features/inbox/ReadingPane.tsx";
-    expect(clashesWithUpstream(ours, inbox(upstreamInbox))).toEqual([]);
+    expect(clashesWithUpstream(ours, inbox(UPSTREAM_INBOX))).toEqual([]);
     expect(clashesWithUpstream(ours, inbox(readingPane))).toEqual([
       `inbox.next-row (j) and ${readingPane}:1 (j)`,
     ]);

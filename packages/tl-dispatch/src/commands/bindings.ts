@@ -5,6 +5,7 @@ import {
   type Catalog,
   type CommandSpec,
   type CommandSpecs,
+  canRun,
   type OverlayReach,
   runCommand,
 } from "./schema";
@@ -34,7 +35,7 @@ function bindingsOf(spec: CommandSpec, gate: () => boolean = () => true): KeyBin
     run: () => {
       runCommand(spec);
     },
-    when: () => spec.enabled && gate(),
+    when: () => canRun(spec) && gate(),
     ...(inEditable ? { inEditable: true } : {}),
     // Stated every time: the engine's own default drops a binding with two keys.
     palette: command.hideFrom?.includes("palette") !== true,
