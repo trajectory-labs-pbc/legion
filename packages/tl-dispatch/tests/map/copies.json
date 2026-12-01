@@ -192,8 +192,10 @@
     "file": "packages/dispatch/web/vite.config.ts",
     "part": "default.plugins",
     "copy": "vite.config.ts",
-    "commit": "d079920d94ff294516874c008228b088019af777",
-    "sha256": "037711b01a70e61d445860df371bf3d566735cc4fd863351cd09a2f4e35cafe0"
+    "commit": "6cc7414fbcd2c55911aac3a7e3349c5d9b0eaf3c",
+    "sha256": "190db67140dcad566514b7b4f1b32ab3b7a0613b96a3787a4e82d5db49cd429d",
+    "outcome": "ported",
+    "reason": "precompressedAssets reaches the fork build through mergeConfig, which concatenates plugin lists: it writes brotli and gzip copies into the fork dist/assets, which the image copies whole and the server sends by Accept-Encoding; no fork change"
   },
   {
     "file": "packages/dispatch/web/vite.config.ts",
