@@ -1,41 +1,145 @@
 import { Button } from "@legion/ui/components/button";
 import { Card } from "@legion/ui/components/card";
+import { Checkbox } from "@legion/ui/components/checkbox";
 import { SurfaceTitle } from "@legion/ui/components/heading";
 import { Input } from "@legion/ui/components/input";
 import { Label } from "@legion/ui/components/label";
 import { textVariants } from "@legion/ui/lib/typography";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { WriteFailure } from "@/data/write-failure";
 import { apiErrorMessage } from "@/upstream/api";
-import { machineName } from "@/upstream/logic/machine-login";
+import {
+  ACT_AS_YOU,
+  machineName,
+  signInScopeChoice,
+  signInScopeStartsTicked,
+  signInScopes,
+  signInScopesText,
+} from "@/upstream/logic/machine-login";
 import { useDocumentTitle } from "@/upstream/shell";
-import { DecisionButtons } from "./decision-buttons";
+import { type ApprovalButton, DecisionButtons } from "./decision-buttons";
 import { MachineLogins } from "./machine-logins";
 import { RecordFacts } from "./record-facts";
 import { useMachineLogin } from "./use-machine-login";
 
-/** The login's decision, in place of the buttons that decide it. */
-function Decision({
-  credentialId,
-  event,
-  host,
-  service,
+/** A Dispatch sign-in's scopes: those it asked for, and those this page approved, null where it
+ *  approved none here. */
+interface SignIn {
+  readonly asked: readonly string[];
+  readonly approved: readonly string[] | null;
+}
+
+/** What a pending Dispatch sign-in asks its person to decide: a box for each scope it asked for,
+ *  a scope the page does not know drawn as its word, and what an approval allows. */
+function SignInConsent({
+  asked,
+  onTickedChange,
+  ticked,
 }: {
+  asked: readonly string[];
+  onTickedChange: (scopes: readonly string[]) => void;
+  ticked: readonly string[];
+}): ReactNode {
+  const id = useId();
+  return (
+    <div className="space-y-3">
+      {asked.length === 0 ? (
+        <p className={textVariants()}>It asks for no scope.</p>
+      ) : (
+        <fieldset className="space-y-2">
+          <legend className={textVariants({ weight: "medium" })}>
+            What this session or tool may do
+          </legend>
+          {asked.map((scope, index) => {
+            const choice = signInScopeChoice(scope);
+            return (
+              <div key={scope}>
+                <Label>
+                  <Checkbox
+                    aria-describedby={`${id}-${index}`}
+                    checked={ticked.includes(scope)}
+                    onCheckedChange={(checked) =>
+                      onTickedChange(
+                        checked ? [...ticked, scope] : ticked.filter((held) => held !== scope)
+                      )
+                    }
+                  />
+                  {choice?.label ?? scope}
+                </Label>
+                <p
+                  className={textVariants({
+                    className: "mt-1 ml-6 text-pretty",
+                    size: "caption",
+                    tone: "muted",
+                  })}
+                  id={`${id}-${index}`}
+                >
+                  {choice?.allows ??
+                    "This page does not know what this scope allows: tick it only if you do."}
+                </p>
+              </div>
+            );
+          })}
+        </fieldset>
+      )}
+      <p className={textVariants({ className: "text-pretty", weight: "medium" })}>
+        {asked.length === 0 ? "Approving" : "Whatever is ticked, approving"} lets this session or
+        tool write in Dispatch and work on Envoy as its own session within your projects, and it
+        reads no secret{asked.length === 0 ? "." : `; ${ACT_AS_YOU.label} adds acting as you.`}
+      </p>
+    </div>
+  );
+}
+
+/** What the page knows of a looked-up login's decision. */
+interface DecisionFacts {
   credentialId: string | null;
   event: string;
   host: string;
+  reason: string;
   service: string | null;
-}): ReactNode {
+  signIn: SignIn | null;
+}
+
+/** A machine login's decision. */
+function loginDecision({ event, host, service }: DecisionFacts): ReactNode {
+  if (event !== "approved") {
+    return (
+      <>
+        <span className="capitalize">{event}</span>. {host} is not logged in.
+      </>
+    );
+  }
+  return `Approved. ${machineName({ host, service })} can start ${service ? `worker pods as ${service}` : "agent sessions as you"}.`;
+}
+
+/** A Dispatch sign-in's decision. One looked up once decided knows only the scopes it asked for,
+ *  so it sends the person to the list, which names the approved ones. */
+function signInDecision(
+  { event, host, reason, service }: DecisionFacts,
+  signIn: SignIn
+): ReactNode {
+  if (event !== "approved") {
+    return (
+      <>
+        <span className="capitalize">{event}</span>. {host} is not signed in to Dispatch.
+      </>
+    );
+  }
+  // The reason tells two sign-ins of one host apart.
+  const named = `${machineName({ host, service })}${reason === "" ? "" : ` (${reason})`}`;
+  return signIn.approved === null
+    ? `Approved. ${named} is signed in to Dispatch. It asked for ${signInScopesText(signIn.asked)}; Machine logins below names the scopes approved.`
+    : `Approved. ${named} is signed in to Dispatch with ${signInScopesText(signIn.approved)}.`;
+}
+
+/** The login's decision, in place of the buttons that decide it. */
+function Decision(facts: DecisionFacts): ReactNode {
+  const { credentialId, signIn } = facts;
   return (
     <div className="space-y-1">
       <p className={textVariants({ weight: "medium" })}>
-        {event !== "approved" ? (
-          <>
-            <span className="capitalize">{event}</span>. {host} is not logged in.
-          </>
-        ) : (
-          `Approved. ${machineName({ host, service })} can start ${service ? `worker pods as ${service}` : "agent sessions as you"}.`
-        )}
+        {signIn === null ? loginDecision(facts) : signInDecision(facts, signIn)}
       </p>
       {credentialId === null ? null : (
         <p className={textVariants({ tone: "muted" })}>
@@ -49,10 +153,33 @@ function Decision({
   );
 }
 
-/** The person types the code a machine printed, then approves or denies that machine's login. */
+/** The person types the code a machine printed, then approves or denies that machine's login.
+ *  A Dispatch sign-in is decided here too: its boxes start ticked for the asked scopes the page
+ *  knows but `p0`, and Approve sends only ticked scopes the record asked for. */
 export function MachineLoginPage(): ReactNode {
-  const { code, typeCode, lookUp, lookup, approve, deny, submitGuard, view } = useMachineLogin();
+  const {
+    code,
+    typeCode,
+    lookUp,
+    lookup,
+    ticked: tickedByPerson,
+    tick,
+    approve,
+    approveWith,
+    deny,
+    submitGuard,
+    view,
+  } = useMachineLogin();
   useDocumentTitle("Machine login · Dispatch");
+  const asked = view === undefined ? null : signInScopes(view.record);
+  const ticked = tickedByPerson ?? asked?.filter(signInScopeStartsTicked) ?? [];
+  const approval: ApprovalButton = {
+    error: approve.error,
+    isError: approve.isError,
+    isPending: approve.isPending,
+    mutate: () =>
+      approveWith(asked === null ? null : ticked.filter((scope) => asked.includes(scope))),
+  };
   const codeField = useRef<HTMLInputElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const result = useRef<HTMLDivElement>(null);
@@ -116,7 +243,10 @@ export function MachineLoginPage(): ReactNode {
       ) : null}
       {view === undefined ? null : (
         <Card className="px-4" ref={card}>
-          <RecordFacts record={view.record} />
+          <RecordFacts record={view.record} signIn={asked !== null} />
+          {asked !== null && view.record.state === "pending" ? (
+            <SignInConsent asked={asked} onTickedChange={tick} ticked={ticked} />
+          ) : null}
           {view.record.state === "expired" ? (
             <p className={textVariants({ weight: "medium" })}>
               This login expired before anyone decided it.
@@ -131,12 +261,21 @@ export function MachineLoginPage(): ReactNode {
                 credentialId={view.decided.credential_id}
                 event={view.decided.event}
                 host={view.record.identifiers?.[0] ?? ""}
+                reason={view.record.reason}
                 service={view.record.service}
+                signIn={
+                  asked === null
+                    ? null
+                    : {
+                        asked,
+                        approved: approve.data == null ? null : (approve.variables?.scopes ?? null),
+                      }
+                }
               />
             </div>
           ) : view.record.state === "pending" ? (
             <DecisionButtons
-              approve={approvable ? approve : undefined}
+              approve={approvable ? approval : undefined}
               deny={deny}
               submitGuard={submitGuard}
             />

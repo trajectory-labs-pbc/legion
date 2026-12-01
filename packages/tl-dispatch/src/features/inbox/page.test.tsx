@@ -5,6 +5,7 @@ import { useFlags } from "@/stores/flags";
 import { renderApp } from "../../../tests/app";
 import { INBOX_READS, inboxReads } from "../../../tests/inbox";
 import { answerReads } from "../../../tests/network";
+import { setWidth } from "../../../tests/viewport";
 import { signedInClient } from "../../../tests/writes";
 import { InboxPage } from "./page";
 
@@ -26,5 +27,18 @@ describe("the Inbox page", () => {
     // Upstream's Inbox is gone; its two parts above the list have nothing to draw here.
     const marks = [...document.querySelectorAll("[data-upstream-view]")];
     expect(marks.map((mark) => mark.childElementCount)).toEqual([0, 0]);
+  });
+
+  test("INB-391 with the New Inbox flag off, a phone draws no page heading over upstream's own bar", async () => {
+    setWidth(390);
+    answerReads(INBOX_READS, inboxReads());
+    mounted.push(renderApp(<InboxPage />, { client: signedInClient() }));
+    // Upstream's bar names the page once the Inbox's reads land, and it is the one heading.
+    const bar = await screen.findByRole("heading", { name: /^Inbox/ });
+    expect(bar.closest("[data-upstream-view]")).not.toBeNull();
+    // The page's inset for the bar keys on this attribute (page.tsx), so a sync that drops it fails.
+    expect(bar.closest("section [data-inbox-phone-bar]")).not.toBeNull();
+    expect(screen.getAllByRole("heading", { name: /^Inbox/ })).toHaveLength(1);
+    expect(screen.queryByRole("link", { name: "Answered by you" })).toBeNull();
   });
 });

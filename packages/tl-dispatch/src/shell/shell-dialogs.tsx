@@ -16,6 +16,7 @@ export function ShellDialogs({
   closeSearch,
   createOpen,
   flagsOpen,
+  newIssuePage,
   setFlagsOpen,
   searchOpen,
   shortcuts,
@@ -24,6 +25,8 @@ export function ShellDialogs({
   closeSearch: () => void;
   createOpen: boolean;
   flagsOpen: boolean;
+  /** The reader draws the new issue page, which the new issue's project follows. */
+  newIssuePage: boolean;
   setFlagsOpen: (open: boolean) => void;
   searchOpen: boolean;
   shortcuts: ShortcutsSheetState;
@@ -42,7 +45,7 @@ export function ShellDialogs({
         sections={shortcuts.sections}
       />
       <FlagsDialog onOpenChange={setFlagsOpen} open={flagsOpen} />
-      {createOpen ? <CreateIssueDialog onClose={closeCreate} /> : null}
+      {createOpen ? <CreateIssueDialog newPage={newIssuePage} onClose={closeCreate} /> : null}
     </>
   );
 }

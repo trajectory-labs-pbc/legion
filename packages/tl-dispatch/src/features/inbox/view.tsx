@@ -40,6 +40,7 @@ export interface UpstreamInboxParts {
   }>;
   ReadingPane: ComponentType<{
     onAnswered: (askId: string) => void;
+    onAssignWrite: (askId: string, live: boolean) => void;
     onSnoozeLive: (askId: string, live: boolean) => void;
     row: InboxListRow;
     viewer: string | undefined;
@@ -75,6 +76,7 @@ export function InboxView({
     now: ready?.now ?? 0,
     listRef,
     paneShown,
+    rowsReady: ready !== undefined,
     snoozing,
     openFoldedBand: bands.openFoldedBand,
   });
@@ -146,6 +148,7 @@ export function InboxView({
           >
             <ReadingPane
               onAnswered={pane.onAnswered}
+              onAssignWrite={pane.onAssignWrite}
               onSnoozeLive={onSnoozeLive}
               row={pane.subject}
               viewer={viewer}

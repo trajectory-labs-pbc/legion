@@ -18,8 +18,12 @@ interface ShellOverlays {
   sidebarRef: RefObject<HTMLElement | null>;
   /** The folded sidebar's Show sidebar button. */
   openerRef: RefObject<HTMLButtonElement | null>;
-  /** The issue frame's way to the navigation, where its icon rail does not fit. */
+  /** A page's way to the navigation: the issue frame's where its icon rail does not fit, and the
+   *  Inbox's on a phone. */
   shellNavigation: ShellNavigation | undefined;
+  /** The Inbox on a phone draws its own bar, whose control opens the navigation, in place of the
+   *  shell's top bar. Until that bar is drawn (a load, a failed read, a fallback) the top bar stays. */
+  pageBar: boolean;
   searchOpen: boolean;
   closeSearch: () => void;
   createOpen: boolean;
@@ -51,12 +55,19 @@ export function useShellOverlays(
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const openerRef = useRef<HTMLButtonElement>(null);
+  // How many of the page's own controls that open the navigation are drawn now.
+  const [pageControls, setPageControls] = useState(0);
+  const hold = useCallback(() => {
+    setPageControls((count) => count + 1);
+    return () => setPageControls((count) => count - 1);
+  }, []);
+  const inboxOnPhone = shell.onInbox && shell.compact;
   const shellNavigation = useMemo<ShellNavigation | undefined>(
     () =>
-      shell.issueFrame && shell.compact
-        ? { onOpen: () => setNavigationOpen(true), open: navigationOpen }
+      (shell.issueFrame && shell.compact) || inboxOnPhone
+        ? { hold, onOpen: () => setNavigationOpen(true), open: navigationOpen }
         : undefined,
-    [shell.issueFrame, navigationOpen, shell.compact]
+    [hold, inboxOnPhone, navigationOpen, shell.issueFrame, shell.compact]
   );
   const routeProject = shell.project;
   // The navigation drawer lets the global keys through, so each action closes it first.
@@ -111,6 +122,7 @@ export function useShellOverlays(
     sidebarRef,
     openerRef,
     shellNavigation,
+    pageBar: inboxOnPhone && pageControls > 0,
     searchOpen,
     closeSearch: () => setSearchOpen(false),
     createOpen,

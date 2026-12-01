@@ -6,6 +6,7 @@ import {
   dimensionValueLabel,
   type InboxListRow,
   type InboxRowType,
+  inheritedPriorityWords,
   rowId,
   rowLastActivityAt,
   rowPriority,
@@ -23,7 +24,8 @@ export interface RowUrgency {
   label: string;
 }
 
-/** The owning issue's priority, with its word: P0 to P3, or No priority. */
+/** The priority the owning issue works at, its own or the nearest above it, with its word: P0 to
+ *  P3, "P0, from ACME-1" where it is inherited, or No priority. */
 export interface RowPriority {
   value: IssuePriority | null;
   label: string;
@@ -53,15 +55,17 @@ const actorOf = (author: { kind: string; id: string }): RowActor =>
 
 export function rowFacts(row: InboxListRow): InboxRowFacts {
   const type = rowType(row);
+  const { from, level } = rowPriority(row);
+  // The viewer names only a row's assignee, never its priority.
+  const word = dimensionValueLabel("priority", dimensionValue(row, "priority", ""));
   const base = {
     id: rowId(row),
     type,
     kindLabel: TYPE_LABELS[type],
     at: new Date(rowLastActivityAt(row)),
     priority: {
-      value: rowPriority(row),
-      // The viewer names only a row's assignee, never its priority.
-      label: dimensionValueLabel("priority", dimensionValue(row, "priority", "")),
+      value: level,
+      label: level === null || from === null ? word : inheritedPriorityWords(level, from),
     },
   };
   if (row.kind === "thread") {

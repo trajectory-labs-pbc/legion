@@ -1,12 +1,13 @@
 import { type ReactNode, type RefObject, useRef } from "react";
 import { PageFallback } from "@/loading/page-skeleton";
 import { useAddress } from "@/navigation/hooks";
+import { useFlag } from "@/stores/flags";
 import type { MarginDrawer } from "@/upstream/shell";
 import {
   MD_VIEWPORT_QUERY,
   READING_PANE_QUERY,
   COMPACT_VIEWPORT_QUERY as UNDER_1280_QUERY,
-  useIssuePageChoice,
+  useInboxFillsViewport,
   useKeyboardFit,
   useMediaQuery,
 } from "@/upstream/shell";
@@ -24,6 +25,8 @@ export interface ShellLayout {
   compact: boolean;
   /** 1280 px and wider: the margin is a column beside main, as upstream draws it. */
   marginBeside: boolean;
+  /** The reader draws the new (outline) issue page, by their choice or the address's. */
+  newIssuePage: boolean;
   /** The outline issue page frames itself. */
   issueFrame: boolean;
   /** What main shows while the page's code loads. */
@@ -57,16 +60,20 @@ export function pageFallbackOf(issueFrame: boolean, issue: string | undefined): 
  */
 export function useShellLayout(): ShellLayout {
   const { pathname } = useAddress();
-  const layout = useCurrentRoute()?.layout ?? {};
+  const { route, newIssuePage } = useCurrentRoute();
+  const layout = route?.layout ?? {};
   const preferences = useShellPreferences();
-  const [issuePageChoice] = useIssuePageChoice();
-  const issueFrame = issuePageChoice === "outline" && layout.outlineFrame === true;
+  const issueFrame = newIssuePage && layout.outlineFrame === true;
   const compact = !useMediaQuery(MD_VIEWPORT_QUERY);
   const marginBeside = !useMediaQuery(UNDER_1280_QUERY);
   const readingPaneShown = useMediaQuery(READING_PANE_QUERY);
+  // Upstream's Inbox also fills it below the reading pane's width while the reader has a row open.
+  const upstreamInboxFills = useInboxFillsViewport();
+  const newInbox = useFlag("new-inbox");
   const detailsDrawer = useDetailsDrawer(issueFrame, layout.issue);
   const fillsViewport =
-    layout.fillsViewport === true || (layout.fillsViewport === "reading-pane" && readingPaneShown);
+    layout.fillsViewport === true ||
+    (layout.fillsViewport === "reading-pane" && (newInbox ? readingPaneShown : upstreamInboxFills));
   const mainRef = useRef<HTMLElement | null>(null);
   useKeyboardFit(mainRef, fillsViewport);
   useFocusMainOnPageChange(mainRef, pageIdentityOf(layout, pathname));
@@ -75,6 +82,7 @@ export function useShellLayout(): ShellLayout {
     preferences,
     compact,
     marginBeside,
+    newIssuePage,
     issueFrame,
     pageFallback: pageFallbackOf(issueFrame, layout.issue),
     inDrawer: compact || issueFrame,
