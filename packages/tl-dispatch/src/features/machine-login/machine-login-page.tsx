@@ -91,41 +91,55 @@ function SignInConsent({
   );
 }
 
-/** The login's decision, in place of the buttons that decide it. A sign-in looked up once decided
- *  knows only the scopes it asked for, so it sends the person to the list, which names the
- *  approved ones. */
-function Decision({
-  credentialId,
-  event,
-  host,
-  reason,
-  service,
-  signIn,
-}: {
+/** What the page knows of a looked-up login's decision. */
+interface DecisionFacts {
   credentialId: string | null;
   event: string;
   host: string;
   reason: string;
   service: string | null;
   signIn: SignIn | null;
-}): ReactNode {
+}
+
+/** A machine login's decision. */
+function loginDecision({ event, host, service }: DecisionFacts): ReactNode {
+  if (event !== "approved") {
+    return (
+      <>
+        <span className="capitalize">{event}</span>. {host} is not logged in.
+      </>
+    );
+  }
+  return `Approved. ${machineName({ host, service })} can start ${service ? `worker pods as ${service}` : "agent sessions as you"}.`;
+}
+
+/** A Dispatch sign-in's decision. One looked up once decided knows only the scopes it asked for,
+ *  so it sends the person to the list, which names the approved ones. */
+function signInDecision(
+  { event, host, reason, service }: DecisionFacts,
+  signIn: SignIn
+): ReactNode {
+  if (event !== "approved") {
+    return (
+      <>
+        <span className="capitalize">{event}</span>. {host} is not signed in to Dispatch.
+      </>
+    );
+  }
   // The reason tells two sign-ins of one host apart.
   const named = `${machineName({ host, service })}${reason === "" ? "" : ` (${reason})`}`;
+  return signIn.approved === null
+    ? `Approved. ${named} is signed in to Dispatch. It asked for ${signInScopesText(signIn.asked)}; Machine logins below names the scopes approved.`
+    : `Approved. ${named} is signed in to Dispatch with ${signInScopesText(signIn.approved)}.`;
+}
+
+/** The login's decision, in place of the buttons that decide it. */
+function Decision(facts: DecisionFacts): ReactNode {
+  const { credentialId, signIn } = facts;
   return (
     <div className="space-y-1">
       <p className={textVariants({ weight: "medium" })}>
-        {event !== "approved" ? (
-          <>
-            <span className="capitalize">{event}</span>. {host} is not{" "}
-            {signIn === null ? "logged in" : "signed in to Dispatch"}.
-          </>
-        ) : signIn === null ? (
-          `Approved. ${machineName({ host, service })} can start ${service ? `worker pods as ${service}` : "agent sessions as you"}.`
-        ) : signIn.approved === null ? (
-          `Approved. ${named} is signed in to Dispatch. It asked for ${signInScopesText(signIn.asked)}; Machine logins below names the scopes approved.`
-        ) : (
-          `Approved. ${named} is signed in to Dispatch with ${signInScopesText(signIn.approved)}.`
-        )}
+        {signIn === null ? loginDecision(facts) : signInDecision(facts, signIn)}
       </p>
       {credentialId === null ? null : (
         <p className={textVariants({ tone: "muted" })}>
