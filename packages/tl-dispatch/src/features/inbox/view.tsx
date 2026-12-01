@@ -125,6 +125,7 @@ export function InboxView({
                 paneShown
                   ? {
                       step: pane.step,
+                      selectedRow: pane.selectedRow,
                       region: paneRef,
                       // The pane head's Open page, which upstream's `o` follows.
                       openLink: () =>

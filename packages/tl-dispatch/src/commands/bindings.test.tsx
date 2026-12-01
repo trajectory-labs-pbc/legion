@@ -140,9 +140,7 @@ describe("bindings", () => {
       when: () => open,
     }));
     const { keymap } = registerContext(catalog, "global", specs);
-    const shut = new KeyboardEvent("keydown", { key: "c", cancelable: true });
-    keymap.handleKeyDown(shut);
-    expect(shut.defaultPrevented).toBe(false);
+    expect(press(keymap, "c")).toBe(false);
     expect(fired).toEqual([]);
     open = true;
     press(keymap, "c");

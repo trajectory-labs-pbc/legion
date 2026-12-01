@@ -13,6 +13,8 @@ export type ListGroup = ListViewGroup;
 export interface ListPane {
   /** Selects the row `delta` rows from the selected one. */
   step: (delta: 1 | -1) => void;
+  /** The list's element of the row the pane shows; null while the list draws none. */
+  selectedRow: () => HTMLElement | null;
   /** The pane, from which `j`, `k` and Escape first bring the focus back to the selected row. */
   region: RefObject<HTMLElement | null>;
   /** The link `o` follows, the page of the row the pane shows; null while it draws none. */
@@ -101,8 +103,8 @@ const rowFocusOf = (element: Element | null) =>
  * A page's list over `list-view`, with the list's commands, at upstream's meanings. `j` and `k`
  * move to the next and previous row, and so do the arrows while the focus is in the list. Beside
  * a reading pane they move the pane's row and the focus stays where it is, else they move the
- * focus. `o` opens the pane's row's page, beside the pane only for now. Escape brings the focus back to the row from inside it
- * or from the pane, then leaves the row. `Shift+→` draws more rows of the group in hand, the one
+ * focus. `o` opens the pane's row's page, beside the pane only for now. Escape brings the focus
+ * back to the row from inside it or from the pane, then leaves the row. `Shift+→` draws more rows of the group in hand, the one
  * that holds the focus. A command is off while it has nothing to act on, so its key stays the
  * browser's.
  */
@@ -125,21 +127,23 @@ export function List({
   };
   const more = groups.find((group) => group.key === inHand && group.end !== undefined)?.key;
   const rows = () => [...(listRef.current?.querySelectorAll<HTMLElement>(ROW_FOCUS) ?? [])];
-  const selectedRow = () =>
-    listRef.current?.querySelector<HTMLElement>(`${ROW}[data-current] ${ROW_FOCUS}`) ?? null;
+  const selectedRow = () => pane?.selectedRow()?.querySelector<HTMLElement>(ROW_FOCUS) ?? null;
+  /** From the pane, brings the focus back to the selected row; says whether it did. */
+  const leavePane = () => {
+    if (place() !== "pane") return false;
+    selectedRow()?.focus();
+    return true;
+  };
   const move = (delta: 1 | -1) => {
     if (pane === undefined) {
       roveFocus(rows(), rowFocusOf(document.activeElement), delta);
       return;
     }
-    if (place() === "pane") selectedRow()?.focus();
+    leavePane();
     pane.step(delta);
   };
   const back = () => {
-    if (place() === "pane") {
-      selectedRow()?.focus();
-      return;
-    }
+    if (leavePane()) return;
     const row = rowFocusOf(document.activeElement);
     if (row === document.activeElement) row?.blur();
     else row?.focus();

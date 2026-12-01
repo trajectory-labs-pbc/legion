@@ -3,6 +3,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 
+import { ROW_FOCUS } from "@/parts/list";
 import { useFlags } from "@/stores/flags";
 import type { CredentialPendingRow, InboxRow, MyReplyRow } from "@/upstream/contract";
 import { appKeymap } from "@/upstream/keys";
@@ -272,9 +273,7 @@ describe("the reading pane", () => {
 
   /** The part of each row that takes the focus, in the list's order, and the index of the one the
    *  pane shows. */
-  const rowFocus = () => [
-    ...document.querySelectorAll<HTMLElement>('[data-slot="list-row-content"]'),
-  ];
+  const rowFocus = () => [...document.querySelectorAll<HTMLElement>(ROW_FOCUS)];
   const shown = () => rowFocus().findIndex((row) => row.getAttribute("aria-current") === "true");
   const key = (name: string) => press(appKeymap, name);
   /** The pane at 1440 px, where a step to an issue's ask reads the issue, which stays pending. */
@@ -356,13 +355,6 @@ describe("the reading pane", () => {
     expect(document.activeElement).toBe(document.body);
   });
 
-  /** Presses `name`, and says whether the app left it to the browser. */
-  const leftToBrowser = (name: string) => {
-    const event = new KeyboardEvent("keydown", { key: name, cancelable: true });
-    settle(() => appKeymap.handleKeyDown(event));
-    return !event.defaultPrevented;
-  };
-
   test("INB-109 the arrows read the focus as they are pressed: a focused row taken out of the page leaves them the browser's", async () => {
     setWidth(1024);
     await draw("/");
@@ -376,7 +368,7 @@ describe("the reading pane", () => {
     const next = row.nextSibling;
     parent.removeChild(row);
     try {
-      expect(leftToBrowser("ArrowDown")).toBe(true);
+      expect(key("ArrowDown")).toBe(false);
       expect(document.activeElement).not.toBe(rowFocus()[0]);
     } finally {
       parent.insertBefore(row, next);
