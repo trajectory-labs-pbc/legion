@@ -15,7 +15,7 @@ import {
 import { type InboxRowFacts, rowFacts } from "@/data/inbox/row";
 import { usePlainRowText } from "@/data/inbox/row-words";
 import { type DrawnGroup, type ReadingPaneSelection, rowMark } from "@/data/inbox/selection";
-import { List, type ListGroup } from "@/parts/list";
+import { List, type ListGroup, type ListPane } from "@/parts/list";
 import { NEEDS_YOU, NeedsYouMark } from "@/parts/needs-you";
 import { InboxRowView } from "./row";
 
@@ -102,8 +102,11 @@ function PlainInboxRow({
         now={now}
         owner={owner}
         preview={preview}
+        // Without the pane the row is no button, but `j` and `k` still move the focus to it.
         render={
-          selection === undefined ? undefined : (
+          selection === undefined ? (
+            <div tabIndex={-1} />
+          ) : (
             <button aria-current={selected ? "true" : undefined} type="button" />
           )
         }
@@ -161,11 +164,14 @@ export function InboxGroups({
   grouping,
   bands: { bands, toggleFold, showMore },
   selection,
+  pane,
 }: {
   list: InboxList;
   grouping: InboxGrouping;
   bands: ReturnType<typeof useInboxBands>;
   selection: RowSelection | undefined;
+  /** Beside the reading pane, what the list's keys move and open. */
+  pane?: ListPane;
 }): ReactNode {
   const now = new Date(list.now);
   const groups = bands.map(({ group, open, drawn, held }): ListGroup => {
@@ -210,5 +216,5 @@ export function InboxGroups({
         ),
     };
   });
-  return <List groups={groups} label="Inbox" onShowMore={showMore} />;
+  return <List groups={groups} label="Inbox" onShowMore={showMore} pane={pane} />;
 }

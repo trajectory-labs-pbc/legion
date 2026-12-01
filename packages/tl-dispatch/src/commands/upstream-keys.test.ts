@@ -15,6 +15,14 @@ import { UPSTREAM_LABELS } from "./upstream-labels";
 const upstream = upstreamKeyRegistrations();
 
 /**
+ * The upstream view a context's page draws in place of, by context: the page draws one or the
+ * other (the "New Inbox" flag), never both, so their keys never meet in the scope.
+ */
+const DRAWN_IN_PLACE_OF: Readonly<Partial<Record<string, string>>> = {
+  inbox: "../dispatch/web/src/features/inbox/Inbox.tsx",
+};
+
+/**
  * Each catalog key that clashes with a key an upstream page binds: one starts the other, which
  * the engine refuses in any scope, or both are one key in one scope, where the first registered
  * wins. Upstream's dialogs are left out of the second: global commands stop under them.
@@ -29,7 +37,10 @@ function clashesWithUpstream(
       for (const keys of command.keys ?? []) {
         const checker = keyChecker([keys]);
         for (const theirs of registrations) {
-          const sameScope = theirs.scope === context.scope && theirs.scope !== "dialog";
+          const sameScope =
+            theirs.scope === context.scope &&
+            theirs.scope !== "dialog" &&
+            theirs.file !== DRAWN_IN_PLACE_OF[context.name];
           if (refuses(checker, theirs.keys) || (sameScope && clashes(checker, theirs.keys))) {
             found.push(
               `${context.name}.${command.name} (${keys}) and ${theirs.file}:${theirs.line} (${theirs.keys})`
@@ -94,6 +105,26 @@ describe("upstream's key registrations", () => {
     ];
     expect(clashesWithUpstream(ours("issue"), theirs)).toEqual(["page.act (X) and page.tsx:1 (x)"]);
     expect(clashesWithUpstream(ours("board"), theirs)).toEqual([]);
+  });
+
+  test("the new Inbox's keys meet none of upstream's Inbox, which it is drawn in place of, but any other file of its scope", () => {
+    const inbox = (file: string): KeyRegistration[] => [
+      { file, line: 1, scope: "inbox", id: "next", label: "Next", keys: "j" },
+    ];
+    const ours: CommandContext[] = [
+      {
+        name: "inbox",
+        parent: "global",
+        scope: "inbox",
+        commands: [{ name: "next-row", label: "Next row", keys: ["j"] }],
+      },
+    ];
+    const upstreamInbox = "../dispatch/web/src/features/inbox/Inbox.tsx";
+    const readingPane = "../dispatch/web/src/features/inbox/ReadingPane.tsx";
+    expect(clashesWithUpstream(ours, inbox(upstreamInbox))).toEqual([]);
+    expect(clashesWithUpstream(ours, inbox(readingPane))).toEqual([
+      `inbox.next-row (j) and ${readingPane}:1 (j)`,
+    ]);
   });
 });
 

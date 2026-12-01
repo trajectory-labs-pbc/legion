@@ -68,6 +68,7 @@ export function InboxView({
   const [snoozing, onSnoozeLive] = useSnoozing();
   const bands = useInboxBands(ready, address.group, snoozing);
   const listRef = useRef<HTMLDivElement>(null);
+  const paneRef = useRef<HTMLElement>(null);
   const paneShown = useMediaQuery(READING_PANE_QUERY);
   const pane = useReadingPaneSelection({
     address,
@@ -120,6 +121,17 @@ export function InboxView({
               bands={bands}
               grouping={address.group}
               list={list.data}
+              pane={
+                paneShown
+                  ? {
+                      step: pane.step,
+                      region: paneRef,
+                      // The pane head's Open page, which upstream's `o` follows.
+                      openLink: () =>
+                        paneRef.current?.querySelector<HTMLElement>("[data-inbox-owner]") ?? null,
+                    }
+                  : undefined
+              }
               selection={paneShown ? pane : undefined}
             />
           ) : null}
@@ -145,6 +157,7 @@ export function InboxView({
           <aside
             aria-label="Reading pane"
             className="min-h-0 min-w-0 overflow-y-auto border-l border-border p-3"
+            ref={paneRef}
           >
             <ReadingPane
               onAnswered={pane.onAnswered}

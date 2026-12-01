@@ -3,7 +3,8 @@
 // upstream's again once the flag is off (the account menu's Flags, by keyboard). Upstream's Inbox
 // is the one that draws a row with its select checkbox (page.ts's `row`). The test also keeps the
 // new list's and the dialog's screenshots, light and dark, at each width the pull request's design
-// review reads (test-results, which CI uploads).
+// review reads (test-results, which CI uploads). A second test runs the new list's keys at two
+// widths, beside the reading pane and without it.
 import type { Locator, Page } from "@playwright/test";
 
 import { main, row } from "./page";
@@ -207,4 +208,61 @@ test("the New Inbox flag turns the new Inbox on, which stays after a reload, and
   await expect(account).toBeFocused();
   await expect(row(main(page), release)).toBeVisible();
   await expect(newView(page)).toHaveCount(0);
+});
+
+test("the new Inbox's j, k and arrows move the pane's row from 1280 px, and the focus under it", async ({
+  inbox,
+  page,
+}) => {
+  // Three rows of "Needs you", the newest first.
+  await inbox.ask("withOptions", "Which region takes the first wave?");
+  await inbox.ask("withOptions", "Which runner builds the image?");
+  await inbox.ask("withOptions", "Which week freezes the branch?");
+  await page.addInitScript(() =>
+    window.localStorage.setItem(
+      "tl-dispatch.flags",
+      JSON.stringify({ state: { set: { "new-inbox": true } }, version: 1 })
+    )
+  );
+  await page.setViewportSize({ height: 900, width: 1440 });
+  await inbox.open();
+  await expect(newView(page)).toBeVisible();
+  const rowNamed = (words: RegExp) => main(page).getByRole("button", { name: words });
+  const week = rowNamed(/Which week freezes the branch/);
+  const runner = rowNamed(/Which runner builds the image/);
+  const region = rowNamed(/Which region takes the first wave/);
+  await expect(week).toHaveAttribute("aria-current", "true");
+
+  // Beside the pane, j and k move the pane's row and its address, and the focus stays put.
+  await page.keyboard.press("j");
+  await expect(runner).toHaveAttribute("aria-current", "true");
+  await expect(page).toHaveURL(/[?&]item=/);
+  const atRunner = page.url();
+  await expect(runner).not.toBeFocused();
+  await page.keyboard.press("j");
+  await expect(region).toHaveAttribute("aria-current", "true");
+  expect(page.url()).not.toBe(atRunner);
+  await page.keyboard.press("k");
+  await expect(runner).toHaveAttribute("aria-current", "true");
+  // The arrows move it while the focus is in the list.
+  await runner.focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(week).toHaveAttribute("aria-current", "true");
+  await expect(runner).toBeFocused();
+
+  // Under 1280 px there is no pane: j and k move the focus over the rows, and Escape leaves them.
+  await page.setViewportSize({ height: 900, width: 1024 });
+  await expect(page.getByRole("complementary", { name: "Reading pane" })).toHaveCount(0);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  const rows = main(page).locator('[data-slot="list-row-content"]');
+  await page.keyboard.press("j");
+  await expect(rows.first()).toBeFocused();
+  await page.keyboard.press("j");
+  await expect(rows.nth(1)).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(rows.nth(2)).toBeFocused();
+  await page.keyboard.press("k");
+  await expect(rows.nth(1)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(rows.nth(1)).not.toBeFocused();
 });
