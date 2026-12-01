@@ -222,11 +222,11 @@ scan_with() {
 }
 mkdir "$work/rd"
 printf '%s\n' '{"id":42,"user":"github-actions[bot]"}' '{"id":43,"user":"a"}' > "$work/rd/review-comments.jsonl"
-# a.go's first hunk adds a line that reads like a file header.
+# m.go's first hunk adds a line that reads like a file header.
 cat > "$work/rd/diff.patch" << 'EOF'
-diff --git a/a.go b/a.go
---- a/a.go
-+++ b/a.go
+diff --git a/m.go b/m.go
+--- a/m.go
++++ b/m.go
 @@ -1,8 +1,10 @@ package a
 +++ b/z.go
 @@ -18,2 +20,2 @@ func f() {
@@ -236,25 +236,25 @@ diff --git a/b.go b/b.go
 @@ -40,2 +40,3 @@
 @@ -99,2 +100,2 @@
 EOF
-scan_with '{"summary":"Fine.","findings":[{"path":"a.go","line":3,"severity":"Minor","body":"Rename x."}]}'
+scan_with '{"summary":"Fine.","findings":[{"path":"m.go","line":3,"severity":"Minor","body":"Rename x."}]}'
 check "a clean review passes on" "$(is "$status:$([ -n "$review_out" ] && echo set)" 0:set)"
 check "the body starts with the verdict at the head" "$(is "$(jq -r '.body | split("\n")[0]' <<< "$review_out")" 'Verdict: APPROVE at abc')"
 check "a Minor finding is a line of the body, not a thread" \
-  "$(is "$(jq -r '.comments | length' <<< "$review_out"):$(contains "$(jq -r .body <<< "$review_out")" 'Minor\*\* `a.go:3`')" 0:true)"
-scan_with '{"summary":"Fine.","findings":[{"path":"a.go","line":3,"severity":"Medium","body":"The error is dropped."}]}'
-check "the folded body carries the finding that has a thread" "$(contains "$(jq -r .folded <<< "$review_out")" 'Medium\*\* `a.go:3`: The error is dropped.')"
+  "$(is "$(jq -r '.comments | length' <<< "$review_out"):$(contains "$(jq -r .body <<< "$review_out")" 'Minor\*\* `m.go:3`')" 0:true)"
+scan_with '{"summary":"Fine.","findings":[{"path":"m.go","line":3,"severity":"Medium","body":"The error is dropped."}]}'
+check "the folded body carries the finding that has a thread" "$(contains "$(jq -r .folded <<< "$review_out")" 'Medium\*\* `m.go:3`: The error is dropped.')"
 check "a Medium finding keeps the verdict APPROVE" "$(is "$(jq -r .verdict <<< "$review_out")" APPROVE)"
 check "a new Medium finding opens a thread on its line" \
-  "$(is "$(jq -c '.comments[0] | [.path, .line, .side]' <<< "$review_out")" '["a.go",3,"RIGHT"]')"
-scan_with '{"summary":"Bad.","findings":[{"path":"a.go","line":3,"severity":"High","body":"The token leaks."}]}'
+  "$(is "$(jq -c '.comments[0] | [.path, .line, .side]' <<< "$review_out")" '["m.go",3,"RIGHT"]')"
+scan_with '{"summary":"Bad.","findings":[{"path":"m.go","line":3,"severity":"High","body":"The token leaks."}]}'
 check "a High finding makes the verdict CHANGES and opens a thread" \
   "$(is "$(jq -r '"\(.verdict):\(.comments | length)"' <<< "$review_out")" CHANGES:1)"
-scan_with '{"summary":"Still.","findings":[{"path":"a.go","line":3,"severity":"High","body":"Still dropped.","earlier_comment_id":42}]}'
+scan_with '{"summary":"Still.","findings":[{"path":"m.go","line":3,"severity":"High","body":"Still dropped.","earlier_comment_id":42}]}'
 check "a finding an earlier comment raised opens no second thread" \
   "$(is "$(jq -r '.comments | length' <<< "$review_out"):$(contains "$(jq -r .body <<< "$review_out")" 'still stands, comment 42')" 0:true)"
-scan_with '{"summary":"Still.","findings":[{"path":"a.go","line":3,"severity":"Medium","body":"x","earlier_comment_id":43},{"path":"a.go","line":4,"severity":"Medium","body":"y","earlier_comment_id":99}]}'
+scan_with '{"summary":"Still.","findings":[{"path":"m.go","line":3,"severity":"Medium","body":"x","earlier_comment_id":43},{"path":"m.go","line":4,"severity":"Medium","body":"y","earlier_comment_id":99}]}'
 check "an id that names no comment of this workflow opens a thread" "$(is "$(jq -r '.comments | length' <<< "$review_out")" 2)"
-scan_with '{"summary":"Fine.","findings":[{"path":"b.go","line":60,"severity":"Medium","body":"x"},{"path":"a.go","line":21,"severity":"Medium","body":"y"}]}'
+scan_with '{"summary":"Fine.","findings":[{"path":"b.go","line":60,"severity":"Medium","body":"x"},{"path":"m.go","line":21,"severity":"Medium","body":"y"}]}'
 check "a finding on a line no hunk shows opens its thread on the nearest hunk line" \
   "$(is "$(jq -c '.comments[0] | [.line, .body]' <<< "$review_out")" '[42,"**Medium** (line 60, which the diff does not show): x"]')"
 check "a line in a later hunk keeps its line after a line that reads like a header" "$(is "$(jq -r '.comments[1].line' <<< "$review_out")" 21)"
@@ -263,7 +263,7 @@ check "a finding on a file the diff does not change keeps its line" "$(is "$(jq 
 scan_with '{"summary":"Made by acmecorp.","findings":[]}'
 check "a private term withholds the review" "$(is "$status:$review_out" 1:)"
 check "the refusal prints no term" "$(is "$(contains "$out" acmecorp)" false)"
-scan_with '{"summary":"Fine.","findings":[{"path":"a.go","line":1,"severity":"Minor","body":"See ACME-12."}]}'
+scan_with '{"summary":"Fine.","findings":[{"path":"m.go","line":1,"severity":"Minor","body":"See ACME-12."}]}'
 check "a private issue key withholds the review" "$(is "$status:$review_out" 1:)"
 # The token fixtures are put together at run time, so this file holds no token-shaped text.
 jwt_part() { printf 'ey%s' "J$1"; }
@@ -273,7 +273,7 @@ scan_with "{\"summary\":\"Token $(printf 'sk-%s-oat01-abcdefghijkl' ant)\",\"fin
 check "an Anthropic token withholds the review" "$(is "$status:$review_out" 1:)"
 scan_with '{"summary":"?","findings":"none"}'
 check "an answer outside the schema fails" "$(is "$status:$(outvar review)" 1:)"
-scan_with '{"summary":"?","findings":[{"path":"a.go","line":1,"severity":"Critical","body":"x"}]}'
+scan_with '{"summary":"?","findings":[{"path":"m.go","line":1,"severity":"Critical","body":"x"}]}'
 check "a severity outside the schema fails" "$(is "$status:$(outvar review)" 1:)"
 scan_with null
 check "a session with no review fails" "$(is "$status:$(outvar review)" 1:)"
@@ -283,7 +283,7 @@ check "no execution file fails" "$(is "$status" 1)"
 echo "post"
 cd "$work/cwd"
 approve='{"verdict":"APPROVE","body":"Verdict: APPROVE at abc","folded":"Verdict: APPROVE at abc","comments":[]}'
-changes='{"verdict":"CHANGES","body":"Verdict: CHANGES at abc","folded":"Verdict: CHANGES at abc folded a.go:3","comments":[{"path":"a.go","line":3,"side":"RIGHT","body":"x"}]}'
+changes='{"verdict":"CHANGES","body":"Verdict: CHANGES at abc","folded":"Verdict: CHANGES at abc folded m.go:3","comments":[{"path":"m.go","line":3,"side":"RIGHT","body":"x"}]}'
 run post DECISION=pass REASON=sync
 check "a pass posts nothing and passes" "$(is "$status:$(wc -c < "$work/gh.log")" 0:0)"
 run post DECISION=fail REASON='not a member'
@@ -303,7 +303,7 @@ medium=$(jq -c '.verdict = "APPROVE"' <<< "$changes")
 touch "$work/refuse-once"
 run post DECISION=review MODEL_RESULT=success REVIEW="$medium" PR_NUMBER=7 HEAD_SHA=abc
 check "a refused inline comment is posted in the body, fails and is not recorded" \
-  "$(is "$status:$(grep -c '^gh api' "$work/gh.log"):$(contains "$(tail -n 2 "$work/gh.log")" '"body":"Verdict: CHANGES at abc folded a.go:3"}'):$([ -e fork-review-verdict ] && echo recorded)" 1:2:true:)"
+  "$(is "$status:$(grep -c '^gh api' "$work/gh.log"):$(contains "$(tail -n 2 "$work/gh.log")" '"body":"Verdict: CHANGES at abc folded m.go:3"}'):$([ -e fork-review-verdict ] && echo recorded)" 1:2:true:)"
 cd "$script_dir"
 
 echo "workflow"
