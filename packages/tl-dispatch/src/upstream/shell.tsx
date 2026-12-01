@@ -29,6 +29,8 @@ export {
   useMarginDrawsSlot,
   useMarginSlotFill,
 } from "@upstream-dispatch/features/issue-page/margin-slot";
+// Draws nothing: it keeps `?issue_page=new` on the moves and links within that issue.
+export { KeepNewIssuePage } from "@upstream-dispatch/features/issue-page/new-page-parameter";
 export {
   ShortcutHelpOpener,
   useShortcutHelpOpener,

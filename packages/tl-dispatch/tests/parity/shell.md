@@ -65,3 +65,4 @@ The package's README, "Checks", has the rules.
 | SHL-44 | Issue frame | The outline issue page's frame and icon rail | | |
 | SHL-45 | Layout | On a phone, the Inbox's own bar in the top bar's place once the Inbox draws it (`ShellNavigation`'s `hold`) | | |
 | SHL-46 | Routes | Where the reader draws today's issue page, an address only the new page knows (`unknownToShell`) names no issue and no project: no sidebar row is the page, and a new issue preselects no project | | |
+| SHL-47 | Providers | `KeepNewIssuePage`: `?issue_page=new` kept on the moves and links within that issue | | |
