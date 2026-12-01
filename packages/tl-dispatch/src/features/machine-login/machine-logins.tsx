@@ -199,14 +199,8 @@ function LoginRows({
           <TruncatedText text={machineName(login)} />
           <SignInLines login={login} />
           {login.expired ? (
-            <span
-              className={textVariants({
-                className: "block truncate",
-                size: "caption",
-                tone: "muted",
-              })}
-            >
-              expired, sessions still running
+            <span className={SUB_LINE}>
+              <TruncatedText text="expired, sessions still running" />
             </span>
           ) : null}
         </TableCell>
