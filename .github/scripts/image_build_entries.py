@@ -74,6 +74,20 @@ WEB_BUILDS = [
     ("bundle", "packages/dispatch", "web/vite.config.ts", ["--target", "bun", "--packages", "external"]),
 ]
 
+# The fork's envoy image's web stage (packages/tl-dispatch/docker/Dockerfile): the UI package's
+# link script, run in packages/ui and again from packages/tl-dispatch, then Vite's build of the
+# fork's app. The app imports the dashboard's markdown and diagram modules, whose Web Workers
+# Vite bundles on their own, so each is a row, as in WEB_BUILDS; so is the app's config.
+TL_DISPATCH_LINK = [("bundle", "packages/ui", "scripts/link-root-packages.ts", ["--target", "bun"])]
+TL_DISPATCH_BUILDS = [
+    ("bundle", "packages/tl-dispatch", "src/main.tsx", ["--target", "browser", "--conditions", "bun"]),
+    ("bundle", "packages/dispatch", "web/src/features/refs/markdown-parse.worker.ts",
+     ["--target", "browser", "--conditions", "bun"]),
+    ("bundle", "packages/dispatch", "web/src/features/refs/mermaid-render.worker.ts",
+     ["--target", "browser", "--conditions", "bun"]),
+    ("bundle", "packages/tl-dispatch", "vite.config.ts", ["--target", "bun", "--packages", "external"]),
+]
+
 STAGES = [
     ("packages/daemon/docker/worker.Dockerfile", "plugin", "/repo", "dist/envoy.js", PI_ENVOY_BUILDS),
     ("packages/daemon/docker/worker.Dockerfile", "plugin", "/repo", "dist/legion.js", PI_LEGION_BUILDS),
@@ -81,4 +95,9 @@ STAGES = [
     ("packages/envoy/docker/Dockerfile", "web", "/repo", "bun run gen:go",
      [("bundle", "packages/contracts", "scripts/gen-go.ts", ["--target", "bun"])]),
     ("packages/envoy/docker/Dockerfile", "web", "/repo", "bun run build:web", WEB_BUILDS),
+    ("packages/tl-dispatch/docker/Dockerfile", "web", "/repo", "bun scripts/link-root-packages.ts",
+     TL_DISPATCH_LINK),
+    ("packages/tl-dispatch/docker/Dockerfile", "web", "/repo", "bun ../ui/scripts/link-root-packages.ts",
+     TL_DISPATCH_LINK),
+    ("packages/tl-dispatch/docker/Dockerfile", "web", "/repo", "bun run build", TL_DISPATCH_BUILDS),
 ]
