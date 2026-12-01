@@ -47,7 +47,7 @@ export interface UpstreamInboxParts {
 }
 
 /**
- * The new Inbox, which the preview draws: the header, upstream's credential requests and its
+ * The new Inbox, which the "New Inbox" flag draws: the header, upstream's credential requests and its
  * Blocked on you, the list of the address with its groups, and from 1280 px upstream's reading
  * pane beside the list, on the row a click selects. The Dismissed view comes next. The pane has
  * no Dismiss on a thread and registers no hand-on with the list yet: the page gives upstream's

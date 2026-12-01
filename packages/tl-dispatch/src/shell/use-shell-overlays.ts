@@ -4,7 +4,6 @@ import { NAV_DESTINATIONS } from "@/commands/destinations";
 import { type ShortcutsSheetState, useShortcutsSheet } from "@/commands/use-shortcuts-sheet";
 import { usePageNavigate } from "@/navigation/hooks";
 import { routes } from "@/navigation/routes";
-import { useInboxPreview } from "@/stores/inbox-preview";
 import type { ShellNavigation } from "@/upstream/shell";
 import { useGlobalCommands } from "./global-commands";
 import type { ShellLayout } from "./use-shell-layout";
@@ -25,6 +24,8 @@ interface ShellOverlays {
   closeSearch: () => void;
   createOpen: boolean;
   closeCreate: () => void;
+  flagsOpen: boolean;
+  setFlagsOpen: (open: boolean) => void;
   inboxDrawerOpen: boolean;
   closeInboxDrawer: () => void;
   shortcuts: ShortcutsSheetState;
@@ -42,6 +43,7 @@ export function useShellOverlays(
   const [inboxDrawerOpen, setInboxDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [flagsOpen, setFlagsOpen] = useState(false);
   const shortcuts = useShortcutsSheet();
   const { setOpen: setShortcutsOpen } = shortcuts;
   // A context value: a new function each render would redraw every reader.
@@ -64,10 +66,8 @@ export function useShellOverlays(
       setNavigationOpen(false);
       run(...args);
     };
-  const inboxPreview = useInboxPreview();
   useGlobalCommands({
-    previewInbox: inboxPreview.on ? undefined : closing(() => inboxPreview.turn(true)),
-    leaveInboxPreview: inboxPreview.on ? closing(() => inboxPreview.turn(false)) : undefined,
+    openFlags: closing(() => setFlagsOpen(true)),
     openSearch: closing(() => setSearchOpen(true)),
     toggleShortcuts: shortcuts.toggle,
     createIssue: closing(() => setCreateOpen(true)),
@@ -115,6 +115,8 @@ export function useShellOverlays(
     closeSearch: () => setSearchOpen(false),
     createOpen,
     closeCreate: () => setCreateOpen(false),
+    flagsOpen,
+    setFlagsOpen,
     inboxDrawerOpen,
     closeInboxDrawer: () => setInboxDrawerOpen(false),
     shortcuts,

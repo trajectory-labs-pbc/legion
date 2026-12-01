@@ -1,8 +1,9 @@
-// Check `inbox-preview`, the page's part: upstream's Inbox until the palette's command turns the
-// preview on, the new Inbox at once and after a reload, and upstream's again after the command
-// that leaves it. Upstream's Inbox is the one that draws a row with its select checkbox
-// (page.ts's `row`). The test also keeps the new list's screenshots, light and dark, at each width
-// the pull request's design review reads (test-results, which CI uploads).
+// Check the Inbox page's preview: upstream's Inbox until the New Inbox flag is turned on
+// in the Flags dialog (the palette's Flags), the new Inbox at once and after a reload, and
+// upstream's again once the flag is off (the account menu's Flags, by keyboard). Upstream's Inbox
+// is the one that draws a row with its select checkbox (page.ts's `row`). The test also keeps the
+// new list's and the dialog's screenshots, light and dark, at each width the pull request's design
+// review reads (test-results, which CI uploads).
 import type { Locator, Page } from "@playwright/test";
 
 import { main, row } from "./page";
@@ -21,6 +22,9 @@ async function paletteActions(page: Page, words: string) {
   return dialog.getByRole("group", { name: "Actions" });
 }
 
+const flagsDialog = (page: Page) => page.getByRole("dialog", { name: "Flags" });
+const newInboxSwitch = (page: Page) => flagsDialog(page).getByRole("switch", { name: "New Inbox" });
+
 /** Runs `option` with the keyboard: arrows down to it, then Enter. */
 async function runWithKeys(page: Page, option: Locator) {
   const input = page.getByRole("combobox", { name: "Search" });
@@ -34,7 +38,7 @@ async function runWithKeys(page: Page, option: Locator) {
   await input.press("Enter");
 }
 
-test("the palette turns the new Inbox on, which stays after a reload, and off again", async ({
+test("the New Inbox flag turns the new Inbox on, which stays after a reload, and off again", async ({
   inbox,
   page,
 }, testInfo) => {
@@ -54,9 +58,21 @@ test("the palette turns the new Inbox on, which stays after a reload, and off ag
   await expect(row(main(page), release)).toBeVisible();
   await expect(newView(page)).toHaveCount(0);
 
-  let actions = await paletteActions(page, "preview");
-  await expect(actions.getByRole("option", { name: "Leave the Inbox preview" })).toHaveCount(0);
-  await actions.getByRole("option", { name: "Preview the new Inbox" }).click();
+  const actions = await paletteActions(page, "flags");
+  await runWithKeys(page, actions.getByRole("option", { exact: true, name: "Flags" }));
+  await expect(newInboxSwitch(page)).toHaveAttribute("aria-checked", "false");
+  for (const colorScheme of SCHEMES) {
+    await page.emulateMedia({ colorScheme });
+    await page.screenshot({
+      animations: "disabled",
+      path: testInfo.outputPath(`flags-dialog-1440-${colorScheme}.png`),
+    });
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+  await newInboxSwitch(page).click();
+  await expect(newInboxSwitch(page)).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+  await expect(flagsDialog(page)).toHaveCount(0);
   await expect(newView(page)).toBeVisible();
   await expect(row(main(page), release)).toHaveCount(0);
   await expect(page.getByText(release.text).first()).toBeVisible();
@@ -173,9 +189,22 @@ test("the palette turns the new Inbox on, which stays after a reload, and off ag
   await fold.click();
   await page.emulateMedia({ colorScheme: "light" });
 
-  actions = await paletteActions(page, "preview");
-  await expect(actions.getByRole("option", { name: "Preview the new Inbox" })).toHaveCount(0);
-  await runWithKeys(page, actions.getByRole("option", { name: "Leave the Inbox preview" }));
+  // The account menu's Flags, then the switch by keyboard: Tab to it and Space.
+  const account = page.getByRole("button", { name: /^Signed in as/ });
+  await account.click();
+  await page.getByRole("menuitem", { name: "Flags" }).click();
+  await expect(flagsDialog(page)).toBeVisible();
+  for (let step = 0; step < 10; step += 1) {
+    if (await newInboxSwitch(page).evaluate((node) => node === document.activeElement)) break;
+    await page.keyboard.press("Tab");
+  }
+  await expect(newInboxSwitch(page)).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(newInboxSwitch(page)).toHaveAttribute("aria-checked", "false");
+  await page.keyboard.press("Escape");
+  await expect(flagsDialog(page)).toHaveCount(0);
+  // Focus goes back to the account button the menu was opened from.
+  await expect(account).toBeFocused();
   await expect(row(main(page), release)).toBeVisible();
   await expect(newView(page)).toHaveCount(0);
 });

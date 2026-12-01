@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { act, screen } from "@testing-library/react";
 
-import { useInboxPreview } from "@/stores/inbox-preview";
+import { useFlags } from "@/stores/flags";
 import { renderApp } from "../../../tests/app";
 import { INBOX_READS, inboxReads } from "../../../tests/inbox";
 import { answerReads } from "../../../tests/network";
@@ -14,12 +14,12 @@ afterEach(() => {
 });
 
 describe("the Inbox page", () => {
-  test("draws upstream's Inbox until the preview is on, then the new one at once", async () => {
+  test("draws upstream's Inbox until the New Inbox flag is on, then the new one at once", async () => {
     answerReads(INBOX_READS, inboxReads());
     mounted.push(renderApp(<InboxPage />, { client: signedInClient() }));
     expect(document.querySelector("[data-upstream-view]")).not.toBeNull();
     expect(screen.queryByRole("navigation", { name: "Inbox views" })).toBeNull();
-    act(() => useInboxPreview.getState().turn(true));
+    act(() => useFlags.getState().turn("new-inbox", true));
     // Each read of the new list has landed once it says what an empty list says.
     expect(await screen.findByText("Nothing needs you")).toBeDefined();
     expect(screen.getByRole("navigation", { name: "Inbox views" })).toBeDefined();
