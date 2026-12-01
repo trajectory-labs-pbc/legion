@@ -1,6 +1,6 @@
 // Upstream's features/credentials/MachineLoginsSection.test.tsx, against the rebuilt list.
 // Changed from upstream, MLS-01 to MLS-08: Revoke asks in a dialog, not the browser's confirm. Its
-// title names the machine; its description names the credential and what the revoke ends.
+// title is upstream's question; its description names the credential and what the revoke ends.
 import { expect, jest, spyOn, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
@@ -231,7 +231,7 @@ test("MLS-03 the machine-login page lists the viewer's machine logins, and Revok
     const question = await ask(
       user,
       devboxRow,
-      "Revoke devbox.example.com?",
+      "Revoke the machine login for devbox.example.com?",
       "Credential cred-devbox. Every agent session it started loses its secrets at once, and the machine needs a new login."
     );
     // Focus starts on Cancel, the answer that changes nothing.
@@ -284,7 +284,7 @@ test("MLS-04 a service's login someone else approved is listed by its service an
     await ask(
       user,
       daemonRow,
-      "Revoke legion-daemon on cluster.example.com?",
+      "Revoke the machine login for legion-daemon on cluster.example.com?",
       "Credential cred-daemon. Every session it started, its worker pods included, ends at once."
     );
     await confirmRevoke(user);
@@ -326,7 +326,7 @@ test("MLS-05 a service's login from a broker that sends no subject is shown as o
     await ask(
       user,
       row,
-      "Revoke legion-daemon on cluster.example.com?",
+      "Revoke the machine login for legion-daemon on cluster.example.com?",
       "Credential cred-daemon. Every session it started, its worker pods included, ends at once."
     );
   } finally {
@@ -363,7 +363,7 @@ test("MLS-06 a service's token login names its ServiceAccount, and its Revoke sa
     await ask(
       user,
       row,
-      "Revoke legion-daemon on legion-system/legion-daemon-legion?",
+      "Revoke the machine login for legion-daemon on legion-system/legion-daemon-legion?",
       "Credential cred-token. Every session it started, its worker pods included, ends at once, and a running pod stays without secrets until it is replaced; legion-daemon logs in again with its Kubernetes token, for the pods it launches next, unless system:serviceaccount:legion-system:legion-daemon-legion is removed from the broker's BROKER_SERVICE_LOGINS."
     );
     expect(revokeMachineLogin).not.toHaveBeenCalled();
@@ -414,7 +414,7 @@ test("MLS-07 a person's pod login reads as the viewer's own pod, and its Revoke 
     await ask(
       user,
       podRow,
-      "Revoke people/ada (your pod)?",
+      "Revoke the machine login for people/ada (your pod)?",
       "Credential cred-ada-pod. Every session it started ends at once. The pod logs in again with its token, under a new login, while the broker's BROKER_SERVICE_LOGINS names its Kubernetes account, and that login is yours while BROKER_POD_OPERATORS maps the account to you."
     );
     expect(revokeMachineLogin).not.toHaveBeenCalled();
@@ -459,7 +459,7 @@ test("MLS-08 two logins of one service on one host are told apart by their crede
     await ask(
       user,
       copyRow,
-      "Revoke legion-daemon on cluster.example.com?",
+      "Revoke the machine login for legion-daemon on cluster.example.com?",
       "Credential cred-copy. Every session it started, its worker pods included, ends at once."
     );
     await confirmRevoke(user);
