@@ -6,6 +6,9 @@ import { api } from "@/upstream/api";
 import { renderApp } from "../../../tests/app";
 import { MachineLoginRoute } from "./page";
 
+/** The capabilities answer, which the reads below hold back. */
+type Capabilities = Awaited<ReturnType<typeof api.getCredentialCapabilities>>;
+
 function renderRoute(): HTMLElement {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return renderApp(<MachineLoginRoute />, { path: "/credentials/machine", client: queryClient })
@@ -47,7 +50,7 @@ test("MLR-02 a Dispatch with the device grant shows the machine login page", asy
 });
 
 test("MLR-03 the route shows a page skeleton after 200 ms while the capabilities answer is out", async () => {
-  const answer = Promise.withResolvers<{ dispatch_sign_in: boolean; machine_code_page: boolean }>();
+  const answer = Promise.withResolvers<Capabilities>();
   const capabilities = spyOn(api, "getCredentialCapabilities").mockReturnValue(answer.promise);
   const logins = spyOn(api, "getMachineLogins").mockResolvedValue({ credentials: [] });
   try {
@@ -67,7 +70,7 @@ test("MLR-03 the route shows a page skeleton after 200 ms while the capabilities
 });
 
 test("MLR-05 the logins list is read beside the capabilities read, not after the page mounts", async () => {
-  const answer = Promise.withResolvers<{ dispatch_sign_in: boolean; machine_code_page: boolean }>();
+  const answer = Promise.withResolvers<Capabilities>();
   const capabilities = spyOn(api, "getCredentialCapabilities").mockReturnValue(answer.promise);
   const logins = spyOn(api, "getMachineLogins").mockResolvedValue({ credentials: [] });
   try {
@@ -85,7 +88,7 @@ test("MLR-05 the logins list is read beside the capabilities read, not after the
 });
 
 test("MLR-04 a failed capabilities read says so; Retry asks again and keeps the focus", async () => {
-  const again = Promise.withResolvers<{ dispatch_sign_in: boolean; machine_code_page: boolean }>();
+  const again = Promise.withResolvers<Capabilities>();
   const capabilities = spyOn(api, "getCredentialCapabilities")
     .mockRejectedValueOnce(new Error("broker down"))
     .mockReturnValueOnce(again.promise);
