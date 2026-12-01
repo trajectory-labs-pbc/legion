@@ -4,8 +4,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError, api, NetworkError } from "@/upstream/api";
-import type { RecordResponse } from "@/upstream/contract";
+import type { DecisionResponse, RecordResponse } from "@/upstream/contract";
 import { stoppedWriteNote } from "@/upstream/writes";
+import { lookUpCode } from "../../../tests/machine-logins";
 import { MemoryNavigationProvider } from "../../../tests/navigation";
 import {
   keyedAttempt,
@@ -16,9 +17,11 @@ import {
 import { MachineLoginPage } from "./machine-login-page";
 
 function machineRecord(overrides: Partial<RecordResponse> = {}): RecordResponse {
+  const { dispatch_scopes = null, ...rest } = overrides;
   return {
     approver: "ada",
     decided: null,
+    dispatch_scopes,
     enrollment: null,
     expires_at: "2026-09-27T01:00:00Z",
     identifiers: ["worker-7.example.com"],
@@ -31,7 +34,7 @@ function machineRecord(overrides: Partial<RecordResponse> = {}): RecordResponse 
     service: null,
     session: { enrollment: null, request: null },
     state: "pending",
-    ...overrides,
+    ...rest,
   };
 }
 
@@ -346,5 +349,287 @@ test("MLP-09 Look up waits for a code, keeps the focus while it is out, and a re
     cleanup();
     lookup.mockRestore();
     getMachineLogins.mockRestore();
+  }
+});
+
+/** Stubs the lookup of `record`, an empty logins list, and an approval `approve` answers. */
+function stubSignIn(
+  record: RecordResponse,
+  approve: () => Promise<DecisionResponse> = async () => ({
+    credential_id: "cred-9",
+    state: "approved",
+  })
+) {
+  const lookup = spyOn(api, "lookupMachineCredential").mockResolvedValue(record);
+  const logins = spyOn(api, "getMachineLogins").mockResolvedValue({ credentials: [] });
+  const approval = spyOn(api, "approveCredentialRecord").mockImplementation(approve);
+  return {
+    approval,
+    restore: () => {
+      cleanup();
+      lookup.mockRestore();
+      logins.mockRestore();
+      approval.mockRestore();
+    },
+  };
+}
+
+test("MLP-11 a Dispatch sign-in shows its asked scopes and sends the ticked subset", async () => {
+  const user = userEvent.setup();
+  const { approval, restore } = stubSignIn(machineRecord({ dispatch_scopes: ["person"] }));
+  try {
+    renderPage();
+    await lookUpCode(user);
+
+    const person = await screen.findByRole("checkbox", { name: "Act as you" });
+    expect(person).toBeChecked();
+    expect(
+      screen.getByText(
+        "Whatever is ticked, approving lets this session or tool write in Dispatch and work on Envoy as its own session within your projects, and it reads no secret; Act as you adds acting as you."
+      )
+    ).toBeDefined();
+
+    await user.click(person);
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+    await waitFor(() =>
+      expect(approval).toHaveBeenCalledWith(
+        "req-2",
+        { code: "ABCD-1234", scopes: [] },
+        keyedAttempt
+      )
+    );
+  } finally {
+    restore();
+  }
+});
+
+test("MLP-12 an approved Dispatch sign-in names the scopes Approve sent, not the ones it asked", async () => {
+  const user = userEvent.setup();
+  const { restore } = stubSignIn(machineRecord({ dispatch_scopes: ["person"] }));
+  try {
+    renderPage();
+    await lookUpCode(user);
+    await user.click(await screen.findByRole("checkbox", { name: "Act as you" }));
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+
+    expect(
+      await screen.findByText(
+        "Approved. worker-7.example.com is signed in to Dispatch with no scope."
+      )
+    ).toBeDefined();
+  } finally {
+    restore();
+  }
+});
+
+// A sign-in's reason tells it from another sign-in of the same host, so its decided view names it.
+test("MLP-13 an approved Dispatch sign-in with a reason names it beside its host", async () => {
+  const user = userEvent.setup();
+  const { restore } = stubSignIn(
+    machineRecord({ dispatch_scopes: ["person"], reason: "the release tool" })
+  );
+  try {
+    renderPage();
+    await lookUpCode(user);
+    await user.click(await screen.findByRole("button", { name: "Approve" }));
+
+    expect(
+      await screen.findByText(
+        "Approved. worker-7.example.com (the release tool) is signed in to Dispatch with Act as you."
+      )
+    ).toBeDefined();
+  } finally {
+    restore();
+  }
+});
+
+// The success view names the scopes the press carried: a box unticked while the approval is still
+// out changes neither the request nor what the view says once it is answered.
+test("MLP-14 an approval still out keeps the scopes its press sent, whatever the boxes hold after", async () => {
+  const user = userEvent.setup();
+  // Held, and given inside `act` after the press, as docs/testing.md ("The act rule of a Dispatch
+  // unit test") says.
+  const decided = Promise.withResolvers<DecisionResponse>();
+  const { approval, restore } = stubSignIn(
+    machineRecord({ dispatch_scopes: ["person"] }),
+    () => decided.promise
+  );
+  try {
+    renderPage();
+    await lookUpCode(user);
+    const person = await screen.findByRole("checkbox", { name: "Act as you" });
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+    await waitFor(() =>
+      expect(approval).toHaveBeenCalledWith(
+        "req-2",
+        { code: "ABCD-1234", scopes: ["person"] },
+        keyedAttempt
+      )
+    );
+
+    await user.click(person);
+    await act(async () => {
+      decided.resolve({ credential_id: "cred-9", state: "approved" });
+    });
+
+    expect(
+      await screen.findByText(
+        "Approved. worker-7.example.com is signed in to Dispatch with Act as you."
+      )
+    ).toBeDefined();
+    expect(approval).toHaveBeenCalledTimes(1);
+  } finally {
+    restore();
+  }
+});
+
+// A broker newer than this page may take a scope the page has no words for. The page draws the
+// word as itself, unticked, so the person never approves a scope the page did not show them.
+test("MLP-15 a Dispatch sign-in's unknown scope shows as its word, unticked, and is sent only once ticked", async () => {
+  const user = userEvent.setup();
+  const { approval, restore } = stubSignIn(
+    machineRecord({ dispatch_scopes: ["person", "triage"] })
+  );
+  try {
+    renderPage();
+    await lookUpCode(user);
+
+    const person = await screen.findByRole("checkbox", { name: "Act as you" });
+    const triage = screen.getByRole("checkbox", { name: "triage" });
+    expect(person).toBeChecked();
+    expect(triage).not.toBeChecked();
+    expect(triage).toHaveAccessibleDescription(
+      "This page does not know what this scope allows: tick it only if you do."
+    );
+
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+    await waitFor(() =>
+      expect(approval).toHaveBeenCalledWith(
+        "req-2",
+        { code: "ABCD-1234", scopes: ["person"] },
+        keyedAttempt
+      )
+    );
+    expect(
+      await screen.findByText(
+        "Approved. worker-7.example.com is signed in to Dispatch with Act as you."
+      )
+    ).toBeDefined();
+  } finally {
+    restore();
+  }
+});
+
+// p0 lets the session make work P0, which the person gives one sign-in only by ticking it: the
+// page draws it in its Settings words and unticked, though the sign-in asked for it.
+test("MLP-16 a Dispatch sign-in asking for p0 draws it unticked, and Approve without ticking it sends no p0", async () => {
+  const user = userEvent.setup();
+  const { approval, restore } = stubSignIn(machineRecord({ dispatch_scopes: ["p0", "person"] }));
+  try {
+    renderPage();
+    await lookUpCode(user);
+
+    const p0 = await screen.findByRole("checkbox", { name: "Set P0" });
+    expect(p0).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Act as you" })).toBeChecked();
+    expect(p0).toHaveAccessibleDescription(
+      "Makes work P0: sets P0, or moves, clears or files work under a P0 issue."
+    );
+
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+    await waitFor(() =>
+      expect(approval).toHaveBeenCalledWith(
+        "req-2",
+        { code: "ABCD-1234", scopes: ["person"] },
+        keyedAttempt
+      )
+    );
+    expect(
+      await screen.findByText(
+        "Approved. worker-7.example.com is signed in to Dispatch with Act as you."
+      )
+    ).toBeDefined();
+  } finally {
+    restore();
+  }
+});
+
+// The control of the row above: the same sign-in, with the person ticking p0, sends it.
+test("MLP-17 a Dispatch sign-in's p0, once its person ticks it, is sent with the approval", async () => {
+  const user = userEvent.setup();
+  const { approval, restore } = stubSignIn(machineRecord({ dispatch_scopes: ["p0", "person"] }));
+  try {
+    renderPage();
+    await lookUpCode(user);
+
+    const p0 = await screen.findByRole("checkbox", { name: "Set P0" });
+    await user.click(p0);
+    expect(p0).toBeChecked();
+
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+    await waitFor(() =>
+      expect(approval).toHaveBeenCalledWith(
+        "req-2",
+        { code: "ABCD-1234", scopes: ["person", "p0"] },
+        keyedAttempt
+      )
+    );
+    expect(
+      await screen.findByText(
+        "Approved. worker-7.example.com is signed in to Dispatch with Act as you, Set P0."
+      )
+    ).toBeDefined();
+  } finally {
+    restore();
+  }
+});
+
+// With no box to tick, the page says nothing of what is ticked and nothing of Act as you.
+test("MLP-18 a Dispatch sign-in that asks for no scope says so, and only what approving it allows", async () => {
+  const user = userEvent.setup();
+  const { restore } = stubSignIn(machineRecord({ dispatch_scopes: [] }));
+  try {
+    renderPage();
+    await lookUpCode(user);
+
+    expect(await screen.findByText("It asks for no scope.")).toBeDefined();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(
+      screen.getByText(
+        "Approving lets this session or tool write in Dispatch and work on Envoy as its own session within your projects, and it reads no secret."
+      )
+    ).toBeDefined();
+    expect(screen.queryByText(/Whatever is ticked/)).toBeNull();
+    expect(screen.queryByText(/Act as you/)).toBeNull();
+  } finally {
+    restore();
+  }
+});
+
+// A sign-in looked up once decided carries the scopes it asked for, not the ones approved, so its
+// line names the asked scopes as asked and sends the person to the list that names the approved.
+test("MLP-19 a Dispatch sign-in looked up once approved names what it asked for, not what was approved", async () => {
+  const user = userEvent.setup();
+  const { restore } = stubSignIn(
+    machineRecord({
+      decided: { at: "2026-09-27T00:05:00Z", credential_id: "cred-9", event: "approved" },
+      dispatch_scopes: ["person"],
+      state: "approved",
+    })
+  );
+  try {
+    renderPage();
+    await lookUpCode(user);
+
+    expect(
+      await screen.findByText(
+        "Approved. worker-7.example.com is signed in to Dispatch. It asked for Act as you; Machine logins below names the scopes approved."
+      )
+    ).toBeDefined();
+    expect(
+      screen.getByRole("heading", { name: "worker-7.example.com asked to sign in to Dispatch" })
+    ).toBeDefined();
+  } finally {
+    restore();
   }
 });

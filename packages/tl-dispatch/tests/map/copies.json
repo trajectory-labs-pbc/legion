@@ -438,15 +438,19 @@
     "file": "packages/dispatch/web/src/features/credentials/CredentialDecisionButtons.tsx",
     "part": "*",
     "copy": "src/features/machine-login/decision-buttons.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "36ccfe30d2c5ebadbd8661228dff4edca980bdf00385a25139a2f22e5b618fac"
+    "commit": "a869784c4e0f81729a12fe51d17dc1de8b5fa1f3",
+    "sha256": "107ef523d17736b8ef99b0e5e40e0e246dc36ce246d719f9f4abb1333bf1223d",
+    "outcome": "ported",
+    "reason": "a869784c4: Approve takes the press the page builds (ApprovalButton) instead of the mutation, so an approval carries the scopes ticked when it was pressed; ported to decision-buttons.tsx"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/CredentialRecordFacts.tsx",
     "part": "*",
     "copy": "src/features/machine-login/record-facts.tsx",
-    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
-    "sha256": "1e7494f36794a443a5fc61757a31225075414f583a129ed91f006ac534bd3ac5"
+    "commit": "a869784c4e0f81729a12fe51d17dc1de8b5fa1f3",
+    "sha256": "1e2bce308ec5d8484af5104b314d8f393164a21a09d8ae100762171b04fbdf14",
+    "outcome": "ported",
+    "reason": "bf1b6cca1 moves machineName to features/credentials/logic/, which the seam reads; a869784c4 names a Dispatch sign-in as one and draws its consent (a box per asked scope, an unknown scope as its word, a sign-in asking none said so, and what approving allows): ported as the sign-in headline of record-facts.tsx and SignInConsent in machine-login-page.tsx (MLP-11, MLP-15 to MLP-18)"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/MachineLoginPage.tsx",
@@ -454,8 +458,8 @@
     "copy": "src/features/machine-login/machine-login-page.tsx",
     "commit": "a869784c4e0f81729a12fe51d17dc1de8b5fa1f3",
     "sha256": "55a97385be55e6d4a8780088f34f81052603d51c68041bcbe27ac91ecd38033a",
-    "outcome": "closed",
-    "reason": "930a53482 widens upstream's page to max-w-4xl so its six-column logins table stops scrolling sideways: a layout fix of a view the fork replaced, whose one 720 px column already shows every column by cutting a long name or approver (MLS-10)"
+    "outcome": "ported",
+    "reason": "bf1b6cca1 moves the logic imports, which the seam reads; 930a53482 is closed: it widens upstream page to max-w-4xl for its six-column table, a layout fix of a view the fork replaced, whose 720 px column already shows every column by cutting long cells (MLS-10); a869784c4 is ported: the boxes start ticked for known scopes but p0, Approve sends the ticked asked scopes with its press, and the decision names the reason and the approved scopes, or the asked ones for a record decided elsewhere (MLP-11 to MLP-19)"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/MachineLoginRoute.tsx",
@@ -470,8 +474,10 @@
     "file": "packages/dispatch/web/src/features/credentials/MachineLoginsSection.tsx",
     "part": "*",
     "copy": "src/features/machine-login/machine-logins.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "3f16f50689f118de206c3594b05dbd438b3f2356c4a17346a4b63a722255bdef"
+    "commit": "a869784c4e0f81729a12fe51d17dc1de8b5fa1f3",
+    "sha256": "fe0b145055e89c9d3c72fcf0760d87abd8370026d8c00ea8023d417811f60fa7",
+    "outcome": "ported",
+    "reason": "bf1b6cca1 moves the logic imports, which the seam reads; a869784c4 is ported: a sign-in row names its approved scopes and its reason, its Revoke and question name it as a sign-in with its own outcome, and the list words say what a sign-in is and who may revoke one (MLS-11 to MLS-13)"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/RevocableList.tsx",

@@ -34,7 +34,7 @@ import { Fragment, memo, type ReactNode, useRef, useState } from "react";
 import { ReadFailure, readFailureOf, refreshFailureOf } from "@/data/read-failure";
 import { WriteFailure } from "@/data/write-failure";
 import type { LauncherCredentialResp } from "@/upstream/contract";
-import { machineName } from "@/upstream/logic/machine-login";
+import { machineName, signInScopes, signInScopesText } from "@/upstream/logic/machine-login";
 import { machineLoginsQuery } from "@/upstream/queries";
 import { type FocusFallback, firstUsable, useFocusKeeper } from "@/upstream/shell";
 import { Timestamp } from "@/upstream/widgets/timestamp";
@@ -54,12 +54,25 @@ function approvedBy(login: LauncherCredentialResp): string {
   return `No one: ${login.subject}`;
 }
 
+/** What a login is called in its Revoke's name and in a refused revoke's line. */
+const loginKind = (login: LauncherCredentialResp) =>
+  signInScopes(login) === null ? "machine login" : "Dispatch sign-in";
+
 // The credential id tells apart two logins of one service on one host.
 const loginName = (login: LauncherCredentialResp) =>
-  `the machine login for ${machineName(login)}, credential ${login.credential_id}`;
+  `the ${loginKind(login)} for ${machineName(login)}, credential ${login.credential_id}`;
+
+/** The title of a login's revoke question: a machine login by its machine, a sign-in as one. */
+const revokeQuestion = (login: LauncherCredentialResp) =>
+  signInScopes(login) === null
+    ? `Revoke ${machineName(login)}?`
+    : `Revoke the Dispatch sign-in for ${machineName(login)}?`;
 
 /** What revoking a login ends, and what logs in again after it. */
 function revokeOutcome(login: LauncherCredentialResp): string {
+  if (signInScopes(login) !== null) {
+    return "Its Dispatch sign-in ends at once. The session or tool needs a new approval.";
+  }
   if (login.person != null) {
     return "Every session it started ends at once. The pod logs in again with its token, under a new login, while the broker's BROKER_SERVICE_LOGINS names its Kubernetes account, and that login is yours while BROKER_POD_OPERATORS maps the account to you.";
   }
@@ -122,7 +135,7 @@ function RevokeQuestionDialog({
         login === undefined ? null : (
           <AlertDialogContent finalFocus={() => finalFocus(login)}>
             <AlertDialogHeader>
-              <AlertDialogTitle>Revoke {machineName(login)}?</AlertDialogTitle>
+              <AlertDialogTitle>{revokeQuestion(login)}</AlertDialogTitle>
               <AlertDialogDescription>
                 Credential {login.credential_id}. {revokeOutcome(login)}
               </AlertDialogDescription>
@@ -137,6 +150,27 @@ function RevokeQuestionDialog({
         )
       }
     </AlertDialog>
+  );
+}
+
+const SUB_LINE = textVariants({ className: "block", size: "caption", tone: "muted" });
+
+/** A Dispatch sign-in's lines under its machine: its approved scopes, then the reason its request
+ *  gave, which tells two sign-ins of one host apart. A machine login draws none. */
+function SignInLines({ login }: { login: LauncherCredentialResp }): ReactNode {
+  const approved = signInScopes(login);
+  if (approved === null) return null;
+  return (
+    <>
+      <span className={SUB_LINE}>
+        <TruncatedText text={`Dispatch sign-in: ${signInScopesText(approved)}`} />
+      </span>
+      {login.reason === "" ? null : (
+        <span className={SUB_LINE}>
+          <TruncatedText text={login.reason} />
+        </span>
+      )}
+    </>
   );
 }
 
@@ -167,6 +201,7 @@ function LoginRows({
       <TableRow>
         <TableCell className={textVariants({ className: CUT_CELL, weight: "medium" })}>
           <TruncatedText text={machineName(login)} />
+          <SignInLines login={login} />
           {login.expired ? (
             <span
               className={textVariants({
@@ -274,12 +309,16 @@ export const MachineLogins = memo(function MachineLogins({
           </CollapsibleTrigger>
           <CollapsibleContent>
             <p className={textVariants({ className: "text-pretty", tone: "muted" })}>
-              Every machine and every pod logged in as you, and every service's login. A pod logs in
-              as you when the broker's BROKER_POD_OPERATORS maps the pod's Kubernetes account to
-              you. The list shows a login while it is unexpired or a session it started still runs:
-              a session outlives its login's expiry. Only you may revoke the logins of your machines
-              and your pods. Anyone signed in may revoke a service's login. Revoking a login ends it
-              now: it starts no more sessions, and every session it started loses its secrets.
+              Every machine and every pod logged in as you, every service's login and your Dispatch
+              sign-ins. A pod logs in as you when the broker's BROKER_POD_OPERATORS maps the pod's
+              Kubernetes account to you. A Dispatch sign-in writes in Dispatch and works on Envoy as
+              its own session within your projects, with the scopes you approved; it starts no agent
+              session and reads no secret. The list shows a login while it is unexpired or a session
+              it started still runs: a session outlives its login's expiry. Only you may revoke the
+              logins of your machines and your pods, and your Dispatch sign-ins. Anyone signed in
+              may revoke a service's login. Revoking a login ends it now: it starts no more
+              sessions, and every session it started loses its secrets. Revoking a Dispatch sign-in
+              ends it and every token it was given.
             </p>
           </CollapsibleContent>
         </Collapsible>

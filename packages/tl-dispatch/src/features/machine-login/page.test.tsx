@@ -14,6 +14,7 @@ function renderRoute(): HTMLElement {
 
 test("MLR-01 a Dispatch without the device grant shows the fork's not-found page", async () => {
   const capabilities = spyOn(api, "getCredentialCapabilities").mockResolvedValue({
+    dispatch_sign_in: false,
     machine_code_page: false,
   });
   const logins = spyOn(api, "getMachineLogins").mockResolvedValue({ credentials: [] });
@@ -30,6 +31,7 @@ test("MLR-01 a Dispatch without the device grant shows the fork's not-found page
 
 test("MLR-02 a Dispatch with the device grant shows the machine login page", async () => {
   const capabilities = spyOn(api, "getCredentialCapabilities").mockResolvedValue({
+    dispatch_sign_in: false,
     machine_code_page: true,
   });
   const logins = spyOn(api, "getMachineLogins").mockResolvedValue({ credentials: [] });
@@ -45,7 +47,7 @@ test("MLR-02 a Dispatch with the device grant shows the machine login page", asy
 });
 
 test("MLR-03 the route shows a page skeleton after 200 ms while the capabilities answer is out", async () => {
-  const answer = Promise.withResolvers<{ machine_code_page: boolean }>();
+  const answer = Promise.withResolvers<{ dispatch_sign_in: boolean; machine_code_page: boolean }>();
   const capabilities = spyOn(api, "getCredentialCapabilities").mockReturnValue(answer.promise);
   const logins = spyOn(api, "getMachineLogins").mockResolvedValue({ credentials: [] });
   try {
@@ -54,7 +56,7 @@ test("MLR-03 the route shows a page skeleton after 200 ms while the capabilities
     expect(container).toBeEmptyDOMElement();
     expect(await screen.findByRole("status", { name: "Loading the page" })).toBeDefined();
 
-    answer.resolve({ machine_code_page: false });
+    answer.resolve({ dispatch_sign_in: false, machine_code_page: false });
     expect(await screen.findByRole("heading", { name: "Page not found" })).toBeDefined();
     expect(screen.queryByRole("status", { name: "Loading the page" })).toBeNull();
   } finally {
@@ -65,7 +67,7 @@ test("MLR-03 the route shows a page skeleton after 200 ms while the capabilities
 });
 
 test("MLR-05 the logins list is read beside the capabilities read, not after the page mounts", async () => {
-  const answer = Promise.withResolvers<{ machine_code_page: boolean }>();
+  const answer = Promise.withResolvers<{ dispatch_sign_in: boolean; machine_code_page: boolean }>();
   const capabilities = spyOn(api, "getCredentialCapabilities").mockReturnValue(answer.promise);
   const logins = spyOn(api, "getMachineLogins").mockResolvedValue({ credentials: [] });
   try {
@@ -73,7 +75,7 @@ test("MLR-05 the logins list is read beside the capabilities read, not after the
     await waitFor(() => expect(logins).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole("heading", { name: "Enter machine login code" })).toBeNull();
 
-    answer.resolve({ machine_code_page: true });
+    answer.resolve({ dispatch_sign_in: false, machine_code_page: true });
     expect(await screen.findByText("No live machine logins.")).toBeDefined();
   } finally {
     cleanup();
@@ -83,7 +85,7 @@ test("MLR-05 the logins list is read beside the capabilities read, not after the
 });
 
 test("MLR-04 a failed capabilities read says so; Retry asks again and keeps the focus", async () => {
-  const again = Promise.withResolvers<{ machine_code_page: boolean }>();
+  const again = Promise.withResolvers<{ dispatch_sign_in: boolean; machine_code_page: boolean }>();
   const capabilities = spyOn(api, "getCredentialCapabilities")
     .mockRejectedValueOnce(new Error("broker down"))
     .mockReturnValueOnce(again.promise);
@@ -97,7 +99,7 @@ test("MLR-04 a failed capabilities read says so; Retry asks again and keeps the 
     await userEvent.click(retry);
     expect(retry.getAttribute("aria-busy")).toBe("true");
     expect(document.activeElement).toBe(retry);
-    again.resolve({ machine_code_page: true });
+    again.resolve({ dispatch_sign_in: false, machine_code_page: true });
     expect(await screen.findByRole("heading", { name: "Enter machine login code" })).toBeDefined();
     expect(capabilities).toHaveBeenCalledTimes(2);
   } finally {
