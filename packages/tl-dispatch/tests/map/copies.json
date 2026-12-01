@@ -129,8 +129,10 @@
     "also": [
       "src/shell/shell-background.tsx"
     ],
-    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
-    "sha256": "e4bf9ee5c39fa96656899884693071701c0b5809710db4934be66cd0c97c5497"
+    "commit": "5631a6d7cd8a57d038a5eb2c7ddd641a8ebb3af3",
+    "sha256": "7a038b37b50c0f6cca788b312aac9b47117adfca6a67b75576e2eb9abea795e3",
+    "outcome": "ported",
+    "reason": "d4b159627 Inbox fill rule below 1280 px (SHL-48), 91e57a488 no issue and no project at an address only the new issue page knows (SHL-46), 5631a6d7c the Inbox phone bar in the top bar place through ShellNavigation hold (SHL-45); 488bc6457 only rewraps the counts of upstream own top bar, which the fork draws as CompactHeader, its Menu kept at the right"
   },
   {
     "file": "packages/dispatch/web/src/main.tsx",
@@ -554,10 +556,10 @@
       "src/data/sidebar.ts",
       "src/data/agent-pins.ts"
     ],
-    "commit": "c6e674809a210e7f3076d15e88f4027c8e2d1661",
-    "sha256": "6ea23d1895fdb70cb566b034aa5fd11596fa33194ea4cf979b0e5cefebf8b436",
-    "outcome": "closed",
-    "reason": "The shell's sidebar replaces this file whole. Upstream's change rewords the Priorities row's hover detail, which the shell's sidebar does not draw."
+    "commit": "5631a6d7cd8a57d038a5eb2c7ddd641a8ebb3af3",
+    "sha256": "1fb42f12222a34ebca619db3245a013233d0910fddc39083df130d7fcf0d1a54",
+    "outcome": "ported",
+    "reason": "91e57a488 no pinned issue row is the page at an address only the new issue page knows: the sidebar reads useCurrentRoute (SHL-46); 5631a6d7c only moves the Inbox count into InboxCountBadge, the same badge, which the fork draws as RowCountMark; 488bc6457 rewraps RailRow and puts a page description under its name, a restyle: the fork NavRow truncates, so nothing scrolls sideways"
   },
   {
     "file": "packages/dispatch/web/src/hooks/useIsHuman.ts",
