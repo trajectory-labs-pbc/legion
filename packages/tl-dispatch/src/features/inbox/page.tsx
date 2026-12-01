@@ -29,11 +29,11 @@ function UpstreamInboxPage(): ReactNode {
     // The Inbox's layout gives main no padding (route.tsx), so upstream's page keeps its own.
     // Upstream's phone bar takes no inset above it, and 20 px at its sides.
     <section
-      className={
+      className={`has-[[data-inbox-phone-bar]]:px-5 has-[[data-inbox-phone-bar]]:pt-0 ${
         fillsViewport
-          ? "flex min-h-0 flex-1 flex-col p-6 has-[[data-inbox-phone-bar]]:px-5 has-[[data-inbox-phone-bar]]:pt-0 has-[[data-inbox-phone-bar]]:pb-3"
-          : "px-6 pt-6 has-[[data-inbox-phone-bar]]:px-5 has-[[data-inbox-phone-bar]]:pt-0"
-      }
+          ? "flex min-h-0 flex-1 flex-col p-6 has-[[data-inbox-phone-bar]]:pb-3"
+          : "px-6 pt-6"
+      }`}
     >
       {/* On a phone upstream's Inbox draws its own bar, which names the page and holds the link. */}
       {phone ? null : (
