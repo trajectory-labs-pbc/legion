@@ -14,9 +14,11 @@
 #   packages/envoy/scripts/build-dispatch-build.sh --commit <sha|tag> --resolve
 #   packages/envoy/scripts/build-dispatch-build.sh --previous-release --resolve
 #
-# --previous-release builds the newest legion-envoy-v* tag that is an ancestor of
-# `git merge-base HEAD origin/main`: the release production ran before this branch. --commit HEAD
-# builds the current branch the same way. Put <dir> under $TMPDIR. <dir> must be absent or empty,
+# --previous-release builds main's commit before this branch: `git merge-base HEAD origin/main`, or
+# its first parent when HEAD is on main. This fork tags no release, production runs a commit of
+# main, and main takes only merge commits. It pairs adjacent main commits: a deploy that skips one
+# is not checked. --commit HEAD builds the current branch the same way. Put <dir> under $TMPDIR.
+# <dir> must be absent or empty,
 # or hold a complete build of the same commit, which the script then leaves as it is. --resolve
 # builds nothing: it makes the same refusals and prints the full sha it would build, so a caller
 # can key a cache of <dir> by it before the build (CI's dispatch-two-builds job).
@@ -98,11 +100,13 @@ if [[ -n "$previous_release" ]]; then
   git -C "$root" rev-parse --verify --quiet origin/main >/dev/null ||
     fail "this repository has no origin/main. Fetch origin/main and its tags, then run this script again."
   base=$(git -C "$root" merge-base HEAD origin/main) || fail "HEAD and origin/main have no merge base."
-  mapfile -t tags < <(git -C "$root" tag --list 'legion-envoy-v*' --sort=-v:refname --merged "$base")
-  ((${#tags[@]} > 0)) ||
-    fail "no legion-envoy-v* tag is an ancestor of the merge base $base of HEAD and origin/main. Fetch the tags, then run this script again."
-  commit=${tags[0]}
-  note "the previous release is $commit (the newest legion-envoy-v* tag in the history of $base)"
+  if [[ "$base" == "$(git -C "$root" rev-parse HEAD)" ]]; then
+    commit=$(git -C "$root" rev-parse --verify --quiet "$base^1") || fail "HEAD ($base) is on main, and this clone has no parent of it. Fetch its history, then run this script again."
+    note "the previous build is $commit, main's commit before HEAD"
+  else
+    commit=$base
+    note "the previous build is $commit, the merge base of HEAD and origin/main"
+  fi
 fi
 
 sha=$(git -C "$root" rev-parse --verify --quiet "$commit^{commit}") ||
