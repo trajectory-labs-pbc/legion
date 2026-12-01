@@ -1,7 +1,7 @@
 import {
+  ArrowRightIcon,
   CheckCheckIcon,
   ChevronsDownIcon,
-  ExternalLinkIcon,
   EyeIcon,
   FileTextIcon,
   FlagIcon,
@@ -111,13 +111,6 @@ export const APP_CONTEXTS = [
     parent: "global",
     scope: "inbox",
     commands: [
-      {
-        name: "show-more",
-        label: "Show more rows",
-        keys: ["Shift+ArrowRight"],
-        icon: ChevronsDownIcon,
-        group: COMMAND_GROUPS.list,
-      },
       // Upstream's list keys, at upstream's meanings. Moving is what a key is for, so the palette
       // lists none of the moves.
       {
@@ -152,7 +145,7 @@ export const APP_CONTEXTS = [
         name: "open-row",
         label: "Open the row's page",
         keys: ["o"],
-        icon: ExternalLinkIcon,
+        icon: ArrowRightIcon,
         group: COMMAND_GROUPS.list,
       },
       {
@@ -161,6 +154,13 @@ export const APP_CONTEXTS = [
         keys: ["Escape"],
         hideFrom: ["palette"],
         inEditable: true,
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "show-more",
+        label: "Show more rows",
+        keys: ["Shift+ArrowRight"],
+        icon: ChevronsDownIcon,
         group: COMMAND_GROUPS.list,
       },
     ],

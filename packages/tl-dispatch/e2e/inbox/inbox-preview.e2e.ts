@@ -214,7 +214,8 @@ test("the new Inbox's j, k and arrows move the pane's row from 1280 px, and the 
   inbox,
   page,
 }) => {
-  // Three rows of "Needs you", the newest first.
+  // Older rows first, enough to scroll the list; then three rows of "Needs you", the newest first.
+  await inbox.asks(30, "Which shard replays the ledger");
   await inbox.ask("withOptions", "Which region takes the first wave?");
   await inbox.ask("withOptions", "Which runner builds the image?");
   await inbox.ask("withOptions", "Which week freezes the branch?");
@@ -249,6 +250,19 @@ test("the new Inbox's j, k and arrows move the pane's row from 1280 px, and the 
   await page.keyboard.press("ArrowUp");
   await expect(week).toHaveAttribute("aria-current", "true");
   await expect(runner).toBeFocused();
+
+  // Down past the fold and back up: the row k scrolls up to stops below the stuck group header.
+  for (let step = 0; step < 25; step += 1) await page.keyboard.press("j");
+  await expect(main(page).locator('[aria-current="true"]')).toHaveText(
+    /Which shard replays the ledger/
+  );
+  await expect(week).not.toBeInViewport();
+  for (let step = 0; step < 24; step += 1) await page.keyboard.press("k");
+  await expect(runner).toHaveAttribute("aria-current", "true");
+  const header = main(page).locator('[data-slot="group-header"]').first();
+  const headerBottom = await header.evaluate((node) => node.getBoundingClientRect().bottom);
+  const rowTop = await runner.evaluate((node) => node.getBoundingClientRect().top);
+  expect(rowTop).toBeGreaterThanOrEqual(headerBottom - 1);
 
   // Under 1280 px the pane goes, and j moves the focus to a row instead (the unit tests hold the
   // rest of that case).

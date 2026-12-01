@@ -94,7 +94,7 @@ export function InboxView({
       : undefined;
   const listColumn = (
     // From 1280 px the page owns its scroller (route.tsx): the list scrolls, the header stays.
-    <div className="min-h-0 xl:overflow-y-auto" ref={listRef}>
+    <div className="min-h-0 xl:scroll-pt-list-row-1 xl:overflow-y-auto" ref={listRef}>
       {/* Hidden while neither part draws anything, so no empty gutter sits above the list. The
             gap spaces them, not their own margins: their marks are `display: contents`. */}
       <div className="flex flex-col gap-3 p-3 [&:not(:has(>[data-upstream-view]>*))]:hidden [&>[data-upstream-view]>*]:m-0">
