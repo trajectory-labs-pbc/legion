@@ -7,24 +7,10 @@ import {
 } from "@legion/ui/components/dropdown-menu";
 import { textVariants } from "@legion/ui/lib/typography";
 import { ChevronsUpDownIcon, UserIcon } from "lucide-react";
-import type { CommandId } from "@/commands/app-catalog";
-import { commandStore } from "@/commands/command-store";
+import { CommandMenuItem } from "@/commands/command-menu-item";
 import { useCommand } from "@/commands/use-command";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
-
-/** One of the palette's commands as a menu item, while it is mounted: its label, icon and gate. */
-function CommandItem({ id }: { id: CommandId }) {
-  const view = useCommand(id);
-  if (view === undefined) return null;
-  const Icon = view.command.icon;
-  return (
-    <DropdownMenuItem disabled={!view.enabled} onClick={() => commandStore.run(id)}>
-      {Icon === undefined ? null : <Icon aria-hidden />}
-      {view.label}
-    </DropdownMenuItem>
-  );
-}
 
 /** The account's button and menu: the reader's own page, the flags, and Sign out. Sign out sits
  *  in the menu: two deliberate steps, never one stray click; it and Flags are the palette's
@@ -66,8 +52,8 @@ export function AccountMenu({
           <UserIcon aria-hidden />
           Your page
         </DropdownMenuItem>
-        <CommandItem id="global.flags" />
-        <CommandItem id="global.sign-out" />
+        <CommandMenuItem commandId="global.flags" />
+        <CommandMenuItem commandId="global.sign-out" />
       </DropdownMenuContent>
     </DropdownMenu>
   );

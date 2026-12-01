@@ -21,7 +21,7 @@ function dialogs(createOpen: boolean) {
       closeSearch={noop}
       createOpen={createOpen}
       flagsOpen={false}
-      onFlagsOpenChange={noop}
+      setFlagsOpen={noop}
       searchOpen={false}
       shortcuts={{ open: false, sections: [], setOpen: noop, toggle: noop }}
     />

@@ -82,7 +82,7 @@ export function AppShell({ user }: { user: AuthenticatedUser }) {
           closeSearch={overlays.closeSearch}
           createOpen={overlays.createOpen}
           flagsOpen={overlays.flagsOpen}
-          onFlagsOpenChange={overlays.setFlagsOpen}
+          setFlagsOpen={overlays.setFlagsOpen}
           searchOpen={overlays.searchOpen}
           shortcuts={overlays.shortcuts}
         />

@@ -33,7 +33,7 @@ function knownFlags(kept: unknown): Flags["set"] {
   return Object.fromEntries(
     Object.entries(set).filter(
       (entry): entry is [FlagId, boolean] =>
-        FLAG_IDS.some((id) => id === entry[0]) && typeof entry[1] === "boolean"
+        Object.hasOwn(FLAGS, entry[0]) && typeof entry[1] === "boolean"
     )
   );
 }

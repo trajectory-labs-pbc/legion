@@ -79,6 +79,8 @@ engine and the command store. Everything else reads the store:
 - `CommandButton` and `HotkeyTooltip`: the label, icon, style and key come from the catalog, and a
   click runs what the key runs. A disabled command hides its button unless `showIfDisabled`. The
   tooltip's code loads after the first paint; until then the control carries its keys alone.
+  `CommandMenuItem` (`command-menu-item.tsx`) is the same for a menu item, which a closed command
+  greys rather than hides.
 - `ShortcutsSheet`: `?` opens it anywhere but under an alert dialog or one of upstream's dialogs,
   and its code loads then. It lists each key live where `?` was pressed, grouped, each command
   once with all its keys, without `Escape` or disabled commands. While it is open, only `?` and

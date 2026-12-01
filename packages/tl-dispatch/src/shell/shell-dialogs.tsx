@@ -16,7 +16,7 @@ export function ShellDialogs({
   closeSearch,
   createOpen,
   flagsOpen,
-  onFlagsOpenChange,
+  setFlagsOpen,
   searchOpen,
   shortcuts,
 }: {
@@ -24,7 +24,7 @@ export function ShellDialogs({
   closeSearch: () => void;
   createOpen: boolean;
   flagsOpen: boolean;
-  onFlagsOpenChange: (open: boolean) => void;
+  setFlagsOpen: (open: boolean) => void;
   searchOpen: boolean;
   shortcuts: ShortcutsSheetState;
 }) {
@@ -41,7 +41,7 @@ export function ShellDialogs({
         open={shortcuts.open}
         sections={shortcuts.sections}
       />
-      <FlagsDialog onOpenChange={onFlagsOpenChange} open={flagsOpen} />
+      <FlagsDialog onOpenChange={setFlagsOpen} open={flagsOpen} />
       {createOpen ? <CreateIssueDialog onClose={closeCreate} /> : null}
     </>
   );
