@@ -6,15 +6,16 @@ import {
   DropdownMenuTrigger,
 } from "@legion/ui/components/dropdown-menu";
 import { textVariants } from "@legion/ui/lib/typography";
-import { ChevronsUpDownIcon, UserIcon } from "lucide-react";
+import { ChevronsUpDownIcon, FlagIcon, UserIcon } from "lucide-react";
 import { commandStore } from "@/commands/command-store";
 import { useCommand } from "@/commands/use-command";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
 
-/** The account's button and menu: the reader's own page, and Sign out. Sign out sits in the menu:
- *  two deliberate steps, never one stray click; it is the palette's Sign out command, run as the
- *  palette runs it. Its own chunk: the menu's popup code is not needed for first paint. */
+/** The account's button and menu: the reader's own page, the flags, and Sign out. Sign out sits
+ *  in the menu: two deliberate steps, never one stray click; it and Flags are the palette's
+ *  commands, run as the palette runs them. Its own chunk: the menu's popup code is not needed for
+ *  first paint. */
 export function AccountMenu({
   login,
   onNavigate,
@@ -52,6 +53,10 @@ export function AccountMenu({
         >
           <UserIcon aria-hidden />
           Your page
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => commandStore.run("global.flags")}>
+          <FlagIcon aria-hidden />
+          Flags
         </DropdownMenuItem>
         {signOut === undefined ? null : (
           <DropdownMenuItem

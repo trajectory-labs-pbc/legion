@@ -5,17 +5,17 @@ import { lazyNamed } from "@/loading/lazy-named";
 import { KeepInboxGroup } from "@/navigation/keep-inbox-group";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
-import { useInboxPreview } from "@/stores/inbox-preview";
+import { Flagged } from "@/parts/flags";
 import { READING_PANE_QUERY, useDocumentTitle, useMediaQuery } from "@/upstream/shell";
 import { Inbox } from "@/upstream/views/inbox/inbox";
 import { BlockedOnYou, CredentialRequestsSection, ReadingPane } from "@/upstream/views/inbox/parts";
 
-// Only a reader who turned the preview on loads the new Inbox's code.
+// Only a reader who turned the flag on loads the new Inbox's code.
 const InboxView = lazyNamed(() => import("./view"), "InboxView");
 // Upstream's Inbox loads these before first paint already, so they cost the new one nothing.
 const UPSTREAM_PARTS = { BlockedOnYou, CredentialRequestsSection, ReadingPane };
 
-/** Upstream's whole Inbox under today's header, for each person who has not turned on the preview. */
+/** Upstream's whole Inbox under today's header, for each person who has not turned on the flag. */
 function UpstreamInboxPage(): ReactNode {
   const readingPaneShown = useMediaQuery(READING_PANE_QUERY);
   return (
@@ -32,14 +32,14 @@ function UpstreamInboxPage(): ReactNode {
   );
 }
 
-/** The Inbox: the new one while this browser's preview is on, else upstream's (R16). */
+/** The Inbox: the new one while this browser's New Inbox flag is on, else upstream's (R16). */
 export function InboxPage(): ReactNode {
   useDocumentTitle("Inbox · Dispatch");
-  return useInboxPreview((preview) => preview.on) ? (
-    <KeepInboxGroup>
-      <InboxView parts={UPSTREAM_PARTS} />
-    </KeepInboxGroup>
-  ) : (
-    <UpstreamInboxPage />
+  return (
+    <Flagged fallback={<UpstreamInboxPage />} flag="new-inbox">
+      <KeepInboxGroup>
+        <InboxView parts={UPSTREAM_PARTS} />
+      </KeepInboxGroup>
+    </Flagged>
   );
 }
