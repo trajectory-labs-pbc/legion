@@ -45,6 +45,14 @@ export const UPSTREAM_LABELS: UpstreamLabels = {
   "board:move-next": { upstream: "Move card to the next status", label: "Move card forward" },
   "board:move-previous": { upstream: "Move card to the previous status", label: "Move card back" },
   "board:open-enter": { upstream: "Open the focused card's issue", label: "Open issue" },
+  "delivery:delivery-open": {
+    upstream: "Open the pull request's details",
+    label: "Open pull request",
+  },
+  "delivery:delivery-open-enter": {
+    upstream: "Open the focused pull request",
+    label: "Open pull request",
+  },
   "inbox:answer": { upstream: "Answer the {acted} ask", label: "Answer ask" },
   "inbox:arrows": {
     upstream: "Next / previous row while {arrowsWhen}",

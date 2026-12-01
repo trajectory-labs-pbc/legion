@@ -737,11 +737,7 @@ const SHADOWS: readonly (readonly [
   ],
   [
     "a floating bar",
-    () =>
-      withClasses(
-        upstreamClasses("features/project/issues-table-controls.tsx", "shadow-xl"),
-        "div"
-      ),
+    () => withClasses(upstreamClasses("components/SelectionBar.tsx", "shadow-xl"), "div"),
     POPOVER,
   ],
   [
