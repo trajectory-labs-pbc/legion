@@ -51,6 +51,7 @@ export {
   TYPE_LABELS,
 } from "@upstream-dispatch/features/inbox/grouping";
 export { GROUP_PAGE } from "@upstream-dispatch/features/inbox/InboxGroups";
+export { ROW_ATTRIBUTE } from "@upstream-dispatch/features/inbox/inbox-row";
 export { matchesInboxSearch } from "@upstream-dispatch/features/inbox/inbox-search";
 export type {
   InboxListRow,

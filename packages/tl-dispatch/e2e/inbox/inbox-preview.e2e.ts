@@ -47,6 +47,8 @@ test("the palette turns the new Inbox on, which stays after a reload, and off ag
   const later = await inbox.ask("oneChoice", "Where does the canary run first?");
   await inbox.snooze(later.id);
   await inbox.unreadThread("Is the retry fix in?", ["Looking now.", "Done: the retry is in."]);
+  // A deployed Inbox often lists a pending credential request above the list.
+  const credential = await inbox.credentialRequest("DEPLOY_KEY");
 
   await inbox.open();
   await expect(row(main(page), release)).toBeVisible();
@@ -58,8 +60,42 @@ test("the palette turns the new Inbox on, which stays after a reload, and off ag
   await expect(newView(page)).toBeVisible();
   await expect(row(main(page), release)).toHaveCount(0);
   await expect(page.getByText(release.text).first()).toBeVisible();
-  await expect(main(page).getByText(/Who reviews the migration notes\?$/)).toBeVisible();
+  await expect(
+    main(page)
+      .getByText(/Who reviews the migration notes\?$/)
+      .first()
+  ).toBeVisible();
   await expect(main(page).getByText(/\*\*migration\*\*/)).toHaveCount(0);
+  // From 1280 px the first row is selected at once, and a click shows another in the reading pane.
+  const pane = page.getByRole("complementary", { name: "Reading pane" });
+  await expect(main(page).locator('[aria-current="true"]')).toHaveCount(1);
+  const migration = main(page).getByRole("button", { name: /Migration notes/ });
+  await migration.click();
+  await expect(migration).toHaveAttribute("aria-current", "true");
+  await expect(pane.getByText(/Who reviews the migration notes\?/).first()).toBeVisible();
+  if (credential)
+    await expect(
+      main(page)
+        .getByText(/DEPLOY_KEY/)
+        .first()
+    ).toBeVisible();
+  // The app's sidebar stays beside the new Inbox and takes the pointer, here and in a wide window.
+  for (const size of [
+    { height: 900, width: 1440 },
+    { height: 1500, width: 2620 },
+  ]) {
+    await page.setViewportSize(size);
+    const sidebar = page.getByRole("complementary", { name: "Navigation" });
+    await expect(sidebar.getByRole("link", { name: /^Agents/ })).toBeVisible();
+    await sidebar.getByRole("link", { name: /^Agents/ }).click({ trial: true });
+    await expect(pane).toBeVisible();
+    await main(page)
+      .getByRole("button", { name: /Which release path/ })
+      .click();
+    await expect(pane.getByText(/Which release path for the train\?/).first()).toBeVisible();
+    await migration.click();
+  }
+  await page.setViewportSize({ height: 900, width: 1440 });
 
   await page.reload();
   await expect(newView(page)).toBeVisible();
@@ -118,8 +154,14 @@ test("the palette turns the new Inbox on, which stays after a reload, and off ag
   // "Needs you" with its Show more.
   await page.setViewportSize({ height: 900, width: 1440 });
   await fold.click();
-  await main(page).getByText(later.text).first().scrollIntoViewIfNeeded();
-  await expect(main(page).getByRole("button", { name: /^Show 2 more/ })).toBeInViewport();
+  // The row, not its words: a title's truncating box would scroll sideways to show them.
+  await main(page)
+    .locator('[data-slot="list-row"]')
+    .filter({ hasText: later.text })
+    .scrollIntoViewIfNeeded();
+  await expect(
+    main(page).getByRole("button", { name: "Show 2 more in Needs you" })
+  ).toBeInViewport();
   await fold.hover();
   for (const colorScheme of SCHEMES) {
     await page.emulateMedia({ colorScheme });

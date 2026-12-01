@@ -2,17 +2,18 @@ import { Button } from "@legion/ui/components/button";
 import { SurfaceTitle } from "@legion/ui/components/heading";
 import type { ReactNode } from "react";
 import { lazyNamed } from "@/loading/lazy-named";
+import { KeepInboxGroup } from "@/navigation/keep-inbox-group";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
 import { useInboxPreview } from "@/stores/inbox-preview";
 import { READING_PANE_QUERY, useDocumentTitle, useMediaQuery } from "@/upstream/shell";
 import { Inbox } from "@/upstream/views/inbox/inbox";
-import { BlockedOnYou, CredentialRequestsSection } from "@/upstream/views/inbox/parts";
+import { BlockedOnYou, CredentialRequestsSection, ReadingPane } from "@/upstream/views/inbox/parts";
 
 // Only a reader who turned the preview on loads the new Inbox's code.
 const InboxView = lazyNamed(() => import("./view"), "InboxView");
 // Upstream's Inbox loads these before first paint already, so they cost the new one nothing.
-const UPSTREAM_PARTS = { BlockedOnYou, CredentialRequestsSection };
+const UPSTREAM_PARTS = { BlockedOnYou, CredentialRequestsSection, ReadingPane };
 
 /** Upstream's whole Inbox under today's header, for each person who has not turned on the preview. */
 function UpstreamInboxPage(): ReactNode {
@@ -35,7 +36,9 @@ function UpstreamInboxPage(): ReactNode {
 export function InboxPage(): ReactNode {
   useDocumentTitle("Inbox · Dispatch");
   return useInboxPreview((preview) => preview.on) ? (
-    <InboxView parts={UPSTREAM_PARTS} />
+    <KeepInboxGroup>
+      <InboxView parts={UPSTREAM_PARTS} />
+    </KeepInboxGroup>
   ) : (
     <UpstreamInboxPage />
   );
