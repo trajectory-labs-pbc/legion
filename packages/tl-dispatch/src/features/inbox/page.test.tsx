@@ -36,6 +36,8 @@ describe("the Inbox page", () => {
     // Upstream's bar names the page once the Inbox's reads land, and it is the one heading.
     const bar = await screen.findByRole("heading", { name: /^Inbox/ });
     expect(bar.closest("[data-upstream-view]")).not.toBeNull();
+    // The page's inset for the bar keys on this attribute (page.tsx), so a sync that drops it fails.
+    expect(bar.closest("section [data-inbox-phone-bar]")).not.toBeNull();
     expect(screen.getAllByRole("heading", { name: /^Inbox/ })).toHaveLength(1);
     expect(screen.queryByRole("link", { name: "Answered by you" })).toBeNull();
   });
