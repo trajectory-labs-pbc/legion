@@ -1738,8 +1738,9 @@ packages/envoy/scripts/build-dispatch-build.sh --commit <sha|tag> --out <dir>
 ```
 
 `--previous-release` builds main's commit before this branch: `git merge-base HEAD origin/main`, or
-its first parent when `HEAD` is on main, since this fork tags no release and production runs a
-commit of main. It needs `origin/main` and the floor release's tag fetched. `--commit HEAD`
+its first parent when `HEAD` is on main, since this fork tags no release, production runs a commit
+of main, and main takes only merge commits. It needs `origin/main`, the history of `HEAD` and the
+floor release's tag fetched. `--commit HEAD`
 builds the current branch the same way. The script refuses a commit that is not an ancestor of
 `HEAD`, and a commit older than the release `legion-envoy-v30.11.0`, the oldest build either test
 can run as the earlier side: that release carries migration 0117, from which two builds share one
