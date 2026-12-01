@@ -187,7 +187,8 @@ var ErrTooLarge = fmt.Errorf("is larger than %d bytes, which no file the daemon 
 //
 // Only the last component goes unfollowed. A pod's Secret volume shows each item's top directory
 // as a link into the volume's `..data`, so an owner's directory is a link there, while the
-// hosts.yml and config.yml inside it are regular files, which this reads as they are.
+// hosts.yml and config.yml inside it are regular files, which this reads as they are. A
+// caller that wants every component unfollowed opens each one itself.
 func ReadRegular(path string) ([]byte, error) { return readRegular(path, syscall.O_NOFOLLOW) }
 
 // readRegularFollowing is ReadRegular for a file that a Secret volume shows as a link: the bundle's
