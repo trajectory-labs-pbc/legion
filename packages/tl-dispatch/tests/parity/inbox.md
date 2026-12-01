@@ -50,7 +50,7 @@ Pinned by name: none.
 | INB-18 | Routes and URL | Every filter, sort, group, show and search change replaces the history entry instead of pushing one. The agent chip's clear is the exception: it is a link with no `replace`, so it pushes an entry. | | |
 | INB-19 | Routes and URL | A plain `/` is the Inbox as it opens: every field at its default is absent from the address. | | |
 | INB-20 | Routes and URL | Answered by you rows link to each ask's own page (`row.ref`); owner links use the owner's page. | | |
-| INB-329 | Routes and URL | `?item=` naming a thread row whose read lands after the asks' selects that row, not the first. While a pointer moves over the list, it keeps that row until the pointer settles, and then selects it. Below 1280 px, a reload onto such a row opens it, with its way back. | After next sync | d4b15962736 |
+| INB-329 | Routes and URL | `?item=` naming a thread row whose read lands after the asks' selects that row, not the first. While a pointer moves over the list, it keeps that row until the pointer settles, and then selects it. Below 1280 px, a reload onto such a row opens it, with its way back. | | |
 
 ## 2. Page frame, title and counts
 
@@ -123,12 +123,12 @@ Pinned by name: none.
 | INB-54 | List rows | A thread whose root its author deleted reads as the deleted line (italic) in the row title, the mark box name and the Dismiss name; an edited root shows " · edited" after the title. | | |
 | INB-296 | List rows | A short row's title is the question drawn by the shared Markdown renderer on one line: the heading's words and the detail after them, cut to the row, with no Markdown syntax left. | | |
 | INB-297 | List rows | The controls of an ask's row are named with the question's plain-text reading: a mention or a reference reads as its target's name, and a `#id` names the question of the ask's document. | | |
-| INB-302 | List rows | Below 1280 px the list shows short rows too, and a cut text carries its whole text as a title: an ask's question and an Agent row's session. | After next sync | d4b15962736 |
-| INB-303 | List rows | At each width, an issue owner's link opens the issue's hover card, has no title, and cuts only the issue's title, never its key; a document owner's link opens the document's hover card and has no title; an Agent row's owner opens no hover card and carries its whole session name as a title. | After next sync | d4b15962736 |
+| INB-302 | List rows | Below 1280 px the list shows short rows too, and a cut text carries its whole text as a title: an ask's question and an Agent row's session. | | |
+| INB-303 | List rows | At each width, an issue owner's link opens the issue's hover card, has no title, and cuts only the issue's title, never its key; a document owner's link opens the document's hover card and has no title; an Agent row's owner opens no hover card and carries its whole session name as a title. | | |
 | INB-334 | List rows | A click on a short row's owner link opens the ask inside its issue, and the row leaves `?item=` as it is. | | |
 | INB-335 | List rows | A thread row's title draws the stored references in its subject as their targets' names. | | |
 | INB-336 | List rows | A row control's name is "<owner>: <question>", with ", ask i of n" after the owner when it has an ordinal; the question's line breaks and runs of spaces collapse to single spaces, and a question past 48 characters is cut with no trailing space and ends in an ellipsis. | | |
-| INB-337 | List rows | A deleted root's line ends in an ellipsis inside the row's title, however long the deleting name. | After next sync | d4b15962736 |
+| INB-337 | List rows | A deleted root's line ends in an ellipsis inside the row's title, however long the deleting name. | | |
 
 ## 5. Bands, sort and paging
 
@@ -246,7 +246,7 @@ Pinned by name: none.
 | INB-104 | Selection and the bulk bar | A list-wide write (Mark all read, Select all Dismiss) carries the list's narrowing: kind, priority, project and urgency, never assignee. A Type filter of ask types only offers neither. An Agent row is in scope only when every filter admits a row with no value. | | |
 | INB-105 | Selection and the bulk bar | Clear selection (button) clears the marks, Select all and the standing refusal. | | |
 | INB-106 | Selection and the bulk bar | The bar stays while its own write is out, even after the write emptied the view, so its refusal has somewhere to land. | | |
-| INB-312 | Selection and the bulk bar | A short row's checkbox marks the row without opening it, and takes a press anywhere in a 44 px square around the box, at every width. Below 1280 px, `x` marks the row that the reading view shows. | After next sync | d4b15962736 |
+| INB-312 | Selection and the bulk bar | A short row's checkbox marks the row without opening it, and takes a press anywhere in a 44 px square around the box, at every width. Below 1280 px, `x` marks the row that the reading view shows. | | |
 | INB-331 | Selection and the bulk bar | A bulk Dismiss or Move to Inbox that Dispatch takes, in whole or in part, shows one toast with Undo that counts the threads that it changed ("Dismissed 12", "Moved 4 to the Inbox"). Undo, by its button or `Shift+Z`, sends the same rows back and does not select them again. | changed | R6 and R14: upstream has no Undo after a bulk write. |
 | INB-332 | Selection and the bulk bar | A bulk Snooze that Dispatch takes, in whole or in part, shows one toast with Undo that counts the asks that it took ("Snoozed 3"). Undo gives each of those asks back its earlier snooze time, or un-snoozes it when it had none or its time has passed. | changed | R6 and R14: upstream has no Undo after a bulk write. |
 | INB-333 | Selection and the bulk bar | After Select all in the Dismissed view, a Move to Inbox shows no Undo, and a press that Dispatch took for no row shows no toast. A refused or unconfirmed Undo shows one toast with Retry or Try again, and Retry sends only the writes that failed. | changed | R6 and R14: upstream has no Undo after a bulk write. |
@@ -284,19 +284,19 @@ Pinned by name: none.
 | INB-124 | Keys on the list | Escape in the search box returns to the selected row, or the first row. | changed | Key conflict KC2 and R9: in the search box, Escape clears the text when the box has text. In an empty box, it moves the focus back to the row. |
 | INB-125 | Keys on the list | `i` (shell) opens or closes the inbox drawer on every page but the Inbox; `g i` (shell) goes to the Inbox. | | |
 | INB-126 | Keys on the list | The shortcut sheet and the palette name each key by its label with the row word "selected" while the reading column shows and "focused" otherwise, as in "Answer the selected ask", "Select option 1–9 of the focused ask", "Copy the selected row's reference" and "Select or deselect the focused row". | | |
-| INB-306 | Keys on the list | Below 1280 px, Enter that opens an ask's row leaves the focus where the next Enter reaches the answer box. **Changed when the sync brings it:** R4 and R8: on an ask's row with no pick, Enter opens the peek with the focus on the first option. | After next sync | d4b15962736 |
-| INB-307 | Keys on the list | Below 1280 px, `l` moves the focus into the open row's view, and does nothing with no row open. | After next sync | d4b15962736 |
-| INB-313 | Keys on the list | Below 1280 px, Escape in the reading view's answer box is the box's. Escape on an answer option steps out to the view and keeps the pick, and the next Escape goes back to the list. **Changed when the sync brings it:** R8: in the peek, one Escape closes the peek and returns the focus to its row. | After next sync | d4b15962736 |
-| INB-315 | Keys on the list | Below 1280 px, `h` on a focused ask row with no marks opens its view at the head's Snooze. `h` on a snoozed row opens nothing, and leaves no Snooze for a later row to take the focus to. | After next sync | d4b15962736 |
-| INB-316 | Keys on the list | Below 1280 px, `y` on a focused ask row opens the row and copies its reference from its head. | After next sync | d4b15962736 |
-| INB-317 | Keys on the list | Below 1280 px, `1` to `9` on a focused ask row that has options and is not an approval open the row and press that option there. When the ask has no such option, the view opens with the focus on its scroller. On other rows the keys do nothing. | After next sync | d4b15962736 |
-| INB-323 | Keys on the list | Below 1280 px, with rows marked, `h` reaches the selection bar while a row is open. | After next sync | d4b15962736 |
-| INB-325 | Keys on the list | Below 1280 px, `o` on a focused thread row goes to the thread's own page, not to the row's view. | After next sync | d4b15962736 |
+| INB-306 | Keys on the list | Below 1280 px, Enter that opens an ask's row leaves the focus where the next Enter reaches the answer box. | changed | R4 and R8: on an ask's row with no pick, Enter opens the peek with the focus on the first option. |
+| INB-307 | Keys on the list | Below 1280 px, `l` moves the focus into the open row's view, and does nothing with no row open. | | |
+| INB-313 | Keys on the list | Below 1280 px, Escape in the reading view's answer box is the box's. Escape on an answer option steps out to the view and keeps the pick, and the next Escape goes back to the list. | changed | R8: in the peek, one Escape closes the peek and returns the focus to its row. |
+| INB-315 | Keys on the list | Below 1280 px, `h` on a focused ask row with no marks opens its view at the head's Snooze. `h` on a snoozed row opens nothing, and leaves no Snooze for a later row to take the focus to. | | |
+| INB-316 | Keys on the list | Below 1280 px, `y` on a focused ask row opens the row and copies its reference from its head. | | |
+| INB-317 | Keys on the list | Below 1280 px, `1` to `9` on a focused ask row that has options and is not an approval open the row and press that option there. When the ask has no such option, the view opens with the focus on its scroller. On other rows the keys do nothing. | | |
+| INB-323 | Keys on the list | Below 1280 px, with rows marked, `h` reaches the selection bar while a row is open. | | |
+| INB-325 | Keys on the list | Below 1280 px, `o` on a focused thread row goes to the thread's own page, not to the row's view. | | |
 | INB-344 | Keys on the list | The list's keys work while a checkbox that the pointer ticked holds the focus. | | |
 | INB-345 | Keys on the list | The shortcut sheet (`?`) lists `l` and `f` under Inbox only. | | |
-| INB-346 | Keys on the list | Below 1280 px, `f` does nothing while a row's reading view is open, because the search box is hidden with the list. | After next sync | d4b15962736 |
-| INB-347 | Keys on the list | Below 1280 px, in an open reading view, Escape in the bulk Snooze picker moves the focus to the view's scroller, else to the bar. | After next sync | d4b15962736 |
-| INB-348 | Keys on the list | Below 1280 px, `j` and `k` step the row that the open reading view shows. | After next sync | d4b15962736 |
+| INB-346 | Keys on the list | Below 1280 px, `f` does nothing while a row's reading view is open, because the search box is hidden with the list. | | |
+| INB-347 | Keys on the list | Below 1280 px, in an open reading view, Escape in the bulk Snooze picker moves the focus to the view's scroller, else to the bar. | | |
+| INB-348 | Keys on the list | Below 1280 px, `j` and `k` step the row that the open reading view shows. | | |
 
 ## 11. Reading pane: selection and divider
 
@@ -320,18 +320,18 @@ Pinned by name: none.
 | INB-135 | Reading pane: selection and divider | The pane starts at 60 % of the two columns. A divider between them resizes it from 30 % to 80 %: drag, or ArrowLeft/ArrowRight (left widens the pane); double-click puts it back to 60 %. | changed | R2: the list keeps at least 300 px. |
 | INB-136 | Reading pane: selection and divider | The divider width is kept in the browser (`dispatch.inbox.pane-width:<login>`) and read back clamped on the next load. | | |
 | INB-137 | Reading pane: selection and divider | The divider is a separator named "Resize reading pane" with its value between 30 and 80. | | |
-| INB-304 | Reading pane: selection and divider | Below 1280 px, a row that the reader opens is read full width in place of the list, under "← Inbox". "← Inbox", the browser's Back and Escape go back to the list at that row. **Changed when the sync brings it:** R2 (rules LR4 and IV3): the row opens in the 480 px peek over the list, and Escape or Space closes the peek. Opening it pushes a history entry, as `open` of upstream's `pane-selection.ts` does from this commit, so Back closes it. | After next sync | d4b15962736 |
-| INB-305 | Reading pane: selection and divider | Below 1280 px, Enter opens the focused row. A plain click on a thread row's title opens the row in place, and a modified click follows the link. | After next sync | d4b15962736 |
-| INB-308 | Reading pane: selection and divider | Below 1280 px, the way back from an opened row stays after the browser's Back, a reload, a change of width, a search typed over the open row, and a cleared agent filter: "← Inbox" goes back through the history entry that the open pushed. | After next sync | d4b15962736 |
-| INB-309 | Reading pane: selection and divider | Beside the reading column, the browser's Back over a row opened below 1280 px goes back past it. | After next sync | d4b15962736 |
-| INB-310 | Reading pane: selection and divider | A row that the reading column chose by itself, or handed its own pick on to, is not a row that the reader opened, so narrowing the window shows the list. A search typed beside the column keeps the column's pick, and narrowing then leaves the focus in the search box. | After next sync | d4b15962736 |
-| INB-311 | Reading pane: selection and divider | When the window narrows below 1280 px, the row that the reader opened in the reading column is read in place of the list. **Changed when the sync brings it:** R2: `?item=` names the open row at every width, and below 1280 px the row opens in the peek. | After next sync | d4b15962736 |
-| INB-318 | Reading pane: selection and divider | Below 1280 px, an answer, a snooze or a dismiss of the open row, or the reader's own Assign to me under Unassigned, opens the next row: the row below, else the row above. After the last row, the list is back and its keys work, with no line that the item left. **Changed when the sync brings it:** R5: after a bulk write that takes the row below, the peek shows the column's row; the drawer's item view closes. | After next sync | d4b15962736 |
-| INB-319 | Reading pane: selection and divider | Below 1280 px, an open row that leaves the Inbox by itself brings the list back at its place, with the line "This item left your Inbox." until the next key or click, or a window 1280 px wide. A row that leaves only the list's filter brings the list back with no such line. | After next sync | d4b15962736 |
-| INB-320 | Reading pane: selection and divider | Below 1280 px, an open row that the reader's own Assign to me left in the list, and that is withdrawn later, brings the list back with the line "This item left your Inbox.". | After next sync | d4b15962736 |
-| INB-321 | Reading pane: selection and divider | The way back has the accessible name "Back to the Inbox list", and the line "This item left your Inbox." is a live region that is always there. | After next sync | d4b15962736 |
-| INB-322 | Reading pane: selection and divider | The checkbox beside "← Inbox" ticks the open row, as the row's own checkbox does. | After next sync | d4b15962736 |
-| INB-330 | Reading pane: selection and divider | A thread read that answers no rows at all (`rows: null`) still lets the reading column take its first row. | After next sync | d4b15962736 |
+| INB-304 | Reading pane: selection and divider | Below 1280 px, a row that the reader opens is read full width in place of the list, under "← Inbox". "← Inbox", the browser's Back and Escape go back to the list at that row. | changed | R2 (rules LR4 and IV3): the row opens in the 480 px peek over the list, and Escape or Space closes the peek. Opening it pushes a history entry, as `open` of upstream's `pane-selection.ts` does from this commit, so Back closes it. |
+| INB-305 | Reading pane: selection and divider | Below 1280 px, Enter opens the focused row. A plain click on a thread row's title opens the row in place, and a modified click follows the link. | | |
+| INB-308 | Reading pane: selection and divider | Below 1280 px, the way back from an opened row stays after the browser's Back, a reload, a change of width, a search typed over the open row, and a cleared agent filter: "← Inbox" goes back through the history entry that the open pushed. | | |
+| INB-309 | Reading pane: selection and divider | Beside the reading column, the browser's Back over a row opened below 1280 px goes back past it. | | |
+| INB-310 | Reading pane: selection and divider | A row that the reading column chose by itself, or handed its own pick on to, is not a row that the reader opened, so narrowing the window shows the list. A search typed beside the column keeps the column's pick, and narrowing then leaves the focus in the search box. | | |
+| INB-311 | Reading pane: selection and divider | When the window narrows below 1280 px, the row that the reader opened in the reading column is read in place of the list. | changed | R2: `?item=` names the open row at every width, and below 1280 px the row opens in the peek. |
+| INB-318 | Reading pane: selection and divider | Below 1280 px, an answer, a snooze or a dismiss of the open row, or the reader's own Assign to me under Unassigned, opens the next row: the row below, else the row above. After the last row, the list is back and its keys work, with no line that the item left. | changed | R5: after a bulk write that takes the row below, the peek shows the column's row; the drawer's item view closes. |
+| INB-319 | Reading pane: selection and divider | Below 1280 px, an open row that leaves the Inbox by itself brings the list back at its place, with the line "This item left your Inbox." until the next key or click, or a window 1280 px wide. A row that leaves only the list's filter brings the list back with no such line. | | |
+| INB-320 | Reading pane: selection and divider | Below 1280 px, an open row that the reader's own Assign to me left in the list, and that is withdrawn later, brings the list back with the line "This item left your Inbox.". | | |
+| INB-321 | Reading pane: selection and divider | The way back has the accessible name "Back to the Inbox list", and the line "This item left your Inbox." is a live region that is always there. | | |
+| INB-322 | Reading pane: selection and divider | The checkbox beside "← Inbox" ticks the open row, as the row's own checkbox does. | | |
+| INB-330 | Reading pane: selection and divider | A thread read that answers no rows at all (`rows: null`) still lets the reading column take its first row. | | |
 
 ## 12. Reading pane: frame and question kinds
 
@@ -395,8 +395,8 @@ Pinned by name: none.
 | INB-174 | Reading pane heads and row controls | A snooze counts only while its time is ahead. Nothing an agent does shortens it. | | |
 | INB-175 | Reading pane heads and row controls | "Assign to me" (named "Assign <KEY> to me") on an unassigned issue's row writes the reader's lowercase login and reads "Assigning…". It is optimistic. A refusal rolls back and shows the reason, else "Could not assign <KEY> to you.", with Retry. | changed | R14: a refused Assign to me shows a one-line toast with Retry, and an unconfirmed one shows "It may have been made" with Try again. |
 | INB-176 | Reading pane heads and row controls | Dismiss (named "Dismiss: <line>") shows on thread rows only and reads "Dismissing…"; in the Dismissed view it is "Move to Inbox" ("Moving…"). It is optimistic. A refusal puts the row back where it was and says so; a stopped write says it may have been made. Outside an Inbox no Dismiss is drawn. | changed | R14: a refused or unconfirmed row dismiss reports in its toast, not in upstream's line above the list (`dismissWrite`). A row write reports in one place, and that line shows only a bulk dismiss's failure. |
-| INB-314 | Reading pane heads and row controls | Below 1280 px, Escape on the view head's Snooze or Priority goes back to the list, at the row. | After next sync | d4b15962736 |
-| INB-324 | Reading pane heads and row controls | Below 1280 px, a dismiss refused from the reading view's head is said where the reader is. **Changed when the sync brings it:** R14: a refused row write shows a toast with Retry. | After next sync | d4b15962736 |
+| INB-314 | Reading pane heads and row controls | Below 1280 px, Escape on the view head's Snooze or Priority goes back to the list, at the row. | | |
+| INB-324 | Reading pane heads and row controls | Below 1280 px, a dismiss refused from the reading view's head is said where the reader is. | changed | R14: a refused row write shows a toast with Retry. |
 | INB-349 | Reading pane heads and row controls | An approved document shows the approval that it follows in place of the actions, and its version. | | |
 | INB-350 | Reading pane heads and row controls | A priority pick stays drawn from the press until its save lands, over the reads that land meanwhile, and of two picks the last one wins. | | |
 | INB-351 | Reading pane heads and row controls | A refused snooze's note wraps beside its control and never widens the page. | | |
@@ -441,7 +441,7 @@ Pinned by name: none.
 | INB-203 | Threads: bodies, reply boxes, cards and read marks | An edited message or ask-thread reply shows "edited" on its byline; a deleted one reads as deleted and gives no part of its body. | | |
 | INB-204 | Threads: bodies, reply boxes, cards and read marks | A thread's subject line in the pane reads as deleted for a deleted root and marks an edited one. | | |
 | INB-205 | Threads: bodies, reply boxes, cards and read marks | A comment or message thread whose root was deleted draws no reply box. A reply the reader typed for it stays on screen, with Discard my draft. | | |
-| INB-326 | Threads: bodies, reply boxes, cards and read marks | The open row keeps a thread's chosen order over a reload. | After next sync | d4b15962736 |
+| INB-326 | Threads: bodies, reply boxes, cards and read marks | The open row keeps a thread's chosen order over a reload. | | |
 | INB-352 | Threads: bodies, reply boxes, cards and read marks | A reply sent from the pane reaches the thread, and a reply to an Agent row is sent in the mode that the Agents page uses. | | |
 | INB-353 | Threads: bodies, reply boxes, cards and read marks | A long reply shows whole. | | |
 | INB-354 | Threads: bodies, reply boxes, cards and read marks | A reply sent from the Dismissed view leaves the thread in the Dismissed view. | | |
@@ -600,7 +600,7 @@ Pinned by name: none.
 | INB-283 | Inbox drawer | Snooze and answering inside the drawer work as on the page. | | |
 | INB-284 | Inbox drawer | Escape with a row focused leaves the row first; a second Escape closes the drawer. | changed | R8: in the drawer, Escape first closes the item view, then blurs the row, then clears the selection, and then closes the drawer. |
 | INB-285 | Inbox drawer | The drawer's rows scroll in the drawer, and the viewport anchor moves the drawer's scroll, not the window's. | | |
-| INB-327 | Inbox drawer | The drawer keeps each row's card at every width, and only the drawer's rows show the "<agent> replied" chip. **Changed when the sync brings it:** R2: the drawer draws the one row and opens it in its item view. | After next sync | d4b15962736 |
+| INB-327 | Inbox drawer | The drawer keeps each row's card at every width, and only the drawer's rows show the "<agent> replied" chip. | changed | R2: the drawer draws the one row and opens it in its item view. |
 | INB-379 | Inbox drawer | The drawer's keys act on the drawer's rows, never on the page behind it. | | |
 | INB-380 | Inbox drawer | A message half-typed on the page under the drawer survives the drawer. | | |
 | INB-381 | Inbox drawer | On a phone, the drawer opens from the compact top bar and covers the screen. | | |
@@ -633,7 +633,7 @@ Pinned by name: none.
 | INB-294 | Answered by you | A new answer or a reply on an ask reads the page again. | | |
 | INB-295 | Answered by you | A reply row whose comment was deleted reads as deleted and gives no part of its body; an edited one shows "edited" on its "Replied" label. | | |
 | INB-301 | Answered by you | A row's chosen options draw each label from the server's reading of it, not from a parse in the page. | | |
-| INB-328 | Answered by you | A current answer that cannot be changed says why in place of Change answer. | After next sync | d4b15962736 |
+| INB-328 | Answered by you | A current answer that cannot be changed says why in place of Change answer. | | |
 | INB-382 | Answered by you | An Answers row's question, answer and reply draw stored references as their targets' names. | | |
 
 ## Keys

@@ -9,6 +9,7 @@ export const ErrorBoundary = upstreamView(UpstreamErrorBoundary);
 
 // Draws only portals, into a root that upstream's markdown clears.
 export { TextAskBlockCard } from "@upstream-dispatch/features/doc/AskBlockCard";
+export { useInboxFillsViewport } from "@upstream-dispatch/features/inbox/fills-viewport";
 export { ISSUE_TAB_LABELS } from "@upstream-dispatch/features/issue/issue-tab-list";
 export { useIssuePageChoice } from "@upstream-dispatch/features/issue-page/choice";
 export {

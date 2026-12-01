@@ -247,10 +247,12 @@
   },
   {
     "file": "packages/dispatch/web/src/app.tsx",
-    "part": "READING_PANE_QUERY",
+    "part": "useInboxFillsViewport",
     "copy": "src/features/inbox/page.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "771fd7f0d476b3fd29b8a22929a858096075fc9a84f03d9b90536e001fd98af4"
+    "commit": "5631a6d7cd8a57d038a5eb2c7ddd641a8ebb3af3",
+    "sha256": "969de04b933bf7c5fcb30ee96d8bbaae8955f37b72b40c84a6f55071b52163d9",
+    "outcome": "ported",
+    "reason": "Upstream's Inbox page sizes itself by this hook in place of READING_PANE_QUERY: it fills the viewport from 1280 px, and below it while a row the reader opened is read in place of the list. The fork's page draws upstream's Inbox by the same hook."
   },
   {
     "file": "packages/dispatch/web/src/app.tsx",

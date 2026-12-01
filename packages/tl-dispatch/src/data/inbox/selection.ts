@@ -49,6 +49,8 @@ export interface ReadingPaneSelection {
   subject: InboxListRow | undefined;
   /** For the pane: the reader's answer was recorded, so the selection moves on. */
   onAnswered: (askId: string) => void;
+  /** For the pane head: the reader's own Assign to me started or ended. */
+  onAssignWrite: (askId: string, live: boolean) => void;
 }
 
 /**
@@ -63,6 +65,7 @@ export function useReadingPaneSelection({
   now,
   listRef,
   paneShown,
+  rowsReady,
   snoozing,
   openFoldedBand,
 }: {
@@ -74,6 +77,8 @@ export function useReadingPaneSelection({
   now: number;
   listRef: RefObject<HTMLElement | null>;
   paneShown: boolean;
+  /** The list holds every row it will draw: the asks' read and the threads' read have landed. */
+  rowsReady: boolean;
   snoozing: ReadonlySet<string>;
   /** Opens a folded group, for an `?item=` naming one of its rows. */
   openFoldedBand: (key: string) => void;
@@ -93,12 +98,17 @@ export function useReadingPaneSelection({
   const selection = usePaneSelection({
     bulkSnoozing: 0,
     candidates,
+    columns: paneShown,
     filter: { ...address, group: address.group === "needs-you" ? undefined : address.group },
+    // Upstream reads these two only below 1280 px, where this Inbox does not select (`pane`).
+    leftByReader: () => false,
+    onOpenRowLeft: () => undefined,
     listRef,
     // As upstream's Inbox does: an `?item=` in a folded group opens Later.
     openFoldedBand: () => openFoldedBand(LATER_GROUP_KEY),
-    paneShown,
+    pane: paneShown,
     presented,
+    rowsReady,
     snoozing,
   });
   return {
@@ -110,5 +120,7 @@ export function useReadingPaneSelection({
         selection.select(selection.nextAfterSelected());
       }
     },
+    // Upstream's Inbox counts it only for `leftByReader`, which this Inbox does not read yet.
+    onAssignWrite: () => undefined,
   };
 }
