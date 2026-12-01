@@ -53,7 +53,6 @@ export const UPSTREAM_LABELS: UpstreamLabels = {
     upstream: "Open the focused pull request",
     label: "Open pull request",
   },
-  "inbox:answer": { upstream: "Answer the {acted} ask", label: "Answer ask" },
   "inbox:arrows": {
     upstream: "Next / previous row while {arrowsWhen}",
     label: "Next / previous row",
