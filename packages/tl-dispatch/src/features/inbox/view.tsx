@@ -1,3 +1,4 @@
+import { FailureNotice } from "@legion/ui/blocks/failure-notice";
 import { EmptyState } from "@legion/ui/blocks/states";
 import { Text } from "@legion/ui/components/text";
 import { Time } from "@legion/ui/components/time";
@@ -22,7 +23,6 @@ import { useSession } from "@/data/session";
 import { useInboxAddress, useInboxItem, useInboxSearch, usePageNavigate } from "@/navigation/hooks";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
-import { FailedWriteAlert } from "@/parts/failed-write";
 import { useUnfoldNamedRow } from "@/parts/fold-group";
 import { useRecordList } from "@/parts/record-list";
 import { HeaderSearch, ViewHeader } from "@/parts/view-header";
@@ -221,7 +221,7 @@ export function InboxView(): ReactNode {
             data-slot="inbox-list-scroll"
           >
             {marks.dismissWrite.refusal === undefined ? null : (
-              <FailedWriteAlert failure={{ note: marks.dismissWrite.refusal }} />
+              <FailureNotice note={marks.dismissWrite.refusal} />
             )}
             <SecretRequests now={new Date(data?.now ?? Date.now())} read={secrets} />
             {address.show === "dismissed" ? null : (
