@@ -1,8 +1,9 @@
 // Upstream's features/credentials/RevocableList.test.tsx, against the rebuilt list. Only the
 // machine logins section is rebuilt; the grants and sign-ins sections stay upstream's.
 // Changed from upstream, RVL-01 to RVL-07: a row's name also carries its credential id, so each
-// row's Revoke has its own accessible name; Revoke asks in a dialog, not the browser's confirm; the
-// pressed Revoke shows its revoke is out and keeps the focus; a refusal shows under its row.
+// row's Revoke has its own accessible name; Revoke asks in a dialog, not the browser's confirm;
+// while a revoke is out the other rows' Revoke is disabled, where upstream holds it; a refusal
+// shows under its row.
 import { expect, jest, spyOn, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";

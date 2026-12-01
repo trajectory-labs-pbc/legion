@@ -509,7 +509,7 @@
     "commit": "5271561fa422462c65a9993e537d36c9a9e5c87c",
     "sha256": "2062f630a90c9e3ce035c505d1367c3a9bb1543a8a2ab806a1894405c409032a",
     "outcome": "closed",
-    "reason": "5271561fa draws upstream table through its shared TableShell markup, a restyle of a view the fork replaced with its own Table; its held Revoke is already the fork behaviour (the pressed Revoke shows loading, keeps the focus and takes no second press: RVL-01, RVL-02), and the fork table box takes no tab stop, so the tabindex it adds has nothing to remove"
+    "reason": "5271561fa draws upstream's table through its shared TableShell markup, a restyle of a view the fork replaced with its own Table, whose box takes no tab stop, so the tabindex it adds has nothing to remove. It also holds every Revoke while a revoke is out: the pressed Revoke is held as upstream's is (it shows loading, keeps the focus and takes no second press: RVL-01, RVL-02), and the other rows' Revoke stays disabled by the fork's own rule (RVL-01, the other rows wait)"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/pending.ts",
