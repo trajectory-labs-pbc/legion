@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { ApiError, api, NetworkError } from "@/upstream/api";
 import type { DecisionResponse, RecordResponse } from "@/upstream/contract";
 import { stoppedWriteNote } from "@/upstream/writes";
-import { lookUpCode } from "../../../tests/machine-logins";
+import { lookUpCode, pendingRecord } from "../../../tests/machine-logins";
 import { MemoryNavigationProvider } from "../../../tests/navigation";
 import {
   keyedAttempt,
@@ -15,28 +15,6 @@ import {
   userOnFakeClock,
 } from "../../../tests/upstream";
 import { MachineLoginPage } from "./machine-login-page";
-
-function machineRecord(overrides: Partial<RecordResponse> = {}): RecordResponse {
-  const { dispatch_scopes = null, ...rest } = overrides;
-  return {
-    approver: "ada",
-    decided: null,
-    dispatch_scopes,
-    enrollment: null,
-    expires_at: "2026-09-27T01:00:00Z",
-    identifiers: ["worker-7.example.com"],
-    kind: "launcher_credential",
-    lifetime_seconds: 900,
-    reason: "",
-    record_id: "req-2",
-    requested_at: "2026-09-27T00:00:00Z",
-    rules_version: "v3",
-    service: null,
-    session: { enrollment: null, request: null },
-    state: "pending",
-    ...rest,
-  };
-}
 
 function renderPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -52,7 +30,7 @@ function renderPage() {
 test("MLP-01 code -> lookup -> Approve posts the looked-up code", async () => {
   const user = userEvent.setup();
   const lookupMachineCredential = spyOn(api, "lookupMachineCredential").mockResolvedValue(
-    machineRecord()
+    pendingRecord()
   );
   const getMachineLogins = spyOn(api, "getMachineLogins").mockResolvedValue({ credentials: [] });
   const approveCredentialRecord = spyOn(api, "approveCredentialRecord").mockResolvedValue({
@@ -111,7 +89,7 @@ test("MLP-02 a NO_SUCH_CODE lookup failure renders inline under the input", asyn
 test("MLP-03 code -> lookup -> Deny posts the looked-up code too", async () => {
   const user = userEvent.setup();
   const lookupMachineCredential = spyOn(api, "lookupMachineCredential").mockResolvedValue(
-    machineRecord()
+    pendingRecord()
   );
   const getMachineLogins = spyOn(api, "getMachineLogins").mockResolvedValue({ credentials: [] });
   const denyCredentialRecord = spyOn(api, "denyCredentialRecord").mockResolvedValue({
@@ -143,7 +121,7 @@ test("MLP-03 code -> lookup -> Deny posts the looked-up code too", async () => {
 test("MLP-04 a pending service login offers Deny alone", async () => {
   const user = userEvent.setup();
   const lookupMachineCredential = spyOn(api, "lookupMachineCredential").mockResolvedValue(
-    machineRecord({ approver: "anyone", service: "legion-daemon" })
+    pendingRecord({ approver: "anyone", service: "legion-daemon" })
   );
   const getMachineLogins = spyOn(api, "getMachineLogins").mockResolvedValue({ credentials: [] });
   const denyCredentialRecord = spyOn(api, "denyCredentialRecord").mockResolvedValue({
@@ -200,7 +178,7 @@ async function stoppedPage(
   await user.click(screen.getByRole("button", { name: "Look up" }));
   if (answerLookup !== undefined) {
     await act(async () => {
-      answerLookup(machineRecord());
+      answerLookup(pendingRecord());
     });
     await screen.findByText("worker-7.example.com");
   }
@@ -300,7 +278,7 @@ test.each(DECISIONS)(
   "%s %s keeps the focus while it is out, %s waits for it, and its refusal is announced",
   async (_id, pressed, other, call) => {
     const user = userEvent.setup();
-    const lookup = spyOn(api, "lookupMachineCredential").mockResolvedValue(machineRecord());
+    const lookup = spyOn(api, "lookupMachineCredential").mockResolvedValue(pendingRecord());
     const getMachineLogins = spyOn(api, "getMachineLogins").mockResolvedValue({ credentials: [] });
     const answer = Promise.withResolvers<never>();
     const decide = spyOn(api, call).mockReturnValue(answer.promise);
@@ -376,7 +354,7 @@ function stubSignIn(
 
 test("MLP-11 a Dispatch sign-in shows its asked scopes and sends the ticked subset", async () => {
   const user = userEvent.setup();
-  const { approval, restore } = stubSignIn(machineRecord({ dispatch_scopes: ["person"] }));
+  const { approval, restore } = stubSignIn(pendingRecord({ dispatch_scopes: ["person"] }));
   try {
     renderPage();
     await lookUpCode(user);
@@ -405,7 +383,7 @@ test("MLP-11 a Dispatch sign-in shows its asked scopes and sends the ticked subs
 
 test("MLP-12 an approved Dispatch sign-in names the scopes Approve sent, not the ones it asked", async () => {
   const user = userEvent.setup();
-  const { restore } = stubSignIn(machineRecord({ dispatch_scopes: ["person"] }));
+  const { restore } = stubSignIn(pendingRecord({ dispatch_scopes: ["person"] }));
   try {
     renderPage();
     await lookUpCode(user);
@@ -426,7 +404,7 @@ test("MLP-12 an approved Dispatch sign-in names the scopes Approve sent, not the
 test("MLP-13 an approved Dispatch sign-in with a reason names it beside its host", async () => {
   const user = userEvent.setup();
   const { restore } = stubSignIn(
-    machineRecord({ dispatch_scopes: ["person"], reason: "the release tool" })
+    pendingRecord({ dispatch_scopes: ["person"], reason: "the release tool" })
   );
   try {
     renderPage();
@@ -451,7 +429,7 @@ test("MLP-14 an approval still out keeps the scopes its press sent, whatever the
   // unit test") says.
   const decided = Promise.withResolvers<DecisionResponse>();
   const { approval, restore } = stubSignIn(
-    machineRecord({ dispatch_scopes: ["person"] }),
+    pendingRecord({ dispatch_scopes: ["person"] }),
     () => decided.promise
   );
   try {
@@ -488,7 +466,7 @@ test("MLP-14 an approval still out keeps the scopes its press sent, whatever the
 test("MLP-15 a Dispatch sign-in's unknown scope shows as its word, unticked, and is sent only once ticked", async () => {
   const user = userEvent.setup();
   const { approval, restore } = stubSignIn(
-    machineRecord({ dispatch_scopes: ["person", "triage"] })
+    pendingRecord({ dispatch_scopes: ["person", "triage"] })
   );
   try {
     renderPage();
@@ -524,7 +502,7 @@ test("MLP-15 a Dispatch sign-in's unknown scope shows as its word, unticked, and
 // page draws it in its Settings words and unticked, though the sign-in asked for it.
 test("MLP-16 a Dispatch sign-in asking for p0 draws it unticked, and Approve without ticking it sends no p0", async () => {
   const user = userEvent.setup();
-  const { approval, restore } = stubSignIn(machineRecord({ dispatch_scopes: ["p0", "person"] }));
+  const { approval, restore } = stubSignIn(pendingRecord({ dispatch_scopes: ["p0", "person"] }));
   try {
     renderPage();
     await lookUpCode(user);
@@ -557,7 +535,7 @@ test("MLP-16 a Dispatch sign-in asking for p0 draws it unticked, and Approve wit
 // The control of the row above: the same sign-in, with the person ticking p0, sends it.
 test("MLP-17 a Dispatch sign-in's p0, once its person ticks it, is sent with the approval", async () => {
   const user = userEvent.setup();
-  const { approval, restore } = stubSignIn(machineRecord({ dispatch_scopes: ["p0", "person"] }));
+  const { approval, restore } = stubSignIn(pendingRecord({ dispatch_scopes: ["p0", "person"] }));
   try {
     renderPage();
     await lookUpCode(user);
@@ -587,7 +565,7 @@ test("MLP-17 a Dispatch sign-in's p0, once its person ticks it, is sent with the
 // With no box to tick, the page says nothing of what is ticked and nothing of Act as you.
 test("MLP-18 a Dispatch sign-in that asks for no scope says so, and only what approving it allows", async () => {
   const user = userEvent.setup();
-  const { restore } = stubSignIn(machineRecord({ dispatch_scopes: [] }));
+  const { restore } = stubSignIn(pendingRecord({ dispatch_scopes: [] }));
   try {
     renderPage();
     await lookUpCode(user);
@@ -611,7 +589,7 @@ test("MLP-18 a Dispatch sign-in that asks for no scope says so, and only what ap
 test("MLP-19 a Dispatch sign-in looked up once approved names what it asked for, not what was approved", async () => {
   const user = userEvent.setup();
   const { restore } = stubSignIn(
-    machineRecord({
+    pendingRecord({
       decided: { at: "2026-09-27T00:05:00Z", credential_id: "cred-9", event: "approved" },
       dispatch_scopes: ["person"],
       state: "approved",
