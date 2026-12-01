@@ -644,7 +644,18 @@ button[class~="disabled:opacity-40"]:disabled {
   border-top-right-radius: var(--radius-xl);
 }
 
+.rounded-l-\[4px\] {
+  border-top-left-radius: var(--radius-sm);
+  border-bottom-left-radius: var(--radius-sm);
+}
+
 /* A corner the element sets at a width: there it outranks the rules above, as upstream's does. */
+@media (width < 901px) {
+  .max-\[901px\]\:rounded-none {
+    border-radius: 0;
+  }
+}
+
 @media (width < 761px) {
   .max-\[761px\]\:rounded-none {
     border-radius: 0;
