@@ -139,8 +139,10 @@
     "also": [
       "src/main.tsx"
     ],
-    "commit": "733bac8101c2769d9ef715c4c28feca38d1e75be",
-    "sha256": "33f395a3b807c3c23669e7549d3cbcc81c2985bcfb68baddf2cb46361166b11c"
+    "commit": "360165d121582066edc0f3de502309c08745e3e8",
+    "sha256": "982e1a2ab4007b5bd07233c9212a582cb76a0dd8dc07dc3cfcda419607b2913a",
+    "outcome": "ported",
+    "reason": "start.tsx builds the query client from upstream APP_QUERY_DEFAULTS (360165d12); AppProviders wraps every screen in KeepNewIssuePage (8073eacc4, SHL-47); 3e02260fd changed only a comment, its search rule lives in DispatchQueryClient, which the fork uses"
   },
   {
     "file": "packages/dispatch/web/index.html",
