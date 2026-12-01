@@ -1,7 +1,7 @@
 import type { InboxRow, MyReplyRow } from "@/upstream/contract";
 import { useAgentText } from "@/upstream/data-hooks";
 import {
-  DEFAULT_FOLDED_GROUPS,
+  GROUP_PAGE,
   type GroupingContext,
   group,
   INBOX_FILTER_FIELDS,
@@ -37,6 +37,8 @@ export const NEEDS_YOU_GROUP_KEY = "needs-you";
 /** The list as the view draws it: its groups, and whether it is the reader's own. */
 export interface InboxList {
   groups: readonly InboxGroup[];
+  /** Every row the list could hold before the address narrows it. */
+  candidates: readonly InboxListRow[];
   own: boolean;
   /** The signed-in person's login. */
   viewer: string;
@@ -51,8 +53,18 @@ export interface InboxList {
 /** Names an agent, as upstream's agent names do (`useAgentText().part`). */
 type NameAgent = ReturnType<typeof useAgentText>["part"];
 
-/** Whether a group starts folded: Later, until the reader opens it. */
-export const foldedAtFirst = (key: string) => DEFAULT_FOLDED_GROUPS.includes(key);
+/** The rows a group draws on its first `pages` pages of upstream's 50, and how many of the rest
+ *  wait behind Show more. */
+export function pageOfRows<Row>(
+  rows: readonly Row[],
+  pages: number
+): { drawn: readonly Row[]; held: number } {
+  const drawn = rows.slice(0, pages * GROUP_PAGE);
+  return { drawn, held: rows.length - drawn.length };
+}
+
+/** How many rows the next Show more draws: a page, or the rest. */
+export const nextPageSize = (held: number) => Math.min(held, GROUP_PAGE);
 
 /** Whether a group's rows are all of one urgency, which its header then shows (LR7). */
 export const groupShowsUrgency = (grouping: InboxGrouping, key: string) =>
@@ -118,7 +130,8 @@ export function inboxList({
     : threads.map((thread) => ({ kind: "thread", thread }));
   const selection = address.assignees ?? [viewer];
   const words = searchWordsOf(address.q);
-  const narrowed = [...askRows, ...threadRows].filter(
+  const candidates = [...askRows, ...threadRows];
+  const narrowed = candidates.filter(
     (row) =>
       inAssigneeFilter(row, selection, viewer) &&
       matchesInboxSearch(row, words) &&
@@ -129,6 +142,7 @@ export function inboxList({
   const sorted = sortRows(narrowed, address.sort ?? "newest", viewer);
   const context = { now, titles: sectionTitles(selection, viewer), viewer };
   return {
+    candidates,
     groups:
       address.group === "needs-you"
         ? needsYouGroups(sorted, context)

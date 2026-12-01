@@ -3,8 +3,10 @@
     "file": "packages/dispatch/web/src/app.tsx",
     "part": "InboxPage",
     "copy": "src/features/inbox/page.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "b4f2666374f34f721198e12e61284fbd98cd5881a763b22017b0740700216904"
+    "commit": "5631a6d7cd8a57d038a5eb2c7ddd641a8ebb3af3",
+    "sha256": "297430302470382190d730596951c58623f88b9f1fc37f45fbced3acd136a231",
+    "outcome": "ported",
+    "reason": "With the New Inbox flag off, the page sizes upstream's Inbox by useInboxFillsViewport, so a row opened below 1280 px scrolls in its own box. On a phone it draws no heading, because upstream's Inbox draws its own bar with the page's name and Answered by you, and it gives that bar upstream's inset: none above it and 20 px at its sides. The new Inbox keeps its own header and its layout below 1280 px."
   },
   {
     "file": "packages/dispatch/web/src/app.tsx",
@@ -127,8 +129,10 @@
     "also": [
       "src/shell/shell-background.tsx"
     ],
-    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
-    "sha256": "e4bf9ee5c39fa96656899884693071701c0b5809710db4934be66cd0c97c5497"
+    "commit": "5631a6d7cd8a57d038a5eb2c7ddd641a8ebb3af3",
+    "sha256": "7a038b37b50c0f6cca788b312aac9b47117adfca6a67b75576e2eb9abea795e3",
+    "outcome": "ported",
+    "reason": "d4b159627 Inbox fill rule below 1280 px (SHL-48), 91e57a488 no issue and no project at an address only the new issue page knows (SHL-46), 5631a6d7c the Inbox phone bar in the top bar place through ShellNavigation hold (SHL-45); 488bc6457 only rewraps the counts of upstream own top bar, which the fork draws as CompactHeader, its Menu kept at the right"
   },
   {
     "file": "packages/dispatch/web/src/main.tsx",
@@ -137,8 +141,10 @@
     "also": [
       "src/main.tsx"
     ],
-    "commit": "733bac8101c2769d9ef715c4c28feca38d1e75be",
-    "sha256": "33f395a3b807c3c23669e7549d3cbcc81c2985bcfb68baddf2cb46361166b11c"
+    "commit": "360165d121582066edc0f3de502309c08745e3e8",
+    "sha256": "982e1a2ab4007b5bd07233c9212a582cb76a0dd8dc07dc3cfcda419607b2913a",
+    "outcome": "ported",
+    "reason": "start.tsx builds the query client from upstream APP_QUERY_DEFAULTS (360165d12); AppProviders wraps every screen in KeepNewIssuePage (8073eacc4, SHL-47); 3e02260fd changed only a comment, its search rule lives in DispatchQueryClient, which the fork uses"
   },
   {
     "file": "packages/dispatch/web/index.html",
@@ -172,8 +178,10 @@
     "file": "packages/dispatch/web/vite.config.ts",
     "part": "GENERATED_CODE",
     "copy": "vite.config.ts",
-    "commit": "d079920d94ff294516874c008228b088019af777",
-    "sha256": "e98b427fb92536838aad40a58914b41032c72e44b985aedbf338b341682c6813"
+    "commit": "6cc7414fbcd2c55911aac3a7e3349c5d9b0eaf3c",
+    "sha256": "ee06031acae40865ced8207cdd93e8ba950401b3077cbd0a4edac214b9aaca95",
+    "outcome": "ported",
+    "reason": "the .js.map entry reaches the fork build through upstream notices plugins, which mergeConfig keeps, so a --sourcemap build of the fork records its source maps as generated code; no fork change"
   },
   {
     "file": "packages/dispatch/web/vite.config.ts",
@@ -186,8 +194,10 @@
     "file": "packages/dispatch/web/vite.config.ts",
     "part": "default.plugins",
     "copy": "vite.config.ts",
-    "commit": "d079920d94ff294516874c008228b088019af777",
-    "sha256": "037711b01a70e61d445860df371bf3d566735cc4fd863351cd09a2f4e35cafe0"
+    "commit": "6cc7414fbcd2c55911aac3a7e3349c5d9b0eaf3c",
+    "sha256": "190db67140dcad566514b7b4f1b32ab3b7a0613b96a3787a4e82d5db49cd429d",
+    "outcome": "ported",
+    "reason": "precompressedAssets reaches the fork build through mergeConfig, which concatenates plugin lists: it writes brotli and gzip copies into the fork dist/assets, which the image copies whole and the server sends by Accept-Encoding; no fork change"
   },
   {
     "file": "packages/dispatch/web/vite.config.ts",
@@ -207,8 +217,10 @@
     "file": "packages/dispatch/web/vite.config.ts",
     "part": "default.resolve",
     "copy": "vite.config.ts",
-    "commit": "85f90626dfd3e8e4f81f46036e9673933f771411",
-    "sha256": "5350b4da99ac53cf6947daf273f339d303bc8fd4982bc80c1cfc134642929d6c"
+    "commit": "6cc7414fbcd2c55911aac3a7e3349c5d9b0eaf3c",
+    "sha256": "c8f0a332bfd87a8aacfbacb9347f94fe9d2929df4995a8731c30a8d75398679e",
+    "outcome": "ported",
+    "reason": "the @legion/contracts/http-status alias reaches the fork build through mergeConfig of upstream config, ahead of the plain @legion/contracts alias as upstream orders it; no fork change"
   },
   {
     "file": "packages/dispatch/web/vite.config.ts",
@@ -247,10 +259,21 @@
   },
   {
     "file": "packages/dispatch/web/src/app.tsx",
-    "part": "READING_PANE_QUERY",
+    "part": "useInboxFillsViewport",
     "copy": "src/features/inbox/page.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "771fd7f0d476b3fd29b8a22929a858096075fc9a84f03d9b90536e001fd98af4"
+    "commit": "5631a6d7cd8a57d038a5eb2c7ddd641a8ebb3af3",
+    "sha256": "969de04b933bf7c5fcb30ee96d8bbaae8955f37b72b40c84a6f55071b52163d9",
+    "outcome": "ported",
+    "reason": "Upstream's Inbox page sizes itself by this hook in place of READING_PANE_QUERY: it fills the viewport from 1280 px, and below it while a row the reader opened is read in place of the list. The fork's page draws upstream's Inbox by the same hook."
+  },
+  {
+    "file": "packages/dispatch/web/src/app.tsx",
+    "part": "PHONE_VIEWPORT_QUERY",
+    "copy": "src/features/inbox/page.tsx",
+    "commit": "5631a6d7cd8a57d038a5eb2c7ddd641a8ebb3af3",
+    "sha256": "a4585390ac78b4a7ea7cb748b65fb0d855754a4556dd32b52debb3594779f86e",
+    "outcome": "ported",
+    "reason": "Upstream's Inbox page draws no heading on a phone, where its Inbox draws its own bar. The fork's page reads the same query for it."
   },
   {
     "file": "packages/dispatch/web/src/app.tsx",
@@ -438,43 +461,55 @@
     "file": "packages/dispatch/web/src/features/credentials/CredentialDecisionButtons.tsx",
     "part": "*",
     "copy": "src/features/machine-login/decision-buttons.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "36ccfe30d2c5ebadbd8661228dff4edca980bdf00385a25139a2f22e5b618fac"
+    "commit": "a869784c4e0f81729a12fe51d17dc1de8b5fa1f3",
+    "sha256": "107ef523d17736b8ef99b0e5e40e0e246dc36ce246d719f9f4abb1333bf1223d",
+    "outcome": "ported",
+    "reason": "a869784c4: Approve takes the press the page builds (ApprovalButton) instead of the mutation, so an approval carries the scopes ticked when it was pressed; ported to decision-buttons.tsx"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/CredentialRecordFacts.tsx",
     "part": "*",
     "copy": "src/features/machine-login/record-facts.tsx",
-    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
-    "sha256": "1e7494f36794a443a5fc61757a31225075414f583a129ed91f006ac534bd3ac5"
+    "commit": "a869784c4e0f81729a12fe51d17dc1de8b5fa1f3",
+    "sha256": "1e2bce308ec5d8484af5104b314d8f393164a21a09d8ae100762171b04fbdf14",
+    "outcome": "ported",
+    "reason": "bf1b6cca1 moves machineName to features/credentials/logic/, which the seam reads; a869784c4 names a Dispatch sign-in as one and draws its consent (a box per asked scope, an unknown scope as its word, a sign-in asking none said so, and what approving allows): ported as the sign-in headline of record-facts.tsx and SignInConsent in machine-login-page.tsx (MLP-11, MLP-15 to MLP-18)"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/MachineLoginPage.tsx",
     "part": "*",
     "copy": "src/features/machine-login/machine-login-page.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "1fa5bbd32573eb8b4d491a79379b44eb2f3156b83f54962c394b4d26892139e4"
+    "commit": "a869784c4e0f81729a12fe51d17dc1de8b5fa1f3",
+    "sha256": "55a97385be55e6d4a8780088f34f81052603d51c68041bcbe27ac91ecd38033a",
+    "outcome": "ported",
+    "reason": "bf1b6cca1 moves the logic imports, which the seam reads; 930a53482 is closed: it widens upstream page to max-w-4xl for its six-column table, a layout fix of a view the fork replaced, whose 720 px column already shows every column by cutting long cells (MLS-10); a869784c4 is ported: the boxes start ticked for known scopes but p0, Approve sends the ticked asked scopes with its press, and the decision names the reason and the approved scopes, or the asked ones for a record decided elsewhere (MLP-11 to MLP-19)"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/MachineLoginRoute.tsx",
     "part": "*",
     "copy": "src/features/machine-login/page.tsx",
-    "commit": "8f6f9bfb20146e853982a6cb518add0a8a7ccbf3",
-    "sha256": "2481de4bc5ee90d842b9288cc87b1337c0c27f642d1e72b07d72c24bfccfb2dd"
+    "commit": "bf1b6cca1c558e47c2f3db22cd302674c11f22bd",
+    "sha256": "de1a9abcdf90d151a8eee8cc30f79b1626df629bf365646836c301e00666933e",
+    "outcome": "ported",
+    "reason": "bf1b6cca1 moves the capabilities read to features/credentials/logic/capabilities.ts; the seam (src/upstream/queries.ts) now reads it from there, and the route draws the same"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/MachineLoginsSection.tsx",
     "part": "*",
     "copy": "src/features/machine-login/machine-logins.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "3f16f50689f118de206c3594b05dbd438b3f2356c4a17346a4b63a722255bdef"
+    "commit": "a869784c4e0f81729a12fe51d17dc1de8b5fa1f3",
+    "sha256": "fe0b145055e89c9d3c72fcf0760d87abd8370026d8c00ea8023d417811f60fa7",
+    "outcome": "ported",
+    "reason": "bf1b6cca1 moves the logic imports, which the seam reads; a869784c4 is ported: a sign-in row names its approved scopes and its reason, its Revoke and question name it as a sign-in with its own outcome, and the list words say what a sign-in is and who may revoke one (MLS-11 to MLS-13)"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/RevocableList.tsx",
     "part": "*",
     "copy": "src/features/machine-login/machine-logins.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "0ee3aa5cad6b6d25af2c57c3ce8d3b0a8d436a154d6f744363ea6a482221bd78"
+    "commit": "5271561fa422462c65a9993e537d36c9a9e5c87c",
+    "sha256": "2062f630a90c9e3ce035c505d1367c3a9bb1543a8a2ab806a1894405c409032a",
+    "outcome": "ported",
+    "reason": "5271561fa holds every Revoke while a revoke is out, never disabling one; the fork now holds the other rows' Revoke by aria-disabled and a press that asks nothing, so it keeps its Tab stop (RVL-13), while the pressed one shows loading and keeps the focus (RVL-01, RVL-02). Its TableShell markup restyles a view the fork replaced with its own Table, whose box takes no tab stop, so the tabindex it adds has nothing to remove"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/pending.ts",
@@ -521,10 +556,10 @@
       "src/data/sidebar.ts",
       "src/data/agent-pins.ts"
     ],
-    "commit": "c6e674809a210e7f3076d15e88f4027c8e2d1661",
-    "sha256": "6ea23d1895fdb70cb566b034aa5fd11596fa33194ea4cf979b0e5cefebf8b436",
-    "outcome": "closed",
-    "reason": "The shell's sidebar replaces this file whole. Upstream's change rewords the Priorities row's hover detail, which the shell's sidebar does not draw."
+    "commit": "5631a6d7cd8a57d038a5eb2c7ddd641a8ebb3af3",
+    "sha256": "1fb42f12222a34ebca619db3245a013233d0910fddc39083df130d7fcf0d1a54",
+    "outcome": "ported",
+    "reason": "91e57a488 no pinned issue row is the page at an address only the new issue page knows: the sidebar reads useCurrentRoute (SHL-46); 5631a6d7c only moves the Inbox count into InboxCountBadge, the same badge, which the fork draws as RowCountMark; 488bc6457 rewraps RailRow and puts a page description under its name, a restyle: the fork NavRow truncates, so nothing scrolls sideways"
   },
   {
     "file": "packages/dispatch/web/src/hooks/useIsHuman.ts",
@@ -555,5 +590,15 @@
     "sha256": "f24e33200f3bd75aa83448b8711c80b67a71b9e7941ce7d49733fcecda285a7a",
     "outcome": "ported",
     "reason": "The Inbox's empty list says what upstream's does, with the spec's sentence and action for each case, and a field filter also reads as a filter."
+  },
+  {
+    "file": "packages/dispatch/web/src/features/inbox/InboxGroups.tsx",
+    "part": "groupItems",
+    "copy": "src/features/inbox/list.tsx",
+    "also": [
+      "src/data/inbox/list.ts"
+    ],
+    "commit": "0297a21a3b079d12048d560307c5ca9f15628a7f",
+    "sha256": "21f44fce3891f21138db334cd11896283689a3a4d861edc75a187c379807e21d"
   }
 ]

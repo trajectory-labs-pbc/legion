@@ -11,6 +11,7 @@ packages/tl-dispatch/
 .github/scripts/fork-envoy-base.sh
 .github/scripts/fork-envoy-base.test.sh
 .github/scripts/check-image-trigger-paths.test.sh
+.github/scripts/image_build_entries.py
 
 # The fork's UI package, outside the root workspaces, and the shadcn registry that serves it.
 packages/ui/

@@ -5,6 +5,7 @@ import {
   routeHasMargin,
   routeIsInbox,
   routeProjectOf,
+  unknownToShell,
 } from "@/upstream/routes";
 
 import type { PageAddress, PageRoute } from "./page-route";
@@ -18,6 +19,7 @@ export function upstreamLayout({ pathname, search }: PageAddress) {
     outlineFrame: parseIssuePath(pathname, search) !== undefined,
     issue: parseIssuePath(pathname)?.key,
     project: routeProjectOf(pathname),
+    newIssuePageOnly: unknownToShell(pathname),
     inbox,
     liveView: liveViewSessionOf(pathname),
   };

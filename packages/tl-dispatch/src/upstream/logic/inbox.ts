@@ -40,7 +40,6 @@ export type {
 } from "@upstream-dispatch/features/inbox/grouping";
 export {
   ALL_GROUP_KEY,
-  DEFAULT_FOLDED_GROUPS,
   DIMENSION_LABELS,
   dimensionValue,
   dimensionValueLabel,
@@ -51,6 +50,8 @@ export {
   sortRows,
   TYPE_LABELS,
 } from "@upstream-dispatch/features/inbox/grouping";
+export { GROUP_PAGE } from "@upstream-dispatch/features/inbox/InboxGroups";
+export { ROW_ATTRIBUTE } from "@upstream-dispatch/features/inbox/inbox-row";
 export { matchesInboxSearch } from "@upstream-dispatch/features/inbox/inbox-search";
 export type {
   InboxListRow,
@@ -171,6 +172,7 @@ export {
   sameWriteScope,
   scopeKinds,
 } from "@upstream-dispatch/features/inbox/write-scope";
+export { inheritedPriorityWords } from "@upstream-dispatch/features/issue/issue-priority";
 export type { InboxGroupBy, InboxRoute } from "@upstream-dispatch/features/refs/routes";
 export { INBOX_FILTER_FIELDS } from "@upstream-dispatch/features/refs/routes";
 export type { TextSource } from "@upstream-dispatch/features/refs/text-references";
