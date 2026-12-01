@@ -814,6 +814,18 @@ const SHADOWS: readonly (readonly [
     "0 var(--border-width) 0 var(--border)",
   ],
   [
+    "the stuck header once the page scrolls",
+    () =>
+      withClasses(
+        upstreamClasses(
+          "features/issue-page/IssueHeader.tsx",
+          "shadow-[0_1px_0_var(--color-page-line)]"
+        ),
+        "div"
+      ),
+    "0 var(--border-width) 0 var(--border)",
+  ],
+  [
     "a focused node's card",
     () => withClasses(pageFocusedRow, "div"),
     "0 0 0 var(--border-width) var(--border)",

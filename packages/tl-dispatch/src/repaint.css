@@ -757,6 +757,7 @@ button[class~="disabled:opacity-40"]:disabled {
   --tw-shadow: 0 0 0 var(--border-width) var(--warning);
 }
 
+[class~="shadow-[0_1px_0_var(--color-page-line)]"],
 [class~="shadow-[0_1px_0_var(--color-page-line),0_6px_14px_rgba(28,25,23,0.06)]"] {
   --tw-shadow: 0 var(--border-width) 0 var(--border);
 }
