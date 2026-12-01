@@ -30,6 +30,10 @@ if [[ $* =~ /collaborators/([^/]+)/permission ]]; then
   cat "$STUB_DIR/access-${BASH_REMATCH[1]}"
   exit 0
 fi
+if [[ $* =~ /reviews\?per_page ]]; then
+  cat "$STUB_DIR/reviews-answer"
+  exit 0
+fi
 [ ! -e "$STUB_DIR/gh-answer" ] || cat "$STUB_DIR/gh-answer"
 echo >> "$STUB_LOG"
 if [ -e "$STUB_DIR/refuse-once" ]; then
@@ -70,20 +74,32 @@ echo read > "$work/access-outsider"
 # The event shows a private member of the organization as CONTRIBUTOR.
 payload person CONTRIBUTOR feat/x fork/legion
 run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json"
-check "a member's pull request is reviewed, whatever the event's association" "$(is "$status:$(outvar decision)" 0:review)"
+check "a member's pull request is reviewed, whatever the event's association" "$(is "$status:$(outvar decision):$(outvar check)" 0:review:review)"
 payload writer NONE feat/x fork/legion
 run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json"
 check "an author with write access is reviewed" "$(is "$(outvar decision)" review)"
+payload 'impl[bot]' NONE feat/x fork/legion
+run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json" REVIEW_AGENT_BOTS=$'other[bot],\n impl[bot]'
+check "a named agent App's pull request from a branch here is reviewed" "$(is "$(outvar decision):$(outvar check)" review:review)"
+payload 'impl[bot]' NONE feat/x impl/legion
+run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json" REVIEW_AGENT_BOTS='impl[bot]'
+check "a named agent App's pull request from another repository is refused" "$(is "$(outvar decision):$(outvar check)" "fail:not reviewed")"
+payload 'impl[bot]' NONE feat/x fork/legion
+run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json" REVIEW_AGENT_BOTS='other[bot]'
+check "an App the list does not name is refused" "$(is "$(outvar decision)" fail)"
+payload 'i[bot]' NONE feat/x fork/legion
+run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json" REVIEW_AGENT_BOTS='impl[bot]'
+check "a login that only matches a listed one as a pattern is refused" "$(is "$(outvar decision)" fail)"
 payload outsider MEMBER feat/x outsider/legion
 run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json"
-check "an outside author's pull request is refused" "$(is "$status:$(outvar decision)" 0:fail)"
+check "an outside author's pull request is refused, under another check" "$(is "$status:$(outvar decision):$(outvar check)" "0:fail:not reviewed")"
 check "the refusal says what to do" "$(contains "$(outvar reason)" 'a maintainer takes the branch')"
 payload ghost MEMBER feat/x fork/legion
 run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json"
-check "an author whose access cannot be read is refused" "$(is "$status:$(outvar decision):$(contains "$(outvar reason)" 'could not be read')" 0:fail:true)"
+check "an author whose access cannot be read is refused, under another check" "$(is "$status:$(outvar decision):$(contains "$(outvar reason)" 'could not be read'):$(outvar check)" "0:fail:true:not reviewed")"
 payload 'legion-upstream-sync[bot]' NONE fork-sync fork/legion
 run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json"
-check "the upstream sync passes" "$(is "$status:$(outvar decision)" 0:pass)"
+check "the upstream sync passes" "$(is "$status:$(outvar decision):$(outvar check)" 0:pass:review)"
 payload person MEMBER fork-sync fork/legion
 run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json"
 check "a member's branch named fork-sync is reviewed" "$(is "$(outvar decision)" review)"
@@ -92,7 +108,7 @@ run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.js
 check "a fork-sync branch from another repository is refused" "$(is "$(outvar decision)" fail)"
 payload person MEMBER feat/x fork/legion closed
 run gate GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json"
-check "a closed pull request passes with no review" "$(is "$(outvar decision)" pass)"
+check "a closed pull request passes with no review, under another check" "$(is "$(outvar decision):$(outvar check):$(wc -c < "$work/gh.log")" "pass:not reviewed:0")"
 run gate GITHUB_EVENT_NAME=pull_request GITHUB_EVENT_PATH="$work/event.json"
 check "another event fails" "$(is "$status" 1)"
 
@@ -141,8 +157,6 @@ check "the prompt names the head, base, number and directory" \
   "$(is "$(contains "$prompt_text" "#7 of this repository at head \`$pr_head\`, against its merge base \`$base_sha\`"):$(contains "$prompt_text" "\`$work/ws/fork-review\`")" true:true)"
 check "the prompt keeps no placeholder" "$(is "$(contains "$prompt_text" '@[A-Z_]*@')" false)"
 check "the schema is one line of JSON" "$(jq -e .properties.findings <<< "$(outvar schema)" > /dev/null && echo true || echo false)"
-key=$(outvar key)
-check "the key names the pull request and a hash" "$(is "$(grep -cE '^fork-review-7-[0-9a-f]{64}$' <<< "$key")" 1)"
 # prepare_at <head>: run prepare again for pull request 7 at the head.
 prepare_at() {
   rm -rf "$work/ws/fork-review"
@@ -151,66 +165,62 @@ prepare_at() {
   run prepare PR_NUMBER=7 HEAD_SHA="$1" GITHUB_WORKSPACE="$work/ws/legion" GITHUB_EVENT_PATH="$work/event.json"
   cd "$script_dir"
 }
-# key_after <commit message> <path>: the key once main gains a file at the path.
-key_after() {
-  mkdir -p "$(dirname "$work/ws/legion/$2")"
-  echo "$1" > "$work/ws/legion/$2"
-  git -C "$work/ws/legion" add -A
-  git -C "$work/ws/legion" -c user.name=t -c user.email=t@t commit --quiet -m "$1"
-  prepare_at "$pr_head"
-  outvar key
-}
-check "a change to main elsewhere keeps the key" "$(is "$(key_after other docs/other.md)" "$key")"
-# rebase_head: the pull request's commit replayed on main's tip, pushed as pull request 7's head.
-rebase_head() {
-  git -C "$work/ws/legion" worktree add --quiet --detach "$work/rebased" HEAD
-  git -C "$work/rebased" -c user.name=t -c user.email=t@t cherry-pick --quiet "$pr_head" > /dev/null
-  git -C "$work/rebased" push --quiet --force "$work/origin.git" HEAD:refs/pull/7/head
-  git -C "$work/rebased" rev-parse HEAD
-  git -C "$work/ws/legion" worktree remove --force "$work/rebased"
-}
-prepare_at "$(rebase_head)"
-check "a rebase over commits that touch none of its files keeps the key" "$(is "$(outvar key)" "$key")"
-key_after "hello" a.txt > /dev/null
-prepare_at "$(rebase_head)"
-check "a rebase over a change to one of its files makes a new key" "$(is "$([ "$(outvar key)" = "$key" ] && echo same)" "")"
-git -C "$work/main" push --quiet --force "$work/origin.git" "$pr_head:refs/pull/7/head"
-new_key=$(key_after rules packages/daemon/internal/prompts/roles/reviewer.md)
-check "a change to the reviewer rules makes a new key" \
-  "$(is "$(grep -c '^fork-review-7-' <<< "$new_key"):$([ "$new_key" = "$key" ] && echo same)" 1:)"
-check "the key reads a binary file's whole blob id" "$(contains "$(< "$script")" 'git diff --binary --full-index "$base" "$head"')"
 prepare_at "$base_sha"
 check "a head the pull request moved past is not reviewed" "$(is "$status:$(contains "$out" 'moved past')" 1:true)"
-# Every rule file the prompt names is on main, under a path the key reads.
-key_paths=$(sed -n '/^reviewer_paths=(/,/)$/p' "$script" | tr -d '()' | sed 's/^reviewer_paths=//')
 prompt_paths=$(grep -oE '`(packages|skills)/[^`]+`' "$script_dir/../fork-review/prompt.md" | tr -d '`' | sort -u)
-missing=$(for p in $prompt_paths; do
-  [ -e "$script_dir/../../$p" ] || echo "absent:$p"
-  covered=false
-  for k in $key_paths; do case $p in "$k"/* | "$k") covered=true ;; esac; done
-  [ "$covered" = true ] || echo "unkeyed:$p"
-done)
-check "the key reads each rule file the prompt names" "$(is "$(wc -l <<< "$prompt_paths"):$missing" 4:)"
+missing=$(for p in $prompt_paths; do [ -e "$script_dir/../../$p" ] || echo "absent:$p"; done)
+check "each rule file the prompt names is on main" "$(is "$(wc -l <<< "$prompt_paths"):$missing" 4:)"
 
 echo "decide"
 mkdir "$work/cwd"
-cd "$work/cwd"
-run decide GATE_DECISION=fail GATE_REASON='not a member'
-check "with no lookup, the gate's decision stands" "$(is "$status:$(outvar decision)" 0:fail)"
-run decide GATE_DECISION=review GATE_REASON=member CACHE_HIT=false
-check "with no earlier verdict, the model reviews" "$(is "$(outvar decision)" review)"
-echo APPROVE > fork-review-verdict
-run decide GATE_DECISION=review GATE_REASON=member CACHE_HIT=true KEY=k
-check "an earlier APPROVE of the same diff passes" "$(is "$(outvar decision)" pass)"
-echo CHANGES > fork-review-verdict
-run decide GATE_DECISION=review GATE_REASON=member CACHE_HIT=true KEY=k
-check "an earlier CHANGES of the same diff fails and says how to review again" \
-  "$(is "$(outvar decision):$(contains "$(outvar reason)" 'delete the cache entry k')" fail:true)"
-echo pwned > fork-review-verdict
-run decide GATE_DECISION=review GATE_REASON=member CACHE_HIT=true KEY=k
-check "a record that is no verdict fails" "$(is "$status:$(outvar decision)" 1:)"
-rm fork-review-verdict
-cd "$script_dir"
+# reviews <login:commit:verdict>...: the pull request's reviews, oldest first, as one page.
+reviews() {
+  local item login commit verdict
+  for item in "$@"; do
+    IFS=: read -r login commit verdict <<< "$item"
+    jq -n --arg l "$login" --arg c "$commit" --arg v "$verdict" '{user: {login: $l}, commit_id: $c, body: "Verdict: \($v) at \($c)\n\nSummary."}'
+  done | jq -s . > "$work/reviews-answer"
+}
+echo '{"action": "edited", "changes": {"title": {"from": "x"}}}' > "$work/edit.json"
+echo '{"action": "edited", "changes": {"base": {"ref": {"from": "other"}}}}' > "$work/retarget.json"
+decide() {
+  run decide PR_NUMBER=7 HEAD_SHA=abc GATE_DECISION="${1:-review}" GATE_REASON=member EVENT_ACTION="${2:-edited}" GITHUB_EVENT_PATH="$work/${3:-edit}.json"
+}
+bot='github-actions[bot]'
+decide fail
+check "the gate's refusal stands" "$(is "$status:$(outvar decision):$(wc -c < "$work/gh.log")" 0:fail:0)"
+decide review synchronize
+check "a push is reviewed, with no lookup" "$(is "$(outvar decision):$(wc -c < "$work/gh.log")" review:0)"
+reviews
+decide
+check "an edit with no review at the head is reviewed" "$(is "$status:$(outvar decision)" 0:review)"
+reviews "$bot:abc:APPROVE"
+decide
+check "an edit follows an approving review at the head" "$(is "$(outvar decision):$(grep -c '^gh api --paginate repos/fork/legion/pulls/7/reviews' "$work/gh.log")" pass:1)"
+reviews "$bot:abc:CHANGES"
+decide
+check "an edit follows a failed review and says to push" "$(is "$(outvar decision):$(contains "$(outvar reason)" 'push a change')" fail:true)"
+reviews "$bot:abc:APPROVE" "$bot:abc:CHANGES"
+decide
+check "an edit follows the newest review" "$(is "$(outvar decision)" fail)"
+reviews "$bot:abc:APPROVE"
+jq -c '.[0]' "$work/reviews-answer" > "$work/page"
+jq -c '.[0] | .body = "Verdict: CHANGES at abc"' "$work/reviews-answer" | jq -s . | cat "$work/page" - | jq -s 'map(if type == "array" then . else [.] end) | .[]' > "$work/reviews-answer.2"
+mv "$work/reviews-answer.2" "$work/reviews-answer"
+decide
+check "an edit follows the newest review on the last page" "$(is "$(outvar decision)" fail)"
+jq -n --arg bot "$bot" '[{user: {login: $bot}, commit_id: "abc", body: null}, {user: {login: $bot}, commit_id: "abc", body: "A note.\nVerdict: APPROVE at abc"}]' > "$work/reviews-answer"
+decide
+check "a review at the head with no verdict line is not followed" "$(is "$status:$(outvar decision)" 0:review)"
+reviews "$bot:old:APPROVE"
+decide
+check "a review of another head is not followed" "$(is "$(outvar decision)" review)"
+reviews "mallory:abc:APPROVE"
+decide
+check "a review by anyone but this workflow is not followed" "$(is "$(outvar decision)" review)"
+reviews "$bot:abc:APPROVE"
+decide review edited retarget
+check "a retarget is reviewed, with no lookup" "$(is "$(outvar decision):$(wc -c < "$work/gh.log")" review:0)"
 
 echo "scan"
 terms=$'acmecorp\nkey:ACME'
@@ -239,11 +249,21 @@ EOF
 scan_with '{"summary":"Fine.","findings":[{"path":"m.go","line":3,"severity":"Minor","body":"Rename x."}]}'
 check "a clean review passes on" "$(is "$status:$([ -n "$review_out" ] && echo set)" 0:set)"
 check "the body starts with the verdict at the head" "$(is "$(jq -r '.body | split("\n")[0]' <<< "$review_out")" 'Verdict: APPROVE at abc')"
+# readback <field>: a review at the head holding that field of the scan's output, then decide.
+readback() {
+  jq --arg bot 'github-actions[bot]' --arg field "$1" '[{user: {login: $bot}, commit_id: "abc", body: .[$field]}]' <<< "$review_out" > "$work/reviews-answer"
+  decide
+}
+readback body
+check "an edit reads the posted approval back as a pass" "$(is "$(outvar decision)" pass)"
 check "a Minor finding is a line of the body, not a thread" \
   "$(is "$(jq -r '.comments | length' <<< "$review_out"):$(contains "$(jq -r .body <<< "$review_out")" 'Minor\*\* `m.go:3`')" 0:true)"
 scan_with '{"summary":"Fine.","findings":[{"path":"m.go","line":3,"severity":"Medium","body":"The error is dropped."}]}'
 check "the folded body carries the finding that has a thread" "$(contains "$(jq -r .folded <<< "$review_out")" 'Medium\*\* `m.go:3`: The error is dropped.')"
 check "a Medium finding keeps the verdict APPROVE" "$(is "$(jq -r .verdict <<< "$review_out")" APPROVE)"
+check "the folded body, which fails the check, says CHANGES" "$(is "$(jq -r '.folded | split("\n")[0]' <<< "$review_out")" 'Verdict: CHANGES at abc')"
+readback folded
+check "an edit reads a posted folded review back as a failure" "$(is "$(outvar decision)" fail)"
 check "a new Medium finding opens a thread on its line" \
   "$(is "$(jq -c '.comments[0] | [.path, .line, .side]' <<< "$review_out")" '["m.go",3,"RIGHT"]')"
 scan_with '{"summary":"Bad.","findings":[{"path":"m.go","line":3,"severity":"High","body":"The token leaks."}]}'
@@ -295,15 +315,13 @@ check "a failed or withheld review posts nothing and fails" "$(is "$status:$(wc 
 run post DECISION=review MODEL_RESULT=success REVIEW="$approve" PR_NUMBER=7 HEAD_SHA=abc
 check "an APPROVE posts one COMMENT review at the head and passes" \
   "$(is "$status:$(grep -c '^gh api -X POST repos/fork/legion/pulls/7/reviews' "$work/gh.log"):$(contains "$(cat "$work/gh.log")" '"commit_id":"abc","event":"COMMENT"')" 0:1:true)"
-check "a posted APPROVE is recorded for the same diff" "$(is "$(cat fork-review-verdict)" APPROVE)"
 run post DECISION=review MODEL_RESULT=success REVIEW="$changes" PR_NUMBER=7 HEAD_SHA=abc
-check "a CHANGES posts its review, is recorded and fails" "$(is "$status:$(grep -c '^gh api' "$work/gh.log"):$(cat fork-review-verdict)" 1:1:CHANGES)"
-rm fork-review-verdict
+check "a CHANGES posts its review and fails" "$(is "$status:$(grep -c '^gh api' "$work/gh.log")" 1:1)"
 medium=$(jq -c '.verdict = "APPROVE"' <<< "$changes")
 touch "$work/refuse-once"
 run post DECISION=review MODEL_RESULT=success REVIEW="$medium" PR_NUMBER=7 HEAD_SHA=abc
-check "a refused inline comment is posted in the body, fails and is not recorded" \
-  "$(is "$status:$(grep -c '^gh api' "$work/gh.log"):$(contains "$(tail -n 2 "$work/gh.log")" '"body":"Verdict: CHANGES at abc folded m.go:3"}'):$([ -e fork-review-verdict ] && echo recorded)" 1:2:true:)"
+check "a refused inline comment is posted in the folded body and fails" \
+  "$(is "$status:$(grep -c '^gh api' "$work/gh.log"):$(contains "$(tail -n 2 "$work/gh.log")" '"body":"Verdict: CHANGES at abc folded m.go:3"}')" 1:2:true)"
 cd "$script_dir"
 
 echo "workflow"
@@ -316,10 +334,11 @@ check "the review job runs whatever the model job did" "$(contains "$wf" 'if: \$
 check "a pull request retargeted to main is reviewed" "$(contains "$wf" 'types: \[opened, synchronize, reopened, edited\]')"
 check "an edit waits for the review in flight" "$(contains "$wf" "cancel-in-progress: .{{ github.event.action != 'edited' }}")"
 check "the model runs only when decide says review" \
-  "$(is "$(grep -c "if: steps.decide.outputs.decision == 'review'" "$workflow")" 2)"
-check "only the review job may write the cache" \
-  "$(is "$(grep -c '^    cache-mode: read$' "$workflow"):$(grep -c '^    cache-mode: write-only$' "$workflow")" 1:1)"
-check "only a posted review saves its verdict" "$(contains "$wf" "if: .{{ !cancelled() && hashFiles('fork-review-verdict') != '' }}")"
+  "$(is "$(grep -c "if: steps.decide.outputs.decision == 'review'" "$workflow")" 3)"
+check "neither job reads or writes the Actions cache" "$(is "$(contains "$wf" 'actions/cache'):$(grep -c '^    cache-mode: none$' "$workflow")" false:2)"
+check "the review job's check name comes from the gate, and is not review without it" \
+  "$(is "$(contains "$wf" "name: .{{ needs.model.outputs.check || 'not reviewed' }}"):$(contains "$wf" "check: .{{ steps.gate.outputs.check }}")" true:true)"
+check "the agent App list comes from a repository variable" "$(contains "$wf" 'REVIEW_AGENT_BOTS: .{{ vars.REVIEW_AGENT_BOTS }}')"
 check "the model has no shell, no skill and cannot write" "$(contains "$wf" '--disallowedTools "Bash,Skill,Edit,Write,')"
 check "the model reads only the two directories it is given" \
   "$(is "$(contains "$wf" 'allowedTools "Agent,Read(/[$][{][{] github.workspace [}][}]/[*][*]),Read(/[$][{][{] steps.prepare.outputs.dir [}][}]/[*][*])"'):$(contains "$wf" 'Read,Grep')" true:false)"
