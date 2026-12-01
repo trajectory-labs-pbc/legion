@@ -483,8 +483,10 @@
     "file": "packages/dispatch/web/src/features/credentials/RevocableList.tsx",
     "part": "*",
     "copy": "src/features/machine-login/machine-logins.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "0ee3aa5cad6b6d25af2c57c3ce8d3b0a8d436a154d6f744363ea6a482221bd78"
+    "commit": "5271561fa422462c65a9993e537d36c9a9e5c87c",
+    "sha256": "2062f630a90c9e3ce035c505d1367c3a9bb1543a8a2ab806a1894405c409032a",
+    "outcome": "closed",
+    "reason": "5271561fa draws upstream table through its shared TableShell markup, a restyle of a view the fork replaced with its own Table; its held Revoke is already the fork behaviour (the pressed Revoke shows loading, keeps the focus and takes no second press: RVL-01, RVL-02), and the fork table box takes no tab stop, so the tabindex it adds has nothing to remove"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/pending.ts",
