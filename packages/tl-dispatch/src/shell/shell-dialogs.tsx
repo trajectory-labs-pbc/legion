@@ -2,7 +2,6 @@ import { useEffect } from "react";
 import { ShortcutsSheet } from "@/commands/shortcuts-sheet";
 import type { ShortcutsSheetState } from "@/commands/use-shortcuts-sheet";
 import { lazyOverlay, lazyRegion } from "@/loading/lazy-region";
-import { useIssuePageChoice } from "@/upstream/shell";
 import { SearchPalette } from "@/upstream/widgets/search-palette";
 
 const loadCreate = () => import("@/upstream/widgets/create-issue");
@@ -17,6 +16,7 @@ export function ShellDialogs({
   closeSearch,
   createOpen,
   flagsOpen,
+  newIssuePage,
   setFlagsOpen,
   searchOpen,
   shortcuts,
@@ -25,11 +25,12 @@ export function ShellDialogs({
   closeSearch: () => void;
   createOpen: boolean;
   flagsOpen: boolean;
+  /** The reader draws the new issue page, which the new issue's project follows. */
+  newIssuePage: boolean;
   setFlagsOpen: (open: boolean) => void;
   searchOpen: boolean;
   shortcuts: ShortcutsSheetState;
 }) {
-  const [issuePageChoice] = useIssuePageChoice();
   useEffect(() => {
     // Out of the entry chunk, but loaded with the shell, so `c` opens it at once. A failed load
     // fails the open too, which shows it.
@@ -44,9 +45,7 @@ export function ShellDialogs({
         sections={shortcuts.sections}
       />
       <FlagsDialog onOpenChange={setFlagsOpen} open={flagsOpen} />
-      {createOpen ? (
-        <CreateIssueDialog newPage={issuePageChoice === "outline"} onClose={closeCreate} />
-      ) : null}
+      {createOpen ? <CreateIssueDialog newPage={newIssuePage} onClose={closeCreate} /> : null}
     </>
   );
 }

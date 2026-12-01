@@ -60,12 +60,16 @@ export type AppPage<R extends Readonly<Record<string, RoutePath>>> = Omit<
 };
 
 /**
- * The page and route the address opens, with the shell's frame options for this reader: where
- * they draw today's issue page, an address only the new page knows names no issue and no project.
+ * The page and route the address opens, with the shell's frame options for this reader, and
+ * whether they draw the new issue page (`newIssuePage`), read once here for the caller: where
+ * they draw today's, an address only the new page knows names no issue and no project.
  */
 export function useCurrentRoute() {
   const current = useRoute<PageLayout>();
-  const [issuePageChoice] = useIssuePageChoice();
-  if (current?.layout?.newIssuePageOnly !== true || issuePageChoice === "outline") return current;
-  return { ...current, layout: { ...current.layout, issue: undefined, project: undefined } };
+  const newIssuePage = useIssuePageChoice()[0] === "outline";
+  const route =
+    current?.layout?.newIssuePageOnly !== true || newIssuePage
+      ? current
+      : { ...current, layout: { ...current.layout, issue: undefined, project: undefined } };
+  return { route, newIssuePage };
 }
