@@ -7,14 +7,15 @@ import {
 } from "@legion/ui/components/dropdown-menu";
 import { textVariants } from "@legion/ui/lib/typography";
 import { ChevronsUpDownIcon, UserIcon } from "lucide-react";
-import { commandStore } from "@/commands/command-store";
+import { CommandMenuItem } from "@/commands/command-menu-item";
 import { useCommand } from "@/commands/use-command";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
 
-/** The account's button and menu: the reader's own page, and Sign out. Sign out sits in the menu:
- *  two deliberate steps, never one stray click; it is the palette's Sign out command, run as the
- *  palette runs it. Its own chunk: the menu's popup code is not needed for first paint. */
+/** The account's button and menu: the reader's own page, the flags, and Sign out. Sign out sits
+ *  in the menu: two deliberate steps, never one stray click; it and Flags are the palette's
+ *  commands, run as the palette runs them. Its own chunk: the menu's popup code is not needed for
+ *  first paint. */
 export function AccountMenu({
   login,
   onNavigate,
@@ -23,10 +24,8 @@ export function AccountMenu({
   /** Called when the reader opens their page, so a drawer closes. */
   onNavigate?: () => void;
 }) {
-  const signOut = useCommand("global.sign-out");
-  const SignOutIcon = signOut?.command.icon;
   // The shell shuts the command while a sign-out is under way.
-  const pending = signOut?.enabled === false;
+  const pending = useCommand("global.sign-out")?.enabled === false;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -53,15 +52,8 @@ export function AccountMenu({
           <UserIcon aria-hidden />
           Your page
         </DropdownMenuItem>
-        {signOut === undefined ? null : (
-          <DropdownMenuItem
-            disabled={!signOut.enabled}
-            onClick={() => commandStore.run("global.sign-out")}
-          >
-            {SignOutIcon === undefined ? null : <SignOutIcon aria-hidden />}
-            {signOut.label}
-          </DropdownMenuItem>
-        )}
+        <CommandMenuItem commandId="global.flags" />
+        <CommandMenuItem commandId="global.sign-out" />
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -20,6 +20,8 @@ function dialogs(createOpen: boolean) {
       closeCreate={noop}
       closeSearch={noop}
       createOpen={createOpen}
+      flagsOpen={false}
+      setFlagsOpen={noop}
       searchOpen={false}
       shortcuts={{ open: false, sections: [], setOpen: noop, toggle: noop }}
     />

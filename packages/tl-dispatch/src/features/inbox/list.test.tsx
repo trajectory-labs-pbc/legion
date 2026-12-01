@@ -3,7 +3,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 
-import { useInboxPreview } from "@/stores/inbox-preview";
+import { useFlags } from "@/stores/flags";
 import type { CredentialPendingRow, InboxRow, MyReplyRow } from "@/upstream/contract";
 import { appKeymap } from "@/upstream/keys";
 import { renderApp } from "../../../tests/app";
@@ -55,7 +55,7 @@ async function draw(
   // Upstream's credential section asks whether the machine code page exists.
   answerReads(["/api/v1/credentials/capabilities"], () => json({ machine_code_page: false }));
   const client = signedInClient();
-  useInboxPreview.getState().turn(true);
+  useFlags.getState().turn("new-inbox", true);
   mounted.push(renderApp(<InboxPage />, { path, client }));
   await screen.findByRole("heading", { name: "Inbox" });
   // Every read lands inside `act`.
