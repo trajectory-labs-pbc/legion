@@ -348,10 +348,9 @@ describe("AppShell", () => {
   test("SHL-40 a margin that fails to draw says so in the margin, the page stays, and the next page clears it", async () => {
     quietConsoleError();
     holdIssueReads();
-    // Comments in a shape the margin cannot draw.
-    answerRequests(
-      http.get("/api/v1/issues/AB-1/comments", () => Response.json({ comments: "none" }))
-    );
+    // A list of comments whose row is no comment, which the margin cannot draw. The read takes any
+    // object as a page of threads, so an object with no list in it reads as no comments.
+    answerRequests(http.get("/api/v1/issues/AB-1/comments", () => Response.json([null])));
     setWidth(1440);
     const { view, moveTo } = await mountMovable("/issues/AB-1");
     await issuePageArrives();
