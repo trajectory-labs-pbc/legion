@@ -7,7 +7,7 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { api } from "@/upstream/api";
 import type { ApproverGrantResp, LauncherCredentialResp } from "@/upstream/contract";
-import { confirmRevoke } from "../../../tests/machine-logins";
+import { confirmRevoke, machineLogin } from "../../../tests/machine-logins";
 import { MemoryNavigationProvider } from "../../../tests/navigation";
 import {
   GrantsSection,
@@ -31,31 +31,11 @@ async function ask(user: UserEvent, row: HTMLElement | null, title: string, desc
   return within(question);
 }
 
-const devbox: LauncherCredentialResp = {
-  approved_by: "ada@example.com",
-  credential_id: "cred-devbox",
-  dispatch_scopes: null,
-  expired: false,
-  expires_at: "2026-10-10T12:00:00Z",
-  host: "devbox.example.com",
-  issued_at: "2026-10-03T12:00:00Z",
-  person: null,
-  reason: "",
-  service: null,
-  subject: null,
-};
+const devbox = machineLogin("cred-devbox", "devbox.example.com");
 const laptop: LauncherCredentialResp = {
-  approved_by: "ada@example.com",
-  credential_id: "cred-laptop",
-  dispatch_scopes: null,
-  expired: false,
+  ...machineLogin("cred-laptop", "laptop.example.com"),
   expires_at: "2026-10-09T08:00:00Z",
-  host: "laptop.example.com",
   issued_at: "2026-10-02T08:00:00Z",
-  person: null,
-  reason: "",
-  service: null,
-  subject: null,
 };
 /** A service's login a person approved before services logged in with their own Kubernetes
  *  token, which someone other than the viewer approved: anyone signed in lists and revokes it. */

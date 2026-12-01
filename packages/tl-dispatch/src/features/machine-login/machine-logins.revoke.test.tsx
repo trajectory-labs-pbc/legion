@@ -9,7 +9,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import userEvent from "@testing-library/user-event";
 import { ApiError, api, NetworkError } from "@/upstream/api";
 import { stoppedWriteNote } from "@/upstream/writes";
-import { confirmRevoke } from "../../../tests/machine-logins";
+import { confirmRevoke, machineLogin } from "../../../tests/machine-logins";
 import {
   keyedAttempt,
   realClock,
@@ -33,17 +33,9 @@ const other = {
 
 /** A third row, listed after the other two. */
 const tablet = {
-  approved_by: "ada@example.com",
-  credential_id: "cred-tablet",
-  dispatch_scopes: null,
-  expired: false,
+  ...machineLogin("cred-tablet", "tablet.example.com"),
   expires_at: "2026-10-08T08:00:00Z",
-  host: "tablet.example.com",
   issued_at: "2026-10-01T08:00:00Z",
-  person: null,
-  reason: "",
-  service: null,
-  subject: null,
 };
 const tabletRevoke = {
   name: "Revoke the machine login for tablet.example.com, credential cred-tablet",
@@ -51,31 +43,11 @@ const tabletRevoke = {
 
 function stub(revokeCall: (id: string) => Promise<void>, more: (typeof tablet)[] = []) {
   let credentials = [
+    machineLogin(rowId, "devbox.example.com"),
     {
-      approved_by: "ada@example.com",
-      credential_id: rowId,
-      dispatch_scopes: null,
-      expired: false,
-      expires_at: "2026-10-10T12:00:00Z",
-      host: "devbox.example.com",
-      issued_at: "2026-10-03T12:00:00Z",
-      person: null,
-      reason: "",
-      service: null,
-      subject: null,
-    },
-    {
-      approved_by: "ada@example.com",
-      credential_id: "cred-laptop",
-      dispatch_scopes: null,
-      expired: false,
+      ...machineLogin("cred-laptop", "laptop.example.com"),
       expires_at: "2026-10-09T08:00:00Z",
-      host: "laptop.example.com",
       issued_at: "2026-10-02T08:00:00Z",
-      person: null,
-      reason: "",
-      service: null,
-      subject: null,
     },
     ...more,
   ];
