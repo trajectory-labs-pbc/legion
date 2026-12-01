@@ -83,9 +83,9 @@ function SignInConsent({
         </fieldset>
       )}
       <p className={textVariants({ className: "text-pretty", weight: "medium" })}>
-        {asked.length === 0
-          ? "Approving lets this session or tool write in Dispatch and work on Envoy as its own session within your projects, and it reads no secret."
-          : `Whatever is ticked, approving lets this session or tool write in Dispatch and work on Envoy as its own session within your projects, and it reads no secret; ${ACT_AS_YOU.label} adds acting as you.`}
+        {asked.length === 0 ? "Approving" : "Whatever is ticked, approving"} lets this session or
+        tool write in Dispatch and work on Envoy as its own session within your projects, and it
+        reads no secret{asked.length === 0 ? "." : `; ${ACT_AS_YOU.label} adds acting as you.`}
       </p>
     </div>
   );
