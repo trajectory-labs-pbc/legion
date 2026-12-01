@@ -176,8 +176,10 @@
     "file": "packages/dispatch/web/vite.config.ts",
     "part": "GENERATED_CODE",
     "copy": "vite.config.ts",
-    "commit": "d079920d94ff294516874c008228b088019af777",
-    "sha256": "e98b427fb92536838aad40a58914b41032c72e44b985aedbf338b341682c6813"
+    "commit": "6cc7414fbcd2c55911aac3a7e3349c5d9b0eaf3c",
+    "sha256": "ee06031acae40865ced8207cdd93e8ba950401b3077cbd0a4edac214b9aaca95",
+    "outcome": "ported",
+    "reason": "the .js.map entry reaches the fork build through upstream notices plugins, which mergeConfig keeps, so a --sourcemap build of the fork records its source maps as generated code; no fork change"
   },
   {
     "file": "packages/dispatch/web/vite.config.ts",
