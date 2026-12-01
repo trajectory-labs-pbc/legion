@@ -27,7 +27,14 @@ function UpstreamInboxPage(): ReactNode {
   const phone = useMediaQuery(PHONE_VIEWPORT_QUERY);
   return (
     // The Inbox's layout gives main no padding (route.tsx), so upstream's page keeps its own.
-    <section className={fillsViewport ? "flex min-h-0 flex-1 flex-col p-6" : "px-6 pt-6"}>
+    // Upstream's phone bar takes no inset above it, and 20 px at its sides.
+    <section
+      className={
+        fillsViewport
+          ? "flex min-h-0 flex-1 flex-col p-6 has-[[data-inbox-phone-bar]]:px-5 has-[[data-inbox-phone-bar]]:pt-0 has-[[data-inbox-phone-bar]]:pb-3"
+          : "px-6 pt-6 has-[[data-inbox-phone-bar]]:px-5 has-[[data-inbox-phone-bar]]:pt-0"
+      }
+    >
       {/* On a phone upstream's Inbox draws its own bar, which names the page and holds the link. */}
       {phone ? null : (
         <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">

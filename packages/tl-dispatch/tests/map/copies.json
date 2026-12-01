@@ -6,7 +6,7 @@
     "commit": "5631a6d7cd8a57d038a5eb2c7ddd641a8ebb3af3",
     "sha256": "297430302470382190d730596951c58623f88b9f1fc37f45fbced3acd136a231",
     "outcome": "ported",
-    "reason": "With the preview off, the page sizes upstream's Inbox by useInboxFillsViewport, so a row opened below 1280 px scrolls in its own box, and on a phone it draws no heading, because upstream's Inbox draws its own bar with the page's name and Answered by you. The new Inbox keeps its own header and its layout below 1280 px."
+    "reason": "With the New Inbox flag off, the page sizes upstream's Inbox by useInboxFillsViewport, so a row opened below 1280 px scrolls in its own box. On a phone it draws no heading, because upstream's Inbox draws its own bar with the page's name and Answered by you, and it gives that bar upstream's inset: none above it and 20 px at its sides. The new Inbox keeps its own header and its layout below 1280 px."
   },
   {
     "file": "packages/dispatch/web/src/app.tsx",

@@ -29,7 +29,7 @@ describe("the Inbox page", () => {
     expect(marks.map((mark) => mark.childElementCount)).toEqual([0, 0]);
   });
 
-  test("INB-391 with the preview off, a phone draws no page heading over upstream's own bar", async () => {
+  test("INB-391 with the New Inbox flag off, a phone draws no page heading over upstream's own bar", async () => {
     setWidth(390);
     answerReads(INBOX_READS, inboxReads());
     mounted.push(renderApp(<InboxPage />, { client: signedInClient() }));
