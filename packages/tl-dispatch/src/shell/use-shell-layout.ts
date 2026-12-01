@@ -1,7 +1,7 @@
 import { type ReactNode, type RefObject, useRef } from "react";
 import { PageFallback } from "@/loading/page-skeleton";
 import { useAddress } from "@/navigation/hooks";
-import { useInboxPreview } from "@/stores/inbox-preview";
+import { useFlag } from "@/stores/flags";
 import type { MarginDrawer } from "@/upstream/shell";
 import {
   MD_VIEWPORT_QUERY,
@@ -68,12 +68,11 @@ export function useShellLayout(): ShellLayout {
   const readingPaneShown = useMediaQuery(READING_PANE_QUERY);
   // Upstream's Inbox also fills it below the reading pane's width while the reader has a row open.
   const upstreamInboxFills = useInboxFillsViewport();
-  const inboxPreview = useInboxPreview((preview) => preview.on);
+  const newInbox = useFlag("new-inbox");
   const detailsDrawer = useDetailsDrawer(issueFrame, layout.issue);
   const fillsViewport =
     layout.fillsViewport === true ||
-    (layout.fillsViewport === "reading-pane" &&
-      (inboxPreview ? readingPaneShown : upstreamInboxFills));
+    (layout.fillsViewport === "reading-pane" && (newInbox ? readingPaneShown : upstreamInboxFills));
   const mainRef = useRef<HTMLElement | null>(null);
   useKeyboardFit(mainRef, fillsViewport);
   useFocusMainOnPageChange(mainRef, pageIdentityOf(layout, pathname));

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 import { type ReactNode, useState } from "react";
 import { commandStore } from "@/commands/command-store";
-import { useInboxPreview } from "@/stores/inbox-preview";
+import { useFlags } from "@/stores/flags";
 import { liveViewsOf, readRecents, userPreferenceStorageKey } from "@/upstream/data-hooks";
 import { userAgentStateQuery } from "@/upstream/queries";
 import { DOCUMENT_SCROLL_ATTRIBUTE, ShellNavigationButton } from "@/upstream/shell";
@@ -431,8 +431,7 @@ describe("AppShell", () => {
   );
 
   test("SHL-48 the new Inbox below the reading pane's width scrolls as one document with a row in its address", async () => {
-    useInboxPreview.getState().turn(true);
-    mounted.push({ unmount: () => useInboxPreview.getState().turn(false) });
+    useFlags.getState().turn("new-inbox", true);
     setWidth(375);
     const view = await mountInbox(<div />, "/?item=ask%3Aa1");
     expect(scrollsAsDocument(view.container)).toBe(true);
