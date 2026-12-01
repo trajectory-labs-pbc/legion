@@ -11,8 +11,9 @@ import { AppProviders } from "./providers";
 
 /** Draws the app in `root`. `stop` takes it down again. */
 export function start(root: HTMLElement): { stop(): void } {
-  // Upstream's page defaults: never two requests in flight for one read, and a search that ran
-  // past the server's bound is sent again only when the reader asks.
+  // Upstream's page client (its api/query-client.ts): never two requests in flight for one read,
+  // and a search past the server's bound is sent again only when the reader asks. The defaults
+  // set its retries and its 30 s stale time.
   const queryClient = new DispatchQueryClient({ defaultOptions: { queries: APP_QUERY_DEFAULTS } });
   const app = createRoot(root);
   app.render(
