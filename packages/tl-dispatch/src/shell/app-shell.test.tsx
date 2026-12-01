@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import type { QueryClient } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 import { type ReactNode, useState } from "react";
@@ -35,26 +36,23 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-// An address whose page has no chunk, so none arrives while a test waits or after it.
-async function mount(path = "/no-such-page", client = signedInClient(), move?: Move) {
+/**
+ * Mounts the shell at `path`, by default an address whose page has no chunk, so none arrives
+ * while a test waits or after it; `inbox`, when given, is drawn as the Inbox page.
+ */
+async function mount(
+  path = "/no-such-page",
+  {
+    client = signedInClient(),
+    move,
+    inbox,
+  }: { client?: QueryClient; move?: Move; inbox?: ReactNode } = {}
+) {
   const view = renderApp(
     <SignedInParts>
       <AppShell user={reader} />
     </SignedInParts>,
-    { path, client, move }
-  );
-  mounted.push(view);
-  await shellChunksArrive();
-  return view;
-}
-
-/** Mounts the shell at the Inbox's address `path`, with `element` drawn as the Inbox page. */
-async function mountInbox(element: ReactNode, path = "/") {
-  const view = renderApp(
-    <SignedInParts>
-      <AppShell user={reader} />
-    </SignedInParts>,
-    { path, client: signedInClient(), inbox: element }
+    { path, client, move, inbox }
   );
   mounted.push(view);
   await shellChunksArrive();
@@ -73,7 +71,7 @@ function InboxWithControl() {
 /** Mounts the shell at `path`, and gives back the move to another address, as a followed link. */
 async function mountMovable(path: string) {
   const move: Move = {};
-  const view = await mount(path, signedInClient(), move);
+  const view = await mount(path, { move });
   const moveTo = (to: string) =>
     settle(() => {
       if (move.to === undefined) throw new Error("the router has not handed over its move");
@@ -384,7 +382,7 @@ describe("AppShell", () => {
 
   test("SHL-45 on the Inbox on a phone, the page's own control takes the top bar's place while it is drawn, and opens the navigation", async () => {
     setWidth(375);
-    const view = await mountInbox(<InboxWithControl />);
+    const view = await mount("/", { inbox: <InboxWithControl /> });
     // Before the page draws its control, as while upstream's Inbox loads, the top bar stays.
     expect(menuButton(view.container)).not.toBeUndefined();
     settle(() => pageControl.draw?.(true));
@@ -406,7 +404,7 @@ describe("AppShell", () => {
 
   test("SHL-45 from 768 px the Inbox page's control draws nothing, and the sidebar stays", async () => {
     setWidth(1024);
-    const view = await mountInbox(<InboxWithControl />);
+    const view = await mount("/", { inbox: <InboxWithControl /> });
     settle(() => pageControl.draw?.(true));
     expect(view.container.querySelector('main button[aria-label="Open navigation"]')).toBeNull();
     expect(view.container.querySelector('[data-testid="sidebar"]')).not.toBeNull();
@@ -424,7 +422,7 @@ describe("AppShell", () => {
     "SHL-48 upstream's Inbox at %i px at %s scrolls as one document: %p",
     async (width, path, document) => {
       setWidth(width);
-      const view = await mountInbox(<div />, path);
+      const view = await mount(path, { inbox: <div /> });
       expect(scrollsAsDocument(view.container)).toBe(document);
     }
   );
@@ -432,7 +430,7 @@ describe("AppShell", () => {
   test("SHL-48 the new Inbox below the reading pane's width scrolls as one document with a row in its address", async () => {
     useFlags.getState().turn("new-inbox", true);
     setWidth(375);
-    const view = await mountInbox(<div />, "/?item=ask%3Aa1");
+    const view = await mount("/?item=ask%3Aa1", { inbox: <div /> });
     expect(scrollsAsDocument(view.container)).toBe(true);
   });
 
@@ -448,7 +446,7 @@ describe("AppShell", () => {
     client.setQueryData(userAgentStateQuery().queryKey, {
       pinned: { pinned_at: "2026-11-01T00:00:00Z", unread_replies: 0 },
     });
-    await mount(undefined, client);
+    await mount(undefined, { client });
     // A draft written and then emptied leaves a view that only a pin keeps.
     settle(() => {
       liveViewsOf(client).setDraft("pinned", "Hi");
