@@ -380,6 +380,29 @@ describe("AppShell", () => {
     expect(drawer()?.textContent).toContain("Signed in as reader");
   });
 
+  test("SHL-46 at an address only the new issue page knows, a reader who draws the new page has a new issue's project preselected", async () => {
+    holdIssueReads();
+    answerRequests(
+      http.get("/api/v1/projects", () =>
+        Response.json([
+          { key: "ZZ", name: "Zed" },
+          { key: "AB", name: "Alpha" },
+        ])
+      )
+    );
+    window.localStorage.setItem(userPreferenceStorageKey(reader.login, "issue.page"), "outline");
+    await mount("/issues/AB-1/threads");
+    await issuePageArrives();
+    settle(() => commandStore.run("global.create"));
+    const project = () =>
+      document.body.querySelector<HTMLSelectElement>('form[aria-label="Create issue"] select')
+        ?.value ?? "";
+    // The dialog's code loads when it first opens, and its select is empty until projects arrive.
+    await waitFor(() => project() !== "");
+    // Today's issue page would preselect none, and the select would show the first project, ZZ.
+    expect(project()).toBe("AB");
+  });
+
   test("SHL-45 on the Inbox on a phone, the page's own control takes the top bar's place while it is drawn, and opens the navigation", async () => {
     setWidth(375);
     const view = await mount("/", { inbox: <InboxWithControl /> });
