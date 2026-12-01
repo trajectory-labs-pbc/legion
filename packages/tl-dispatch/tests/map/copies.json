@@ -459,8 +459,10 @@
     "file": "packages/dispatch/web/src/features/credentials/MachineLoginRoute.tsx",
     "part": "*",
     "copy": "src/features/machine-login/page.tsx",
-    "commit": "8f6f9bfb20146e853982a6cb518add0a8a7ccbf3",
-    "sha256": "2481de4bc5ee90d842b9288cc87b1337c0c27f642d1e72b07d72c24bfccfb2dd"
+    "commit": "bf1b6cca1c558e47c2f3db22cd302674c11f22bd",
+    "sha256": "de1a9abcdf90d151a8eee8cc30f79b1626df629bf365646836c301e00666933e",
+    "outcome": "ported",
+    "reason": "bf1b6cca1 moves the capabilities read to features/credentials/logic/capabilities.ts; the seam (src/upstream/queries.ts) now reads it from there, and the route draws the same"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/MachineLoginsSection.tsx",
