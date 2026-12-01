@@ -61,6 +61,7 @@ export { KeymapProvider } from "@upstream-dispatch/features/shell/KeymapProvider
 export {
   COMPACT_VIEWPORT_QUERY,
   MD_VIEWPORT_QUERY,
+  PHONE_VIEWPORT_QUERY,
   READING_PANE_QUERY,
   useMediaQuery,
 } from "@upstream-dispatch/features/shell/useDialog";

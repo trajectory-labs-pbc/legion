@@ -3,8 +3,10 @@
     "file": "packages/dispatch/web/src/app.tsx",
     "part": "InboxPage",
     "copy": "src/features/inbox/page.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "b4f2666374f34f721198e12e61284fbd98cd5881a763b22017b0740700216904"
+    "commit": "5631a6d7cd8a57d038a5eb2c7ddd641a8ebb3af3",
+    "sha256": "297430302470382190d730596951c58623f88b9f1fc37f45fbced3acd136a231",
+    "outcome": "ported",
+    "reason": "With the preview off, the page sizes upstream's Inbox by useInboxFillsViewport, so a row opened below 1280 px scrolls in its own box, and on a phone it draws no heading, because upstream's Inbox draws its own bar with the page's name and Answered by you. The new Inbox keeps its own header and its layout below 1280 px."
   },
   {
     "file": "packages/dispatch/web/src/app.tsx",
@@ -253,6 +255,15 @@
     "sha256": "969de04b933bf7c5fcb30ee96d8bbaae8955f37b72b40c84a6f55071b52163d9",
     "outcome": "ported",
     "reason": "Upstream's Inbox page sizes itself by this hook in place of READING_PANE_QUERY: it fills the viewport from 1280 px, and below it while a row the reader opened is read in place of the list. The fork's page draws upstream's Inbox by the same hook."
+  },
+  {
+    "file": "packages/dispatch/web/src/app.tsx",
+    "part": "PHONE_VIEWPORT_QUERY",
+    "copy": "src/features/inbox/page.tsx",
+    "commit": "5631a6d7cd8a57d038a5eb2c7ddd641a8ebb3af3",
+    "sha256": "a4585390ac78b4a7ea7cb748b65fb0d855754a4556dd32b52debb3594779f86e",
+    "outcome": "ported",
+    "reason": "Upstream's Inbox page draws no heading on a phone, where its Inbox draws its own bar. The fork's page reads the same query for it."
   },
   {
     "file": "packages/dispatch/web/src/app.tsx",

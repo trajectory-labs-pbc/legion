@@ -70,6 +70,7 @@ Pinned by name: none.
 | INB-25 | Page frame, title and counts | The Inbox count in the sidebar and the compact header is the work waiting on the reader (open asks whose turn is theirs, not snoozed, plus pending credential requests) plus their unread thread rows. It is 0 until the login resolves. | | |
 | INB-26 | Page frame, title and counts | The unread thread count is one `GET /api/v1/me/replies?kind=reply,agent&limit=1` per page load, asked only for a signed-in person. | | |
 | INB-27 | Page frame, title and counts | On the Inbox page the count is plain text; elsewhere it links to `/`, and the compact header adds a "Peek" button that opens the drawer. | | |
+| INB-391 | Page frame, title and counts | On a phone the page draws no heading: the Inbox's own bar names the page, and its Inbox options hold Answered by you. | changed | R2: Answered by you becomes the Inbox's second tab, in the view header, at every width. |
 
 ## 3. List states
 
