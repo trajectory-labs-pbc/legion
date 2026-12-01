@@ -5,28 +5,13 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { api } from "@/upstream/api";
 import type { RecordResponse } from "@/upstream/contract";
+import { pendingRecord } from "../../../tests/machine-logins";
 import { MemoryNavigationProvider } from "../../../tests/navigation";
 import { MachineLoginPage } from "./machine-login-page";
 
-function machineRecord(decided: RecordResponse["decided"] = null): RecordResponse {
-  return {
-    approver: "ada",
-    decided,
-    dispatch_scopes: null,
-    enrollment: null,
-    expires_at: "2026-09-27T01:00:00Z",
-    identifiers: ["worker-7.example.com"],
-    kind: "launcher_credential",
-    lifetime_seconds: 900,
-    reason: "",
-    record_id: "req-2",
-    requested_at: "2026-09-27T00:00:00Z",
-    rules_version: "v3",
-    service: null,
-    session: { enrollment: null, request: null },
-    state: decided === null ? "pending" : decided.event,
-  };
-}
+/** The record once `decided`, in the decision's state; pending with no decision. */
+const machineRecord = (decided: RecordResponse["decided"] = null) =>
+  pendingRecord({ decided, state: decided?.event ?? "pending" });
 
 /** The paragraph whose whole text matches; the rebuilt page sets the credential id in its own span. */
 const paragraph = (text: string | RegExp) => (_: string, element: Element | null) =>
