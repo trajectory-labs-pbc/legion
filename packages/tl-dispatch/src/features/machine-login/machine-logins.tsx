@@ -85,7 +85,8 @@ function revokeOutcome(login: LauncherCredentialResp): string {
   return `Every session it started, its worker pods included, ends at once, and a running pod stays without secrets until it is replaced; ${login.service} logs in again with its Kubernetes token, for the pods it launches next, unless ${login.subject} is removed from the broker's BROKER_SERVICE_LOGINS.`;
 }
 
-/** A row's Revoke, which asks first; it waits while another row's revoke is out. */
+/** A row's Revoke, which asks first. While a revoke is out every Revoke is held, never disabled:
+ *  it keeps its Tab stop, and a press asks nothing. */
 function RevokeButton({
   login,
   question,
@@ -98,16 +99,21 @@ function RevokeButton({
   /** The row's place in the list, which the focus reads once the row goes. */
   row: number;
 }): ReactNode {
+  const held = revoke.pending !== undefined;
   const pending = revoke.pending?.credential_id === login.credential_id;
   return (
     <AlertDialogTrigger
       handle={question}
+      onClick={(event) => {
+        if (held) event.preventBaseUIHandler();
+      }}
       payload={login}
       render={
         <Button
+          aria-disabled={held || undefined}
           aria-label={`Revoke ${loginName(login)}`}
+          data-disabled={held || undefined}
           data-row-revoke={row}
-          disabled={revoke.pending !== undefined && !pending}
           loading={pending}
           size="sm"
           variant="outline"

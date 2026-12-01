@@ -26,7 +26,7 @@ const name = "the machine login for devbox.example.com, credential cred-devbox";
 const refusal = "only the person who approved a person's machine login may revoke it";
 const rowId = "cred-devbox";
 const revoke = { name: `Revoke ${name}` };
-/** The row listed beside it, whose Revoke waits while another revoke is out. */
+/** The row listed beside it, whose Revoke is held while another revoke is out. */
 const other = {
   name: "Revoke the machine login for laptop.example.com, credential cred-laptop",
 };
@@ -113,7 +113,7 @@ async function renderSection(): Promise<HTMLElement> {
   return region.findByRole("button", revoke);
 }
 
-test("RVL-01 the pressed Revoke shows its revoke is out and keeps the focus; the other rows wait", async () => {
+test("RVL-01 the pressed Revoke shows its revoke is out and keeps the focus", async () => {
   const user = userEvent.setup();
   const out = Promise.withResolvers<void>();
   const stubs = stub(() => out.promise);
@@ -124,13 +124,44 @@ test("RVL-01 the pressed Revoke shows its revoke is out and keeps the focus; the
     await waitFor(() => expect(stubs.revokeCalls()).toEqual([[rowId, keyedAttempt]]));
     await waitFor(() => expect(button).toHaveFocus());
     expect(button).toHaveAttribute("aria-busy", "true");
-    const waiting = screen.getByRole("button", other);
-    expect(waiting).toBeDisabled();
-    expect(waiting).not.toHaveAttribute("aria-busy");
 
     out.resolve();
     await waitFor(() => expect(button).not.toHaveAttribute("aria-busy"));
-    expect(waiting).toBeEnabled();
+  } finally {
+    cleanup();
+    stubs.restore();
+  }
+});
+
+test("RVL-13 while a revoke is out, another row's Revoke is held, not disabled: it takes the focus, and a press asks nothing", async () => {
+  const user = userEvent.setup();
+  const out = Promise.withResolvers<void>();
+  const stubs = stub(() => out.promise);
+  try {
+    const button = await renderSection();
+    await user.click(button);
+    await confirmRevoke(user);
+    await waitFor(() => expect(stubs.revokeCalls()).toEqual([[rowId, keyedAttempt]]));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    const held = screen.getByRole("button", other);
+    expect(held).toBeEnabled();
+    expect(held).toHaveAttribute("aria-disabled", "true");
+    expect(held).not.toHaveAttribute("aria-busy");
+
+    act(() => held.focus());
+    expect(held).toHaveFocus();
+    await user.keyboard("{Enter}");
+    await user.keyboard(" ");
+    act(() => {
+      fireEvent.click(held);
+    });
+    await act(async () => {});
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(held).toHaveFocus();
+    expect(stubs.revokeCalls()).toEqual([[rowId, keyedAttempt]]);
+
+    out.resolve();
+    await waitFor(() => expect(held).not.toHaveAttribute("aria-disabled"));
   } finally {
     cleanup();
     stubs.restore();

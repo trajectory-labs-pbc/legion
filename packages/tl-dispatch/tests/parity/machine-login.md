@@ -69,3 +69,4 @@ This list holds only the items that the page's tests already named by ID, so it 
 | RVL-10 | Revoke | A revoked row hands the focus to a listed Revoke, not to a cut name drawn before it | | |
 | RVL-11 | Revoke | A revoked row hands the focus to the next row's Revoke | | |
 | RVL-12 | Revoke | The last row, once revoked, hands the focus to the row before it | | |
+| RVL-13 | Revoke | While a revoke is out, every other Revoke is held, not disabled: it takes the focus, and a press asks nothing | | |
