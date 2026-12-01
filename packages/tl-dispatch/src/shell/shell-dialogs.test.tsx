@@ -1,10 +1,14 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { waitFor } from "@testing-library/react";
+import { http } from "msw";
 import { act } from "react";
+import { userPreferenceStorageKey } from "@/upstream/data-hooks";
 import { MemoryNavigationProvider } from "../../tests/navigation";
-import { holdShellReads } from "../../tests/network";
+import { holdShellReads, json } from "../../tests/network";
 import { render } from "../../tests/react";
+import { answerRequests } from "../../tests/upstream";
+import { reader, signedInClient } from "../../tests/writes";
 import { ShellDialogs } from "./shell-dialogs";
 
 const noop = () => {};
@@ -12,6 +16,7 @@ const noop = () => {};
 const mounted: { unmount(): void }[] = [];
 afterEach(() => {
   for (const view of mounted.splice(0)) view.unmount();
+  window.localStorage.clear();
 });
 
 function dialogs(createOpen: boolean) {
@@ -52,4 +57,34 @@ describe("ShellDialogs", () => {
     view.rerender(wrapped(false));
     expect(form()).toBeNull();
   });
+
+  test.each([
+    ["tabs", "ZZ"],
+    ["outline", "AB"],
+  ] as const)(
+    "SHL-46 at an address only the new issue page knows, a reader who draws the %s page has a new issue's project preselected as %s",
+    async (choice, preselected) => {
+      holdShellReads();
+      answerRequests(
+        http.get("/api/v1/projects", () =>
+          json([
+            { key: "ZZ", name: "Zed" },
+            { key: "AB", name: "Alpha" },
+          ])
+        )
+      );
+      if (choice === "outline") {
+        window.localStorage.setItem(userPreferenceStorageKey(reader.login, "issue.page"), choice);
+      }
+      const view = render(
+        <QueryClientProvider client={signedInClient()}>
+          <MemoryNavigationProvider path="/issues/AB-1/threads">
+            {dialogs(true)}
+          </MemoryNavigationProvider>
+        </QueryClientProvider>
+      );
+      mounted.push(view);
+      await waitFor(() => expect(form()?.querySelector("select")?.value).toBe(preselected));
+    }
+  );
 });
