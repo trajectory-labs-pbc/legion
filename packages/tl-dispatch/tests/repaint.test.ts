@@ -809,8 +809,7 @@ const SHADOWS: readonly (readonly [
   ],
   [
     "the stuck header",
-    () =>
-      withClasses(upstreamClasses("features/issue-page/IssueHeader.tsx", "shadow-[0_1px_0"), "div"),
+    () => withClasses(upstreamClasses("features/issue-page/IssueHeader.tsx", "0_6px_14px"), "div"),
     "0 var(--border-width) 0 var(--border)",
   ],
   [
