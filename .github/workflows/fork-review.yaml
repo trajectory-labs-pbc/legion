@@ -62,6 +62,7 @@ jobs:
   model:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    cache-mode: none
     permissions:
       contents: read
       pull-requests: read
@@ -153,12 +154,12 @@ jobs:
         run: .github/scripts/fork-review.sh scan
 
   review:
-    # The check's name: `review` only when the gate said so, else `not reviewed`.
     name: ${{ needs.model.outputs.check || 'not reviewed' }}
     needs: model
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    cache-mode: none
     permissions:
       contents: read
       pull-requests: write

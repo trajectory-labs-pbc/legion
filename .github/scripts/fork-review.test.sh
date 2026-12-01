@@ -249,11 +249,21 @@ EOF
 scan_with '{"summary":"Fine.","findings":[{"path":"m.go","line":3,"severity":"Minor","body":"Rename x."}]}'
 check "a clean review passes on" "$(is "$status:$([ -n "$review_out" ] && echo set)" 0:set)"
 check "the body starts with the verdict at the head" "$(is "$(jq -r '.body | split("\n")[0]' <<< "$review_out")" 'Verdict: APPROVE at abc')"
+# readback <field>: a review at the head holding that field of the scan's output, then decide.
+readback() {
+  jq --arg bot 'github-actions[bot]' --arg field "$1" '[{user: {login: $bot}, commit_id: "abc", body: .[$field]}]' <<< "$review_out" > "$work/reviews-answer"
+  decide
+}
+readback body
+check "an edit reads the posted approval back as a pass" "$(is "$(outvar decision)" pass)"
 check "a Minor finding is a line of the body, not a thread" \
   "$(is "$(jq -r '.comments | length' <<< "$review_out"):$(contains "$(jq -r .body <<< "$review_out")" 'Minor\*\* `m.go:3`')" 0:true)"
 scan_with '{"summary":"Fine.","findings":[{"path":"m.go","line":3,"severity":"Medium","body":"The error is dropped."}]}'
 check "the folded body carries the finding that has a thread" "$(contains "$(jq -r .folded <<< "$review_out")" 'Medium\*\* `m.go:3`: The error is dropped.')"
 check "a Medium finding keeps the verdict APPROVE" "$(is "$(jq -r .verdict <<< "$review_out")" APPROVE)"
+check "the folded body, which fails the check, says CHANGES" "$(is "$(jq -r '.folded | split("\n")[0]' <<< "$review_out")" 'Verdict: CHANGES at abc')"
+readback folded
+check "an edit reads a posted folded review back as a failure" "$(is "$(outvar decision)" fail)"
 check "a new Medium finding opens a thread on its line" \
   "$(is "$(jq -c '.comments[0] | [.path, .line, .side]' <<< "$review_out")" '["m.go",3,"RIGHT"]')"
 scan_with '{"summary":"Bad.","findings":[{"path":"m.go","line":3,"severity":"High","body":"The token leaks."}]}'
@@ -307,10 +317,10 @@ check "an APPROVE posts one COMMENT review at the head and passes" \
   "$(is "$status:$(grep -c '^gh api -X POST repos/fork/legion/pulls/7/reviews' "$work/gh.log"):$(contains "$(cat "$work/gh.log")" '"commit_id":"abc","event":"COMMENT"')" 0:1:true)"
 run post DECISION=review MODEL_RESULT=success REVIEW="$changes" PR_NUMBER=7 HEAD_SHA=abc
 check "a CHANGES posts its review and fails" "$(is "$status:$(grep -c '^gh api' "$work/gh.log")" 1:1)"
-medium=$(jq -c '.verdict = "APPROVE" | .folded |= sub("CHANGES"; "APPROVE")' <<< "$changes")
+medium=$(jq -c '.verdict = "APPROVE"' <<< "$changes")
 touch "$work/refuse-once"
 run post DECISION=review MODEL_RESULT=success REVIEW="$medium" PR_NUMBER=7 HEAD_SHA=abc
-check "a refused inline comment is posted in the body as CHANGES and fails" \
+check "a refused inline comment is posted in the folded body and fails" \
   "$(is "$status:$(grep -c '^gh api' "$work/gh.log"):$(contains "$(tail -n 2 "$work/gh.log")" '"body":"Verdict: CHANGES at abc folded m.go:3"}')" 1:2:true)"
 cd "$script_dir"
 
@@ -325,7 +335,7 @@ check "a pull request retargeted to main is reviewed" "$(contains "$wf" 'types: 
 check "an edit waits for the review in flight" "$(contains "$wf" "cancel-in-progress: .{{ github.event.action != 'edited' }}")"
 check "the model runs only when decide says review" \
   "$(is "$(grep -c "if: steps.decide.outputs.decision == 'review'" "$workflow")" 3)"
-check "no job reads or writes the Actions cache" "$(is "$(contains "$wf" 'actions/cache'):$(contains "$wf" 'cache-mode')" false:false)"
+check "neither job reads or writes the Actions cache" "$(is "$(contains "$wf" 'actions/cache'):$(grep -c '^    cache-mode: none$' "$workflow")" false:2)"
 check "the review job's check name comes from the gate, and is not review without it" \
   "$(is "$(contains "$wf" "name: .{{ needs.model.outputs.check || 'not reviewed' }}"):$(contains "$wf" "check: .{{ steps.gate.outputs.check }}")" true:true)"
 check "the agent App list comes from a repository variable" "$(contains "$wf" 'REVIEW_AGENT_BOTS: .{{ vars.REVIEW_AGENT_BOTS }}')"

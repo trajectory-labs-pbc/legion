@@ -183,7 +183,8 @@ scan() {
   # The check fails on a High finding. A new Medium or High finding opens a thread, which main's
   # ruleset requires resolved before a merge. A Minor finding, and one an earlier comment of this
   # workflow already raised, is a line of the body; an id that names no such comment counts as
-  # new. `folded` is the body with every finding in it, for when GitHub refuses an inline comment.
+  # new. `folded` is the body with every finding in it and the verdict CHANGES, for when GitHub
+  # refuses an inline comment, which fails the check.
   # A thread goes on the finding's line, or, when no hunk shows that line, on the nearest hunk line
   # of the same file, which GitHub accepts.
   hunk_lines "${REVIEW_DIR:?}/diff.patch" > "$work/hunks.json"
@@ -197,15 +198,15 @@ scan() {
     | def inline: .severity != "Minor" and .earlier_comment_id == null;
     def item: "- **\(.severity)** `\(.path):\(.line)`\(if .earlier_comment_id then " (still stands, comment \(.earlier_comment_id))" else "" end): \(.body)";
     . as $r
-    | def body($findings): [
-        "Verdict: \($verdict) at \($head)", $r.summary,
+    | def body($findings; $v): [
+        "Verdict: \($v) at \($head)", $r.summary,
         (if $findings == [] then empty else "Findings without a thread:\n\n" + ($findings | map(item) | join("\n")) end),
         "---\nUpstream'"'"'s reviewer rules, run by `.github/workflows/fork-review.yaml`. A High finding fails the `review` check; a Medium finding opens a thread to resolve before merge."
       ] | join("\n\n");
     {
       verdict: $verdict,
-      body: body([.findings[] | select(inline | not)]),
-      folded: body(.findings),
+      body: body([.findings[] | select(inline | not)]; $verdict),
+      folded: body(.findings; "CHANGES"),
       comments: [.findings[] | select(inline) | {path, line: .anchor, side: "RIGHT",
         body: "**\(.severity)**\(if .anchor == .line then "" else " (line \(.line), which the diff does not show)" end): \(.body)"}]
     }' <<< "$review" > "$work/review.json"
@@ -240,8 +241,7 @@ post() {
     # GitHub refuses the whole review with an HTTP 422 when, for one, a comment's file is not in the
     # diff, so the findings go into the body instead, which the scan read whole.
     grep -q 'HTTP 422' "$err" || { cat "$err" >&2; fail "GitHub refused the review"; }
-    # The check fails, so the posted verdict is CHANGES, which a later edit follows.
-    jq -c --arg head "$head" '{commit_id: $head, event: "COMMENT", body: (.folded | sub("^Verdict: APPROVE"; "Verdict: CHANGES"))}' <<< "$review" \
+    jq -c --arg head "$head" '{commit_id: $head, event: "COMMENT", body: .folded}' <<< "$review" \
       | gh api -X POST "repos/$repository/pulls/$pr/reviews" --input - > /dev/null
     # A Medium finding then has no thread to hold the merge, so a person reads the body instead.
     fail "GitHub refused an inline comment, so its finding is in the review's body with no thread"
