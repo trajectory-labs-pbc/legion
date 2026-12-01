@@ -129,6 +129,7 @@ Pinned by name: none.
 | INB-335 | List rows | A thread row's title draws the stored references in its subject as their targets' names. | | |
 | INB-336 | List rows | A row control's name is "<owner>: <question>", with ", ask i of n" after the owner when it has an ordinal; the question's line breaks and runs of spaces collapse to single spaces, and a question past 48 characters is cut with no trailing space and ends in an ellipsis. | | |
 | INB-337 | List rows | A deleted root's line ends in an ellipsis inside the row's title, however long the deleting name. | | |
+| INB-390 | List rows | A row whose issue has no priority of its own shows the priority it works at, that of the nearest issue above it, and names that issue in the tag's name and tooltip: "P0, from ACME-1". The Priority bands, filter and sort read that priority too. | changed | R3: the priority is in the row's tooltip, as "Urgency: High · P0, from ACME-1", and in the reading pane's head. |
 
 ## 5. Bands, sort and paging
 
