@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
+import { type ReactNode, useState } from "react";
 import { commandStore } from "@/commands/command-store";
 import { liveViewsOf, readRecents, userPreferenceStorageKey } from "@/upstream/data-hooks";
 import { userAgentStateQuery } from "@/upstream/queries";
+import { ShellNavigationButton } from "@/upstream/shell";
 import { renderApp } from "../../tests/app";
 import type { Move } from "../../tests/navigation";
 import { holdReads, holdShellReads, waitFor } from "../../tests/network";
@@ -43,6 +45,28 @@ async function mount(path = "/no-such-page", client = signedInClient(), move?: M
   mounted.push(view);
   await shellChunksArrive();
   return view;
+}
+
+/** Mounts the shell at the Inbox's address, with `element` drawn as the Inbox page. */
+async function mountInbox(element: ReactNode) {
+  const view = renderApp(
+    <SignedInParts>
+      <AppShell user={reader} />
+    </SignedInParts>,
+    { path: "/", client: signedInClient(), inbox: element }
+  );
+  mounted.push(view);
+  await shellChunksArrive();
+  return view;
+}
+
+/** An Inbox page that draws upstream's control opening the navigation once `draw` says so, as
+ *  upstream's Inbox draws one in its phone bar once its reads answer. */
+const pageControl: { draw?: (drawn: boolean) => void } = {};
+function InboxWithControl() {
+  const [drawn, draw] = useState(false);
+  pageControl.draw = draw;
+  return drawn ? <ShellNavigationButton className="" /> : null;
 }
 
 /** Mounts the shell at `path`, and gives back the move to another address, as a followed link. */
@@ -356,6 +380,36 @@ describe("AppShell", () => {
     // The drawer's code loads when it first opens, and it takes the focus a moment after.
     await waitFor(() => drawer()?.contains(document.activeElement) === true);
     expect(drawer()?.textContent).toContain("Signed in as reader");
+  });
+
+  test("SHL-45 on the Inbox on a phone, the page's own control takes the top bar's place while it is drawn, and opens the navigation", async () => {
+    setWidth(375);
+    const view = await mountInbox(<InboxWithControl />);
+    // Before the page draws its control, as while upstream's Inbox loads, the top bar stays.
+    expect(menuButton(view.container)).not.toBeUndefined();
+    settle(() => pageControl.draw?.(true));
+    expect(menuButton(view.container)).toBeUndefined();
+    const control = view.container.querySelector<HTMLElement>(
+      'main button[aria-label="Open navigation"]'
+    );
+    expect(control?.getAttribute("aria-expanded")).toBe("false");
+    settle(() => control?.click());
+    const drawer = () => document.body.querySelector('[data-slot="sheet-content"][data-open]');
+    // The drawer's code loads when it first opens, and it takes the focus a moment after.
+    await waitFor(() => drawer()?.contains(document.activeElement) === true);
+    expect(drawer()?.textContent).toContain("Signed in as reader");
+    expect(control?.getAttribute("aria-expanded")).toBe("true");
+    // A page that stops drawing its control gives the top bar back.
+    settle(() => pageControl.draw?.(false));
+    expect(menuButton(view.container)).not.toBeUndefined();
+  });
+
+  test("SHL-45 from 768 px the Inbox page's control draws nothing, and the sidebar stays", async () => {
+    setWidth(1024);
+    const view = await mountInbox(<InboxWithControl />);
+    settle(() => pageControl.draw?.(true));
+    expect(view.container.querySelector('main button[aria-label="Open navigation"]')).toBeNull();
+    expect(view.container.querySelector('[data-testid="sidebar"]')).not.toBeNull();
   });
 
   // Each part's duty has its own test; these say only that the shell mounts the part.

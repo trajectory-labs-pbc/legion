@@ -39,7 +39,7 @@ export function AppShell({ user }: { user: AuthenticatedUser }) {
     >
       <ShellFrame fillsViewport={shell.fillsViewport}>
         <StatusCorner signOut={signOut} />
-        {shell.compact && !shell.issueFrame ? (
+        {shell.compact && !shell.issueFrame && !overlays.pageBar ? (
           <CompactHeader
             navigationOpen={overlays.navigationOpen}
             onInbox={shell.onInbox}
