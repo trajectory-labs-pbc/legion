@@ -1,0 +1,280 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http } from "msw";
+
+import { useInboxPreview } from "@/stores/inbox-preview";
+import type { CredentialPendingRow, InboxRow, MyReplyRow } from "@/upstream/contract";
+import { appKeymap } from "@/upstream/keys";
+import { renderApp } from "../../../tests/app";
+import {
+  INBOX_ASKS,
+  INBOX_READS,
+  inboxReads,
+  PENDING_CREDENTIAL_REQUEST,
+  UNREAD_THREAD,
+} from "../../../tests/inbox";
+import { press } from "../../../tests/keymap";
+import { answerReads, json, waitFor } from "../../../tests/network";
+import { settle } from "../../../tests/react";
+import { answerRequests } from "../../../tests/upstream";
+import { setWidth } from "../../../tests/viewport";
+import { signedInClient } from "../../../tests/writes";
+import { InboxPage } from "./page";
+
+const ask = (id: string, question: string, overrides: Partial<InboxRow> = {}): InboxRow => ({
+  ...INBOX_ASKS.withOptions,
+  id,
+  question,
+  ...overrides,
+});
+const ASKS = [
+  ask("mine", "Which release path?", { urgency: "high" }),
+  ask("agents", "Is the retry fixed?", { waiting_on: "agent", urgency: "blocking" }),
+  ask("theirs", "Who reviews the docs?", {
+    issue: { assignee: "someone", key: "CORE-2", title: "Docs" },
+    waiting_on_person: "someone",
+  }),
+];
+
+const mounted: { unmount(): void }[] = [];
+afterEach(() => {
+  for (const view of mounted.splice(0)) view.unmount();
+});
+
+async function draw(
+  path: string,
+  asks: InboxRow[] = ASKS,
+  threads: MyReplyRow[] = [UNREAD_THREAD],
+  requests: CredentialPendingRow[] = []
+) {
+  answerReads(
+    INBOX_READS,
+    inboxReads({ inbox: () => asks, replies: () => threads, credentialRequests: () => requests })
+  );
+  // Upstream's credential section asks whether the machine code page exists.
+  answerReads(["/api/v1/credentials/capabilities"], () => json({ machine_code_page: false }));
+  const client = signedInClient();
+  useInboxPreview.getState().turn(true);
+  mounted.push(renderApp(<InboxPage />, { path, client }));
+  await screen.findByRole("heading", { name: "Inbox" });
+  // Every read lands inside `act`.
+  await waitFor(() => client.isFetching() === 0);
+}
+/** The header of the group a row's line sits in. */
+const headerOf = (line: string) => {
+  const group = screen.getByText(line).closest<HTMLElement>("[data-list-group]")?.dataset.listGroup;
+  return document.querySelector<HTMLElement>(
+    `[data-list-group="${group}"] [data-slot="group-header"]`
+  );
+};
+/** Shift+→, as the shell's window listener hands it to the key engine. */
+const showMoreKey = () => press(appKeymap, "ArrowRight", { shiftKey: true });
+/** A group's fold, by the words of its header. */
+const fold = (name: RegExp) => screen.getByRole("button", { name });
+const headers = () => document.querySelectorAll<HTMLElement>('[data-slot="group-header"]');
+const bars = (line: string) =>
+  within(
+    screen.getByText(line).closest<HTMLElement>('[data-slot="list-row"]') ?? document.body
+  ).queryByRole("img", { name: /^Urgency/ });
+
+describe("the new Inbox's list", () => {
+  test("with no ?group=, the reader's own list starts with Needs you and its mark, then the urgencies", async () => {
+    await draw("/");
+    await screen.findByText("Which release path?");
+    const first = headers()[0];
+    expect(first?.textContent).toBe("Needs you2");
+    // The word is the mark's name, so the header is read once: "Needs you: 2".
+    expect(within(first as HTMLElement).getByRole("button", { name: "Needs you: 2" })).toBeTruthy();
+    // The thread is in Needs you; the ask whose turn is an agent's is under its urgency.
+    expect(headerOf("Agent: Done.")).toBe(first ?? null);
+    expect(headerOf("Is the retry fixed?")?.textContent).toContain("Blocking");
+    // A row in an urgency group shows no urgency bars; one in Needs you does.
+    expect(bars("Is the retry fixed?")).toBeNull();
+    expect(bars("Which release path?")).not.toBeNull();
+  });
+
+  test("another person's list titles its first group Waiting on a person", async () => {
+    await draw("/?assignee=someone");
+    await screen.findByText("Who reviews the docs?");
+    expect(headers()[0]?.textContent).toContain("Waiting on a person");
+    expect(screen.queryByLabelText(/^Needs you/)).toBeNull();
+  });
+
+  test("?group=priority shows upstream's Priority bands, with no Needs you", async () => {
+    await draw("/?group=priority");
+    await screen.findByText("Which release path?");
+    expect(screen.queryByLabelText(/^Needs you/)).toBeNull();
+    expect(headerOf("Which release path?")?.textContent).toContain("No priority");
+  });
+
+  test("a snoozed ask waits in Later, which starts folded and opens on a click", async () => {
+    await draw("/", [
+      ...ASKS,
+      ask("snoozed", "Ship on Friday?", { snoozed_until: "2099-01-01T00:00:00Z" }),
+    ]);
+    await screen.findByText("Which release path?");
+    const later = fold(/^Later/);
+    expect(later.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText("Ship on Friday?")).toBeNull();
+    await userEvent.click(later);
+    expect(await screen.findByText("Ship on Friday?")).toBeDefined();
+  });
+
+  test("a fold is kept: the list drawn again keeps the group folded", async () => {
+    await draw("/?group=priority");
+    await userEvent.click(fold(/^No priority/));
+    expect(screen.queryByText("Which release path?")).toBeNull();
+    for (const view of mounted.splice(0)) view.unmount();
+    await draw("/?group=priority");
+    expect(fold(/^No priority/).getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText("Which release path?")).toBeNull();
+  });
+
+  test("a group draws 50 rows, and Show more or Shift+→ in the group draws the next 50", async () => {
+    const many = Array.from({ length: 101 }, (_, at) =>
+      ask(`many-${at}`, `Question ${String(at).padStart(3, "0")}?`, { issue: undefined })
+    );
+    await draw("/?group=priority", many, []);
+    const rows = () => document.querySelectorAll('[data-slot="list-row"]');
+    expect(rows()).toHaveLength(50);
+    await userEvent.click(screen.getByRole("button", { name: "Show 50 more in No priority" }));
+    expect(rows()).toHaveLength(100);
+    // Pressed with the focus outside the list, it draws nothing.
+    settle(() => (document.activeElement as HTMLElement | null)?.blur());
+    showMoreKey();
+    expect(rows()).toHaveLength(100);
+    settle(() => fold(/^No priority/).focus());
+    showMoreKey();
+    expect(rows()).toHaveLength(101);
+    expect(screen.queryByRole("button", { name: /^Show \d+ more/ })).toBeNull();
+  });
+
+  test("upstream's credential requests and Blocked on you stand above the list", async () => {
+    await draw("/", ASKS, [], [PENDING_CREDENTIAL_REQUEST]);
+    const requests = await screen.findByRole("heading", { name: "Credential requests" });
+    // The reader's own ask and the request: the thread and the others' asks wait on no decision.
+    const blocked = await screen.findByText(/^Blocked on you: 2 items/);
+    const firstGroup = headers()[0];
+    expect(firstGroup).toBeDefined();
+    for (const part of [requests, blocked]) {
+      expect(
+        firstGroup ? part.compareDocumentPosition(firstGroup) & Node.DOCUMENT_POSITION_FOLLOWING : 0
+      ).toBeTruthy();
+    }
+  });
+
+  test("the Dismissed view draws the credential requests and no Blocked on you", async () => {
+    await draw("/?show=dismissed", ASKS, [], [PENDING_CREDENTIAL_REQUEST]);
+    expect(await screen.findByRole("heading", { name: "Credential requests" })).toBeDefined();
+    expect(screen.queryByText(/^Blocked on you/)).toBeNull();
+  });
+
+  test("a list narrowed to an agent draws the credential requests and no Blocked on you", async () => {
+    // The agent's one ask waits on the agent, so the turn narrows it away and the list is empty.
+    const byAgent = ask("by-agent", "Which shard?", {
+      author: { kind: "session", id: "agent-1", origin: { session_title: "Release planner" } },
+      waiting_on: "agent",
+    });
+    await draw(
+      "/?agent=agent-1&section=needs-you",
+      [...ASKS, byAgent],
+      [],
+      [PENDING_CREDENTIAL_REQUEST]
+    );
+    expect(await screen.findByRole("heading", { name: "Credential requests" })).toBeDefined();
+    expect(screen.queryByText(/^Blocked on you/)).toBeNull();
+    // Named as its ask wrote it, not by the address's id.
+    expect(screen.getByText("No open asks from Release planner")).toBeDefined();
+  });
+
+  test("a row reads its stored markdown as plain words", async () => {
+    await draw("/", [ask("marked", "Ship the **train** today?", { issue: undefined })], []);
+    expect(await screen.findByText("Ship the train today?")).toBeDefined();
+    expect(screen.queryByText(/\*\*/)).toBeNull();
+  });
+
+  test("an empty list says that nothing needs the reader", async () => {
+    await draw("/", [], []);
+    expect(await screen.findByText("Nothing needs you")).toBeDefined();
+  });
+});
+
+describe("the reading pane", () => {
+  /** A row's own button, by a line of its text. */
+  const rowButton = (line: string) => screen.getAllByText(line)[0]?.closest("button") ?? null;
+  const pane = () => screen.queryByRole("complementary", { name: "Reading pane" });
+  /** The pane at 1440 px; its head reads the issue's subscribers, and there are none. */
+  const wide = () => {
+    setWidth(1440);
+    answerReads(["/api/v1/issues/:key/subscribers"], () => json([]));
+  };
+
+  test("INB-6 INB-48 from 1280 px a row is selected at once, and a click shows another in the pane", async () => {
+    wide();
+    await draw("/");
+    // The row and, where it is the one selected at once, the pane.
+    await screen.findAllByText("Which release path?");
+    expect(document.querySelectorAll('[aria-current="true"]')).toHaveLength(1);
+    await userEvent.click(rowButton("Is the retry fixed?") as HTMLElement);
+    expect(rowButton("Is the retry fixed?")?.getAttribute("aria-current")).toBe("true");
+    expect(rowButton("Which release path?")?.getAttribute("aria-current")).toBeNull();
+    expect(
+      within(pane() as HTMLElement).getAllByText("Is the retry fixed?").length
+    ).toBeGreaterThan(0);
+  });
+
+  test("INB-7 ?item= naming a row in folded Later opens Later and shows the row", async () => {
+    wide();
+    await draw("/?item=snoozed", [
+      ...ASKS,
+      ask("snoozed", "Ship on Friday?", { snoozed_until: "2099-01-01T00:00:00Z" }),
+    ]);
+    await screen.findAllByText("Which release path?");
+    await waitFor(() => fold(/^Later/).getAttribute("aria-expanded") === "true");
+    expect(rowButton("Ship on Friday?")?.getAttribute("aria-current")).toBe("true");
+    expect(within(pane() as HTMLElement).getAllByText("Ship on Friday?").length).toBeGreaterThan(0);
+  });
+
+  test("INB-47 a click on a row's avatar selects the row", async () => {
+    wide();
+    await draw("/");
+    await screen.findAllByText("Which release path?");
+    const row = screen
+      .getAllByText("Is the retry fixed?")[0]
+      ?.closest<HTMLElement>('[data-slot="list-row"]');
+    await userEvent.click(within(row as HTMLElement).getAllByRole("img")[0] as HTMLElement);
+    expect(rowButton("Is the retry fixed?")?.getAttribute("aria-current")).toBe("true");
+  });
+
+  test("INB-62 a snooze from the pane keeps its row selected in folded Later while it is out", async () => {
+    wide();
+    // The write stays out for the rest of the test.
+    answerRequests(http.put("/api/v1/me/asks/:id/snooze", () => new Promise<Response>(() => {})));
+    await draw("/?item=mine");
+    await screen.findAllByText("Which release path?");
+    const snooze = within(pane() as HTMLElement).getByRole("combobox", { name: /^Snooze/ });
+    await userEvent.selectOptions(snooze, "tomorrow");
+    expect(fold(/^Later/).getAttribute("aria-expanded")).toBe("false");
+    expect(rowButton("Which release path?")?.getAttribute("aria-current")).toBe("true");
+    expect(
+      within(pane() as HTMLElement).getAllByText("Which release path?").length
+    ).toBeGreaterThan(0);
+  });
+
+  test("INB-16 a selection on ?group=priority keeps the Priority bands", async () => {
+    wide();
+    await draw("/?group=priority");
+    await userEvent.click(rowButton("Is the retry fixed?") as HTMLElement);
+    expect(headerOf("Which release path?")?.textContent).toContain("No priority");
+    expect(screen.queryByLabelText(/^Needs you/)).toBeNull();
+  });
+
+  test("INB-23 under 1280 px there is no pane, and a row is no button", async () => {
+    setWidth(1024);
+    await draw("/");
+    await screen.findByText("Which release path?");
+    expect(rowButton("Which release path?")).toBeNull();
+    expect(pane()).toBeNull();
+  });
+});
