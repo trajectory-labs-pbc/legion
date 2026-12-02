@@ -307,4 +307,47 @@ run_check "$repo_root"
 check "exits 0" "$(is "$status" 0)"
 check "says how many workflows it read" "$(contains "$out" '^check-workflow-secrets: [0-9][0-9]* workflows checked')"
 
+echo "case: the fork's sync App reads its key from upstream-sync alone"
+one sync-key fork-sync.yaml "$(workflow schedule $'    environment: upstream-sync\n' "secrets.SYNC_APP_PRIVATE_KEY")"
+check "SYNC_APP_PRIVATE_KEY on upstream-sync: exits 0" "$(is "$status" 0)"
+one sync-key-release fork-sync.yaml "$(workflow schedule "$release" "secrets.SYNC_APP_PRIVATE_KEY")"
+check "SYNC_APP_PRIVATE_KEY on release: exits 1" "$(is "$status" 1)"
+check "says where it is read" "$(contains "$out" 'SYNC_APP_PRIVATE_KEY is read only on the Environment upstream-sync')"
+
+echo "case: the fork's review job reads the term list in its shape alone"
+review_file="$repo_root/.github/workflows/fork-review.yaml"
+# review <name> [<old> <new>]: the repository's fork-review.yaml, changed once, checked.
+review() {
+  local root
+  root=$(fixture "$1")
+  cp "$review_file" "$root/.github/workflows/fork-review.yaml"
+  if [ $# -eq 3 ]; then mutate "$root/.github/workflows/fork-review.yaml" "$2" "$3"; fi
+  run_check "$root"
+}
+review review-as-is
+check "the repository's fork-review.yaml as it is: exits 0" "$(is "$status" 0)"
+m=0
+# review_refuses <label> <old> <new>: one change the check refuses as any pull request's job.
+review_refuses() {
+  m=$((m + 1))
+  review "review-$m" "$2" "$3"
+  check "$1: exits 1" "$(is "$status" 1)"
+  check "$1: says why" "$(contains "$out" 'job model: names stored secret PRIVATE_NAME_TERMS, but .*pull_request_target can start it')"
+}
+review_refuses "the checkout takes the head" $'          filter: blob:none\n' \
+  $'          filter: blob:none\n          ref: ${{ github.event.pull_request.head.sha }}\n'
+review_refuses "a step runs a command of its own" 'run: .github/scripts/fork-review.sh gate' \
+  'run: git checkout "$HEAD_SHA" && .github/scripts/fork-review.sh gate'
+review_refuses "the scan runs in another directory" $'        run: .github/scripts/fork-review.sh scan\n' \
+  $'        working-directory: head\n        run: .github/scripts/fork-review.sh scan\n'
+review_refuses "the model's step reads the list too" $'          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: \'1\'\n' \
+  $'          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: \'1\'\n          TERMS: ${{ secrets.PRIVATE_NAME_TERMS }}\n'
+review_refuses "the job sets a working directory for every step" $'  model:\n    runs-on: ubuntu-24.04\n' \
+  $'  model:\n    runs-on: ubuntu-24.04\n    defaults:\n      run:\n        working-directory: head\n'
+review_refuses "the workflow runs on pull_request too" $'  pull_request_target:\n' $'  pull_request:\n  pull_request_target:\n'
+root=$(fixture review-elsewhere)
+cp "$review_file" "$root/.github/workflows/other.yaml"
+run_check "$root"
+check "the same job in a file of another name: exits 1" "$(is "$status" 1)"
+
 summary "check-workflow-secrets.py"
