@@ -13,8 +13,8 @@ test("a refusal that answers the list's Retry hands the focus to its title, whos
 }, testInfo) => {
   await page.addInitScript(() =>
     window.localStorage.setItem(
-      "tl-dispatch.inbox-preview",
-      JSON.stringify({ state: { on: true }, version: 1 })
+      "tl-dispatch.flags",
+      JSON.stringify({ state: { set: { "new-inbox": true } }, version: 1 })
     )
   );
   // The asks read is refused for good; the threads read fails until the Retry asks it again.
