@@ -2,12 +2,14 @@ import type { Page } from "@/navigation/page";
 import type { PageRoute, RoutePath } from "@/navigation/page-route";
 import { useCurrentRoute as useRoute } from "@/navigation/route-tree";
 import type { routes } from "@/navigation/routes";
+import { useIssuePageChoice } from "@/upstream/shell";
 
 /** How the shell frames a page. Every field is off when left out. */
 export interface PageLayout {
   /**
    * The page owns its scroller and gets exactly the viewport; `"reading-pane"`: only while the
-   * Inbox's reading pane shows.
+   * Inbox's reading pane shows, and on upstream's Inbox also below its width while the reader has
+   * a row open (`useInboxFillsViewport`).
    */
   readonly fillsViewport?: boolean | "reading-pane";
   /** The page draws to the panel's edges: main has no padding, and the page pads itself. */
@@ -23,6 +25,11 @@ export interface PageLayout {
   readonly issue?: string;
   /** The project the page belongs to. */
   readonly project?: string;
+  /**
+   * Only the new issue page knows the address (its Threads view): where the reader draws today's
+   * issue page, which draws its not-found page there, the shell names no issue and no project.
+   */
+  readonly newIssuePageOnly?: boolean;
   /** The page is the Inbox, so the inbox drawer has nothing to add. */
   readonly inbox?: boolean;
   /** The session whose live view the page brings to the front. */
@@ -52,5 +59,17 @@ export type AppPage<R extends Readonly<Record<string, RoutePath>>> = Omit<
   };
 };
 
-/** The page and route the address opens, with the shell's frame options. */
-export const useCurrentRoute = () => useRoute<PageLayout>();
+/**
+ * The page and route the address opens, with the shell's frame options for this reader, and
+ * whether they draw the new issue page (`newIssuePage`), read once here for the caller: where
+ * they draw today's, an address only the new page knows names no issue and no project.
+ */
+export function useCurrentRoute() {
+  const current = useRoute<PageLayout>();
+  const newIssuePage = useIssuePageChoice()[0] === "outline";
+  const route =
+    current?.layout?.newIssuePageOnly !== true || newIssuePage
+      ? current
+      : { ...current, layout: { ...current.layout, issue: undefined, project: undefined } };
+  return { route, newIssuePage };
+}

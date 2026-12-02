@@ -200,4 +200,21 @@ describe("SettingsRow", () => {
     expect(row?.className).toContain("sm:flex-row");
     expect(screen.getByRole("textbox").parentElement?.className).toContain("sm:justify-end");
   });
+
+  it("gives a field half the row, and a compact control its own width", () => {
+    const column = (control?: "field" | "compact") => {
+      const { container, unmount } = render(
+        <SettingsRow control={control} id="preview" label="New page">
+          {(props) => <Switch {...props} />}
+        </SettingsRow>
+      );
+      const className =
+        container.querySelector("[data-slot=settings-row]")?.lastElementChild?.className ?? "";
+      unmount();
+      return className;
+    };
+    expect(column()).toContain("sm:w-1/2");
+    expect(column("compact")).not.toContain("sm:w-1/2");
+    expect(column("compact")).toContain("sm:shrink-0");
+  });
 });

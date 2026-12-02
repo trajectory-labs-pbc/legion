@@ -17,6 +17,7 @@ import {
   routeHasMargin,
   routeIsInbox,
   routeProjectOf,
+  unknownToShell,
 } from "@/upstream/routes";
 
 import { pageAt, renderApp } from "../../tests/app";
@@ -139,6 +140,7 @@ function upstreamLayout(pathname: string, search: string) {
     outlineFrame: parseIssuePath(pathname, search) !== undefined,
     issue: parseIssuePath(pathname)?.key,
     project: routeProjectOf(pathname),
+    newIssuePageOnly: unknownToShell(pathname),
     inbox,
     liveView: liveViewSessionOf(pathname),
   };
@@ -152,6 +154,7 @@ function declaredLayout(pathname: string, search: string): ReturnType<typeof ups
     outlineFrame: layout.outlineFrame ?? false,
     issue: layout.issue,
     project: layout.project,
+    newIssuePageOnly: layout.newIssuePageOnly ?? false,
     inbox: layout.inbox ?? false,
     liveView: layout.liveView,
   };
@@ -187,6 +190,8 @@ const ADDRESSES = [
   "/issues/AB-1/asks/a1",
   "/issues/AB-1/asks/a%2Fb",
   "/issues/AB-1/nonsense",
+  "/issues/AB-1/threads",
+  "/issues/AB-1/threads/0b6f3c1e-58a4-4d6e-9c41-7f2d8e1a9b30",
   "/projects/AB",
   "/projects/ab",
   "/projects/AB/architecture",

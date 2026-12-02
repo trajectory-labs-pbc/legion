@@ -131,6 +131,21 @@ describe("bindings", () => {
     press(keymap, "c");
     expect(fired).toEqual([]);
   });
+
+  test("a command's `when` is read at each press, and while it is shut the key stays the browser's", () => {
+    let open = false;
+    const fired: string[] = [];
+    const specs = specsFor(catalog, "global", (command) => ({
+      run: () => fired.push(command.id),
+      when: () => open,
+    }));
+    const { keymap } = registerContext(catalog, "global", specs);
+    expect(press(keymap, "c")).toBe(false);
+    expect(fired).toEqual([]);
+    open = true;
+    press(keymap, "c");
+    expect(fired).toEqual(["global.create"]);
+  });
 });
 
 describe("global commands under overlays", () => {
