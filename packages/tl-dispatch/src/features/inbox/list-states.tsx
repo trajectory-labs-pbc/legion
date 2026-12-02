@@ -48,22 +48,34 @@ function InboxFailed({ fault }: { fault: ReadFault }): ReactNode {
 }
 
 /**
- * The list's part for its read: loading, failed, `empty` when it draws something, else the rows.
- * A loading list draws nothing for 200 ms, then its skeleton, held as rule ES4 says.
- * No `empty` is a list with rows, or one that does not say it is empty (INB-34).
+ * The list's read as the list shows it, and whether its skeleton shows. A loading list draws
+ * nothing for 200 ms, then its skeleton, held as rule ES4 says; the read stays loading while the
+ * skeleton is held, so what reads the list, such as the reading pane's selection, sees no row
+ * the list has not drawn.
+ */
+export function useHeldInboxList<T>(read: Read<T>): { read: Read<T>; skeleton: boolean } {
+  const skeleton = useSkeleton(read.state === "loading");
+  return { read: skeleton ? { state: "loading" } : read, skeleton };
+}
+
+/**
+ * The list's part for its read, as `useHeldInboxList` gives it: loading, failed, `empty` when it
+ * draws something, else the rows. No `empty` is a list with rows, or one that does not say it is
+ * empty (INB-34).
  */
 export function InboxListBoundary({
   read,
+  skeleton,
   empty,
   children,
 }: {
   read: Read<unknown>;
+  skeleton: boolean;
   empty?: ReactNode;
   children: ReactNode;
 }): ReactNode {
-  const skeleton = useSkeleton(read.state === "loading");
   const state =
-    read.state === "loading" || skeleton
+    read.state === "loading"
       ? "loading"
       : read.state === "error"
         ? "failed"

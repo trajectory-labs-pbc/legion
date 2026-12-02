@@ -6,16 +6,22 @@ import type { ReactNode } from "react";
 import type { Read } from "@/data/read";
 import { mount } from "../../../tests/mount";
 import { onFakeClock, tick } from "../../../tests/upstream";
-import { InboxListBoundary } from "./list-states";
+import { InboxListBoundary, useHeldInboxList } from "./list-states";
 
 const READY: Read<unknown> = { state: "ready", data: [], refreshError: undefined };
 
+/** The boundary for `read`, held as the Inbox view holds it. */
+function Held({ read, empty }: { read: Read<unknown>; empty?: ReactNode }): ReactNode {
+  const held = useHeldInboxList(read);
+  return (
+    <InboxListBoundary empty={empty} read={held.read} skeleton={held.skeleton}>
+      <p>rows</p>
+    </InboxListBoundary>
+  );
+}
+
 /** The boundary for `read`, with its rows and, when given, its empty list. */
-const boundary = (read: Read<unknown>, empty?: ReactNode) => (
-  <InboxListBoundary empty={empty} read={read}>
-    <p>rows</p>
-  </InboxListBoundary>
-);
+const boundary = (read: Read<unknown>, empty?: ReactNode) => <Held empty={empty} read={read} />;
 
 const draw = (read: Read<unknown>, empty?: ReactNode) => mount(boundary(read, empty));
 

@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 
+import { rowMark } from "@/data/inbox/selection";
 import { ROW_FOCUS } from "@/parts/list";
 import { useFlags } from "@/stores/flags";
 import type { CredentialPendingRow, InboxRow, MyReplyRow } from "@/upstream/contract";
@@ -63,6 +64,8 @@ async function draw(
   await screen.findByRole("heading", { name: "Inbox" });
   // Every read lands inside `act`.
   await waitFor(() => client.isFetching() === 0);
+  // A skeleton that showed holds the rows a while after the reads (ES4).
+  await waitFor(() => screen.queryByRole("status", { name: "Loading your inbox" }) === null);
   // The move to another address, as a followed link.
   return move;
 }
@@ -268,7 +271,49 @@ describe("the reading pane", () => {
     await screen.findAllByText("Which release path?");
     await waitFor(() => fold(/^Later/).getAttribute("aria-expanded") === "true");
     expect(rowButton("Ship on Friday?")?.getAttribute("aria-current")).toBe("true");
-    expect(within(pane() as HTMLElement).getAllByText("Ship on Friday?").length).toBeGreaterThan(0);
+    // The pane can draw the question after it opens on the row.
+    await waitFor(() => within(pane() as HTMLElement).queryAllByText("Ship on Friday?").length > 0);
+  });
+
+  test("INB-7 INB-28 a list that answers while its skeleton is held scrolls to the ?item= row once it draws", async () => {
+    wide();
+    answerReads(INBOX_READS, inboxReads({ inbox: () => ASKS, replies: () => [UNREAD_THREAD] }));
+    answerReads(["/api/v1/credentials/capabilities"], () => json({ machine_code_page: false }));
+    // The asks read waits until the skeleton shows; the handler added last answers first.
+    const released = Promise.withResolvers<void>();
+    answerRequests(
+      http.get("/api/v1/inbox", async () => {
+        await released.promise;
+        return json(ASKS);
+      })
+    );
+    const scrolled: Element[] = [];
+    const scroll = spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (
+      this: Element
+    ) {
+      scrolled.push(this);
+    });
+    try {
+      const client = signedInClient();
+      useFlags.getState().turn("new-inbox", true);
+      mounted.push(renderApp(<InboxPage />, { path: "/?item=agents", client }));
+      await screen.findByRole("status", { name: "Loading your inbox" });
+      released.resolve();
+      await waitFor(() => client.isFetching() === 0);
+      // The read has answered and the hold still stands: no row is drawn yet.
+      expect(screen.getByRole("status", { name: "Loading your inbox" })).toBeDefined();
+      expect(screen.queryAllByText("Is the retry fixed?")).toHaveLength(0);
+
+      await waitFor(
+        () => rowButton("Is the retry fixed?")?.getAttribute("aria-current") === "true"
+      );
+      const [mark, id] = Object.entries(rowMark("agents"))[0] ?? [];
+      const row = document.querySelector(`[${mark}="${id}"]`);
+      expect(row).not.toBeNull();
+      await waitFor(() => scrolled.includes(row as Element));
+    } finally {
+      scroll.mockRestore();
+    }
   });
 
   test("INB-47 a click on a row's avatar selects the row", async () => {
