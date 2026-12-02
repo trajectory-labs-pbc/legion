@@ -353,4 +353,32 @@ test("below 1024 px a row is read in the list's place, under a way back to it, a
   await page.setViewportSize({ height: 900, width: 900 });
   await expect(inPlace).toBeVisible();
   await expect(inPlace.getByText(/Which runner builds the image\?/).first()).toBeVisible();
+  // Widened again, the open row shows in the pane beside the list.
+  await page.setViewportSize({ height: 900, width: 1440 });
+  await expect(
+    page
+      .getByRole("complementary", { name: "Reading pane" })
+      .getByText(/Which runner builds the image\?/)
+      .first()
+  ).toBeVisible();
+});
+
+test("INB-304 below 1024 px the browser's Back brings the list back with the row last read in view and focused", async ({
+  inbox,
+  page,
+}) => {
+  await inbox.asks(30, "Which shard replays the ledger");
+  await newInboxOn(page);
+  await page.setViewportSize({ height: 844, width: 390 });
+  await inbox.open();
+  const far = main(page).locator('[data-slot="list-row-content"]').nth(25);
+  await far.scrollIntoViewIfNeeded();
+  await far.click();
+  const inPlace = page.getByRole("region", { name: "Reading pane" });
+  await expect(inPlace).toBeVisible();
+  await page.goBack();
+  await expect(inPlace).toHaveCount(0);
+  await expect(far).toBeFocused();
+  await expect(far).toBeInViewport();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 });
