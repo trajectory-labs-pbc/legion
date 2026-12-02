@@ -60,11 +60,10 @@ export function unescapeCss(name: string): string {
 export const declarationText = ({ property, value, important }: CssDeclaration) =>
   `${property}: ${value}${important ? " !important" : ""}`;
 
-/** The custom properties a value reads: `var(--a, var(--b))` gives `--a` and `--b`. */
 /** A CSS property without its vendor prefix. */
-export const unprefixed = (property: string) =>
-  property.replace(/^-(webkit|moz|ms|epub)-/, "");
+export const unprefixed = (property: string) => property.replace(/^-(webkit|moz|ms|epub)-/, "");
 
+/** The custom properties a value reads: `var(--a, var(--b))` gives `--a` and `--b`. */
 export function varNames(value: string): string[] {
   return [...value.matchAll(/var\(\s*(--[\w-]+)/g)].map((match) => match[1] as string);
 }

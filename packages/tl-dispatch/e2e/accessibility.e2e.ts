@@ -34,9 +34,9 @@ import {
   PHONE,
   type Region,
   regions,
-  seedMachineLogin,
   SHELL,
   SIDEBAR,
+  seedMachineLogin,
   signedOutRegions,
 } from "./accessibility-regions";
 import { waitForQuiet } from "./flows";

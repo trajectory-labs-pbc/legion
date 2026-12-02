@@ -1,9 +1,7 @@
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
-
-import { cn } from "#registry/legion/lib/utils";
-
 import { targetSquareClass } from "#registry/legion/lib/target-styles";
+import { cn } from "#registry/legion/lib/utils";
 
 function RadioGroup({ className, ...props }: RadioGroupPrimitive.Props) {
   return (

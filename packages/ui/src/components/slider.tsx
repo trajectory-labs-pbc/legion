@@ -1,8 +1,6 @@
 import { Slider as SliderPrimitive } from "@base-ui/react/slider";
-
-import { cn } from "#registry/legion/lib/utils";
-
 import { targetSquareClass } from "#registry/legion/lib/target-styles";
+import { cn } from "#registry/legion/lib/utils";
 
 function Slider({
   className,
