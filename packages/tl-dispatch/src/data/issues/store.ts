@@ -76,9 +76,9 @@ export async function readOpenIssues(
   return { byKey: byKey ?? previous.byKey, newest, fullAt: previous.fullAt };
 }
 
-/** Under upstream's issue lists, so an app write that refreshes them starts a changed read at
- *  once; one that refreshes a single project's list shows on the next tick. No upstream code
- *  writes data into this key. */
+/** Under upstream's issue lists, so an app write that refreshes `["issues"]` starts a read of
+ *  the store at once, or once the read in flight ends; one that refreshes only narrower keys
+ *  shows on the next tick. No upstream code writes data into this key. */
 export const openIssuesKey = ["issues", "open-store"] as const;
 
 /**
