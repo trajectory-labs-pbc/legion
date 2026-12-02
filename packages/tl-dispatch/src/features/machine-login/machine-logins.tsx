@@ -155,7 +155,10 @@ function RevokeQuestionDialog({
   );
 }
 
-const SUB_LINE = textVariants({ className: "block", size: "caption", tone: "muted" });
+/** A line of the Machine cell. While its text is cut it is 24 px tall with the text on its middle,
+ *  so the 24 px bands of stacked cut lines do not overlap (PT2). */
+const CUT_LINE = "block has-[>button]:flex has-[>button]:min-h-6 has-[>button]:items-center";
+const SUB_LINE = textVariants({ className: CUT_LINE, size: "caption", tone: "muted" });
 
 /** A Dispatch sign-in's lines under its machine: its approved scopes, then the reason its request
  *  gave, which tells two sign-ins of one host apart. A machine login draws none. */
@@ -202,7 +205,9 @@ function LoginRows({
     <Fragment key={login.credential_id}>
       <TableRow>
         <TableCell className={textVariants({ className: CUT_CELL, weight: "medium" })}>
-          <TruncatedText text={machineName(login)} />
+          <span className={CUT_LINE}>
+            <TruncatedText text={machineName(login)} />
+          </span>
           <SignInLines login={login} />
           {login.expired ? (
             <span className={SUB_LINE}>
