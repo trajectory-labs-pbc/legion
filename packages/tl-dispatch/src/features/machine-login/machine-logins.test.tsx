@@ -21,6 +21,14 @@ import {
 import { MachineLoginPage } from "./machine-login-page";
 import { MachineLogins } from "./machine-logins";
 
+/** The machine logins section, by its heading. */
+const liveLogins = { name: "Live logins" };
+
+/** The machine logins section, once it is drawn. */
+async function liveLoginsSection() {
+  return within(await screen.findByRole("region", liveLogins));
+}
+
 /** A row's Revoke, whose name is the row's. */
 const revoke = { name: /^Revoke the machine login for / };
 
@@ -118,7 +126,7 @@ test("MLS-01 an expired login whose sessions still run is listed and marked so, 
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Live logins" }));
+    const section = await liveLoginsSection();
     const marked = await section.findByText("expired, sessions still running");
     const staleRow = marked.closest("tr") as HTMLElement;
     expect(within(staleRow).getByText("devbox.example.com")).toBeDefined();
@@ -178,7 +186,7 @@ test("MLS-02 revoking a machine login refreshes Live grants", async () => {
     );
     const liveGrants = within(await screen.findByRole("region", { name: "Live grants" }));
     expect(await liveGrants.findByText("WORKER_TOKEN")).toBeDefined();
-    const section = within(screen.getByRole("region", { name: "Live logins" }));
+    const section = within(screen.getByRole("region", liveLogins));
 
     await user.click(await section.findByRole("button", revoke));
     await confirmRevoke(user);
@@ -214,7 +222,7 @@ test("MLS-03 the machine-login page lists the viewer's machine logins, and Revok
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Live logins" }));
+    const section = await liveLoginsSection();
     const devboxRow = (await section.findByText("devbox.example.com")).closest("tr");
     expect(devboxRow).not.toBeNull();
     expect(section.getByText("laptop.example.com")).toBeDefined();
@@ -263,7 +271,7 @@ test("MLS-04 a service's login someone else approved is listed by its service an
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Live logins" }));
+    const section = await liveLoginsSection();
     const daemonRow = (await section.findByText("legion-daemon on cluster.example.com")).closest(
       "tr"
     );
@@ -310,7 +318,7 @@ test("MLS-05 a service's login from a broker that sends no subject is shown as o
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Live logins" }));
+    const section = await liveLoginsSection();
     const row = (await section.findByText("legion-daemon on cluster.example.com")).closest("tr");
     expect(within(row as HTMLElement).getByText("bob@example.com")).toBeDefined();
     expect(section.queryByText(/undefined/)).not.toBeInTheDocument();
@@ -342,7 +350,7 @@ test("MLS-06 a service's token login names its ServiceAccount, and its Revoke sa
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Live logins" }));
+    const section = await liveLoginsSection();
     const row = (
       await section.findByText("legion-daemon on legion-system/legion-daemon-legion")
     ).closest("tr");
@@ -385,7 +393,7 @@ test("MLS-07 a person's pod login reads as the viewer's own pod, and its Revoke 
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Live logins" }));
+    const section = await liveLoginsSection();
     const podRow = (await section.findByText("people/ada (your pod)")).closest("tr") as HTMLElement;
     expect(
       within(podRow).getByText(
@@ -437,7 +445,7 @@ test("MLS-08 two logins of one service on one host are told apart by their crede
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Live logins" }));
+    const section = await liveLoginsSection();
     expect(await section.findAllByText("legion-daemon on cluster.example.com")).toHaveLength(2);
     const copyRow = section.getByText("cred-copy").closest("tr") as HTMLElement;
     expect(within(copyRow).getByText("mallory@example.com")).toBeDefined();
@@ -497,7 +505,7 @@ test("MLS-09 a machine login approved on the page joins the list", async () => {
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Live logins" }));
+    const section = await liveLoginsSection();
     expect(await section.findByText("No live machine logins.")).toBeDefined();
 
     await user.click(screen.getByLabelText("Code shown on the machine"));
@@ -567,7 +575,7 @@ test("MLS-11 a Dispatch sign-in is marked with its approved scopes, an unknown o
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Live logins" }));
+    const section = await liveLoginsSection();
     const row = (await section.findByText("Dispatch sign-in: Act as you")).closest("tr");
     expect(within(row as HTMLElement).getByText("devbox.example.com")).toBeDefined();
     const newer = section.getByText("Dispatch sign-in: Act as you, triage").closest("tr");
@@ -590,7 +598,7 @@ test("MLS-12 the list says who may revoke a login and what a revoke ends, beside
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Live logins" }));
+    const section = await liveLoginsSection();
     await user.click(section.getByRole("button", { name: "How machine logins work" }));
     for (const words of [
       "A pod logs in as you when the broker's BROKER_POD_OPERATORS maps the pod's Kubernetes account to you.",
@@ -629,7 +637,7 @@ test("MLS-13 a Dispatch sign-in's row names its reason, and its Revoke asks abou
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Live logins" }));
+    const section = await liveLoginsSection();
     const row = (await section.findByText("the release tool")).closest("tr") as HTMLElement;
     expect(within(row).getByText("Dispatch sign-in: Act as you")).toBeDefined();
     const question = await ask(
@@ -659,7 +667,7 @@ test("MLS-14 a list still loading shows still skeleton rows after 200 ms, and ke
           <MachineLogins />
         </QueryClientProvider>
       );
-      const section = within(screen.getByRole("region", { name: "Live logins" }));
+      const section = within(screen.getByRole("region", liveLogins));
       // The live region is there before its text, so a screen reader reads the text when it comes.
       const status = section.getByRole("status");
       expect(status.textContent).toBe("");
@@ -716,7 +724,7 @@ for (const [id, status, line] of [
     const getMachineLogins = spyOn(api, "getMachineLogins").mockRejectedValue(answered(status));
     try {
       renderPage();
-      const section = within(await screen.findByRole("region", { name: "Live logins" }));
+      const section = await liveLoginsSection();
       const alert = await section.findByRole("alert");
       expect(alert.textContent).toBe(line);
       expect(within(alert).queryByRole("button", { name: "Retry" })).toBeNull();
