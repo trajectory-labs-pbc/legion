@@ -27,6 +27,8 @@ interface ListPaneKeys {
   region: RefObject<HTMLElement | null>;
   /** The link `o` follows, the page of the row the pane shows; null while it draws none. */
   openLink: () => HTMLElement | null;
+  /** The pane's scroller, which `l` gives the focus; null while the pane draws no row. */
+  scroller: () => HTMLElement | null;
 }
 
 /** A row of `list-row`, and the part of it that takes the focus and the click. */
@@ -97,6 +99,11 @@ const useListActions = defineActions(
         when: () => (pane?.openLink() ?? null) !== null,
         run: () => pane?.openLink()?.click(),
       },
+      "read-pane": {
+        enabled: pane !== undefined,
+        when: () => (pane?.scroller() ?? null) !== null,
+        run: () => pane?.scroller()?.focus(),
+      },
       "back-to-row": { enabled: hasRows, when: backFrom, run: back },
     };
   }
@@ -116,7 +123,8 @@ const rowFocusOf = (element: Element | null) =>
  * A page's list over `list-view`, with the list's commands, at upstream's meanings. `j` and `k`
  * move to the next and previous row, and so do the arrows while the focus is in the list. Beside
  * a reading pane they move the pane's row and the focus stays where it is, else they move the
- * focus. `o` opens the pane's row's page, with a pane only for now. Escape brings the focus back
+ * focus. `o` opens the pane's row's page, with a pane only for now, and `l` moves the focus into
+ * the pane's scroller, where the browser's own keys scroll it. Escape brings the focus back
  * to the row from inside it or from the pane, or brings the list back where the pane is in its
  * place, then leaves the row. `Shift+→` draws more rows of the group in hand, the one
  * that holds the focus. A command is off while it has nothing to act on, so its key stays the

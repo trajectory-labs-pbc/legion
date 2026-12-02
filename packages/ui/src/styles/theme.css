@@ -31,6 +31,8 @@
   /* A list row of one line, which a group header also takes, and a list row of two lines. */
   --spacing-list-row-1: calc(var(--spacing) * 9);
   --spacing-list-row-2: calc(var(--spacing) * 14);
+  /* The narrowest a split view's list gets beside its pane. */
+  --spacing-split-list: calc(var(--spacing) * 75);
   /* Every edge Tailwind draws (`border`, `border-t`, `divide-y`) is the one --border-width. */
   --default-border-width: var(--border-width);
   --color-background: var(--background);

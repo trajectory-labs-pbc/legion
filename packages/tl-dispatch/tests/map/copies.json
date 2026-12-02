@@ -600,5 +600,16 @@
     ],
     "commit": "0297a21a3b079d12048d560307c5ca9f15628a7f",
     "sha256": "21f44fce3891f21138db334cd11896283689a3a4d861edc75a187c379807e21d"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/inbox/PaneDivider.tsx",
+    "part": "*",
+    "copy": "src/parts/split-view/reading-split.tsx",
+    "also": [
+      "src/data/inbox/pane-share.ts",
+      "../ui/src/blocks/split-view.tsx"
+    ],
+    "commit": "cbedd441e29239a0381d2c9ba9046e3c5a6d6180",
+    "sha256": "0e9fa47077c098999b3fb24420992b37ae95b00e162332a3a1d0170671e979b5"
   }
 ]
