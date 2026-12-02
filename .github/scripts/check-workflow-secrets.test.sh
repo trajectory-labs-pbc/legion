@@ -348,8 +348,11 @@ review_refuses "the scan sources a file" $'          REVIEW_DIR: ${{ steps.prepa
 review_refuses "the model's step reads the list too" $'          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: \'1\'\n' \
   $'          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: \'1\'\n          TERMS: ${{ secrets.PRIVATE_NAME_TERMS }}\n'
 review_refuses "the workflow runs on push too" $'  pull_request_target:\n' $'  push:\n  pull_request_target:\n'
-review "review-pull-request" $'  pull_request_target:\n' $'  pull_request:\n  pull_request_target:\n'
-check "the workflow runs on pull_request too: exits 1" "$(is "$status" 1)"
+review_refuses "the workflow runs on pull_request too" $'  pull_request_target:\n' $'  pull_request:\n  pull_request_target:\n'
+review_refuses "a checkout input in another case" $'          filter: blob:none\n' \
+  $'          filter: blob:none\n          Ref: ${{ github.event.pull_request.head.sha }}\n'
+review_refuses "a value JSON cannot hold" $'          REVIEW_DIR: ${{ steps.prepare.outputs.dir }}\n' \
+  $'          REVIEW_DIR: ${{ steps.prepare.outputs.dir }}\n          SINCE: 2026-12-02\n'
 root=$(fixture review-elsewhere)
 cp "$review_file" "$root/.github/workflows/other.yaml"
 run_check "$root"

@@ -349,7 +349,7 @@ def fork_review_gap(document, job):
     import hashlib
 
     def plain(value):
-        # YAML reads `on` as True; json sorts string keys only.
+        # YAML reads `on` as True, json sorts string keys only, and str writes a date.
         if isinstance(value, dict):
             return {str(key): plain(child) for key, child in value.items()}
         if isinstance(value, list):
@@ -357,7 +357,7 @@ def fork_review_gap(document, job):
         return value
 
     shape = [{key: value for key, value in document.items() if key != "jobs"}, job]
-    digest = hashlib.sha256(json.dumps(plain(shape), sort_keys=True).encode()).hexdigest()
+    digest = hashlib.sha256(json.dumps(plain(shape), sort_keys=True, default=str).encode()).hexdigest()
     if digest == FORK_REVIEW_SHA256:
         return None
     return (f"the workflow or the job changed (sha256 {digest}); read the change, and if no step that runs "
