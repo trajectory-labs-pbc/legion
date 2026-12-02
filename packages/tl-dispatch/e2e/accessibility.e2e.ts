@@ -13,7 +13,7 @@ import { setMachineLogins } from "../../dispatch/e2e/fake-broker-helpers";
 import { withIssuePage } from "../../dispatch/e2e/issue-page-option";
 import { watchTraffic } from "../../dispatch/e2e/traffic";
 import type { RecordResponse } from "../../dispatch/web/src/api/types";
-import { AGENT, heldStatusChange, runIssue, waitForQuiet } from "./flows";
+import { ACCOUNT, AGENT, heldStatusChange, runIssue, waitForQuiet } from "./flows";
 import { SIGN_OUT } from "./modes";
 import { expect, type Page, runName, test } from "./test";
 
@@ -120,7 +120,7 @@ const onInbox = {
 // header and its drawer are read on another page of the shell.
 const onAnswers = { href: "/answers", ready: (page: Page) => [heading(page, "Answered by you")] };
 async function signOutFromMenu(page: Page): Promise<void> {
-  await page.getByRole("button", { name: /^Dispatch, signed in as / }).click();
+  await page.getByRole("button", ACCOUNT).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
 }
 
@@ -140,7 +140,7 @@ const regions: readonly Region[] = [
     name: "account menu",
     selector: '[role="menu"]',
     open: async (page) => {
-      await page.getByRole("button", { name: /^Dispatch, signed in as / }).click();
+      await page.getByRole("button", ACCOUNT).click();
       await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
     },
   },

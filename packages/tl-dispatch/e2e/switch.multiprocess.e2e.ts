@@ -32,7 +32,7 @@ import { pendingWrites } from "../../dispatch/e2e/keyed-writes";
 import { signIn } from "../../dispatch/e2e/users";
 import { KEPT_SEND_RESUME_MS } from "../../dispatch/web/src/features/writes/write-storage";
 import { type App, WEB_DISTS } from "./dists";
-import { AGENT, HELD_STATUS, heldStatusChange, readAsAgent, whoamiStatus } from "./flows";
+import { ACCOUNT, AGENT, HELD_STATUS, heldStatusChange, readAsAgent, whoamiStatus } from "./flows";
 import { deployedSettings, type SwitchPhase } from "./modes";
 import { deployed, expect, type Page, runName, test } from "./test";
 
@@ -74,7 +74,7 @@ async function loadedEntry(page: Page): Promise<string> {
 /** Which app `page` draws, told by the sidebar's account control: this app's is a menu button,
  *  upstream's a plain Sign out button. The sidebar must be shown. */
 async function shownApp(page: Page): Promise<App> {
-  const menu = page.getByRole("button", { name: /^Dispatch, signed in as / });
+  const menu = page.getByRole("button", ACCOUNT);
   const signOut = page.getByRole("button", { exact: true, name: "Sign out" });
   await expect(menu.or(signOut).first()).toBeVisible();
   return (await menu.count()) > 0 ? "tl-dispatch" : "upstream";
