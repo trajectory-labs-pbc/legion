@@ -17,7 +17,8 @@ import {
   UI_STYLESHEET,
   UPSTREAM_WEB,
 } from "./source";
-import { literal, parseScript } from "./typescript";
+import { type Hidden, type StyleWrite, styleWrites } from "./style-writes";
+import { bare, literal, literalText, parseScript } from "./typescript";
 
 export interface DesignViolation {
   file: string;
@@ -41,6 +42,9 @@ export const RULES = {
     "a control keeps the default cursor: only a link that leaves the app shows the pointer, which the browser gives it",
   apply: "`@apply` hides classes from the compile check; put the classes in the markup",
   styleProp: "a style prop must be an object literal, so the rule can read it",
+  styleText: "a style written as text hides its properties from the rule; use classes",
+  styleName:
+    "a style property named by an expression hides it from the rule; name it with a string",
   style: "set in a style, out of the compile check's sight; use classes",
   styleTag: "an inline stylesheet is out of the compile check's sight; use a stylesheet under src/",
   height: "control height outside the scale",
@@ -120,7 +124,7 @@ const NAME_VALUES = new Set([
 const SKIPPED = /^@(keyframes|property)\b|^@layer properties$/;
 const MOTION_GUARD = /^@media.*prefers-reduced-motion:\s*no-preference/;
 const COLOUR_PROPERTY =
-  /(^|-)colou?r$|^(fill|stroke|background|background-image|outline|border|border-(top|right|bottom|left|block|inline|block-start|block-end|inline-start|inline-end)|column-rule|text-decoration|filter|backdrop-filter)$|shadow|gradient/;
+  /(^|-)colou?r$|^(fill|stroke|background|background-image|outline|border|border-(top|right|bottom|left|block|inline|block-start|block-end|inline-start|inline-end|start|end|before|after)|border-image(-source)?|(column-|row-)?rule|text-decoration|text-stroke|color-scheme|filter|backdrop-filter)$|(^|-)text-emphasis$|shadow|gradient/;
 const FOCUS_PROPERTY = new Set([
   "outline-color",
   "--tw-outline-color",
@@ -128,8 +132,13 @@ const FOCUS_PROPERTY = new Set([
   "--tw-ring-offset-color",
   "--tw-inset-ring-color",
 ]);
-const TEXT_PROPERTY = new Set(["color", "-webkit-text-fill-color"]);
+/** A CSS property without its vendor prefix. */
+const unprefixed = (property: string) => property.replace(/^-(webkit|moz|ms|epub)-/, "");
+const TEXT_PROPERTY = new Set(["color", "text-fill-color"]);
+const RADIUS_PROPERTY = /radius$/;
 const MOTION_PROPERTY = /^(transition|animation)(-|$)|^(transform|translate|scale|rotate)$/;
+const HEIGHT_PROPERTY =
+  /^(min-|max-)?(height|block-size|logical-height|size)$|^(zoom|aspect-ratio)$|^contain-intrinsic-(height|block-size|size)$/;
 /** `value` with every parenthesised group taken out, nested ones too. */
 function outsideParentheses(value: string): string {
   let rest = value;
@@ -177,9 +186,10 @@ function varNames(value: string): string[] {
 /** The colours a left edge may take: the theme's neutral borders, the muted fill that a row
  *  card's edge takes, or none. */
 const NEUTRAL_EDGE = new Set(["--border", "--sidebar-border", "--input", "--muted"]);
-const LEFT_EDGE = /^border-(left|inline-start|inline)(-color)?$/;
-const LEFT_COLOUR = /^border-(left|inline-start|inline)-color$/;
-const LEFT_WIDTH = /^border-(left|inline-start|inline)-width$/;
+// `start` is WebKit's older name for the inline start edge (`-webkit-border-start`).
+const LEFT_EDGE = /^border-(left|inline-start|inline|start)(-color)?$/;
+const LEFT_COLOUR = /^border-(left|inline-start|inline|start)-color$/;
+const LEFT_WIDTH = /^border-(left|inline-start|inline|start)-width$/;
 
 /** Whether an edge's colour, or a border shorthand's, is other than a neutral border or none. A
  *  shorthand's `*-width` token is its width, as `var(--border-width)` is. */
@@ -213,6 +223,30 @@ function radiusAllowed(
 }
 
 /**
+ * What a CSS property sets that the rules govern, or undefined. A style's value is not read, so
+ * without `value` a `content` is an image and a `scroll-behavior` motion whatever they hold; with
+ * it, a `content` is an image only when it paints, and a scroll is motion only when smooth.
+ */
+function propertyKind(property: string, value?: string): string | undefined {
+  if (/^list-style(-image)?$/.test(property)) return "an image";
+  if (property === "content") {
+    return value === undefined || /gradient\(|image\(|url\(/.test(value) ? "an image" : undefined;
+  }
+  if (COLOUR_PROPERTY.test(property)) return "a colour";
+  if (RADIUS_PROPERTY.test(property)) return "a radius";
+  if (HEIGHT_PROPERTY.test(property)) return "a height";
+  // Before motion, which matches `scale` too.
+  if (property === "scale") return "a scale";
+  if (MOTION_PROPERTY.test(property)) return "motion";
+  if (property === "scroll-behavior") {
+    return value === undefined || /^smooth\b/i.test(value) ? "motion" : undefined;
+  }
+  if (property === "cursor") return "a cursor";
+  if (property === "all") return "every property";
+  return undefined;
+}
+
+/**
  * The rules one declaration breaks. `circle` is set for the CSS of `rounded-full` alone, whose
  * size the script rule checks; no other class or stylesheet sets an infinite radius. `fromClass`
  * is set for a class's CSS, which may not set type; a stylesheet may.
@@ -222,12 +256,18 @@ export function declarationProblems(
   tokens: ThemeTokens,
   { circle = false, fromClass = false }: { circle?: boolean; fromClass?: boolean } = {}
 ): string[] {
-  const { property, value, context } = declaration;
+  const { value, context } = declaration;
+  const property = unprefixed(declaration.property);
   if (context.some((prelude) => SKIPPED.test(prelude))) return [];
   const problems: string[] = [];
-  if (rawColour(property, value)) problems.push(RULES.raw);
+  const kind = propertyKind(property, value);
+  // An image is held to the colour checks, its value read as a background image's. Any other
+  // value is read by the property as written, so the name-valued skip covers only unprefixed names.
+  if (rawColour(kind === "an image" ? "background-image" : declaration.property, value)) {
+    problems.push(RULES.raw);
+  }
   if (LEFT_EDGE.test(property) && colouredEdge(property, value)) problems.push(RULES.stripe);
-  if (COLOUR_PROPERTY.test(property) || TEXT_PROPERTY.has(property)) {
+  if (kind === "a colour" || kind === "an image") {
     const names = varNames(value);
     if (names.some((name) => !name.startsWith("--tw-") && !tokens.colours.has(name))) {
       problems.push(RULES.outside);
@@ -247,19 +287,22 @@ export function declarationProblems(
       problems.push(RULES.textOpacity);
     }
   }
-  if (/radius$/.test(property) && !radiusAllowed(value, tokens, circle)) {
+  // On the name, not the kind: `--shadow-radius` is a colour's kind and still a radius.
+  if (RADIUS_PROPERTY.test(property) && !radiusAllowed(value, tokens, circle)) {
     problems.push(RULES.radius);
   }
-  if (MOTION_PROPERTY.test(property) && !context.some((prelude) => MOTION_GUARD.test(prelude))) {
+  const moves = kind === "motion" || MOTION_PROPERTY.test(property);
+  if (moves && !context.some((prelude) => MOTION_GUARD.test(prelude))) {
     problems.push(RULES.motion);
   }
-  if (property === "scale" || (/^transition(-property)?$/.test(property) && SCALES.test(value))) {
+  if (kind === "a scale" || (/^transition(-property)?$/.test(property) && SCALES.test(value))) {
     problems.push(RULES.scale);
   }
   if (!fades(property, value)) problems.push(RULES.fade);
   if (property === "cursor" && /\bpointer\b/.test(value)) problems.push(RULES.cursor);
   if (fromClass && typeSet(property, value)) problems.push(RULES.type);
-  if (WRAP_OR_SMOOTHING.test(property)) problems.push(RULES.wrap);
+  // As written: `-moz-osx-` is a prefix `unprefixed` cuts only in part.
+  if (WRAP_OR_SMOOTHING.test(declaration.property)) problems.push(RULES.wrap);
   return problems;
 }
 
@@ -342,11 +385,11 @@ function variantOf(word: string): string {
 /**
  * Whether `words`, the classes of one element, draw a stripe. A left width draws one beside a
  * colour for every edge, unless a neutral left colour of its variant, or of none, overrides it.
- * With `bare`, a left width with no neutral colour draws one too: the edge then takes the text's
+ * With `inApp`, a left width with no neutral colour draws one too: the edge then takes the text's
  * colour, as nothing in the app gives it the border's (the UI package's parts take it from
  * `data-slot`).
  */
-function drawsStripe(words: readonly string[], stripes: StripeParts, bare = false): boolean {
+function drawsStripe(words: readonly string[], stripes: StripeParts, inApp = false): boolean {
   return words.some((width) => {
     if (!stripes.leftWidths.has(width)) return false;
     const variant = variantOf(width);
@@ -354,7 +397,7 @@ function drawsStripe(words: readonly string[], stripes: StripeParts, bare = fals
       words.some((word) => set.has(word) && [variant, ""].includes(variantOf(word)));
     if (covers(stripes.neutralLefts)) return false;
     if (words.some((word) => stripes.edgeColours.has(word))) return true;
-    return bare && !covers(stripes.neutralEdges);
+    return inApp && !covers(stripes.neutralEdges);
   });
 }
 
@@ -390,6 +433,7 @@ async function classViolations(
     const circle = name !== undefined && utilityOf(name) === "rounded-full";
     const problems = declarationProblems(declaration, tokens, { circle, fromClass: true });
     const { property, value, context } = declaration;
+    const plain = unprefixed(property);
     // What a class sets on its children, as `divide-x` does, is not the element's own edge. A
     // media query's `>` (`md:` is `@media (width >= 48rem)`), an escaped one in a class name and
     // one inside `:has()` name no child.
@@ -402,11 +446,11 @@ async function classViolations(
           .includes(">")
     );
     if (name !== undefined && !onChildren) {
-      if (LEFT_WIDTH.test(property) && !/^0(px)?$/.test(value)) stripes.leftWidths.add(name);
+      if (LEFT_WIDTH.test(plain) && !/^0(px)?$/.test(value)) stripes.leftWidths.add(name);
       if (property === "border-color") {
         (colouredEdge(property, value) ? stripes.edgeColours : stripes.neutralEdges).add(name);
       }
-      if (LEFT_COLOUR.test(property) && !colouredEdge(property, value)) {
+      if (LEFT_COLOUR.test(plain) && !colouredEdge(property, value)) {
         stripes.neutralLefts.add(name);
       }
     }
@@ -441,7 +485,7 @@ function stylesheetStripes(declarations: readonly CssDeclaration[]): CssDeclarat
   return [...rules.values()].flatMap((rule) => {
     const width = rule.find(
       ({ property, value }) =>
-        (LEFT_WIDTH.test(property) && !/^0(px)?$/.test(value)) ||
+        (LEFT_WIDTH.test(unprefixed(property)) && !/^0(px)?$/.test(value)) ||
         (property === "border-width" && leftWidthOf(value))
     );
     const coloured = rule.some(
@@ -449,7 +493,8 @@ function stylesheetStripes(declarations: readonly CssDeclaration[]): CssDeclarat
         (property === "border-color" || property === "border") && colouredEdge(property, value)
     );
     const neutral = rule.some(
-      ({ property, value }) => LEFT_COLOUR.test(property) && !colouredEdge(property, value)
+      ({ property, value }) =>
+        LEFT_COLOUR.test(unprefixed(property)) && !colouredEdge(property, value)
     );
     return width !== undefined && coloured && !neutral ? [width] : [];
   });
@@ -506,7 +551,8 @@ const STYLE_COLOUR_KEYS = new Set([
   "filter",
 ]);
 
-/** What a style key sets that the rules govern, or undefined. */
+/** What a style key sets that the rules govern, or undefined, read by its camelised name in any
+ *  case. */
 function styleKeyKind(key: string): string | undefined {
   if (key.startsWith("--")) return "a custom property, which can override a theme token";
   const camel = key.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
@@ -519,7 +565,20 @@ function styleKeyKind(key: string): string | undefined {
   return undefined;
 }
 
-const STYLE_NAME = /(^|[a-z_])(style|styles|css|sx)$/i;
+/**
+ * The rule a style key or name breaks that sets these CSS properties: the kind the browser's
+ * reading gives, else `styleKeyKind`'s, which refuses keys no browser reads (`BACKGROUNDCOLOR`,
+ * `minheight`); a custom property keeps its own kind; else the wrap test on the key as written.
+ */
+function styleRule(key: string, sets: readonly string[]): string | undefined {
+  const browser = key.startsWith("--") ? [] : sets;
+  const what =
+    browser.map((property) => propertyKind(unprefixed(property))).find((kind) => kind) ??
+    styleKeyKind(key);
+  if (what !== undefined) return `${what} ${RULES.style}`;
+  return WRAP_OR_SMOOTHING.test(key) ? RULES.wrap : undefined;
+}
+
 const NATIVE_CONTROL = new Set(["button", "input", "select", "textarea"]);
 const UI_CONTROL = new Set([
   "Button",
@@ -531,31 +590,6 @@ const UI_CONTROL = new Set([
   "ComboboxInput",
   "InputGroup",
 ]);
-
-function isStyleObject(node: ts.ObjectLiteralExpression): boolean {
-  const parent = node.parent;
-  if (ts.isJsxExpression(parent) && ts.isJsxAttribute(parent.parent)) {
-    return parent.parent.name.getText() === "style";
-  }
-  if (ts.isVariableDeclaration(parent)) {
-    return (
-      STYLE_NAME.test(parent.name.getText()) ||
-      (parent.type?.getText().includes("CSSProperties") ?? false)
-    );
-  }
-  if (ts.isPropertyAssignment(parent))
-    return /^(style|styles|css|sx)$/i.test(parent.name.getText());
-  if (ts.isSatisfiesExpression(parent) || ts.isAsExpression(parent)) {
-    return parent.type.getText().includes("CSSProperties");
-  }
-  if (ts.isCallExpression(parent)) {
-    return (
-      parent.expression.getText() === "Object.assign" &&
-      /\.style$/.test(parent.arguments[0]?.getText() ?? "")
-    );
-  }
-  return false;
-}
 
 /** The words of every string literal under `node`, with the node that holds each. */
 function classWords(node: ts.Node): { word: string; at: ts.Node }[] {
@@ -663,6 +697,13 @@ function refuserOf(file: SourceFile, source: ts.SourceFile, violations: DesignVi
     });
 }
 
+/** The rule a style write breaks that hides what it sets. */
+const HIDDEN: Record<Hidden, string> = {
+  text: RULES.styleText,
+  name: RULES.styleName,
+  object: RULES.styleProp,
+};
+
 function scriptViolations(
   file: SourceFile,
   source: ts.SourceFile,
@@ -676,17 +717,16 @@ function scriptViolations(
     rule: RULES.upstreamTheme,
   }));
   const refuse = refuserOf(file, source, violations);
-  const styleKey = (node: ts.Node, key: string) => {
-    const what = styleKeyKind(key);
-    if (what !== undefined) refuse(node, key, `${what} ${RULES.style}`);
-    if (WRAP_OR_SMOOTHING.test(key)) refuse(node, key, RULES.wrap);
+  const write: StyleWrite = (node, text, sets) => {
+    const rule = typeof sets === "string" ? HIDDEN[sets] : styleRule(text, sets);
+    if (rule !== undefined) refuse(node, text, rule);
   };
 
   // Only a file that names a left-width class can draw a stripe.
   const mayStripe = [...stripes.leftWidths].some((name) => file.text.includes(name));
   const constants = mayStripe ? stringConstants(source) : new Map<string, string>();
   // The UI package's parts take the border's colour from `data-slot`; the app's elements do not.
-  const bare = !file.path.startsWith("../");
+  const inApp = !file.path.startsWith("../");
   // Inside a class expression, the expression is judged whole; outside, each literal is.
   let inClass = false;
   let inRow = ROW_FILE.test(file.path);
@@ -694,7 +734,7 @@ function scriptViolations(
     const opens = mayStripe && !inClass && isClassExpression(node);
     const row = !inRow && isRowElement(node);
     if (row) inRow = true;
-    if (opens && drawsStripe(expressionWords(node, constants), stripes, bare)) {
+    if (opens && drawsStripe(expressionWords(node, constants), stripes, inApp)) {
       refuse(node, node.getText(), RULES.stripe);
     }
     if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
@@ -717,55 +757,7 @@ function scriptViolations(
         }
       }
     }
-    if (ts.isObjectLiteralExpression(node) && isStyleObject(node)) {
-      for (const member of node.properties) {
-        if (
-          ts.isSpreadAssignment(member) ||
-          (member.name !== undefined && ts.isComputedPropertyName(member.name))
-        ) {
-          const key = ts.isSpreadAssignment(member)
-            ? undefined
-            : (member.name as ts.ComputedPropertyName).expression;
-          if (key !== undefined && ts.isStringLiteralLike(key)) styleKey(member, key.text);
-          else refuse(member, member.getText(), RULES.styleProp);
-        } else if (member.name !== undefined) {
-          styleKey(
-            member,
-            ts.isStringLiteralLike(member.name) ? member.name.text : member.name.getText()
-          );
-        }
-      }
-    }
-    if (ts.isJsxAttribute(node) && node.name.getText() === "style") {
-      const value = node.initializer;
-      const expression =
-        value !== undefined && ts.isJsxExpression(value) ? value.expression : undefined;
-      if (expression === undefined || !ts.isObjectLiteralExpression(expression)) {
-        refuse(node, node.getText(), RULES.styleProp);
-      }
-    }
-    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
-      const target = node.left;
-      if (ts.isPropertyAccessExpression(target) && /\.style$/.test(target.expression.getText())) {
-        if (target.name.text === "cssText") refuse(node, target.getText(), RULES.styleProp);
-        else styleKey(node, target.name.text);
-      }
-      if (ts.isElementAccessExpression(target) && /\.style$/.test(target.expression.getText())) {
-        const key = target.argumentExpression;
-        if (ts.isStringLiteralLike(key)) styleKey(node, key.text);
-        else refuse(node, target.getText(), RULES.styleProp);
-      }
-    }
-    if (
-      ts.isCallExpression(node) &&
-      ts.isPropertyAccessExpression(node.expression) &&
-      node.expression.name.text === "setProperty" &&
-      /\.style$/.test(node.expression.expression.getText())
-    ) {
-      const key = node.arguments[0];
-      if (key !== undefined && ts.isStringLiteralLike(key)) styleKey(node, key.text);
-      else refuse(node, node.getText(), RULES.styleProp);
-    }
+    styleWrites(node, write);
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const tag = node.tagName.getText();
       if (tag === "style") refuse(node, "<style>", RULES.styleTag);
@@ -837,19 +829,11 @@ function doorRule(path: string, name: string): string | undefined {
 
 /** `window`, `self` or `globalThis`, or a member that is the window: `….window`, `….defaultView`. */
 function isGlobalObject(node: ts.Expression): boolean {
-  let bare = node;
-  while (
-    ts.isParenthesizedExpression(bare) ||
-    ts.isNonNullExpression(bare) ||
-    ts.isAsExpression(bare) ||
-    ts.isSatisfiesExpression(bare)
-  ) {
-    bare = bare.expression;
-  }
-  if (ts.isIdentifier(bare)) return GLOBAL_OBJECT.has(bare.text);
+  const inner = bare(node);
+  if (ts.isIdentifier(inner)) return GLOBAL_OBJECT.has(inner.text);
   return (
-    ts.isPropertyAccessExpression(bare) &&
-    (GLOBAL_OBJECT.has(bare.name.text) || bare.name.text === "defaultView")
+    ts.isPropertyAccessExpression(inner) &&
+    (GLOBAL_OBJECT.has(inner.name.text) || inner.name.text === "defaultView")
   );
 }
 
@@ -898,6 +882,10 @@ function doorViolations(file: SourceFile, source: ts.SourceFile): DesignViolatio
     if (rule !== undefined) push(node, node.getText(), rule);
   };
   const visit = (node: ts.Node) => {
+    // A literal key through its wrappers, as `window[('fetch')]` gives one.
+    const key = ts.isElementAccessExpression(node)
+      ? literalText(node.argumentExpression)
+      : undefined;
     if (ts.isIdentifier(node)) {
       if (ANYWHERE.has(node.text) || namesAValue(node)) {
         refuse(node, doorRule(file.path, node.text));
@@ -908,11 +896,8 @@ function doorViolations(file: SourceFile, source: ts.SourceFile): DesignViolatio
       !ANYWHERE.has(node.name.text)
     ) {
       refuse(node, doorRule(file.path, node.name.text));
-    } else if (
-      ts.isElementAccessExpression(node) &&
-      ts.isStringLiteralLike(node.argumentExpression)
-    ) {
-      refuse(node, doorRule(file.path, node.argumentExpression.text));
+    } else if (key !== undefined) {
+      refuse(node, doorRule(file.path, key));
     } else if (
       ((ts.isVariableDeclaration(node) || ts.isParameter(node)) &&
         node.initializer !== undefined &&
