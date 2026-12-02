@@ -1,8 +1,11 @@
 import { afterEach, expect, test } from "bun:test";
 import { act } from "react";
 
+import { readRetry } from "@/data/read";
+import { APP_QUERY_DEFAULTS } from "@/upstream/api";
+
 import { holdReads } from "../../tests/network";
-import { start } from "./start";
+import { APP_QUERIES, start } from "./start";
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
@@ -20,4 +23,8 @@ test("draws the app in its root, on its loading screen until the sign-in check a
   });
   cleanups.push(() => act(() => app?.stop()));
   expect(root.querySelector('[aria-busy="true"]')).not.toBeNull();
+});
+
+test("every query takes upstream's defaults, with readRetry as its retry policy", () => {
+  expect(APP_QUERIES).toEqual({ ...APP_QUERY_DEFAULTS, retry: readRetry });
 });

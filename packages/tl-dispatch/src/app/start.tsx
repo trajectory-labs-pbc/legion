@@ -10,14 +10,14 @@ import { ErrorBoundary } from "@/upstream/shell";
 
 import { AppProviders } from "./providers";
 
+/** Every query's options: upstream's defaults, with `readRetry` as the retry policy. */
+export const APP_QUERIES = { ...APP_QUERY_DEFAULTS, retry: readRetry };
+
 /** Draws the app in `root`. `stop` takes it down again. */
 export function start(root: HTMLElement): { stop(): void } {
   // Upstream's page client (its api/query-client.ts): never two requests in flight for one read,
-  // and a search past the server's bound is sent again only when the reader asks. The defaults
-  // set its retry wait and its 30 s stale time; `readRetry` never asks a refused read again.
-  const queryClient = new DispatchQueryClient({
-    defaultOptions: { queries: { ...APP_QUERY_DEFAULTS, retry: readRetry } },
-  });
+  // and a search past the server's bound is sent again only when the reader asks.
+  const queryClient = new DispatchQueryClient({ defaultOptions: { queries: APP_QUERIES } });
   const app = createRoot(root);
   app.render(
     <StrictMode>
