@@ -7,4 +7,6 @@
 
 @source "./";
 @source "../../dispatch/web/src";
+/* Upstream's tests name classes as data, never drawn: a rule test lists the colours it refuses. */
+@source not "../../dispatch/web/src/**/*.test.{ts,tsx}";
 @source "../../proof-editor/src";
