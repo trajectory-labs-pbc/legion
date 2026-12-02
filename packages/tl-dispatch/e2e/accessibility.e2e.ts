@@ -617,8 +617,9 @@ test("each consent checkbox of a looked-up sign-in takes the pointer across its 
   await seedMachineLogin(["person", "p0"]);
   await page.goto("/credentials/machine");
   await lookUpCode(page);
-  await expect(page.locator(MAIN).locator('[data-slot="checkbox"]')).toHaveCount(2);
-  await expectCleanTargets(page.locator(MAIN).locator(SMALL_CONTROLS));
+  const main = page.locator(MAIN);
+  await expect(main.locator('[data-slot="checkbox"]')).toHaveCount(2);
+  await expectCleanTargets(main.locator(SMALL_CONTROLS));
 });
 
 /** How far the edge of a small control's target is from its middle line. */
