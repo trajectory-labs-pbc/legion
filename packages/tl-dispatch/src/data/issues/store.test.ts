@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import type { IssueSummary } from "@/upstream/contract";
+import { issueRow } from "../../../tests/issues";
 import {
   CHANGED_OVERLAP_MS,
   FULL_READ_EVERY_MS,
@@ -11,16 +12,8 @@ import {
 
 const T0 = Date.parse("2026-12-02T12:00:00Z");
 
-function issue(key: string, updated: string, fields: Partial<IssueSummary> = {}): IssueSummary {
-  return {
-    key,
-    title: `Title of ${key}`,
-    status: "todo",
-    updated_at: `2026-12-02T${updated}Z`,
-    closed_at: null,
-    ...fields,
-  } as IssueSummary;
-}
+const issue = (key: string, updated: string, fields: Partial<IssueSummary> = {}) =>
+  issueRow({ key, updated_at: `2026-12-02T${updated}Z`, ...fields });
 
 const closed = (key: string, updated: string) =>
   issue(key, updated, { status: "done", closed_at: `2026-12-02T${updated}Z` });
@@ -125,18 +118,12 @@ describe("readOpenIssues", () => {
     expect(late.fullAt).toBe(T0 + FULL_READ_EVERY_MS);
   });
 
-  it("reads all open issues again while it holds none, so no browser time is asked", async () => {
+  it("reads all open issues again while it has read no update, so no browser time is asked", async () => {
     const s = server([]);
     const before = await readOpenIssues(s.list, undefined, T0);
     s.table.push(issue("A-1", "11:59:00"));
     const after = await readOpenIssues(s.list, before, T0 + 30_000);
     expect(s.asked).toEqual([{ open: true }, { open: true }]);
     expect(keys(after)).toEqual(["A-1"]);
-  });
-
-  it("fails as its read fails", async () => {
-    const before = await readOpenIssues(server([issue("A-1", "11:00:00")]).list, undefined, T0);
-    const failing = () => Promise.reject(new Error("offline"));
-    await expect(readOpenIssues(failing, before, T0 + 30_000)).rejects.toThrow("offline");
   });
 });

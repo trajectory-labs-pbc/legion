@@ -1,11 +1,9 @@
-import { useQueryClient } from "@tanstack/react-query";
-
 import { api } from "@/upstream/api";
 import type { IssueSummary } from "@/upstream/contract";
 import { type Read, useRead } from "../read";
 
 const CHANGED_READ_EVERY_MS = 30_000;
-/** How often the store reads every open issue again: it repairs a change the changed read missed. */
+/** How often the store reads every open issue again, to repair what a changed read missed. */
 export const FULL_READ_EVERY_MS = 600_000;
 /** How far before the newest update a changed read starts, so a write that commits up to 5 s
  *  after its `updated_at` is still read. */
@@ -20,7 +18,7 @@ export interface OpenIssues {
   readonly byKey: ReadonlyMap<string, IssueSummary>;
   /** The newest `updated_at` of any issue read, open or closed, in the server's clock. */
   readonly newest: string | undefined;
-  /** When the last full read started, in the browser's clock. */
+  /** When the last full read started, in the page's clock, which never steps back. */
   readonly fullAt: number;
 }
 
@@ -37,13 +35,7 @@ function newestOf(rows: readonly IssueSummary[], start: string | undefined): str
   return newest;
 }
 
-/**
- * The open issues after one read. With no update read yet, or the last full read 10 minutes old,
- * it reads every open issue. Otherwise it reads the issues updated since the newest update read,
- * less the overlap, and applies those that change something: an open one is put, a closed one
- * leaves. When nothing changed and the watermark did not move, it answers `previous` itself, so
- * nothing that reads the data draws again.
- */
+/** Answers `previous` itself when no row changed it, so nothing that reads it draws again. */
 export async function readOpenIssues(
   list: (query: IssueListQuery) => Promise<readonly IssueSummary[]>,
   previous: OpenIssues | undefined,
@@ -62,8 +54,8 @@ export async function readOpenIssues(
   let byKey: Map<string, IssueSummary> | undefined;
   for (const issue of changed) {
     const held = previous.byKey.get(issue.key);
-    // The server can stamp two writes with one `updated_at`; each moves `last_seq`.
     const open = issue.closed_at == null;
+    // The server can stamp two writes with one `updated_at`; each moves `last_seq`.
     const same = open
       ? held?.updated_at === issue.updated_at && held.last_seq === issue.last_seq
       : held === undefined;
@@ -77,24 +69,24 @@ export async function readOpenIssues(
   return { byKey: byKey ?? previous.byKey, newest, fullAt: previous.fullAt };
 }
 
-/** The store's key, under upstream's issue lists, so a write the app lands there reads the
- *  changed issues at once. No upstream code writes data into it. */
+/** Under upstream's issue lists, so the app's own issue writes, which refresh those lists, start a
+ *  changed read at once. No upstream code writes data into this key. */
 export const openIssuesKey = ["issues", "open-store"] as const;
 
 /**
  * Every open issue the person can read, while a view that needs it is mounted and `enabled`.
  * React Query pauses the 30-second changed read while the tab is hidden, and reads on the
- * tab's return; a failed read keeps the last issues and reports itself as `refreshError`.
+ * tab's return once the last read is 30 s old; a failed read keeps the last issues and reports
+ * itself as `refreshError`.
  */
 export function useOpenIssues({ enabled = true }: { enabled?: boolean } = {}): Read<OpenIssues> {
-  const client = useQueryClient();
   return useRead({
     queryKey: openIssuesKey,
-    queryFn: () =>
+    queryFn: ({ client }) =>
       readOpenIssues(
         (query) => api.listIssues(query),
         client.getQueryData<OpenIssues>(openIssuesKey),
-        Date.now()
+        performance.now()
       ),
     enabled,
     refetchInterval: CHANGED_READ_EVERY_MS,

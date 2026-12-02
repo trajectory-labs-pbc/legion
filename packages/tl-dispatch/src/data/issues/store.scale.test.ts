@@ -1,6 +1,7 @@
 import { expect, it } from "bun:test";
 
 import type { IssueSummary } from "@/upstream/contract";
+import { issueRow } from "../../../tests/issues";
 import { type IssueListQuery, readOpenIssues } from "./store";
 
 const T0 = Date.parse("2026-12-02T12:00:00Z");
@@ -8,13 +9,12 @@ const T0 = Date.parse("2026-12-02T12:00:00Z");
 function rows(count: number, updated: string, closedEvery: number): IssueSummary[] {
   return Array.from({ length: count }, (_, n) => {
     const closed = closedEvery > 0 && n % closedEvery === 0;
-    return {
+    return issueRow({
       key: `A-${n}`,
-      title: "x",
       status: closed ? "done" : "todo",
       updated_at: updated,
       closed_at: closed ? updated : null,
-    } as IssueSummary;
+    });
   });
 }
 

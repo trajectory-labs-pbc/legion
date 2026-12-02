@@ -3,6 +3,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { http } from "msw";
 
 import { APP_QUERY_DEFAULTS, DispatchQueryClient } from "@/upstream/api";
+import { issueRow } from "../../../tests/issues";
 import { mount } from "../../../tests/mount";
 import { json } from "../../../tests/network";
 import { settle, sleep } from "../../../tests/react";
@@ -11,12 +12,7 @@ import { until } from "../../../tests/wait";
 import type { Read } from "../read";
 import { type OpenIssues, openIssuesKey, useOpenIssues } from "./store";
 
-const issue = (key: string) => ({
-  key,
-  title: `Title of ${key}`,
-  status: "todo",
-  updated_at: "2026-12-02T11:00:00Z",
-});
+const issue = (key: string) => issueRow({ key });
 
 /** Answers the issue list with each of `answers` in turn, the last one from then on; `asked`
  *  holds each request's query. */
