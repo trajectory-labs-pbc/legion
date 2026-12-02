@@ -1,22 +1,21 @@
-// The axe run: each region the fork draws, in light and in dark, read by axe at WCAG 2.0 and 2.1
-// level A and AA, the tags upstream's accessibility.e2e.ts reads its pages at. A row fails on any
-// serious or critical finding, and accepts none. Each scan leaves out upstream's views inside the
-// region: each component of the seam draws inside a `data-upstream-view` mark, and upstream's own
-// axe run reads those. Fork elements passed into a marked component sit in a `data-fork-view`
-// mark inside it, which the scan reads again. No scan and no width read runs with an upstream
-// dialog or overlay open: the new-version banner shows only after a new deploy, the chord
-// indicator only mid-chord, and a reference preview opens only on hover, keyboard focus or a caret
-// in an editor's link: no step points at a reference or puts a caret in one, and the Tab walk
-// gives the focus after both scans. The run seeds, so it is local only: the deployed mode leaves
-// this file out (modes.ts).
+// The axe run: each region in `regions` and `signedOutRegions` (accessibility-regions.ts), in light
+// and in dark, read by axe at WCAG 2.0 and 2.1 level A and AA, the tags upstream's
+// accessibility.e2e.ts reads its pages at. A row fails on any serious or critical finding, and
+// accepts none. Each scan leaves out upstream's views inside the region: each component of the seam
+// draws inside a `data-upstream-view` mark, and upstream's own axe run reads those. Fork elements
+// passed into a marked component sit in a `data-fork-view` mark inside it, which the scan reads
+// again. No scan and no width read runs with an upstream dialog or overlay open: the new-version
+// banner shows only after a new deploy, the chord indicator only mid-chord, and a reference preview
+// opens only on hover, keyboard focus or a caret in an editor's link: no step points at a reference
+// or puts a caret in one, and the Tab walk gives the focus after both scans. The run seeds, so it
+// is local only: the deployed mode leaves this file out (modes.ts).
 //
 // Beside it, with the same scope: a Tab walk over each region, in light and in dark, that goes
 // round the page back to its first stop and finds FO1's outline at every stop in the region; and
-// the pages the fork draws, at 390, 768 and 1440 px, each fits the window, and no box in it scrolls
-// or clips content wider than itself, as `wideBoxes` reads it (FR4). The walk reads the marks as
-// the scan does: an element is upstream's when its nearest mark is a `data-upstream-view` one, and
-// the fork's under a nearer `data-fork-view` mark or under none. The width check reads each page
-// without what `hideLeftOut` hides.
+// the width check, which reads each page in `forkPages` and the sign-in page, without what
+// `hideLeftOut` hides, as FR4's Check says. The walk reads the marks as the scan does: an element
+// is upstream's when its nearest mark is a `data-upstream-view` one, and the fork's under a nearer
+// `data-fork-view` mark or under none.
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator } from "@playwright/test";
 
