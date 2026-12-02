@@ -33,7 +33,8 @@ const CLASS_CALLS = new Set(["cn", "clsx", "cva", "cx", "twMerge"]);
 /** Of them, those that merge the classes with tailwind-merge. */
 const MERGING_CALLS = new Set(["cn", "twMerge"]);
 
-/** The name a call is made by, as `cn` is in `cn(...)` and `ui.cn(...)`; "" for another node. */
+/** The name a call is made by, as `cn` is in `cn(...)` and `ui.cn(...)`; "" for another node or
+ *  a callee with no name, such as `fns[0](...)`. */
 const callName = (node: ts.Node) =>
   (ts.isCallExpression(node) && calleeName(node.expression)) || "";
 

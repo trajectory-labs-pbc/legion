@@ -123,7 +123,7 @@ export function keyRegistrations(
         keys === undefined
           ? []
           : ts.isArrayLiteralExpression(keys)
-            ? keys.elements.map((element) => literal(element))
+            ? keys.elements.map(literal)
             : [literal(keys)];
       const line = source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
       const idNode = property(node, "id");
