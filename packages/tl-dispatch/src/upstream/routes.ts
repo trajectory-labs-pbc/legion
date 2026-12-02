@@ -6,7 +6,6 @@ export {
   buildInboxPath,
   liveViewSessionOf,
   PERSON_PATH,
-  parseInboxSearch,
   parseIssuePath,
   parseProjectPath,
   routeFillsViewport,
@@ -14,4 +13,5 @@ export {
   routeIsInbox,
   routeProjectOf,
   unknownToShell,
-} from "@upstream-dispatch/features/refs/routes";
+} from "@upstream-dispatch/features/refs/page-routes";
+export { parseInboxSearch } from "@upstream-dispatch/features/refs/routes";

@@ -9,16 +9,16 @@ import { APP_STYLESHEET, PROOF_EDITOR_SRC, REPO_ROOT, SRC_DIR, UPSTREAM_WEB } fr
 // The app draws upstream's pages with one stylesheet, `src/styles.css`. This test compiles it as
 // the build does and fails, naming the class and a file that writes it, when a class of
 // upstream's sources that upstream's own stylesheet compiles has no rule in the app's CSS.
+// Upstream's test files are skipped, as the stylesheet skips them.
 
 const stylesText = readFileSync(APP_STYLESHEET, "utf8");
 const UPSTREAM_SOURCE_LINE = '@source "../../dispatch/web/src";';
 
 const scanner = new Scanner({
-  sources: [UPSTREAM_WEB, PROOF_EDITOR_SRC].map((base) => ({
-    base,
-    pattern: "**/*",
-    negated: false,
-  })),
+  sources: [
+    ...[UPSTREAM_WEB, PROOF_EDITOR_SRC].map((base) => ({ base, pattern: "**/*", negated: false })),
+    { base: UPSTREAM_WEB, pattern: "**/*.test.{ts,tsx}", negated: true },
+  ],
 });
 
 /** The candidates the design system of `css` turns into CSS. */
@@ -83,7 +83,7 @@ describe("upstream's classes", () => {
     const lost = await missing(stylesText.replace(UPSTREAM_SOURCE_LINE, ""));
     expect(lost.length).toBeGreaterThan(100);
     const named =
-      /^\S+ \(packages\/dispatch\/web\/src\/\S+( and \d+ more)?\) has no rule in the app's CSS$/;
+      /^\S+ \(packages\/(dispatch\/web|proof-editor)\/src\/\S+( and \d+ more)?\) has no rule in the app's CSS$/;
     expect(lost.filter((line) => !named.test(line))).toEqual([]);
   }, 60_000);
 });
