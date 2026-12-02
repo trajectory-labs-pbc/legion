@@ -1087,15 +1087,15 @@ describe("design rules", () => {
   const placed = PLACED.map(([path, text]) => ({ path, text }));
   const { found, rulesOf } = controlTests("x", REFUSED, ALLOWED, [...placed, MAPS_UPSTREAM, LINES]);
 
-  // One compile reads both packages; of the UI package's files, the suite checks the stripe rule
-  // and the row heights.
-  test("the app's own files keep them, the exempt files aside, and the UI draws no stripe and keeps its row tokens", async () => {
+  // One compile reads both packages; of the UI package's files, the suite checks the stripe rule,
+  // the row heights and a component's effects.
+  test("the app's own files keep them, the exempt files aside, and the UI draws no stripe, keeps its row tokens and starts nothing in a component's bare effect", async () => {
     const found = await designViolations([...sourceFiles(), ...uiSourceFiles()]);
     const ui = (violation: DesignViolation) => violation.file.startsWith("../ui/");
     expect(found.filter((violation) => !ui(violation))).toEqual([]);
     // A row block that moves leaves the rule's reach, so the rule must still find both.
     expect(uiSourceFiles().filter((file) => ROW_FILE.test(file.path)).length).toBe(2);
-    const uiRules: readonly string[] = [RULES.stripe, RULES.rowHeight];
+    const uiRules: readonly string[] = [RULES.stripe, RULES.rowHeight, RULES.effect];
     expect(found.filter((violation) => ui(violation) && uiRules.includes(violation.rule))).toEqual(
       []
     );
