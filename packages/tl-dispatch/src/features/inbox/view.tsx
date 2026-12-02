@@ -60,7 +60,7 @@ export function InboxView({
   parts: UpstreamInboxParts;
 }): ReactNode {
   const address = useInboxAddress();
-  const { read: list, skeleton } = useHeldInboxList(useInboxList(address));
+  const list = useHeldInboxList(useInboxList(address));
   const asks = useInboxAsks();
   const requests = credentialRequestsOf(useCredentialRequests());
   const session = useSession();
@@ -115,7 +115,6 @@ export function InboxView({
             )
           }
           read={list}
-          skeleton={skeleton}
         >
           {list.state === "ready" ? (
             <InboxGroups

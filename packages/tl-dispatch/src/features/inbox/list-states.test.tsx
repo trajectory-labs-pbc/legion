@@ -12,9 +12,8 @@ const READY: Read<unknown> = { state: "ready", data: [], refreshError: undefined
 
 /** The boundary for `read`, held as the Inbox view holds it. */
 function Held({ read, empty }: { read: Read<unknown>; empty?: ReactNode }): ReactNode {
-  const held = useHeldInboxList(read);
   return (
-    <InboxListBoundary empty={empty} read={held.read} skeleton={held.skeleton}>
+    <InboxListBoundary empty={empty} read={useHeldInboxList(read)}>
       <p>rows</p>
     </InboxListBoundary>
   );

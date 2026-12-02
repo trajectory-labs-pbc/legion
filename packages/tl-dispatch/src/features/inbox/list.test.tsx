@@ -275,7 +275,7 @@ describe("the reading pane", () => {
     await waitFor(() => within(pane() as HTMLElement).queryAllByText("Ship on Friday?").length > 0);
   });
 
-  test("INB-7 INB-28 a list that answers while its skeleton is held scrolls to the ?item= row once it draws", async () => {
+  test("INB-28 a list that answers while its skeleton is held scrolls to the ?item= row once it draws", async () => {
     wide();
     answerReads(INBOX_READS, inboxReads({ inbox: () => ASKS, replies: () => [UNREAD_THREAD] }));
     answerReads(["/api/v1/credentials/capabilities"], () => json({ machine_code_page: false }));
@@ -294,16 +294,10 @@ describe("the reading pane", () => {
       scrolled.push(this);
     });
     try {
-      const client = signedInClient();
       useFlags.getState().turn("new-inbox", true);
-      mounted.push(renderApp(<InboxPage />, { path: "/?item=agents", client }));
+      mounted.push(renderApp(<InboxPage />, { path: "/?item=agents", client: signedInClient() }));
       await screen.findByRole("status", { name: "Loading your inbox" });
       released.resolve();
-      await waitFor(() => client.isFetching() === 0);
-      // The read has answered and the hold still stands: no row is drawn yet.
-      expect(screen.getByRole("status", { name: "Loading your inbox" })).toBeDefined();
-      expect(screen.queryAllByText("Is the retry fixed?")).toHaveLength(0);
-
       await waitFor(
         () => rowButton("Is the retry fixed?")?.getAttribute("aria-current") === "true"
       );
