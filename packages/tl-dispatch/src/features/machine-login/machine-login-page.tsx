@@ -153,6 +153,9 @@ function Decision(facts: DecisionFacts): ReactNode {
   );
 }
 
+/** The code form's failure line, which the code field names as its description. */
+const CODE_ERROR = "machine-code-error";
+
 /** The person types the code a machine printed, then approves or denies that machine's login.
  *  A Dispatch sign-in is decided here too: its boxes start ticked for the asked scopes the page
  *  knows but `p0`, and Approve sends only ticked scopes the record asked for. */
@@ -162,6 +165,7 @@ export function MachineLoginPage(): ReactNode {
     typeCode,
     lookUp,
     lookup,
+    codeFailure,
     ticked: tickedByPerson,
     tick,
     approve,
@@ -213,6 +217,8 @@ export function MachineLoginPage(): ReactNode {
         <div className="flex flex-col gap-1">
           <Label htmlFor="machine-code">Code shown on the machine</Label>
           <Input
+            aria-describedby={codeFailure === null ? undefined : CODE_ERROR}
+            aria-invalid={codeFailure === "refused" || undefined}
             autoComplete="off"
             className="font-mono"
             id="machine-code"
@@ -235,6 +241,7 @@ export function MachineLoginPage(): ReactNode {
         <WriteFailure
           anew="Look up sends the code in the field as a new lookup."
           error={lookup.error}
+          id={CODE_ERROR}
           refused={(error) => apiErrorMessage(error, "Could not look up that code.")}
           what="the lookup of that code"
         />

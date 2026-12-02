@@ -41,6 +41,8 @@ This list holds only the items that the page's tests already named by ID, so it 
 | MLP-17 | Code form | A Dispatch sign-in's p0, once ticked, is sent with the approval | | |
 | MLP-18 | Code form | A Dispatch sign-in that asks for no scope says so, and only what approving it allows | | |
 | MLP-19 | Code form | A Dispatch sign-in looked up once approved names what it asked for, not what was approved | | |
+| MLP-20 | Code form | While the code field holds the code looked up, it names the failed lookup as its description, and is invalid only when the server refused that code | changed | Upstream draws the failure under the field without tying it to the field (rule FM2) |
+| MLP-21 | Code form | A Dispatch sign-in's approval refused for a scope shows under the decision buttons and marks no box | | |
 | MLD-01 | Code form | After Approve succeeds, the page shows the decision and no decision buttons | | |
 | MLD-02 | Code form | After Deny succeeds, the page shows the decision and no decision buttons | | |
 | MLD-03 | Code form | A looked-up login already approved shows its decision and no decision buttons | | |
