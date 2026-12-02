@@ -4,122 +4,120 @@ import type { IssueSummary } from "@/upstream/contract";
 import {
   CHANGED_OVERLAP_MS,
   FULL_READ_EVERY_MS,
-  ISSUE_PAGE_SIZE,
-  type IssuePageQuery,
+  type IssueListQuery,
   type OpenIssues,
   readOpenIssues,
 } from "./store";
 
 const T0 = Date.parse("2026-12-02T12:00:00Z");
 
-function issue(key: string, fields: Partial<IssueSummary> = {}): IssueSummary {
+function issue(key: string, updated: string, fields: Partial<IssueSummary> = {}): IssueSummary {
   return {
     key,
     title: `Title of ${key}`,
     status: "todo",
-    updated_at: "2026-12-02T11:00:00Z",
+    updated_at: `2026-12-02T${updated}Z`,
+    closed_at: null,
     ...fields,
   } as IssueSummary;
 }
 
-/** A fake server: answers each page of `rows` for the query, and records every query. */
-function server(answer: (query: IssuePageQuery) => readonly IssueSummary[]) {
-  const asked: IssuePageQuery[] = [];
-  const page = (query: IssuePageQuery) => {
+const closed = (key: string, updated: string) =>
+  issue(key, updated, { status: "done", closed_at: `2026-12-02T${updated}Z` });
+
+/** A fake server over `table`, which filters as the route does, and records every query. */
+function server(table: IssueSummary[]) {
+  const asked: IssueListQuery[] = [];
+  const list = (query: IssueListQuery) => {
     asked.push(query);
-    const rows = answer(query);
-    return Promise.resolve(rows.slice(query.offset, query.offset + query.limit));
+    return Promise.resolve(
+      "open" in query
+        ? table.filter((row) => row.closed_at == null)
+        : table.filter((row) => Date.parse(row.updated_at) >= Date.parse(query.updated_since))
+    );
   };
-  return { asked, page };
+  return { asked, list, table };
 }
 
 const keys = (issues: OpenIssues) => [...issues.byKey.keys()].sort();
+const since = (time: string) =>
+  new Date(Date.parse(`2026-12-02T${time}Z`) - CHANGED_OVERLAP_MS).toISOString();
 
 describe("readOpenIssues", () => {
-  it("reads every open issue, a page of 250 at a time, on the first read", async () => {
-    const rows = Array.from({ length: 600 }, (_, n) => issue(`A-${n}`));
-    const { asked, page } = server(() => rows);
-    const issues = await readOpenIssues(page, undefined, T0);
-    expect(issues.byKey.size).toBe(600);
+  it("reads every open issue in one request on the first read", async () => {
+    const { asked, list } = server([issue("A-1", "11:00:00"), closed("A-2", "11:10:00")]);
+    const issues = await readOpenIssues(list, undefined, T0);
+    expect(keys(issues)).toEqual(["A-1"]);
+    expect(issues.newest).toBe("2026-12-02T11:00:00Z");
     expect(issues.fullAt).toBe(T0);
-    expect(asked).toEqual([0, 250, 500].map((offset) => ({ open: true, limit: 250, offset })));
+    expect(asked).toEqual([{ open: true }]);
   });
 
-  it("reads one empty page when no issue is open", async () => {
-    const { asked, page } = server(() => []);
-    const issues = await readOpenIssues(page, undefined, T0);
-    expect(issues.byKey.size).toBe(0);
-    expect(asked).toHaveLength(1);
-  });
-
-  it("reads only the issues changed since the newest update, less the overlap, with no open filter", async () => {
-    const first = server(() => [
-      issue("A-1", { updated_at: "2026-12-02T11:00:00Z" }),
-      issue("A-2", { updated_at: "2026-12-02T11:30:00Z" }),
-    ]);
-    const before = await readOpenIssues(first.page, undefined, T0);
-    const next = server(() => []);
-    const after = await readOpenIssues(next.page, before, T0 + 30_000);
-    const since = new Date(Date.parse("2026-12-02T11:30:00Z") - CHANGED_OVERLAP_MS).toISOString();
-    expect(next.asked).toEqual([{ updated_since: since, limit: ISSUE_PAGE_SIZE, offset: 0 }]);
-    // Nothing changed: the same object, so no view draws again.
+  it("answers the same object when nothing changed, though the newest issue comes back", async () => {
+    const { asked, list } = server([issue("A-1", "11:00:00"), issue("A-2", "11:30:00")]);
+    const before = await readOpenIssues(list, undefined, T0);
+    const after = await readOpenIssues(list, before, T0 + 30_000);
+    expect(asked[1]).toEqual({ updated_since: since("11:30:00") });
     expect(after).toBe(before);
   });
 
-  it("reads every page of a changed read: 300 changed issues", async () => {
-    const before = await readOpenIssues(server(() => [issue("A-0")]).page, undefined, T0);
-    const changed = Array.from({ length: 300 }, (_, n) =>
-      issue(`B-${n}`, { updated_at: "2026-12-02T12:00:10Z" })
-    );
-    const next = server(() => changed);
-    const after = await readOpenIssues(next.page, before, T0 + 30_000);
-    expect(next.asked.map((query) => query.offset)).toEqual([0, 250]);
-    expect(after.byKey.size).toBe(301);
-  });
-
-  it("updates a changed issue and drops one changed to done", async () => {
-    const before = await readOpenIssues(
-      server(() => [issue("A-1"), issue("A-2"), issue("A-3")]).page,
-      undefined,
-      T0
-    );
-    const next = server(() => [
-      issue("A-1", { status: "in_progress", updated_at: "2026-12-02T12:00:05Z" }),
-      issue("A-2", { status: "done", updated_at: "2026-12-02T12:00:06Z" }),
-      issue("A-9", { updated_at: "2026-12-02T12:00:07Z" }),
+  it("puts a changed or new open issue and drops a closed one", async () => {
+    const s = server([
+      issue("A-1", "11:00:00"),
+      issue("A-2", "11:00:00"),
+      issue("A-3", "11:00:00"),
     ]);
-    const after = await readOpenIssues(next.page, before, T0 + 30_000);
+    const before = await readOpenIssues(s.list, undefined, T0);
+    s.table.splice(
+      0,
+      2,
+      issue("A-1", "12:00:05", { status: "in_progress" }),
+      closed("A-2", "12:00:06")
+    );
+    s.table.push(issue("A-9", "12:00:07"));
+    const after = await readOpenIssues(s.list, before, T0 + 30_000);
     expect(keys(after)).toEqual(["A-1", "A-3", "A-9"]);
     expect(after.byKey.get("A-1")?.status).toBe("in_progress");
+    expect(after.newest).toBe("2026-12-02T12:00:07Z");
     expect(after.fullAt).toBe(T0);
   });
 
+  it("moves its watermark past a closed issue it did not hold, so it is not read again", async () => {
+    const s = server([issue("A-1", "11:00:00")]);
+    const before = await readOpenIssues(s.list, undefined, T0);
+    s.table.push(closed("B-1", "11:40:00"));
+    const after = await readOpenIssues(s.list, before, T0 + 30_000);
+    expect(keys(after)).toEqual(["A-1"]);
+    expect(after.newest).toBe("2026-12-02T11:40:00Z");
+    const again = await readOpenIssues(s.list, after, T0 + 60_000);
+    expect(s.asked[2]).toEqual({ updated_since: since("11:40:00") });
+    expect(again).toBe(after);
+  });
+
   it("reads all open issues again once the last full read is 10 minutes old", async () => {
-    const before = await readOpenIssues(
-      server(() => [issue("A-1"), issue("A-2")]).page,
-      undefined,
-      T0
-    );
-    // A-2 closed with no change the changed read would see; the full read drops it.
-    const next = server((query) => (query.open === true ? [issue("A-1")] : []));
-    const early = await readOpenIssues(next.page, before, T0 + FULL_READ_EVERY_MS - 1);
+    const s = server([issue("A-1", "11:00:00"), issue("A-2", "11:00:00")]);
+    const before = await readOpenIssues(s.list, undefined, T0);
+    // A-2 closes with an older time than the watermark, which only a full read sees.
+    s.table.splice(1, 1, closed("A-2", "10:00:00"));
+    const early = await readOpenIssues(s.list, before, T0 + FULL_READ_EVERY_MS - 1);
     expect(keys(early)).toEqual(["A-1", "A-2"]);
-    const late = await readOpenIssues(next.page, before, T0 + FULL_READ_EVERY_MS);
+    const late = await readOpenIssues(s.list, before, T0 + FULL_READ_EVERY_MS);
     expect(keys(late)).toEqual(["A-1"]);
     expect(late.fullAt).toBe(T0 + FULL_READ_EVERY_MS);
   });
 
-  it("starts a changed read from the last full read when no issue is held", async () => {
-    const before = await readOpenIssues(server(() => []).page, undefined, T0);
-    const next = server(() => []);
-    await readOpenIssues(next.page, before, T0 + 30_000);
-    expect(next.asked[0]?.updated_since).toBe(new Date(T0 - CHANGED_OVERLAP_MS).toISOString());
+  it("reads all open issues again while it holds none, so no browser time is asked", async () => {
+    const s = server([]);
+    const before = await readOpenIssues(s.list, undefined, T0);
+    s.table.push(issue("A-1", "11:59:00"));
+    const after = await readOpenIssues(s.list, before, T0 + 30_000);
+    expect(s.asked).toEqual([{ open: true }, { open: true }]);
+    expect(keys(after)).toEqual(["A-1"]);
   });
 
-  it("fails as its page fails, and leaves the issues it was given as they were", async () => {
-    const before = await readOpenIssues(server(() => [issue("A-1")]).page, undefined, T0);
+  it("fails as its read fails", async () => {
+    const before = await readOpenIssues(server([issue("A-1", "11:00:00")]).list, undefined, T0);
     const failing = () => Promise.reject(new Error("offline"));
-    expect(readOpenIssues(failing, before, T0 + 30_000)).rejects.toThrow("offline");
-    expect(keys(before)).toEqual(["A-1"]);
+    await expect(readOpenIssues(failing, before, T0 + 30_000)).rejects.toThrow("offline");
   });
 });

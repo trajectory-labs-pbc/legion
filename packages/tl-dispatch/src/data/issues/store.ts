@@ -4,8 +4,6 @@ import { api } from "@/upstream/api";
 import type { IssueSummary } from "@/upstream/contract";
 import { type Read, useRead } from "../read";
 
-/** The most issues one page of `GET /api/v1/issues` answers. */
-export const ISSUE_PAGE_SIZE = 250;
 /** How often the store reads the issues that changed, while the tab shows. */
 export const CHANGED_READ_EVERY_MS = 30_000;
 /** How often the store reads every open issue again: it repairs a change the changed read missed. */
@@ -13,70 +11,69 @@ export const FULL_READ_EVERY_MS = 600_000;
 /** How far before the newest update a changed read starts, so a write in the same second is read. */
 export const CHANGED_OVERLAP_MS = 5_000;
 
-/** One page's query: every open issue, or every issue changed since a time, open or not. */
-export type IssuePageQuery =
-  | { open: true; limit: number; offset: number; updated_since?: undefined }
-  | { updated_since: string; limit: number; offset: number; open?: undefined };
+/** One read of the issue list, unpaged so it is one snapshot: every open issue, or every issue
+ *  updated at or after a time, open or closed. */
+export type IssueListQuery = { open: true } | { updated_since: string };
 
-export type IssuePage = (query: IssuePageQuery) => Promise<readonly IssueSummary[]>;
+export type IssueList = (query: IssueListQuery) => Promise<readonly IssueSummary[]>;
 
 /** Every open issue the person can read, of every project. */
 export interface OpenIssues {
   readonly byKey: ReadonlyMap<string, IssueSummary>;
-  /** When the last full read started. */
+  /** The newest `updated_at` of any issue read, open or closed, in the server's clock. */
+  readonly newest: string | undefined;
+  /** When the last full read started, in the browser's clock. */
   readonly fullAt: number;
 }
 
-const isOpen = (issue: IssueSummary) => issue.status !== "done";
+/** Open as the server's `open=true` reads it. */
+const isOpen = (issue: IssueSummary) => issue.closed_at == null;
 
-/** Reads every page of a query: a page shorter than a full one is the last. */
-async function readPages(
-  page: IssuePage,
-  query: { open: true } | { updated_since: string }
-): Promise<IssueSummary[]> {
-  const rows: IssueSummary[] = [];
-  for (let offset = 0; ; offset += ISSUE_PAGE_SIZE) {
-    const answer = await page({ ...query, limit: ISSUE_PAGE_SIZE, offset });
-    rows.push(...answer);
-    if (answer.length < ISSUE_PAGE_SIZE) return rows;
+function newestOf(rows: readonly IssueSummary[], start: string | undefined): string | undefined {
+  let newest = start;
+  for (const { updated_at } of rows) {
+    if (newest === undefined || Date.parse(updated_at) > Date.parse(newest)) newest = updated_at;
   }
-}
-
-/** The newest update the store holds, or the last full read's start when it holds none. */
-function newestUpdate(issues: OpenIssues): number {
-  let newest = Number.NEGATIVE_INFINITY;
-  for (const issue of issues.byKey.values())
-    newest = Math.max(newest, Date.parse(issue.updated_at));
-  return Number.isFinite(newest) ? newest : issues.fullAt;
+  return newest;
 }
 
 /**
- * The open issues after one read. With none held yet, or the last full read 10 minutes old, it
- * reads every open issue. Otherwise it reads the issues changed since the newest update it
- * holds, open or not, and applies them: an open one is put, one now `done` leaves. With no change
- * it answers `previous` itself.
+ * The open issues after one read. With no update read yet, or the last full read 10 minutes old,
+ * it reads every open issue. Otherwise it reads the issues updated since the newest update read, less the
+ * overlap, and applies those that change something: an open one is put, a closed one leaves.
+ * When nothing changed it answers `previous` itself, so no view draws again.
  */
 export async function readOpenIssues(
-  page: IssuePage,
+  list: IssueList,
   previous: OpenIssues | undefined,
   now: number
 ): Promise<OpenIssues> {
-  if (previous === undefined || now - previous.fullAt >= FULL_READ_EVERY_MS) {
-    const rows = await readPages(page, { open: true });
-    return { byKey: new Map(rows.filter(isOpen).map((issue) => [issue.key, issue])), fullAt: now };
+  if (previous?.newest === undefined || now - previous.fullAt >= FULL_READ_EVERY_MS) {
+    const rows = await list({ open: true });
+    return {
+      byKey: new Map(rows.map((issue) => [issue.key, issue])),
+      newest: newestOf(rows, undefined),
+      fullAt: now,
+    };
   }
-  const since = new Date(newestUpdate(previous) - CHANGED_OVERLAP_MS).toISOString();
-  const changed = await readPages(page, { updated_since: since });
-  if (changed.length === 0) return previous;
-  const byKey = new Map(previous.byKey);
+  const since = new Date(Date.parse(previous.newest) - CHANGED_OVERLAP_MS).toISOString();
+  const changed = await list({ updated_since: since });
+  let byKey: Map<string, IssueSummary> | undefined;
   for (const issue of changed) {
+    const held = previous.byKey.get(issue.key);
+    const same = isOpen(issue) ? held?.updated_at === issue.updated_at : held === undefined;
+    if (same) continue;
+    byKey ??= new Map(previous.byKey);
     if (isOpen(issue)) byKey.set(issue.key, issue);
     else byKey.delete(issue.key);
   }
-  return { byKey, fullAt: previous.fullAt };
+  const newest = newestOf(changed, previous.newest);
+  if (byKey === undefined && newest === previous.newest) return previous;
+  return { byKey: byKey ?? previous.byKey, newest, fullAt: previous.fullAt };
 }
 
-/** The store's key; no upstream read uses it, so no upstream event refetches it. */
+/** The store's key. No upstream refresh target names it, so only a refresh of the whole cache
+ *  reads it, and that read is a changed read. */
 export const openIssuesKey = ["tl-dispatch", "open-issues"] as const;
 
 /**

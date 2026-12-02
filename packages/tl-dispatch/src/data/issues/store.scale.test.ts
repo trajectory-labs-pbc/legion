@@ -1,31 +1,34 @@
 import { expect, it } from "bun:test";
 
 import type { IssueSummary } from "@/upstream/contract";
-import { type IssuePageQuery, readOpenIssues } from "./store";
+import { type IssueListQuery, readOpenIssues } from "./store";
 
 const T0 = Date.parse("2026-12-02T12:00:00Z");
 
-function rows(count: number, prefix: string, updated: string): IssueSummary[] {
-  return Array.from(
-    { length: count },
-    (_, n) =>
-      ({ key: `${prefix}-${n}`, title: "x", status: "todo", updated_at: updated }) as IssueSummary
-  );
+function rows(count: number, updated: string, closedEvery = 0): IssueSummary[] {
+  return Array.from({ length: count }, (_, n) => {
+    const closed = closedEvery > 0 && n % closedEvery === 0;
+    return {
+      key: `A-${n}`,
+      title: "x",
+      status: closed ? "done" : "todo",
+      updated_at: updated,
+      closed_at: closed ? updated : null,
+    } as IssueSummary;
+  });
 }
 
-const pageOf = (all: readonly IssueSummary[]) => (query: IssuePageQuery) =>
-  Promise.resolve(all.slice(query.offset, query.offset + query.limit));
+const listOf = (open: IssueSummary[], changed: IssueSummary[]) => (query: IssueListQuery) =>
+  Promise.resolve("open" in query ? open : changed);
 
-it("reads 50,000 open issues, then applies 5,000 changes, in under 200 ms", async () => {
-  const open = rows(50_000, "A", "2026-12-02T11:00:00Z");
-  const changed = rows(5_000, "A", "2026-12-02T12:00:10Z").map((issue, n) =>
-    n % 2 === 0 ? { ...issue, status: "done" } : issue
-  );
+// A wide bound: it catches a read that turns quadratic, not a slow runner.
+it("reads 50,000 open issues, then applies 5,000 changes, in under a second", async () => {
+  const list = listOf(rows(50_000, "2026-12-02T11:00:00Z"), rows(5_000, "2026-12-02T12:00:10Z", 2));
   const started = performance.now();
-  const first = await readOpenIssues(pageOf(open), undefined, T0);
-  const after = await readOpenIssues(pageOf(changed), first, T0 + 30_000);
+  const first = await readOpenIssues(list, undefined, T0);
+  const after = await readOpenIssues(list, first, T0 + 30_000);
   const took = performance.now() - started;
   expect(first.byKey.size).toBe(50_000);
   expect(after.byKey.size).toBe(47_500);
-  expect(took).toBeLessThan(200);
+  expect(took).toBeLessThan(1_000);
 });
