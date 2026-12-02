@@ -18,9 +18,12 @@ import { useSession } from "@/data/session";
 import { useInboxAddress } from "@/navigation/hooks";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
+import type { ListPane } from "@/parts/list";
+import { SPLIT_VIEW_QUERY, useInboxFillsWindow } from "@/parts/split-view";
 import { ViewHeader } from "@/parts/view-header";
-import { READING_PANE_QUERY, useMediaQuery } from "@/upstream/shell";
+import { useMediaQuery } from "@/upstream/shell";
 import { emptyList } from "./empty-list";
+import { InPlaceReading } from "./in-place";
 import { InboxGroups, useInboxBands } from "./list";
 import { InboxListBoundary, useHeldInboxList } from "./list-states";
 
@@ -49,10 +52,11 @@ export interface UpstreamInboxParts {
 
 /**
  * The new Inbox, which the "New Inbox" flag draws: the header, upstream's credential requests and its
- * Blocked on you, the list of the address with its groups, and from 1280 px upstream's reading
- * pane beside the list, on the row a click selects. The Dismissed view comes next. The pane has
- * no Dismiss on a thread and registers no hand-on with the list yet: the page gives upstream's
- * `RowDismissContext` and `AskHandOnLiveContext` with the parts that need them.
+ * Blocked on you, the list of the address with its groups, and upstream's reading pane on the row
+ * a click opens: beside the list from 1024 px, else in the list's place, under a way back to the
+ * list. The Dismissed view comes next. The pane has no Dismiss on a thread and
+ * registers no hand-on with the list yet: the page gives upstream's `RowDismissContext` and
+ * `AskHandOnLiveContext` with the parts that need them.
  */
 export function InboxView({
   parts: { CredentialRequestsSection, BlockedOnYou, ReadingPane },
@@ -69,19 +73,49 @@ export function InboxView({
   const bands = useInboxBands(ready, address.group, snoozing);
   const listRef = useRef<HTMLDivElement>(null);
   const paneRef = useRef<HTMLElement>(null);
-  const paneShown = useMediaQuery(READING_PANE_QUERY);
+  const paneShown = useMediaQuery(SPLIT_VIEW_QUERY);
   const pane = useReadingPaneSelection({
     address,
     candidates: ready?.candidates ?? [],
     groups: bands.bands,
     now: ready?.now ?? 0,
     listRef,
+    paneRef,
     paneShown,
     rowsReady: ready !== undefined,
     snoozing,
     openFoldedBand: bands.openFoldedBand,
   });
   const viewer = session.state === "ready" ? session.data.login : undefined;
+  const reading =
+    pane.subject === undefined ? null : (
+      <ReadingPane
+        onAnswered={pane.onAnswered}
+        onAssignWrite={pane.onAssignWrite}
+        onSnoozeLive={onSnoozeLive}
+        row={pane.subject}
+        viewer={viewer}
+      />
+    );
+  // Below 1024 px the open row takes the place of the list and its header.
+  const layout: "list" | "beside" | "in-place" =
+    pane.subject === undefined ? "list" : paneShown ? "beside" : "in-place";
+  const fills = useInboxFillsWindow();
+  const paneKeys = {
+    step: pane.step,
+    canStep: pane.canStep,
+    selectedRow: pane.selectedRow,
+    region: paneRef,
+    // The pane head's Open page, which upstream's `o` follows.
+    openLink: () => paneRef.current?.querySelector<HTMLElement>("[data-inbox-owner]") ?? null,
+  };
+  // From 1024 px the list drives the pane even before it shows a row.
+  const listPane: ListPane | undefined =
+    layout === "in-place"
+      ? { ...paneKeys, kind: "in-place", close: pane.leave }
+      : paneShown
+        ? { ...paneKeys, kind: "beside" }
+        : undefined;
   const empty =
     list.state === "ready" && list.data.groups.length === 0
       ? emptyList({
@@ -93,8 +127,13 @@ export function InboxView({
         })
       : undefined;
   const listColumn = (
-    // From 1280 px the page owns its scroller (route.tsx): the list scrolls, the header stays.
-    <div className="min-h-0 xl:scroll-pt-list-row-1 xl:overflow-y-auto" ref={listRef}>
+    // In a filled window (route.tsx) the list scrolls in itself and the header stays. The list
+    // stays drawn while a row is read in its place, so Back finds it as it was.
+    <div
+      className={cn("min-h-0", fills && "scroll-pt-list-row-1 overflow-y-auto")}
+      hidden={layout === "in-place"}
+      ref={listRef}
+    >
       {/* Hidden while neither part draws anything, so no empty gutter sits above the list. The
             gap spaces them, not their own margins: their marks are `display: contents`. */}
       <div className="flex flex-col gap-3 p-3 [&:not(:has(>[data-upstream-view]>*))]:hidden [&>[data-upstream-view]>*]:m-0">
@@ -121,19 +160,8 @@ export function InboxView({
               bands={bands}
               grouping={address.group}
               list={list.data}
-              pane={
-                paneShown
-                  ? {
-                      step: pane.step,
-                      selectedRow: pane.selectedRow,
-                      region: paneRef,
-                      // The pane head's Open page, which upstream's `o` follows.
-                      openLink: () =>
-                        paneRef.current?.querySelector<HTMLElement>("[data-inbox-owner]") ?? null,
-                    }
-                  : undefined
-              }
-              selection={paneShown ? pane : undefined}
+              pane={listPane}
+              selection={pane}
             />
           ) : null}
         </InboxListBoundary>
@@ -142,33 +170,34 @@ export function InboxView({
   );
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      <ViewHeader tabs={TABS} title="Inbox" />
+      {layout === "in-place" ? null : <ViewHeader tabs={TABS} title="Inbox" />}
       {/* One grid whether the pane shows or not, so the list column is never drawn anew. The pane
           holds 60 % of the width, upstream's first share; its divider comes with the split view. */}
       <div
         className={cn(
-          "grid min-h-0 flex-1 xl:grid-rows-[minmax(0,1fr)]",
-          pane.subject === undefined
-            ? "grid-cols-[minmax(0,1fr)]"
-            : "grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+          "grid min-h-0 flex-1",
+          fills && "grid-rows-[minmax(0,1fr)]",
+          layout === "beside"
+            ? "grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+            : "grid-cols-[minmax(0,1fr)]"
         )}
       >
         {listColumn}
-        {pane.subject === undefined ? null : (
+        {layout === "beside" ? (
           <aside
             aria-label="Reading pane"
             className="min-h-0 min-w-0 overflow-y-auto border-l border-border p-3"
+            data-inbox-pane=""
             ref={paneRef}
           >
-            <ReadingPane
-              onAnswered={pane.onAnswered}
-              onAssignWrite={pane.onAssignWrite}
-              onSnoozeLive={onSnoozeLive}
-              row={pane.subject}
-              viewer={viewer}
-            />
+            {reading}
           </aside>
-        )}
+        ) : null}
+        {layout === "in-place" ? (
+          <InPlaceReading onBack={pane.close} paneRef={paneRef}>
+            {reading}
+          </InPlaceReading>
+        ) : null}
       </div>
     </section>
   );

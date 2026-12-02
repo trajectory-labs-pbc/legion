@@ -3,16 +3,19 @@ import { type RefObject, useCallback, useRef, useState } from "react";
 import {
   type InboxListRow,
   LATER_GROUP_KEY,
+  PANE_SCROLLER_SELECTOR,
   type PlacedRow,
   ROW_ATTRIBUTE,
   sectionOf,
   usePaneSelection,
+  useReadingViewLanding,
 } from "@/upstream/logic/inbox";
 import type { InboxListAddress } from "./list";
 
 export type { InboxListRow } from "@/upstream/logic/inbox";
 
-/** The attribute a row carries, by which the selection finds it to keep it in view. */
+/** The attribute a row's button carries, by which the selection finds it to keep it in view, and
+ *  to give it the focus back when the row's view closes. */
 export const rowMark = (id: string): Record<string, string> => ({ [ROW_ATTRIBUTE]: id });
 
 /** A group as the list draws it: every row it holds, and the rows its fold and paging show. */
@@ -44,9 +47,20 @@ export function useSnoozing(): [ReadonlySet<string>, (askId: string, live: boole
 export interface ReadingPaneSelection {
   /** The selected row's id, or undefined while none is. */
   selectedId: string | undefined;
-  select: (id: string) => void;
-  /** Selects the row `delta` rows from the selected one, as upstream's `j` and `k` do. */
+  /** The reader's pick of a row: from 1024 px `select`; below it, opens the row in place of the
+   *  list as a new history entry, so the browser's Back brings the list back, and the row's
+   *  scroller takes the focus once drawn, as upstream's view lands it. */
+  open: (id: string) => void;
+  /** Brings the list back: through the entry `open` pushed, else to the address with no `?item=`. */
+  close: () => void;
+  /** Selects the row `delta` rows from the selected one, as upstream's `j` and `k` do; in the
+   *  list's place the next row starts at its top. */
   step: (delta: 1 | -1) => void;
+  /** Whether a row is `delta` rows from the selected one. */
+  canStep: (delta: 1 | -1) => boolean;
+  /** Escape in the list's place: from a text box or a control of the row, the focus goes to
+   *  its scroller, as upstream's view does; from there, or from its head, the list comes back. */
+  leave: () => void;
   /** The list's element of the selected row; null while the list draws none. */
   selectedRow: () => HTMLElement | null;
   /** The row the pane shows, which can outlive its row in the list (an unsent answer). */
@@ -60,7 +74,8 @@ export interface ReadingPaneSelection {
 /**
  * The reading pane's selection, with upstream's rules unchanged (`usePaneSelection`): the address
  * keeps it in `?item=`, a link to a folded Later row opens Later, and the row of an answer not yet
- * sent or not yet decided stays in the pane. Without the pane there is no selection.
+ * sent or not yet decided stays in the pane. Below 1024 px nothing is selected by itself: the
+ * row the reader opens is the selection, and `?item=` names it while it shows in the list's place.
  */
 export function useReadingPaneSelection({
   address,
@@ -68,6 +83,7 @@ export function useReadingPaneSelection({
   groups,
   now,
   listRef,
+  paneRef,
   paneShown,
   rowsReady,
   snoozing,
@@ -80,6 +96,8 @@ export function useReadingPaneSelection({
   /** The instant the list was grouped at. */
   now: number;
   listRef: RefObject<HTMLElement | null>;
+  /** The pane, beside the list or in its place. */
+  paneRef: RefObject<HTMLElement | null>;
   paneShown: boolean;
   /** The list holds every row it will draw: the asks' read and the threads' read have landed. */
   rowsReady: boolean;
@@ -104,25 +122,49 @@ export function useReadingPaneSelection({
     candidates,
     columns: paneShown,
     filter: { ...address, group: address.group === "needs-you" ? undefined : address.group },
-    // Upstream reads these two only below 1280 px, where this Inbox does not select (`pane`).
+    // A row that leaves the list while it is open in the list's place brings the list back for
+    // now; the next row in its place and the "This item left your Inbox." line come later.
     leftByReader: () => false,
     onOpenRowLeft: () => undefined,
     listRef,
     // As upstream's Inbox does: an `?item=` in a folded group opens Later.
     openFoldedBand: () => openFoldedBand(LATER_GROUP_KEY),
-    pane: paneShown,
+    pane: true,
     presented,
     rowsReady,
     snoozing,
   });
+  const open = useReadingViewLanding({
+    columns: paneShown,
+    open: selection.open,
+    openId: selection.id,
+    reach: (element, act) => act(element),
+    viewRef: paneRef,
+  });
+  const scroller = () =>
+    paneRef.current?.querySelector<HTMLElement>(PANE_SCROLLER_SELECTOR) ?? null;
   return {
     selectedId: selection.id,
-    select: selection.select,
-    step: selection.step,
+    open,
+    close: selection.close,
+    // As upstream's view: its scroller outlives the row, so it goes to the top before the step.
+    step: (delta) => {
+      const box = paneShown ? null : scroller();
+      if (box !== null) box.scrollTop = 0;
+      selection.step(delta);
+    },
+    canStep: (delta) => selection.neighbour(delta) !== undefined,
+    leave: () => {
+      const box = scroller();
+      const active = document.activeElement;
+      if (box !== null && active !== null && active !== box && box.contains(active)) box.focus();
+      else selection.close();
+    },
     selectedRow: selection.selectedRow,
     subject: selection.showing(listed),
     onAnswered: (askId) => {
-      if (paneShown && selection.selectedNow.current === askId) {
+      // As upstream's: beside the list or in its place, the next row takes the answered one's.
+      if (selection.selectedNow.current === askId) {
         selection.select(selection.nextAfterSelected());
       }
     },

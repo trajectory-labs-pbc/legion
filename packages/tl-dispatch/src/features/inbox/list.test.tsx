@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
@@ -119,6 +119,9 @@ const bars = (line: string) =>
   ).queryByRole("img", { name: /^Urgency/ });
 
 describe("the new Inbox's list", () => {
+  // The list's own rules, below the split view, where no pane takes a row of its own.
+  beforeEach(() => setWidth(900));
+
   test("with no ?group=, the reader's own list starts with Needs you and its mark, then the urgencies", async () => {
     await draw("/");
     await screen.findByText("Which release path?");
@@ -334,14 +337,15 @@ describe("the reading pane", () => {
   /** A row's own button, by a line of its text. */
   const rowButton = (line: string) => screen.getAllByText(line)[0]?.closest("button") ?? null;
   const pane = () => screen.queryByRole("complementary", { name: "Reading pane" });
-  /** The pane at 1440 px; its head reads the issue's subscribers, and there are none. */
-  const wide = () => {
-    setWidth(1440);
+  /** A window `width` px wide, where the pane's head reads the issue's subscribers, and there
+   *  are none. */
+  const at = (width: number) => {
+    setWidth(width);
     answerReads(["/api/v1/issues/:key/subscribers"], () => json([]));
   };
 
-  test("INB-6 INB-48 from 1280 px a row is selected at once, and a click shows another in the pane", async () => {
-    wide();
+  test("INB-6 INB-48 from 1024 px a row is selected at once, and a click shows another in the pane", async () => {
+    at(1100);
     await draw("/");
     // The row and, where it is the one selected at once, the pane.
     await screen.findAllByText("Which release path?");
@@ -355,7 +359,7 @@ describe("the reading pane", () => {
   });
 
   test("INB-7 ?item= naming a row in folded Later opens Later and shows the row", async () => {
-    wide();
+    at(1440);
     await draw("/?item=snoozed", [
       ...ASKS,
       ask("snoozed", "Ship on Friday?", { snoozed_until: "2099-01-01T00:00:00Z" }),
@@ -368,7 +372,7 @@ describe("the reading pane", () => {
   });
 
   test("INB-8 INB-28 a list that answers while its skeleton is held scrolls to the ?item= row once it draws", async () => {
-    wide();
+    at(1440);
     answerReads(INBOX_READS, inboxReads({ inbox: () => ASKS, replies: () => [UNREAD_THREAD] }));
     answerReads(["/api/v1/credentials/capabilities"], () => json({ machine_code_page: false }));
     // The asks read waits until the skeleton shows; the handler added last answers first.
@@ -397,7 +401,7 @@ describe("the reading pane", () => {
   });
 
   test("INB-47 a click on a row's avatar selects the row", async () => {
-    wide();
+    at(1440);
     await draw("/");
     await screen.findAllByText("Which release path?");
     const row = screen
@@ -408,7 +412,7 @@ describe("the reading pane", () => {
   });
 
   test("INB-62 a snooze from the pane keeps its row selected in folded Later while it is out", async () => {
-    wide();
+    at(1440);
     // The write stays out for the rest of the test.
     answerRequests(http.put("/api/v1/me/asks/:id/snooze", () => new Promise<Response>(() => {})));
     await draw("/?item=mine");
@@ -423,7 +427,7 @@ describe("the reading pane", () => {
   });
 
   test("INB-16 a selection on ?group=priority keeps the Priority bands", async () => {
-    wide();
+    at(1440);
     await draw("/?group=priority");
     await userEvent.click(rowButton("Is the retry fixed?") as HTMLElement);
     expect(headerOf("Which release path?")?.textContent).toContain("No priority");
@@ -437,11 +441,11 @@ describe("the reading pane", () => {
   const key = (name: string) => press(appKeymap, name);
   /** The pane at 1440 px, where a step to an issue's ask reads the issue, which stays pending. */
   const wideStepping = () => {
-    wide();
+    at(1440);
     holdReads("/api/v1/issues/:key", "/api/v1/issues/:key/comments");
   };
 
-  test("INB-107 INB-109 from 1280 px j and k move the pane's row and the focus stays; the arrows move it only from the list", async () => {
+  test("INB-107 INB-109 from 1024 px j and k move the pane's row and the focus stays; the arrows move it only from the list", async () => {
     wideStepping();
     await draw("/");
     await screen.findAllByText("Which release path?");
@@ -479,7 +483,7 @@ describe("the reading pane", () => {
   });
 
   test("INB-112 o follows the pane head's Open page", async () => {
-    wide();
+    at(1440);
     await draw("/");
     await screen.findAllByText("Which release path?");
     const openLink = () => pane()?.querySelector<HTMLElement>("[data-inbox-owner]") ?? null;
@@ -494,8 +498,8 @@ describe("the reading pane", () => {
     expect(followed).toBe(1);
   });
 
-  test("INB-107 INB-108 INB-109 INB-120 under 1280 px j and k move the focus over the rows only, and Escape leaves the row", async () => {
-    setWidth(1024);
+  test("INB-107 INB-108 INB-109 INB-120 under 1024 px j and k move the focus over the rows only, and Escape leaves the row", async () => {
+    setWidth(900);
     await draw("/");
     await screen.findByText("Which release path?");
     // From nothing, j takes the first row, never a group header.
@@ -515,7 +519,7 @@ describe("the reading pane", () => {
   });
 
   test("INB-109 the arrows read the focus as they are pressed: a focused row taken out of the page leaves them the browser's", async () => {
-    setWidth(1024);
+    setWidth(900);
     await draw("/");
     await screen.findByText("Which release path?");
     key("j");
@@ -534,11 +538,100 @@ describe("the reading pane", () => {
     }
   });
 
-  test("INB-23 under 1280 px there is no pane, and a row is no button", async () => {
-    setWidth(1024);
+  /** The row read in the list's place, below 1024 px. */
+  const inPlace = () => screen.queryByRole("region", { name: "Reading pane" });
+
+  test("INB-127 INB-304 under 1024 px no row is selected; a click reads the row in the list's place, and Back to the Inbox list brings the list back with the focus on the row", async () => {
+    at(900);
     await draw("/");
     await screen.findByText("Which release path?");
-    expect(rowButton("Which release path?")).toBeNull();
     expect(pane()).toBeNull();
+    expect(inPlace()).toBeNull();
+    expect(document.querySelectorAll('[aria-current="true"]')).toHaveLength(0);
+    await userEvent.click(rowButton("Is the retry fixed?") as HTMLElement);
+    const opened = await screen.findByRole("region", { name: "Reading pane" });
+    expect(within(opened).getAllByText("Is the retry fixed?").length).toBeGreaterThan(0);
+    // The focus rests on upstream's scroller of the row, not on its bar.
+    await waitFor(
+      () => document.activeElement === within(opened).getByTestId("inbox-pane-scroller")
+    );
+    expect(screen.queryByRole("heading", { name: "Inbox" })).toBeNull();
+    await userEvent.click(within(opened).getByRole("button", { name: "Back to the Inbox list" }));
+    await waitFor(() => inPlace() === null);
+    expect(document.activeElement).toBe(rowButton("Is the retry fixed?"));
+    expect(document.querySelectorAll('[aria-current="true"]')).toHaveLength(0);
+  });
+
+  test("INB-304 INB-313 in the list's place Escape in a text box first takes the focus out of it, and the next brings the list back", async () => {
+    at(900);
+    await draw("/");
+    await userEvent.click(rowButton("Which release path?") as HTMLElement);
+    const opened = await screen.findByRole("region", { name: "Reading pane" });
+    const box = (await within(opened).findAllByRole("textbox"))[0] as HTMLElement;
+    await userEvent.click(box);
+    key("Escape");
+    expect(inPlace()).not.toBeNull();
+    expect(document.activeElement).not.toBe(box);
+    expect(opened.contains(document.activeElement)).toBe(true);
+    key("Escape");
+    await waitFor(() => inPlace() === null);
+  });
+
+  test("INB-348 in the list's place Previous row and Next row move the open row, and are off at the list's ends", async () => {
+    at(900);
+    // A thread row's view reads its issue; this test reads only the bar.
+    holdReads("/api/v1/issues/:key", "/api/v1/issues/:key/comments");
+    await draw("/");
+    await screen.findByText("Which release path?");
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-slot="list-row-content"]')];
+    expect(rows.length).toBeGreaterThan(1);
+    await userEvent.click(rows[0] as HTMLElement);
+    const opened = await screen.findByRole("region", { name: "Reading pane" });
+    const previous = within(opened).getByRole("button", { name: "Previous row" });
+    const next = within(opened).getByRole("button", { name: "Next row" });
+    expect(previous).toBeDisabled();
+    expect(next).toBeEnabled();
+    for (let step = 1; step < rows.length; step += 1) await userEvent.click(next);
+    await waitFor(() => next.hasAttribute("disabled"));
+    expect(previous).toBeEnabled();
+  });
+
+  test("INB-107 from inside the pane on the last row, j still brings the focus back to the row", async () => {
+    wideStepping();
+    await draw("/");
+    await screen.findAllByText("Which release path?");
+    const last = rowFocus().at(-1) as HTMLElement;
+    await userEvent.click(last);
+    const scroller = await within(pane() as HTMLElement).findByTestId("inbox-pane-scroller");
+    settle(() => scroller.focus());
+    key("j");
+    expect(document.activeElement).toBe(last);
+  });
+
+  test("INB-318 in the list's place an answer opens the next row", async () => {
+    at(900);
+    holdReads("/api/v1/issues/:key", "/api/v1/issues/:key/comments");
+    answerRequests(
+      http.post("/api/v1/asks/:id/answer", () =>
+        json({
+          ...ASKS[0],
+          answer: { at: "2026-09-11T03:00:00Z", selected: ["Ship"], text: "", user: "reader" },
+          state: "answered",
+        })
+      )
+    );
+    await draw("/");
+    await screen.findByText("Which release path?");
+    // The first row is the reader's ask, and the next the unread thread.
+    await userEvent.click(rowButton("Which release path?") as HTMLElement);
+    const opened = await screen.findByRole("region", { name: "Reading pane" });
+    expect(within(opened).queryAllByText("Root")).toHaveLength(0);
+    await userEvent.click(await within(opened).findByRole("radio", { name: /^Ship/ }));
+    await userEvent.click(within(opened).getByRole("button", { name: "Answer" }));
+    // The thread's view reads its issue, which stays pending, so it shows the thread's head.
+    await waitFor(
+      () => within(inPlace() as HTMLElement).queryAllByText("Which release path?").length === 0
+    );
+    expect(within(inPlace() as HTMLElement).getAllByText("Root").length).toBeGreaterThan(0);
   });
 });
