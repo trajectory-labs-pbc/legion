@@ -309,17 +309,20 @@ test("below 1280 px a row opens in the peek, which fills a phone's screen, and t
   await expect(peek).toHaveCount(0);
   await expect(newView(page)).toBeVisible();
 
-  // Between 480 and 1280 px the peek is 480 px wide, over the list.
+  // Between 480 and 1280 px the peek is 480 px wide, over the list. Enter opens the focused row.
   await page.setViewportSize({ height: 900, width: 1024 });
-  await runner().click();
+  await runner().focus();
+  await page.keyboard.press("Enter");
   await expect(peek).toBeVisible();
   expect((await peek.boundingBox())?.width).toBe(480);
   // The focus starts on the peek, and under a mouse its close control keeps its 28 px.
   await expect(peek).toBeFocused();
   expect((await close.boundingBox())?.height).toBe(28);
   await keep(page, testInfo, "peek-1024");
+  // Escape closes it, and the focus goes back to the row (LR3).
   await page.keyboard.press("Escape");
   await expect(peek).toHaveCount(0);
+  await expect(runner()).toBeFocused();
 
   // A row open beside the list stays open, in the peek, when the window narrows (INB-311).
   await page.setViewportSize({ height: 900, width: 1440 });
