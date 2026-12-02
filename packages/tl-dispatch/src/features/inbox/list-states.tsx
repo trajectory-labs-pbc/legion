@@ -6,13 +6,12 @@ import { isDrawn } from "@legion/ui/lib/utils";
 import type { ReactNode } from "react";
 
 import type { Read, ReadFault } from "@/data/read";
-import { useSkeletonDue } from "@/loading/page-skeleton";
+import { useSkeleton } from "@/loading/page-skeleton";
 
 const ROWS = [0, 1, 2, 3, 4, 5];
 
-/** The list while it loads: nothing for a moment, then still two-line rows (INB-28). */
+/** The list while it loads: still two-line rows (INB-28). */
 function InboxLoading(): ReactNode {
-  if (!useSkeletonDue()) return null;
   return (
     <LoadingState label="Loading your inbox">
       {ROWS.map((row) => (
@@ -48,16 +47,33 @@ function InboxFailed({ fault }: { fault: ReadFault }): ReactNode {
   );
 }
 
+/** A read as the Inbox list shows it: loading while the read is out and while its skeleton is
+ *  held, with `skeleton` saying whether the skeleton shows. */
+export type HeldRead<T> =
+  | { readonly state: "loading"; readonly skeleton: boolean }
+  | Exclude<Read<T>, { state: "loading" }>;
+
 /**
- * The list's part for its read: loading, failed, `empty` when it draws something, else the rows.
- * No `empty` is a list with rows, or one that does not say it is empty (INB-34).
+ * The list's read as the list shows it. A loading list draws nothing for 200 ms, then its
+ * skeleton, held as rule ES4 says; the read stays loading while the skeleton is held, so what
+ * reads the list, such as the reading pane's selection, sees no row the list has not drawn.
+ */
+export function useHeldInboxList<T>(read: Read<T>): HeldRead<T> {
+  const skeleton = useSkeleton(read.state === "loading");
+  return skeleton || read.state === "loading" ? { state: "loading", skeleton } : read;
+}
+
+/**
+ * The list's part for its read, as `useHeldInboxList` gives it: loading, failed, `empty` when it
+ * draws something, else the rows. No `empty` is a list with rows, or one that does not say it is
+ * empty (INB-34).
  */
 export function InboxListBoundary({
   read,
   empty,
   children,
 }: {
-  read: Read<unknown>;
+  read: HeldRead<unknown>;
   empty?: ReactNode;
   children: ReactNode;
 }): ReactNode {
@@ -73,7 +89,7 @@ export function InboxListBoundary({
     <ReadBoundary
       empty={empty}
       failed={read.state === "error" ? <InboxFailed fault={read} /> : null}
-      loading={<InboxLoading />}
+      loading={read.state === "loading" && read.skeleton ? <InboxLoading /> : null}
       state={state}
     >
       {children}
