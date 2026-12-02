@@ -657,7 +657,7 @@ test("MLP-19 a Dispatch sign-in looked up once approved names what it asked for,
 
     expect(
       await screen.findByText(
-        "Approved. worker-7.example.com is signed in to Dispatch. It asked for Act as you; Machine logins below names the scopes approved."
+        "Approved. worker-7.example.com is signed in to Dispatch. It asked for Act as you; Live logins below names the scopes approved."
       )
     ).toBeDefined();
     expect(

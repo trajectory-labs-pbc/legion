@@ -410,7 +410,7 @@ const appendInput = (parent: Locator) =>
   parent.evaluate((at) => at.append(document.createElement("input")));
 /** The machine login page's section, in a fork mark inside the main region's upstream error
  *  boundary. */
-const machineLoginSection = (page: Page) => heading(page, "Enter machine login code").locator("..");
+const machineLoginSection = (page: Page) => heading(page, "Machine logins").locator("..");
 /** The live views' mark, the last child of main, which holds no fork mark. */
 const liveViewsMark = (page: Page) => page.locator(`${MAIN} > ${UPSTREAM_VIEW}`).last();
 

@@ -84,6 +84,13 @@ describe("ShortcutsSheet", () => {
     expect(rows()).toContain("Show keyboard shortcuts: ?");
   });
 
+  test("has no line under its title, which already says what the sheet is", () => {
+    mount();
+    press("?", { shiftKey: true });
+    expect(sheet()?.querySelector('[data-slot="sheet-description"]')).toBeNull();
+    expect(sheet()?.hasAttribute("aria-describedby")).toBe(false);
+  });
+
   // A browser sends a key to the focused element, and the window's listener reads it there.
   const pressFocused = (key: string, init: KeyboardEventInit = {}) =>
     settle(() => {

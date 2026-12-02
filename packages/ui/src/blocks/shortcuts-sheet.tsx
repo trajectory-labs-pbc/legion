@@ -41,8 +41,8 @@ interface ShortcutsSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   sections: readonly ShortcutSection[];
-  /** Where the keys work, under the title: `The keys that work right now.` */
-  description: string;
+  /** A line under the title, only when it says what the title does not. */
+  description?: string;
 }
 
 /** A sheet that lists keys by section, with a filter. Its list scrolls inside the sheet. */
@@ -54,7 +54,7 @@ function ShortcutsSheet({ open, onOpenChange, sections, description }: Shortcuts
       <SheetContent closeLabel="Close the shortcuts" initialFocus={popup} ref={popup} side="right">
         <SheetHeader>
           <SheetTitle>Keyboard shortcuts</SheetTitle>
-          <SheetDescription>{description}</SheetDescription>
+          {description === undefined ? null : <SheetDescription>{description}</SheetDescription>}
         </SheetHeader>
         <ShortcutsList sections={sections} />
       </SheetContent>

@@ -1,4 +1,3 @@
-import { Button } from "@legion/ui/components/button";
 import { Count } from "@legion/ui/components/count";
 import { NavRow } from "@legion/ui/components/nav";
 import { textVariants } from "@legion/ui/lib/typography";
@@ -6,7 +5,7 @@ import { cn } from "@legion/ui/lib/utils";
 import { PinIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { navCommandName } from "@/commands/destinations";
-import { HotkeyTooltip, LabelTooltip } from "@/commands/hotkey-tooltip";
+import { HotkeyTooltip, LabelIconButton, LabelTooltip } from "@/commands/hotkey-tooltip";
 import { useCommand } from "@/commands/use-command";
 import { unreadRepliesLabel, usePinnedAgent } from "@/data/agent-pins";
 import { ReadFailure } from "@/data/read-failure";
@@ -62,23 +61,19 @@ function PinnedAgentRow({
           {viewState}
         </span>
       </NavRow>
-      <LabelTooltip label={unpinLabel} side="right">
-        <Button aria-label={unpinLabel} aria-pressed onClick={unpin} size="icon-xs" variant="ghost">
-          <PinIcon aria-hidden className="fill-current" />
-        </Button>
-      </LabelTooltip>
+      <LabelIconButton aria-pressed label={unpinLabel} onClick={unpin} side="right" size="icon-xs">
+        <PinIcon aria-hidden className="fill-current" />
+      </LabelIconButton>
     </li>
   );
 }
 
-function ItemRows({
+function IssueRows({
   items,
   onNavigate,
-  page,
 }: {
   items: readonly SidebarItem[];
   onNavigate: (() => void) | undefined;
-  page: typeof routes.issue.issue | typeof routes.project.overview;
 }) {
   return (
     <ul className="flex flex-col gap-0.5">
@@ -86,7 +81,9 @@ function ItemRows({
         <li key={item.key}>
           <NavRow
             aria-current={item.current ? "page" : undefined}
-            render={<PageLink onClick={onNavigate} page={page} params={{ key: item.key }} />}
+            render={
+              <PageLink onClick={onNavigate} page={routes.issue.issue} params={{ key: item.key }} />
+            }
           >
             <span className={textVariants({ className: "shrink-0", weight: "medium" })}>
               {item.key}
@@ -96,6 +93,57 @@ function ItemRows({
           </NavRow>
         </li>
       ))}
+    </ul>
+  );
+}
+
+/**
+ * A project's row shows its name; its key, a second form of the name, is in the tooltip. A row whose
+ * name another project's row also shows, or that has no name, shows the key in the row instead. A
+ * row whose name is its key shows it once, with no tooltip.
+ */
+function ProjectRows({
+  items,
+  onNavigate,
+}: {
+  items: readonly SidebarItem[];
+  onNavigate: (() => void) | undefined;
+}) {
+  // A nameless row shows its key, which another project can have as its name.
+  const shown = items.map((item) => item.text || item.key);
+  const repeated = new Set(shown.filter((text, index) => shown.indexOf(text) !== index));
+  return (
+    <ul className="flex flex-col gap-0.5">
+      {items.map((item) => {
+        const keyPlace =
+          item.text === item.key
+            ? "none"
+            : item.text === "" || repeated.has(item.text)
+              ? "row"
+              : "tooltip";
+        return (
+          <li key={item.key}>
+            <LabelTooltip label={keyPlace === "tooltip" ? item.key : undefined} side="right">
+              <NavRow
+                aria-current={item.current ? "page" : undefined}
+                render={
+                  <PageLink
+                    onClick={onNavigate}
+                    page={routes.project.overview}
+                    params={{ key: item.key }}
+                  />
+                }
+              >
+                {item.text === "" ? null : <span className="truncate">{item.text}</span>}
+                {keyPlace === "row" ? (
+                  <span className="shrink-0 text-muted-foreground">{item.key}</span>
+                ) : null}
+                <Count className="ml-auto" value={item.openAsks} />
+              </NavRow>
+            </LabelTooltip>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -201,12 +249,10 @@ export function SidebarView({
         )}
       </SidebarSection>
       <SidebarSection heading="Pinned" noun="pinned issues" read={data.pinnedIssues}>
-        {(items) => <ItemRows items={items} onNavigate={onNavigate} page={routes.issue.issue} />}
+        {(items) => <IssueRows items={items} onNavigate={onNavigate} />}
       </SidebarSection>
       <SidebarSection heading="Projects" noun="projects" read={data.projects}>
-        {(items) => (
-          <ItemRows items={items} onNavigate={onNavigate} page={routes.project.overview} />
-        )}
+        {(items) => <ProjectRows items={items} onNavigate={onNavigate} />}
       </SidebarSection>
     </nav>
   );

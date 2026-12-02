@@ -7,6 +7,7 @@
 // widths, beside the reading pane and without it.
 import type { Locator, Page } from "@playwright/test";
 
+import { ACCOUNT } from "../flows";
 import { main, row, turnOnNewInbox } from "./page";
 import { expect, test } from "./seed";
 
@@ -191,7 +192,7 @@ test("the New Inbox flag turns the new Inbox on, which stays after a reload, and
   await page.emulateMedia({ colorScheme: "light" });
 
   // The account menu's Flags, then the switch by keyboard: Tab to it and Space.
-  const account = page.getByRole("button", { name: /^Signed in as/ });
+  const account = page.getByRole("button", ACCOUNT);
   await account.click();
   await page.getByRole("menuitem", { name: "Flags" }).click();
   await expect(flagsDialog(page)).toBeVisible();

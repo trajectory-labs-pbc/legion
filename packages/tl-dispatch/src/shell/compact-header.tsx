@@ -1,5 +1,6 @@
-import { Button } from "@legion/ui/components/button";
 import { NavRow, NavSurface } from "@legion/ui/components/nav";
+import { MenuIcon } from "lucide-react";
+import { LabelIconButton } from "@/commands/hotkey-tooltip";
 import { ReadFailure } from "@/data/read-failure";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
@@ -52,14 +53,14 @@ export function CompactHeader({
         )}
         <div className="ml-auto flex items-center gap-1">
           {onInbox ? null : <PeekButton />}
-          <Button
+          <LabelIconButton
             aria-expanded={navigationOpen}
+            label="Menu"
             onClick={onOpenNavigation}
-            size="sm"
-            variant="ghost"
+            side="bottom"
           >
-            Menu
-          </Button>
+            <MenuIcon aria-hidden />
+          </LabelIconButton>
         </div>
       </NavSurface>
       {inboxFault === undefined ? null : (

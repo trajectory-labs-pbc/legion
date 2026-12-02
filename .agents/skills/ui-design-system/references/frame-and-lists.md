@@ -16,6 +16,16 @@ Linear publishes no pixel sizes for its app; a size here is this app's choice, a
 
 **FR6** The sidebar lists, in order: the app's name with search and create; Inbox with its count; the person's other pages (`NAV_DESTINATIONS`); pinned records; then projects. A section heading is `Heading size="label"`, `muted-foreground`, and folds its section; the fold is kept per browser. Linear: the sidebar's order (workspace, Inbox, My issues, Favorites, teams). Pages: the shell. Check: reviewer.
 
+**FR7** A page's `h1` names what the page holds, as a noun ("Machine logins"), never an instruction. A task on the page is a section under it, with its own heading. No other heading on the page repeats the `h1`. Linear: the view header's title names the view. Pages: every page the fork draws. Check: reviewer; `machine-login-page.layout.test.tsx` holds today's case.
+
+**FR8** Each page the fork draws, except not-found, marks one destination row as current. A page with no row of its own marks the row of the page it belongs to (a destination's `members` in `src/commands/destinations.ts`): the machine login page marks Machines. Linear: the sidebar always shows where you are. Pages: the shell. Check: the sidebar test opens each route of each page the fork draws, not-found excepted, and counts the current destination rows.
+
+**FR9** The account is a menu on the app's name, at the sidebar's top: it names who is signed in, then the person's page, Flags and Sign out. The sidebar has no footer. A section with no rows is not drawn. Linear: the workspace menu. Pages: the shell. Check: the navigation panel tests; the sidebar test for empty sections.
+
+**FR10** A sidebar row shows its subject's name once. A second form of the name, such as a project's key, goes in the row's tooltip; a project row whose name another project's row also shows, or that has no name, shows the key in the row instead; a project named as its key shows it once, with no tooltip. Linear: a team row shows the team's name. Pages: the shell. Check: reviewer; the sidebar's two project-row tests hold today's cases.
+
+**FR11** Besides the account menu on the app's name (FR9), each button in the sidebar's name row and at the right of the narrow top bar is an icon button with a tooltip that names it. Linear: the sidebar's icon buttons. Pages: the shell. Check: the navigation panel and compact header tests walk every button in each row, skip the account's, and read its text, its name and its tooltip.
+
 ## Lists (LR)
 
 **LR1** A list row is one line, 36 px high (`h-list-row-1`). The Inbox and Answered by you rows are two lines, 56 px high (`h-list-row-2`), and no list has a third height. Nothing wraps: the title truncates with `truncate` and `min-w-0` on its flex parent, and shows a tooltip only when it is cut. No border, card or gap between rows. Linear: the issue list (about 37 to 42 px in its screenshots). Pages: Inbox, agents, project issues, priorities, machines, broadcasts, answers. Check: (new) a browser test measures the rows; reviewer.

@@ -1,7 +1,6 @@
-import { Button } from "@legion/ui/components/button";
 import { Count } from "@legion/ui/components/count";
 import { CircleAlertIcon } from "lucide-react";
-import { LabelTooltip } from "@/commands/hotkey-tooltip";
+import { LabelIconButton } from "@/commands/hotkey-tooltip";
 import type { ReadFault, RetryableFault } from "@/data/read";
 import { lineOf } from "@/data/read-failure";
 import { NeedsYouMark } from "@/parts/needs-you";
@@ -54,17 +53,15 @@ export function CountRetry({
 }) {
   const label = `${lineOf(fault, noun)} Retry`;
   return (
-    <LabelTooltip label={label} side="right">
-      <Button
-        aria-label={label}
-        className={className}
-        loading={fault.retrying}
-        onClick={fault.retry}
-        size="icon-sm"
-        variant="quiet-danger"
-      >
-        <CircleAlertIcon aria-hidden />
-      </Button>
-    </LabelTooltip>
+    <LabelIconButton
+      className={className}
+      label={label}
+      loading={fault.retrying}
+      onClick={fault.retry}
+      side="right"
+      variant="quiet-danger"
+    >
+      <CircleAlertIcon aria-hidden />
+    </LabelIconButton>
   );
 }

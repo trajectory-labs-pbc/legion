@@ -25,9 +25,9 @@ beforeEach(() => {
   answerRequests(http.post("/auth/logout", () => Response.json({}, { status: 403 })));
 });
 
-/** The narrow screen's Menu, named by its text alone. */
+/** The narrow screen's Menu. */
 const menuButton = (root: HTMLElement) =>
-  [...root.querySelectorAll("button")].find((button) => button.textContent === "Menu");
+  root.querySelector<HTMLButtonElement>('button[aria-label="Menu"]') ?? undefined;
 
 const mounted: { unmount(): void }[] = [];
 afterEach(() => {
@@ -106,10 +106,12 @@ describe("AppShell", () => {
       settle(() => {
         document.body.querySelector<HTMLElement>(`[aria-label="${label}"]`)?.click();
       });
-    const button = (text: string) =>
-      [...document.body.querySelectorAll("button")].find((b) => b.textContent === text);
+    const button = (name: string) =>
+      [...document.body.querySelectorAll("button")].find(
+        (b) => b.getAttribute("aria-label") === name
+      );
     settle(() => menuButton(document.body)?.click());
-    const account = "Signed in as reader";
+    const account = "Dispatch, signed in as reader";
     await waitFor(() => button(account) !== undefined);
     const accountButton = button(account);
     if (accountButton === undefined) throw new Error("no account button");
@@ -377,7 +379,7 @@ describe("AppShell", () => {
     const drawer = () => document.body.querySelector('[data-slot="sheet-content"][data-open]');
     // The drawer's code loads when it first opens, and it takes the focus a moment after.
     await waitFor(() => drawer()?.contains(document.activeElement) === true);
-    expect(drawer()?.textContent).toContain("Signed in as reader");
+    expect(drawer()?.querySelector('[aria-label="Dispatch, signed in as reader"]')).not.toBeNull();
   });
 
   test("SHL-46 at an address only the new issue page knows, a reader who draws the new page has a new issue's project preselected", async () => {
@@ -418,7 +420,7 @@ describe("AppShell", () => {
     const drawer = () => document.body.querySelector('[data-slot="sheet-content"][data-open]');
     // The drawer's code loads when it first opens, and it takes the focus a moment after.
     await waitFor(() => drawer()?.contains(document.activeElement) === true);
-    expect(drawer()?.textContent).toContain("Signed in as reader");
+    expect(drawer()?.querySelector('[aria-label="Dispatch, signed in as reader"]')).not.toBeNull();
     expect(control?.getAttribute("aria-expanded")).toBe("true");
     // A page that stops drawing its control gives the top bar back.
     settle(() => pageControl.draw?.(false));

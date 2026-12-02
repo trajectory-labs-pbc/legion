@@ -19,7 +19,7 @@ import {
 } from "../../../tests/upstream";
 import { MachineLogins } from "./machine-logins";
 
-const heading = "Machine logins";
+const heading = "Live logins";
 const empty = "No live machine logins.";
 /** The listed row as the section's sentences of its revoke name it. */
 const name = "the machine login for devbox.example.com, credential cred-devbox";

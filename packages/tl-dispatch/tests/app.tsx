@@ -10,6 +10,8 @@ import { MemoryNavigationProvider, type Move } from "./navigation";
 
 // A feature's test draws the shell from here: the features are above the shell.
 export { AppShell } from "@/shell/app-shell";
+// A shell test reads the route map from here: the app is above the shell.
+export { pages };
 
 /** The page and route the app's route map gives an address. */
 export const { pageAt } = createRouteTree<PageLayout, (typeof pages)[number]>(pages);

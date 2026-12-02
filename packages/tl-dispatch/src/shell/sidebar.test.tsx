@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { QueryClient } from "@tanstack/react-query";
 import { screen } from "@testing-library/react";
+import { useState } from "react";
 import { NAV_DESTINATIONS, type NavName } from "@/commands/destinations";
 import type { AuthenticatedUser, InboxRow } from "@/upstream/contract";
 import { inboxQuery } from "@/upstream/queries";
-import { renderApp } from "../../tests/app";
+import { pages, renderApp } from "../../tests/app";
 import { compiledDeclarations } from "../../tests/design-rules";
 import { INBOX_TWO_FOR_READER, inboxReads, type ReadAnswer, unasked } from "../../tests/inbox";
 import {
@@ -115,6 +116,14 @@ const OUT = { rows: undefined, fault: undefined };
 const faultOf = (retry: () => void) => ({ retrying: false, retry });
 const failedRead = (retry: () => void) => ({ rows: undefined, fault: faultOf(retry) });
 const PROJECT = { key: "CORE", text: "Core", openAsks: 0, current: false };
+/** A sidebar that lists only these projects. */
+const withProjects = (projects: readonly (typeof PROJECT)[]): SidebarData => ({
+  destinations: [],
+  pinnedAgents: readOf([]),
+  inLiveView: false,
+  pinnedIssues: readOf([]),
+  projects: readOf(projects),
+});
 
 const destination = (name: NavName, count?: SidebarData["destinations"][number]["count"]) => {
   const { label, icon, route } = NAV_DESTINATIONS[name];
@@ -201,6 +210,100 @@ describe("the sidebar", () => {
     expect(rows.filter((row) => row.current === "page").map((row) => row.label)).toEqual([
       "Priorities",
     ]);
+  });
+
+  test("each page the fork draws but not-found marks one destination row; one with none of its own marks its owner's", () => {
+    const drawn = pages.filter((page) => page.server === "fork" && page.id !== "not-found");
+    const lit: Record<string, (string | undefined)[]> = {};
+    for (const page of drawn) {
+      for (const route of Object.values(page.routes)) {
+        const path = route.path.replace(/:[^/]+/g, "x").replaceAll("*", "x");
+        lit[path] = rowsOf(mount(path))
+          .filter((row) => row.current === "page")
+          .map((row) => row.label);
+        for (const view of mounted.splice(0)) view.unmount();
+      }
+    }
+    expect(lit["/credentials/machine"]).toEqual(["Machines"]);
+    for (const [path, labels] of Object.entries(lit)) {
+      expect({ path, labels }).toEqual({ path, labels: [expect.any(String)] });
+    }
+  });
+
+  test("a project's row shows its name once, and its key in the tooltip", async () => {
+    const container = mountView(withProjects([PROJECT]));
+    const row = container.querySelector<HTMLElement>('a[href="/projects/CORE"]');
+    if (row === null) throw new Error("no project row");
+    expect(row.textContent).toBe("Core");
+    expect((await tooltipOf(row)).text).toBe("CORE");
+  });
+
+  test("two projects that share a name, or one with none, show their keys in the row, not a tooltip", async () => {
+    const container = mountView(
+      withProjects([
+        PROJECT,
+        { ...PROJECT, key: "CORE2" },
+        { ...PROJECT, key: "OPS", text: "Ops" },
+        { ...PROJECT, key: "BARE", text: "" },
+        // Named as the nameless project's key reads: both rows show their keys.
+        { ...PROJECT, key: "LOUD", text: "BARE" },
+        // Named as its own key: the name is the only form there is, even beside a second "API".
+        { ...PROJECT, key: "API", text: "API" },
+        { ...PROJECT, key: "WEB", text: "API" },
+        // Named as its key, with a name no other row shows.
+        { ...PROJECT, key: "SOLO", text: "SOLO" },
+      ])
+    );
+    const text = (key: string) =>
+      container.querySelector(`a[href="/projects/${key}"]`)?.textContent ?? null;
+    expect(["CORE", "CORE2", "OPS", "BARE", "LOUD", "API", "WEB", "SOLO"].map(text)).toEqual([
+      "CoreCORE",
+      "CoreCORE2",
+      "Ops",
+      "BARE",
+      "BARELOUD",
+      "API",
+      "APIWEB",
+      "SOLO",
+    ]);
+    // No empty name before the key, so the key starts where other rows' names do.
+    expect(container.querySelectorAll('a[href="/projects/BARE"] span')).toHaveLength(1);
+    // A row that shows its key, or whose name is its key, has no tooltip to say it again.
+    const tooltip = async (key: string) => {
+      const row = container.querySelector(`a[href="/projects/${key}"]`);
+      if (row === null) throw new Error(`no row for ${key}`);
+      return (await tooltipOf(row)).text;
+    };
+    expect([
+      await tooltip("OPS"),
+      await tooltip("CORE"),
+      await tooltip("BARE"),
+      await tooltip("API"),
+      await tooltip("WEB"),
+      await tooltip("SOLO"),
+    ]).toEqual(["OPS", undefined, undefined, undefined, undefined, undefined]);
+  });
+
+  test("a focused project row keeps the focus when another project takes its name, and when it gives it back", async () => {
+    let show: (data: SidebarData) => void = () => {};
+    function Live() {
+      const [data, setData] = useState(withProjects([PROJECT]));
+      show = setData;
+      return <SidebarView data={data} onNavigate={undefined} peek={false} />;
+    }
+    holdShellReads();
+    const view = renderApp(<Live />);
+    mounted.push(view);
+    const core = () => view.container.querySelector<HTMLElement>('a[href="/projects/CORE"]');
+    settle(() => core()?.focus());
+    expect(document.activeElement).toBe(core());
+    settle(() => show(withProjects([PROJECT, { ...PROJECT, key: "CORE2" }])));
+    expect(core()?.textContent).toBe("CoreCORE");
+    expect(document.activeElement).toBe(core());
+    // The focused row's tooltip opens again; its positioner updates after a microtask.
+    await settle(async () => show(withProjects([PROJECT])));
+    expect(core()?.textContent).toBe("Core");
+    expect(document.activeElement).toBe(core());
   });
 
   test("the Inbox counts the asks waiting on the reader, not the unread threads", async () => {
@@ -316,13 +419,7 @@ describe("the sidebar", () => {
     await sleep(250);
     expect(headingsOf(container)).toEqual([]);
     for (const view of mounted.splice(0)) view.unmount();
-    const empty = mountView({
-      destinations: [],
-      pinnedAgents: readOf([]),
-      inLiveView: false,
-      pinnedIssues: readOf([]),
-      projects: readOf([]),
-    });
+    const empty = mountView(withProjects([]));
     expect(headingsOf(empty)).toEqual([]);
   });
 

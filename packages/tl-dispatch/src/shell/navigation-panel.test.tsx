@@ -4,9 +4,9 @@ import { act, type ReactNode } from "react";
 import { renderApp } from "../../tests/app";
 import { GlobalCommands } from "../../tests/global-shell";
 import { holdShellReads } from "../../tests/network";
-import { settle } from "../../tests/react";
+import { iconButtonNames, settle } from "../../tests/react";
 import { shellChunksArrive } from "../../tests/shell-chunks";
-import { NavigationPanel } from "./navigation-panel";
+import { AccountMenuFailed, NavigationPanel } from "./navigation-panel";
 
 const user = { kind: "user", login: "reader", event_head: "0" } as const;
 const cleanups: (() => void)[] = [];
@@ -32,7 +32,14 @@ const buttonNamed = (container: HTMLElement, name: string) =>
     (button) => (button.getAttribute("aria-label") ?? button.textContent) === name
   );
 
-const ACCOUNT = "Signed in as reader";
+const ACCOUNT = "Dispatch, signed in as reader";
+
+/** The name row's icon buttons, the account's menu excepted. */
+function iconButtonsOf(container: HTMLElement) {
+  const row = buttonNamed(container, "Search")?.parentElement;
+  expect(row?.className).toContain("h-11");
+  return iconButtonNames(row, (button) => button.getAttribute("aria-label") === ACCOUNT);
+}
 
 /** The open menu's row named `name`, drawn in a portal on the body. */
 const menuItemNamed = (name: string) =>
@@ -112,15 +119,37 @@ describe("NavigationPanel", () => {
     expect(await openAccount(busy)).toBeUndefined();
   });
 
-  test("wide, its name row offers search, new issue and hiding the sidebar, as icons", () => {
+  test("wide, its name row offers search, new issue and hiding the sidebar, as icons", async () => {
     const wide = mount(panel({}));
-    const row = wide.querySelector("a")?.parentElement;
-    for (const name of ["Search", "New issue", "Hide sidebar"]) {
-      const button = buttonNamed(wide, name);
-      expect(button?.parentElement).toBe(row);
-      expect(button?.textContent).toBe("");
-    }
-    expect(row?.className).toContain("h-11");
+    expect(await iconButtonsOf(wide)).toEqual(["Search", "New issue", "Hide sidebar"]);
+  });
+
+  test("AccountMenuFailed draws the name and a Reload icon, with no heading and no alert", async () => {
+    const container = mount(<AccountMenuFailed />);
+    expect(container.textContent).toBe("Dispatch");
+    expect(container.querySelector("h2")).toBeNull();
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(await iconButtonNames(container)).toEqual(["Could not load the account menu. Reload"]);
+  });
+
+  test("the account is the app's name at the top, and the panel ends with its navigation", () => {
+    const container = mount(panel({}));
+    const row = buttonNamed(container, "Search")?.parentElement;
+    const account = buttonNamed(container, ACCOUNT);
+    expect(account?.textContent).toBe("Dispatch");
+    expect(row?.contains(account ?? null)).toBe(true);
+    expect(row?.firstElementChild?.contains(account ?? null)).toBe(true);
+    // No footer: nothing follows the sidebar's navigation.
+    expect(container.lastElementChild?.tagName).toBe("NAV");
+  });
+
+  test("the account's menu says who is signed in, then offers its page, Flags and Sign out", async () => {
+    const container = mount(panel({}));
+    await openAccount(container);
+    const label = document.body.querySelector('[data-slot="dropdown-menu-label"]');
+    expect(label?.textContent).toBe("Signed in as reader");
+    const items = [...document.body.querySelectorAll('[role="menuitem"]')];
+    expect(items.map((item) => item.textContent)).toEqual(["Your page", "Flags", "Sign out"]);
   });
 
   test("names the account on one control, which announces its menu", () => {
@@ -128,10 +157,10 @@ describe("NavigationPanel", () => {
     expect(buttonNamed(container, ACCOUNT)?.getAttribute("aria-haspopup")).toBe("menu");
   });
 
-  test("in a drawer, Close ends it, and there is no sidebar to hide", () => {
+  test("in a drawer, Close ends it, and there is no sidebar to hide", async () => {
     let closed = 0;
     const narrow = mount(panel({}, true, () => (closed += 1)));
-    expect(buttonNamed(narrow, "Hide sidebar")).toBeUndefined();
+    expect(await iconButtonsOf(narrow)).toEqual(["Search", "New issue", "Close navigation"]);
     settle(() => buttonNamed(narrow, "Close navigation")?.click());
     expect(closed).toBe(1);
   });

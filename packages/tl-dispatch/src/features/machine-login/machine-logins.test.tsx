@@ -25,11 +25,20 @@ import { MachineLogins } from "./machine-logins";
 const revoke = { name: /^Revoke the machine login for / };
 
 /** Presses the row's Revoke and returns the question it opens, once its words are checked. */
-async function ask(user: UserEvent, row: HTMLElement | null, title: string, description: string) {
+async function ask(
+  user: UserEvent,
+  row: HTMLElement | null,
+  title: string,
+  description: string,
+  button: { name: string | RegExp } = revoke
+) {
   if (row === null) throw new Error("no row");
-  await user.click(within(row).getByRole("button", revoke));
+  await user.click(within(row).getByRole("button", button));
   const question = await screen.findByRole("alertdialog", { name: title });
-  expect(question).toHaveAccessibleDescription(description);
+  // The text a reader sees: the test DOM gives a span no display, so the accessible description
+  // gains spaces around it that a browser does not draw.
+  const described = document.getElementById(question.getAttribute("aria-describedby") ?? "");
+  expect(described?.textContent).toBe(description);
   return within(question);
 }
 
@@ -109,7 +118,7 @@ test("MLS-01 an expired login whose sessions still run is listed and marked so, 
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Machine logins" }));
+    const section = within(await screen.findByRole("region", { name: "Live logins" }));
     const marked = await section.findByText("expired, sessions still running");
     const staleRow = marked.closest("tr") as HTMLElement;
     expect(within(staleRow).getByText("devbox.example.com")).toBeDefined();
@@ -169,7 +178,7 @@ test("MLS-02 revoking a machine login refreshes Live grants", async () => {
     );
     const liveGrants = within(await screen.findByRole("region", { name: "Live grants" }));
     expect(await liveGrants.findByText("WORKER_TOKEN")).toBeDefined();
-    const section = within(screen.getByRole("region", { name: "Machine logins" }));
+    const section = within(screen.getByRole("region", { name: "Live logins" }));
 
     await user.click(await section.findByRole("button", revoke));
     await confirmRevoke(user);
@@ -205,7 +214,7 @@ test("MLS-03 the machine-login page lists the viewer's machine logins, and Revok
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Machine logins" }));
+    const section = within(await screen.findByRole("region", { name: "Live logins" }));
     const devboxRow = (await section.findByText("devbox.example.com")).closest("tr");
     expect(devboxRow).not.toBeNull();
     expect(section.getByText("laptop.example.com")).toBeDefined();
@@ -214,7 +223,7 @@ test("MLS-03 the machine-login page lists the viewer's machine logins, and Revok
       user,
       devboxRow,
       "Revoke the machine login for devbox.example.com?",
-      "Credential cred-devbox. Every agent session it started loses its secrets at once, and the machine needs a new login."
+      "Every agent session it started loses its secrets at once, and the machine needs a new login. This revokes credential cred-devbox."
     );
     // Focus starts on Cancel, the answer that changes nothing.
     await waitFor(() => expect(question.getByRole("button", { name: "Cancel" })).toHaveFocus());
@@ -254,7 +263,7 @@ test("MLS-04 a service's login someone else approved is listed by its service an
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Machine logins" }));
+    const section = within(await screen.findByRole("region", { name: "Live logins" }));
     const daemonRow = (await section.findByText("legion-daemon on cluster.example.com")).closest(
       "tr"
     );
@@ -267,7 +276,7 @@ test("MLS-04 a service's login someone else approved is listed by its service an
       user,
       daemonRow,
       "Revoke the machine login for legion-daemon on cluster.example.com?",
-      "Credential cred-daemon. Every session it started, its worker pods included, ends at once."
+      "Every session it started, its worker pods included, ends at once. This revokes credential cred-daemon."
     );
     await confirmRevoke(user);
     await waitFor(() =>
@@ -301,7 +310,7 @@ test("MLS-05 a service's login from a broker that sends no subject is shown as o
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Machine logins" }));
+    const section = within(await screen.findByRole("region", { name: "Live logins" }));
     const row = (await section.findByText("legion-daemon on cluster.example.com")).closest("tr");
     expect(within(row as HTMLElement).getByText("bob@example.com")).toBeDefined();
     expect(section.queryByText(/undefined/)).not.toBeInTheDocument();
@@ -309,7 +318,7 @@ test("MLS-05 a service's login from a broker that sends no subject is shown as o
       user,
       row,
       "Revoke the machine login for legion-daemon on cluster.example.com?",
-      "Credential cred-daemon. Every session it started, its worker pods included, ends at once."
+      "Every session it started, its worker pods included, ends at once. This revokes credential cred-daemon."
     );
   } finally {
     cleanup();
@@ -333,7 +342,7 @@ test("MLS-06 a service's token login names its ServiceAccount, and its Revoke sa
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Machine logins" }));
+    const section = within(await screen.findByRole("region", { name: "Live logins" }));
     const row = (
       await section.findByText("legion-daemon on legion-system/legion-daemon-legion")
     ).closest("tr");
@@ -346,7 +355,7 @@ test("MLS-06 a service's token login names its ServiceAccount, and its Revoke sa
       user,
       row,
       "Revoke the machine login for legion-daemon on legion-system/legion-daemon-legion?",
-      "Credential cred-token. Every session it started, its worker pods included, ends at once, and a running pod stays without secrets until it is replaced; legion-daemon logs in again with its Kubernetes token, for the pods it launches next, unless system:serviceaccount:legion-system:legion-daemon-legion is removed from the broker's BROKER_SERVICE_LOGINS."
+      "Every session it started, its worker pods included, ends at once, and a running pod stays without secrets until it is replaced; legion-daemon logs in again with its Kubernetes token, for the pods it launches next, unless system:serviceaccount:legion-system:legion-daemon-legion is removed from the broker's BROKER_SERVICE_LOGINS. This revokes credential cred-token."
     );
     expect(revokeMachineLogin).not.toHaveBeenCalled();
   } finally {
@@ -376,7 +385,7 @@ test("MLS-07 a person's pod login reads as the viewer's own pod, and its Revoke 
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Machine logins" }));
+    const section = within(await screen.findByRole("region", { name: "Live logins" }));
     const podRow = (await section.findByText("people/ada (your pod)")).closest("tr") as HTMLElement;
     expect(
       within(podRow).getByText(
@@ -397,7 +406,7 @@ test("MLS-07 a person's pod login reads as the viewer's own pod, and its Revoke 
       user,
       podRow,
       "Revoke the machine login for people/ada (your pod)?",
-      "Credential cred-ada-pod. Every session it started ends at once. The pod logs in again with its token, under a new login, while the broker's BROKER_SERVICE_LOGINS names its Kubernetes account, and that login is yours while BROKER_POD_OPERATORS maps the account to you."
+      "Every session it started ends at once. The pod logs in again with its token, under a new login, while the broker's BROKER_SERVICE_LOGINS names its Kubernetes account, and that login is yours while BROKER_POD_OPERATORS maps the account to you. This revokes credential cred-ada-pod."
     );
     expect(revokeMachineLogin).not.toHaveBeenCalled();
   } finally {
@@ -428,7 +437,7 @@ test("MLS-08 two logins of one service on one host are told apart by their crede
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Machine logins" }));
+    const section = within(await screen.findByRole("region", { name: "Live logins" }));
     expect(await section.findAllByText("legion-daemon on cluster.example.com")).toHaveLength(2);
     const copyRow = section.getByText("cred-copy").closest("tr") as HTMLElement;
     expect(within(copyRow).getByText("mallory@example.com")).toBeDefined();
@@ -442,7 +451,7 @@ test("MLS-08 two logins of one service on one host are told apart by their crede
       user,
       copyRow,
       "Revoke the machine login for legion-daemon on cluster.example.com?",
-      "Credential cred-copy. Every session it started, its worker pods included, ends at once."
+      "Every session it started, its worker pods included, ends at once. This revokes credential cred-copy."
     );
     await confirmRevoke(user);
     await waitFor(() => expect(revokeMachineLogin).toHaveBeenCalledWith("cred-copy", keyedAttempt));
@@ -488,7 +497,7 @@ test("MLS-09 a machine login approved on the page joins the list", async () => {
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Machine logins" }));
+    const section = within(await screen.findByRole("region", { name: "Live logins" }));
     expect(await section.findByText("No live machine logins.")).toBeDefined();
 
     await user.click(screen.getByLabelText("Code shown on the machine"));
@@ -558,7 +567,7 @@ test("MLS-11 a Dispatch sign-in is marked with its approved scopes, an unknown o
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Machine logins" }));
+    const section = within(await screen.findByRole("region", { name: "Live logins" }));
     const row = (await section.findByText("Dispatch sign-in: Act as you")).closest("tr");
     expect(within(row as HTMLElement).getByText("devbox.example.com")).toBeDefined();
     const newer = section.getByText("Dispatch sign-in: Act as you, triage").closest("tr");
@@ -581,7 +590,7 @@ test("MLS-12 the list says who may revoke a login and what a revoke ends, beside
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Machine logins" }));
+    const section = within(await screen.findByRole("region", { name: "Live logins" }));
     await user.click(section.getByRole("button", { name: "How machine logins work" }));
     for (const words of [
       "A pod logs in as you when the broker's BROKER_POD_OPERATORS maps the pod's Kubernetes account to you.",
@@ -620,21 +629,17 @@ test("MLS-13 a Dispatch sign-in's row names its reason, and its Revoke asks abou
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Machine logins" }));
+    const section = within(await screen.findByRole("region", { name: "Live logins" }));
     const row = (await section.findByText("the release tool")).closest("tr") as HTMLElement;
     expect(within(row).getByText("Dispatch sign-in: Act as you")).toBeDefined();
-    await user.click(
-      within(row).getByRole("button", {
-        name: "Revoke the Dispatch sign-in for devbox.example.com, credential cred-dispatch",
-      })
+    const question = await ask(
+      user,
+      row,
+      "Revoke the Dispatch sign-in for devbox.example.com?",
+      "It ends at once, and the session or tool needs a new approval. This revokes credential cred-dispatch.",
+      { name: "Revoke the Dispatch sign-in for devbox.example.com, credential cred-dispatch" }
     );
-    const question = await screen.findByRole("alertdialog", {
-      name: "Revoke the Dispatch sign-in for devbox.example.com?",
-    });
-    expect(question).toHaveAccessibleDescription(
-      "Credential cred-dispatch. Its Dispatch sign-in ends at once. The session or tool needs a new approval."
-    );
-    await user.click(within(question).getByRole("button", { name: "Cancel" }));
+    await user.click(question.getByRole("button", { name: "Cancel" }));
     expect(revokeMachineLogin).not.toHaveBeenCalled();
   } finally {
     cleanup();

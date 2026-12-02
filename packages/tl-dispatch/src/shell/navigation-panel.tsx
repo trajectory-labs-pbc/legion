@@ -1,12 +1,13 @@
-import { Button } from "@legion/ui/components/button";
+import { CircleAlertIcon, XIcon } from "lucide-react";
 import type { RefObject } from "react";
 import { CommandButton } from "@/commands/command-button";
+import { LabelIconButton } from "@/commands/hotkey-tooltip";
 import type { AuthenticatedUser } from "@/data/session";
 import { lazyRegion } from "@/loading/lazy-region";
-import { AppName } from "./app-name";
+import { AppNameText } from "./app-name";
 import { Sidebar } from "./sidebar";
 
-/** The sidebar's contents: the name row with search and new issue, the destinations, and the account. */
+/** The sidebar's contents: the name row (the account's menu, search, new issue), then the destinations. */
 export function NavigationPanel({
   closeButtonRef,
   compact,
@@ -22,7 +23,9 @@ export function NavigationPanel({
   return (
     <>
       <div className="flex h-11 shrink-0 items-center gap-1">
-        <AppName className="mr-auto" onClick={onClose} />
+        <div className="mr-auto flex min-w-0">
+          <AccountMenu login={user.login} onNavigate={compact ? onClose : undefined} />
+        </div>
         <CommandButton
           commandId="global.search"
           label="Search"
@@ -36,15 +39,14 @@ export function NavigationPanel({
           tooltipSide="bottom"
         />
         {compact ? (
-          <Button
-            aria-label="Close navigation"
+          <LabelIconButton
+            label="Close navigation"
             onClick={onClose}
             ref={closeButtonRef}
-            size="sm"
-            variant="ghost"
+            side="bottom"
           >
-            Close
-          </Button>
+            <XIcon aria-hidden />
+          </LabelIconButton>
         ) : (
           <CommandButton
             commandId="global.toggle-sidebar"
@@ -56,14 +58,28 @@ export function NavigationPanel({
         )}
       </div>
       <Sidebar onNavigate={compact ? onClose : undefined} peek={!compact} user={user} />
-      <div className="mt-auto pt-4">
-        {/* The row keeps its height while the menu's code loads. */}
-        <div className="min-h-control-sm">
-          <AccountMenu login={user.login} onNavigate={compact ? onClose : undefined} />
-        </div>
-      </div>
     </>
   );
 }
 
-const AccountMenu = lazyRegion("the account menu", () => import("./account-menu"), "AccountMenu");
+/** The name row's account when the menu's code cannot load: the name, and an icon to reload. */
+export function AccountMenuFailed() {
+  return (
+    <>
+      <AppNameText />
+      <LabelIconButton
+        label="Could not load the account menu. Reload"
+        onClick={() => window.location.reload()}
+        side="bottom"
+        variant="quiet-danger"
+      >
+        <CircleAlertIcon aria-hidden />
+      </LabelIconButton>
+    </>
+  );
+}
+
+const AccountMenu = lazyRegion("the account menu", () => import("./account-menu"), "AccountMenu", {
+  fallback: <AppNameText />,
+  failed: <AccountMenuFailed />,
+});

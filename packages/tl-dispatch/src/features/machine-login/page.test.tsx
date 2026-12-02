@@ -114,7 +114,7 @@ test("MLR-01 a Dispatch without the device grant shows the fork's not-found page
 test("MLR-02 a Dispatch with the device grant shows the machine login page", async () => {
   answers(true);
   renderRoute();
-  expect(await screen.findByRole("heading", { name: "Enter machine login code" })).toBeDefined();
+  expect(await screen.findByRole("heading", { level: 1, name: "Machine logins" })).toBeDefined();
   expect(screen.queryByRole("heading", { name: "Page not found" })).not.toBeInTheDocument();
 });
 
@@ -138,7 +138,7 @@ test("MLR-05 the logins list is read beside the capabilities read, not after the
   spyOn(api, "getCredentialCapabilities").mockReturnValue(answer.promise);
   renderRoute();
   await waitFor(() => expect(logins).toHaveBeenCalledTimes(1));
-  expect(screen.queryByRole("heading", { name: "Enter machine login code" })).toBeNull();
+  expect(screen.queryByRole("heading", { level: 1, name: "Machine logins" })).toBeNull();
 
   answer.resolve({ dispatch_sign_in: false, machine_code_page: true });
   expect(await screen.findByText("No live machine logins.")).toBeDefined();
@@ -159,7 +159,7 @@ test("MLR-04 a failed capabilities read says so; Retry asks again and keeps the 
   expect(retry.getAttribute("aria-busy")).toBe("true");
   expect(document.activeElement).toBe(retry);
   again.resolve({ dispatch_sign_in: false, machine_code_page: true });
-  expect(await screen.findByRole("heading", { name: "Enter machine login code" })).toBeDefined();
+  expect(await screen.findByRole("heading", { level: 1, name: "Machine logins" })).toBeDefined();
   expect(capabilities).toHaveBeenCalledTimes(2);
 });
 
@@ -182,11 +182,11 @@ test("MLR-03 on a fake clock, a skeleton shown at 200 ms whose answer comes at 2
     await tick(245);
     expect(Date.now() - start).toBe(499);
     expect(screen.getByRole("status", loading)).toBeDefined();
-    expect(screen.queryByRole("heading", { name: "Enter machine login code" })).toBeNull();
+    expect(screen.queryByRole("heading", { level: 1, name: "Machine logins" })).toBeNull();
     await tick(0);
     expect(Date.now() - start).toBe(500);
     expect(screen.queryByRole("status", loading)).toBeNull();
-    expect(screen.getByRole("heading", { name: "Enter machine login code" })).toBeDefined();
+    expect(screen.getByRole("heading", { level: 1, name: "Machine logins" })).toBeDefined();
   });
 });
 
@@ -303,7 +303,7 @@ test("MLR-09 a failed capabilities read's Retry also loads the page's code that 
   again.resolve({ dispatch_sign_in: false, machine_code_page: true });
   await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   gate.resolve();
-  expect(await screen.findByRole("heading", { name: "Enter machine login code" })).toBeDefined();
+  expect(await screen.findByRole("heading", { level: 1, name: "Machine logins" })).toBeDefined();
   // One Retry asks for the code once.
   expect(code.loads).toHaveBeenCalledTimes(2);
 });
@@ -332,7 +332,7 @@ test.each([
     // in one batch, as they can in the app.
     notifyManager.setScheduler(defaultScheduler);
     act(askAgain);
-    expect(await screen.findByRole("heading", { name: "Enter machine login code" })).toBeDefined();
+    expect(await screen.findByRole("heading", { level: 1, name: "Machine logins" })).toBeDefined();
     expect(screen.queryByRole("alert")).toBeNull();
   }
 );
@@ -355,7 +355,7 @@ test("MLR-09 a refresh that turns the page served loads the page's code that fai
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: credentialCapabilitiesQuery().queryKey });
   await act(refresh);
-  expect(await screen.findByRole("heading", { name: "Enter machine login code" })).toBeDefined();
+  expect(await screen.findByRole("heading", { level: 1, name: "Machine logins" })).toBeDefined();
   // A loaded code is not asked for again.
   await act(refresh);
   expect(code.loads).toHaveBeenCalledTimes(2);
@@ -371,7 +371,7 @@ test("MLR-09 a visit after the page's code failed to load loads the code again",
 
   code.state.loads = true;
   render(inBoundary(routeTree(queryClient)));
-  expect(await screen.findByRole("heading", { name: "Enter machine login code" })).toBeDefined();
+  expect(await screen.findByRole("heading", { level: 1, name: "Machine logins" })).toBeDefined();
 });
 
 for (const [id, status, shown] of [

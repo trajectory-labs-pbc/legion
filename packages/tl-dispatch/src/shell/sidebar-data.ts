@@ -1,4 +1,9 @@
-import { NAV_DESTINATIONS, NAV_NAMES, type NavName } from "@/commands/destinations";
+import {
+  NAV_DESTINATIONS,
+  NAV_NAMES,
+  type NavDestination,
+  type NavName,
+} from "@/commands/destinations";
 import type { CommandIcon } from "@/commands/schema";
 import { totalUnreadReplies, unreadRepliesLabel } from "@/data/agent-pins";
 import type { ReadFault } from "@/data/read";
@@ -116,8 +121,8 @@ export function useSidebarData(user: Pick<AuthenticatedUser, "kind">): SidebarDa
   return {
     destinations: NAV_NAMES.filter((name) => name !== "settings" || user.kind === "user").map(
       (name) => {
-        const { label, icon, route } = NAV_DESTINATIONS[name];
-        const current = pathUnder(route.path, pathname);
+        const { label, icon, route, members = [] }: NavDestination = NAV_DESTINATIONS[name];
+        const current = [route, ...members].some((page) => pathUnder(page.path, pathname));
         return { name, label, icon, page: route, current, count: counts[name] };
       }
     ),

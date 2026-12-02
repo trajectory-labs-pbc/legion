@@ -49,6 +49,13 @@ describe("ShortcutsSheet", () => {
     expect(rows).toEqual(["CtrlK", "Jor↓", "GthenI"]);
   });
 
+  it("draws no line under its title when it is given none", async () => {
+    render(<ShortcutsSheet open onOpenChange={() => {}} sections={SECTIONS} />);
+    const dialog = await screen.findByRole("dialog", { name: "Keyboard shortcuts" });
+    expect(dialog.hasAttribute("aria-describedby")).toBe(false);
+    expect(dialog.querySelector('[data-slot="sheet-description"]')).toBeNull();
+  });
+
   it("scrolls its list inside the sheet: the list can shrink below its content", async () => {
     sheet();
     const dialog = await screen.findByRole("dialog");

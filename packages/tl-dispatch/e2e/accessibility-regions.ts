@@ -7,7 +7,7 @@ import type { FakeLauncherCredential } from "../../dispatch/e2e/fake-broker";
 import { setLauncherCredentials, setMachineLogins } from "../../dispatch/e2e/fake-broker-helpers";
 import { withIssuePage } from "../../dispatch/e2e/issue-page-option";
 import type { RecordResponse } from "../../dispatch/web/src/api/types";
-import { AGENT, heldStatusChange, runIssue } from "./flows";
+import { ACCOUNT, AGENT, heldStatusChange, runIssue } from "./flows";
 import { SIGN_OUT } from "./modes";
 import { expect, type Page, runName } from "./test";
 
@@ -126,7 +126,7 @@ const onInbox = {
 // On a phone the Inbox draws upstream's own bar in place of the compact header (INB-391), so the
 // header and its drawer are read on another page of the shell.
 const onAnswers = { href: "/answers", ready: (page: Page) => [heading(page, "Answered by you")] };
-const accountButton = (page: Page) => page.getByRole("button", { name: /^Signed in as / });
+const accountButton = (page: Page) => page.getByRole("button", ACCOUNT);
 async function signOutFromMenu(page: Page): Promise<void> {
   await accountButton(page).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
@@ -136,7 +136,7 @@ export const machineLogin: Region = {
   name: "machine login page",
   href: "/credentials/machine",
   selector: MAIN,
-  ready: (page) => [heading(page, "Enter machine login code")],
+  ready: (page) => [heading(page, "Machine logins")],
 };
 /** The listed login's Revoke, and the question it opens. */
 const REVOKE = /^Revoke the machine login for worker-7\.example\.com/u;

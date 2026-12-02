@@ -27,12 +27,5 @@ export interface ShortcutsSheetProps {
 /** Every key that runs where `?` was pressed, grouped, with a filter. Loaded on the first `?`. */
 export function ShortcutsSheetView({ open, onOpenChange, sections, mac }: ShortcutsSheetProps) {
   const shown = useMemo(() => shownSections(sections, mac), [sections, mac]);
-  return (
-    <ShortcutsSheet
-      description="The keys that work right now."
-      onOpenChange={onOpenChange}
-      open={open}
-      sections={shown}
-    />
-  );
+  return <ShortcutsSheet onOpenChange={onOpenChange} open={open} sections={shown} />;
 }
