@@ -1,10 +1,8 @@
 import { afterEach, expect, test } from "bun:test";
 import { waitFor } from "@testing-library/react";
-import { http } from "msw";
 import { act } from "react";
 
-import { holdReads } from "../../tests/network";
-import { answerRequests } from "../../tests/upstream";
+import { answerReads, holdReads, readRefused } from "../../tests/network";
 import { start } from "./start";
 
 const cleanups: (() => void)[] = [];
@@ -30,17 +28,11 @@ test("draws the app in its root, on its loading screen until the sign-in check a
   expect(root.querySelector('[aria-busy="true"]')).not.toBeNull();
 });
 
-test("the app's client never asks a refused read again by itself", async () => {
-  let asked = 0;
-  answerRequests(
-    http.get("/auth/whoami", () => {
-      asked += 1;
-      return Response.json({ error: { code: "FORBIDDEN" } }, { status: 403 });
-    })
-  );
+test("SHL-1 the app's client never asks a refused read again by itself", async () => {
+  const { asked } = answerReads(["/auth/whoami"], () => readRefused(403));
   const root = await startApp();
   await waitFor(() =>
     expect(root.querySelector('[role="alert"]')?.textContent).toBe("Could not reach Dispatch.")
   );
-  expect(asked).toBe(1);
+  expect(asked).toHaveLength(1);
 });
