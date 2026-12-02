@@ -95,6 +95,11 @@ export {
   askArtifactId,
   invalidateOwnerReads,
 } from "@upstream-dispatch/features/inbox/owner-reads";
+export {
+  clampPaneWidth,
+  DEFAULT_PANE_WIDTH,
+  usePaneWidth,
+} from "@upstream-dispatch/features/inbox/PaneDivider";
 export type { SectionHold } from "@upstream-dispatch/features/inbox/pane-placement";
 export { holdSection } from "@upstream-dispatch/features/inbox/pane-placement";
 export type {

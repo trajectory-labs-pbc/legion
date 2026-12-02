@@ -1,4 +1,4 @@
-import { type RefObject, useCallback, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 
 import {
   type InboxListRow,
@@ -43,6 +43,45 @@ export function useSnoozing(): [ReadonlySet<string>, (askId: string, live: boole
   return [snoozing, onSnoozeLive];
 }
 
+/**
+ * The asks the reader wrote to from this Inbox, a snooze or an Assign to me, as upstream's Inbox
+ * keeps them: by the render their write ended after, `null` while it is out. A row such a write
+ * takes out of the list is the reader's own move. `drop`, run after the selection has settled on
+ * a render, lets go of each write that ended before it, so a row the write left in the list that
+ * later leaves by itself is said to have left.
+ */
+function useOwnWrites(): {
+  has: (askId: string) => boolean;
+  mark: (askId: string, live: boolean) => void;
+  drop: () => void;
+} {
+  const written = useRef(new Map<string, number | null>());
+  const renders = useRef(0);
+  renders.current += 1;
+  const thisRender = renders.current;
+  // An ended write renders the list again, so its mark never waits on a later read, which
+  // might be the one that takes the row away by itself.
+  const [, setEnded] = useState(0);
+  const mark = useCallback((askId: string, live: boolean) => {
+    if (live) {
+      written.current.set(askId, null);
+      return;
+    }
+    if (written.current.get(askId) !== null) return;
+    written.current.set(askId, renders.current);
+    setEnded((count) => count + 1);
+  }, []);
+  return {
+    has: (askId) => written.current.has(askId),
+    mark,
+    drop: () => {
+      for (const [askId, ended] of written.current) {
+        if (ended !== null && ended < thisRender) written.current.delete(askId);
+      }
+    },
+  };
+}
+
 /** What the reading pane shows and how the list selects it. */
 export interface ReadingPaneSelection {
   /** The selected row's id, or undefined while none is. */
@@ -63,12 +102,16 @@ export interface ReadingPaneSelection {
   leave: () => void;
   /** The list's element of the selected row; null while the list draws none. */
   selectedRow: () => HTMLElement | null;
+  /** The pane's scroller; null while the pane draws no row. */
+  scroller: () => HTMLElement | null;
   /** The row the pane shows, which can outlive its row in the list (an unsent answer). */
   subject: InboxListRow | undefined;
   /** For the pane: the reader's answer was recorded, so the selection moves on. */
   onAnswered: (askId: string) => void;
   /** For the pane head: the reader's own Assign to me started or ended. */
   onAssignWrite: (askId: string, live: boolean) => void;
+  /** For the pane head: the reader's own snooze started or ended. */
+  onSnoozeLive: (askId: string, live: boolean) => void;
 }
 
 /**
@@ -76,6 +119,9 @@ export interface ReadingPaneSelection {
  * keeps it in `?item=`, a link to a folded Later row opens Later, and the row of an answer not yet
  * sent or not yet decided stays in the pane. Below 1024 px nothing is selected by itself: the
  * row the reader opens is the selection, and `?item=` names it while it shows in the list's place.
+ * A row the reader's own answer, snooze or Assign to me takes out of the list hands the pane to
+ * the next row; one that leaves by itself while it is read in the list's place brings the list
+ * back at its place, and calls `onOpenRowLeft`.
  */
 export function useReadingPaneSelection({
   address,
@@ -87,6 +133,8 @@ export function useReadingPaneSelection({
   paneShown,
   rowsReady,
   snoozing,
+  onSnoozeLive,
+  onOpenRowLeft,
   openFoldedBand,
 }: {
   address: InboxListAddress;
@@ -102,6 +150,10 @@ export function useReadingPaneSelection({
   /** The list holds every row it will draw: the asks' read and the threads' read have landed. */
   rowsReady: boolean;
   snoozing: ReadonlySet<string>;
+  /** Counts an ask's snooze write as out or ended (`useSnoozing`). */
+  onSnoozeLive: (askId: string, live: boolean) => void;
+  /** Below 1024 px, the row read in the list's place left the list by itself. */
+  onOpenRowLeft: (id: string) => void;
   /** Opens a folded group, for an `?item=` naming one of its rows. */
   openFoldedBand: (key: string) => void;
 }): ReadingPaneSelection {
@@ -117,15 +169,15 @@ export function useReadingPaneSelection({
   presented.current = groups.flatMap(({ group, drawn }) =>
     drawn.map((row) => placed(group.key, row))
   );
+  const own = useOwnWrites();
+  const answered = useRef<string | null>(null);
   const selection = usePaneSelection({
     bulkSnoozing: 0,
     candidates,
     columns: paneShown,
     filter: { ...address, group: address.group === "needs-you" ? undefined : address.group },
-    // A row that leaves the list while it is open in the list's place brings the list back for
-    // now; the next row in its place and the "This item left your Inbox." line come later.
-    leftByReader: () => false,
-    onOpenRowLeft: () => undefined,
+    leftByReader: (id) => own.has(id) || answered.current === id,
+    onOpenRowLeft,
     listRef,
     // As upstream's Inbox does: an `?item=` in a folded group opens Later.
     openFoldedBand: () => openFoldedBand(LATER_GROUP_KEY),
@@ -134,6 +186,8 @@ export function useReadingPaneSelection({
     rowsReady,
     snoozing,
   });
+  // After the selection has settled on this render: its effect is declared first.
+  useEffect(() => own.drop());
   const open = useReadingViewLanding({
     columns: paneShown,
     open: selection.open,
@@ -161,14 +215,19 @@ export function useReadingPaneSelection({
       else selection.close();
     },
     selectedRow: selection.selectedRow,
+    scroller,
     subject: selection.showing(listed),
     onAnswered: (askId) => {
+      answered.current = askId;
       // As upstream's: beside the list or in its place, the next row takes the answered one's.
       if (selection.selectedNow.current === askId) {
         selection.select(selection.nextAfterSelected());
       }
     },
-    // Upstream's Inbox counts it only for `leftByReader`, which this Inbox does not read yet.
-    onAssignWrite: () => undefined,
+    onAssignWrite: own.mark,
+    onSnoozeLive: (askId, live) => {
+      own.mark(askId, live);
+      onSnoozeLive(askId, live);
+    },
   };
 }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 
@@ -633,5 +633,159 @@ describe("the reading pane", () => {
       () => within(inPlace() as HTMLElement).queryAllByText("Which release path?").length === 0
     );
     expect(within(inPlace() as HTMLElement).getAllByText("Root").length).toBeGreaterThan(0);
+  });
+
+  /** The reader's Inbox read again, as an event from the server has it read. */
+  const readAgain = (client: Awaited<ReturnType<typeof draw>>) =>
+    act(async () => {
+      await client.invalidateQueries();
+    });
+  const rowLeftLine = () => document.querySelector("[data-inbox-row-left]")?.textContent;
+  const share = () =>
+    screen
+      .getByRole("separator", { name: "Resize the reading pane" })
+      .getAttribute("aria-valuenow");
+
+  test("INB-135 from 1024 px the line between the list and the pane moves with the arrows while it has the focus, Enter puts it back, and the browser keeps the share", async () => {
+    at(1440);
+    await draw("/");
+    await screen.findAllByText("Which release path?");
+    expect(share()).toBe("60");
+    // Away from the line, the arrows are the page's.
+    key("ArrowLeft");
+    expect(share()).toBe("60");
+    settle(() => screen.getByRole("separator").focus());
+    key("ArrowLeft");
+    await waitFor(() => share() === "62");
+    key("ArrowRight");
+    key("ArrowRight");
+    await waitFor(() => share() === "58");
+    key("Enter");
+    await waitFor(() => share() === "60");
+    for (let press = 0; press < 15; press += 1) key("ArrowLeft");
+    await waitFor(() => share() === "80");
+    for (const view of mounted.splice(0)) view.unmount();
+    await draw("/");
+    await screen.findAllByText("Which release path?");
+    expect(share()).toBe("80");
+  });
+
+  test("INB-117 l moves the focus into the pane beside the list", async () => {
+    wideStepping();
+    await draw("/");
+    const scroller = await within(
+      (await screen.findByRole("complementary", { name: "Reading pane" })) as HTMLElement
+    ).findByTestId("inbox-pane-scroller");
+    key("l");
+    expect(document.activeElement).toBe(scroller);
+  });
+
+  test("INB-117 under 1024 px l does nothing on the list, and moves the focus into the row read in its place", async () => {
+    at(900);
+    holdReads("/api/v1/issues/:key", "/api/v1/issues/:key/comments");
+    await draw("/");
+    await screen.findByText("Which release path?");
+    expect(key("l")).toBe(false);
+    await userEvent.click(rowButton("Which release path?") as HTMLElement);
+    const opened = await screen.findByRole("region", { name: "Reading pane" });
+    settle(() => within(opened).getByRole("button", { name: "Back to the Inbox list" }).focus());
+    key("l");
+    expect(document.activeElement).toBe(within(opened).getByTestId("inbox-pane-scroller"));
+  });
+
+  test("INB-318 in the list's place a snooze from the head opens the next row, and says nothing", async () => {
+    at(900);
+    holdReads("/api/v1/issues/:key", "/api/v1/issues/:key/comments");
+    const served = [...ASKS];
+    answerRequests(
+      http.put("/api/v1/me/asks/:id/snooze", async ({ params, request }) => {
+        const { snoozed_until } = (await request.json()) as { snoozed_until: string };
+        const at = served.findIndex((row) => row.id === params.id);
+        served[at] = { ...(served[at] as InboxRow), snoozed_until };
+        return json({ snoozed_until });
+      })
+    );
+    await draw("/", served);
+    await screen.findByText("Which release path?");
+    await userEvent.click(rowButton("Which release path?") as HTMLElement);
+    const opened = await screen.findByRole("region", { name: "Reading pane" });
+    const snooze = within(opened).getByRole("combobox", { name: /^Snooze/ });
+    await userEvent.selectOptions(snooze, "tomorrow");
+    // The next row is the thread, whose view shows its head while its issue's read is held.
+    await waitFor(() => within(inPlace() as HTMLElement).queryAllByText("Root").length > 0);
+    expect(within(inPlace() as HTMLElement).queryAllByText("Which release path?")).toHaveLength(0);
+    expect(rowLeftLine()).toBe("");
+  });
+
+  test("INB-318 INB-175 in the list's place under Unassigned, Assign to me opens the next row at the press", async () => {
+    at(900);
+    holdReads("/api/v1/issues/:key", "/api/v1/issues/:key/comments");
+    // The write stays out for the rest of the test.
+    answerRequests(http.patch("/api/v1/issues/:key", () => new Promise<Response>(() => {})));
+    const free = (id: string, question: string, key: string) =>
+      ask(id, question, { issue: { assignee: null, key, title: question }, issue_key: key });
+    await draw(
+      "/?assignee=unassigned",
+      [
+        free("free-a", "Who takes the build?", "CORE-5"),
+        free("free-b", "Who takes the docs?", "CORE-6"),
+      ],
+      []
+    );
+    await screen.findByText("Who takes the build?");
+    await userEvent.click(rowButton("Who takes the build?") as HTMLElement);
+    const opened = await screen.findByRole("region", { name: "Reading pane" });
+    await userEvent.click(
+      await within(opened).findByRole("button", { name: "Assign CORE-5 to me" })
+    );
+    await waitFor(
+      () => within(inPlace() as HTMLElement).queryAllByText("Who takes the docs?").length > 0
+    );
+    expect(within(inPlace() as HTMLElement).queryAllByText("Who takes the build?")).toHaveLength(0);
+    expect(rowLeftLine()).toBe("");
+  });
+
+  test("INB-319 INB-321 a row read in the list's place that the server drops brings the list back with the line, until the next key", async () => {
+    at(900);
+    holdReads("/api/v1/issues/:key", "/api/v1/issues/:key/comments");
+    const served = [...ASKS];
+    const { client } = await drawAnswered("/", {
+      inbox: () => served,
+      replies: () => [UNREAD_THREAD],
+      credentialRequests: () => [],
+    });
+    await screen.findByText("Is the retry fixed?");
+    await userEvent.click(rowButton("Is the retry fixed?") as HTMLElement);
+    await screen.findByRole("region", { name: "Reading pane" });
+    served.splice(
+      served.findIndex((row) => row.id === "agents"),
+      1
+    );
+    await readAgain(client);
+    await waitFor(() => inPlace() === null);
+    expect(screen.getByRole("heading", { name: "Inbox" })).toBeTruthy();
+    expect(screen.queryByText("Is the retry fixed?")).toBeNull();
+    expect(rowLeftLine()).toBe("This item left your Inbox.");
+    expect(document.querySelector("[data-inbox-row-left]")?.getAttribute("role")).toBe("status");
+    await userEvent.keyboard("j");
+    await waitFor(() => rowLeftLine() === "");
+  });
+
+  test("INB-319 a row read in the list's place that leaves only the filter brings the list back with no line", async () => {
+    at(900);
+    holdReads("/api/v1/issues/:key", "/api/v1/issues/:key/comments");
+    const served = [...ASKS];
+    const { client } = await drawAnswered("/?urgency=high", {
+      inbox: () => served,
+      replies: () => [UNREAD_THREAD],
+      credentialRequests: () => [],
+    });
+    await screen.findByText("Which release path?");
+    await userEvent.click(rowButton("Which release path?") as HTMLElement);
+    await screen.findByRole("region", { name: "Reading pane" });
+    served[0] = { ...(served[0] as InboxRow), urgency: "low" };
+    await readAgain(client);
+    await waitFor(() => inPlace() === null);
+    expect(rowLeftLine()).toBe("");
   });
 });

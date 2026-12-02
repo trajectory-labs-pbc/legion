@@ -14,6 +14,7 @@ import {
   isOwnList,
   LATER_GROUP_KEY,
   matchesInboxSearch,
+  rowId,
   sectionOf,
   sectionTitles,
   sortRows,
@@ -40,6 +41,8 @@ export interface InboxList {
   groups: readonly InboxGroup[];
   /** Every row the list could hold before the address narrows it. */
   candidates: readonly InboxListRow[];
+  /** Whether the row with this id is in the reader's Inbox, whatever the address narrows. */
+  inInbox: (id: string) => boolean;
   own: boolean;
   /** The signed-in person's login. */
   viewer: string;
@@ -144,6 +147,9 @@ export function inboxList({
   const context = { now, titles: sectionTitles(selection, viewer), viewer };
   return {
     candidates,
+    inInbox: (id) =>
+      asks.some((ask) => ask.id === id) ||
+      threads.some((thread) => rowId({ kind: "thread", thread }) === id),
     groups:
       address.group === "needs-you"
         ? needsYouGroups(sorted, context)
