@@ -667,3 +667,33 @@ test("MLP-19 a Dispatch sign-in looked up once approved names what it asked for,
     restore();
   }
 });
+
+// The refusal names its scope only in its message, so the page can tie it to no box.
+test("MLP-21 a Dispatch sign-in's approval refused for a scope shows under the decision buttons and marks no box", async () => {
+  const user = userEvent.setup();
+  const refusal = 'the scope "triage" is not consentable';
+  const { restore } = stubSignIn(pendingRecord({ dispatch_scopes: ["person", "triage"] }), () =>
+    Promise.reject(new ApiError(400, { code: "SCOPE_NOT_CONSENTABLE", error: refusal }))
+  );
+  try {
+    renderPage();
+    await lookUpCode(user);
+
+    const person = await screen.findByRole("checkbox", { name: "Act as you" });
+    const triage = screen.getByRole("checkbox", { name: "triage" });
+    await user.click(triage);
+    const approve = screen.getByRole("button", { name: "Approve" });
+    await user.click(approve);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(refusal);
+    expect(alert.parentElement).toContainElement(approve);
+    expect(approve.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const box of [person, triage]) {
+      expect(box).not.toHaveAttribute("aria-invalid");
+      expect(box).not.toHaveAccessibleDescription(/not consentable/);
+    }
+  } finally {
+    restore();
+  }
+});
