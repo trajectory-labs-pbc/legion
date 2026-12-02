@@ -18,7 +18,7 @@ export { isDecisionAsk } from "@upstream-dispatch/features/inbox/ask-decision";
 export { createDraftStore, DRAFT_KEPT_UNITS } from "@upstream-dispatch/features/inbox/draft-store";
 export { issueAsk } from "@upstream-dispatch/features/inbox/inbox-fixture";
 export { UnreadDot } from "@upstream-dispatch/features/project/UnreadDot";
-// Functions of the reference preview's modules; a widget file gives only marked components, or a name `UNMARKED` lists.
+// Functions of the reference preview's module; a widget file gives only marked components, or a name `UNMARKED` lists.
 export { closeRefPreview } from "@upstream-dispatch/features/refs/RefPreview";
 export { referenceTriggerProps } from "@upstream-dispatch/features/refs/reference-trigger";
 export { replyRow } from "@upstream-dispatch/features/threads/replies-fixture";

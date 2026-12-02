@@ -471,8 +471,8 @@
     "copy": "src/features/machine-login/decision-buttons.tsx",
     "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
     "sha256": "f5256c118d1e93ae1e3b7a4466f961e08254382192d8f339d0e5d04f59da24f8",
-    "outcome": "ported",
-    "reason": "95a0c9cc0 moves theme imports to theme/shell-classes and signInScopes to @legion/contracts/dispatch-api-constants; the fork copy draws with packages/ui and reads the logic through the seam, so nothing to port"
+    "outcome": "closed",
+    "reason": "95a0c9cc0 moves only theme imports to theme/shell-classes; the fork copy draws with packages/ui"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/CredentialRecordFacts.tsx",
@@ -480,8 +480,8 @@
     "copy": "src/features/machine-login/record-facts.tsx",
     "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
     "sha256": "1b2922276f895711036c4714cebef273ee4cbf3dec82310dedf06eeb512ac5b0",
-    "outcome": "ported",
-    "reason": "95a0c9cc0 moves theme imports to theme/shell-classes and signInScopes to @legion/contracts/dispatch-api-constants; the fork copy draws with packages/ui and reads the logic through the seam, so nothing to port"
+    "outcome": "closed",
+    "reason": "95a0c9cc0 moves only imports: theme names to theme/shell-classes and signInScopes to @legion/contracts/dispatch-api-constants; the fork copy draws with packages/ui and reads the logic through the seam"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/MachineLoginPage.tsx",
@@ -489,8 +489,8 @@
     "copy": "src/features/machine-login/machine-login-page.tsx",
     "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
     "sha256": "a30571698e0a1c47ad6bf3e1c76ae9cc3d56033d99fa0cd4844491b0f2fe08fd",
-    "outcome": "ported",
-    "reason": "95a0c9cc0 moves theme imports to theme/shell-classes and signInScopes to @legion/contracts/dispatch-api-constants; the fork copy draws with packages/ui and reads the logic through the seam, so nothing to port"
+    "outcome": "closed",
+    "reason": "95a0c9cc0 moves only imports: theme names to theme/shell-classes and signInScopes to @legion/contracts/dispatch-api-constants; the fork copy draws with packages/ui and reads the logic through the seam"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/MachineLoginRoute.tsx",
@@ -507,8 +507,8 @@
     "copy": "src/features/machine-login/machine-logins.tsx",
     "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
     "sha256": "80185a7fdb659b4a3c84f5f879dc43d29ef5390355e16f52c5784227c3a8a27b",
-    "outcome": "ported",
-    "reason": "95a0c9cc0 moves theme imports to theme/shell-classes and signInScopes to @legion/contracts/dispatch-api-constants; the fork copy draws with packages/ui and reads the logic through the seam, so nothing to port"
+    "outcome": "closed",
+    "reason": "95a0c9cc0 moves only imports: theme names to theme/shell-classes and signInScopes to @legion/contracts/dispatch-api-constants; the fork copy draws with packages/ui and reads the logic through the seam"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/RevocableList.tsx",
@@ -516,8 +516,8 @@
     "copy": "src/features/machine-login/machine-logins.tsx",
     "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
     "sha256": "cf3eb36e9f16f2dc1b5ca1a23e767a78da5723bdc9a1978fd9d24dd84d8e3a14",
-    "outcome": "ported",
-    "reason": "95a0c9cc0 moves theme imports to theme/shell-classes and signInScopes to @legion/contracts/dispatch-api-constants; the fork copy draws with packages/ui and reads the logic through the seam, so nothing to port"
+    "outcome": "closed",
+    "reason": "95a0c9cc0 moves only theme imports to theme/shell-classes; the fork copy draws with packages/ui"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/pending.ts",
@@ -554,8 +554,8 @@
     "copy": "src/features/not-found/not-found.tsx",
     "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
     "sha256": "f8b167e8619ab64dadc84a9b6c3329a3745899418111afe6bdb257025388f7f3",
-    "outcome": "ported",
-    "reason": "95a0c9cc0 moves a theme import to theme/shell-classes; the fork page draws with packages/ui, so nothing to port"
+    "outcome": "closed",
+    "reason": "95a0c9cc0 moves only theme imports to theme/shell-classes; the fork copy draws with packages/ui"
   },
   {
     "file": "packages/dispatch/web/src/features/sidebar/Sidebar.tsx",
