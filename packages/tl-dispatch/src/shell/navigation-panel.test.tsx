@@ -82,13 +82,19 @@ describe("NavigationPanel", () => {
 
   test("the account's menu opens the reader's own page, and marks each row's icon inline-start", async () => {
     const container = mount(panel({}));
-    const signOut = await openAccount(container);
-    const page = menuItemNamed("Your page");
-    expect(page?.getAttribute("href")).toBe("/people/reader");
+    await openAccount(container);
+    expect(menuItemNamed("Your page")?.getAttribute("href")).toBe("/people/reader");
     // The menu gives every other row the icon's room only for a marked icon.
     expect(
-      [page, signOut].map((row) => row?.querySelector("svg")?.getAttribute("data-icon"))
-    ).toEqual(["inline-start", "inline-start"]);
+      [...document.body.querySelectorAll('[role="menuitem"]')].map((row) => [
+        row.textContent,
+        row.querySelector("svg")?.getAttribute("data-icon"),
+      ])
+    ).toEqual([
+      ["Your page", "inline-start"],
+      ["Flags", "inline-start"],
+      ["Sign out", "inline-start"],
+    ]);
   });
 
   test("while a sign-out is out, the account shows it is busy", () => {
