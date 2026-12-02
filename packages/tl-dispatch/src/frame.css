@@ -7,9 +7,11 @@
   }
 }
 
-/* Under a mouse the navigation and the panel's top row keep their own size too. */
+/* Under a mouse the navigation, the panel's top row and the Inbox's peek keep their own size
+   too, the peek's as beside the list from 1280 px. */
 @media (max-width: 1279px) and (pointer: fine) {
-  :is([data-slot="nav-surface"], [data-testid="panel-header"]) :is(button, a:not(.prose a)) {
+  :is([data-slot="nav-surface"], [data-testid="panel-header"], [data-inbox-peek])
+    :is(button, a:not(.prose a)) {
     min-width: revert-layer;
     min-height: revert-layer;
   }

@@ -84,14 +84,7 @@ test("the New Inbox flag turns the new Inbox on, which stays after a reload, and
   const actions = await paletteActions(page, "flags");
   await runWithKeys(page, actions.getByRole("option", { exact: true, name: "Flags" }));
   await expect(newInboxSwitch(page)).toHaveAttribute("aria-checked", "false");
-  for (const colorScheme of SCHEMES) {
-    await page.emulateMedia({ colorScheme });
-    await page.screenshot({
-      animations: "disabled",
-      path: testInfo.outputPath(`flags-dialog-1440-${colorScheme}.png`),
-    });
-  }
-  await page.emulateMedia({ colorScheme: "light" });
+  await keep(page, testInfo, "flags-dialog-1440");
   await newInboxSwitch(page).click();
   await expect(newInboxSwitch(page)).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("Escape");
@@ -181,13 +174,7 @@ test("the New Inbox flag turns the new Inbox on, which stays after a reload, and
   await page.mouse.wheel(0, -4000);
   for (const width of WIDTHS) {
     await page.setViewportSize({ height: 900, width });
-    for (const colorScheme of SCHEMES) {
-      await page.emulateMedia({ colorScheme });
-      await page.screenshot({
-        animations: "disabled",
-        path: testInfo.outputPath(`inbox-preview-${width}-${colorScheme}.png`),
-      });
-    }
+    await keep(page, testInfo, `inbox-preview-${width}`);
   }
   // Later open, under the pointer: the band's hover, the snoozed row, and above it the end of
   // "Needs you" with its Show more.
@@ -202,15 +189,8 @@ test("the New Inbox flag turns the new Inbox on, which stays after a reload, and
     main(page).getByRole("button", { name: "Show 2 more in Needs you" })
   ).toBeInViewport();
   await fold.hover();
-  for (const colorScheme of SCHEMES) {
-    await page.emulateMedia({ colorScheme });
-    await page.screenshot({
-      animations: "disabled",
-      path: testInfo.outputPath(`inbox-preview-later-open-1440-${colorScheme}.png`),
-    });
-  }
+  await keep(page, testInfo, "inbox-preview-later-open-1440");
   await fold.click();
-  await page.emulateMedia({ colorScheme: "light" });
 
   // The account menu's Flags, then the switch by keyboard: Tab to it and Space.
   const account = page.getByRole("button", { name: /^Signed in as/ });
@@ -334,6 +314,9 @@ test("below 1280 px a row opens in the peek, which fills a phone's screen, and t
   await runner().click();
   await expect(peek).toBeVisible();
   expect((await peek.boundingBox())?.width).toBe(480);
+  // The focus starts on the peek, and under a mouse its close control keeps its 28 px.
+  await expect(peek).toBeFocused();
+  expect((await close.boundingBox())?.height).toBe(28);
   await keep(page, testInfo, "peek-1024");
   await page.keyboard.press("Escape");
   await expect(peek).toHaveCount(0);
