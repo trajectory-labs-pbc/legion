@@ -486,8 +486,9 @@ const REFUSED: readonly RefusedControl[] = [
     'const EDGE = { "!border-l-0": on };\n<p className={cn("border-l-4 border-primary", EDGE)} />;',
     "coloured left border",
   ],
-  // `border-inline` and its width set the left edge, and a reset of the right edge is not read, so
-  // a `border-inline` rule is refused even where a right reset follows it.
+  // `border-inline` and its width set the left edge, and a right reset is not read, so a
+  // `border-inline` rule counts as a left edge whether or not a right reset follows it: the rows
+  // with no right reset draw both edges, and refusing them is an over-refusal.
   [
     "css",
     ".r { border-style: solid; border-inline-width: 4px; border-right-width: 0; border-color: var(--primary); }",
