@@ -23,6 +23,71 @@ const REFUSED: readonly RefusedControl[] = [
     'const Page = () => {\n  useEffect(() => {\n    window.addEventListener("focus", go);\n    return () => window.removeEventListener("focus", go);\n  });\n};',
     "rule 8",
   ],
+  [
+    "tsx",
+    "const Page = (() => {\n  useEffect(() => {\n    const t = setTimeout(go, 9);\n    return () => clearTimeout(t);\n  });\n}) as FC;",
+    "rule 8",
+  ],
+  [
+    "tsx",
+    "const Page = (() => {\n  useEffect(() => {\n    const t = setTimeout(go, 9);\n    return () => clearTimeout(t);\n  });\n}) satisfies FC;",
+    "rule 8",
+  ],
+  [
+    "tsx",
+    "const Page = memo(() => {\n  useEffect(() => {\n    const t = setTimeout(go, 9);\n    return () => clearTimeout(t);\n  });\n}) as FC;",
+    "rule 8",
+  ],
+  [
+    "tsx",
+    "const Page = memo(function inner() {\n  useEffect(() => {\n    const t = setTimeout(go, 9);\n    return () => clearTimeout(t);\n  });\n});",
+    "rule 8",
+  ],
+  [
+    "tsx",
+    "export default function () {\n  useEffect(() => {\n    const t = setTimeout(go, 9);\n    return () => clearTimeout(t);\n  });\n}",
+    "rule 8",
+  ],
+  [
+    "tsx",
+    "export default () => {\n  useEffect(() => {\n    const t = setTimeout(go, 9);\n    return () => clearTimeout(t);\n  });\n};",
+    "rule 8",
+  ],
+  [
+    "tsx",
+    "export default memo(() => {\n  useEffect(() => {\n    const t = setTimeout(go, 9);\n    return () => clearTimeout(t);\n  });\n});",
+    "rule 8",
+  ],
+  [
+    "tsx",
+    "function Page() {\n  useEffect(() => {\n    const t = setInterval(go, 9);\n    return () => clearInterval(t);\n  });\n}",
+    "rule 8",
+  ],
+  [
+    "tsx",
+    "function Page() {\n  useEffect(() => {\n    const frame = requestAnimationFrame(go);\n    return () => cancelAnimationFrame(frame);\n  });\n}",
+    "rule 8",
+  ],
+  [
+    "tsx",
+    "function Page() {\n  useEffect(() => {\n    observer.observe(node);\n    return () => observer.unobserve(node);\n  });\n}",
+    "rule 8",
+  ],
+  [
+    "tsx",
+    "function Page() {\n  useEffect(() => {\n    const query = matchMedia(wide);\n    query.addListener(go);\n    return () => query.removeListener(go);\n  });\n}",
+    "rule 8",
+  ],
+  [
+    "tsx",
+    "function Page() {\n  useEffect(() => {\n    const id = requestIdleCallback(go);\n    return () => cancelIdleCallback(id);\n  });\n}",
+    "rule 8",
+  ],
+  [
+    "tsx",
+    "function Page() {\n  useInsertionEffect(() => {\n    const t = setTimeout(go, 9);\n    return () => clearTimeout(t);\n  });\n}",
+    "rule 8",
+  ],
 ];
 
 const ALLOWED: readonly AllowedControl[] = [

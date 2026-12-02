@@ -122,7 +122,9 @@ A port of an upstream test keeps upstream's assertion and adds the ID. A new par
 
 A component starts no timer and adds no listener or observer in a bare effect: it calls a named hook that also cleans up, or uses a ref callback that returns its cleanup.
 
-A subscription is a listener. The design rules (`packages/tl-dispatch/tests/design-rules.ts`) refuse a bare effect in a component whose callback starts a timer, adds a listener, observes, or subscribes. A helper that the callback calls hides what it starts, so a reviewer reads those.
+A subscription is a listener. The design rules (`packages/tl-dispatch/tests/design-rules.ts`) refuse a `useEffect`, `useLayoutEffect` or `useInsertionEffect` in a component whose callback calls `setTimeout`, `setInterval`, `requestAnimationFrame`, `requestIdleCallback`, `addEventListener`, `addListener`, `subscribe` or `observe`, or constructs a class whose name ends in `Observer`. A component there is a function whose own or bound name starts with a capital, through `memo(...)`, `as` or `satisfies`, or a file's anonymous default export. The rule reads the whole callback, so it also refuses an effect that only stores a handler that makes one of those calls later.
+
+A reviewer reads the rest: a listener set by assignment, such as `query.onchange = go`, another call that starts a timer or a listener, and a helper that the callback calls, which hides what it starts.
 
 ```tsx
 // Bad

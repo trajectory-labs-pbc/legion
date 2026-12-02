@@ -49,7 +49,7 @@ import {
   unnamedDuration,
   unnamedLayer,
 } from "./theme-tokens";
-import { bare, literalText, parseScript } from "./typescript";
+import { bare, isWrapper, literalText, parseScript } from "./typescript";
 
 export interface DesignViolation {
   file: string;
@@ -785,13 +785,15 @@ function doorViolations(file: SourceFile, source: ts.SourceFile): DesignViolatio
 }
 
 // ---- A component's timers and listeners ----
-const EFFECT = new Set(["useEffect", "useLayoutEffect"]);
+const EFFECT = new Set(["useEffect", "useLayoutEffect", "useInsertionEffect"]);
 /** The calls that start a timer or add a listener, an observer or a subscription. */
 const STARTS = new Set([
   "setTimeout",
   "setInterval",
   "requestAnimationFrame",
+  "requestIdleCallback",
   "addEventListener",
+  "addListener",
   "subscribe",
   "observe",
 ]);
@@ -809,17 +811,22 @@ function startsOne(node: ts.Node): boolean {
   return ts.forEachChild(node, startsOne) === true;
 }
 
-/** The innermost function around `node` is a component: its declared or bound name is capitalised. */
+/** The innermost function around `node` is a component: its own or bound name is capitalised, or
+ *  it is the file's anonymous default export. */
 function inComponent(node: ts.Node): boolean {
   let at = node.parent;
   while (!ts.isSourceFile(at) && !ts.isFunctionLike(at)) at = at.parent;
-  if ((ts.isFunctionDeclaration(at) || ts.isFunctionExpression(at)) && at.name !== undefined) {
-    return /^[A-Z]/.test(at.name.text);
+  if (ts.isFunctionDeclaration(at)) {
+    return at.name === undefined
+      ? (ts.getCombinedModifierFlags(at) & ts.ModifierFlags.Default) !== 0
+      : /^[A-Z]/.test(at.name.text);
   }
   if (!ts.isArrowFunction(at) && !ts.isFunctionExpression(at)) return false;
-  // Through a wrapper such as `memo(…)` to the name it is bound under.
+  if (at.name !== undefined && /^[A-Z]/.test(at.name.text)) return true;
+  // Through `memo(…)`, `as FC` and the like to the name it is bound under, or to `export default`.
   let bound: ts.Node = at.parent;
-  while (ts.isCallExpression(bound) || ts.isParenthesizedExpression(bound)) bound = bound.parent;
+  while (ts.isCallExpression(bound) || isWrapper(bound)) bound = bound.parent;
+  if (ts.isExportAssignment(bound)) return true;
   return ts.isVariableDeclaration(bound) && /^[A-Z]/.test(bound.name.getText());
 }
 
