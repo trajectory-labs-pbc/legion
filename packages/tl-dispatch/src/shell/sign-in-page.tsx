@@ -16,7 +16,6 @@ export function SignInPage(): ReactNode {
       <Button
         className="mt-8"
         render={
-          // biome-ignore lint/a11y/useAnchorContent: the button gives the link its words
           <a
             href="/auth/start"
             onClick={(event) => {

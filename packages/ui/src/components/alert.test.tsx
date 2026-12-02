@@ -41,16 +41,18 @@ describe("Alert", () => {
     expect(screen.getByRole("alert").textContent).toBe("Could not load the logins.");
   });
 
-  it.each<"default" | "compact">([
-    "default",
-    "compact",
-  ])("wraps a %s alert's title, which is never cut", (size) => {
-    render(
-      <Alert size={size} variant="danger">
-        <AlertTitle>Could not approve: the request expired a minute ago.</AlertTitle>
-      </Alert>
-    );
-    const alert = screen.getByRole("alert");
-    expect(`${alert.className} ${alert.firstElementChild?.className}`).not.toContain("line-clamp");
-  });
+  it.each<"default" | "compact">(["default", "compact"])(
+    "wraps a %s alert's title, which is never cut",
+    (size) => {
+      render(
+        <Alert size={size} variant="danger">
+          <AlertTitle>Could not approve: the request expired a minute ago.</AlertTitle>
+        </Alert>
+      );
+      const alert = screen.getByRole("alert");
+      expect(`${alert.className} ${alert.firstElementChild?.className}`).not.toContain(
+        "line-clamp"
+      );
+    }
+  );
 });
