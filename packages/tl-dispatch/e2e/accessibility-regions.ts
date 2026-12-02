@@ -137,8 +137,9 @@ export const machineLogin: Region = {
   selector: MAIN,
   ready: (page) => [heading(page, "Enter machine login code")],
 };
-const revokeButton = (page: Page) =>
-  page.getByRole("button", { name: /^Revoke the machine login for worker-7\.example\.com/ });
+/** The listed login's Revoke, and the question it opens. */
+const REVOKE = /^Revoke the machine login for worker-7\.example\.com/u;
+const revokeButton = (page: Page) => page.getByRole("button", { name: REVOKE });
 const machineLoginListed: Region = {
   ...machineLogin,
   name: "machine login page with a login listed",
@@ -292,11 +293,7 @@ export const regions: readonly Region[] = [
     selector: '[role="alertdialog"]',
     open: async (page) => {
       await revokeButton(page).click();
-      await expect(
-        page.getByRole("alertdialog", {
-          name: "Revoke the machine login for worker-7.example.com?",
-        })
-      ).toBeVisible();
+      await expect(page.getByRole("alertdialog", { name: REVOKE })).toBeVisible();
     },
   },
   {
