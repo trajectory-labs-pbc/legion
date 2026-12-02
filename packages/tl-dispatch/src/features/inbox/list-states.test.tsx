@@ -19,10 +19,7 @@ function Held({ read, empty }: { read: Read<unknown>; empty?: ReactNode }): Reac
   );
 }
 
-/** The boundary for `read`, with its rows and, when given, its empty list. */
-const boundary = (read: Read<unknown>, empty?: ReactNode) => <Held empty={empty} read={read} />;
-
-const draw = (read: Read<unknown>, empty?: ReactNode) => mount(boundary(read, empty));
+const draw = (read: Read<unknown>, empty?: ReactNode) => mount(<Held empty={empty} read={read} />);
 
 /**
  * INB-28's timeline on the fake clock: a loading list's skeleton shows at 200 ms, `read` comes at
@@ -33,7 +30,7 @@ async function heldTo499(read: Read<unknown>) {
   const view = draw({ state: "loading" });
   await tick(250);
   expect(screen.getByRole("status", { name: "Loading your inbox" })).toBeDefined();
-  view.rerender(boundary(read));
+  view.rerender(<Held read={read} />);
   await tick(247);
   expect(Date.now() - start).toBe(499);
   expect(screen.getByRole("status", { name: "Loading your inbox" })).toBeDefined();
