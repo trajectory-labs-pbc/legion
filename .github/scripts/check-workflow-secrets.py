@@ -340,6 +340,7 @@ ALLOWED["SYNC_APP_PRIVATE_KEY"] = {"upstream-sync"}
 # fork-review.yaml's model job reads PRIVATE_NAME_TERMS on pull_request_target, to check the review's
 # text before it is posted. It passes only in the form a person reviewed: the sha256 of its
 # workflow's keys but jobs, and of the job, as YAML reads them, so a comment changes nothing.
+# The scripts the job runs from main are not in it: they get the review any change to main gets.
 FORK_REVIEW = (".github/workflows/fork-review.yaml", "model")
 FORK_REVIEW_SHA256 = "b1ea0e9bea4fe458af755cf58f1a3a04fda3d7337029a530ef964a21ce98e5a9"
 
