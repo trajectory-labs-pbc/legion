@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useState } from "react";
+import { type ReactNode, useCallback, useContext, useState } from "react";
 import { Link } from "react-router-dom";
 
 import type { Artifact, AskBlockArtifact, InboxRow, MyReplyRow } from "../../api/types";
@@ -9,6 +9,7 @@ import {
   secondaryButtonCompact,
   textMutedOnCanvas,
 } from "../../theme/classes";
+import { EarlierApproval } from "../ask-body/EarlierApproval";
 import { ApprovalChip } from "../doc/ApprovalChip";
 import { issuePriority } from "../issue/issue-priority";
 import { PriorityControl } from "../issue/PriorityControl";
@@ -19,8 +20,8 @@ import { InboxOwnerLink, ThreadOwnerLine } from "./AskOwnerLink";
 import { AssignToMe } from "./AssignToMe";
 import { askIssueKey } from "./ask-name";
 import { DismissControl } from "./DismissControl";
-import { EarlierApproval } from "./EarlierApproval";
 import { threadReferenceRoute } from "./list-row";
+import { PaneHead, ReadingViewSlotsContext } from "./reading-view-slots";
 import { SnoozeControl } from "./SnoozeControl";
 import { isUnassigned } from "./sections";
 import { isSnoozed } from "./snooze";
@@ -114,6 +115,10 @@ export interface ReadingPaneHeadProps {
   ask: InboxRow;
   /** The reader's own answer or review landed. */
   onAnswered: (askId: string) => void;
+  /** The reader's own Assign to me from this head started (`live`), or has stopped being in
+   *  flight or refused: the Inbox counts the row leaving its filter while the write is out, and
+   *  on the render after it ends, as the reader's own move, not as a row that left on its own. */
+  onAssignWrite: (askId: string, live: boolean) => void;
   /** Moves the column to the next block marked as changed; undefined when nothing is marked. */
   onNextChange: (() => void) | undefined;
   /** Moves the column to the decision block; undefined when the question is not one. */
@@ -147,6 +152,7 @@ export function ReadingPaneHead({
   artifact,
   ask,
   onAnswered,
+  onAssignWrite,
   onNextChange,
   onSkipToAnswer,
   onSnoozeLive,
@@ -157,8 +163,16 @@ export function ReadingPaneHead({
   // `Assigning…` and a refusal are shown by the instance that wrote rather than lost to the
   // optimistic update that takes the issue out of `isUnassigned`. The head does the same.
   const [assignLive, setAssignLive] = useState(false);
-  const onAssignLive = useCallback((_askId: string, live: boolean) => setAssignLive(live), []);
+  const onAssignLive = useCallback(
+    (askId: string, live: boolean) => {
+      onAssignWrite(askId, live);
+      setAssignLive(live);
+    },
+    [onAssignWrite]
+  );
   const { name, reads } = useControlName(ask, undefined);
+  // On a phone the two controls that move the reader in the item close More, which lies over it.
+  const slots = useContext(ReadingViewSlotsContext);
   const page = openPagePath(ask, sectionBlockId);
   const reference = itemRoute("ask", ask, ask.document);
   const approval = ask.kind === "approval" ? ask.approval : undefined;
@@ -169,7 +183,13 @@ export function ReadingPaneHead({
     approvalState !== undefined && approvalState !== "draft" && approvalState !== "approved";
 
   return (
-    <header className="flex flex-wrap items-center gap-x-2 gap-y-1">
+    <PaneHead
+      mark={
+        artifact === undefined || approval === undefined ? undefined : (
+          <ApprovalChip artifact={artifact} size="compact" />
+        )
+      }
+    >
       <InboxOwnerLink ask={ask} rowOwner />
       {page === undefined ? null : (
         <Link className={`text-sm ${linkText} ${linkHoverText}`} to={page}>
@@ -177,7 +197,7 @@ export function ReadingPaneHead({
         </Link>
       )}
       {ask.issue_key === null ? null : (
-        <PriorityControl issueKey={ask.issue_key} priority={issuePriority(ask.priority)} />
+        <PriorityControl issueKey={ask.issue_key} priority={issuePriority(ask)} />
       )}
       {ask.issue_key !== null &&
       viewer !== undefined &&
@@ -193,12 +213,26 @@ export function ReadingPaneHead({
       />
       {reference === undefined ? null : <CopyRefButton route={reference} />}
       {onSkipToAnswer === undefined ? null : (
-        <button className={secondaryButtonCompact} onClick={onSkipToAnswer} type="button">
+        <button
+          className={secondaryButtonCompact}
+          onClick={() => {
+            onSkipToAnswer();
+            slots?.closeMenu();
+          }}
+          type="button"
+        >
           Skip to the answer
         </button>
       )}
       {onNextChange === undefined ? null : (
-        <button className={secondaryButtonCompact} onClick={onNextChange} type="button">
+        <button
+          className={secondaryButtonCompact}
+          onClick={() => {
+            onNextChange();
+            slots?.closeMenu();
+          }}
+          type="button"
+        >
           Next change
         </button>
       )}
@@ -212,7 +246,7 @@ export function ReadingPaneHead({
           {approveDrawn ? null : <EarlierApproval approval={approval} />}
         </>
       )}
-    </header>
+    </PaneHead>
   );
 }
 
@@ -260,7 +294,7 @@ export function ThreadPaneHead({
           sectionBlockId ?? questionDocument.blockId
         );
   return (
-    <header className="flex flex-wrap items-center gap-x-2 gap-y-1">
+    <PaneHead>
       <ThreadOwnerLine
         className={`min-w-0 truncate text-sm font-semibold ${textMutedOnCanvas}`}
         thread={thread}
@@ -270,6 +304,6 @@ export function ThreadPaneHead({
       </Link>
       {reference === undefined ? null : <CopyRefButton route={reference} />}
       <DismissControl shown thread={thread} />
-    </header>
+    </PaneHead>
   );
 }

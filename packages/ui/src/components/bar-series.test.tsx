@@ -96,14 +96,15 @@ describe("BarSeries", () => {
     expect(stub?.getAttribute("y")).toBe("27");
   });
 
-  it.each([
-    0, 0.001,
-  ])("draws a value of %p as a one-unit bar inside the chart, in its kind", (value) => {
-    const [bar] = only({ floor: 3, points: [{ kind: "missed", label: "deploys", value }] });
-    expect(bar?.getAttribute("class")).toBe("fill-danger");
-    expect(bar?.getAttribute("y")).toBe("27");
-    expect(bar?.getAttribute("height")).toBe("1");
-  });
+  it.each([0, 0.001])(
+    "draws a value of %p as a one-unit bar inside the chart, in its kind",
+    (value) => {
+      const [bar] = only({ floor: 3, points: [{ kind: "missed", label: "deploys", value }] });
+      expect(bar?.getAttribute("class")).toBe("fill-danger");
+      expect(bar?.getAttribute("y")).toBe("27");
+      expect(bar?.getAttribute("height")).toBe("1");
+    }
+  );
 
   it("draws every bar on the floor when the scale's top is 0", () => {
     const [bar] = only({ floor: 0, points: [{ kind: "neutral", label: "none", value: 0 }] });
@@ -184,22 +185,25 @@ describe("BarSeries", () => {
   it.each([
     ["default", "h-7", "0 0 10 28", "8", "opacity-40"],
     ["lg", "h-9", "0 0 12 36", "10", "opacity-55"],
-  ] as const)("at size %p is %p high in a %p box, with bars %p wide and a partial point at %p", (size, heightClass, viewBox, barWidth, fade) => {
-    render(
-      <BarSeries
-        floor={1}
-        label="Bars"
-        points={[{ kind: "neutral", label: "today", partial: true, value: 1 }]}
-        size={size}
-      />
-    );
-    const series = screen.getByRole("img");
-    expect(series.getAttribute("class")).toContain(heightClass);
-    expect(series.getAttribute("viewBox")).toBe(viewBox);
-    const [bar] = bars(columns(series)[0]);
-    expect(bar?.getAttribute("width")).toBe(barWidth);
-    expect(bar?.getAttribute("class")).toBe(`fill-faint-foreground ${fade}`);
-  });
+  ] as const)(
+    "at size %p is %p high in a %p box, with bars %p wide and a partial point at %p",
+    (size, heightClass, viewBox, barWidth, fade) => {
+      render(
+        <BarSeries
+          floor={1}
+          label="Bars"
+          points={[{ kind: "neutral", label: "today", partial: true, value: 1 }]}
+          size={size}
+        />
+      );
+      const series = screen.getByRole("img");
+      expect(series.getAttribute("class")).toContain(heightClass);
+      expect(series.getAttribute("viewBox")).toBe(viewBox);
+      const [bar] = bars(columns(series)[0]);
+      expect(bar?.getAttribute("width")).toBe(barWidth);
+      expect(bar?.getAttribute("class")).toBe(`fill-faint-foreground ${fade}`);
+    }
+  );
 
   it("fades a partial point's bar and its empty stub, never its faint value, nor a whole point", () => {
     render(

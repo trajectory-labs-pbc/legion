@@ -9,7 +9,8 @@ import { parseScript } from "./typescript";
 export interface KeyRegistration {
   file: string;
   line: number;
-  /** The engine scope of the `useKeymap` or `register` call it is passed to, when that is a literal. */
+  /** The engine scope of the `useKeymap` or `register` call it is passed to, or of the table keymap
+   *  it sits in, when that is a literal. */
   scope: string | undefined;
   /** The binding's `id`, when it is a literal. */
   id: string | undefined;
@@ -83,9 +84,18 @@ function declaredLiteral(name: ts.Identifier): string | undefined {
   return found;
 }
 
+/** The `scope` a table keymap names beside its bindings, which upstream's table core registers in. */
+function tableScope(node: ts.Node): string | undefined {
+  const keymap = ts.isPropertyAssignment(node.parent) ? node.parent.parent : undefined;
+  if (keymap === undefined || !ts.isObjectLiteralExpression(keymap)) return undefined;
+  const scope = property(keymap, "scope");
+  return scope === undefined ? undefined : literalText(scope);
+}
+
 /**
  * The scope argument of the registering call the object sits in: a literal, `DIALOG_SCOPE`, or a
- * name declared with a literal, such as the inbox's `keymapScope = "inbox"`.
+ * name declared with a literal, such as the inbox's `keymapScope = "inbox"`; else the scope of
+ * the table keymap it sits in.
  */
 function scopeOf(node: ts.Node): string | undefined {
   for (let at: ts.Node | undefined = node.parent; at !== undefined; at = at.parent) {
@@ -103,7 +113,7 @@ function scopeOf(node: ts.Node): string | undefined {
     if (ts.isIdentifier(scope)) return declaredLiteral(scope);
     return literalText(scope);
   }
-  return undefined;
+  return tableScope(node);
 }
 
 /** Every key binding with literal keys in one file. */
@@ -164,7 +174,8 @@ export function upstreamKeyRegistrations(root = UPSTREAM_WEB): KeyRegistration[]
     if (!entry.isFile() || !/\.tsx?$/.test(entry.name) || /\.test\.tsx?$/.test(entry.name))
       continue;
     const path = join(entry.parentPath, entry.name);
-    if (NEVER_MOUNTED.has(relative(root, path))) continue;
+    const file = relative(root, path);
+    if (NEVER_MOUNTED.has(file) || file.split(sep).includes("__tests__")) continue;
     found.push(...keyRegistrations(path));
   }
   return found;

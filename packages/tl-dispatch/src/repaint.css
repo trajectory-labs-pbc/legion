@@ -563,9 +563,9 @@
    is the muted fill there and faint on the panel. Each takes the theme's border, except while a
    hover or a focus border of its own applies. */
 [class~="dark:border-slate-800"]:not(
-    [class*="hover:border-"]:hover,
-    [class*="focus:border-"]:focus
-  ) {
+  [class*="hover:border-"]:hover,
+  [class*="focus:border-"]:focus
+) {
   border-color: var(--border);
 }
 
@@ -644,7 +644,18 @@ button[class~="disabled:opacity-40"]:disabled {
   border-top-right-radius: var(--radius-xl);
 }
 
+.rounded-l-\[4px\] {
+  border-top-left-radius: var(--radius-sm);
+  border-bottom-left-radius: var(--radius-sm);
+}
+
 /* A corner the element sets at a width: there it outranks the rules above, as upstream's does. */
+@media (width < 901px) {
+  .max-\[901px\]\:rounded-none {
+    border-radius: 0;
+  }
+}
+
 @media (width < 761px) {
   .max-\[761px\]\:rounded-none {
     border-radius: 0;
@@ -695,29 +706,29 @@ button[class~="disabled:opacity-40"]:disabled {
    sheets. A surface at rest casts none: a card keeps its edge, the waiting ask its ring and the
    stuck header its bottom line, in the theme's edge width. Nor does a switch's thumb. */
 :is(.shadow-lg, .shadow-xl, [class~="shadow-[0_12px_30px_rgba(28,25,23,0.18)]"]):not(
-    [aria-modal],
-    [class*=":shadow-"]
-  ) {
+  [aria-modal],
+  [class*=":shadow-"]
+) {
   --tw-shadow: var(--shadow-popover);
 }
 
 /* The modal one is a selector of its own: inside `:is()` its weight would outrank the margin
    sheet's rule below. */
 :is(
-    .shadow-2xl,
-    [class~="shadow-[-12px_0_30px_rgba(28,25,23,0.14)]"],
-    [class~="shadow-[0_-8px_24px_rgba(15,23,42,0.08)]"],
-    [class~="shadow-[0_-10px_30px_rgba(0,0,0,0.2)]"]
-  ),
+  .shadow-2xl,
+  [class~="shadow-[-12px_0_30px_rgba(28,25,23,0.14)]"],
+  [class~="shadow-[0_-8px_24px_rgba(15,23,42,0.08)]"],
+  [class~="shadow-[0_-10px_30px_rgba(0,0,0,0.2)]"]
+),
 .shadow-xl[aria-modal] {
   --tw-shadow: var(--shadow-dialog);
 }
 
 /* The composer that answers a waiting ask also carries the resting card's shadow: its ring wins. */
 :is(.shadow-sm, [class~="shadow-[0_2px_12px_rgba(28,25,23,0.07)]"]):not(
-    [class*=":shadow-"],
-    [class~="shadow-[0_0_0_1px_var(--color-page-waiting),0_2px_12px_rgba(28,25,23,0.07)]"]
-  ),
+  [class*=":shadow-"],
+  [class~="shadow-[0_0_0_1px_var(--color-page-waiting),0_2px_12px_rgba(28,25,23,0.07)]"]
+),
 [role="switch"] .shadow-lg {
   --tw-shadow: initial;
 }
@@ -746,6 +757,7 @@ button[class~="disabled:opacity-40"]:disabled {
   --tw-shadow: 0 0 0 var(--border-width) var(--warning);
 }
 
+[class~="shadow-[0_1px_0_var(--color-page-line)]"],
 [class~="shadow-[0_1px_0_var(--color-page-line),0_6px_14px_rgba(28,25,23,0.06)]"] {
   --tw-shadow: 0 var(--border-width) 0 var(--border);
 }
