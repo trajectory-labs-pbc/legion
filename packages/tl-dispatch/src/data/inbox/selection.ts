@@ -45,6 +45,11 @@ export interface ReadingPaneSelection {
   /** The selected row's id, or undefined while none is. */
   selectedId: string | undefined;
   select: (id: string) => void;
+  /** The reader's pick of a row: from 1280 px `select`; below it, opens the row in the peek as a
+   *  new history entry, so the browser's Back closes it. */
+  open: (id: string) => void;
+  /** Closes the peek: back through the entry `open` pushed, else to the address with no `?item=`. */
+  close: () => void;
   /** Selects the row `delta` rows from the selected one, as upstream's `j` and `k` do. */
   step: (delta: 1 | -1) => void;
   /** The list's element of the selected row; null while the list draws none. */
@@ -60,7 +65,8 @@ export interface ReadingPaneSelection {
 /**
  * The reading pane's selection, with upstream's rules unchanged (`usePaneSelection`): the address
  * keeps it in `?item=`, a link to a folded Later row opens Later, and the row of an answer not yet
- * sent or not yet decided stays in the pane. Without the pane there is no selection.
+ * sent or not yet decided stays in the pane. Below 1280 px nothing is selected by itself: the
+ * row the reader opens is the selection, and `?item=` names it while the peek shows it.
  */
 export function useReadingPaneSelection({
   address,
@@ -104,13 +110,13 @@ export function useReadingPaneSelection({
     candidates,
     columns: paneShown,
     filter: { ...address, group: address.group === "needs-you" ? undefined : address.group },
-    // Upstream reads these two only below 1280 px, where this Inbox does not select (`pane`).
+    // The peek's next row and its "This item left your Inbox." line come with the split view.
     leftByReader: () => false,
     onOpenRowLeft: () => undefined,
     listRef,
     // As upstream's Inbox does: an `?item=` in a folded group opens Later.
     openFoldedBand: () => openFoldedBand(LATER_GROUP_KEY),
-    pane: paneShown,
+    pane: true,
     presented,
     rowsReady,
     snoozing,
@@ -118,6 +124,8 @@ export function useReadingPaneSelection({
   return {
     selectedId: selection.id,
     select: selection.select,
+    open: selection.open,
+    close: selection.close,
     step: selection.step,
     selectedRow: selection.selectedRow,
     subject: selection.showing(listed),

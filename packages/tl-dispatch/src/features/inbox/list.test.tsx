@@ -375,11 +375,40 @@ describe("the reading pane", () => {
     }
   });
 
-  test("INB-23 under 1280 px there is no pane, and a row is no button", async () => {
-    setWidth(1024);
+  /** The peek, below 1280 px, where the head reads the issue's subscribers, and there are none. */
+  const peek = () => screen.queryByRole("dialog", { name: "Reading pane" });
+  const narrow = (width = 1024) => {
+    setWidth(width);
+    answerReads(["/api/v1/issues/:key/subscribers"], () => json([]));
+  };
+  /** The peek, once it is open. */
+  const openPeek = async () => {
+    await waitFor(() => peek() !== null);
+    return peek() as HTMLElement;
+  };
+
+  test("INB-127 INB-304 under 1280 px there is no pane and no row is selected; a click opens the row in the peek, and Back to the Inbox list closes it", async () => {
+    narrow();
     await draw("/");
     await screen.findByText("Which release path?");
-    expect(rowButton("Which release path?")).toBeNull();
     expect(pane()).toBeNull();
+    expect(peek()).toBeNull();
+    expect(document.querySelectorAll('[aria-current="true"]')).toHaveLength(0);
+    await userEvent.click(rowButton("Is the retry fixed?") as HTMLElement);
+    const opened = await openPeek();
+    expect(within(opened).getAllByText("Is the retry fixed?").length).toBeGreaterThan(0);
+    expect(rowButton("Is the retry fixed?")?.getAttribute("aria-current")).toBe("true");
+    await userEvent.click(within(opened).getByRole("button", { name: "Back to the Inbox list" }));
+    await waitFor(() => peek() === null);
+    expect(document.querySelectorAll('[aria-current="true"]')).toHaveLength(0);
+  });
+
+  test("INB-304 Escape closes the peek", async () => {
+    narrow(390);
+    await draw("/");
+    await userEvent.click(rowButton("Which release path?") as HTMLElement);
+    await openPeek();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => peek() === null);
   });
 });

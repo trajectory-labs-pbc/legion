@@ -58,13 +58,14 @@ function InboxGroupHeader({
   );
 }
 
-/** How the list selects the row the reading pane shows; there is none while no pane shows. */
-type RowSelection = Pick<ReadingPaneSelection, "selectedId" | "select">;
+/** How the list opens the row the reading pane, or below 1280 px the peek, shows. */
+type RowSelection = Pick<ReadingPaneSelection, "selectedId" | "open">;
 
 /** What inside a row is a control of its own, and the row's content, which selects it. */
 const ROW_CONTROLS = "a, button, input, label, select, textarea";
 
-/** A row, its stored markdown read as plain words. Beside the pane, a click selects it. */
+/** A row, its stored markdown read as plain words. A click opens it: in the pane from 1280 px,
+ *  in the peek below. */
 function PlainInboxRow({
   row,
   facts,
@@ -94,14 +95,14 @@ function PlainInboxRow({
             : (event: MouseEvent) => {
                 const control =
                   event.target instanceof Element ? event.target.closest(ROW_CONTROLS) : null;
-                if (control === null || control.matches(ROW_FOCUS)) selection.select(facts.id);
+                if (control === null || control.matches(ROW_FOCUS)) selection.open(facts.id);
               }
         }
         facts={facts}
         now={now}
         owner={owner}
         preview={preview}
-        // Without the pane the row is no button, but `j` and `k` still move the focus to it.
+        // A list that opens no row draws no button, but `j` and `k` still move the focus to it.
         render={
           selection === undefined ? (
             <div tabIndex={-1} />

@@ -1,4 +1,5 @@
 import { EmptyState } from "@legion/ui/blocks/states";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@legion/ui/components/sheet";
 import { cn } from "@legion/ui/lib/utils";
 import { InboxIcon } from "lucide-react";
 import { type ComponentType, type ReactNode, useRef } from "react";
@@ -49,8 +50,9 @@ export interface UpstreamInboxParts {
 
 /**
  * The new Inbox, which the "New Inbox" flag draws: the header, upstream's credential requests and its
- * Blocked on you, the list of the address with its groups, and from 1280 px upstream's reading
- * pane beside the list, on the row a click selects. The Dismissed view comes next. The pane has
+ * Blocked on you, the list of the address with its groups, and upstream's reading pane on the row
+ * a click opens: beside the list from 1280 px, else in a 480 px peek over it, which fills the
+ * screen below 480 px. The Dismissed view comes next. The pane has
  * no Dismiss on a thread and registers no hand-on with the list yet: the page gives upstream's
  * `RowDismissContext` and `AskHandOnLiveContext` with the parts that need them.
  */
@@ -82,6 +84,16 @@ export function InboxView({
     openFoldedBand: bands.openFoldedBand,
   });
   const viewer = session.state === "ready" ? session.data.login : undefined;
+  const reading =
+    pane.subject === undefined ? null : (
+      <ReadingPane
+        onAnswered={pane.onAnswered}
+        onAssignWrite={pane.onAssignWrite}
+        onSnoozeLive={onSnoozeLive}
+        row={pane.subject}
+        viewer={viewer}
+      />
+    );
   const empty =
     list.state === "ready" && list.data.groups.length === 0
       ? emptyList({
@@ -133,7 +145,7 @@ export function InboxView({
                     }
                   : undefined
               }
-              selection={paneShown ? pane : undefined}
+              selection={pane}
             />
           ) : null}
         </InboxListBoundary>
@@ -148,28 +160,39 @@ export function InboxView({
       <div
         className={cn(
           "grid min-h-0 flex-1 xl:grid-rows-[minmax(0,1fr)]",
-          pane.subject === undefined
-            ? "grid-cols-[minmax(0,1fr)]"
-            : "grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+          paneShown && reading !== null
+            ? "grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+            : "grid-cols-[minmax(0,1fr)]"
         )}
       >
         {listColumn}
-        {pane.subject === undefined ? null : (
+        {paneShown && reading !== null ? (
           <aside
             aria-label="Reading pane"
             className="min-h-0 min-w-0 overflow-y-auto border-l border-border p-3"
             ref={paneRef}
           >
-            <ReadingPane
-              onAnswered={pane.onAnswered}
-              onAssignWrite={pane.onAssignWrite}
-              onSnoozeLive={onSnoozeLive}
-              row={pane.subject}
-              viewer={viewer}
-            />
+            {reading}
           </aside>
-        )}
+        ) : null}
       </div>
+      {paneShown ? null : (
+        <Sheet
+          onOpenChange={(next) => {
+            if (!next) pane.close();
+          }}
+          open={reading !== null}
+        >
+          <SheetContent
+            className="w-full max-w-120 gap-0 overflow-y-auto p-3 pt-12 sm:max-w-120"
+            closeLabel="Back to the Inbox list"
+          >
+            <SheetTitle className="sr-only">Reading pane</SheetTitle>
+            <SheetDescription className="sr-only">The row you opened.</SheetDescription>
+            {reading}
+          </SheetContent>
+        </Sheet>
+      )}
     </section>
   );
 }
