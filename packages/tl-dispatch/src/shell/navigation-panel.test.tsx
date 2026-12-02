@@ -131,11 +131,13 @@ describe("NavigationPanel", () => {
     expect(container.lastElementChild?.tagName).toBe("NAV");
   });
 
-  test("the account's menu says who is signed in", async () => {
+  test("the account's menu says who is signed in, then offers its page, Flags and Sign out", async () => {
     const container = mount(panel({}));
     await openAccount(container);
     const label = document.body.querySelector('[data-slot="dropdown-menu-label"]');
     expect(label?.textContent).toBe("Signed in as reader");
+    const items = [...document.body.querySelectorAll('[role="menuitem"]')];
+    expect(items.map((item) => item.textContent)).toEqual(["Your page", "Flags", "Sign out"]);
   });
 
   test("names the account on one control, which announces its menu", () => {
