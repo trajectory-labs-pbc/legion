@@ -65,7 +65,7 @@ describe("cn", () => {
     ).toEqual([]);
   });
 
-  // A caller's class replaces a part's token class of the same group, as it replaced a size.
+  // A caller's class replaces a part's token class of the same group.
   it.each(TOKENS)("merges %s with a size of its group, either way", (token, size) => {
     // A token named like the size would merge with itself: give its group in GROUPS another size.
     expect(token).not.toBe(size);
