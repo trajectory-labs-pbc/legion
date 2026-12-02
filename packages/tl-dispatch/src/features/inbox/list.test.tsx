@@ -3,11 +3,11 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 
-import { rowMark } from "@/data/inbox/selection";
 import { ROW_FOCUS } from "@/parts/list";
 import { useFlags } from "@/stores/flags";
 import type { CredentialPendingRow, InboxRow, MyReplyRow } from "@/upstream/contract";
 import { appKeymap } from "@/upstream/keys";
+import { ROW_ATTRIBUTE } from "@/upstream/logic/inbox";
 import { renderApp } from "../../../tests/app";
 import {
   INBOX_ASKS,
@@ -287,12 +287,7 @@ describe("the reading pane", () => {
         return json(ASKS);
       })
     );
-    const scrolled: Element[] = [];
-    const scroll = spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (
-      this: Element
-    ) {
-      scrolled.push(this);
-    });
+    const scroll = spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
     try {
       useFlags.getState().turn("new-inbox", true);
       mounted.push(renderApp(<InboxPage />, { path: "/?item=agents", client: signedInClient() }));
@@ -301,10 +296,9 @@ describe("the reading pane", () => {
       await waitFor(
         () => rowButton("Is the retry fixed?")?.getAttribute("aria-current") === "true"
       );
-      const [mark, id] = Object.entries(rowMark("agents"))[0] ?? [];
-      const row = document.querySelector(`[${mark}="${id}"]`);
+      const row = document.querySelector(`[${ROW_ATTRIBUTE}="agents"]`);
       expect(row).not.toBeNull();
-      await waitFor(() => scrolled.includes(row as Element));
+      await waitFor(() => scroll.mock.contexts.includes(row as Element));
     } finally {
       scroll.mockRestore();
     }
