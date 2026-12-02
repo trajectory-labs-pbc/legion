@@ -65,7 +65,7 @@ const loginName = (login: LauncherCredentialResp) =>
 /** What revoking a login ends, and what logs in again after it. */
 function revokeOutcome(login: LauncherCredentialResp): string {
   if (signInScopes(login) !== null) {
-    return "Its Dispatch sign-in ends at once. The session or tool needs a new approval.";
+    return "It ends at once, and the session or tool needs a new approval.";
   }
   if (login.person != null) {
     return "Every session it started ends at once. The pod logs in again with its token, under a new login, while the broker's BROKER_SERVICE_LOGINS names its Kubernetes account, and that login is yours while BROKER_POD_OPERATORS maps the account to you.";

@@ -637,7 +637,7 @@ test("MLS-13 a Dispatch sign-in's row names its reason, and its Revoke asks abou
       user,
       row,
       "Revoke the Dispatch sign-in for devbox.example.com?",
-      "Its Dispatch sign-in ends at once. The session or tool needs a new approval. This revokes credential cred-dispatch.",
+      "It ends at once, and the session or tool needs a new approval. This revokes credential cred-dispatch.",
       { name: "Revoke the Dispatch sign-in for devbox.example.com, credential cred-dispatch" }
     );
     await user.click(question.getByRole("button", { name: "Cancel" }));
