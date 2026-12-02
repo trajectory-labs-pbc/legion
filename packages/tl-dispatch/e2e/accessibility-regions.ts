@@ -387,8 +387,8 @@ export const signedOutRegions: readonly Region[] = [
 ];
 
 /**
- * The signed-in pages the width check reads, each at every width without what `hideLeftOut`
- * hides; the sign-in page is read from `signedOutRegions`.
+ * The pages the width check reads with a signed-in reader, each at every width without what
+ * `hideLeftOut` hides; the sign-in page is read from `signedOutRegions`.
  */
 export const forkPages: readonly Region[] = [
   { ...onInbox, name: "Inbox's frame", selector: SHELL },
