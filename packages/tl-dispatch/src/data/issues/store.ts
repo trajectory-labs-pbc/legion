@@ -43,7 +43,7 @@ export async function readOpenIssues(
   now: number
 ): Promise<OpenIssues> {
   const sinceFull = now - (previous?.fullAt ?? now);
-  // A clock correction smaller than a tick is not worth a 3.8 MB full read.
+  // A clock correction of up to one tick is not worth a full read of every open issue.
   if (
     previous?.newest === undefined ||
     sinceFull < -CHANGED_READ_EVERY_MS ||
