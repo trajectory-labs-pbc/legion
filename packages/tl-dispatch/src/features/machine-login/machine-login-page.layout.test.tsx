@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { ApiError, api } from "@/upstream/api";
 import type { RecordResponse } from "@/upstream/contract";
 import {
+  liveLoginsSection,
   lookUpCode,
   machineLogin,
   pendingRecord,
@@ -210,7 +211,7 @@ test("the policy text folds behind a marked trigger, and only the question's Rev
   stub();
   renderPage();
   const user = userEvent.setup();
-  const section = within(await screen.findByRole("region", { name: "Live logins" }));
+  const section = await liveLoginsSection();
   const revoke = await section.findByRole("button", {
     name: "Revoke the machine login for devbox.example.com, credential cred-devbox",
   });

@@ -7,7 +7,12 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { api } from "@/upstream/api";
 import type { ApproverGrantResp, LauncherCredentialResp } from "@/upstream/contract";
-import { confirmRevoke, machineLogin } from "../../../tests/machine-logins";
+import {
+  confirmRevoke,
+  liveLogins,
+  liveLoginsSection,
+  machineLogin,
+} from "../../../tests/machine-logins";
 import { MemoryNavigationProvider } from "../../../tests/navigation";
 import { answered } from "../../../tests/network";
 import {
@@ -20,14 +25,6 @@ import {
 } from "../../../tests/upstream";
 import { MachineLoginPage } from "./machine-login-page";
 import { MachineLogins } from "./machine-logins";
-
-/** The machine logins section, by its heading. */
-const liveLogins = { name: "Live logins" };
-
-/** The machine logins section, once it is drawn. */
-async function liveLoginsSection() {
-  return within(await screen.findByRole("region", liveLogins));
-}
 
 /** A row's Revoke, whose name is the row's. */
 const revoke = { name: /^Revoke the machine login for / };

@@ -15,6 +15,7 @@ import { credentialCapabilitiesQuery, machineLoginsQuery } from "@/upstream/quer
 import * as resilience from "@/upstream/shell";
 import { ErrorBoundary } from "@/upstream/shell";
 import { appTree } from "../../../tests/app";
+import { liveLoginsSection } from "../../../tests/machine-logins";
 import { answered } from "../../../tests/network";
 import { changesOutsideAct, shows } from "../../../tests/outside-act";
 import { onFakeClock, tick } from "../../../tests/upstream";
@@ -408,10 +409,9 @@ test("MLR-12 a logins list refused before the route mounts again is loading unti
   });
   const logins = spyOn(api, "getMachineLogins").mockRejectedValue(answered(403));
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const section = async () => within(await screen.findByRole("region", { name: "Live logins" }));
   try {
     renderRoute(queryClient);
-    expect((await (await section()).findByRole("alert")).textContent).toBe(
+    expect((await (await liveLoginsSection()).findByRole("alert")).textContent).toBe(
       "You cannot see machine logins."
     );
     cleanup();
@@ -421,7 +421,7 @@ test("MLR-12 a logins list refused before the route mounts again is loading unti
     logins.mockReturnValue(again.promise);
     const asked = logins.mock.calls.length;
     renderRoute(queryClient);
-    const shown = await section();
+    const shown = await liveLoginsSection();
     expect(logins.mock.calls.length).toBeGreaterThan(asked);
     expect(shown.queryByRole("alert")).toBeNull();
     expect(shown.queryByRole("button", { name: "Retry" })).toBeNull();

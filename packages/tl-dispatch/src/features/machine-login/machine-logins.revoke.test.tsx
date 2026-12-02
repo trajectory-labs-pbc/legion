@@ -9,7 +9,12 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import userEvent from "@testing-library/user-event";
 import { ApiError, api, NetworkError } from "@/upstream/api";
 import { stoppedWriteNote } from "@/upstream/writes";
-import { confirmRevoke, machineLogin } from "../../../tests/machine-logins";
+import {
+  confirmRevoke,
+  liveLogins,
+  liveLoginsSection,
+  machineLogin,
+} from "../../../tests/machine-logins";
 import {
   keyedAttempt,
   realClock,
@@ -19,7 +24,6 @@ import {
 } from "../../../tests/upstream";
 import { MachineLogins } from "./machine-logins";
 
-const heading = "Live logins";
 const empty = "No live machine logins.";
 /** The listed row as the section's sentences of its revoke name it. */
 const name = "the machine login for devbox.example.com, credential cred-devbox";
@@ -81,7 +85,7 @@ async function renderSection(): Promise<HTMLElement> {
       <MachineLogins />
     </QueryClientProvider>
   );
-  const region = within(await screen.findByRole("region", { name: heading }));
+  const region = await liveLoginsSection();
   return region.findByRole("button", revoke);
 }
 
@@ -197,7 +201,7 @@ test("RVL-04 a refused revoke's line goes once its row leaves the list", async (
         <MachineLogins />
       </QueryClientProvider>
     );
-    const region = within(await screen.findByRole("region", { name: heading }));
+    const region = await liveLoginsSection();
     await user.click(await region.findByRole("button", revoke));
     await confirmRevoke(user);
     const line = `Couldn't revoke ${name} — ${refusal}`;
@@ -220,7 +224,7 @@ test("RVL-05 a revoke refreshes the list, so the revoked row leaves it", async (
   try {
     await user.click(await renderSection());
     await confirmRevoke(user);
-    const region = within(screen.getByRole("region", { name: heading }));
+    const region = within(screen.getByRole("region", liveLogins));
     expect(await region.findByText(empty)).toBeDefined();
     expect(region.queryByRole("button", revoke)).not.toBeInTheDocument();
     expect(stubs.revokeCalls()).toEqual([[rowId, keyedAttempt]]);
@@ -376,7 +380,7 @@ test("RVL-06 a revoke the reader stopped says it may have been made", async () =
         <MachineLogins />
       </QueryClientProvider>
     );
-    const region = within(await screen.findByRole("region", { name: heading }));
+    const region = await liveLoginsSection();
     await user.click(await region.findByRole("button", revoke));
     await confirmRevoke(user);
     await stopTheLateWrite(queryClient);
