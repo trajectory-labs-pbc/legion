@@ -293,7 +293,11 @@ def check(root):
             if not names:
                 continue
             listed = ", ".join(sorted(names))
-            if untrusted == ["pull_request_target"] and fork_review_reads(path, name, document, job, names):
+            if (path, name) == FORK_REVIEW and names == {"PRIVATE_NAME_TERMS"}:
+                gap = fork_review_gap(document, job)
+                if gap is not None:
+                    problems.append(f"{where}: names stored secret {listed}, which this fork admits only in the "
+                                    f"form a person reviewed, but {gap}")
                 continue
             if untrusted:
                 if path == SCANNER_PATH and name == SCANNER_JOB and names <= {"PRIVATE_NAME_TERMS"}:
@@ -333,45 +337,31 @@ def check(root):
 # This fork's own jobs, apart from upstream's lines. fork-sync.yaml's job reads the sync App's key
 # from the upstream-sync Environment, which admits main only.
 ALLOWED["SYNC_APP_PRIVATE_KEY"] = {"upstream-sync"}
-FORK_REVIEW_PATH = ".github/workflows/fork-review.yaml"
-FORK_REVIEW_RUN = re.compile(r"\.github/scripts/fork-review\.sh [a-z]+")
-FORK_REVIEW_SCAN = ".github/scripts/fork-review.sh scan"
-PINNED_ACTION = re.compile(r"[\w.-]+/[\w./-]+@[0-9a-f]{40}")
+# fork-review.yaml's model job reads PRIVATE_NAME_TERMS on pull_request_target, to check the review's
+# text before it is posted. It passes only in the form a person reviewed: the sha256 of its
+# workflow's keys but jobs, and of the job, as YAML reads them, so a comment changes nothing.
+FORK_REVIEW = (".github/workflows/fork-review.yaml", "model")
+FORK_REVIEW_SHA256 = "b1ea0e9bea4fe458af755cf58f1a3a04fda3d7337029a530ef964a21ce98e5a9"
 
 
-def fork_review_reads(path, name, document, job, names):
-    """Whether the job is fork-review.yaml's model job in its shape, the fork's one pull-request job
-    that reads PRIVATE_NAME_TERMS. Its caller checks that the workflow runs on pull_request_target
-    alone, so GitHub takes it from main. Each step runs main's fork-review.sh, or an action pinned to
-    a commit, with no shell, working directory, container or defaults. No checkout names a ref or a
-    repository, so main's commit is the tree that runs and the pull request's files are only read.
-    The list reaches one step alone, fork-review.sh scan, which checks the review's text before the
-    review leaves the job."""
-    if (path, name) != (FORK_REVIEW_PATH, "model") or names != {"PRIVATE_NAME_TERMS"}:
-        return False
-    if {"container", "services", "defaults"} & (set(job) | set(document)):
-        return False
-    shared = {key: value for key, value in document.items() if key not in ("jobs", "on", True)}
-    steps = job.get("steps")
-    rest = {key: value for key, value in job.items() if key != "steps"}
-    if set(stored_names([shared, rest])) - {"GITHUB_TOKEN"} or not isinstance(steps, list):
-        return False
-    readers = []
-    for step in steps:
-        if not isinstance(step, dict) or {"shell", "working-directory"} & set(step):
-            return False
-        if "run" in step:
-            if "uses" in step or not FORK_REVIEW_RUN.fullmatch(str(step["run"]).strip()):
-                return False
-        elif not PINNED_ACTION.fullmatch(str(step.get("uses", "")).strip()):
-            return False
-        checkout = str(step.get("uses", "")).startswith("actions/checkout@")
-        if checkout and {"ref", "repository"} & set(step.get("with") or {}):
-            return False
-        if set(stored_names(step)) - {"GITHUB_TOKEN"}:
-            readers.append(step)
-    return (len(readers) == 1 and str(readers[0].get("run", "")).strip() == FORK_REVIEW_SCAN
-            and (readers[0].get("env") or {}).get("PRIVATE_NAME_TERMS") == TERMS)
+def fork_review_gap(document, job):
+    """None where fork-review.yaml's model job is in its reviewed form, else what to do."""
+    import hashlib
+
+    def plain(value):
+        # YAML reads `on` as True; json sorts string keys only.
+        if isinstance(value, dict):
+            return {str(key): plain(child) for key, child in value.items()}
+        if isinstance(value, list):
+            return [plain(child) for child in value]
+        return value
+
+    shape = [{key: value for key, value in document.items() if key != "jobs"}, job]
+    digest = hashlib.sha256(json.dumps(plain(shape), sort_keys=True).encode()).hexdigest()
+    if digest == FORK_REVIEW_SHA256:
+        return None
+    return (f"the workflow or the job changed (sha256 {digest}); read the change, and if no step that runs "
+            f"code the pull request controls can reach the list, set FORK_REVIEW_SHA256 to that value")
 
 
 def main():

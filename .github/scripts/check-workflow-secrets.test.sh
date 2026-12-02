@@ -314,7 +314,7 @@ one sync-key-release fork-sync.yaml "$(workflow schedule "$release" "secrets.SYN
 check "SYNC_APP_PRIVATE_KEY on release: exits 1" "$(is "$status" 1)"
 check "says where it is read" "$(contains "$out" 'SYNC_APP_PRIVATE_KEY is read only on the Environment upstream-sync')"
 
-echo "case: the fork's review job reads the term list in its shape alone"
+echo "case: the fork's review job reads the term list in its reviewed form alone"
 review_file="$repo_root/.github/workflows/fork-review.yaml"
 # review <name> [<old> <new>]: the repository's fork-review.yaml, changed once, checked.
 review() {
@@ -326,25 +326,30 @@ review() {
 }
 review review-as-is
 check "the repository's fork-review.yaml as it is: exits 0" "$(is "$status" 0)"
-m=0
-# review_refuses <label> <old> <new>: one change the check refuses as any pull request's job.
+review review-comment $'jobs:\n' $'# A comment.\njobs:\n'
+check "a comment added: exits 0" "$(is "$status" 0)"
+n=0
+# review_refuses <label> <old> <new>: one change, refused with the new form's hash.
 review_refuses() {
-  m=$((m + 1))
-  review "review-$m" "$2" "$3"
+  n=$((n + 1))
+  review "review-$n" "$2" "$3"
   check "$1: exits 1" "$(is "$status" 1)"
-  check "$1: says why" "$(contains "$out" 'job model: names stored secret PRIVATE_NAME_TERMS, but .*pull_request_target can start it')"
+  check "$1: names the new form's hash" \
+    "$(contains "$out" 'job model: names stored secret PRIVATE_NAME_TERMS, which this fork admits only in the form a person reviewed, but the workflow or the job changed .sha256 [0-9a-f]\{64\}.')"
 }
 review_refuses "the checkout takes the head" $'          filter: blob:none\n' \
   $'          filter: blob:none\n          ref: ${{ github.event.pull_request.head.sha }}\n'
 review_refuses "a step runs a command of its own" 'run: .github/scripts/fork-review.sh gate' \
   'run: git checkout "$HEAD_SHA" && .github/scripts/fork-review.sh gate'
-review_refuses "the scan runs in another directory" $'        run: .github/scripts/fork-review.sh scan\n' \
-  $'        working-directory: head\n        run: .github/scripts/fork-review.sh scan\n'
+review_refuses "a pinned action runs a script of its own" $'      - name: Decide whether to review\n' \
+  $'      - uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea\n        with:\n          script: core.info("x")\n      - name: Decide whether to review\n'
+review_refuses "the scan sources a file" $'          REVIEW_DIR: ${{ steps.prepare.outputs.dir }}\n' \
+  $'          REVIEW_DIR: ${{ steps.prepare.outputs.dir }}\n          BASH_ENV: ${{ steps.prepare.outputs.dir }}/head/x.sh\n'
 review_refuses "the model's step reads the list too" $'          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: \'1\'\n' \
   $'          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: \'1\'\n          TERMS: ${{ secrets.PRIVATE_NAME_TERMS }}\n'
-review_refuses "the job sets a working directory for every step" $'  model:\n    runs-on: ubuntu-24.04\n' \
-  $'  model:\n    runs-on: ubuntu-24.04\n    defaults:\n      run:\n        working-directory: head\n'
-review_refuses "the workflow runs on pull_request too" $'  pull_request_target:\n' $'  pull_request:\n  pull_request_target:\n'
+review_refuses "the workflow runs on push too" $'  pull_request_target:\n' $'  push:\n  pull_request_target:\n'
+review "review-pull-request" $'  pull_request_target:\n' $'  pull_request:\n  pull_request_target:\n'
+check "the workflow runs on pull_request too: exits 1" "$(is "$status" 1)"
 root=$(fixture review-elsewhere)
 cp "$review_file" "$root/.github/workflows/other.yaml"
 run_check "$root"

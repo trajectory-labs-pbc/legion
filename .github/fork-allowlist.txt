@@ -95,7 +95,7 @@ packages/dispatch/web/src/features/credentials/pending.ts
 .github/workflows/fork-review.yaml
 .github/workflows/fork-review-test.yaml
 
-# The stored-secret check admits the sync App's key on upstream-sync and fork-review.yaml's model
-# job in its fixed shape, the one pull-request job that reads the term list.
+# The stored-secret check admits the sync App's key on upstream-sync, and fork-review.yaml's model
+# job, the fork's one pull-request job that reads the term list, in the form a person reviewed.
 .github/scripts/check-workflow-secrets.py
 .github/scripts/check-workflow-secrets.test.sh
