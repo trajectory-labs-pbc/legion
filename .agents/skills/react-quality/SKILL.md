@@ -138,7 +138,6 @@ function PageFallback() {
 }
 
 // Good
-// packages/tl-dispatch/src/loading/page-skeleton.tsx
 function useSkeleton(waiting: boolean): boolean {
   const [shownAt, setShownAt] = useState<number>();
   useEffect(() => {
@@ -146,12 +145,7 @@ function useSkeleton(waiting: boolean): boolean {
       const timer = setTimeout(() => setShownAt(Date.now()), SKELETON_DELAY_MS);
       return () => clearTimeout(timer);
     }
-    if (!waiting && shownAt !== undefined) {
-      const left = Math.min(SKELETON_HOLD_MS, Math.max(0, shownAt + SKELETON_HOLD_MS - Date.now()));
-      const timer = setTimeout(() => setShownAt(undefined), left);
-      return () => clearTimeout(timer);
-    }
-    return undefined;
+    // ...
   }, [waiting, shownAt]);
   return shownAt !== undefined;
 }
@@ -160,6 +154,8 @@ function PageFallback() {
   return useSkeleton(true) ? <PageSkeleton /> : null;
 }
 ```
+
+The whole hook, with the hold that keeps a shown skeleton up for a moment, is in `packages/tl-dispatch/src/loading/page-skeleton.tsx`.
 
 ## Checks
 
