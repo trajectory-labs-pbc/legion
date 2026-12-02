@@ -3,18 +3,16 @@ import { type RefObject, useCallback, useRef, useState } from "react";
 import {
   type InboxListRow,
   LATER_GROUP_KEY,
+  PANE_SCROLLER_SELECTOR,
   type PlacedRow,
   ROW_ATTRIBUTE,
   sectionOf,
   usePaneSelection,
+  useReadingViewLanding,
 } from "@/upstream/logic/inbox";
 import type { InboxListAddress } from "./list";
 
 export type { InboxListRow } from "@/upstream/logic/inbox";
-
-/** From 1024 px the reading pane shows beside the list: with the sidebar open, a 300 px list
- *  beside a 460 px pane. Below, the row the reader opens takes the list's place. */
-export const SPLIT_VIEW_QUERY = "(min-width: 64rem)";
 
 /** The attribute a row's button carries, by which the selection finds it to keep it in view, and
  *  to give it the focus back when the row's view closes. */
@@ -50,12 +48,18 @@ export interface ReadingPaneSelection {
   /** The selected row's id, or undefined while none is. */
   selectedId: string | undefined;
   /** The reader's pick of a row: from 1024 px `select`; below it, opens the row in place of the
-   *  list as a new history entry, so the browser's Back brings the list back. */
+   *  list as a new history entry, so the browser's Back brings the list back, and the row's
+   *  scroller takes the focus once drawn, as upstream's view lands it. */
   open: (id: string) => void;
   /** Brings the list back: through the entry `open` pushed, else to the address with no `?item=`. */
   close: () => void;
-  /** Selects the row `delta` rows from the selected one, as upstream's `j` and `k` do. */
+  /** Selects the row `delta` rows from the selected one, as upstream's `j` and `k` do; in the
+   *  list's place the next row starts at its top. */
   step: (delta: 1 | -1) => void;
+  /** Whether a row is `delta` rows from the selected one. */
+  canStep: (delta: 1 | -1) => boolean;
+  /** Upstream's scroller of the row the pane shows; null while it draws none. */
+  scroller: () => HTMLElement | null;
   /** The list's element of the selected row; null while the list draws none. */
   selectedRow: () => HTMLElement | null;
   /** The row the pane shows, which can outlive its row in the list (an unsent answer). */
@@ -78,6 +82,7 @@ export function useReadingPaneSelection({
   groups,
   now,
   listRef,
+  paneRef,
   paneShown,
   rowsReady,
   snoozing,
@@ -90,6 +95,8 @@ export function useReadingPaneSelection({
   /** The instant the list was grouped at. */
   now: number;
   listRef: RefObject<HTMLElement | null>;
+  /** The pane, beside the list or in its place. */
+  paneRef: RefObject<HTMLElement | null>;
   paneShown: boolean;
   /** The list holds every row it will draw: the asks' read and the threads' read have landed. */
   rowsReady: boolean;
@@ -126,11 +133,27 @@ export function useReadingPaneSelection({
     rowsReady,
     snoozing,
   });
+  const open = useReadingViewLanding({
+    columns: paneShown,
+    open: selection.open,
+    openId: selection.id,
+    reach: (element, act) => act(element),
+    viewRef: paneRef,
+  });
+  const scroller = () =>
+    paneRef.current?.querySelector<HTMLElement>(PANE_SCROLLER_SELECTOR) ?? null;
   return {
     selectedId: selection.id,
-    open: selection.open,
+    open,
     close: selection.close,
-    step: selection.step,
+    // As upstream's view: its scroller outlives the row, so it goes to the top before the step.
+    step: (delta) => {
+      const box = paneShown ? null : scroller();
+      if (box !== null) box.scrollTop = 0;
+      selection.step(delta);
+    },
+    canStep: (delta) => selection.neighbour(delta) !== undefined,
+    scroller,
     selectedRow: selection.selectedRow,
     subject: selection.showing(listed),
     onAnswered: (askId) => {

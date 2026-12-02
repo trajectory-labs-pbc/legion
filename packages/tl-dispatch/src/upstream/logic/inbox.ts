@@ -105,6 +105,10 @@ export type {
 export { usePaneSelection } from "@upstream-dispatch/features/inbox/pane-selection";
 export { useFoldedGroups } from "@upstream-dispatch/features/inbox/preferences";
 export {
+  PANE_SCROLLER_SELECTOR,
+  useReadingViewLanding,
+} from "@upstream-dispatch/features/inbox/ReadingView";
+export {
   clearReplyDraft,
   reloadReplyDrafts,
   replyDraftsSignedIn,

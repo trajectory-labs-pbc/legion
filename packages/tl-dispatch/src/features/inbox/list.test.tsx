@@ -392,12 +392,10 @@ describe("the reading pane", () => {
     await userEvent.click(rowButton("Is the retry fixed?") as HTMLElement);
     const opened = await screen.findByRole("region", { name: "Reading pane" });
     expect(within(opened).getAllByText("Is the retry fixed?").length).toBeGreaterThan(0);
-    // The focus rests on the box that scrolls the row, not on its bar.
-    expect(
-      document.activeElement?.contains(
-        within(opened).getAllByText("Is the retry fixed?")[0] as HTMLElement
-      )
-    ).toBe(true);
+    // The focus rests on upstream's scroller of the row, not on its bar.
+    await waitFor(
+      () => document.activeElement === within(opened).getByTestId("inbox-pane-scroller")
+    );
     expect(screen.queryByRole("heading", { name: "Inbox" })).toBeNull();
     await userEvent.click(within(opened).getByRole("button", { name: "Back to the Inbox list" }));
     await waitFor(() => inPlace() === null);
@@ -405,7 +403,7 @@ describe("the reading pane", () => {
     expect(document.querySelectorAll('[aria-current="true"]')).toHaveLength(0);
   });
 
-  test("INB-304 in the list's place Escape in a text box first takes the focus out of it, and the next brings the list back", async () => {
+  test("INB-304 INB-313 in the list's place Escape in a text box first takes the focus out of it, and the next brings the list back", async () => {
     at(900);
     await draw("/");
     await userEvent.click(rowButton("Which release path?") as HTMLElement);
@@ -418,5 +416,24 @@ describe("the reading pane", () => {
     expect(opened.contains(document.activeElement)).toBe(true);
     key("Escape");
     await waitFor(() => inPlace() === null);
+  });
+
+  test("INB-348 in the list's place Previous row and Next row move the open row, and are off at the list's ends", async () => {
+    at(900);
+    // A thread row's view reads its issue; this test reads only the bar.
+    holdReads("/api/v1/issues/:key", "/api/v1/issues/:key/comments");
+    await draw("/");
+    await screen.findByText("Which release path?");
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-slot="list-row-content"]')];
+    expect(rows.length).toBeGreaterThan(1);
+    await userEvent.click(rows[0] as HTMLElement);
+    const opened = await screen.findByRole("region", { name: "Reading pane" });
+    const previous = within(opened).getByRole("button", { name: "Previous row" });
+    const next = within(opened).getByRole("button", { name: "Next row" });
+    expect(previous).toBeDisabled();
+    expect(next).toBeEnabled();
+    for (let step = 1; step < rows.length; step += 1) await userEvent.click(next);
+    await waitFor(() => next.hasAttribute("disabled"));
+    expect(previous).toBeEnabled();
   });
 });

@@ -175,14 +175,9 @@ test("the New Inbox flag turns the new Inbox on, which stays after a reload, and
   await page.mouse.wheel(0, -4000);
   for (const width of WIDTHS) {
     await page.setViewportSize({ height: 900, width });
-    // Below 1024 px the row picked above is read in the list's place; the list comes back.
-    if (width < 1024) {
-      await page
-        .getByRole("region", { name: "Reading pane" })
-        .getByRole("button", { name: "Back to the Inbox list" })
-        .click();
-      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-    }
+    // The row selected at once is no pick of the reader's, so below 1024 px the list stays.
+    if (width < 1024)
+      await expect(page.getByRole("region", { name: "Reading pane" })).toHaveCount(0);
     await keep(page, testInfo, `inbox-preview-${width}`);
   }
   // Later open, under the pointer: the band's hover, the snoozed row, and above it the end of
@@ -322,14 +317,14 @@ test("below 1024 px a row is read in the list's place, under a way back to it, a
   await expect(inPlace).toHaveCount(0);
   await expect(runner()).toBeVisible();
 
-  // Enter opens the focused row, and the focus rests inside its view; under a mouse the way back
+  // Enter opens the focused row, and the focus rests on its scroller; under a mouse the way back
   // keeps its own 28 px. j moves to the next row there, and Escape brings the list back on it
   // (LR3); the bar's Next and Previous move by pointer.
   await page.setViewportSize({ height: 900, width: 900 });
   await runner().focus();
   await page.keyboard.press("Enter");
   await expect(inPlace).toBeVisible();
-  expect(await inPlace.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+  await expect(inPlace.getByTestId("inbox-pane-scroller")).toBeFocused();
   expect((await back.boundingBox())?.height).toBe(28);
   await keep(page, testInfo, "in-place-900");
   await page.keyboard.press("j");

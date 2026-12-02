@@ -13,6 +13,8 @@ export type ListGroup = ListViewGroup;
 export interface ListPane {
   /** Selects the row `delta` rows from the selected one. */
   step: (delta: 1 | -1) => void;
+  /** Whether a row is `delta` rows from the selected one. */
+  canStep: (delta: 1 | -1) => boolean;
   /** The focusable part of the row the pane shows; null while the list draws none. */
   selectedRow: () => HTMLElement | null;
   /** The pane, from which `j`, `k` and Escape first bring the focus back to the selected row. */
@@ -81,8 +83,8 @@ const useListActions = defineActions(
           if (more !== undefined) onShowMore(more);
         },
       },
-      "next-row": { enabled: hasRows, run: () => move(1) },
-      "previous-row": { enabled: hasRows, run: () => move(-1) },
+      "next-row": { enabled: hasRows && (pane?.canStep(1) ?? true), run: () => move(1) },
+      "previous-row": { enabled: hasRows && (pane?.canStep(-1) ?? true), run: () => move(-1) },
       "next-row-arrow": { enabled: hasRows, when: arrows, run: () => move(1) },
       "previous-row-arrow": { enabled: hasRows, when: arrows, run: () => move(-1) },
       // Only beside the pane until a row draws its own page's link.

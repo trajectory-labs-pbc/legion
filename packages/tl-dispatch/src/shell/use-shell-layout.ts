@@ -1,7 +1,7 @@
 import { type ReactNode, type RefObject, useRef } from "react";
-import { SPLIT_VIEW_QUERY } from "@/data/inbox/selection";
 import { PageFallback } from "@/loading/page-skeleton";
 import { useAddress } from "@/navigation/hooks";
+import { useInboxFillsWindow } from "@/parts/split-view";
 import { useFlag } from "@/stores/flags";
 import type { MarginDrawer } from "@/upstream/shell";
 import {
@@ -66,16 +66,14 @@ export function useShellLayout(): ShellLayout {
   const issueFrame = newIssuePage && layout.outlineFrame === true;
   const compact = !useMediaQuery(MD_VIEWPORT_QUERY);
   const marginBeside = !useMediaQuery(UNDER_1280_QUERY);
-  const splitShown = useMediaQuery(SPLIT_VIEW_QUERY);
-  // Upstream's Inbox also fills it below the reading pane's width while the reader has a row open;
-  // the new Inbox does from 1024 px, and below on the same rule (the Inbox's view reads both too).
+  // Upstream's Inbox also fills it below the reading pane's width while the reader has a row open.
   const upstreamInboxFills = useInboxFillsViewport();
+  const newInboxFills = useInboxFillsWindow();
   const newInbox = useFlag("new-inbox");
   const detailsDrawer = useDetailsDrawer(issueFrame, layout.issue);
   const fillsViewport =
     layout.fillsViewport === true ||
-    (layout.fillsViewport === "reading-pane" &&
-      (newInbox ? splitShown || upstreamInboxFills : upstreamInboxFills));
+    (layout.fillsViewport === "reading-pane" && (newInbox ? newInboxFills : upstreamInboxFills));
   const mainRef = useRef<HTMLElement | null>(null);
   useKeyboardFit(mainRef, fillsViewport);
   useFocusMainOnPageChange(mainRef, pageIdentityOf(layout, pathname));
