@@ -124,6 +124,33 @@ describe("DropdownMenu", () => {
     expect(document.activeElement).toBe(subTrigger);
   });
 
+  it.each([
+    [undefined, false],
+    [false, false],
+    [true, true],
+  ])("with inset %p, writes data-inset only on an inset row: %p", async (inset, present) => {
+    render(
+      <DropdownMenu defaultOpen>
+        <DropdownMenuTrigger>Issue</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuGroup>
+            <DropdownMenuLabel inset={inset}>Go to</DropdownMenuLabel>
+            <DropdownMenuItem inset={inset}>Rename</DropdownMenuItem>
+          </DropdownMenuGroup>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger inset={inset}>Move to</DropdownMenuSubTrigger>
+          </DropdownMenuSub>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+    const rows = [
+      await screen.findByText("Go to"),
+      screen.getByRole("menuitem", { name: "Rename" }),
+      screen.getByRole("menuitem", { name: "Move to" }),
+    ];
+    for (const row of rows) expect(row.hasAttribute("data-inset")).toBe(present);
+  });
+
   it("keeps the menu open when a checkbox item is pressed with the pointer", async () => {
     render(
       <DropdownMenu defaultOpen>
