@@ -8,7 +8,7 @@ import type { CredentialPendingResponse, CredentialPendingRow } from "../../api/
  *  tick, per open tab, plus one each time a tab is shown again, is unremarkable broker load
  *  (`useAgents.ts` polls its own list at the same cadence, for the same reason, but the two are
  *  independent constants - nothing ties them). */
-const CREDENTIAL_POLL_INTERVAL_MS = 15_000;
+export const CREDENTIAL_POLL_INTERVAL_MS = 15_000;
 
 /** `null` is a Dispatch with no secrets broker; anything else - even an empty list - is one that
  *  answered. `enabled`, `refetchInterval` and `refetchOnWindowFocus` below all gate on this one

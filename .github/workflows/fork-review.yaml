@@ -3,7 +3,7 @@ name: Fork review
 # This repository is a fork, and this file, which upstream does not have, reviews each pull request
 # to main with upstream's own reviewer rules (packages/daemon/internal/prompts/roles/ and the
 # thermonuclear pair under skills/), so a change that is to go upstream meets upstream's review
-# first. It posts one review for each new diff and reports the verdict as the `review` check: a
+# first. It posts one review for each new head and reports the verdict as the `review` check: a
 # High finding fails it, and a Medium finding opens a thread that main's ruleset requires resolved.
 #
 # Why pull_request_target. GitHub runs main's copy of this file, with main's prompt and reviewer
@@ -13,9 +13,10 @@ name: Fork review
 # request is built or run: its tree is read as files, and the model has no shell.
 #
 # Two jobs. `model` decides whether to review (.github/scripts/fork-review.sh gate: a member's pull
-# request is reviewed, an outside author's fails with no model call, the upstream sync passes),
-# reports the verdict recorded for the same diff when there is one (`decide`), and otherwise
-# runs Claude with a read-only token and an OIDC token. It checks the review's text against the
+# request, or one an agent App named in REVIEW_AGENT_BOTS opens from a branch here, is reviewed;
+# an outside author's fails with no model call; the upstream sync passes), follows the head's
+# earlier verdict on an edit (`decide`), and otherwise runs Claude with a read-only token and an
+# OIDC token. It checks the review's text against the
 # private-name rules before anything leaves the job, because a posted review cannot be deleted.
 # `review` posts the review with the event COMMENT, sets the check and holds the only write scope.
 # It runs whatever `model` did, since a skipped required job reads as a pass.
@@ -26,16 +27,17 @@ name: Fork review
 # nothing; drafts are reviewed too. Main has no merge queue; adding one needs a `merge_group`
 # trigger here.
 #
-# A diff already reviewed is not reviewed again. After posting a review, `review` saves its verdict
-# to the cache under a key of the pull request's diff and main's reviewer files. `model` finds the
-# key and reports the same verdict with no model call, so a title or body edit, or a rebase over
-# commits that touch none of the pull request's files, neither costs a run nor draws a new verdict.
-# A run that records nothing (no review, or a refused inline comment) leaves the next run to the
-# model. The cache is main's: this event
-# reads it, and only the `review` job writes it (`cache-mode: write-only`). That job runs main's
-# scripts and saves one verdict word, which `decide` checks on restore. No branch's workflow can
-# write main's cache; a push, schedule or dispatch run on main can. An evicted key costs one more
-# review.
+# An edit is not reviewed again. It leaves the head as it was, so its run concludes as this
+# workflow's newest review of the pull request at that head did, with no model call. A retarget,
+# or no review at the head, gets a review, and so does a push. A verdict stands for its head
+# after main's reviewer rules change; a push reviews the head under the new rules.
+#
+# A check run belongs to the head commit, so a run on another pull request at the same head would
+# set this one's check. Only a run whose gate reviews, or passes the sync, writes `review`. Any
+# other run reports as `not reviewed`: a closed pull request, an author the gate does not review,
+# and a run cancelled or failed before the gate. Such a run can show on a member's pull request at
+# the same head, but it is not the required check. A member's pull request left with no `review`
+# check (its run failed before the gate, or its access could not be read) needs "Re-run all jobs".
 #
 # No `workflow_call` trigger: the federation rule cannot tell a caller's run from this file's own.
 #
@@ -59,9 +61,8 @@ permissions: {}
 jobs:
   model:
     runs-on: ubuntu-24.04
-    # It restores one verdict word, which `decide` checks, and runs nothing from the cache.
-    cache-mode: read
     timeout-minutes: 45
+    cache-mode: none
     permissions:
       contents: read
       pull-requests: read
@@ -71,8 +72,8 @@ jobs:
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     outputs:
       decision: ${{ steps.decide.outputs.decision }}
+      check: ${{ steps.gate.outputs.check }}
       reason: ${{ steps.decide.outputs.reason }}
-      key: ${{ steps.prepare.outputs.key }}
       review: ${{ steps.scan.outputs.review }}
     steps:
       # Main at the event's commit. The full history of commits gives the merge base with the
@@ -87,31 +88,24 @@ jobs:
         id: gate
         env:
           GH_TOKEN: ${{ github.token }}
+          REVIEW_AGENT_BOTS: ${{ vars.REVIEW_AGENT_BOTS }}
         run: .github/scripts/fork-review.sh gate
-
-      - name: Put the pull request's files beside the checkout and write the prompt
-        id: prepare
-        if: steps.gate.outputs.decision == 'review'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: .github/scripts/fork-review.sh prepare
-
-      - name: Look for the verdict of an earlier review of the same diff
-        id: earlier
-        if: steps.gate.outputs.decision == 'review'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: fork-review-verdict
-          key: ${{ steps.prepare.outputs.key }}
 
       - name: Decide the verdict to report
         id: decide
         env:
+          GH_TOKEN: ${{ github.token }}
           GATE_DECISION: ${{ steps.gate.outputs.decision }}
           GATE_REASON: ${{ steps.gate.outputs.reason }}
-          CACHE_HIT: ${{ steps.earlier.outputs.cache-hit }}
-          KEY: ${{ steps.prepare.outputs.key }}
+          EVENT_ACTION: ${{ github.event.action }}
         run: .github/scripts/fork-review.sh decide
+
+      - name: Put the pull request's files beside the checkout and write the prompt
+        id: prepare
+        if: steps.decide.outputs.decision == 'review'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/fork-review.sh prepare
 
       # The model reads main's tree (its working directory) and the pull request's files, and
       # nothing else: reads are allowed in those two directories alone, and denied in the runner's
@@ -160,11 +154,12 @@ jobs:
         run: .github/scripts/fork-review.sh scan
 
   review:
+    name: ${{ needs.model.outputs.check || 'not reviewed' }}
     needs: model
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
-    cache-mode: write-only
     timeout-minutes: 10
+    cache-mode: none
     permissions:
       contents: read
       pull-requests: write
@@ -186,10 +181,3 @@ jobs:
           REVIEW: ${{ needs.model.outputs.review }}
         run: .github/scripts/fork-review.sh post
 
-      # `post` writes the verdict file only after it posted a review with its threads.
-      - name: Save the verdict for this diff
-        if: ${{ !cancelled() && hashFiles('fork-review-verdict') != '' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: fork-review-verdict
-          key: ${{ needs.model.outputs.key }}

@@ -25,8 +25,7 @@ function setup(overrides: Partial<GlobalActions> = {}) {
     toggleInboxDrawer: log("inbox drawer"),
     toggleSidebar: log("sidebar"),
     toggleMargin: { label: "Toggle margin", run: log("margin") },
-    previewInbox: log("preview"),
-    leaveInboxPreview: undefined,
+    openFlags: log("flags"),
     ...overrides,
   };
   const view = render(<Harness actions={actions} />);
@@ -130,28 +129,13 @@ describe("the shell's global commands", () => {
     expect(calls).toEqual(["sign out"]);
   });
 
-  test("the palette offers the Inbox preview's two commands each only while it applies", () => {
-    const { calls, rerender } = setup();
-    const offered = () =>
-      appKeymap
-        .actions()
-        .map((action) => action.label)
-        .filter(
-          (label) => label === "Preview the new Inbox" || label === "Leave the Inbox preview"
-        );
-    expect(offered()).toEqual(["Preview the new Inbox"]);
+  test("the palette's Flags opens the flags", () => {
+    const { calls } = setup();
     appKeymap
       .actions()
-      .find((action) => action.label === "Preview the new Inbox")
+      .find((action) => action.label === "Flags")
       ?.run();
-    expect(calls).toEqual(["preview"]);
-    rerender({ previewInbox: undefined, leaveInboxPreview: () => calls.push("leave") });
-    expect(offered()).toEqual(["Leave the Inbox preview"]);
-    appKeymap
-      .actions()
-      .find((action) => action.label === "Leave the Inbox preview")
-      ?.run();
-    expect(calls).toEqual(["preview", "leave"]);
+    expect(calls).toEqual(["flags"]);
   });
 
   test("Shift+M names what it opens", () => {

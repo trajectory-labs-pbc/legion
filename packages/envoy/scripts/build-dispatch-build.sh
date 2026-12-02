@@ -14,15 +14,17 @@
 #   packages/envoy/scripts/build-dispatch-build.sh --commit <sha|tag> --resolve
 #   packages/envoy/scripts/build-dispatch-build.sh --previous-release --resolve
 #
-# --previous-release builds the newest legion-envoy-v* tag that is an ancestor of
-# `git merge-base HEAD origin/main`: the release production ran before this branch. --commit HEAD
-# builds the current branch the same way. Put <dir> under $TMPDIR. <dir> must be absent or empty,
+# --previous-release builds main's commit before this branch: `git merge-base HEAD origin/main`, or
+# its first parent when HEAD is on main. This fork tags no release, production runs a commit of
+# main, and main takes only merge commits. It pairs adjacent main commits: a deploy that skips one
+# is not checked. --commit HEAD builds the current branch the same way. Put <dir> under $TMPDIR.
+# <dir> must be absent or empty,
 # or hold a complete build of the same commit, which the script then leaves as it is. --resolve
 # builds nothing: it makes the same refusals and prints the full sha it would build, so a caller
 # can key a cache of <dir> by it before the build (CI's dispatch-two-builds job).
 #
-# <dir> then holds:
-#   src/                              the commit's archive, where the parts were built
+# It builds in <dir>/src, the commit's archive, and removes that directory once it has copied the
+# parts out of it, so a cache of <dir> holds the build alone. <dir> then holds:
 #   envoy-dispatch                    the server, built with -X main.buildCommit=<sha>
 #   web/                              the web app (packages/dispatch/web/dist), DISPATCH_WEB_DIST
 #   dispatch.js                       the `dispatch` command bundle, run as `bun dispatch.js`
@@ -98,11 +100,13 @@ if [[ -n "$previous_release" ]]; then
   git -C "$root" rev-parse --verify --quiet origin/main >/dev/null ||
     fail "this repository has no origin/main. Fetch origin/main and its tags, then run this script again."
   base=$(git -C "$root" merge-base HEAD origin/main) || fail "HEAD and origin/main have no merge base."
-  mapfile -t tags < <(git -C "$root" tag --list 'legion-envoy-v*' --sort=-v:refname --merged "$base")
-  ((${#tags[@]} > 0)) ||
-    fail "no legion-envoy-v* tag is an ancestor of the merge base $base of HEAD and origin/main. Fetch the tags, then run this script again."
-  commit=${tags[0]}
-  note "the previous release is $commit (the newest legion-envoy-v* tag in the history of $base)"
+  if [[ "$base" == "$(git -C "$root" rev-parse HEAD)" ]]; then
+    commit=$(git -C "$root" rev-parse --verify --quiet "$base^1") || fail "HEAD ($base) is on main, and this clone has no parent of it. Fetch its history, then run this script again."
+    note "the previous build is $commit, main's commit before HEAD"
+  else
+    commit=$base
+    note "the previous build is $commit, the merge base of HEAD and origin/main"
+  fi
 fi
 
 sha=$(git -C "$root" rev-parse --verify --quiet "$commit^{commit}") ||
@@ -158,6 +162,11 @@ mkdir -p -- "$out/pmdoc/testdata" "$out/pmdoc/schema" "$out/text"
 cp -R -- "$dispatch_dir/pmdoc/testdata/corpus" "$out/pmdoc/testdata/corpus"
 cp -- "$dispatch_dir/pmdoc/schema/blocks.json" "$out/pmdoc/schema/blocks.json"
 cp -R -- "$dispatch_dir/text/testdata" "$out/text/testdata"
+
+# The archive was only where the parts were built, and bun's install fills most of it. Every part
+# above is a copy out of it, so it goes before COMMIT marks the directory complete, and a cache of
+# <dir> carries the parts alone.
+rm -rf -- "$src" || fail "could not remove $src, the archive the parts of $sha were built in."
 
 printf '%s\n' "$sha" >"$out/COMMIT"
 note "built $commit ($sha) in $out"

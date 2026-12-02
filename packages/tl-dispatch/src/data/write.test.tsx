@@ -192,17 +192,20 @@ describe("useWrite", () => {
     ["403", new ApiError(403, { error: "not yours" })],
     ["404", new ApiError(404, { error: "not yours" })],
     ["409 PRIORITY_CHANGED", new ApiError(409, { code: "PRIORITY_CHANGED", error: "not yours" })],
-  ])("a write refused %s puts the server's value back, and says why with no Retry", async (_status, refusal) => {
-    const page = mountRename(() => Promise.reject(refusal));
-    await until(() => page.name() === "Alpha");
-    await settle(async () => page.rename().run("Beta"));
-    await until(() => page.rename().failure !== undefined && page.name() === "Alpha");
-    expect(page.rename()).toMatchObject({
-      failure: { text: "Could not rename AB: not yours", retry: undefined },
-      refusal,
-      unconfirmed: undefined,
-    });
-  });
+  ])(
+    "a write refused %s puts the server's value back, and says why with no Retry",
+    async (_status, refusal) => {
+      const page = mountRename(() => Promise.reject(refusal));
+      await until(() => page.name() === "Alpha");
+      await settle(async () => page.rename().run("Beta"));
+      await until(() => page.rename().failure !== undefined && page.name() === "Alpha");
+      expect(page.rename()).toMatchObject({
+        failure: { text: "Could not rename AB: not yours", retry: undefined },
+        refusal,
+        unconfirmed: undefined,
+      });
+    }
+  );
 
   test.each([
     ["422", new ApiError(422, { error: "busy" })],

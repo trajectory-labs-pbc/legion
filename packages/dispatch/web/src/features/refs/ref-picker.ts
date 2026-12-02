@@ -1,6 +1,8 @@
 import { mentionName } from "@legion/contracts";
 
+import { AGENT_LIST_REFILLING } from "../../api/client";
 import type { DisplayTree, SearchResultKind } from "../../api/types";
+import type { AgentStateWords } from "./AgentName";
 import type { TextSource } from "./text-references";
 
 /**
@@ -206,11 +208,16 @@ export interface RefPickerGroup {
   readonly rows: readonly RefPickerRow[];
 }
 
-/** The rows grouped by kind, the groups in this door's order; a kind with no row has no group. */
-export function groupRows(rows: readonly RefPickerRow[], door: RefPickerDoor): RefPickerGroup[] {
+/** The rows grouped by kind, the groups in this door's order, each under its kind's heading of
+ *  `headings`; a kind with no row has no group. */
+export function groupRows(
+  rows: readonly RefPickerRow[],
+  door: RefPickerDoor,
+  headings: RefPickerWords["headings"] = REF_PICKER_HEADINGS
+): RefPickerGroup[] {
   return kindOrder(door).flatMap((kind) => {
     const ofKind = rows.filter((row) => row.kind === kind);
-    return ofKind.length === 0 ? [] : [{ heading: REF_PICKER_HEADINGS[kind], kind, rows: ofKind }];
+    return ofKind.length === 0 ? [] : [{ heading: headings[kind], kind, rows: ofKind }];
   });
 }
 
@@ -498,3 +505,66 @@ const SEARCHED_WORDS = REF_PICKER_SEARCHED_KINDS.map((kind) => SEARCHED_KIND_WOR
  * kind, so every box says the same.
  */
 export const REF_PICKER_INSTRUCTION = `Type two characters to search ${SEARCHED_WORDS.slice(0, -1).join(", ")} and ${SEARCHED_WORDS.at(-1)}.`;
+
+/** What a role's row says after its role where no running session holds it, in the picker's own
+ *  words. It is true of every box but the ask card's answer box (`REF_PICKER_ASK_ANSWER_WORDS`):
+ *  a comment's mention of such a role is refused at once rather than kept for its next session
+ *  (`resolveDeliveryTarget` in the Go API), and every other write tells nobody it names. */
+const REF_PICKER_STOPPED_ROLE = "not running, not told";
+
+/**
+ * Every word the picker draws, by what draws it: the list's accessible name (`label`), the
+ * heading over each kind's rows, the instruction row, each kind of parts' control and the line
+ * under an opened row that holds none, the line of each listing state with no rows, the line of
+ * each state of the agent and role rows' own source, and what a role's row says of a role no
+ * running session holds (`stoppedRole`). A host that draws the picker in words of its own hands
+ * the field a table of its own: the issue page's box, through its look (`OutlineLook.picker`),
+ * and the ask card's answer box (`REF_PICKER_ASK_ANSWER_WORDS`). Every other host draws
+ * `REF_PICKER_DEFAULT_WORDS`.
+ */
+export interface RefPickerWords {
+  readonly label: string;
+  readonly headings: Readonly<Record<RefPickerKind, string>>;
+  readonly instruction: string;
+  readonly parts: Readonly<
+    Record<RefPickerParts["kind"], { readonly control: string; readonly none: string }>
+  >;
+  readonly states: Readonly<Record<Exclude<RefPickerState, "rows">, string>>;
+  readonly parties: Readonly<Record<Exclude<RefPickerParties, "listed">, string>>;
+  readonly stoppedRole: string;
+  /** What the state mark before the agent a party's row names says (`AgentName`'s
+   *  `stateWords`); with none - `REF_PICKER_DEFAULT_WORDS` gives none - `AgentName`'s own. */
+  readonly marks?: AgentStateWords;
+  /** What a party's row names its agent by, as the image the row draws that agent as
+   *  (`RowAgent`) and at the head of a role's detail: `"shown"`, the name the row draws
+   *  (`AgentText.sessionShown`), which inside `NoTooltips` is the page's word for a session nobody
+   *  titled; with none - `REF_PICKER_DEFAULT_WORDS` gives none - the session's text
+   *  (`AgentText.sessionText`), its short form `session:<8>…` for a session nobody titled. */
+  readonly sessionNames?: "shown";
+}
+
+/** The picker's own words: the constants above, and the refilling notice every view of the agent
+ *  list says (`AGENT_LIST_REFILLING`). Every host draws them but the issue page's box, which has
+ *  its own, and the ask card's answer box, which says its own of a stopped role. */
+export const REF_PICKER_DEFAULT_WORDS: RefPickerWords = {
+  headings: REF_PICKER_HEADINGS,
+  instruction: REF_PICKER_INSTRUCTION,
+  label: "References",
+  parties: { ...REF_PICKER_PARTY_WORDS, refilling: AGENT_LIST_REFILLING },
+  parts: REF_PICKER_PARTS_WORDS,
+  states: REF_PICKER_WORDS,
+  stoppedRole: REF_PICKER_STOPPED_ROLE,
+};
+
+/** The picker's own words in the ask card's answer box, but for what a role's row says of a role
+ *  no running session holds. That box makes two writes, which treat such a role apart. Answer
+ *  goes to each agent and role its text names (`answerPartiesOf` in the Go API's
+ *  ask_transitions.go), and the outbox keeps the answer for a role nobody holds, so a session that
+ *  claims the role within three hours is handed it (`maxRoleKeeps` in outbox/role_expiry.go, of
+ *  the listener's one-hour `roleKeepWindow`). Ask back is a comment, whose mention of such a role
+ *  is refused at once and kept for no later holder (`resolveDeliveryTarget`). So `not told` would
+ *  be false of the answer. */
+export const REF_PICKER_ASK_ANSWER_WORDS: RefPickerWords = {
+  ...REF_PICKER_DEFAULT_WORDS,
+  stoppedRole: "not running: an answer waits for it, Ask back does not tell it",
+};
