@@ -1,4 +1,4 @@
-import { expect, it } from "bun:test";
+import { expect, test } from "bun:test";
 
 import type { IssueSummary } from "@/upstream/contract";
 import { issueRow } from "../../../tests/issues";
@@ -19,7 +19,7 @@ function rows(count: number, updated: string, closedEvery: number): IssueSummary
 }
 
 // A wide bound: it catches a read that turns quadratic, not a slow runner.
-it("reads 50,000 open issues, then applies 5,000 changes, in under a second", async () => {
+test("reads 50,000 open issues, then applies 5,000 changes, in under a second", async () => {
   const open = rows(50_000, "2026-12-02T11:00:00Z", 0);
   const changed = rows(5_000, "2026-12-02T12:00:10Z", 2);
   const list = (query: IssueListQuery) => Promise.resolve("open" in query ? open : changed);

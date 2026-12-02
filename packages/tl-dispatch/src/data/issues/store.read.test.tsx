@@ -55,6 +55,7 @@ describe("useOpenIssues", () => {
     await until(() => read().state === "ready");
     expect(query(asked[0]).get("open")).toBe("true");
     await settle(() => client.refetchQueries({ queryKey: openIssuesKey }));
+    expect(asked).toHaveLength(2);
     expect(query(asked[1]).has("updated_since")).toBe(true);
     expect(query(asked[1]).has("open")).toBe(false);
     const state = read();

@@ -2,7 +2,8 @@ import { api } from "@/upstream/api";
 import type { IssueSummary } from "@/upstream/contract";
 import { type Read, useRead } from "../read";
 
-const CHANGED_READ_EVERY_MS = 30_000;
+/** How often the store reads the issues that changed. */
+export const CHANGED_READ_EVERY_MS = 30_000;
 /** How often the store reads every open issue again, to repair what a changed read missed. */
 export const FULL_READ_EVERY_MS = 600_000;
 /** How far before the newest update a changed read starts. A write can commit minutes after the
@@ -36,7 +37,7 @@ function newestOf(rows: readonly IssueSummary[], start: string | undefined): str
 }
 
 /** Reads every open issue, or only the changed ones onto `previous`. A changed read answers
- *  `previous` itself when no row changed it, so nothing that reads it draws again. */
+ *  `previous` itself when no row changed it, so what is memoized on it keeps its result. */
 export async function readOpenIssues(
   list: (query: IssueListQuery) => Promise<readonly IssueSummary[]>,
   previous: OpenIssues | undefined,
