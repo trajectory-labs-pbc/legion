@@ -392,38 +392,38 @@ describe("DropdownMenu's drawn rows", () => {
     await expectRoom({ "Copy link": false, Rename: true });
   });
 
-  it.each([
-    true,
-    false,
-  ])("keeps the room on a checkbox row, checked: %p, for its check, and on every row and label beside it", async (checked) => {
-    openMenu(
-      <>
-        <DropdownMenuCheckboxItem checked={checked}>Show done</DropdownMenuCheckboxItem>
-        <DropdownMenuItem>Rename</DropdownMenuItem>
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>View</DropdownMenuLabel>
-          <DropdownMenuRadioGroup value="list">
-            <DropdownMenuRadioItem value="board">Board</DropdownMenuRadioItem>
-          </DropdownMenuRadioGroup>
-        </DropdownMenuGroup>
-        <DropdownMenuLinkItem href="#docs">Docs</DropdownMenuLinkItem>
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger>Move to</DropdownMenuSubTrigger>
-          <DropdownMenuSubContent>
-            <DropdownMenuItem>Backlog</DropdownMenuItem>
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-      </>
-    );
-    await expectRoom({
-      "Show done": true,
-      Rename: true,
-      View: true,
-      Board: true,
-      Docs: true,
-      "Move to": true,
-    });
-  });
+  it.each([true, false])(
+    "keeps the room on a checkbox row, checked: %p, for its check, and on every row and label beside it",
+    async (checked) => {
+      openMenu(
+        <>
+          <DropdownMenuCheckboxItem checked={checked}>Show done</DropdownMenuCheckboxItem>
+          <DropdownMenuItem>Rename</DropdownMenuItem>
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>View</DropdownMenuLabel>
+            <DropdownMenuRadioGroup value="list">
+              <DropdownMenuRadioItem value="board">Board</DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+          </DropdownMenuGroup>
+          <DropdownMenuLinkItem href="#docs">Docs</DropdownMenuLinkItem>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>Move to</DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              <DropdownMenuItem>Backlog</DropdownMenuItem>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        </>
+      );
+      await expectRoom({
+        "Show done": true,
+        Rename: true,
+        View: true,
+        Board: true,
+        Docs: true,
+        "Move to": true,
+      });
+    }
+  );
 
   it("keeps a checkbox row's room for its check when the row holds a marked icon", async () => {
     openMenu(
