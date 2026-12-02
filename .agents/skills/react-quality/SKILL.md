@@ -135,17 +135,25 @@ function PageFallback() {
 
 // Good
 // packages/tl-dispatch/src/loading/page-skeleton.tsx
-function useSkeletonDue(): boolean {
-  const [due, setDue] = useState(false);
+function useSkeleton(waiting: boolean): boolean {
+  const [shownAt, setShownAt] = useState<number>();
   useEffect(() => {
-    const timer = setTimeout(() => setDue(true), SKELETON_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, []);
-  return due;
+    if (waiting && shownAt === undefined) {
+      const timer = setTimeout(() => setShownAt(Date.now()), SKELETON_DELAY_MS);
+      return () => clearTimeout(timer);
+    }
+    if (!waiting && shownAt !== undefined) {
+      const left = Math.min(SKELETON_HOLD_MS, Math.max(0, shownAt + SKELETON_HOLD_MS - Date.now()));
+      const timer = setTimeout(() => setShownAt(undefined), left);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [waiting, shownAt]);
+  return shownAt !== undefined;
 }
 
 function PageFallback() {
-  return useSkeletonDue() ? <PageSkeleton label="Loading the page" /> : null;
+  return useSkeleton(true) ? <PageSkeleton /> : null;
 }
 ```
 
