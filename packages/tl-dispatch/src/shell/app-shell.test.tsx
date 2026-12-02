@@ -420,7 +420,7 @@ describe("AppShell", () => {
     const drawer = () => document.body.querySelector('[data-slot="sheet-content"][data-open]');
     // The drawer's code loads when it first opens, and it takes the focus a moment after.
     await waitFor(() => drawer()?.contains(document.activeElement) === true);
-    expect(drawer()?.textContent).toContain("Signed in as reader");
+    expect(drawer()?.querySelector('[aria-label="Dispatch, signed in as reader"]')).not.toBeNull();
     expect(control?.getAttribute("aria-expanded")).toBe("true");
     // A page that stops drawing its control gives the top bar back.
     settle(() => pageControl.draw?.(false));
