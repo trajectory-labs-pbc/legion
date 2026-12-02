@@ -14,7 +14,7 @@ export function CommandMenuItem({ commandId }: { commandId: CommandId }) {
   const Icon = view.command.icon;
   return (
     <DropdownMenuItem disabled={!view.enabled} onClick={() => commandStore.run(commandId)}>
-      {Icon === undefined ? null : <Icon aria-hidden />}
+      {Icon === undefined ? null : <Icon aria-hidden data-icon="inline-start" />}
       {view.label}
     </DropdownMenuItem>
   );
