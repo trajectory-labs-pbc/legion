@@ -143,6 +143,7 @@ for (const [id, status, shown] of [
 
 test("MLR-08 a logins list refused before the route mounts again is loading until it answers", async () => {
   const capabilities = spyOn(api, "getCredentialCapabilities").mockResolvedValue({
+    dispatch_sign_in: false,
     machine_code_page: true,
   });
   const logins = spyOn(api, "getMachineLogins").mockRejectedValue(answered(403));
