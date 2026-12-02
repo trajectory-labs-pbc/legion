@@ -1,6 +1,6 @@
 ---
 name: react-quality
-description: "Use when you write or review TypeScript or React code in packages/tl-dispatch or packages/ui: the code bar for casts, refs, context values, typed maps, comments and parity tests, each rule with a bad and a good example."
+description: "Use when you write or review TypeScript or React code in packages/tl-dispatch or packages/ui: the code bar for casts, refs, context values, typed maps, comments, parity tests, and timers and listeners, each rule with a bad and a good example."
 ---
 
 # The code bar
@@ -117,6 +117,45 @@ test("MLP-02 a refused lookup shows the server's reason under the field", async 
 ```
 
 A port of an upstream test keeps upstream's assertion and adds the ID. A new parity item gets the number after the highest one in the page's list, and its row in the same change.
+
+## 8. A component's timers and listeners live in a named hook or a ref callback
+
+A component starts no timer and adds no listener or observer in a bare effect: it calls a named hook that also cleans up, or uses a ref callback that returns its cleanup.
+
+A subscription is a listener. The design rules (`packages/tl-dispatch/tests/design-rules.ts`) refuse a `useEffect`, `useLayoutEffect` or `useInsertionEffect` in a component whose callback calls `setTimeout`, `setInterval`, `requestAnimationFrame`, `requestIdleCallback`, `addEventListener`, `addListener`, `subscribe` or `observe`, or constructs a class whose name ends in `Observer`. A component there is a function declaration, function expression or arrow whose own name, or the name of the variable it initialises, starts with a capital, read through any call around it, such as `memo(...)`, `forwardRef(...)` or a call of the function itself, and through `as`, `satisfies`, `!`, `<T>` or parentheses; or any function written in a file's `export default` itself, through those calls and wrappers, whatever its own name, except a function declaration whose name does not start with a capital. The rule reads the whole callback, so it also refuses an effect that only stores a handler that makes one of those calls later.
+
+A reviewer reads the rest: a component written as an object method or property, assigned to a variable declared elsewhere, or exported by name (`export default page`), an effect in a function nested inside a component, a listener set by assignment, such as `query.onchange = go`, another call that starts a timer or a listener, and a helper that the callback calls, which hides what it starts.
+
+```tsx
+// Bad
+function PageFallback() {
+  const [due, setDue] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setDue(true), SKELETON_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return due ? <PageSkeleton label="Loading the page" /> : null;
+}
+
+// Good
+function useSkeleton(waiting: boolean): boolean {
+  const [shownAt, setShownAt] = useState<number>();
+  useEffect(() => {
+    if (waiting && shownAt === undefined) {
+      const timer = setTimeout(() => setShownAt(Date.now()), SKELETON_DELAY_MS);
+      return () => clearTimeout(timer);
+    }
+    // ...
+  }, [waiting, shownAt]);
+  return shownAt !== undefined;
+}
+
+function PageFallback() {
+  return useSkeleton(true) ? <PageSkeleton /> : null;
+}
+```
+
+The whole hook, with the hold that keeps a shown skeleton up for a moment, is in `packages/tl-dispatch/src/loading/page-skeleton.tsx`.
 
 ## Checks
 

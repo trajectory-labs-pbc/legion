@@ -1,4 +1,3 @@
-import { cn } from "cn";
 import type { ComponentProps } from "react";
 
 import {
@@ -9,6 +8,7 @@ import {
   NO_INSTANT,
 } from "#registry/legion/lib/format";
 import { textVariants } from "#registry/legion/lib/typography";
+import { cn } from "#registry/legion/lib/utils";
 
 const TIME = cn(textVariants({ size: "caption", tone: "muted" }), "shrink-0 tabular-nums");
 

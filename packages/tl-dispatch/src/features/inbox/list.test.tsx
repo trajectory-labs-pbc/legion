@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
@@ -7,16 +7,27 @@ import { ROW_FOCUS } from "@/parts/list";
 import { useFlags } from "@/stores/flags";
 import type { CredentialPendingRow, InboxRow, MyReplyRow } from "@/upstream/contract";
 import { appKeymap } from "@/upstream/keys";
+import { ROW_ATTRIBUTE } from "@/upstream/logic/inbox";
+import { inboxQuery } from "@/upstream/queries";
 import { renderApp } from "../../../tests/app";
 import {
   INBOX_ASKS,
   INBOX_READS,
   inboxReads,
   PENDING_CREDENTIAL_REQUEST,
+  pathOf,
   UNREAD_THREAD,
 } from "../../../tests/inbox";
 import { press } from "../../../tests/keymap";
-import { answerReads, holdReads, json, waitFor } from "../../../tests/network";
+import type { Move } from "../../../tests/navigation";
+import {
+  answerReads,
+  holdReads,
+  json,
+  readFailed,
+  readRefused,
+  waitFor,
+} from "../../../tests/network";
 import { settle } from "../../../tests/react";
 import { answerRequests } from "../../../tests/upstream";
 import { setWidth } from "../../../tests/viewport";
@@ -48,20 +59,48 @@ async function draw(
   asks: InboxRow[] = ASKS,
   threads: MyReplyRow[] = [UNREAD_THREAD],
   requests: CredentialPendingRow[] = []
-) {
-  answerReads(
-    INBOX_READS,
-    inboxReads({ inbox: () => asks, replies: () => threads, credentialRequests: () => requests })
-  );
+): Promise<Move> {
+  const { move } = await drawAnswered(path, {
+    inbox: () => asks,
+    replies: () => threads,
+    credentialRequests: () => requests,
+  });
+  return move;
+}
+
+/** The new Inbox at `path`, its reads answered by `answers`; gives back the reads it asked, its
+ *  client and its move to another address. */
+async function drawAnswered(path: string, answers: Parameters<typeof inboxReads>[0]) {
+  const { asked } = answerReads(INBOX_READS, inboxReads(answers));
   // Upstream's credential section asks whether the machine code page exists.
   answerReads(["/api/v1/credentials/capabilities"], () => json({ machine_code_page: false }));
   const client = signedInClient();
+  const move: Move = {};
   useFlags.getState().turn("new-inbox", true);
-  mounted.push(renderApp(<InboxPage />, { path, client }));
+  mounted.push(renderApp(<InboxPage />, { path, client, move }));
   await screen.findByRole("heading", { name: "Inbox" });
   // Every read lands inside `act`.
   await waitFor(() => client.isFetching() === 0);
+  // A skeleton that showed holds the rows a while after the reads (ES4).
+  await waitFor(() => screen.queryByRole("status", { name: "Loading your inbox" }) === null);
+  return { asked, client, move };
 }
+
+/** Whether `second` comes after `first` in the page. */
+const follows = (first: Node, second: Node) =>
+  (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+/** The list's failed state; throws, as `getBy` does, if it draws none. */
+const listFailure = () => {
+  const failure = document.querySelector<HTMLElement>('[data-slot="error-state"]');
+  if (failure === null) throw new Error("the list drew no failure");
+  return failure;
+};
+/** The failed list's Retry. */
+const listRetry = () => within(listFailure()).getByRole("button", { name: "Retry" });
+/** How many of the asked requests went to `path`. */
+const requestsTo = (asked: readonly string[], path: string) =>
+  asked.filter((url) => pathOf(url) === path).length;
 /** The header of the group a row's line sits in. */
 const headerOf = (line: string) => {
   const group = screen.getByText(line).closest<HTMLElement>("[data-list-group]")?.dataset.listGroup;
@@ -162,9 +201,7 @@ describe("the new Inbox's list", () => {
     const firstGroup = headers()[0];
     expect(firstGroup).toBeDefined();
     for (const part of [requests, blocked]) {
-      expect(
-        firstGroup ? part.compareDocumentPosition(firstGroup) & Node.DOCUMENT_POSITION_FOLLOWING : 0
-      ).toBeTruthy();
+      expect(firstGroup !== undefined && follows(part, firstGroup)).toBe(true);
     }
   });
 
@@ -198,9 +235,101 @@ describe("the new Inbox's list", () => {
     expect(screen.queryByText(/\*\*/)).toBeNull();
   });
 
+  test("ES5 a sort, a field filter or an assignee change keeps the rows, ready after each move", async () => {
+    // Newer than the reader's high ask and less urgent, so the sort moves it below that ask.
+    const later = ask("later", "Is the note ready?", {
+      urgency: "low",
+      created_at: "2026-11-26T08:00:00Z",
+    });
+    const move = await draw("/", [...ASKS, later]);
+    await screen.findByText("Which release path?");
+    const row = (line: string) => screen.getByText(line);
+    /** After a move, inside `act`: the list that draws `line` is ready. */
+    const ready = (line: string) =>
+      expect(row(line).closest('[data-slot="read-boundary"]')?.getAttribute("data-state")).toBe(
+        "ready"
+      );
+    expect(follows(row("Is the note ready?"), row("Which release path?"))).toBe(true);
+    settle(() => move.to?.("/?sort=urgency"));
+    ready("Which release path?");
+    expect(follows(row("Which release path?"), row("Is the note ready?"))).toBe(true);
+    settle(() => move.to?.("/?sort=urgency&urgency=high"));
+    ready("Which release path?");
+    // The filter took out the rows it excludes.
+    expect(screen.queryByText("Is the retry fixed?")).toBeNull();
+    expect(screen.queryByText("Is the note ready?")).toBeNull();
+    // Another person's list, from the asks already held.
+    settle(() => move.to?.("/?sort=urgency&assignee=someone"));
+    ready("Who reviews the docs?");
+    expect(screen.queryByText("Which release path?")).toBeNull();
+  });
+
   test("an empty list says that nothing needs the reader", async () => {
     await draw("/", [], []);
     expect(await screen.findByText("Nothing needs you")).toBeDefined();
+  });
+});
+
+describe("the new Inbox's failed list", () => {
+  test("an asks read refused beside a failed threads read keeps Retry, which asks the threads again", async () => {
+    const { asked } = await drawAnswered("/", {
+      inbox: () => readRefused(403),
+      replies: readFailed,
+    });
+    const failure = listFailure();
+    expect(failure.textContent).toContain("Could not load your inbox.");
+    const threadsBefore = requestsTo(asked, "/api/v1/me/replies");
+    const asksBefore = requestsTo(asked, "/api/v1/inbox");
+    await userEvent.click(listRetry());
+    await waitFor(() => requestsTo(asked, "/api/v1/me/replies") > threadsBefore);
+    await settle(async () => {});
+    // The refused asks read is not asked again.
+    expect(requestsTo(asked, "/api/v1/inbox")).toBe(asksBefore);
+  });
+
+  test("a refetch of the refused asks read leaves Retry idle, since Retry does not ask it", async () => {
+    let held = false;
+    const { client } = await drawAnswered("/", {
+      inbox: () => (held ? undefined : readRefused(403)),
+      replies: readFailed,
+    });
+    held = true;
+    settle(() => void client.refetchQueries({ queryKey: inboxQuery().queryKey }));
+    await waitFor(() => client.isFetching({ queryKey: inboxQuery().queryKey }) > 0);
+    await settle(async () => {});
+    expect(listRetry().getAttribute("aria-busy")).toBeNull();
+  });
+
+  test("Retry shows busy while a read it asks is out", async () => {
+    let held = false;
+    await drawAnswered("/", {
+      inbox: () => readRefused(403),
+      replies: () => (held ? undefined : readFailed()),
+    });
+    held = true;
+    await userEvent.click(listRetry());
+    await waitFor(() => listRetry().getAttribute("aria-busy") === "true");
+  });
+
+  test("a Retry answered by a refusal hands its focus to the failure's title", async () => {
+    let threadsDown = true;
+    await drawAnswered("/", {
+      inbox: () => readRefused(403),
+      replies: () => (threadsDown ? readFailed() : [UNREAD_THREAD]),
+    });
+    threadsDown = false;
+    await userEvent.click(listRetry());
+    await waitFor(() => listFailure().querySelector("button") === null);
+    await settle(async () => {});
+    expect(document.activeElement?.textContent).toBe("You cannot see your inbox.");
+    expect(listFailure().contains(document.activeElement)).toBe(true);
+  });
+
+  test("an asks read refused alone says the reader cannot see the Inbox, with no Retry", async () => {
+    await drawAnswered("/", { inbox: () => readRefused(403) });
+    const failure = listFailure();
+    expect(failure.textContent).toContain("You cannot see your inbox.");
+    expect(failure.querySelector("button")).toBeNull();
   });
 });
 
@@ -238,7 +367,37 @@ describe("the reading pane", () => {
     await screen.findAllByText("Which release path?");
     await waitFor(() => fold(/^Later/).getAttribute("aria-expanded") === "true");
     expect(rowButton("Ship on Friday?")?.getAttribute("aria-current")).toBe("true");
-    expect(within(pane() as HTMLElement).getAllByText("Ship on Friday?").length).toBeGreaterThan(0);
+    // The pane can draw the question after it opens on the row.
+    await waitFor(() => within(pane() as HTMLElement).queryAllByText("Ship on Friday?").length > 0);
+  });
+
+  test("INB-8 INB-28 a list that answers while its skeleton is held scrolls to the ?item= row once it draws", async () => {
+    at(1440);
+    answerReads(INBOX_READS, inboxReads({ inbox: () => ASKS, replies: () => [UNREAD_THREAD] }));
+    answerReads(["/api/v1/credentials/capabilities"], () => json({ machine_code_page: false }));
+    // The asks read waits until the skeleton shows; the handler added last answers first.
+    const released = Promise.withResolvers<void>();
+    answerRequests(
+      http.get("/api/v1/inbox", async () => {
+        await released.promise;
+        return json(ASKS);
+      })
+    );
+    const scroll = spyOn(Element.prototype, "scrollIntoView");
+    try {
+      useFlags.getState().turn("new-inbox", true);
+      mounted.push(renderApp(<InboxPage />, { path: "/?item=agents", client: signedInClient() }));
+      await screen.findByRole("status", { name: "Loading your inbox" });
+      released.resolve();
+      await waitFor(
+        () => rowButton("Is the retry fixed?")?.getAttribute("aria-current") === "true"
+      );
+      const row = document.querySelector(`[${ROW_ATTRIBUTE}="agents"]`);
+      expect(row).not.toBeNull();
+      await waitFor(() => scroll.mock.contexts.includes(row));
+    } finally {
+      scroll.mockRestore();
+    }
   });
 
   test("INB-47 a click on a row's avatar selects the row", async () => {

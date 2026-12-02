@@ -1,5 +1,4 @@
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog";
-import { cn } from "cn";
 import { type ComponentProps, createContext, type RefObject, useContext, useRef } from "react";
 import {
   dialogPopupClass,
@@ -7,6 +6,7 @@ import {
   scrimClass,
 } from "#registry/legion/lib/overlay-styles";
 import { headingVariants, textVariants } from "#registry/legion/lib/typography";
+import { cn } from "#registry/legion/lib/utils";
 import { Button, type ButtonVariants } from "#registry/legion/ui/button";
 import { OverlayOutline, SurfaceTitleElement } from "#registry/legion/ui/heading";
 

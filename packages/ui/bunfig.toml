@@ -5,4 +5,4 @@ peer = false
 minimumReleaseAge = 1209600
 
 [test]
-preload = ["./src/test/register-dom.ts", "./src/test/setup.ts"]
+preload = ["./src/test/register-dom.ts", "./src/test/setup.ts", "./src/test/drawn-css.ts"]

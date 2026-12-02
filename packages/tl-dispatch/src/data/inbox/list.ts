@@ -19,6 +19,7 @@ import {
   sortRows,
 } from "@/upstream/logic/inbox";
 import type { Read } from "../read";
+import { failedTogether } from "../read-join";
 import { isPerson, useSession } from "../session";
 import { searchWordsOf } from "./empty-list";
 import { useInboxAsks, useInboxThreads } from "./reads";
@@ -173,8 +174,8 @@ export function useInboxList(address: InboxListAddress): Read<InboxList> {
   const threadsShown = isPerson(session) && address.show !== "dismissed" && !asksOnly(address);
   const threads = useInboxThreads({ enabled: threadsShown });
   const reads = threadsShown ? [session, asks, threads] : [session, asks];
-  const failed = reads.find((read) => read.state === "error");
-  if (failed?.state === "error") return failed;
+  const failed = failedTogether(reads);
+  if (failed !== undefined) return failed;
   if (session.state !== "ready" || asks.state !== "ready") return { state: "loading" };
   if (threadsShown && threads.state !== "ready") return { state: "loading" };
   const list = inboxList({

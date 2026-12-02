@@ -112,7 +112,7 @@ export function routeMarks(s: Seeded): Readonly<Record<string, RouteMark>> {
     },
     "/credentials/machine": {
       href: "/credentials/machine",
-      mark: s.machineLogin ? heading("Enter machine login code") : NOT_FOUND,
+      mark: s.machineLogin ? heading("Machine logins") : NOT_FOUND,
     },
     "/agents": { href: "/agents", mark: heading("Agents") },
     "/agents/broadcasts": { href: "/agents/broadcasts", mark: heading("Broadcasts") },

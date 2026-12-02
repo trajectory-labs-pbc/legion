@@ -11,7 +11,8 @@ export const ENTRY_BUDGET_BYTES =
   24_196 + // upstream's search palette, eager so the key typed after $mod+k is the palette's
   140_000 - // the shared code the shell reads grew upstream (tool specs, write store, references)
   7_000 + // the new-issue dialog left the entry for its own chunk
-  147_000; // a sync grew upstream's Inbox, search palette and the contracts' tool specs
+  147_000 + // a sync grew upstream's Inbox, search palette and the contracts' tool specs
+  4_135; // raised for the detail pass
 
 /** The entry chunk, read as the server reads it: the first script of `/assets/index-*.js`. */
 export function entryChunk(indexHtml: string): string {

@@ -1,7 +1,12 @@
-import { NAV_DESTINATIONS, NAV_NAMES, type NavName } from "@/commands/destinations";
+import {
+  NAV_DESTINATIONS,
+  NAV_NAMES,
+  type NavDestination,
+  type NavName,
+} from "@/commands/destinations";
 import type { CommandIcon } from "@/commands/schema";
 import { totalUnreadReplies, unreadRepliesLabel } from "@/data/agent-pins";
-import type { RetryableFault } from "@/data/read";
+import type { ReadFault } from "@/data/read";
 import type { AuthenticatedUser } from "@/data/session";
 import type { ShellRead } from "@/data/shell-read";
 import {
@@ -30,7 +35,7 @@ interface SidebarDestination {
 /** A section's rows, none while its read is out or after it failed. */
 export interface SectionRead<T> {
   rows: readonly T[] | undefined;
-  fault: RetryableFault | undefined;
+  fault: ReadFault | undefined;
 }
 
 function sectionOf<T, R>(read: ShellRead<readonly T[]>, row: (item: T) => R): SectionRead<R> {
@@ -116,8 +121,8 @@ export function useSidebarData(user: Pick<AuthenticatedUser, "kind">): SidebarDa
   return {
     destinations: NAV_NAMES.filter((name) => name !== "settings" || user.kind === "user").map(
       (name) => {
-        const { label, icon, route } = NAV_DESTINATIONS[name];
-        const current = pathUnder(route.path, pathname);
+        const { label, icon, route, members = [] }: NavDestination = NAV_DESTINATIONS[name];
+        const current = [route, ...members].some((page) => pathUnder(page.path, pathname));
         return { name, label, icon, page: route, current, count: counts[name] };
       }
     ),
@@ -126,7 +131,8 @@ export function useSidebarData(user: Pick<AuthenticatedUser, "kind">): SidebarDa
         ...agent,
         selected: agent.sessionId === open.liveView,
       })),
-      // The Agents row reads the same state, and its count's Retry is the one that reports it.
+      // The Agents row reads the same state, and its count's Retry reports a failure that can
+      // clear; a refused state shows nothing in the sidebar.
       fault: undefined,
     },
     inLiveView: open.liveView !== undefined,

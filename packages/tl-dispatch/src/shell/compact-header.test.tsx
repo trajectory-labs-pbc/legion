@@ -1,12 +1,24 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { QueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import { inboxQuery } from "@/upstream/queries";
 import { renderApp } from "../../tests/app";
 import { GlobalCommands } from "../../tests/global-shell";
 import { INBOX_TWO_FOR_READER, inboxReads, unasked } from "../../tests/inbox";
-import { answerShellReads, json, readFailed, waitFor } from "../../tests/network";
-import { settle, tooltipOf } from "../../tests/react";
+import {
+  answerShellReads,
+  json,
+  readFailed,
+  readRefused,
+  refusalLanded,
+  type ShellAnswer,
+  waitFor,
+} from "../../tests/network";
+import { iconButtonNames, settle, sleep, tooltipOf } from "../../tests/react";
 import { CompactHeader } from "./compact-header";
+
+/** The key of the Inbox read the refusals answer. */
+const INBOX_KEY = inboxQuery().queryKey;
 
 const PEEK = "Peek inbox";
 
@@ -20,7 +32,7 @@ let answered: string[] = [];
 
 function mount(
   children: ReactNode,
-  answer: (url: string) => Response | undefined = () => undefined,
+  answer: (url: string) => ShellAnswer = () => undefined,
   client = new QueryClient()
 ) {
   answered = answerShellReads(answer).asked;
@@ -113,6 +125,23 @@ describe("CompactHeader", () => {
     expect(count()?.closest("a")?.getAttribute("title")).toBe("3 unread threads");
   });
 
+  test("an Inbox read the server refuses or cannot find draws no line and no Retry", async () => {
+    for (const status of [403, 404] as const) {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const header = mount(
+        <CompactHeader navigationOpen={false} onInbox onOpenNavigation={() => {}} />,
+        inboxReads({ inbox: () => readRefused(status), unread: 3 }),
+        client
+      );
+      // The refusal landed, and the header drew what it makes of it.
+      await waitFor(() => refusalLanded(client, INBOX_KEY, status));
+      await sleep(100);
+      expect(header.textContent).not.toContain("Inbox count");
+      expect(header.querySelector("button[aria-busy], [role='alert']")).toBeNull();
+      for (const cleanup of cleanups.splice(0).reverse()) cleanup();
+    }
+  });
+
   test("a failed Inbox count shows its failed line, whose Retry asks every read again", async () => {
     let failing = true;
     const header = mount(
@@ -136,15 +165,14 @@ describe("CompactHeader", () => {
     expect(count()?.textContent).toBe("3");
   });
 
-  test("Menu, named by its text alone, says whether the navigation is open and opens it", () => {
+  test("Menu, an icon as Peek is, says whether the navigation is open and opens it", async () => {
     let opened = 0;
     const container = mount(
-      <CompactHeader navigationOpen onInbox onOpenNavigation={() => (opened += 1)} />
+      <CompactHeader navigationOpen onInbox={false} onOpenNavigation={() => (opened += 1)} />
     );
-    const menu = [...container.querySelectorAll("button")].find(
-      (button) => button.textContent === "Menu"
-    );
-    expect(menu?.hasAttribute("aria-label")).toBe(false);
+    const menu = container.querySelector<HTMLButtonElement>('button[aria-label="Menu"]');
+    // Each button at the bar's right is an icon whose tooltip says its name.
+    expect(await iconButtonNames(menu?.parentElement)).toEqual([PEEK, "Menu"]);
     expect(menu?.getAttribute("aria-expanded")).toBe("true");
     settle(() => menu?.click());
     expect(opened).toBe(1);

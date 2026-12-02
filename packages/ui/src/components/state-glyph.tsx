@@ -1,5 +1,5 @@
-import { cn } from "cn";
 import { type ComponentProps, type ReactNode, useId } from "react";
+import { cn } from "#registry/legion/lib/utils";
 
 import { Glyph } from "#registry/legion/ui/glyph";
 

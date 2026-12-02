@@ -1,5 +1,4 @@
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
-import { cn } from "cn";
 import { XIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import {
@@ -9,6 +8,7 @@ import {
   scrimClass,
 } from "#registry/legion/lib/overlay-styles";
 import { headingVariants, textVariants } from "#registry/legion/lib/typography";
+import { cn } from "#registry/legion/lib/utils";
 import { OverlayOutline, SurfaceTitleElement } from "#registry/legion/ui/heading";
 import { ModalSurfaceProvider } from "#registry/legion/ui/modal-surface-context";
 
@@ -58,7 +58,7 @@ function SheetContent({
         data-slot="sheet-content"
         data-side={side}
         className={cn(
-          "fixed z-50 flex flex-col gap-4 bg-background outline-hidden",
+          "fixed z-overlay flex flex-col gap-4 bg-background outline-hidden",
           modalPopupMotion,
           SIDE_CLASS[side],
           coveredClass,

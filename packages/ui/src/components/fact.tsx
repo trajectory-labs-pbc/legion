@@ -1,5 +1,5 @@
-import { cn } from "cn";
 import type { ComponentProps, ReactNode } from "react";
+import { cn } from "#registry/legion/lib/utils";
 
 /** A record's facts, as a description list: one column, two from `sm`. */
 function FactList({ className, ...props }: ComponentProps<"dl">) {

@@ -7,11 +7,18 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { api } from "@/upstream/api";
 import type { ApproverGrantResp, LauncherCredentialResp } from "@/upstream/contract";
-import { confirmRevoke, machineLogin } from "../../../tests/machine-logins";
+import {
+  confirmRevoke,
+  liveLogins,
+  liveLoginsSection,
+  machineLogin,
+} from "../../../tests/machine-logins";
 import { MemoryNavigationProvider } from "../../../tests/navigation";
+import { answered } from "../../../tests/network";
 import {
   GrantsSection,
   keyedAttempt,
+  onFakeClock,
   realClock,
   tick,
   userOnFakeClock,
@@ -23,11 +30,20 @@ import { MachineLogins } from "./machine-logins";
 const revoke = { name: /^Revoke the machine login for / };
 
 /** Presses the row's Revoke and returns the question it opens, once its words are checked. */
-async function ask(user: UserEvent, row: HTMLElement | null, title: string, description: string) {
+async function ask(
+  user: UserEvent,
+  row: HTMLElement | null,
+  title: string,
+  description: string,
+  button: { name: string | RegExp } = revoke
+) {
   if (row === null) throw new Error("no row");
-  await user.click(within(row).getByRole("button", revoke));
+  await user.click(within(row).getByRole("button", button));
   const question = await screen.findByRole("alertdialog", { name: title });
-  expect(question).toHaveAccessibleDescription(description);
+  // The text a reader sees: the test DOM gives a span no display, so the accessible description
+  // gains spaces around it that a browser does not draw.
+  const described = document.getElementById(question.getAttribute("aria-describedby") ?? "");
+  expect(described?.textContent).toBe(description);
   return within(question);
 }
 
@@ -107,7 +123,7 @@ test("MLS-01 an expired login whose sessions still run is listed and marked so, 
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Machine logins" }));
+    const section = await liveLoginsSection();
     const marked = await section.findByText("expired, sessions still running");
     const staleRow = marked.closest("tr") as HTMLElement;
     expect(within(staleRow).getByText("devbox.example.com")).toBeDefined();
@@ -167,7 +183,7 @@ test("MLS-02 revoking a machine login refreshes Live grants", async () => {
     );
     const liveGrants = within(await screen.findByRole("region", { name: "Live grants" }));
     expect(await liveGrants.findByText("WORKER_TOKEN")).toBeDefined();
-    const section = within(screen.getByRole("region", { name: "Machine logins" }));
+    const section = within(screen.getByRole("region", liveLogins));
 
     await user.click(await section.findByRole("button", revoke));
     await confirmRevoke(user);
@@ -203,7 +219,7 @@ test("MLS-03 the machine-login page lists the viewer's machine logins, and Revok
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Machine logins" }));
+    const section = await liveLoginsSection();
     const devboxRow = (await section.findByText("devbox.example.com")).closest("tr");
     expect(devboxRow).not.toBeNull();
     expect(section.getByText("laptop.example.com")).toBeDefined();
@@ -212,7 +228,7 @@ test("MLS-03 the machine-login page lists the viewer's machine logins, and Revok
       user,
       devboxRow,
       "Revoke the machine login for devbox.example.com?",
-      "Credential cred-devbox. Every agent session it started loses its secrets at once, and the machine needs a new login."
+      "Every agent session it started loses its secrets at once, and the machine needs a new login. This revokes credential cred-devbox."
     );
     // Focus starts on Cancel, the answer that changes nothing.
     await waitFor(() => expect(question.getByRole("button", { name: "Cancel" })).toHaveFocus());
@@ -252,7 +268,7 @@ test("MLS-04 a service's login someone else approved is listed by its service an
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Machine logins" }));
+    const section = await liveLoginsSection();
     const daemonRow = (await section.findByText("legion-daemon on cluster.example.com")).closest(
       "tr"
     );
@@ -265,7 +281,7 @@ test("MLS-04 a service's login someone else approved is listed by its service an
       user,
       daemonRow,
       "Revoke the machine login for legion-daemon on cluster.example.com?",
-      "Credential cred-daemon. Every session it started, its worker pods included, ends at once."
+      "Every session it started, its worker pods included, ends at once. This revokes credential cred-daemon."
     );
     await confirmRevoke(user);
     await waitFor(() =>
@@ -299,7 +315,7 @@ test("MLS-05 a service's login from a broker that sends no subject is shown as o
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Machine logins" }));
+    const section = await liveLoginsSection();
     const row = (await section.findByText("legion-daemon on cluster.example.com")).closest("tr");
     expect(within(row as HTMLElement).getByText("bob@example.com")).toBeDefined();
     expect(section.queryByText(/undefined/)).not.toBeInTheDocument();
@@ -307,7 +323,7 @@ test("MLS-05 a service's login from a broker that sends no subject is shown as o
       user,
       row,
       "Revoke the machine login for legion-daemon on cluster.example.com?",
-      "Credential cred-daemon. Every session it started, its worker pods included, ends at once."
+      "Every session it started, its worker pods included, ends at once. This revokes credential cred-daemon."
     );
   } finally {
     cleanup();
@@ -331,7 +347,7 @@ test("MLS-06 a service's token login names its ServiceAccount, and its Revoke sa
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Machine logins" }));
+    const section = await liveLoginsSection();
     const row = (
       await section.findByText("legion-daemon on legion-system/legion-daemon-legion")
     ).closest("tr");
@@ -344,7 +360,7 @@ test("MLS-06 a service's token login names its ServiceAccount, and its Revoke sa
       user,
       row,
       "Revoke the machine login for legion-daemon on legion-system/legion-daemon-legion?",
-      "Credential cred-token. Every session it started, its worker pods included, ends at once, and a running pod stays without secrets until it is replaced; legion-daemon logs in again with its Kubernetes token, for the pods it launches next, unless system:serviceaccount:legion-system:legion-daemon-legion is removed from the broker's BROKER_SERVICE_LOGINS."
+      "Every session it started, its worker pods included, ends at once, and a running pod stays without secrets until it is replaced; legion-daemon logs in again with its Kubernetes token, for the pods it launches next, unless system:serviceaccount:legion-system:legion-daemon-legion is removed from the broker's BROKER_SERVICE_LOGINS. This revokes credential cred-token."
     );
     expect(revokeMachineLogin).not.toHaveBeenCalled();
   } finally {
@@ -374,7 +390,7 @@ test("MLS-07 a person's pod login reads as the viewer's own pod, and its Revoke 
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Machine logins" }));
+    const section = await liveLoginsSection();
     const podRow = (await section.findByText("people/ada (your pod)")).closest("tr") as HTMLElement;
     expect(
       within(podRow).getByText(
@@ -395,7 +411,7 @@ test("MLS-07 a person's pod login reads as the viewer's own pod, and its Revoke 
       user,
       podRow,
       "Revoke the machine login for people/ada (your pod)?",
-      "Credential cred-ada-pod. Every session it started ends at once. The pod logs in again with its token, under a new login, while the broker's BROKER_SERVICE_LOGINS names its Kubernetes account, and that login is yours while BROKER_POD_OPERATORS maps the account to you."
+      "Every session it started ends at once. The pod logs in again with its token, under a new login, while the broker's BROKER_SERVICE_LOGINS names its Kubernetes account, and that login is yours while BROKER_POD_OPERATORS maps the account to you. This revokes credential cred-ada-pod."
     );
     expect(revokeMachineLogin).not.toHaveBeenCalled();
   } finally {
@@ -426,7 +442,7 @@ test("MLS-08 two logins of one service on one host are told apart by their crede
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Machine logins" }));
+    const section = await liveLoginsSection();
     expect(await section.findAllByText("legion-daemon on cluster.example.com")).toHaveLength(2);
     const copyRow = section.getByText("cred-copy").closest("tr") as HTMLElement;
     expect(within(copyRow).getByText("mallory@example.com")).toBeDefined();
@@ -440,7 +456,7 @@ test("MLS-08 two logins of one service on one host are told apart by their crede
       user,
       copyRow,
       "Revoke the machine login for legion-daemon on cluster.example.com?",
-      "Credential cred-copy. Every session it started, its worker pods included, ends at once."
+      "Every session it started, its worker pods included, ends at once. This revokes credential cred-copy."
     );
     await confirmRevoke(user);
     await waitFor(() => expect(revokeMachineLogin).toHaveBeenCalledWith("cred-copy", keyedAttempt));
@@ -486,7 +502,7 @@ test("MLS-09 a machine login approved on the page joins the list", async () => {
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Machine logins" }));
+    const section = await liveLoginsSection();
     expect(await section.findByText("No live machine logins.")).toBeDefined();
 
     await user.click(screen.getByLabelText("Code shown on the machine"));
@@ -510,12 +526,11 @@ test("MLS-10 a cut name or approver is a button Tab reaches, whose tooltip shows
   }));
   const sentence = "No one: BROKER_POD_OPERATORS maps system:serviceaccount:people:ada to you";
   // happy-dom lays nothing out; a name reads as cut while these stand.
-  const prototypes = [HTMLSpanElement.prototype, HTMLButtonElement.prototype];
+  // TruncatedText measures its span.
+  const span = HTMLSpanElement.prototype;
   const cutNames = () => {
-    for (const proto of prototypes) {
-      Object.defineProperty(proto, "scrollWidth", { configurable: true, get: () => 200 });
-      Object.defineProperty(proto, "clientWidth", { configurable: true, get: () => 100 });
-    }
+    Object.defineProperty(span, "scrollWidth", { configurable: true, get: () => 200 });
+    Object.defineProperty(span, "clientWidth", { configurable: true, get: () => 100 });
   };
 
   try {
@@ -537,10 +552,8 @@ test("MLS-10 a cut name or approver is a button Tab reaches, whose tooltip shows
     await waitFor(() => expect(screen.getAllByText("devbox.example.com")).toHaveLength(2));
   } finally {
     cleanup();
-    for (const proto of prototypes) {
-      Reflect.deleteProperty(proto, "scrollWidth");
-      Reflect.deleteProperty(proto, "clientWidth");
-    }
+    Reflect.deleteProperty(span, "scrollWidth");
+    Reflect.deleteProperty(span, "clientWidth");
     getMachineLogins.mockRestore();
   }
 });
@@ -559,7 +572,7 @@ test("MLS-11 a Dispatch sign-in is marked with its approved scopes, an unknown o
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Machine logins" }));
+    const section = await liveLoginsSection();
     const row = (await section.findByText("Dispatch sign-in: Act as you")).closest("tr");
     expect(within(row as HTMLElement).getByText("devbox.example.com")).toBeDefined();
     const newer = section.getByText("Dispatch sign-in: Act as you, triage").closest("tr");
@@ -582,7 +595,7 @@ test("MLS-12 the list says who may revoke a login and what a revoke ends, beside
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Machine logins" }));
+    const section = await liveLoginsSection();
     await user.click(section.getByRole("button", { name: "How machine logins work" }));
     for (const words of [
       "A pod logs in as you when the broker's BROKER_POD_OPERATORS maps the pod's Kubernetes account to you.",
@@ -621,21 +634,17 @@ test("MLS-13 a Dispatch sign-in's row names its reason, and its Revoke asks abou
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Machine logins" }));
+    const section = await liveLoginsSection();
     const row = (await section.findByText("the release tool")).closest("tr") as HTMLElement;
     expect(within(row).getByText("Dispatch sign-in: Act as you")).toBeDefined();
-    await user.click(
-      within(row).getByRole("button", {
-        name: "Revoke the Dispatch sign-in for devbox.example.com, credential cred-dispatch",
-      })
+    const question = await ask(
+      user,
+      row,
+      "Revoke the Dispatch sign-in for devbox.example.com?",
+      "It ends at once, and the session or tool needs a new approval. This revokes credential cred-dispatch.",
+      { name: "Revoke the Dispatch sign-in for devbox.example.com, credential cred-dispatch" }
     );
-    const question = await screen.findByRole("alertdialog", {
-      name: "Revoke the Dispatch sign-in for devbox.example.com?",
-    });
-    expect(question).toHaveAccessibleDescription(
-      "Credential cred-dispatch. Its Dispatch sign-in ends at once. The session or tool needs a new approval."
-    );
-    await user.click(within(question).getByRole("button", { name: "Cancel" }));
+    await user.click(question.getByRole("button", { name: "Cancel" }));
     expect(revokeMachineLogin).not.toHaveBeenCalled();
   } finally {
     cleanup();
@@ -643,3 +652,82 @@ test("MLS-13 a Dispatch sign-in's row names its reason, and its Revoke asks abou
     revokeMachineLogin.mockRestore();
   }
 });
+
+test("MLS-14 a list still loading shows still skeleton rows after 200 ms, and keeps them through the hold once shown", async () => {
+  const answer = Promise.withResolvers<{ credentials: LauncherCredentialResp[] }>();
+  const getMachineLogins = spyOn(api, "getMachineLogins").mockReturnValue(answer.promise);
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  try {
+    await onFakeClock(async () => {
+      render(
+        <QueryClientProvider client={queryClient}>
+          <MachineLogins />
+        </QueryClientProvider>
+      );
+      const section = within(screen.getByRole("region", liveLogins));
+      // The live region is there before its text, so a screen reader reads the text when it comes.
+      const status = section.getByRole("status");
+      expect(status.textContent).toBe("");
+      await tick(150);
+      expect(section.queryByRole("table")).toBeNull();
+      expect(status.textContent).toBe("");
+
+      await tick(100);
+      expect(status).toHaveTextContent("Loading machine logins");
+      const table = section.getByRole("table");
+      expect(table).toHaveAttribute("aria-busy", "true");
+      // A skeleton row has a loaded row's cells: a bar under each heading, and a Revoke no one
+      // sees or reaches, so it is as tall as a one-line loaded row at every width.
+      const rows = within(table).getAllByRole("row").slice(1);
+      expect(rows).toHaveLength(3);
+      for (const row of rows) {
+        const cells = [...row.querySelectorAll("td")];
+        // The Machine and Approved by cells take a loaded row's fixed quarter.
+        expect(cells[0]).toHaveClass("w-1/4", "max-w-0");
+        expect(cells[2]).toHaveClass("w-1/4", "max-w-0");
+        expect(cells.map((cell) => cell.querySelectorAll('[data-slot="skeleton"]').length)).toEqual(
+          [1, 1, 1, 1, 1, 0]
+        );
+        const hidden = cells.at(-1)?.querySelector("button");
+        expect(hidden).toHaveTextContent("Revoke");
+        expect(hidden).toHaveAttribute("aria-hidden", "true");
+        expect(hidden).toHaveAttribute("tabindex", "-1");
+        expect(hidden).toHaveClass("invisible");
+      }
+
+      answer.resolve({ credentials: [devbox] });
+      await tick(200);
+      expect(section.queryByText("devbox.example.com")).toBeNull();
+      expect(section.getByRole("table")).toHaveAttribute("aria-busy", "true");
+
+      await tick(100);
+      expect(section.getByText("devbox.example.com")).toBeDefined();
+      expect(section.getByRole("table")).toHaveAttribute("aria-busy", "false");
+      expect(status.textContent).toBe("");
+      expect(section.getByRole("status")).toBe(status);
+    });
+  } finally {
+    cleanup();
+    queryClient.clear();
+    getMachineLogins.mockRestore();
+  }
+});
+
+for (const [id, status, line] of [
+  ["MLS-15", 404, "Could not find machine logins."],
+  ["MLS-16", 403, "You cannot see machine logins."],
+] as const) {
+  test(`${id} a machine logins read the server answers with a ${status} says so with no Retry`, async () => {
+    const getMachineLogins = spyOn(api, "getMachineLogins").mockRejectedValue(answered(status));
+    try {
+      renderPage();
+      const section = await liveLoginsSection();
+      const alert = await section.findByRole("alert");
+      expect(alert.textContent).toBe(line);
+      expect(within(alert).queryByRole("button", { name: "Retry" })).toBeNull();
+    } finally {
+      cleanup();
+      getMachineLogins.mockRestore();
+    }
+  });
+}

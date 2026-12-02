@@ -6,17 +6,36 @@ import type { ReactNode } from "react";
 import type { Read } from "@/data/read";
 import { mount } from "../../../tests/mount";
 import { onFakeClock, tick } from "../../../tests/upstream";
-import { InboxListBoundary } from "./list-states";
+import { InboxListBoundary, useHeldInboxList } from "./list-states";
 
 const READY: Read<unknown> = { state: "ready", data: [], refreshError: undefined };
 
-/** The boundary for `read`, with its rows and, when given, its empty list. */
-const draw = (read: Read<unknown>, empty?: ReactNode) =>
-  mount(
-    <InboxListBoundary empty={empty} read={read}>
+/** The boundary for `read`, held as the Inbox view holds it. */
+function Held({ read, empty }: { read: Read<unknown>; empty?: ReactNode }): ReactNode {
+  return (
+    <InboxListBoundary empty={empty} read={useHeldInboxList(read)}>
       <p>rows</p>
     </InboxListBoundary>
   );
+}
+
+const draw = (read: Read<unknown>, empty?: ReactNode) => mount(<Held empty={empty} read={read} />);
+
+/**
+ * INB-28's timeline on the fake clock: a loading list's skeleton shows at 200 ms, `read` comes at
+ * 251 ms, and the skeleton is still there at 499 ms. Gives the view and the clock's start.
+ */
+async function heldTo499(read: Read<unknown>) {
+  const start = Date.now();
+  const view = draw({ state: "loading" });
+  await tick(250);
+  expect(screen.getByRole("status", { name: "Loading your inbox" })).toBeDefined();
+  view.rerender(<Held read={read} />);
+  await tick(247);
+  expect(Date.now() - start).toBe(499);
+  expect(screen.getByRole("status", { name: "Loading your inbox" })).toBeDefined();
+  return { view, start };
+}
 
 describe("the Inbox list's states", () => {
   test("a list that loads draws nothing for 200 ms, then still rows labelled Loading your inbox", async () => {
@@ -33,6 +52,35 @@ describe("the Inbox list's states", () => {
     });
   });
 
+  test("INB-28 a skeleton shown at 200 ms whose read answers at 251 ms stays until 500 ms", async () => {
+    await onFakeClock(async () => {
+      const { view, start } = await heldTo499(READY);
+      expect(screen.queryByText("rows")).toBeNull();
+      await tick(0);
+      expect(Date.now() - start).toBe(500);
+      expect(screen.queryByRole("status")).toBeNull();
+      expect(screen.getByText("rows")).toBeDefined();
+      view.unmount();
+    });
+  });
+
+  test("INB-28 a skeleton shown at 200 ms whose read fails at 251 ms stays until 500 ms, then the failure shows", async () => {
+    await onFakeClock(async () => {
+      const { view, start } = await heldTo499({
+        state: "error",
+        error: new Error("down"),
+        retrying: false,
+        retry: () => {},
+      });
+      expect(screen.queryByRole("alert")).toBeNull();
+      await tick(0);
+      expect(Date.now() - start).toBe(500);
+      expect(screen.queryByRole("status")).toBeNull();
+      expect(screen.getByRole("alert").textContent).toContain("Could not load your inbox.");
+      view.unmount();
+    });
+  });
+
   test("a failed read says Could not load your inbox., and its Retry reads again", async () => {
     const retry = mock(() => {});
     draw({ state: "error", error: new Error("down"), retrying: false, retry });
@@ -43,9 +91,9 @@ describe("the Inbox list's states", () => {
     expect(screen.queryByText("rows")).toBeNull();
   });
 
-  test("a read Dispatch refused offers no Retry", () => {
+  test("a read Dispatch refused says why, and offers no Retry", () => {
     draw({ state: "error", error: new Error("no"), retrying: false, refusal: "forbidden" });
-    expect(screen.getByRole("alert").textContent).toContain("Could not load your inbox.");
+    expect(screen.getByRole("alert").textContent).toContain("You cannot see your inbox.");
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   });
 

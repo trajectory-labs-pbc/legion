@@ -15,9 +15,16 @@ This list holds only the items that the page's tests already named by ID, so it 
 | --- | --- | --- | --- | --- |
 | MLR-01 | Route | A Dispatch without the device grant shows the fork's not-found page | | |
 | MLR-02 | Route | A Dispatch with the device grant shows the machine login page | | |
-| MLR-03 | Route | A page skeleton after 200 ms while the capabilities answer is out | | |
-| MLR-04 | Route | A failed capabilities read says so, and Retry asks again | | |
+| MLR-03 | Route | One page skeleton after 200 ms while the capabilities answer or the page's code is out, kept through the hold once shown | changed | Upstream draws nothing while the answer is out, then the outlet's fallback while the page's code loads |
+| MLR-04 | Route | A failed capabilities read says so, and Retry asks again where asking again can work | changed | Upstream's route shows its not-found page for every failed read. Here a failure that a second ask can clear says so, with Retry |
 | MLR-05 | Route | The logins list is read beside the capabilities read, not after the page mounts | | |
+| MLR-06 | Route | A revisit with the answer cached and the page's code loaded draws the page at once | | |
+| MLR-07 | Route | A page's code that fails to load shows the page's error | | |
+| MLR-08 | Route | A Dispatch without the device grant, or a failed capabilities read, shows its own answer though the page's code failed to load | | |
+| MLR-09 | Route | A visit, or a new capabilities read, after the page's code failed to load loads the code again | | |
+| MLR-10 | Route | A refused capabilities read says so, with no Retry | changed | Upstream's route shows its not-found page; a 403 here says the reader cannot see the page |
+| MLR-11 | Route | A capabilities read the server cannot find shows the not-found page | | |
+| MLR-12 | Route | A logins list refused before the route mounts again loads, with no failure, until the server answers again | | |
 | MLP-01 | Code form | Look up, then Approve, posts the looked-up code | | |
 | MLP-02 | Code form | A lookup failure shows under the code field | | |
 | MLP-03 | Code form | Look up, then Deny, posts the looked-up code | | |
@@ -37,6 +44,8 @@ This list holds only the items that the page's tests already named by ID, so it 
 | MLP-17 | Code form | A Dispatch sign-in's p0, once ticked, is sent with the approval | | |
 | MLP-18 | Code form | A Dispatch sign-in that asks for no scope says so, and only what approving it allows | | |
 | MLP-19 | Code form | A Dispatch sign-in looked up once approved names what it asked for, not what was approved | | |
+| MLP-20 | Code form | While the code field holds the code looked up, it names the failed lookup as its description, and is invalid only when the server refused that code | changed | Upstream draws the failure under the field without tying it to the field (rule FM2) |
+| MLP-21 | Code form | A Dispatch sign-in's approval refused for a scope shows under the decision buttons and marks no box | | |
 | MLD-01 | Code form | After Approve succeeds, the page shows the decision and no decision buttons | | |
 | MLD-02 | Code form | After Deny succeeds, the page shows the decision and no decision buttons | | |
 | MLD-03 | Code form | A looked-up login already approved shows its decision and no decision buttons | | |
@@ -57,6 +66,9 @@ This list holds only the items that the page's tests already named by ID, so it 
 | MLS-11 | Machine logins | A Dispatch sign-in is marked with its approved scopes, an unknown one as its word | | |
 | MLS-12 | Machine logins | The list says who may revoke a login and what a revoke ends, beside what a sign-in is | | |
 | MLS-13 | Machine logins | A Dispatch sign-in's row names its reason, and its Revoke asks about the sign-in | | |
+| MLS-14 | Machine logins | A list still loading shows still skeleton rows after 200 ms, kept through the hold once shown | changed | Upstream shows the text "Loading machine logins…" at once |
+| MLS-15 | Machine logins | A machine logins read the server cannot find says so, with no Retry | changed | Upstream's list offers Retry for every failed read; a 404 cannot change on a second ask |
+| MLS-16 | Machine logins | A machine logins read the server refuses says so, with no Retry | changed | Upstream's list offers Retry for every failed read; a 403 cannot change on a second ask |
 | RVL-01 | Revoke | The pressed Revoke shows that its revoke is out and keeps the focus | | |
 | RVL-02 | Revoke | A double press on the question's Revoke sends one revoke | | |
 | RVL-03 | Revoke | A refused revoke shows the broker's refusal under its row | | |
@@ -70,3 +82,4 @@ This list holds only the items that the page's tests already named by ID, so it 
 | RVL-11 | Revoke | A revoked row hands the focus to the next row's Revoke | | |
 | RVL-12 | Revoke | The last row, once revoked, hands the focus to the row before it | | |
 | RVL-13 | Revoke | While a revoke is out, every other Revoke is held, not disabled: it takes the focus, and a press asks nothing | | |
+| RVL-14 | Revoke | A loaded list whose refresh is refused keeps its rows and says so, with no Retry | changed | Upstream's list offers Retry for every failed refresh; a 403, a 404 or a 400 cannot change on a second ask |

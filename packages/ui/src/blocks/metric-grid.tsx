@@ -1,8 +1,7 @@
-import { cn } from "cn";
 import { type ComponentProps, type ReactNode, useId } from "react";
 
 import { textVariants } from "#registry/legion/lib/typography";
-import { isDrawn } from "#registry/legion/lib/utils";
+import { cn, isDrawn } from "#registry/legion/lib/utils";
 import { Heading } from "#registry/legion/ui/heading";
 import { Text } from "#registry/legion/ui/text";
 import { TruncatedText } from "#registry/legion/ui/truncated-text";

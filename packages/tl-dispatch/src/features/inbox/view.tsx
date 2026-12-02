@@ -25,7 +25,7 @@ import { useMediaQuery } from "@/upstream/shell";
 import { emptyList } from "./empty-list";
 import { InPlaceReading } from "./in-place";
 import { InboxGroups, useInboxBands } from "./list";
-import { InboxListBoundary } from "./list-states";
+import { InboxListBoundary, useHeldInboxList } from "./list-states";
 
 const TABS = [
   { label: "Inbox", link: <PageLink page={routes.inbox.home} />, current: true },
@@ -64,7 +64,7 @@ export function InboxView({
   parts: UpstreamInboxParts;
 }): ReactNode {
   const address = useInboxAddress();
-  const list = useInboxList(address);
+  const list = useHeldInboxList(useInboxList(address));
   const asks = useInboxAsks();
   const requests = credentialRequestsOf(useCredentialRequests());
   const session = useSession();

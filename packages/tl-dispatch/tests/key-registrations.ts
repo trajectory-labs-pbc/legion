@@ -3,7 +3,7 @@ import { join, relative, sep } from "node:path";
 import ts from "typescript";
 
 import { PACKAGE_ROOT, UPSTREAM_WEB } from "./source";
-import { parseScript } from "./typescript";
+import { calleeName, literal, parseScript } from "./typescript";
 
 /** A key binding written in source: an object literal with `keys` beside a `label` or a `run`. */
 export interface KeyRegistration {
@@ -20,12 +20,6 @@ export interface KeyRegistration {
   /** `inEditable` and `palette`, when written: the scan refuses any value but `true` or `false`. */
   inEditable?: boolean | undefined;
   palette?: boolean | undefined;
-}
-
-function literalText(node: ts.Expression): string | undefined {
-  return ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)
-    ? node.text
-    : undefined;
 }
 
 function property(node: ts.ObjectLiteralExpression, name: string): ts.Expression | undefined {
@@ -52,8 +46,8 @@ function hasMember(node: ts.ObjectLiteralExpression, name: string): boolean {
 /** The label's words as written; a template's expressions read `{expression}`. */
 function labelText(node: ts.Expression | undefined): string | undefined {
   if (node === undefined) return undefined;
-  const literal = literalText(node);
-  if (literal !== undefined) return literal;
+  const text = literal(node);
+  if (text !== undefined) return text;
   if (ts.isTemplateExpression(node)) {
     return (
       node.head.text +
@@ -76,7 +70,7 @@ function declaredLiteral(name: ts.Identifier): string | undefined {
       node.name.text === name.text &&
       node.initializer !== undefined
     ) {
-      found = literalText(node.initializer);
+      found = literal(node.initializer);
     }
     ts.forEachChild(node, visit);
   };
@@ -89,7 +83,7 @@ function tableScope(node: ts.Node): string | undefined {
   const keymap = ts.isPropertyAssignment(node.parent) ? node.parent.parent : undefined;
   if (keymap === undefined || !ts.isObjectLiteralExpression(keymap)) return undefined;
   const scope = property(keymap, "scope");
-  return scope === undefined ? undefined : literalText(scope);
+  return literal(scope);
 }
 
 /**
@@ -100,18 +94,13 @@ function tableScope(node: ts.Node): string | undefined {
 function scopeOf(node: ts.Node): string | undefined {
   for (let at: ts.Node | undefined = node.parent; at !== undefined; at = at.parent) {
     if (!ts.isCallExpression(at)) continue;
-    const callee = at.expression;
-    const name = ts.isIdentifier(callee)
-      ? callee.text
-      : ts.isPropertyAccessExpression(callee)
-        ? callee.name.text
-        : undefined;
+    const name = calleeName(at.expression);
     if (name !== "useKeymap" && name !== "register") continue;
     const scope = at.arguments[0];
     if (scope === undefined) return undefined;
     if (ts.isIdentifier(scope) && scope.text === "DIALOG_SCOPE") return "dialog";
     if (ts.isIdentifier(scope)) return declaredLiteral(scope);
-    return literalText(scope);
+    return literal(scope);
   }
   return tableScope(node);
 }
@@ -134,11 +123,11 @@ export function keyRegistrations(
         keys === undefined
           ? []
           : ts.isArrayLiteralExpression(keys)
-            ? keys.elements.map((element) => literalText(element as ts.Expression))
-            : [literalText(keys)];
+            ? keys.elements.map(literal)
+            : [literal(keys)];
       const line = source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
       const idNode = property(node, "id");
-      const id = idNode === undefined ? undefined : literalText(idNode);
+      const id = literal(idNode);
       const label = labelText(property(node, "label"));
       const where = `${file}:${line}`;
       const inEditable = literalBoolean(property(node, "inEditable"), where);

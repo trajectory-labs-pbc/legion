@@ -6,6 +6,15 @@ import { Scanner } from "@tailwindcss/oxide";
 import { Glob } from "bun";
 import postcss, { AtRule, type Node, type Root, Rule } from "postcss";
 import ts from "typescript";
+import { buttonVariants } from "../components/button";
+
+import {
+  type HeadingSize,
+  headingVariants,
+  type TextVariantProps,
+  textVariants,
+} from "../lib/typography";
+import { cn } from "../lib/utils";
 
 // The design rules, checked on the CSS Tailwind generates from the stylesheet and the sources.
 
@@ -68,12 +77,19 @@ const NO_SHADOW = new Set(["none", "initial", "0 0 #0000"]);
 const SHADOW_STACK =
   "var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)";
 const INSET_EDGE = "inset 0 0 0 1px var(--tw-inset-ring-color, currentcolor)";
-const DURATIONS = new Set([
-  "150ms",
-  "200ms",
-  "initial",
-  "var(--tw-duration, var(--default-transition-duration))",
-]);
+// A fade's length and a layer name a token the theme declares on :root; a `transition-*`
+// class's own length is the duration class's, or the default.
+const DURATIONS = new Set(["initial", "var(--tw-duration, var(--default-transition-duration))"]);
+/** The variable `value` names, when it is `var(--name)` and nothing more. */
+const varName = (value: string | undefined) => value?.match(/^var\((--[\w-]+)\)$/)?.[1];
+const LAYER = "--layer-";
+const DURATION = "--duration-";
+// The variables the theme's :root alone declares, and the names it gives them.
+const ROOT_ONLY = new RegExp(`^(${LAYER}|${DURATION})|^--disabled-opacity$`);
+const ROOT_TOKENS = new Set<string>();
+postcss.parse(readFileSync(join(src, "styles/theme.css"), "utf8")).walkDecls(ROOT_ONLY, (decl) => {
+  if (where(decl) === ":root") ROOT_TOKENS.add(decl.prop);
+});
 const MOTION_SAFE = "@media (prefers-reduced-motion: no-preference)";
 // Round is calc(infinity * 1px); every other corner is --radius, one of its steps, or a role
 // token that names a step (`--radius-badge` is `var(--radius-sm)`).
@@ -94,6 +110,13 @@ function designProblems(css: Root): string[] {
   const say = (node: Node, text: string, why: string) => {
     problems.push(`${where(node)} { ${text} }: ${why}`);
   };
+  /** Whether `value` is `var(...)` of a token of the theme's :root whose name starts with `prefix`. */
+  const namesRoot = (value: string, prefix: string) => {
+    const name = varName(value) ?? "";
+    return name.startsWith(prefix) && ROOT_TOKENS.has(name);
+  };
+  // Each token of the theme's :root is declared there once, and nowhere else.
+  const declared = new Set<string>();
 
   css.walkDecls((decl) => {
     const { prop, value } = decl;
@@ -120,7 +143,21 @@ function designProblems(css: Root): string[] {
     if (prop === "transition-duration" || prop === "--tw-duration") {
       // A swipe moves with the finger, so nothing fades while it lasts.
       const swipe = value === "0ms" && where(decl).includes("[data-swiping]");
-      if (!DURATIONS.has(value) && !swipe) say(decl, text, "a duration outside 150 to 200 ms");
+      if (!DURATIONS.has(value) && !namesRoot(value, DURATION) && !swipe) {
+        say(decl, text, "a duration that names no theme token");
+      }
+    }
+    if (prop.startsWith(DURATION) && value !== "150ms" && value !== "200ms") {
+      say(decl, text, "a duration outside 150 to 200 ms");
+    }
+    if (prop === "z-index" && !namesRoot(value, LAYER)) {
+      say(decl, text, "a layer that names no theme token");
+    }
+    if (ROOT_ONLY.test(prop)) {
+      if (where(decl) !== ":root" || !ROOT_TOKENS.has(prop) || declared.has(prop)) {
+        say(decl, text, "a theme token declared outside the theme's :root");
+      }
+      declared.add(prop);
     }
     if (prop === "--default-transition-duration" && value !== "150ms") {
       say(decl, text, "a duration outside 150 to 200 ms");
@@ -209,8 +246,9 @@ const SOURCES = [
       .filter((file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"))
       .map((file) => `${dir}/${file}`)
   ),
+  // cn's generated tables hold class names as data, and Tailwind does not scan them either.
   ...readdirSync(join(src, "lib"))
-    .filter((file) => file.endsWith(".ts"))
+    .filter((file) => file.endsWith(".ts") && file !== "cn-tables.ts")
     .map((file) => `lib/${file}`),
 ].map((path) => ({ path, text: readFileSync(join(src, path), "utf8") }));
 
@@ -240,19 +278,45 @@ const generated = await generate();
 
 describe("the generated CSS", () => {
   it("is built from every source directory and every stylesheet", () => {
-    const sourced = base.sources.map((source) =>
-      relative(src, resolve(source.base, source.pattern))
-    );
+    const path = (source: (typeof base.sources)[number]) =>
+      relative(src, resolve(source.base, source.pattern));
+    const sourced = base.sources.filter((source) => !source.negated).map(path);
     const directories = readdirSync(src, { withFileTypes: true })
       .filter((entry) => entry.isDirectory() && !["styles", "test"].includes(entry.name))
       .map((entry) => entry.name);
     expect(sourced.sort()).toEqual(directories.sort());
+    // Only cn's tables, which name classes as data, stay out of the scan.
+    expect(base.sources.filter((source) => source.negated).map(path)).toEqual(["lib/cn-tables.ts"]);
     expect([...new Glob("**/*.css").scanSync(src)].sort()).toEqual([
       "styles/globals.css",
       "styles/theme.css",
     ]);
-    expect(generated.toString()).toContain(".motion-safe\\:duration-150");
+    expect(generated.toString()).toContain(".motion-safe\\:duration-popup");
     expect(generated.toString()).toContain(".data-highlighted\\:inset-ring");
+  });
+
+  it("gives each layer, fade and the disabled look the value of its token on :root", async () => {
+    const css = await generate({
+      extra: ["z-raised", "z-overlay", "duration-popup", "duration-modal", "opacity-disabled"],
+    });
+    const declared = (selector: string, prop: string): string | undefined => {
+      let found: string | undefined;
+      css.walkRules((rule) => {
+        if (rule.selector !== selector) return;
+        rule.walkDecls(prop, (decl) => {
+          found = decl.value;
+        });
+      });
+      return found;
+    };
+    const onRoot = (value: string | undefined) => THEMES.light.get(varName(value)?.slice(2) ?? "");
+    expect([
+      onRoot(declared(".z-raised", "z-index")),
+      onRoot(declared(".z-overlay", "z-index")),
+      onRoot(declared(".duration-popup", "transition-duration")),
+      onRoot(declared(".duration-modal", "transition-duration")),
+      onRoot(declared(".opacity-disabled", "opacity")),
+    ]).toEqual(["10", "50", "150ms", "200ms", "50%"]);
   });
 
   it("keeps every design rule", () => {
@@ -288,9 +352,44 @@ const MUTATIONS: readonly (readonly [string, Mutation, string])[] = [
   ["a transform transition", { extra: ["motion-safe:transition-transform"] }, "other than opacity"],
   ["the default transition", { extra: ["motion-safe:transition"] }, "other than opacity"],
   ["a transition in CSS", { css: `${globalsText}\n.x { transition: opacity 1s; }` }, "shorthand"],
-  ["a long fade", { extra: ["duration-300"] }, "a duration outside 150 to 200 ms"],
-  ["a short fade", { extra: ["duration-100"] }, "a duration outside 150 to 200 ms"],
+  ["a fade by number", { extra: ["motion-safe:duration-150"] }, "a duration that names no theme"],
+  [
+    "a fade's length in CSS",
+    { css: `${globalsText}\n.x { transition-duration: 150ms; }` },
+    "a duration that names no theme token",
+  ],
+  [
+    "a fade token past the range",
+    { css: globalsText.replace(/--duration-modal: [^;]+;/, "--duration-modal: 300ms;") },
+    "a duration outside 150 to 200 ms",
+  ],
   ["a delay", { extra: ["delay-75"] }, "a delay"],
+  ["a layer by number", { extra: ["z-50"] }, "a layer that names no theme token"],
+  [
+    "a layer declared again",
+    { css: `${globalsText}\n.x { --layer-overlay: 9999; }` },
+    "a theme token declared outside the theme's :root",
+  ],
+  [
+    "a layer the theme lacks, declared on another :root",
+    { css: `${globalsText}\n:root { --layer-toast: 100; }`, extra: ["z-(--layer-toast)"] },
+    "a theme token declared outside the theme's :root",
+  ],
+  [
+    "a layer declared again on another :root",
+    { css: `${globalsText}\n:root { --layer-overlay: 9999; }` },
+    "a theme token declared outside the theme's :root",
+  ],
+  [
+    "a layer the theme lacks",
+    { extra: ["z-(--layer-bogus)"] },
+    "a layer that names no theme token",
+  ],
+  [
+    "a fade the theme lacks",
+    { extra: ["motion-safe:duration-(--duration-slow)"] },
+    "a duration that names no theme token",
+  ],
   ["a fade that ignores reduced motion", { extra: ["transition-opacity"] }, "reduced-motion"],
   ["an animation", { extra: ["motion-safe:animate-pulse"] }, "an animation"],
   ["a corner from the default theme", { extra: ["rounded-2xl"] }, "a corner outside the theme"],
@@ -356,6 +455,11 @@ const MARKED: readonly (readonly [string, string])[] = [
 // A list row draws its focus outline inside itself, so its list does not clip it (FO2).
 const INSET_FOCUS_PATHS = ["blocks/list-row.tsx"];
 
+// What a disabled variant may set besides the disabled opacity. The primary button also takes
+// the muted pair: at half opacity alone its fill reads brighter than the button beside it in dark.
+const DISABLED_LOOK = ["opacity-disabled", "pointer-events-none", "cursor-not-allowed"];
+const PRIMARY_DISABLED = ["disabled:bg-muted", "disabled:text-muted-foreground"];
+
 // The list parts that take the highlight from the shared class strings.
 const HIGHLIGHTED = [
   "components/combobox.tsx",
@@ -385,6 +489,34 @@ describe("the components", () => {
         `${path}: ${token}`
       ).toBe(true);
       expect(tokensOf(path), `${path}: ${token}`).toContain(`${variantsOf(token)}outline-focus`);
+    }
+  });
+
+  it("dim a disabled part with the disabled token, and change nothing else about its look", () => {
+    const bare = (token: string) => utilityOf(token).replace(/^!|!$/g, "");
+    const disabled = everyToken.filter(({ token }) =>
+      variantsOf(token)
+        .split(":")
+        .some((variant) => variant.includes("disabled") && !variant.startsWith("not-"))
+    );
+    expect(
+      disabled.filter(({ token }) => bare(token) === "opacity-disabled").length
+    ).toBeGreaterThan(10);
+    expect(
+      disabled.filter(
+        ({ path, token }) =>
+          !DISABLED_LOOK.includes(bare(token)) &&
+          !(path === "components/button.tsx" && PRIMARY_DISABLED.includes(token))
+      )
+    ).toEqual([]);
+    const primary = buttonVariants({ variant: "default" }).split(" ");
+    const button = tokensOf("components/button.tsx");
+    // The base and the size classes, which every variant takes, hold neither.
+    const shared = buttonVariants({ variant: null }).split(" ");
+    for (const each of PRIMARY_DISABLED) {
+      expect(primary, each).toContain(each);
+      expect(shared, each).not.toContain(each);
+      expect(button.filter((token) => token === each).length, each).toBe(1);
     }
   });
 
@@ -579,7 +711,7 @@ describe("the theme", () => {
   it("has a pair for every text colour the components use", () => {
     const texts = new Set<string>();
     generated.walkDecls("color", (decl) => {
-      const token = decl.value.match(/^var\(--([\w-]+)\)$/)?.[1];
+      const token = varName(decl.value)?.slice(2);
       if (token !== undefined && THEMES.light.has(token)) texts.add(token);
     });
     expect(texts.size).toBeGreaterThan(5);
@@ -593,6 +725,48 @@ describe("the theme", () => {
     }
     expect(THEMES.light.get("scrim")).toBe("#000");
     expect(THEMES.dark.get("scrim")).toBe("rgb(0 0 0 / 0.6)");
+  });
+
+  it("smooths text once, on the root", () => {
+    const smoothing: string[] = [];
+    generated.walkDecls(/font-smooth(ing)?$/, (decl) => {
+      smoothing.push(`${where(decl)} { ${decl.prop}: ${decl.value} }`);
+    });
+    expect(smoothing).toEqual([
+      "@layer base > html { -webkit-font-smoothing: antialiased }",
+      "@layer base > html { -moz-osx-font-smoothing: grayscale }",
+    ]);
+  });
+
+  it("sets no `text-wrap` but `text-wrap-style`, so a `truncate` beside a recipe holds", () => {
+    const wraps = new Set<string>();
+    generated.walkDecls(/^text-wrap/, (decl) => {
+      wraps.add(`${decl.prop}: ${decl.value}`);
+    });
+    expect([...wraps].sort()).toEqual(["text-wrap-style: balance", "text-wrap-style: pretty"]);
+    // Every size, so a new one fails to compile here until it is listed.
+    const headings = {
+      page: headingVariants({ size: "page", tone: "muted" }),
+      section: headingVariants({ size: "section", tone: "muted" }),
+      group: headingVariants({ size: "group", tone: "muted" }),
+      label: headingVariants({ size: "label", tone: "muted" }),
+    } satisfies Record<HeadingSize, string>;
+    const texts = {
+      body: textVariants({ size: "body", tone: "muted", weight: "medium" }),
+      caption: textVariants({ size: "caption", tone: "muted", weight: "medium" }),
+      // Its own weight is part of its size.
+      figure: textVariants({ size: "figure", tone: "muted" }),
+    } satisfies Record<NonNullable<TextVariantProps["size"]>, string>;
+    const recipes = [
+      ...Object.values(headings).map((recipe) => [recipe, "wrap-balance"] as const),
+      ...Object.values(texts).map((recipe) => [recipe, "wrap-pretty"] as const),
+    ];
+    for (const [recipe, wrap] of recipes) {
+      const classes = recipe.split(" ");
+      expect(classes).toContain(wrap);
+      expect(classes.filter((name) => /^!?whitespace-/.test(utilityOf(name)))).toEqual([]);
+      expect(cn(recipe, "truncate")).toBe(`${recipe} truncate`);
+    }
   });
 
   it.each(Object.entries(THEMES))(
