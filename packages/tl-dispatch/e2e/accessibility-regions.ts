@@ -126,8 +126,9 @@ const onInbox = {
 // On a phone the Inbox draws upstream's own bar in place of the compact header (INB-391), so the
 // header and its drawer are read on another page of the shell.
 const onAnswers = { href: "/answers", ready: (page: Page) => [heading(page, "Answered by you")] };
+const accountButton = (page: Page) => page.getByRole("button", { name: /^Signed in as / });
 async function signOutFromMenu(page: Page): Promise<void> {
-  await page.getByRole("button", { name: /^Signed in as / }).click();
+  await accountButton(page).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
 }
 
@@ -197,7 +198,7 @@ export const regions: readonly Region[] = [
     selector: '[role="menu"]',
     tabStops: "skip",
     open: async (page) => {
-      await page.getByRole("button", { name: /^Signed in as / }).click();
+      await accountButton(page).click();
       await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
     },
   },
@@ -229,7 +230,7 @@ export const regions: readonly Region[] = [
     name: "flags dialog",
     selector: '[role="dialog"]',
     open: async (page) => {
-      await page.getByRole("button", { name: /^Signed in as / }).click();
+      await accountButton(page).click();
       await page.getByRole("menuitem", { name: "Flags" }).click();
       await expect(page.getByRole("dialog", { name: "Flags" })).toBeVisible();
     },
