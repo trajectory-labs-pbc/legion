@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { ApiError, NO_ROUTE_ROLLING_RELEASE_MESSAGE, queryRetry } from "@/upstream/api";
+import { APP_QUERY_DEFAULTS, ApiError, NO_ROUTE_ROLLING_RELEASE_MESSAGE } from "@/upstream/api";
 
 /** Why asking a read again cannot change its answer: a 403, a 404 or a 400. */
 export type Refusal = "forbidden" | "not-found" | "invalid";
@@ -80,7 +80,7 @@ export function failureOf(failures: readonly Failure[]): Failure {
 
 /** Every read's retry policy: upstream's, except that it never asks a refused read again by itself. */
 export function readRetry(failureCount: number, error: unknown): boolean {
-  return refusalOf(error) === undefined && queryRetry(failureCount, error);
+  return refusalOf(error) === undefined && APP_QUERY_DEFAULTS.retry(failureCount, error);
 }
 
 /** A read with nothing to show in one place: how it failed, whether it is out, which query it is. */

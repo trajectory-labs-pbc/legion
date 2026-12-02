@@ -15,6 +15,5 @@ export {
   APP_QUERY_DEFAULTS,
   askSignInAgain,
   DispatchQueryClient,
-  queryRetry,
   replaceQueryData,
 } from "@upstream-dispatch/api/query-client";
