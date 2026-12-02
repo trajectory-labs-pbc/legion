@@ -1,4 +1,5 @@
 import {
+  ArrowRightIcon,
   CheckCheckIcon,
   ChevronsDownIcon,
   EyeIcon,
@@ -110,6 +111,51 @@ export const APP_CONTEXTS = [
     parent: "global",
     scope: "inbox",
     commands: [
+      // Upstream's list keys, at upstream's meanings. Moving is what a key is for, so the palette
+      // lists none of the moves.
+      {
+        name: "next-row",
+        label: "Next row",
+        keys: ["j"],
+        hideFrom: ["palette"],
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "previous-row",
+        label: "Previous row",
+        keys: ["k"],
+        hideFrom: ["palette"],
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "next-row-arrow",
+        label: "Move down the list",
+        keys: ["ArrowDown"],
+        hideFrom: ["palette"],
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "previous-row-arrow",
+        label: "Move up the list",
+        keys: ["ArrowUp"],
+        hideFrom: ["palette"],
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "open-row",
+        label: "Open the row's page",
+        keys: ["o"],
+        icon: ArrowRightIcon,
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "back-to-row",
+        label: "Back to the row",
+        keys: ["Escape"],
+        hideFrom: ["palette"],
+        inEditable: true,
+        group: COMMAND_GROUPS.list,
+      },
       {
         name: "show-more",
         label: "Show more rows",

@@ -68,6 +68,7 @@ export function InboxView({
   const [snoozing, onSnoozeLive] = useSnoozing();
   const bands = useInboxBands(ready, address.group, snoozing);
   const listRef = useRef<HTMLDivElement>(null);
+  const paneRef = useRef<HTMLElement>(null);
   const paneShown = useMediaQuery(READING_PANE_QUERY);
   const pane = useReadingPaneSelection({
     address,
@@ -93,7 +94,7 @@ export function InboxView({
       : undefined;
   const listColumn = (
     // From 1280 px the page owns its scroller (route.tsx): the list scrolls, the header stays.
-    <div className="min-h-0 xl:overflow-y-auto" ref={listRef}>
+    <div className="min-h-0 xl:scroll-pt-list-row-1 xl:overflow-y-auto" ref={listRef}>
       {/* Hidden while neither part draws anything, so no empty gutter sits above the list. The
             gap spaces them, not their own margins: their marks are `display: contents`. */}
       <div className="flex flex-col gap-3 p-3 [&:not(:has(>[data-upstream-view]>*))]:hidden [&>[data-upstream-view]>*]:m-0">
@@ -120,6 +121,18 @@ export function InboxView({
               bands={bands}
               grouping={address.group}
               list={list.data}
+              pane={
+                paneShown
+                  ? {
+                      step: pane.step,
+                      selectedRow: pane.selectedRow,
+                      region: paneRef,
+                      // The pane head's Open page, which upstream's `o` follows.
+                      openLink: () =>
+                        paneRef.current?.querySelector<HTMLElement>("[data-inbox-owner]") ?? null,
+                    }
+                  : undefined
+              }
               selection={paneShown ? pane : undefined}
             />
           ) : null}
@@ -145,6 +158,7 @@ export function InboxView({
           <aside
             aria-label="Reading pane"
             className="min-h-0 min-w-0 overflow-y-auto border-l border-border p-3"
+            ref={paneRef}
           >
             <ReadingPane
               onAnswered={pane.onAnswered}

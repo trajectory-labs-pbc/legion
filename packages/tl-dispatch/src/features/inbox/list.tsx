@@ -15,7 +15,7 @@ import {
 import { type InboxRowFacts, rowFacts } from "@/data/inbox/row";
 import { usePlainRowText } from "@/data/inbox/row-words";
 import { type DrawnGroup, type ReadingPaneSelection, rowMark } from "@/data/inbox/selection";
-import { List, type ListGroup } from "@/parts/list";
+import { List, type ListGroup, type ListPane, ROW_FOCUS } from "@/parts/list";
 import { NEEDS_YOU, NeedsYouMark } from "@/parts/needs-you";
 import { InboxRowView } from "./row";
 
@@ -63,7 +63,6 @@ type RowSelection = Pick<ReadingPaneSelection, "selectedId" | "select">;
 
 /** What inside a row is a control of its own, and the row's content, which selects it. */
 const ROW_CONTROLS = "a, button, input, label, select, textarea";
-const ROW_CONTENT = '[data-slot="list-row-content"]';
 
 /** A row, its stored markdown read as plain words. Beside the pane, a click selects it. */
 function PlainInboxRow({
@@ -95,15 +94,18 @@ function PlainInboxRow({
             : (event: MouseEvent) => {
                 const control =
                   event.target instanceof Element ? event.target.closest(ROW_CONTROLS) : null;
-                if (control === null || control.matches(ROW_CONTENT)) selection.select(facts.id);
+                if (control === null || control.matches(ROW_FOCUS)) selection.select(facts.id);
               }
         }
         facts={facts}
         now={now}
         owner={owner}
         preview={preview}
+        // Without the pane the row is no button, but `j` and `k` still move the focus to it.
         render={
-          selection === undefined ? undefined : (
+          selection === undefined ? (
+            <div tabIndex={-1} />
+          ) : (
             <button aria-current={selected ? "true" : undefined} type="button" />
           )
         }
@@ -161,11 +163,14 @@ export function InboxGroups({
   grouping,
   bands: { bands, toggleFold, showMore },
   selection,
+  pane,
 }: {
   list: InboxList;
   grouping: InboxGrouping;
   bands: ReturnType<typeof useInboxBands>;
   selection: RowSelection | undefined;
+  /** Beside the reading pane, what the list's keys move and open. */
+  pane?: ListPane;
 }): ReactNode {
   const now = new Date(list.now);
   const groups = bands.map(({ group, open, drawn, held }): ListGroup => {
@@ -210,5 +215,5 @@ export function InboxGroups({
         ),
     };
   });
-  return <List groups={groups} label="Inbox" onShowMore={showMore} />;
+  return <List groups={groups} label="Inbox" onShowMore={showMore} pane={pane} />;
 }

@@ -45,6 +45,10 @@ export interface ReadingPaneSelection {
   /** The selected row's id, or undefined while none is. */
   selectedId: string | undefined;
   select: (id: string) => void;
+  /** Selects the row `delta` rows from the selected one, as upstream's `j` and `k` do. */
+  step: (delta: 1 | -1) => void;
+  /** The list's element of the selected row; null while the list draws none. */
+  selectedRow: () => HTMLElement | null;
   /** The row the pane shows, which can outlive its row in the list (an unsent answer). */
   subject: InboxListRow | undefined;
   /** For the pane: the reader's answer was recorded, so the selection moves on. */
@@ -114,6 +118,8 @@ export function useReadingPaneSelection({
   return {
     selectedId: selection.id,
     select: selection.select,
+    step: selection.step,
+    selectedRow: selection.selectedRow,
     subject: selection.showing(listed),
     onAnswered: (askId) => {
       if (paneShown && selection.selectedNow.current === askId) {

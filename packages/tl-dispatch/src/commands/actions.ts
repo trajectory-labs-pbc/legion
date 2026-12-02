@@ -4,6 +4,11 @@ import type { Catalog, CommandSpec, CommandSpecs } from "./schema";
 export interface CommandState {
   /** The one gate, honoured by keys, buttons, the palette and the sheet. Default `true`. */
   enabled?: boolean;
+  /**
+   * What only the moment of the press shows, such as where the focus is, read by a key, and by any
+   * surface, as it runs the command. A key it shuts stays the browser's. Default open.
+   */
+  when?: () => boolean;
   /** A label that follows the state, such as a toggle naming what it opens; default the catalog's. */
   label?: string;
   run: () => void;
@@ -47,6 +52,7 @@ export function defineActions<Id extends string, const Context extends string, R
         command,
         label: state.label ?? command.label,
         enabled: state.enabled ?? true,
+        ...(state.when === undefined ? {} : { when: state.when }),
         run: state.run,
       };
     });

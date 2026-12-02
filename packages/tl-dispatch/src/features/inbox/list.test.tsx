@@ -3,6 +3,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 
+import { ROW_FOCUS } from "@/parts/list";
 import { useFlags } from "@/stores/flags";
 import type { CredentialPendingRow, InboxRow, MyReplyRow } from "@/upstream/contract";
 import { appKeymap } from "@/upstream/keys";
@@ -15,7 +16,7 @@ import {
   UNREAD_THREAD,
 } from "../../../tests/inbox";
 import { press } from "../../../tests/keymap";
-import { answerReads, json, waitFor } from "../../../tests/network";
+import { answerReads, holdReads, json, waitFor } from "../../../tests/network";
 import { settle } from "../../../tests/react";
 import { answerRequests } from "../../../tests/upstream";
 import { setWidth } from "../../../tests/viewport";
@@ -268,6 +269,110 @@ describe("the reading pane", () => {
     await userEvent.click(rowButton("Is the retry fixed?") as HTMLElement);
     expect(headerOf("Which release path?")?.textContent).toContain("No priority");
     expect(screen.queryByLabelText(/^Needs you/)).toBeNull();
+  });
+
+  /** The part of each row that takes the focus, in the list's order, and the index of the one the
+   *  pane shows. */
+  const rowFocus = () => [...document.querySelectorAll<HTMLElement>(ROW_FOCUS)];
+  const shown = () => rowFocus().findIndex((row) => row.getAttribute("aria-current") === "true");
+  const key = (name: string) => press(appKeymap, name);
+  /** The pane at 1440 px, where a step to an issue's ask reads the issue, which stays pending. */
+  const wideStepping = () => {
+    wide();
+    holdReads("/api/v1/issues/:key", "/api/v1/issues/:key/comments");
+  };
+
+  test("INB-107 INB-109 from 1280 px j and k move the pane's row and the focus stays; the arrows move it only from the list", async () => {
+    wideStepping();
+    await draw("/");
+    await screen.findAllByText("Which release path?");
+    await waitFor(() => shown() === 0);
+    key("j");
+    await waitFor(() => shown() === 1);
+    expect(document.activeElement).toBe(document.body);
+    key("k");
+    await waitFor(() => shown() === 0);
+    // With the focus outside the list, the arrows are the browser's.
+    key("ArrowDown");
+    expect(shown()).toBe(0);
+    const first = rowFocus()[0] as HTMLElement;
+    settle(() => first.focus());
+    key("ArrowDown");
+    await waitFor(() => shown() === 1);
+    expect(document.activeElement).toBe(first);
+    key("ArrowUp");
+    await waitFor(() => shown() === 0);
+  });
+
+  test("INB-107 INB-118 from inside the pane, Escape and j first bring the focus back to the pane's row", async () => {
+    wideStepping();
+    await draw("/");
+    await screen.findAllByText("Which release path?");
+    await waitFor(() => shown() === 0);
+    const snooze = () => within(pane() as HTMLElement).getByRole("combobox", { name: /^Snooze/ });
+    settle(() => snooze().focus());
+    key("Escape");
+    expect(document.activeElement).toBe(rowFocus()[0] as HTMLElement);
+    settle(() => snooze().focus());
+    key("j");
+    await waitFor(() => shown() === 1);
+    expect(document.activeElement).toBe(rowFocus()[0] as HTMLElement);
+  });
+
+  test("INB-112 o follows the pane head's Open page", async () => {
+    wide();
+    await draw("/");
+    await screen.findAllByText("Which release path?");
+    const openLink = () => pane()?.querySelector<HTMLElement>("[data-inbox-owner]") ?? null;
+    await waitFor(() => openLink() !== null);
+    const open = openLink() as HTMLElement;
+    let followed = 0;
+    open.addEventListener("click", (event) => {
+      event.preventDefault();
+      followed += 1;
+    });
+    key("o");
+    expect(followed).toBe(1);
+  });
+
+  test("INB-107 INB-108 INB-109 INB-120 under 1280 px j and k move the focus over the rows only, and Escape leaves the row", async () => {
+    setWidth(1024);
+    await draw("/");
+    await screen.findByText("Which release path?");
+    // From nothing, j takes the first row, never a group header.
+    key("j");
+    expect(document.activeElement).toBe(rowFocus()[0] as HTMLElement);
+    key("j");
+    expect(document.activeElement).toBe(rowFocus()[1] as HTMLElement);
+    key("k");
+    expect(document.activeElement).toBe(rowFocus()[0] as HTMLElement);
+    key("ArrowDown");
+    expect(document.activeElement).toBe(rowFocus()[1] as HTMLElement);
+    key("Escape");
+    expect(document.activeElement).toBe(document.body);
+    // With no row focused, the arrows are the browser's.
+    key("ArrowDown");
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  test("INB-109 the arrows read the focus as they are pressed: a focused row taken out of the page leaves them the browser's", async () => {
+    setWidth(1024);
+    await draw("/");
+    await screen.findByText("Which release path?");
+    key("j");
+    const focused = rowFocus()[0] as HTMLElement;
+    expect(document.activeElement).toBe(focused);
+    // A node taken out of the page fires no focusout, so only a read at the press sees it gone.
+    const row = focused.closest('[data-slot="list-row"]') as HTMLElement;
+    const parent = row.parentElement as HTMLElement;
+    const next = row.nextSibling;
+    parent.removeChild(row);
+    try {
+      expect(key("ArrowDown")).toBe(false);
+      expect(document.activeElement).not.toBe(rowFocus()[0]);
+    } finally {
+      parent.insertBefore(row, next);
+    }
   });
 
   test("INB-23 under 1280 px there is no pane, and a row is no button", async () => {

@@ -3,7 +3,8 @@
 // upstream's again once the flag is off (the account menu's Flags, by keyboard). Upstream's Inbox
 // is the one that draws a row with its select checkbox (page.ts's `row`). The test also keeps the
 // new list's and the dialog's screenshots, light and dark, at each width the pull request's design
-// review reads (test-results, which CI uploads).
+// review reads (test-results, which CI uploads). A second test runs the new list's keys at two
+// widths, beside the reading pane and without it.
 import type { Locator, Page } from "@playwright/test";
 
 import { main, row } from "./page";
@@ -207,4 +208,80 @@ test("the New Inbox flag turns the new Inbox on, which stays after a reload, and
   await expect(account).toBeFocused();
   await expect(row(main(page), release)).toBeVisible();
   await expect(newView(page)).toHaveCount(0);
+});
+
+test("the new Inbox's j, k and arrows move the pane's row from 1280 px, and the focus under it", async ({
+  inbox,
+  page,
+}, testInfo) => {
+  /** Light and dark screenshots of the page as it is, for the pull request's review. */
+  const keep = async (name: string) => {
+    for (const colorScheme of SCHEMES) {
+      await page.emulateMedia({ colorScheme });
+      await page.screenshot({
+        animations: "disabled",
+        path: testInfo.outputPath(`${name}-${colorScheme}.png`),
+      });
+    }
+    await page.emulateMedia({ colorScheme: "light" });
+  };
+  // Older rows first, enough to scroll the list; then three rows of "Needs you", the newest first.
+  await inbox.asks(30, "Which shard replays the ledger");
+  await inbox.ask("withOptions", "Which region takes the first wave?");
+  await inbox.ask("withOptions", "Which runner builds the image?");
+  await inbox.ask("withOptions", "Which week freezes the branch?");
+  await page.addInitScript(() =>
+    window.localStorage.setItem(
+      "tl-dispatch.flags",
+      JSON.stringify({ state: { set: { "new-inbox": true } }, version: 1 })
+    )
+  );
+  await page.setViewportSize({ height: 900, width: 1440 });
+  await inbox.open();
+  await expect(newView(page)).toBeVisible();
+  const rowNamed = (words: RegExp) => main(page).getByRole("button", { name: words });
+  const week = rowNamed(/Which week freezes the branch/);
+  const runner = rowNamed(/Which runner builds the image/);
+  const region = rowNamed(/Which region takes the first wave/);
+  await expect(week).toHaveAttribute("aria-current", "true");
+
+  // Beside the pane, j and k move the pane's row and its address, and the focus stays put.
+  await page.keyboard.press("j");
+  await expect(runner).toHaveAttribute("aria-current", "true");
+  await expect(page).toHaveURL(/[?&]item=/);
+  const atRunner = page.url();
+  await expect(runner).not.toBeFocused();
+  await page.keyboard.press("j");
+  await expect(region).toHaveAttribute("aria-current", "true");
+  await expect(page).not.toHaveURL(atRunner);
+  await page.keyboard.press("k");
+  await expect(runner).toHaveAttribute("aria-current", "true");
+  // The arrows move it while the focus is in the list.
+  await runner.focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(week).toHaveAttribute("aria-current", "true");
+  await expect(runner).toBeFocused();
+
+  // Down past the fold and back up: the row k scrolls up to stops below the stuck group header.
+  for (let step = 0; step < 25; step += 1) await page.keyboard.press("j");
+  await expect(main(page).locator('[aria-current="true"]')).toHaveText(
+    /Which shard replays the ledger/
+  );
+  await expect(week).not.toBeInViewport();
+  for (let step = 0; step < 24; step += 1) await page.keyboard.press("k");
+  await expect(runner).toHaveAttribute("aria-current", "true");
+  const header = main(page).locator('[data-slot="group-header"]').first();
+  const headerBottom = await header.evaluate((node) => node.getBoundingClientRect().bottom);
+  const rowTop = await runner.evaluate((node) => node.getBoundingClientRect().top);
+  expect(rowTop).toBeGreaterThanOrEqual(headerBottom - 1);
+  await keep("list-keys-1440");
+
+  // Under 1280 px the pane goes, and j moves the focus to a row instead (the unit tests hold the
+  // rest of that case).
+  await page.setViewportSize({ height: 900, width: 1024 });
+  await expect(page.getByRole("complementary", { name: "Reading pane" })).toHaveCount(0);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("j");
+  await expect(main(page).locator('[data-slot="list-row-content"]').first()).toBeFocused();
+  await keep("list-keys-1024");
 });
