@@ -805,8 +805,8 @@ function startsOne(node: ts.Node): boolean {
 }
 
 /** The innermost function around `node` is a component: its own name, or that of the variable it
- *  initialises, is capitalised, or it is under the file's default export and is not a declaration
- *  named in lowercase. */
+ *  initialises, is capitalised, or it is written in the file's `export default` and is not a
+ *  declaration whose name does not start with a capital. */
 function inComponent(node: ts.Node): boolean {
   let at = node.parent;
   while (!ts.isSourceFile(at) && !ts.isFunctionLike(at)) at = at.parent;
