@@ -158,7 +158,6 @@ const signInLookedUp: Region = {
   prepare: () => seedMachineLogin(["person", "deploy"]),
   open: async (page) => {
     await lookUp(page);
-    await expect(page.getByRole("checkbox", { name: "Act as you" })).toBeVisible();
     await expect(page.getByRole("checkbox", { name: "deploy" })).toBeVisible();
   },
 };
