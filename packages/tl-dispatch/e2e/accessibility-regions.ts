@@ -155,7 +155,7 @@ const machineLoginListed: Region = {
   prepare: seedListedLogin,
   ready: (page) => [...machineLogin.ready(page), revokeButton(page)],
 };
-export async function lookUp(page: Page): Promise<void> {
+async function lookUp(page: Page): Promise<void> {
   await page.getByLabel("Code shown on the machine").fill(MACHINE_CODE);
   await page.getByRole("button", { name: "Look up" }).click();
 }

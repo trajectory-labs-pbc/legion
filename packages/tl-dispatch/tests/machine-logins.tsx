@@ -10,10 +10,10 @@ export async function confirmRevoke(user: UserEvent): Promise<void> {
   await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Revoke" }));
 }
 
-/** The machine logins section, by its heading. */
+/** The Live logins section, by its heading. */
 export const liveLogins = { name: "Live logins" };
 
-/** The machine logins section, once it is drawn. */
+/** The Live logins section, once it is drawn. */
 export async function liveLoginsSection() {
   return within(await screen.findByRole("region", liveLogins));
 }

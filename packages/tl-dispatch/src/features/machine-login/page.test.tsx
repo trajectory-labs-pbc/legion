@@ -408,7 +408,7 @@ test("MLR-12 a logins list refused before the route mounts again is loading unti
     machine_code_page: true,
   });
   const logins = spyOn(api, "getMachineLogins").mockRejectedValue(answered(403));
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = newClient();
   try {
     renderRoute(queryClient);
     expect((await (await liveLoginsSection()).findByRole("alert")).textContent).toBe(
