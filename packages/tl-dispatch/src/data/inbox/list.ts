@@ -18,7 +18,8 @@ import {
   sectionTitles,
   sortRows,
 } from "@/upstream/logic/inbox";
-import { failedTogether, type Read } from "../read";
+import type { Read } from "../read";
+import { failedTogether } from "../read-join";
 import { isPerson, useSession } from "../session";
 import { searchWordsOf } from "./empty-list";
 import { useInboxAsks, useInboxThreads } from "./reads";
