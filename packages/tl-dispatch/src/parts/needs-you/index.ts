@@ -1,1 +1,1 @@
-export { NeedsYouMark, needsYouLabel } from "./needs-you-mark";
+export { NEEDS_YOU, NeedsYouMark, needsYouLabel } from "./needs-you-mark";

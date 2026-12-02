@@ -37,6 +37,8 @@ export const NEEDS_YOU_GROUP_KEY = "needs-you";
 /** The list as the view draws it: its groups, and whether it is the reader's own. */
 export interface InboxList {
   groups: readonly InboxGroup[];
+  /** Every row the list could hold before the address narrows it. */
+  candidates: readonly InboxListRow[];
   own: boolean;
   /** The signed-in person's login. */
   viewer: string;
@@ -128,7 +130,8 @@ export function inboxList({
     : threads.map((thread) => ({ kind: "thread", thread }));
   const selection = address.assignees ?? [viewer];
   const words = searchWordsOf(address.q);
-  const narrowed = [...askRows, ...threadRows].filter(
+  const candidates = [...askRows, ...threadRows];
+  const narrowed = candidates.filter(
     (row) =>
       inAssigneeFilter(row, selection, viewer) &&
       matchesInboxSearch(row, words) &&
@@ -139,6 +142,7 @@ export function inboxList({
   const sorted = sortRows(narrowed, address.sort ?? "newest", viewer);
   const context = { now, titles: sectionTitles(selection, viewer), viewer };
   return {
+    candidates,
     groups:
       address.group === "needs-you"
         ? needsYouGroups(sorted, context)

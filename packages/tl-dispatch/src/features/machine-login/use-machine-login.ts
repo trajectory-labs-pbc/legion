@@ -14,6 +14,14 @@ import { formatMachineCode } from "./format-machine-code";
 /** A keyed write as `useKeyedWrite` returns it. */
 export type KeyedWrite<TData, TVariables = void> = KeyedWriteResult<TData, TVariables, unknown>;
 
+/** What an Approve press sends: the record and the code it was looked up by, and the scopes
+ *  ticked when it was pressed, null for a machine login, which sends none. */
+export interface ApprovalPress {
+  readonly recordId: string;
+  readonly code: string;
+  readonly scopes: readonly string[] | null;
+}
+
 /** A looked-up login as the page shows it: its record, and its decision once one is made. */
 interface MachineLoginView {
   record: RecordResponse;
@@ -31,7 +39,15 @@ interface MachineLogin {
    *  for a reason that says nothing of it. Null when the lookup did not fail, or the field holds
    *  another code. */
   codeFailure: "refused" | "failed" | null;
-  approve: KeyedWrite<DecisionResponse>;
+  /** The boxes the person ticked on the shown sign-in; undefined until they tick one, and again
+   *  after each lookup, so the page starts the ticks anew. */
+  ticked: readonly string[] | undefined;
+  tick(scopes: readonly string[]): void;
+  /** The approval, whose variables are the press that made it. */
+  approve: KeyedWrite<DecisionResponse, ApprovalPress>;
+  /** Approves the shown login with `scopes`: a sign-in's ticked scopes, or null for a machine
+   *  login. */
+  approveWith(scopes: readonly string[] | null): void;
   deny: KeyedWrite<StateResponse>;
   submitGuard: SubmitGuard;
   /** The login the last lookup found, with a decision made here in place of the record's own. */
@@ -44,6 +60,7 @@ const CODE_REFUSALS = new Set(["NO_SUCH_CODE"]);
 /** The machine login page's state: the typed code, its lookup, and the two decisions. */
 export function useMachineLogin(): MachineLogin {
   const [code, setCode] = useState("");
+  const [ticked, setTicked] = useState<readonly string[]>();
   const queryClient = useQueryClient();
   const submitGuard = useSubmitGuard();
 
@@ -52,6 +69,7 @@ export function useMachineLogin(): MachineLogin {
     inline: true,
     label: () => "Lookup of a machine login code",
     onSettled: () => submitGuard.release(),
+    onSuccess: () => setTicked(undefined),
     write: (lookupCode: string, bounds) => api.lookupMachineCredential(lookupCode, bounds),
   });
   const record = lookup.data ?? undefined;
@@ -61,22 +79,27 @@ export function useMachineLogin(): MachineLogin {
   const clearDecided = (decidedCode: string) =>
     setCode((typed) => (typed === decidedCode ? "" : typed));
   // A decision someone else made first is looked up again; the field empties once that shows.
-  const settle = (decided: unknown) => {
-    if (decided !== null) clearDecided(lookedUpCode);
-    else lookup.mutate(lookedUpCode, { onSuccess: () => clearDecided(lookedUpCode) });
+  const settle = (decided: unknown, decidedCode: string) => {
+    if (decided !== null) clearDecided(decidedCode);
+    else lookup.mutate(decidedCode, { onSuccess: () => clearDecided(decidedCode) });
   };
 
-  const approve = useKeyedWrite<DecisionResponse>({
+  // The request and the view of its answer are the press's own, whatever the page shows after.
+  const approve = useKeyedWrite<DecisionResponse, ApprovalPress>({
     method: "POST",
-    write: (_variables, bounds) =>
-      api.approveCredentialRecord(record?.record_id ?? "", { code: lookedUpCode }, bounds),
+    write: (press, bounds) =>
+      api.approveCredentialRecord(
+        press.recordId,
+        { code: press.code, ...(press.scopes === null ? {} : { scopes: [...press.scopes] }) },
+        bounds
+      ),
     inline: true,
     label: () => "Approval of a machine login",
     onSettled: () => submitGuard.release(),
-    onSuccess: (decided) => {
+    onSuccess: (decided, press) => {
       void queryClient.invalidateQueries({ queryKey: credentialPendingQuery().queryKey });
       void queryClient.invalidateQueries({ queryKey: machineLoginsQuery().queryKey });
-      settle(decided);
+      settle(decided, press.code);
     },
   });
   const deny = useKeyedWrite<StateResponse>({
@@ -88,7 +111,7 @@ export function useMachineLogin(): MachineLogin {
     onSettled: () => submitGuard.release(),
     onSuccess: (decided) => {
       void queryClient.invalidateQueries({ queryKey: credentialPendingQuery().queryKey });
-      settle(decided);
+      settle(decided, lookedUpCode);
     },
   });
 
@@ -108,7 +131,11 @@ export function useMachineLogin(): MachineLogin {
           ? "refused"
           : "failed"
         : null,
+    ticked,
+    tick: setTicked,
     approve,
+    approveWith: (scopes) =>
+      approve.mutate({ code: lookedUpCode, recordId: record?.record_id ?? "", scopes }),
     deny,
     submitGuard,
     view:
