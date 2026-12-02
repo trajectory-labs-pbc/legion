@@ -275,7 +275,7 @@ describe("the reading pane", () => {
     await waitFor(() => within(pane() as HTMLElement).queryAllByText("Ship on Friday?").length > 0);
   });
 
-  test("INB-8 INB-28 a list that answers while its skeleton is held scrolls to the ?item= row once it draws", async () => {
+  test("INB-28 a list that answers while its skeleton is held scrolls to the ?item= row once it draws", async () => {
     wide();
     answerReads(INBOX_READS, inboxReads({ inbox: () => ASKS, replies: () => [UNREAD_THREAD] }));
     answerReads(["/api/v1/credentials/capabilities"], () => json({ machine_code_page: false }));
@@ -287,7 +287,7 @@ describe("the reading pane", () => {
         return json(ASKS);
       })
     );
-    const scroll = spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+    const scroll = spyOn(Element.prototype, "scrollIntoView");
     try {
       useFlags.getState().turn("new-inbox", true);
       mounted.push(renderApp(<InboxPage />, { path: "/?item=agents", client: signedInClient() }));
@@ -298,7 +298,7 @@ describe("the reading pane", () => {
       );
       const row = document.querySelector(`[${ROW_ATTRIBUTE}="agents"]`);
       expect(row).not.toBeNull();
-      await waitFor(() => scroll.mock.contexts.includes(row as Element));
+      await waitFor(() => scroll.mock.contexts.includes(row));
     } finally {
       scroll.mockRestore();
     }
