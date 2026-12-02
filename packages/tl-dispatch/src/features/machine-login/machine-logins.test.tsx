@@ -23,9 +23,15 @@ import { MachineLogins } from "./machine-logins";
 const revoke = { name: /^Revoke the machine login for / };
 
 /** Presses the row's Revoke and returns the question it opens, once its words are checked. */
-async function ask(user: UserEvent, row: HTMLElement | null, title: string, description: string) {
+async function ask(
+  user: UserEvent,
+  row: HTMLElement | null,
+  title: string,
+  description: string,
+  button: { name: string | RegExp } = revoke
+) {
   if (row === null) throw new Error("no row");
-  await user.click(within(row).getByRole("button", revoke));
+  await user.click(within(row).getByRole("button", button));
   const question = await screen.findByRole("alertdialog", { name: title });
   // The text a reader sees: the test DOM gives a span no display, so the accessible description
   // gains spaces around it that a browser does not draw.
@@ -627,19 +633,14 @@ test("MLS-13 a Dispatch sign-in's row names its reason, and its Revoke asks abou
     const section = within(await screen.findByRole("region", { name: "Live logins" }));
     const row = (await section.findByText("the release tool")).closest("tr") as HTMLElement;
     expect(within(row).getByText("Dispatch sign-in: Act as you")).toBeDefined();
-    await user.click(
-      within(row).getByRole("button", {
-        name: "Revoke the Dispatch sign-in for devbox.example.com, credential cred-dispatch",
-      })
+    const question = await ask(
+      user,
+      row,
+      "Revoke the Dispatch sign-in for devbox.example.com?",
+      "Its Dispatch sign-in ends at once. The session or tool needs a new approval. This revokes credential cred-dispatch.",
+      { name: "Revoke the Dispatch sign-in for devbox.example.com, credential cred-dispatch" }
     );
-    const question = await screen.findByRole("alertdialog", {
-      name: "Revoke the Dispatch sign-in for devbox.example.com?",
-    });
-    const described = document.getElementById(question.getAttribute("aria-describedby") ?? "");
-    expect(described?.textContent).toBe(
-      "Its Dispatch sign-in ends at once. The session or tool needs a new approval. This revokes credential cred-dispatch."
-    );
-    await user.click(within(question).getByRole("button", { name: "Cancel" }));
+    await user.click(question.getByRole("button", { name: "Cancel" }));
     expect(revokeMachineLogin).not.toHaveBeenCalled();
   } finally {
     cleanup();
