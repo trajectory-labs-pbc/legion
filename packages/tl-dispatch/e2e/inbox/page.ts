@@ -49,7 +49,7 @@ export function row(scope: Locator, seeded: Seeded): Locator {
 export const main = (page: Page): Locator => page.getByRole("main");
 
 /** Turns the New Inbox flag on for every page this test loads, as the flags store keeps it. */
-export const turnOnNewInbox = (page: Page): Promise<void> =>
+export const turnOnNewInbox = (page: Page): Promise<unknown> =>
   page.addInitScript(() =>
     window.localStorage.setItem(
       "tl-dispatch.flags",
