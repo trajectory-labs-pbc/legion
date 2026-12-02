@@ -14,21 +14,17 @@ function panel(stacked?: boolean) {
 
 const classes = (element: Element | null | undefined) => element?.className.split(" ") ?? [];
 
-// happy-dom lays nothing out; text reads as cut while these stand.
-const prototypes = [HTMLSpanElement.prototype, HTMLButtonElement.prototype];
+// happy-dom lays nothing out; text reads as cut while these stand. TruncatedText measures its span.
+const span = HTMLSpanElement.prototype;
 function cutText(): void {
-  for (const proto of prototypes) {
-    Object.defineProperty(proto, "scrollWidth", { configurable: true, get: () => 200 });
-    Object.defineProperty(proto, "clientWidth", { configurable: true, get: () => 100 });
-  }
+  Object.defineProperty(span, "scrollWidth", { configurable: true, get: () => 200 });
+  Object.defineProperty(span, "clientWidth", { configurable: true, get: () => 100 });
 }
 
 describe("PropertiesPanel", () => {
   afterEach(() => {
-    for (const proto of prototypes) {
-      Reflect.deleteProperty(proto, "scrollWidth");
-      Reflect.deleteProperty(proto, "clientWidth");
-    }
+    Reflect.deleteProperty(span, "scrollWidth");
+    Reflect.deleteProperty(span, "clientWidth");
   });
 
   it("is a region named Properties that names each value by its label", () => {

@@ -510,12 +510,11 @@ test("MLS-10 a cut name or approver is a button Tab reaches, whose tooltip shows
   }));
   const sentence = "No one: BROKER_POD_OPERATORS maps system:serviceaccount:people:ada to you";
   // happy-dom lays nothing out; a name reads as cut while these stand.
-  const prototypes = [HTMLSpanElement.prototype, HTMLButtonElement.prototype];
+  // TruncatedText measures its span.
+  const span = HTMLSpanElement.prototype;
   const cutNames = () => {
-    for (const proto of prototypes) {
-      Object.defineProperty(proto, "scrollWidth", { configurable: true, get: () => 200 });
-      Object.defineProperty(proto, "clientWidth", { configurable: true, get: () => 100 });
-    }
+    Object.defineProperty(span, "scrollWidth", { configurable: true, get: () => 200 });
+    Object.defineProperty(span, "clientWidth", { configurable: true, get: () => 100 });
   };
 
   try {
@@ -537,10 +536,8 @@ test("MLS-10 a cut name or approver is a button Tab reaches, whose tooltip shows
     await waitFor(() => expect(screen.getAllByText("devbox.example.com")).toHaveLength(2));
   } finally {
     cleanup();
-    for (const proto of prototypes) {
-      Reflect.deleteProperty(proto, "scrollWidth");
-      Reflect.deleteProperty(proto, "clientWidth");
-    }
+    Reflect.deleteProperty(span, "scrollWidth");
+    Reflect.deleteProperty(span, "clientWidth");
     getMachineLogins.mockRestore();
   }
 });

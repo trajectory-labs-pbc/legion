@@ -2,6 +2,8 @@ import { Slider as SliderPrimitive } from "@base-ui/react/slider";
 
 import { cn } from "cn";
 
+import { targetSquareClass } from "#registry/legion/lib/target-styles";
+
 function Slider({
   className,
   defaultValue,
@@ -49,7 +51,10 @@ function Slider({
             index={index}
             aria-label={ariaLabel}
             {...(getAriaLabel === undefined ? {} : { getAriaLabel })}
-            className="block size-4 shrink-0 rounded-full border border-primary bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus data-disabled:pointer-events-none data-disabled:opacity-50"
+            className={cn(
+              "block size-4 shrink-0 rounded-full border border-primary bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus data-disabled:pointer-events-none data-disabled:opacity-50",
+              targetSquareClass
+            )}
           />
         ))}
       </SliderPrimitive.Control>
