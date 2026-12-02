@@ -659,7 +659,7 @@ test("MLS-14 a list still loading shows still skeleton rows after 200 ms, and ke
           <MachineLogins />
         </QueryClientProvider>
       );
-      const section = within(screen.getByRole("region", { name: "Machine logins" }));
+      const section = within(screen.getByRole("region", { name: "Live logins" }));
       // The live region is there before its text, so a screen reader reads the text when it comes.
       const status = section.getByRole("status");
       expect(status.textContent).toBe("");
@@ -716,7 +716,7 @@ for (const [id, status, line] of [
     const getMachineLogins = spyOn(api, "getMachineLogins").mockRejectedValue(answered(status));
     try {
       renderPage();
-      const section = within(await screen.findByRole("region", { name: "Machine logins" }));
+      const section = within(await screen.findByRole("region", { name: "Live logins" }));
       const alert = await section.findByRole("alert");
       expect(alert.textContent).toBe(line);
       expect(within(alert).queryByRole("button", { name: "Retry" })).toBeNull();

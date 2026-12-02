@@ -727,7 +727,7 @@ async function machineLoginRows(
 ): Promise<Locator> {
   await setLauncherCredentials(logins);
   await page.goto("/credentials/machine");
-  await expect(page.getByRole("region", { name: "Machine logins" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Live logins" })).toBeVisible();
   const controls = page.locator(MAIN).locator(SMALL_CONTROLS);
   await expect(controls).toHaveCount(count);
   return controls;
