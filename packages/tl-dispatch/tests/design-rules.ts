@@ -46,7 +46,8 @@ export const RULES = {
   height: "control height outside the scale",
   rowHeight:
     "a part of a list row takes no height class but the row tokens: `h-list-row-1` or `h-list-row-2` (a glyph or an avatar keeps its `size-N`)",
-  type: "type comes from `Heading` and `textVariants`: no raw size, weight, leading, tracking or uppercase class",
+  type: "type comes from `Heading` and `textVariants`: no raw size, weight, leading, tracking, uppercase or lowercase class",
+  wrap: "the recipes set the wrap and the root the smoothing: no `text-wrap*` property or font smoothing in a class, a style or a stylesheet; set the wrap mode with `whitespace-*` or `truncate`",
   upstreamTheme: "raw colour: upstream's theme roles are Tailwind palette classes; use the tokens",
   network:
     "the network is the data layer's: only `src/data` and the seam call `fetch` or open a `WebSocket` or an `EventSource`",
@@ -149,6 +150,9 @@ const TYPE_PROPERTY = new Set(["font-size", "font-weight", "line-height", "lette
 const typeSet = (property: string, value: string) =>
   TYPE_PROPERTY.has(property) ||
   (property === "text-transform" && /^(uppercase|lowercase)$/.test(value));
+/** What nothing may set, prefixed or not: the recipes set the wrap, the root the smoothing. */
+const WRAP_OR_SMOOTHING =
+  /^(-?(webkit|moz-?osx)-?)?(text-?wrap(-?(mode|style))?|font-?smooth(ing)?)$/i;
 /** A transition that names a scale, alone or inside a transform. */
 const SCALES = /(^|[\s,])(scale|transform)([\s,]|$)/;
 
@@ -255,6 +259,7 @@ export function declarationProblems(
   if (!fades(property, value)) problems.push(RULES.fade);
   if (property === "cursor" && /\bpointer\b/.test(value)) problems.push(RULES.cursor);
   if (fromClass && typeSet(property, value)) problems.push(RULES.type);
+  if (WRAP_OR_SMOOTHING.test(property)) problems.push(RULES.wrap);
   return problems;
 }
 
@@ -674,6 +679,7 @@ function scriptViolations(
   const styleKey = (node: ts.Node, key: string) => {
     const what = styleKeyKind(key);
     if (what !== undefined) refuse(node, key, `${what} ${RULES.style}`);
+    if (WRAP_OR_SMOOTHING.test(key)) refuse(node, key, RULES.wrap);
   };
 
   // Only a file that names a left-width class can draw a stripe.

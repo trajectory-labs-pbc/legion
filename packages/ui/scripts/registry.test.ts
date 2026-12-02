@@ -27,15 +27,25 @@ describe("registry.json", () => {
     expect(committed, "run `bun run registry` in packages/ui").toEqual(buildRegistry());
   });
 
-  it("installs the theme's base rules beside the stylesheet's, so an icon draws at the theme's stroke", () => {
+  it("installs the theme's base rules beside the stylesheet's, and its utilities", () => {
     const theme = buildRegistry().items.find((item) => item.name === "theme");
-    const base = (theme as { css?: Record<string, Record<string, unknown>> } | undefined)?.css?.[
-      "@layer base"
-    ];
-    expect(base?.['svg.lucide[stroke-width="2"]']).toEqual({
-      "stroke-width": "var(--icon-stroke)",
-    });
-    expect(base?.body).toEqual({ "@apply bg-background text-foreground": {} });
+    // Each named rule is matched whole; other rules may sit beside them.
+    expect(theme).toEqual(
+      expect.objectContaining({
+        css: expect.objectContaining({
+          "@layer base": expect.objectContaining({
+            'svg.lucide[stroke-width="2"]': { "stroke-width": "var(--icon-stroke)" },
+            body: { "@apply bg-background text-foreground": {} },
+            html: {
+              "-webkit-font-smoothing": "antialiased",
+              "-moz-osx-font-smoothing": "grayscale",
+            },
+          }),
+          "@utility wrap-balance": { "text-wrap-style": "balance" },
+          "@utility wrap-pretty": { "text-wrap-style": "pretty" },
+        }),
+      })
+    );
   });
 
   it("refuses two rules with one selector, of which the JSON would keep only the last", () => {

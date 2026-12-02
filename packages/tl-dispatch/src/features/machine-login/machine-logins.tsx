@@ -357,7 +357,7 @@ export const MachineLogins = memo(function MachineLogins({
             )}
           </CollapsibleTrigger>
           <CollapsibleContent>
-            <p className={textVariants({ className: "text-pretty", tone: "muted" })}>
+            <p className={textVariants({ tone: "muted" })}>
               Every machine and every pod logged in as you, every service's login and your Dispatch
               sign-ins. A pod logs in as you when the broker's BROKER_POD_OPERATORS maps the pod's
               Kubernetes account to you. A Dispatch sign-in writes in Dispatch and works on Envoy as
