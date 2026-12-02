@@ -41,6 +41,13 @@ export function bare(node: ts.Expression): ts.Expression {
   return inner;
 }
 
+/** A call's name: `f` of `f()` and of `a.b.f()`. */
+export function calleeName(node: ts.Expression): string | undefined {
+  const inner = bare(node);
+  if (ts.isIdentifier(inner)) return inner.text;
+  return ts.isPropertyAccessExpression(inner) ? inner.name.text : undefined;
+}
+
 /** A literal's text through its wrappers, as `('color')` and `'style' as string` give theirs. */
 export const literalText = (node: ts.Expression | undefined) =>
   node === undefined ? undefined : literal(bare(node));

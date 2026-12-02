@@ -3,7 +3,7 @@ import { join, relative, sep } from "node:path";
 import ts from "typescript";
 
 import { PACKAGE_ROOT, UPSTREAM_WEB } from "./source";
-import { parseScript } from "./typescript";
+import { calleeName, parseScript } from "./typescript";
 
 /** A key binding written in source: an object literal with `keys` beside a `label` or a `run`. */
 export interface KeyRegistration {
@@ -100,12 +100,7 @@ function tableScope(node: ts.Node): string | undefined {
 function scopeOf(node: ts.Node): string | undefined {
   for (let at: ts.Node | undefined = node.parent; at !== undefined; at = at.parent) {
     if (!ts.isCallExpression(at)) continue;
-    const callee = at.expression;
-    const name = ts.isIdentifier(callee)
-      ? callee.text
-      : ts.isPropertyAccessExpression(callee)
-        ? callee.name.text
-        : undefined;
+    const name = calleeName(at.expression);
     if (name !== "useKeymap" && name !== "register") continue;
     const scope = at.arguments[0];
     if (scope === undefined) return undefined;

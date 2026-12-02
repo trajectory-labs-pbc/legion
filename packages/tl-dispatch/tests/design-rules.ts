@@ -49,7 +49,7 @@ import {
   unnamedDuration,
   unnamedLayer,
 } from "./theme-tokens";
-import { bare, isWrapper, literalText, parseScript } from "./typescript";
+import { bare, calleeName, isWrapper, literalText, parseScript } from "./typescript";
 
 export interface DesignViolation {
   file: string;
@@ -797,13 +797,6 @@ const STARTS = new Set([
   "subscribe",
   "observe",
 ]);
-
-/** A call's name: `f` of `f()` and of `a.b.f()`. */
-function calleeName(node: ts.Expression): string | undefined {
-  const inner = bare(node);
-  if (ts.isIdentifier(inner)) return inner.text;
-  return ts.isPropertyAccessExpression(inner) ? inner.name.text : undefined;
-}
 
 function startsOne(node: ts.Node): boolean {
   if (ts.isCallExpression(node) && STARTS.has(calleeName(node.expression) ?? "")) return true;
