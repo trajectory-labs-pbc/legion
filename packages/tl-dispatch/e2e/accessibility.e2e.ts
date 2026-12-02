@@ -594,17 +594,21 @@ async function targetFaults(control: Locator): Promise<{ misses: string[]; meets
   );
 }
 
+/** Expects each of `controls` to take the pointer across its whole target, meeting no other. A
+ *  failure names the control by its text, else by its markup (a checkbox has no text). */
+async function expectCleanTargets(controls: Locator): Promise<void> {
+  for (const control of await controls.all()) {
+    const label = await control.evaluate((at) => at.textContent || at.outerHTML.slice(0, 80));
+    expect(await targetFaults(control), label).toEqual({ misses: [], meets: [] });
+  }
+}
+
 test("each small control takes the pointer across its whole target, and its target meets no other", async ({
   page,
 }) => {
   // One cut name, then the sign-in's four stacked cut lines.
   const logins = [cutLogin("cred-cut-1"), cutSignIn("cred-cut-2")];
-  for (const control of await (await machineLoginRows(page, logins, 5)).all()) {
-    expect(await targetFaults(control), (await control.textContent()) ?? "").toEqual({
-      misses: [],
-      meets: [],
-    });
-  }
+  await expectCleanTargets(await machineLoginRows(page, logins, 5));
 });
 
 test("each consent checkbox of a looked-up sign-in takes the pointer across its whole target, and its target meets no other", async ({
@@ -614,12 +618,7 @@ test("each consent checkbox of a looked-up sign-in takes the pointer across its 
   await page.goto("/credentials/machine");
   await lookUpCode(page);
   await expect(page.locator(MAIN).locator('[data-slot="checkbox"]')).toHaveCount(2);
-  for (const control of await page.locator(MAIN).locator(SMALL_CONTROLS).all()) {
-    expect(await targetFaults(control), (await control.textContent()) ?? "").toEqual({
-      misses: [],
-      meets: [],
-    });
-  }
+  await expectCleanTargets(page.locator(MAIN).locator(SMALL_CONTROLS));
 });
 
 /** How far the edge of a small control's target is from its middle line. */
