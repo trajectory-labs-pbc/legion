@@ -118,6 +118,21 @@ describe("readOpenIssues", () => {
     expect(late.fullAt).toBe(T0 + FULL_READ_EVERY_MS);
   });
 
+  it("reads a write that commits four minutes after its updated_at", async () => {
+    const s = server([issue("A-1", "11:40:00")]);
+    const before = await readOpenIssues(s.list, undefined, T0);
+    s.table.push(issue("A-2", "11:36:00"));
+    const after = await readOpenIssues(s.list, before, T0 + 30_000);
+    expect(keys(after)).toEqual(["A-1", "A-2"]);
+  });
+
+  it("reads all open issues again when the browser's clock stepped back", async () => {
+    const s = server([issue("A-1", "11:00:00")]);
+    const before = await readOpenIssues(s.list, undefined, T0);
+    await readOpenIssues(s.list, before, T0 - 1);
+    expect(s.asked).toEqual([{ open: true }, { open: true }]);
+  });
+
   it("reads all open issues again while it has read no update, so no browser time is asked", async () => {
     const s = server([]);
     const before = await readOpenIssues(s.list, undefined, T0);

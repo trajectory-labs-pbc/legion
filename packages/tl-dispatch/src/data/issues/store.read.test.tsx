@@ -12,8 +12,6 @@ import { until } from "../../../tests/wait";
 import type { Read } from "../read";
 import { type OpenIssues, openIssuesKey, useOpenIssues } from "./store";
 
-const issue = (key: string) => issueRow({ key });
-
 /** Answers the issue list with each of `answers` in turn, the last one from then on; `asked`
  *  holds each request's query. */
 function answerIssues(...answers: (() => Response)[]) {
@@ -48,7 +46,7 @@ function mountStore(enabled: boolean) {
 
 describe("useOpenIssues", () => {
   test("reads nothing while it is not enabled", async () => {
-    const asked = answerIssues(() => json([issue("A-1")]));
+    const asked = answerIssues(() => json([issueRow({ key: "A-1" })]));
     const { read } = mountStore(false);
     await settle(() => sleep(50));
     expect(asked).toHaveLength(0);
@@ -57,7 +55,7 @@ describe("useOpenIssues", () => {
 
   test("reads every open issue, and keeps them through a failed changed read", async () => {
     const asked = answerIssues(
-      () => json([issue("A-1"), issue("A-2")]),
+      () => json([issueRow({ key: "A-1" }), issueRow({ key: "A-2" })]),
       () => json({ code: "INTERNAL", error: "internal server error" }, 500)
     );
     const { client, read } = mountStore(true);
@@ -74,7 +72,7 @@ describe("useOpenIssues", () => {
   });
 
   test("reads the changed issues when the app's own write refreshes the issue lists", async () => {
-    const asked = answerIssues(() => json([issue("A-1")]));
+    const asked = answerIssues(() => json([issueRow({ key: "A-1" })]));
     const { client, read } = mountStore(true);
     await until(() => read().state === "ready");
     await settle(() => client.invalidateQueries({ queryKey: ["issues"] }));
