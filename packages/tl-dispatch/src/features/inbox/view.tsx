@@ -1,10 +1,9 @@
 import { EmptyState } from "@legion/ui/blocks/states";
 import { Button } from "@legion/ui/components/button";
-import { Sheet, SheetClose, SheetContent, SheetTitle } from "@legion/ui/components/sheet";
-import { headerBarClass, headerEndClass } from "@legion/ui/lib/header-styles";
+import { headerBarClass } from "@legion/ui/lib/header-styles";
 import { cn } from "@legion/ui/lib/utils";
-import { InboxIcon, XIcon } from "lucide-react";
-import { type ComponentType, type ReactNode, useRef } from "react";
+import { ChevronLeftIcon, InboxIcon } from "lucide-react";
+import { type ComponentType, type ReactNode, useLayoutEffect, useRef } from "react";
 
 import { credentialsHoldEmptyList } from "@/data/inbox/empty-list";
 import { useInboxList } from "@/data/inbox/list";
@@ -16,13 +15,18 @@ import {
   useCredentialRequests,
   useInboxAsks,
 } from "@/data/inbox/reads";
-import { type InboxListRow, useReadingPaneSelection, useSnoozing } from "@/data/inbox/selection";
+import {
+  type InboxListRow,
+  SPLIT_VIEW_QUERY,
+  useReadingPaneSelection,
+  useSnoozing,
+} from "@/data/inbox/selection";
 import { useSession } from "@/data/session";
 import { useInboxAddress } from "@/navigation/hooks";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
 import { ViewHeader } from "@/parts/view-header";
-import { READING_PANE_QUERY, useMediaQuery } from "@/upstream/shell";
+import { useMediaQuery } from "@/upstream/shell";
 import { emptyList } from "./empty-list";
 import { InboxGroups, useInboxBands } from "./list";
 import { InboxListBoundary } from "./list-states";
@@ -53,8 +57,8 @@ export interface UpstreamInboxParts {
 /**
  * The new Inbox, which the "New Inbox" flag draws: the header, upstream's credential requests and its
  * Blocked on you, the list of the address with its groups, and upstream's reading pane on the row
- * a click opens: beside the list from 1280 px, else in a 480 px peek over it, which fills the
- * screen below 480 px. The Dismissed view comes next. The pane has no Dismiss on a thread and
+ * a click opens: beside the list from 1024 px, else in the list's place, under a way back to the
+ * list. The Dismissed view comes next. The pane has no Dismiss on a thread and
  * registers no hand-on with the list yet: the page gives upstream's `RowDismissContext` and
  * `AskHandOnLiveContext` with the parts that need them.
  */
@@ -73,7 +77,7 @@ export function InboxView({
   const bands = useInboxBands(ready, address.group, snoozing);
   const listRef = useRef<HTMLDivElement>(null);
   const paneRef = useRef<HTMLElement>(null);
-  const paneShown = useMediaQuery(READING_PANE_QUERY);
+  const paneShown = useMediaQuery(SPLIT_VIEW_QUERY);
   const pane = useReadingPaneSelection({
     address,
     candidates: ready?.candidates ?? [],
@@ -86,22 +90,23 @@ export function InboxView({
     openFoldedBand: bands.openFoldedBand,
   });
   const viewer = session.state === "ready" ? session.data.login : undefined;
-  // The row the pane or the peek shows; the peek keeps its last one while it fades out.
-  const shown = useRef(pane.subject);
-  if (pane.subject !== undefined) shown.current = pane.subject;
   const reading =
-    shown.current === undefined ? null : (
+    pane.subject === undefined ? null : (
       <ReadingPane
         onAnswered={pane.onAnswered}
         onAssignWrite={pane.onAssignWrite}
         onSnoozeLive={onSnoozeLive}
-        row={shown.current}
+        row={pane.subject}
         viewer={viewer}
       />
     );
   const beside = paneShown && pane.subject !== undefined;
-  // The peek opens with the focus on itself, not on the pane head's first link.
-  const peek = useRef<HTMLDivElement>(null);
+  // Below 1024 px the open row takes the place of the list and its header.
+  const inPlace = !paneShown && pane.subject !== undefined;
+  // That hides the row that had the focus, so the row's view takes it, as each row it moves to.
+  useLayoutEffect(() => {
+    if (inPlace) paneRef.current?.focus({ preventScroll: true });
+  }, [inPlace, pane.selectedId]);
   const empty =
     list.state === "ready" && list.data.groups.length === 0
       ? emptyList({
@@ -113,8 +118,13 @@ export function InboxView({
         })
       : undefined;
   const listColumn = (
-    // From 1280 px the page owns its scroller (route.tsx): the list scrolls, the header stays.
-    <div className="min-h-0 xl:scroll-pt-list-row-1 xl:overflow-y-auto" ref={listRef}>
+    // From 1024 px the page owns its scroller (route.tsx): the list scrolls, the header stays.
+    // Below, the list stays drawn while a row is read in its place, so Back finds it as it was.
+    <div
+      className="min-h-0 lg:scroll-pt-list-row-1 lg:overflow-y-auto"
+      hidden={inPlace}
+      ref={listRef}
+    >
       {/* Hidden while neither part draws anything, so no empty gutter sits above the list. The
             gap spaces them, not their own margins: their marks are `display: contents`. */}
       <div className="flex flex-col gap-3 p-3 [&:not(:has(>[data-upstream-view]>*))]:hidden [&>[data-upstream-view]>*]:m-0">
@@ -142,7 +152,7 @@ export function InboxView({
               grouping={address.group}
               list={list.data}
               pane={
-                paneShown
+                paneShown || inPlace
                   ? {
                       step: pane.step,
                       selectedRow: pane.selectedRow,
@@ -150,6 +160,7 @@ export function InboxView({
                       // The pane head's Open page, which upstream's `o` follows.
                       openLink: () =>
                         paneRef.current?.querySelector<HTMLElement>("[data-inbox-owner]") ?? null,
+                      close: inPlace ? pane.close : undefined,
                     }
                   : undefined
               }
@@ -162,12 +173,13 @@ export function InboxView({
   );
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      <ViewHeader tabs={TABS} title="Inbox" />
+      {inPlace ? null : <ViewHeader tabs={TABS} title="Inbox" />}
       {/* One grid whether the pane shows or not, so the list column is never drawn anew. The pane
           holds 60 % of the width, upstream's first share; its divider comes with the split view. */}
       <div
         className={cn(
-          "grid min-h-0 flex-1 xl:grid-rows-[minmax(0,1fr)]",
+          "grid min-h-0 flex-1",
+          (paneShown || inPlace) && "grid-rows-[minmax(0,1fr)]",
           beside ? "grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : "grid-cols-[minmax(0,1fr)]"
         )}
       >
@@ -181,39 +193,32 @@ export function InboxView({
             {reading}
           </aside>
         ) : null}
-      </div>
-      {paneShown ? null : (
-        <Sheet
-          onOpenChange={(next) => {
-            if (!next) pane.close();
-          }}
-          open={pane.subject !== undefined}
-        >
-          <SheetContent
-            className="w-full max-w-120 gap-0 sm:max-w-120"
-            initialFocus={peek}
-            ref={peek}
-            showCloseButton={false}
+        {inPlace ? (
+          // The row under the page header's 44 px bar, which holds the way back to the list and
+          // stays while the row scrolls under it. The focus rests on the view itself.
+          <section
+            aria-label="Reading pane"
+            className="flex min-h-0 min-w-0 flex-col outline-hidden"
+            data-inbox-item=""
+            ref={paneRef}
+            tabIndex={-1}
           >
-            {/* The page header's 44 px bar, which stays in view while the row scrolls under it. */}
-            <div className={headerBarClass} data-inbox-peek="">
-              <SheetTitle className="sr-only">Reading pane</SheetTitle>
-              <div className={headerEndClass}>
-                <SheetClose
-                  render={
-                    <Button aria-label="Back to the Inbox list" size="icon-sm" variant="ghost" />
-                  }
-                >
-                  <XIcon aria-hidden="true" />
-                </SheetClose>
-              </div>
+            <div className={headerBarClass}>
+              <Button
+                aria-label="Back to the Inbox list"
+                className="-ml-2"
+                onClick={pane.close}
+                size="sm"
+                variant="ghost"
+              >
+                <ChevronLeftIcon aria-hidden="true" />
+                Inbox
+              </Button>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-3" data-inbox-peek="">
-              {reading}
-            </div>
-          </SheetContent>
-        </Sheet>
-      )}
+            <div className="min-h-0 flex-1 overflow-y-auto p-3">{reading}</div>
+          </section>
+        ) : null}
+      </div>
     </section>
   );
 }

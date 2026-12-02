@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
@@ -80,6 +80,9 @@ const bars = (line: string) =>
   ).queryByRole("img", { name: /^Urgency/ });
 
 describe("the new Inbox's list", () => {
+  // The list's own rules, below the split view, where no pane takes a row of its own.
+  beforeEach(() => setWidth(900));
+
   test("with no ?group=, the reader's own list starts with Needs you and its mark, then the urgencies", async () => {
     await draw("/");
     await screen.findByText("Which release path?");
@@ -212,7 +215,7 @@ describe("the reading pane", () => {
     answerReads(["/api/v1/issues/:key/subscribers"], () => json([]));
   };
 
-  test("INB-6 INB-48 from 1280 px a row is selected at once, and a click shows another in the pane", async () => {
+  test("INB-6 INB-48 from 1024 px a row is selected at once, and a click shows another in the pane", async () => {
     at(1440);
     await draw("/");
     // The row and, where it is the one selected at once, the pane.
@@ -283,7 +286,7 @@ describe("the reading pane", () => {
     holdReads("/api/v1/issues/:key", "/api/v1/issues/:key/comments");
   };
 
-  test("INB-107 INB-109 from 1280 px j and k move the pane's row and the focus stays; the arrows move it only from the list", async () => {
+  test("INB-107 INB-109 from 1024 px j and k move the pane's row and the focus stays; the arrows move it only from the list", async () => {
     wideStepping();
     await draw("/");
     await screen.findAllByText("Which release path?");
@@ -336,8 +339,8 @@ describe("the reading pane", () => {
     expect(followed).toBe(1);
   });
 
-  test("INB-107 INB-108 INB-109 INB-120 under 1280 px j and k move the focus over the rows only, and Escape leaves the row", async () => {
-    setWidth(1024);
+  test("INB-107 INB-108 INB-109 INB-120 under 1024 px j and k move the focus over the rows only, and Escape leaves the row", async () => {
+    setWidth(900);
     await draw("/");
     await screen.findByText("Which release path?");
     // From nothing, j takes the first row, never a group header.
@@ -357,7 +360,7 @@ describe("the reading pane", () => {
   });
 
   test("INB-109 the arrows read the focus as they are pressed: a focused row taken out of the page leaves them the browser's", async () => {
-    setWidth(1024);
+    setWidth(900);
     await draw("/");
     await screen.findByText("Which release path?");
     key("j");
@@ -376,22 +379,24 @@ describe("the reading pane", () => {
     }
   });
 
-  /** The peek, below 1280 px. */
-  const peek = () => screen.queryByRole("dialog", { name: "Reading pane" });
+  /** The row read in the list's place, below 1024 px. */
+  const inPlace = () => screen.queryByRole("region", { name: "Reading pane" });
 
-  test("INB-127 INB-304 under 1280 px there is no pane and no row is selected; a click opens the row in the peek, and Back to the Inbox list closes it", async () => {
-    at(1024);
+  test("INB-127 INB-304 under 1024 px no row is selected; a click reads the row in the list's place, and Back to the Inbox list brings the list back with the focus on the row", async () => {
+    at(900);
     await draw("/");
     await screen.findByText("Which release path?");
     expect(pane()).toBeNull();
-    expect(peek()).toBeNull();
+    expect(inPlace()).toBeNull();
     expect(document.querySelectorAll('[aria-current="true"]')).toHaveLength(0);
     await userEvent.click(rowButton("Is the retry fixed?") as HTMLElement);
-    const opened = await screen.findByRole("dialog", { name: "Reading pane" });
+    const opened = await screen.findByRole("region", { name: "Reading pane" });
     expect(within(opened).getAllByText("Is the retry fixed?").length).toBeGreaterThan(0);
-    expect(rowButton("Is the retry fixed?")?.getAttribute("aria-current")).toBe("true");
+    expect(document.activeElement).toBe(opened);
+    expect(screen.queryByRole("heading", { name: "Inbox" })).toBeNull();
     await userEvent.click(within(opened).getByRole("button", { name: "Back to the Inbox list" }));
-    await waitFor(() => peek() === null);
+    await waitFor(() => inPlace() === null);
+    expect(document.activeElement).toBe(rowButton("Is the retry fixed?"));
     expect(document.querySelectorAll('[aria-current="true"]')).toHaveLength(0);
   });
 });

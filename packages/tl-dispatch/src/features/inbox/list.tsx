@@ -58,14 +58,14 @@ function InboxGroupHeader({
   );
 }
 
-/** How the list opens the row the reading pane, or below 1280 px the peek, shows. */
+/** How the list opens the row the reading pane shows, beside the list or in its place. */
 type RowSelection = Pick<ReadingPaneSelection, "selectedId" | "open">;
 
 /** What inside a row is a control of its own, and the row's content, which selects it. */
 const ROW_CONTROLS = "a, button, input, label, select, textarea";
 
-/** A row, its stored markdown read as plain words. A click opens it: in the pane from 1280 px,
- *  in the peek below. */
+/** A row, its stored markdown read as plain words. A click opens it: in the pane from 1024 px,
+ *  in the list's place below. */
 function PlainInboxRow({
   row,
   facts,
@@ -85,7 +85,6 @@ function PlainInboxRow({
     <>
       {reads}
       <InboxRowView
-        {...rowMark(facts.id)}
         data-current={selected ? "" : undefined}
         // The whole row selects, its avatar and bars too; a control inside it keeps its click
         // (INB-47). The row's own button is how the keyboard reaches it.
@@ -98,7 +97,13 @@ function PlainInboxRow({
         now={now}
         owner={owner}
         preview={preview}
-        render={<button aria-current={selected ? "true" : undefined} type="button" />}
+        render={
+          <button
+            {...rowMark(facts.id)}
+            aria-current={selected ? "true" : undefined}
+            type="button"
+          />
+        }
         title={title}
         urgencyShown={urgencyShown}
       />

@@ -4,13 +4,14 @@
 // is the one that draws a row with its select checkbox (page.ts's `row`). The test also keeps the
 // new list's and the dialog's screenshots, light and dark, at each width the pull request's design
 // review reads (test-results, which CI uploads). A second test runs the new list's keys at two
-// widths, beside the reading pane and without it, and a third opens a row in the peek below 1280 px.
+// widths, beside the reading pane and without it, and a third reads a row in the list's place
+// below 1024 px.
 import type { Locator, Page, TestInfo } from "@playwright/test";
 
 import { main, row } from "./page";
 import { expect, test } from "./seed";
 
-const WIDTHS = [1440, 1024, 390] as const;
+const WIDTHS = [1440, 1024, 900, 390] as const;
 const SCHEMES = ["light", "dark"] as const;
 
 /** Light and dark screenshots of the page as it is, for the pull request's review. */
@@ -212,7 +213,7 @@ test("the New Inbox flag turns the new Inbox on, which stays after a reload, and
   await expect(newView(page)).toHaveCount(0);
 });
 
-test("the new Inbox's j, k and arrows move the pane's row from 1280 px, and the focus under it", async ({
+test("the new Inbox's j, k and arrows move the pane's row from 1024 px, and the focus under it", async ({
   inbox,
   page,
 }, testInfo) => {
@@ -262,73 +263,80 @@ test("the new Inbox's j, k and arrows move the pane's row from 1280 px, and the 
   expect(rowTop).toBeGreaterThanOrEqual(headerBottom - 1);
   await keep(page, testInfo, "list-keys-1440");
 
-  // Under 1280 px the pane goes and its row stays open in the peek; once the peek is closed, j
-  // moves the focus to a row instead (the unit tests hold the rest of that case).
-  await page.setViewportSize({ height: 900, width: 1024 });
+  // Under 1024 px the pane goes and its row stays open in the list's place; once Escape brings
+  // the list back, j moves the focus to a row instead (the unit tests hold the rest of that case).
+  await page.setViewportSize({ height: 900, width: 900 });
   await expect(page.getByRole("complementary", { name: "Reading pane" })).toHaveCount(0);
-  const peek = page.getByRole("dialog", { name: "Reading pane" });
-  await expect(peek).toBeVisible();
+  const inPlace = page.getByRole("region", { name: "Reading pane" });
+  await expect(inPlace).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(peek).toHaveCount(0);
+  await expect(inPlace).toHaveCount(0);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press("j");
   await expect(main(page).locator('[data-slot="list-row-content"]').first()).toBeFocused();
-  await keep(page, testInfo, "list-keys-1024");
+  await keep(page, testInfo, "list-keys-900");
 });
 
-test("below 1280 px a row opens in the peek, which fills a phone's screen, and the close control or Back closes it", async ({
+test("below 1024 px a row is read in the list's place, under a way back to it, and j and k move to the next row", async ({
   inbox,
   page,
 }, testInfo) => {
   await inbox.ask("withOptions", "Which region takes the first wave?");
   await inbox.ask("withOptions", "Which runner builds the image?");
   await newInboxOn(page);
-  const peek = page.getByRole("dialog", { name: "Reading pane" });
-  const runner = () => main(page).getByRole("button", { name: /Which runner builds the image/ });
-  const close = peek.getByRole("button", { name: "Back to the Inbox list" });
+  const inPlace = page.getByRole("region", { name: "Reading pane" });
+  const rowOf = (text: RegExp) =>
+    main(page).locator('[data-slot="list-row-content"]').filter({ hasText: text });
+  const runner = () => rowOf(/Which runner builds the image/);
+  const region = () => rowOf(/Which region takes the first wave/);
+  const back = inPlace.getByRole("button", { name: "Back to the Inbox list" });
 
-  // A phone: the peek fills the screen, and the address names the open row.
+  // A phone: the row takes the list's place, and the address names it.
   await page.setViewportSize({ height: 844, width: 390 });
   await inbox.open();
   await expect(newView(page)).toBeVisible();
-  await expect(peek).toHaveCount(0);
+  await expect(inPlace).toHaveCount(0);
   await runner().click();
-  await expect(peek).toBeVisible();
-  await expect(peek.getByText(/Which runner builds the image\?/).first()).toBeVisible();
+  await expect(inPlace).toBeVisible();
+  await expect(inPlace.getByText(/Which runner builds the image\?/).first()).toBeVisible();
+  await expect(runner()).toBeHidden();
   await expect(page).toHaveURL(/[?&]item=/);
-  expect((await peek.boundingBox())?.width).toBe(390);
-  await keep(page, testInfo, "peek-390");
-  await close.click();
-  await expect(peek).toHaveCount(0);
+  await keep(page, testInfo, "in-place-390");
+  await back.click();
+  await expect(inPlace).toHaveCount(0);
   await expect(page).not.toHaveURL(/[?&]item=/);
-
-  // The browser's Back closes it too: opening the row was a history entry.
-  await runner().click();
-  await expect(peek).toBeVisible();
-  await page.goBack();
-  await expect(peek).toHaveCount(0);
-  await expect(newView(page)).toBeVisible();
-
-  // Between 480 and 1280 px the peek is 480 px wide, over the list. Enter opens the focused row.
-  await page.setViewportSize({ height: 900, width: 1024 });
-  await runner().focus();
-  await page.keyboard.press("Enter");
-  await expect(peek).toBeVisible();
-  expect((await peek.boundingBox())?.width).toBe(480);
-  // The focus starts on the peek, and under a mouse its close control keeps its 28 px.
-  await expect(peek).toBeFocused();
-  expect((await close.boundingBox())?.height).toBe(28);
-  await keep(page, testInfo, "peek-1024");
-  // Escape closes it, and the focus goes back to the row (LR3).
-  await page.keyboard.press("Escape");
-  await expect(peek).toHaveCount(0);
   await expect(runner()).toBeFocused();
 
-  // A row open beside the list stays open, in the peek, when the window narrows (INB-311).
+  // The browser's Back brings the list back too: opening the row was a history entry.
+  await runner().click();
+  await expect(inPlace).toBeVisible();
+  await page.goBack();
+  await expect(inPlace).toHaveCount(0);
+  await expect(runner()).toBeVisible();
+
+  // Enter opens the focused row, and the focus rests on its view; under a mouse the way back keeps
+  // its own size. j moves to the next row there, and Escape brings the list back on it (LR3).
+  await page.setViewportSize({ height: 900, width: 900 });
+  await runner().focus();
+  await page.keyboard.press("Enter");
+  await expect(inPlace).toBeVisible();
+  await expect(inPlace).toBeFocused();
+  expect((await back.boundingBox())?.height).toBeLessThan(44);
+  await keep(page, testInfo, "in-place-900");
+  await page.keyboard.press("j");
+  await expect(inPlace.getByText(/Which region takes the first wave\?/).first()).toBeVisible();
+  await page.keyboard.press("k");
+  await expect(inPlace.getByText(/Which runner builds the image\?/).first()).toBeVisible();
+  await page.keyboard.press("j");
+  await page.keyboard.press("Escape");
+  await expect(inPlace).toHaveCount(0);
+  await expect(region()).toBeFocused();
+
+  // A row open beside the list stays open, in the list's place, when the window narrows (INB-311).
   await page.setViewportSize({ height: 900, width: 1440 });
   await runner().click();
   await expect(page.getByRole("complementary", { name: "Reading pane" })).toBeVisible();
-  await page.setViewportSize({ height: 900, width: 1024 });
-  await expect(peek).toBeVisible();
-  await expect(peek.getByText(/Which runner builds the image\?/).first()).toBeVisible();
+  await page.setViewportSize({ height: 900, width: 900 });
+  await expect(inPlace).toBeVisible();
+  await expect(inPlace.getByText(/Which runner builds the image\?/).first()).toBeVisible();
 });

@@ -12,7 +12,12 @@ import type { InboxListAddress } from "./list";
 
 export type { InboxListRow } from "@/upstream/logic/inbox";
 
-/** The attribute a row carries, by which the selection finds it to keep it in view. */
+/** From 1024 px the reading pane shows beside the list: with the sidebar open, a 300 px list
+ *  beside a 460 px pane. Below, the row the reader opens takes the list's place. */
+export const SPLIT_VIEW_QUERY = "(min-width: 64rem)";
+
+/** The attribute a row's button carries, by which the selection finds it to keep it in view, and
+ *  to give it the focus back when the row's view closes. */
 export const rowMark = (id: string): Record<string, string> => ({ [ROW_ATTRIBUTE]: id });
 
 /** A group as the list draws it: every row it holds, and the rows its fold and paging show. */
@@ -44,10 +49,10 @@ export function useSnoozing(): [ReadonlySet<string>, (askId: string, live: boole
 export interface ReadingPaneSelection {
   /** The selected row's id, or undefined while none is. */
   selectedId: string | undefined;
-  /** The reader's pick of a row: from 1280 px `select`; below it, opens the row in the peek as a
-   *  new history entry, so the browser's Back closes it. */
+  /** The reader's pick of a row: from 1024 px `select`; below it, opens the row in place of the
+   *  list as a new history entry, so the browser's Back brings the list back. */
   open: (id: string) => void;
-  /** Closes the peek: back through the entry `open` pushed, else to the address with no `?item=`. */
+  /** Brings the list back: through the entry `open` pushed, else to the address with no `?item=`. */
   close: () => void;
   /** Selects the row `delta` rows from the selected one, as upstream's `j` and `k` do. */
   step: (delta: 1 | -1) => void;
@@ -64,8 +69,8 @@ export interface ReadingPaneSelection {
 /**
  * The reading pane's selection, with upstream's rules unchanged (`usePaneSelection`): the address
  * keeps it in `?item=`, a link to a folded Later row opens Later, and the row of an answer not yet
- * sent or not yet decided stays in the pane. Below 1280 px nothing is selected by itself: the
- * row the reader opens is the selection, and `?item=` names it while the peek shows it.
+ * sent or not yet decided stays in the pane. Below 1024 px nothing is selected by itself: the
+ * row the reader opens is the selection, and `?item=` names it while it shows in the list's place.
  */
 export function useReadingPaneSelection({
   address,
@@ -109,8 +114,8 @@ export function useReadingPaneSelection({
     candidates,
     columns: paneShown,
     filter: { ...address, group: address.group === "needs-you" ? undefined : address.group },
-    // A row that leaves the peek closes it for now; the next row in its place and the "This item
-    // left your Inbox." line come with the split view.
+    // A row that leaves the list while it is open in the list's place brings the list back for
+    // now; the next row in its place and the "This item left your Inbox." line come later.
     leftByReader: () => false,
     onOpenRowLeft: () => undefined,
     listRef,
@@ -129,7 +134,7 @@ export function useReadingPaneSelection({
     selectedRow: selection.selectedRow,
     subject: selection.showing(listed),
     onAnswered: (askId) => {
-      // As upstream's: in the pane or the peek, the next row takes the answered one's place.
+      // As upstream's: beside the list or in its place, the next row takes the answered one's.
       if (selection.selectedNow.current === askId) {
         selection.select(selection.nextAfterSelected());
       }

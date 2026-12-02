@@ -450,12 +450,19 @@ describe("AppShell", () => {
     }
   );
 
-  test("SHL-48 the new Inbox below the reading pane's width scrolls as one document with a row in its address", async () => {
-    useFlags.getState().turn("new-inbox", true);
-    setWidth(375);
-    const view = await mount("/?item=ask%3Aa1", { inbox: <div /> });
-    expect(scrollsAsDocument(view.container)).toBe(true);
-  });
+  test.each([
+    ["/", true],
+    ["/?item=ask%3Aa1", false],
+  ])(
+    "SHL-48 the new Inbox below its split view at %s scrolls as one document: %p",
+    async (path, document) => {
+      // A row read in the list's place scrolls in itself, under its way back to the list.
+      useFlags.getState().turn("new-inbox", true);
+      setWidth(375);
+      const view = await mount(path, { inbox: <div /> });
+      expect(scrollsAsDocument(view.container)).toBe(document);
+    }
+  );
 
   // Each part's duty has its own test; these say only that the shell mounts the part.
   test("SHL-3 the shell gives its pages their contexts: the margin draws in them", async () => {
