@@ -11,7 +11,7 @@ One catalog declares every action of the app once. Keys, buttons, tooltips, menu
 
 1. Declare a command once, in the catalog. Never bind a key in a component, and never write a key chip by hand.
 2. A command takes callbacks named for what they do (`goTo`, `createIssue`). Code in `src/commands` never imports the router, `src/shell` or a feature. `tests/layering.test.ts` refuses it.
-3. One gate per command: `enabled`. Keys, buttons, the palette and the sheet all obey it. Never test a permission or a state at the call site.
+3. One gate per command: `enabled`. Keys, buttons, the palette and the sheet all obey it. Never test a permission or a state at the call site. The one second gate is `when`, for a command that follows the focus: a key reads it as it is pressed, and a surface as it runs the command, but no surface draws it (see "Scopes and overlays").
 4. Register one command for the record in view or the highlighted row. Never one command per record (`delete-${id}`).
 5. Put all the keys of one action in one command: `keys: ["j", "ArrowDown"]`. A tooltip shows the first key; the sheet shows all.
 6. A chord starts with `g` (go to a page) or `n` (open a create form). `o` alone opens a row's page, so no key sequence starts with `o`. The catalog refuses any other first step.
@@ -65,6 +65,7 @@ The app compiles the catalog to upstream's key engine (`@upstream-dispatch/featu
 - An overlay is one of three kinds. A `passthrough` one lets the global commands run: a popup with the `data-global-keys` attribute, as the navigation drawer's has. An `alert-dialog` stops every command. Any other stops all but the `under-all` ones.
 - `overlays: "under-all"` lets a global command run under every overlay but an alert dialog. No command of the catalog runs while one of upstream's own dialogs is open. `help` (`?`) uses it.
 - Never turn a command off in a component by checking focus or DOM roles: the engine does it once, for every command. Never deactivate a scope when an overlay opens. Closing the overlay brings the scope back, and focus returns to where it was.
+- The one exception is a list's keys that move by the focus (the arrows only while it is in the list, Escape back to a row): `parts/list` reads the focus in `when`, at the press. Never copy the focus into state for `enabled`: a removed node fires no `focusout`, so the copy goes stale. It holds until shared list commands in `src/commands` take these keys.
 - A key that a focused text control takes (letters, `/`) does not fire there. `inEditable: true` is for the few commands that must, such as `$mod+k`.
 
 ## The shortcuts sheet

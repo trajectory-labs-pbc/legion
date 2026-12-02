@@ -27,17 +27,18 @@ permission() {
   gh api "repos/${GITHUB_REPOSITORY:?}/collaborators/$1/permission" --jq .permission < /dev/null
 }
 
-# The files on main that decide a review. A change to one makes every diff new again.
-reviewer_paths=(.github/fork-review .github/scripts/fork-review.sh .github/workflows/fork-review.yaml
-  packages/daemon/internal/prompts/roles skills/thermonuclear-deep-review skills/thermonuclear-code-quality)
-
 # The sync pull request carries upstream's merged code, so it passes with no model call. Its
 # author is the sync App, whose login no person can take, and its head is fork-sync here. A commit a
 # person pushes there is read by the core approval, which main's ruleset requires from someone
 # other than the last pusher.
+#
+# A check run belongs to the head commit, not to the pull request, and anyone can open a pull
+# request at a public head. So only a member's, a named App's or the sync's run writes the
+# `review` check. Any other run (a closed pull request, an author the gate does not review) reports
+# as `not reviewed`, as the workflow does for a run with no gate output.
 gate() {
-  local event=${GITHUB_EVENT_NAME:?} payload=${GITHUB_EVENT_PATH:?} decision reason
-  local author head_ref head_repo base_repo access
+  local event=${GITHUB_EVENT_NAME:?} payload=${GITHUB_EVENT_PATH:?} decision reason check="not reviewed"
+  local author head_ref head_repo base_repo access bots=${REVIEW_AGENT_BOTS:-}
   [ "$event" = pull_request_target ] || fail "fork-review runs on pull_request_target, not on $event"
   author=$(jq -r '.pull_request.user.login' "$payload")
   head_ref=$(jq -r '.pull_request.head.ref' "$payload")
@@ -50,19 +51,26 @@ gate() {
   elif [ "$author" = 'legion-upstream-sync[bot]' ] && [ "$head_ref" = fork-sync ] && [ "$head_repo" = "$base_repo" ]; then
     decision=pass
     reason="an upstream sync pull request: upstream reviewed its code before it merged"
+    check=review
+  elif [ "$head_repo" = "$base_repo" ] && [[ ,${bots//[[:space:]]/}, == *",$author,"* ]]; then
+    decision=review
+    reason="the author is an agent App this repository names, on a branch of this repository"
+    check=review
   elif ! access=$(permission "$author"); then
     decision=fail
-    reason="the access of $author to this repository could not be read (an API error, or no such account), so no review runs"
+    reason="the access of $author to this repository could not be read (an API error, or no such account), so no review runs; re-run all jobs to read it again"
   elif [[ $access =~ ^(admin|write)$ ]]; then
     decision=review
     reason="the author is a member of the repository ($access access)"
+    check=review
   else
     decision=fail
     reason="the author is not a member of this repository ($access access), so no review runs: a maintainer takes the branch into this repository and opens the pull request from there"
   fi
-  echo "$decision: $reason"
+  echo "$decision: $reason (check: $check)"
   output decision "$decision"
   output reason "$reason"
+  output check "$check"
 }
 
 # REVIEW_DIR is outside the checkout, so nothing of the pull request lands in main's tree, which
@@ -84,9 +92,6 @@ prepare() {
   # Unquoted paths, so a non-ASCII file name keeps its hunks for the inline comments.
   git -c core.quotePath=false diff "$base" "$head" > "$dir/diff.patch"
   git log --format='%H %s' "$base..$head" > "$dir/commits.txt"
-  # The verdict of an earlier review of the same diff under the same reviewer files stands. The key
-  # hashes binary files by their full blob ids, which a plain diff abbreviates.
-  output key "fork-review-$pr-$({ git ls-tree -r HEAD -- "${reviewer_paths[@]}"; git diff --binary --full-index "$base" "$head"; } | sha256sum | cut -c1-64)"
   jq -r '"# " + .pull_request.title + "\n\n" + (.pull_request.body // "")' "${GITHUB_EVENT_PATH:?}" > "$dir/pull-request.md"
   trusted "repos/$repository/pulls/$pr/reviews" '{user: .user.login, state, commit_id, body}' > "$dir/reviews.jsonl"
   trusted "repos/$repository/pulls/$pr/comments" '{id, in_reply_to_id, user: .user.login, path, line, body}' > "$dir/review-comments.jsonl"
@@ -95,17 +100,22 @@ prepare() {
   prompt "$dir" "$base" "$head" "$pr"
 }
 
-# The verdict this run reports: the gate's, or the one recorded for the same diff. CACHE_HIT is
-# the cache lookup's answer, which writes the record to fork-review-verdict on a hit.
+# The verdict this run reports. An edit leaves the head as it was, so the run concludes as this
+# workflow's newest review of this pull request at that head did, with no model call. The review is
+# read from this pull request alone and from github-actions[bot], which an outside author cannot
+# post as, so another pull request at the same head cannot stand in for it. A retarget, or no
+# review at the head, sends the head to the model.
 decide() {
-  local decision=${GATE_DECISION:?} reason=${GATE_REASON:?}
-  if [ "${CACHE_HIT:-}" = true ]; then
-    case $(< fork-review-verdict) in
-      APPROVE) decision=pass reason="an earlier review passed this same diff" ;;
-      CHANGES) decision=fail reason="an earlier review of this same diff has a High finding; push a change, or delete the cache entry ${KEY:?}, to review it again" ;;
-      *) fail "the cache entry ${KEY:?} holds no verdict this workflow writes" ;;
-    esac
+  local decision=${GATE_DECISION:?} reason=${GATE_REASON:?} verdict=""
+  if [ "$decision" = review ] && [ "${EVENT_ACTION:?}" = edited ] && ! jq -e .changes.base "${GITHUB_EVENT_PATH:?}" > /dev/null; then
+    verdict=$(gh api --paginate "repos/${GITHUB_REPOSITORY:?}/pulls/${PR_NUMBER:?}/reviews?per_page=100" \
+      | jq -rs --arg head "${HEAD_SHA:?}" '[.[][] | select(.user.login == "github-actions[bot]" and .commit_id == $head)]
+        | last | (.body // "") | capture("^Verdict: (?<v>APPROVE|CHANGES) ").v')
   fi
+  case $verdict in
+    APPROVE) decision=pass reason="this workflow's review of $HEAD_SHA on this pull request has no High finding" ;;
+    CHANGES) decision=fail reason="this workflow's review of $HEAD_SHA on this pull request failed; push a change to review it again" ;;
+  esac
   echo "$decision: $reason"
   output decision "$decision"
   output reason "$reason"
@@ -173,7 +183,8 @@ scan() {
   # The check fails on a High finding. A new Medium or High finding opens a thread, which main's
   # ruleset requires resolved before a merge. A Minor finding, and one an earlier comment of this
   # workflow already raised, is a line of the body; an id that names no such comment counts as
-  # new. `folded` is the body with every finding in it, for when GitHub refuses an inline comment.
+  # new. `folded` is the body with every finding in it and the verdict CHANGES, for when GitHub
+  # refuses an inline comment, which fails the check.
   # A thread goes on the finding's line, or, when no hunk shows that line, on the nearest hunk line
   # of the same file, which GitHub accepts.
   hunk_lines "${REVIEW_DIR:?}/diff.patch" > "$work/hunks.json"
@@ -187,15 +198,15 @@ scan() {
     | def inline: .severity != "Minor" and .earlier_comment_id == null;
     def item: "- **\(.severity)** `\(.path):\(.line)`\(if .earlier_comment_id then " (still stands, comment \(.earlier_comment_id))" else "" end): \(.body)";
     . as $r
-    | def body($findings): [
-        "Verdict: \($verdict) at \($head)", $r.summary,
+    | def body($findings; $v): [
+        "Verdict: \($v) at \($head)", $r.summary,
         (if $findings == [] then empty else "Findings without a thread:\n\n" + ($findings | map(item) | join("\n")) end),
         "---\nUpstream'"'"'s reviewer rules, run by `.github/workflows/fork-review.yaml`. A High finding fails the `review` check; a Medium finding opens a thread to resolve before merge."
       ] | join("\n\n");
     {
       verdict: $verdict,
-      body: body([.findings[] | select(inline | not)]),
-      folded: body(.findings),
+      body: body([.findings[] | select(inline | not)]; $verdict),
+      folded: body(.findings; "CHANGES"),
       comments: [.findings[] | select(inline) | {path, line: .anchor, side: "RIGHT",
         body: "**\(.severity)**\(if .anchor == .line then "" else " (line \(.line), which the diff does not show)" end): \(.body)"}]
     }' <<< "$review" > "$work/review.json"
@@ -236,8 +247,6 @@ post() {
     fail "GitHub refused an inline comment, so its finding is in the review's body with no thread"
   fi
   verdict=$(jq -r .verdict <<< "$review")
-  # The workflow saves this to the cache, so the same diff gets the same verdict with no model call.
-  echo "$verdict" > fork-review-verdict
   [ "$verdict" = APPROVE ] || fail "the review at $head has a High finding (verdict $verdict)"
   echo "APPROVE at $head"
 }

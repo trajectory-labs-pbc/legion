@@ -115,8 +115,10 @@ export const UNREAD_THREAD = replyRow("0b7d5a52-6f10-4c39-9d7e-3a2f1c0000c1", {
 /** A secret request that waits on the reader's decision. */
 export const PENDING_CREDENTIAL_REQUEST: CredentialPendingRow = {
   approve_url: "https://secrets.example.com/approve/record-1",
+  dispatch_scopes: null,
   identifiers: ["DEMO_API_KEY"],
   kind: "agent_secret",
+  reason: "",
   record_id: "record-1",
   requested_at: ASKED_AT,
   session: { enrollment: null, request: null },

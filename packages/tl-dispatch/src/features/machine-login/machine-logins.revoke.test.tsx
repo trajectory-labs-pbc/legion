@@ -9,7 +9,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import userEvent from "@testing-library/user-event";
 import { ApiError, api, NetworkError } from "@/upstream/api";
 import { stoppedWriteNote } from "@/upstream/writes";
-import { confirmRevoke } from "../../../tests/machine-logins";
+import { confirmRevoke, machineLogin } from "../../../tests/machine-logins";
 import {
   keyedAttempt,
   realClock,
@@ -26,22 +26,16 @@ const name = "the machine login for devbox.example.com, credential cred-devbox";
 const refusal = "only the person who approved a person's machine login may revoke it";
 const rowId = "cred-devbox";
 const revoke = { name: `Revoke ${name}` };
-/** The row listed beside it, whose Revoke waits while another revoke is out. */
+/** The row listed beside it, whose Revoke is held while another revoke is out. */
 const other = {
   name: "Revoke the machine login for laptop.example.com, credential cred-laptop",
 };
 
 /** A third row, listed after the other two. */
 const tablet = {
-  approved_by: "ada@example.com",
-  credential_id: "cred-tablet",
-  expired: false,
+  ...machineLogin("cred-tablet", "tablet.example.com"),
   expires_at: "2026-10-08T08:00:00Z",
-  host: "tablet.example.com",
   issued_at: "2026-10-01T08:00:00Z",
-  person: null,
-  service: null,
-  subject: null,
 };
 const tabletRevoke = {
   name: "Revoke the machine login for tablet.example.com, credential cred-tablet",
@@ -49,27 +43,11 @@ const tabletRevoke = {
 
 function stub(revokeCall: (id: string) => Promise<void>, more: (typeof tablet)[] = []) {
   let credentials = [
+    machineLogin(rowId, "devbox.example.com"),
     {
-      approved_by: "ada@example.com",
-      credential_id: rowId,
-      expired: false,
-      expires_at: "2026-10-10T12:00:00Z",
-      host: "devbox.example.com",
-      issued_at: "2026-10-03T12:00:00Z",
-      person: null,
-      service: null,
-      subject: null,
-    },
-    {
-      approved_by: "ada@example.com",
-      credential_id: "cred-laptop",
-      expired: false,
+      ...machineLogin("cred-laptop", "laptop.example.com"),
       expires_at: "2026-10-09T08:00:00Z",
-      host: "laptop.example.com",
       issued_at: "2026-10-02T08:00:00Z",
-      person: null,
-      service: null,
-      subject: null,
     },
     ...more,
   ];
@@ -107,7 +85,7 @@ async function renderSection(): Promise<HTMLElement> {
   return region.findByRole("button", revoke);
 }
 
-test("RVL-01 the pressed Revoke shows its revoke is out and keeps the focus; the other rows wait", async () => {
+test("RVL-01 the pressed Revoke shows its revoke is out and keeps the focus", async () => {
   const user = userEvent.setup();
   const out = Promise.withResolvers<void>();
   const stubs = stub(() => out.promise);
@@ -118,13 +96,44 @@ test("RVL-01 the pressed Revoke shows its revoke is out and keeps the focus; the
     await waitFor(() => expect(stubs.revokeCalls()).toEqual([[rowId, keyedAttempt]]));
     await waitFor(() => expect(button).toHaveFocus());
     expect(button).toHaveAttribute("aria-busy", "true");
-    const waiting = screen.getByRole("button", other);
-    expect(waiting).toBeDisabled();
-    expect(waiting).not.toHaveAttribute("aria-busy");
 
     out.resolve();
     await waitFor(() => expect(button).not.toHaveAttribute("aria-busy"));
-    expect(waiting).toBeEnabled();
+  } finally {
+    cleanup();
+    stubs.restore();
+  }
+});
+
+test("RVL-13 while a revoke is out, another row's Revoke is held, not disabled: it takes the focus, and a press asks nothing", async () => {
+  const user = userEvent.setup();
+  const out = Promise.withResolvers<void>();
+  const stubs = stub(() => out.promise);
+  try {
+    const button = await renderSection();
+    await user.click(button);
+    await confirmRevoke(user);
+    await waitFor(() => expect(stubs.revokeCalls()).toEqual([[rowId, keyedAttempt]]));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    const held = screen.getByRole("button", other);
+    expect(held).toBeEnabled();
+    expect(held).toHaveAttribute("aria-disabled", "true");
+    expect(held).not.toHaveAttribute("aria-busy");
+
+    act(() => held.focus());
+    expect(held).toHaveFocus();
+    await user.keyboard("{Enter}");
+    await user.keyboard(" ");
+    act(() => {
+      fireEvent.click(held);
+    });
+    await act(async () => {});
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(held).toHaveFocus();
+    expect(stubs.revokeCalls()).toEqual([[rowId, keyedAttempt]]);
+
+    out.resolve();
+    await waitFor(() => expect(held).not.toHaveAttribute("aria-disabled"));
   } finally {
     cleanup();
     stubs.restore();
@@ -336,9 +345,9 @@ test("RVL-09 a loaded list whose refresh fails keeps its rows and says so, with 
 });
 
 for (const [id, status, line] of [
-  ["RVL-13", 403, "Could not refresh machine logins: access refused."],
-  ["RVL-13", 404, "Could not refresh machine logins: not found."],
-  ["RVL-13", 400, "Could not refresh machine logins."],
+  ["RVL-14", 403, "Could not refresh machine logins: access refused."],
+  ["RVL-14", 404, "Could not refresh machine logins: not found."],
+  ["RVL-14", 400, "Could not refresh machine logins."],
 ] as const) {
   test(`${id} a loaded list whose refresh is refused with a ${status} keeps its rows and says so, with no Retry`, async () => {
     const user = userEvent.setup();

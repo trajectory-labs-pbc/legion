@@ -12,9 +12,9 @@ export {
   RequestTimeoutError,
 } from "@upstream-dispatch/api/client";
 export {
+  APP_QUERY_DEFAULTS,
   askSignInAgain,
   DispatchQueryClient,
   queryRetry,
-  queryRetryDelay,
   replaceQueryData,
 } from "@upstream-dispatch/api/query-client";

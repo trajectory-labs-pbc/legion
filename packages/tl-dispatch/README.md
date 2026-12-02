@@ -12,11 +12,11 @@ replaces them one page at a time.
 | `src/navigation` | The router: each page's addresses (`routes.ts`), typed links, hooks and the route tree |
 | `src/loading` | The chunk loaders, and the skeleton a page shows while it loads |
 | `src/browser` | Upstream's storage keys, read and removed in upstream's names and formats (`storage.ts`), and the unload prompt (`unload.ts`) |
-| `src/stores` | What the fork keeps in the browser: one Zustand store for each concern, each with Zustand's `persist` under the fork's prefix, its version and its actions (`ui-preferences.ts`: what a person sets in the UI; `inbox-preview.ts`: whether this browser shows the new Inbox, until its last pull request), over `browser-kept.ts`'s one storage and other-tab follow; with `storage.ts`, the only files that touch the browser's storage |
+| `src/stores` | What the fork keeps in the browser: one Zustand store for each concern, each with Zustand's `persist` under the fork's prefix, its version and its actions (`ui-preferences.ts`: what a person sets in the UI; `flags.ts`: the flags, one registry of the parts of the fork's app a person turns on in this browser before they replace upstream's, each deleted when its part is done; the Flags dialog lists them all), over `browser-kept.ts`'s one storage and other-tab follow; with `storage.ts`, the only files that touch the browser's storage |
 | `src/data` | The hooks through which a view reads and writes Dispatch's data, the signed-in person (`session.ts`, the one file that reads it), which read is refused and the retry policy every read takes (`read.ts`), and what a surface says of a failed read (`read-failure`, the alert with its Retry) or write; only it and the seam reach the network |
 | `src/shell` | The frame every page renders in |
 | `src/app` | The composition root: the route map (`routes.ts`), the app's providers and the start; only `src/main.tsx` and the tests import it |
-| `src/parts` | The parts several pages and the shell share: `view-header`, a view's header row with its views as tabs; `needs-you`, the one mark for what waits on the reader; `priority`, a priority or an urgency as bars, from one table of levels; only `needs-you` imports `@legion/ui/components/attention-mark`, and only `priority` imports `@legion/ui/components/bars-glyph` (`tests/layers.table.ts`) |
+| `src/parts` | The parts several pages and the shell share: `view-header`, a view's header row with its views as tabs; `needs-you`, the one mark for what waits on the reader; `priority`, a priority or an urgency as bars, from one table of levels; `flags`, `<Flagged>`, which draws a part's new view while its flag is on, else upstream's; only `needs-you` imports `@legion/ui/components/attention-mark`, and only `priority` imports `@legion/ui/components/bars-glyph` (`tests/layers.table.ts`) |
 | `src/features` | Each page's folder, with its route file (`route.tsx`) and, where this app draws the page, its `page.tsx` |
 
 `tests/layers.table.ts` holds the layers and their rules as data, with the list of the imports
@@ -79,6 +79,8 @@ engine and the command store. Everything else reads the store:
 - `CommandButton` and `HotkeyTooltip`: the label, icon, style and key come from the catalog, and a
   click runs what the key runs. A disabled command hides its button unless `showIfDisabled`. The
   tooltip's code loads after the first paint; until then the control carries its keys alone.
+  `CommandMenuItem` (`command-menu-item.tsx`) is the same for a menu item, which a closed command
+  greys rather than hides.
 - `ShortcutsSheet`: `?` opens it anywhere but under an alert dialog or one of upstream's dialogs,
   and its code loads then. It lists each key live where `?` was pressed, grouped, each command
   once with all its keys, without `Escape` or disabled commands. While it is open, only `?` and
@@ -149,6 +151,8 @@ A move to another router (TanStack Router, say) changes these files of this pack
   Each route's `element` becomes the new router's component there.
 - `src/navigation/page-link.tsx`: `PageLink`, `Redirect` and the prefetch on intent.
 - `src/navigation/hooks.ts`: `usePageNavigate`, `usePageParams`, `usePageSearch` and `useAddress`.
+- `src/navigation/keep-inbox-group.tsx`: `KeepInboxGroup`, which wraps react-router's navigator
+  (`UNSAFE_NavigationContext`).
 - `package.json` and the lockfile: the dependency.
 - `vite.config.ts`: its `dedupe` list names `react-router-dom`.
 - The tests under `src/navigation` that call the router (`hooks.test.tsx` reads
@@ -169,7 +173,7 @@ then, a swap means running both routers.
 - `use-shell-layout.ts`: `useShellLayout()`, the current page's layout on this viewport, with
   the reader's choices from `use-shell-preferences.ts` (the folded sidebar and margin).
 - `use-shell-overlays.ts`: `useShellOverlays()`, the navigation drawer, search, a new issue, the
-  inbox drawer and the shortcuts sheet, and the global commands that open them
+  inbox drawer, the shortcuts sheet and the Flags dialog, and the global commands that open them
   (`global-commands.ts`).
 - One file per region: `shell-providers.tsx` (the providers upstream's pages read),
   `shell-frame.tsx`, `navigation-drawer.tsx`, `sidebar-region.tsx`, `content-panel.tsx` (the

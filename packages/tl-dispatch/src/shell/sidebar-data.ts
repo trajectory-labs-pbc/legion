@@ -104,7 +104,7 @@ export function openOf(layout: PageLayout): {
 /** The sidebar's rows: the destinations with their counts, the pinned agents and issues, the projects. */
 export function useSidebarData(user: Pick<AuthenticatedUser, "kind">): SidebarData {
   const { pathname } = useAddress();
-  const open = openOf(useCurrentRoute()?.layout ?? {});
+  const open = openOf(useCurrentRoute().route?.layout ?? {});
   const counts: Partial<Record<NavName, RowCount>> = {
     inbox: useInboxRowCount(),
     agents: useAgentsRowCount(),
