@@ -297,7 +297,7 @@ export const regions: readonly Region[] = [
     prepare: async (page) => {
       await page.clock.install();
       let first = true;
-      await page.routeWebSocket(/\/ws\/live$/u, async (route) => {
+      await page.routeWebSocket(/\/ws\/live(?:\?|$)/u, async (route) => {
         if (!first) return new Promise<void>(() => undefined);
         first = false;
         await route.close({ code: 1012 });
