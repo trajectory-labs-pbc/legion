@@ -95,7 +95,7 @@ describe("readOpenIssues", () => {
     expect(full.newest).toBe("2026-12-02T11:40:00Z");
   });
 
-  test("moves its watermark past a closed issue it did not hold, so it is not read again", async () => {
+  test("moves its watermark past a closed issue it did not hold, and skips it when it comes back", async () => {
     const s = server([issue("A-1", "11:00:00")]);
     const before = await readOpenIssues(s.list, undefined, T0);
     s.table.push(closed("B-1", "11:40:00"));

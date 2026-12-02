@@ -2,7 +2,6 @@ import { api } from "@/upstream/api";
 import type { IssueSummary } from "@/upstream/contract";
 import { type Read, useRead } from "../read";
 
-/** How often the store reads the issues that changed. */
 export const CHANGED_READ_EVERY_MS = 30_000;
 /** How often the store reads every open issue again, to repair what a changed read missed. */
 export const FULL_READ_EVERY_MS = 600_000;
@@ -77,8 +76,9 @@ export async function readOpenIssues(
   return { byKey: byKey ?? previous.byKey, newest, fullAt: previous.fullAt };
 }
 
-/** Under upstream's issue lists, so the app's own issue writes, which refresh those lists, start a
- *  changed read at once. No upstream code writes data into this key. */
+/** Under upstream's issue lists, so an app write that refreshes them starts a changed read at
+ *  once; one that refreshes a single project's list shows on the next tick. No upstream code
+ *  writes data into this key. */
 export const openIssuesKey = ["issues", "open-store"] as const;
 
 /**
