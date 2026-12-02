@@ -19,6 +19,9 @@ import { changesOutsideAct, shows } from "../../../tests/outside-act";
 import { onFakeClock, tick } from "../../../tests/upstream";
 import { MachineLoginRoute } from "./page";
 
+/** The capabilities answer, which the reads below hold back. */
+type Capabilities = Awaited<ReturnType<typeof api.getCredentialCapabilities>>;
+
 afterEach(() => {
   // Back to the synchronous scheduler the shared test setup sets.
   notifyManager.setScheduler((callback) => callback());
@@ -63,7 +66,10 @@ const inBoundary = (node: ReactNode) => <ErrorBoundary region="this page">{node}
 /** Capabilities that answer `served`; the logins list answers empty. */
 function answers(served: boolean) {
   spyOn(api, "getMachineLogins").mockResolvedValue({ credentials: [] });
-  return spyOn(api, "getCredentialCapabilities").mockResolvedValue({ machine_code_page: served });
+  return spyOn(api, "getCredentialCapabilities").mockResolvedValue({
+    dispatch_sign_in: false,
+    machine_code_page: served,
+  });
 }
 
 /** The page's code fails to load until `loads` is set, then loads once `gate` settles; `failed`
@@ -84,10 +90,10 @@ function failingCode() {
 async function bothFail() {
   answers(true);
   const code = failingCode();
-  const answer = Promise.withResolvers<{ machine_code_page: boolean }>();
+  const answer = Promise.withResolvers<Capabilities>();
   const capabilities = spyOn(api, "getCredentialCapabilities")
     .mockReturnValueOnce(answer.promise)
-    .mockResolvedValue({ machine_code_page: true });
+    .mockResolvedValue({ dispatch_sign_in: false, machine_code_page: true });
   render(inBoundary(routeTree()));
   // The code's failure is in before the read fails.
   await act(() => code.failed);
@@ -113,33 +119,33 @@ test("MLR-02 a Dispatch with the device grant shows the machine login page", asy
 
 test("MLR-03 a page skeleton shows while the capabilities answer is out, and goes when the answer comes", async () => {
   answers(false);
-  const answer = Promise.withResolvers<{ machine_code_page: boolean }>();
+  const answer = Promise.withResolvers<Capabilities>();
   const capabilities = spyOn(api, "getCredentialCapabilities").mockReturnValue(answer.promise);
   const container = renderRoute();
   expect(capabilities).toHaveBeenCalledTimes(1);
   expect(container).toBeEmptyDOMElement();
   expect(await screen.findByRole("status", loading)).toBeDefined();
 
-  answer.resolve({ machine_code_page: false });
+  answer.resolve({ dispatch_sign_in: false, machine_code_page: false });
   expect(await screen.findByRole("heading", { name: "Page not found" })).toBeDefined();
   expect(screen.queryByRole("status", loading)).toBeNull();
 });
 
 test("MLR-05 the logins list is read beside the capabilities read, not after the page mounts", async () => {
   const logins = spyOn(api, "getMachineLogins").mockResolvedValue({ credentials: [] });
-  const answer = Promise.withResolvers<{ machine_code_page: boolean }>();
+  const answer = Promise.withResolvers<Capabilities>();
   spyOn(api, "getCredentialCapabilities").mockReturnValue(answer.promise);
   renderRoute();
   await waitFor(() => expect(logins).toHaveBeenCalledTimes(1));
   expect(screen.queryByRole("heading", { name: "Enter machine login code" })).toBeNull();
 
-  answer.resolve({ machine_code_page: true });
+  answer.resolve({ dispatch_sign_in: false, machine_code_page: true });
   expect(await screen.findByText("No live machine logins.")).toBeDefined();
 });
 
 test("MLR-04 a failed capabilities read says so; Retry asks again and keeps the focus", async () => {
   answers(true);
-  const again = Promise.withResolvers<{ machine_code_page: boolean }>();
+  const again = Promise.withResolvers<Capabilities>();
   const capabilities = spyOn(api, "getCredentialCapabilities")
     .mockRejectedValueOnce(new Error("broker down"))
     .mockReturnValueOnce(again.promise);
@@ -151,7 +157,7 @@ test("MLR-04 a failed capabilities read says so; Retry asks again and keeps the 
   await userEvent.click(retry);
   expect(retry.getAttribute("aria-busy")).toBe("true");
   expect(document.activeElement).toBe(retry);
-  again.resolve({ machine_code_page: true });
+  again.resolve({ dispatch_sign_in: false, machine_code_page: true });
   expect(await screen.findByRole("heading", { name: "Enter machine login code" })).toBeDefined();
   expect(capabilities).toHaveBeenCalledTimes(2);
 });
@@ -160,7 +166,7 @@ test("MLR-03 on a fake clock, a skeleton shown at 200 ms whose answer comes at 2
   // The page's code is loaded, so only the answer is waited for.
   await import("./machine-login-page");
   answers(true);
-  const answer = Promise.withResolvers<{ machine_code_page: boolean }>();
+  const answer = Promise.withResolvers<Capabilities>();
   spyOn(api, "getCredentialCapabilities").mockReturnValue(answer.promise);
   await onFakeClock(async () => {
     const start = Date.now();
@@ -169,7 +175,7 @@ test("MLR-03 on a fake clock, a skeleton shown at 200 ms whose answer comes at 2
     expect(screen.queryByRole("status", loading)).toBeNull();
     await tick(100);
     expect(screen.getByRole("status", loading)).toBeDefined();
-    answer.resolve({ machine_code_page: true });
+    answer.resolve({ dispatch_sign_in: false, machine_code_page: true });
     // The route sees the answer at 253 ms; shown at 200 ms, the skeleton is held until 500 ms.
     await tick(0);
     await tick(245);
@@ -187,13 +193,13 @@ test("MLR-03 outside act, a skeleton whose answer comes 50 ms after it showed st
   // The page's code is loaded, so only the answer is waited for.
   await import("./machine-login-page");
   answers(true);
-  const answer = Promise.withResolvers<{ machine_code_page: boolean }>();
+  const answer = Promise.withResolvers<Capabilities>();
   spyOn(api, "getCredentialCapabilities").mockReturnValue(answer.promise);
   const changes = await changesOutsideAct(inOutlet(), outletState, {
     done: (state) => state === "page",
     onChange: (change) => {
       if (change.state === "skeleton") {
-        setTimeout(() => answer.resolve({ machine_code_page: true }), 50);
+        setTimeout(() => answer.resolve({ dispatch_sign_in: false, machine_code_page: true }), 50);
       }
     },
   });
@@ -205,7 +211,7 @@ test("MLR-03 outside act, a skeleton whose answer comes 50 ms after it showed st
 
 test("MLR-03 outside act, one skeleton covers the answer and the page's code after it: no blank between, and the page no sooner than the code", async () => {
   answers(true);
-  const answer = Promise.withResolvers<{ machine_code_page: boolean }>();
+  const answer = Promise.withResolvers<Capabilities>();
   spyOn(api, "getCredentialCapabilities").mockReturnValue(answer.promise);
   // The page's code comes 400 ms after the skeleton showed, well after the answer.
   const code = Promise.withResolvers<void>();
@@ -215,7 +221,7 @@ test("MLR-03 outside act, one skeleton covers the answer and the page's code aft
     done: (state) => state === "page",
     onChange: (change) => {
       if (change.state !== "skeleton") return;
-      setTimeout(() => answer.resolve({ machine_code_page: true }), 50);
+      setTimeout(() => answer.resolve({ dispatch_sign_in: false, machine_code_page: true }), 50);
       setTimeout(() => {
         codeAt = change.at + 400;
         code.resolve();
@@ -254,13 +260,13 @@ test("MLR-07 a page's code that fails to load shows the page's error, with no sk
 test("MLR-07 outside act, a code load that failed shows the page's error as soon as the answer comes, with no hold on the skeleton", async () => {
   answers(true);
   failingCode();
-  const answer = Promise.withResolvers<{ machine_code_page: boolean }>();
+  const answer = Promise.withResolvers<Capabilities>();
   spyOn(api, "getCredentialCapabilities").mockReturnValue(answer.promise);
   const changes = await changesOutsideAct(inBoundary(inOutlet()), outletState, {
     done: (state) => state === "error",
     onChange: (change) => {
       if (change.state === "skeleton") {
-        setTimeout(() => answer.resolve({ machine_code_page: true }), 50);
+        setTimeout(() => answer.resolve({ dispatch_sign_in: false, machine_code_page: true }), 50);
       }
     },
   });
@@ -284,7 +290,7 @@ test("MLR-08 a failed capabilities read shows its failure, though the page's cod
 
 test("MLR-09 a failed capabilities read's Retry also loads the page's code that failed", async () => {
   const { code, alert, capabilities } = await bothFail();
-  const again = Promise.withResolvers<{ machine_code_page: boolean }>();
+  const again = Promise.withResolvers<Capabilities>();
   capabilities.mockReturnValueOnce(again.promise);
   // The code comes only after the served answer, so the old failure must not stand meanwhile.
   const gate = Promise.withResolvers<void>();
@@ -293,7 +299,7 @@ test("MLR-09 a failed capabilities read's Retry also loads the page's code that 
   await userEvent.click(within(alert).getByRole("button", { name: "Retry" }));
   // The code is asked for as the read starts, before its answer.
   expect(code.loads).toHaveBeenCalledTimes(2);
-  again.resolve({ machine_code_page: true });
+  again.resolve({ dispatch_sign_in: false, machine_code_page: true });
   await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   gate.resolve();
   expect(await screen.findByRole("heading", { name: "Enter machine login code" })).toBeDefined();
@@ -316,16 +322,19 @@ test.each([
       onlineManager.setOnline(true);
     },
   ],
-])("MLR-09 a failed capabilities read asked again on %s also loads the page's code that failed", async (_, askAgain) => {
-  const { code } = await bothFail();
-  code.state.loads = true;
-  // TanStack Query's own default scheduler, so the read's start and its answer can reach React
-  // in one batch, as they can in the app.
-  notifyManager.setScheduler(defaultScheduler);
-  act(askAgain);
-  expect(await screen.findByRole("heading", { name: "Enter machine login code" })).toBeDefined();
-  expect(screen.queryByRole("alert")).toBeNull();
-});
+])(
+  "MLR-09 a failed capabilities read asked again on %s also loads the page's code that failed",
+  async (_, askAgain) => {
+    const { code } = await bothFail();
+    code.state.loads = true;
+    // TanStack Query's own default scheduler, so the read's start and its answer can reach React
+    // in one batch, as they can in the app.
+    notifyManager.setScheduler(defaultScheduler);
+    act(askAgain);
+    expect(await screen.findByRole("heading", { name: "Enter machine login code" })).toBeDefined();
+    expect(screen.queryByRole("alert")).toBeNull();
+  }
+);
 
 test("MLR-09 a refresh that turns the page served loads the page's code that failed, and no other read asks for it", async () => {
   answers(false);
@@ -338,7 +347,10 @@ test("MLR-09 a refresh that turns the page served loads the page's code that fai
   expect(code.loads).toHaveBeenCalledTimes(1);
 
   code.state.loads = true;
-  spyOn(api, "getCredentialCapabilities").mockResolvedValue({ machine_code_page: true });
+  spyOn(api, "getCredentialCapabilities").mockResolvedValue({
+    dispatch_sign_in: false,
+    machine_code_page: true,
+  });
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: credentialCapabilitiesQuery().queryKey });
   await act(refresh);
