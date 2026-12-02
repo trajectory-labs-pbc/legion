@@ -491,7 +491,7 @@ function cutLogin(credentialId: string): FakeLauncherCredential {
 }
 
 /** An expired Dispatch sign-in whose machine name, scopes line and reason are each too long for
- *  the cell, so its row stacks three cut lines, and the expired line under them. */
+ *  the cell, so its row stacks four cut lines: those three and the expired line. */
 function cutSignIn(credentialId: string): FakeLauncherCredential {
   return {
     ...cutLogin(credentialId),
@@ -594,9 +594,9 @@ async function targetFaults(control: Locator): Promise<{ misses: string[]; meets
 test("each small control takes the pointer across its whole target, and its target meets no other", async ({
   page,
 }) => {
-  // The sign-in's name, scopes line and reason are cut; its expired line fits.
+  // One cut name, then the sign-in's four stacked cut lines.
   const logins = [cutLogin("cred-cut-1"), cutSignIn("cred-cut-2")];
-  for (const control of await (await machineLoginRows(page, logins, 4)).all()) {
+  for (const control of await (await machineLoginRows(page, logins, 5)).all()) {
     expect(await targetFaults(control), (await control.textContent()) ?? "").toEqual({
       misses: [],
       meets: [],
