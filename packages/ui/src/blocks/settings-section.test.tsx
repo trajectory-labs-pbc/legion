@@ -1,6 +1,4 @@
 import { describe, expect, it } from "bun:test";
-import { join } from "node:path";
-import { compile } from "@tailwindcss/node";
 import { render, screen } from "@testing-library/react";
 import { createRef } from "react";
 
@@ -12,6 +10,7 @@ import {
 import { Heading } from "#registry/legion/ui/heading";
 import { Input } from "#registry/legion/ui/input";
 import { Switch } from "#registry/legion/ui/switch";
+import { loadDrawnCss } from "../test/drawn-css";
 
 describe("SettingsSection", () => {
   it("is a region named by its h2, at the anchor its id gives, in the order of its parts", () => {
@@ -95,25 +94,13 @@ describe("SettingsSection", () => {
       </main>
     );
     const two = screen.getByRole("region", { name: "Two" });
-    // happy-dom resolves no theme variable, so the utilities alone show which section has the line.
-    const tailwind = await compile('@import "tailwindcss/utilities";', {
-      base: join(import.meta.dirname, "../styles"),
-      from: join(import.meta.dirname, "../styles/globals.css"),
-      onDependency: () => {},
-    });
-    const style = document.createElement("style");
-    style.textContent = tailwind.build(two.className.split(" "));
-    document.head.append(style);
-    try {
-      const line = (name: string) =>
-        getComputedStyle(screen.getByRole("region", { name })).borderTopWidth;
-      expect(line("One")).not.toBe("1px");
-      expect(line("Two")).toBe("1px");
-      expect(two.className).toContain("[[data-slot=settings-section]+&]:mt-4");
-      expect(two.className).toContain("[[data-slot=settings-section]+&]:pt-4");
-    } finally {
-      style.remove();
-    }
+    await loadDrawnCss();
+    const line = (name: string) =>
+      getComputedStyle(screen.getByRole("region", { name })).borderTopWidth;
+    expect(line("One")).not.toBe("1px");
+    expect(line("Two")).toBe("1px");
+    expect(two.className).toContain("[[data-slot=settings-section]+&]:mt-4");
+    expect(two.className).toContain("[[data-slot=settings-section]+&]:pt-4");
   });
 });
 

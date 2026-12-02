@@ -3,6 +3,7 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 
+import { targetSquareClass } from "#registry/legion/lib/target-styles";
 import { Slider } from "#registry/legion/ui/slider";
 
 describe("Slider", () => {
@@ -58,5 +59,17 @@ describe("Slider", () => {
     const thumb = screen.getByRole("slider", { hidden: true });
     expect(thumb.getAttribute("aria-valuenow")).toBe("5");
     expect(thumb.getAttribute("aria-label")).toBe("Speed");
+  });
+
+  // Base UI places the thumb with `position: absolute`, which the square is set against.
+  it("takes the pointer across a 24 px square around each 16 px thumb", () => {
+    const { container } = render(<Slider defaultValue={[20, 80]} />);
+    const thumbs = [...container.querySelectorAll('[data-slot="slider-thumb"]')];
+    expect(thumbs).toHaveLength(2);
+    for (const thumb of thumbs) {
+      expect(thumb.className.split(" ")).toEqual(
+        expect.arrayContaining(targetSquareClass.split(" "))
+      );
+    }
   });
 });

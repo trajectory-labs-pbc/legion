@@ -18,6 +18,7 @@ import {
   CollapsibleTrigger,
 } from "@legion/ui/components/collapsible";
 import { Heading } from "@legion/ui/components/heading";
+import { Skeleton } from "@legion/ui/components/skeleton";
 import {
   Table,
   TableBody,
@@ -31,8 +32,9 @@ import { textVariants } from "@legion/ui/lib/typography";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { Fragment, memo, type ReactNode, useRef, useState } from "react";
-import { ReadFailure, readFailureOf, refreshFailureOf } from "@/data/read-failure";
+import { ReadFailure, refreshFailureOf, useReadFailure } from "@/data/read-failure";
 import { WriteFailure } from "@/data/write-failure";
+import { useSkeleton } from "@/loading/page-skeleton";
 import type { LauncherCredentialResp } from "@/upstream/contract";
 import { machineName, signInScopes, signInScopesText } from "@/upstream/logic/machine-login";
 import { machineLoginsQuery } from "@/upstream/queries";
@@ -65,7 +67,7 @@ const loginName = (login: LauncherCredentialResp) =>
 /** What revoking a login ends, and what logs in again after it. */
 function revokeOutcome(login: LauncherCredentialResp): string {
   if (signInScopes(login) !== null) {
-    return "Its Dispatch sign-in ends at once. The session or tool needs a new approval.";
+    return "It ends at once, and the session or tool needs a new approval.";
   }
   if (login.person != null) {
     return "Every session it started ends at once. The pod logs in again with its token, under a new login, while the broker's BROKER_SERVICE_LOGINS names its Kubernetes account, and that login is yours while BROKER_POD_OPERATORS maps the account to you.";
@@ -139,7 +141,10 @@ function RevokeQuestionDialog({
                 Revoke the {loginKind(login)} for {machineName(login)}?
               </AlertDialogTitle>
               <AlertDialogDescription>
-                Credential {login.credential_id}. {revokeOutcome(login)}
+                {revokeOutcome(login)} This revokes credential{" "}
+                <span className="inline-block max-w-full wrap-anywhere">
+                  <span className="font-mono">{login.credential_id}</span>.
+                </span>
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -155,7 +160,13 @@ function RevokeQuestionDialog({
   );
 }
 
-const SUB_LINE = textVariants({ className: "block", size: "caption", tone: "muted" });
+/** A line of the Machine cell. While its text is cut it is at least 26 px tall with the text on its
+ *  middle (below 1280 px, upstream's 44 px floor sets the button's height), so each 24 px band
+ *  keeps 1 px clear above and below (PT2). Where two bands touch, Chromium's hit test gives the
+ *  upper band's lowest 0.5 to 0.75 px to the lower band; 26 px is the smallest height that leaves
+ *  1 px on each side. The selector matches the button TruncatedText draws while its text is cut. */
+const CUT_LINE = "flex items-center has-[>button[data-slot=truncated-text]]:min-h-6.5";
+const SUB_LINE = textVariants({ className: CUT_LINE, size: "caption", tone: "muted" });
 
 /** A Dispatch sign-in's lines under its machine: its approved scopes, then the reason its request
  *  gave, which tells two sign-ins of one host apart. A machine login draws none. */
@@ -174,6 +185,38 @@ function SignInLines({ login }: { login: LauncherCredentialResp }): ReactNode {
       )}
     </>
   );
+}
+
+const LOADING_ROWS = [0, 1, 2];
+
+/** The list's rows while they load: a loaded row's cells, a still bar under each heading and a
+ *  Revoke no one sees or reaches, so they are as tall as a one-line loaded row at any width, and
+ *  the headings stay near where the loaded rows put them. */
+function LoadingRows(): ReactNode {
+  return LOADING_ROWS.map((row) => (
+    <TableRow key={row}>
+      <TableCell className={CUT_CELL}>
+        <Skeleton className="h-4 w-full" />
+      </TableCell>
+      <TableCell>
+        <Skeleton className="h-4 w-20" />
+      </TableCell>
+      <TableCell className={CUT_CELL}>
+        <Skeleton className="h-4 w-full" />
+      </TableCell>
+      <TableCell>
+        <Skeleton className="h-4 w-24" />
+      </TableCell>
+      <TableCell>
+        <Skeleton className="h-4 w-24" />
+      </TableCell>
+      <TableCell className="text-right">
+        <Button aria-hidden className="invisible" size="sm" tabIndex={-1} variant="outline">
+          Revoke
+        </Button>
+      </TableCell>
+    </TableRow>
+  ));
 }
 
 function LoginRows({
@@ -202,7 +245,9 @@ function LoginRows({
     <Fragment key={login.credential_id}>
       <TableRow>
         <TableCell className={textVariants({ className: CUT_CELL, weight: "medium" })}>
-          <TruncatedText text={machineName(login)} />
+          <span className={CUT_LINE}>
+            <TruncatedText text={machineName(login)} />
+          </span>
           <SignInLines login={login} />
           {login.expired ? (
             <span className={SUB_LINE}>
@@ -286,13 +331,24 @@ export const MachineLogins = memo(function MachineLogins({
   // question knows its login, not the row the login stood in.
   const finalFocus = (login: LauncherCredentialResp) =>
     isListed(logins.data, login) || afterRevoke(section.current, howTrigger.current);
-  const fault = readFailureOf(logins);
+  const fault = useReadFailure(logins);
   const refreshFault = refreshFailureOf(logins);
+  const skeleton = useSkeleton(logins.data === undefined && fault === undefined);
+  const rows = skeleton ? (
+    <LoadingRows />
+  ) : logins.data === undefined ? undefined : (
+    <LoginRows
+      logins={logins.data}
+      newCredential={newCredential}
+      question={question}
+      revoke={revoke}
+    />
+  );
   return (
     <section aria-labelledby="machine-logins-heading" className="space-y-3" ref={section}>
       <div className="space-y-1">
         <Heading id="machine-logins-heading" size="section">
-          Machine logins
+          Live logins
         </Heading>
         <Collapsible onOpenChange={setHowOpen} open={howOpen}>
           <CollapsibleTrigger ref={howTrigger} render={<Button size="sm" variant="link" />}>
@@ -304,7 +360,7 @@ export const MachineLogins = memo(function MachineLogins({
             )}
           </CollapsibleTrigger>
           <CollapsibleContent>
-            <p className={textVariants({ className: "text-pretty", tone: "muted" })}>
+            <p className={textVariants({ tone: "muted" })}>
               Every machine and every pod logged in as you, every service's login and your Dispatch
               sign-ins. A pod logs in as you when the broker's BROKER_POD_OPERATORS maps the pod's
               Kubernetes account to you. A Dispatch sign-in writes in Dispatch and works on Envoy as
@@ -320,11 +376,15 @@ export const MachineLogins = memo(function MachineLogins({
         </Collapsible>
       </div>
       {refreshFault !== undefined ? (
-        <ReadFailure fault={refreshFault} noun="the latest machine logins" />
+        <ReadFailure fault={refreshFault} noun="machine logins" />
       ) : null}
-      {logins.data !== undefined ? (
+      {/* Mounted before its text, so a screen reader reads the text when it comes. */}
+      <p className="sr-only" role="status">
+        {skeleton ? "Loading machine logins" : ""}
+      </p>
+      {rows !== undefined ? (
         <div className="overflow-clip rounded-lg border border-border bg-card">
-          <Table>
+          <Table aria-busy={skeleton}>
             <TableHeader>
               <TableRow>
                 {HEADINGS.map((heading) => (
@@ -337,21 +397,12 @@ export const MachineLogins = memo(function MachineLogins({
                 </TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
-              <LoginRows
-                logins={logins.data}
-                newCredential={newCredential}
-                question={question}
-                revoke={revoke}
-              />
-            </TableBody>
+            <TableBody>{rows}</TableBody>
           </Table>
         </div>
       ) : fault !== undefined ? (
         <ReadFailure fault={fault} noun="machine logins" />
-      ) : (
-        <p className={MUTED}>Loading machine logins…</p>
-      )}
+      ) : null}
       <RevokeQuestionDialog finalFocus={finalFocus} question={question} revoke={revoke} />
     </section>
   );

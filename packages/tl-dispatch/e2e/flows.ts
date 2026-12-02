@@ -18,6 +18,9 @@ import { deployed, expect, runName } from "./test";
 
 export const AGENT = { as: "agent" } as const;
 
+/** The sidebar's account menu button: the app's name, then who is signed in. */
+export const ACCOUNT = { name: /^Dispatch, signed in as / };
+
 /** How long the page has no request in flight before it counts as drawn. */
 const QUIET_MS = 500;
 

@@ -1,3 +1,4 @@
+import { Button, type ButtonProps } from "@legion/ui/components/button";
 import { cloneElement, type ReactElement, type Ref, useEffect, useSyncExternalStore } from "react";
 
 import { loadNamed } from "@/loading/lazy-named";
@@ -50,21 +51,43 @@ function useTooltipPopup(): typeof HotkeyTooltipPopup | undefined {
 
 type Trigger = ReactElement<{ "aria-keyshortcuts"?: string; ref?: Ref<HTMLElement> }>;
 
-/** The app's tooltip for a control that runs no command: its label on hover and focus. */
+/**
+ * The app's tooltip for a control that runs no command: its label on hover and focus. With no
+ * label the control is drawn alone, and keeps the focus when its label comes or goes.
+ */
 export function LabelTooltip({
   children,
   label,
   side,
 }: {
   children: Trigger;
-  label: string;
+  label: string | undefined;
   side?: TooltipSide;
 }) {
   const Popup = useTooltipPopup();
   const ref = useKeptFocus(children.props.ref);
   const trigger = cloneElement(children, { ref });
-  if (Popup === undefined) return trigger;
+  if (Popup === undefined || label === undefined) return trigger;
   return <Popup chips={null} label={label} side={side} trigger={trigger} />;
+}
+
+/** An icon button whose tooltip and accessible name are one label, so the two cannot drift. */
+export function LabelIconButton({
+  label,
+  side,
+  size = "icon-sm",
+  variant = "ghost",
+  ...props
+}: Omit<ButtonProps, "aria-label" | "size"> & {
+  label: string;
+  side: TooltipSide;
+  size?: "icon-sm" | "icon-xs";
+}) {
+  return (
+    <LabelTooltip label={label} side={side}>
+      <Button aria-label={label} size={size} variant={variant} {...props} />
+    </LabelTooltip>
+  );
 }
 
 export interface HotkeyTooltipProps {

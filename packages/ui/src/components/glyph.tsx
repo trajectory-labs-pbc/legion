@@ -1,5 +1,5 @@
-import { cn } from "cn";
 import type { ComponentProps } from "react";
+import { cn } from "#registry/legion/lib/utils";
 
 /** A 16-unit drawing at a row's glyph size, as an image named by `label`: the frame each glyph
  *  draws in. */

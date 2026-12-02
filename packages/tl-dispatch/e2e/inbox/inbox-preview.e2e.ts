@@ -8,7 +8,8 @@
 // below 1024 px.
 import type { Locator, Page, TestInfo } from "@playwright/test";
 
-import { main, row } from "./page";
+import { ACCOUNT } from "../flows";
+import { main, row, turnOnNewInbox } from "./page";
 import { expect, test } from "./seed";
 
 const WIDTHS = [1440, 1024, 900, 390] as const;
@@ -24,16 +25,6 @@ async function keep(page: Page, testInfo: TestInfo, name: string) {
     });
   }
   await page.emulateMedia({ colorScheme: "light" });
-}
-
-/** Turns the New Inbox flag on in this page's browser, before the app reads it. */
-async function newInboxOn(page: Page) {
-  await page.addInitScript(() =>
-    window.localStorage.setItem(
-      "tl-dispatch.flags",
-      JSON.stringify({ state: { set: { "new-inbox": true } }, version: 1 })
-    )
-  );
 }
 
 const newView = (page: Page) => page.getByRole("navigation", { name: "Inbox views" });
@@ -202,7 +193,7 @@ test("the New Inbox flag turns the new Inbox on, which stays after a reload, and
   await fold.click();
 
   // The account menu's Flags, then the switch by keyboard: Tab to it and Space.
-  const account = page.getByRole("button", { name: /^Signed in as/ });
+  const account = page.getByRole("button", ACCOUNT);
   await account.click();
   await page.getByRole("menuitem", { name: "Flags" }).click();
   await expect(flagsDialog(page)).toBeVisible();
@@ -230,7 +221,7 @@ test("the new Inbox's j, k and arrows move the pane's row from 1024 px, and the 
   await inbox.ask("withOptions", "Which region takes the first wave?");
   await inbox.ask("withOptions", "Which runner builds the image?");
   await inbox.ask("withOptions", "Which week freezes the branch?");
-  await newInboxOn(page);
+  await turnOnNewInbox(page);
   await page.setViewportSize({ height: 900, width: 1440 });
   await inbox.open();
   await expect(newView(page)).toBeVisible();
@@ -291,7 +282,7 @@ test("below 1024 px a row is read in the list's place, under a way back to it, a
 }, testInfo) => {
   await inbox.ask("withOptions", "Which region takes the first wave?");
   await inbox.ask("withOptions", "Which runner builds the image?");
-  await newInboxOn(page);
+  await turnOnNewInbox(page);
   const inPlace = page.getByRole("region", { name: "Reading pane" });
   const rowOf = (text: RegExp) =>
     main(page).locator('[data-slot="list-row-content"]').filter({ hasText: text });
@@ -368,7 +359,7 @@ test("INB-304 below 1024 px the browser's Back brings the list back with the row
   page,
 }) => {
   await inbox.asks(30, "Which shard replays the ledger");
-  await newInboxOn(page);
+  await turnOnNewInbox(page);
   await page.setViewportSize({ height: 844, width: 390 });
   await inbox.open();
   const far = main(page).locator('[data-slot="list-row-content"]').nth(25);

@@ -18,3 +18,36 @@ export function literal(node: ts.Node | undefined): string | undefined {
     ? node.text
     : undefined;
 }
+
+type Wrapper =
+  | ts.ParenthesizedExpression
+  | ts.NonNullExpression
+  | ts.AsExpression
+  | ts.TypeAssertion
+  | ts.SatisfiesExpression;
+
+/** Parentheses, `!`, `as`, `<T>` or `satisfies`. */
+export const isWrapper = (node: ts.Node): node is Wrapper =>
+  ts.isParenthesizedExpression(node) ||
+  ts.isNonNullExpression(node) ||
+  ts.isAsExpression(node) ||
+  ts.isTypeAssertionExpression(node) ||
+  ts.isSatisfiesExpression(node);
+
+/** `node` without its wrappers. */
+export function bare(node: ts.Expression): ts.Expression {
+  let inner = node;
+  while (isWrapper(inner)) inner = inner.expression;
+  return inner;
+}
+
+/** A call's name: `f` of `f()` and of `a.b.f()`. */
+export function calleeName(node: ts.Expression): string | undefined {
+  const inner = bare(node);
+  if (ts.isIdentifier(inner)) return inner.text;
+  return ts.isPropertyAccessExpression(inner) ? inner.name.text : undefined;
+}
+
+/** A literal's text through its wrappers, as `('color')` and `'style' as string` give theirs. */
+export const literalText = (node: ts.Expression | undefined) =>
+  node === undefined ? undefined : literal(bare(node));

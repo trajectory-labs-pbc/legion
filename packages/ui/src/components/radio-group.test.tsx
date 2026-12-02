@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "bun:test";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { targetSquareClass } from "#registry/legion/lib/target-styles";
 import { Label } from "#registry/legion/ui/label";
 import { RadioGroup, RadioGroupItem } from "#registry/legion/ui/radio-group";
 
@@ -33,5 +34,15 @@ describe("RadioGroup", () => {
     expect(onValueChange).toHaveBeenCalledWith("m", expect.anything());
     await userEvent.tab();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "After" }));
+  });
+
+  it("takes the pointer across a 24 px square around each 16 px item", () => {
+    render(
+      <RadioGroup aria-label="Size">
+        <RadioGroupItem aria-label="Small" value="s" />
+      </RadioGroup>
+    );
+    const item = screen.getByRole("radio", { name: "Small" });
+    expect(item.className.split(" ")).toEqual(expect.arrayContaining(targetSquareClass.split(" ")));
   });
 });

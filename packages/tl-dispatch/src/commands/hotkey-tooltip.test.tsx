@@ -1,12 +1,13 @@
 import { describe, expect, jest, spyOn, test } from "bun:test";
 import { act, createRef } from "react";
 import { mount } from "../../tests/mount";
-import { settle } from "../../tests/react";
+import { iconButtonNames, settle } from "../../tests/react";
 import { specsFor } from "../../tests/specs";
 import { realClock, tick } from "../../tests/upstream";
 import { appCatalog } from "./app-catalog";
 import type {
   HotkeyTooltip as HotkeyTooltipType,
+  LabelIconButton as LabelIconButtonType,
   LabelTooltip as LabelTooltipType,
 } from "./hotkey-tooltip";
 import { useRegisterCommands } from "./use-register-commands";
@@ -22,6 +23,7 @@ function Shell() {
 
 interface TooltipModule {
   HotkeyTooltip: typeof HotkeyTooltipType;
+  LabelIconButton: typeof LabelIconButtonType;
   LabelTooltip: typeof LabelTooltipType;
   loadHotkeyTooltip(load?: () => Promise<never>): Promise<void>;
 }
@@ -139,5 +141,23 @@ describe("LabelTooltip", () => {
     } finally {
       realClock();
     }
+  });
+});
+
+describe("LabelIconButton", () => {
+  test("names its button and its tooltip with one label, and passes its ref to the button", async () => {
+    const { LabelIconButton, loadHotkeyTooltip } = await freshModule();
+    const ref = createRef<HTMLButtonElement>();
+    const view = mount(
+      <LabelIconButton label="Close navigation" ref={ref} side="bottom">
+        <svg aria-hidden="true" />
+      </LabelIconButton>
+    );
+    await act(() => loadHotkeyTooltip());
+    const control = view.container.querySelector("button");
+    expect(control?.getAttribute("aria-label")).toBe("Close navigation");
+    expect(control?.textContent).toBe("");
+    expect(ref.current).toBe(control);
+    expect(await iconButtonNames(view.container)).toEqual(["Close navigation"]);
   });
 });

@@ -13,7 +13,7 @@ replaces them one page at a time.
 | `src/loading` | The chunk loaders, and the skeleton a page shows while it loads |
 | `src/browser` | Upstream's storage keys, read and removed in upstream's names and formats (`storage.ts`), and the unload prompt (`unload.ts`) |
 | `src/stores` | What the fork keeps in the browser: one Zustand store for each concern, each with Zustand's `persist` under the fork's prefix, its version and its actions (`ui-preferences.ts`: what a person sets in the UI; `flags.ts`: the flags, one registry of the parts of the fork's app a person turns on in this browser before they replace upstream's, each deleted when its part is done; the Flags dialog lists them all), over `browser-kept.ts`'s one storage and other-tab follow; with `storage.ts`, the only files that touch the browser's storage |
-| `src/data` | The hooks through which a view reads and writes Dispatch's data, the signed-in person (`session.ts`, the one file that reads it) and what a surface says of a failed read (`read-failure`, the alert with its Retry) or write; only it and the seam reach the network |
+| `src/data` | The hooks through which a view reads and writes Dispatch's data, the signed-in person (`session.ts`, the one file that reads it), which read is refused and the retry policy every read takes (`read.ts`), and what a surface says of a failed read (`read-failure`, the alert with its Retry) or write; only it and the seam reach the network |
 | `src/shell` | The frame every page renders in |
 | `src/app` | The composition root: the route map (`routes.ts`), the app's providers and the start; only `src/main.tsx` and the tests import it |
 | `src/parts` | The parts several pages and the shell share: `view-header`, a view's header row with its views as tabs; `needs-you`, the one mark for what waits on the reader; `priority`, a priority or an urgency as bars, from one table of levels; `flags`, `<Flagged>`, which draws a part's new view while its flag is on, else upstream's; only `needs-you` imports `@legion/ui/components/attention-mark`, and only `priority` imports `@legion/ui/components/bars-glyph` (`tests/layers.table.ts`) |
@@ -282,7 +282,14 @@ refuses to start it on a folder with no build.
   first (`sign-out-asks`; only the local mode confirms it). The first two pages change with no
   reload by the test.
   `e2e/accessibility.e2e.ts`, in the local mode only, runs axe at WCAG 2.0 and 2.1 A and AA on
-  each region the app draws, in light and in dark, and leaves out upstream's widgets and pages.
+  each region in `regions` and `signedOutRegions` (`e2e/accessibility-regions.ts`), in light and
+  in dark, and leaves out upstream's views in each region (what draws in a `data-upstream-view`
+  mark with no nearer `data-fork-view` mark, and the issue frame's page).
+  With the same scope, a Tab walk finds the focus outline at each Tab stop of each region but the
+  account menu and the key tooltip; a region that holds no control is walked too, and must have no
+  stop. Each page in `forkPages` and in `signedOutRegions` (today the sign-in page) is read at
+  390, 768 and 1440 px as FR4's Check says
+  (`.agents/skills/ui-design-system/references/frame-and-lists.md`).
 - `bun run test:browser:deployed-local`: the deployed mode once, against a local stack that
   `e2e/local-stack.ts` starts as the local mode does and whose URL it prints, with a dev
   sign-in's storage state and an agent token with no scope.

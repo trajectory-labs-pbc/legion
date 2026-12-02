@@ -10,6 +10,14 @@ export async function confirmRevoke(user: UserEvent): Promise<void> {
   await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Revoke" }));
 }
 
+/** The Live logins section, by its heading. */
+export const liveLogins = { name: "Live logins" };
+
+/** The Live logins section, once it is drawn. */
+export async function liveLoginsSection() {
+  return within(await screen.findByRole("region", liveLogins));
+}
+
 /** A person's machine login request, still waiting for a decision. */
 export const pendingRecord = (overrides: Partial<RecordResponse> = {}): RecordResponse => ({
   approver: "ada",

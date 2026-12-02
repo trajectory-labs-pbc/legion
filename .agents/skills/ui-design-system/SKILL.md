@@ -14,8 +14,8 @@ Each rule in the references has an ID, and a reviewer cites the ID of each rule 
 - `references/tokens.md` before you choose a colour, a surface, a size or a type style.
 - `references/frame-and-lists.md` when you build the frame, a list, a board or a group header (FR, LR).
 - `references/surfaces-and-type.md` when you choose a surface, a border, a height, a spacing or a type style (SU, TY).
-- `references/records-and-status.md` when you build a record's page, a peek, a property, a status or a priority (IV, SP, IE).
-- `references/keyboard-and-feedback.md` when you add a key, a menu, a cursor, an empty state, a toast, motion or focus (KB, CX, PT, ES, TO, MO, FO).
+- `references/records-and-status.md` when you build a record's page, a peek, a property, a status, a priority or a form (IV, SP, IE, FM).
+- `references/keyboard-and-feedback.md` when you add a key, a menu, a cursor, a pointer target, an empty state, an error state, a toast, motion or focus (KB, CX, PT, ES, ER, TO, MO, FO).
 - `.agents/skills/commands/SKILL.md` for how keys, buttons and menu rows read the command catalog.
 
 ## The rules a change breaks most often
@@ -42,7 +42,7 @@ The components live in `packages/ui` (`@legion/ui`): shadcn components on Base U
 
 ## Checks
 
-- `bun run test` in `packages/tl-dispatch`: the design-rule tests refuse a raw colour, a colour outside the tokens, focus drawn in another colour, text at lower opacity, a radius outside the theme, a round element that is not a dot or an avatar, motion outside `motion-safe:`, a scale, a pointer cursor, and a control height outside the scale.
+- `bun run test` in `packages/tl-dispatch`: the design-rule tests refuse a raw colour, a colour outside the tokens, focus drawn in another colour, text at lower opacity, a radius outside the theme, a round element that is not a dot or an avatar, motion outside `motion-safe:`, a scale, a pointer cursor, a control height outside the scale, a coloured left border, a height class on a part of a list row other than the row tokens, type a class sets (a raw size, weight, leading, tracking, uppercase or lowercase), a `text-wrap*` property or font smoothing in a class, a style or a stylesheet (set the wrap mode with `whitespace-*` or `truncate`), and a layer or a fade length that names no theme token.
 - `bun run test` in `packages/ui`: `packages/ui/src/styles/styles.test.ts`, whose checks `packages/ui/README.md` lists. Run it after a token change.
 - A reviewer checks each rule in the references that no test holds. Each rule there says how it is checked.
 - A change to a visible surface comes with a light and a dark screenshot of each page it changes.

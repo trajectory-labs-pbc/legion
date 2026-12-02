@@ -26,7 +26,7 @@ If an item that a region needs is missing, do not build it inside the page: wait
 
 | Skill | When |
 | --- | --- |
-| `.agents/skills/ui-design-system/SKILL.md` | Before you choose a component, a token or a layout. Its references hold the Linear rules (FR, LR, IV, SP, IE, SU, TY, KB, CX, PT, ES, TO, MO, FO) and the tokens. A reviewer cites the ID of each rule that a change breaks |
+| `.agents/skills/ui-design-system/SKILL.md` | Before you choose a component, a token or a layout. Its references hold the rules and the tokens. A reviewer cites the ID of each rule that a change breaks |
 | `.agents/skills/commands/SKILL.md` | Before you add a key, a button that runs an action, or a menu row |
 | `.agents/skills/navigation/SKILL.md` | Before you add a route, a link or a prefetch |
 | `.agents/skills/porting-upstream/SKILL.md` | Before you pin a file, and when a gate in `tests/map` fails |
@@ -47,7 +47,7 @@ One pull request is about 400 changed lines, tests not counted.
    - **Keys.** Each key is a command of the catalog (`.agents/skills/commands/SKILL.md`). The shared list part registers the commands of Enter, Space and Escape on a list, so they have one meaning on each list: the page does not declare them again.
    - **States.** Each read shows its loading, error and empty states with the `read-boundary` and `states` blocks.
    - **Tests.** Each row of the region has a test whose name starts with its ID.
-   - **Accessibility.** The region is in the axe run of `packages/tl-dispatch/e2e/accessibility.e2e.ts`, in light and dark.
+   - **Accessibility.** The region is in `regions` in `packages/tl-dispatch/e2e/accessibility-regions.ts`, which the axe run and the Tab walk read in light and dark, and the page is in `forkPages` there, which the width check reads; a page only a signed-out reader sees goes in `signedOutRegions` there, which all three read.
    - **Screenshots.** A light and a dark screenshot of each region that the pull request changes.
 3. **The deployed run.** Run the browser tests against a deployment of the branch's image, as `packages/tl-dispatch/README.md` says in "The deployed mode". There, click each control of each rebuilt region: a screenshot does not show that a control works.
 4. **The review.** See "The review pass".

@@ -1,3 +1,4 @@
+import { expect } from "bun:test";
 import { act } from "@testing-library/react";
 
 // Testing Library is the one render harness, cleaned up after each test; `settle` runs a change
@@ -37,4 +38,26 @@ export async function tooltipOf(element: Element) {
   };
   hover(element, true);
   return shown;
+}
+
+/**
+ * The names of a row's buttons, `skip` excepted, each held to be an icon button whose tooltip says
+ * its name (and its key chips).
+ */
+export async function iconButtonNames(
+  row: Element | null | undefined,
+  skip: (button: HTMLButtonElement) => boolean = () => false
+): Promise<string[]> {
+  const names: string[] = [];
+  for (const button of row?.querySelectorAll("button") ?? []) {
+    if (skip(button)) continue;
+    const name = button.getAttribute("aria-label") ?? "";
+    expect(name).not.toBe("");
+    expect(button.textContent).toBe("");
+    expect(button.querySelector("svg")).not.toBeNull();
+    const tooltip = await tooltipOf(button);
+    expect(tooltip.text).toBe(`${name}${tooltip.keys.join("")}`);
+    names.push(name);
+  }
+  return names;
 }

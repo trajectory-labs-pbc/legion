@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { ApiError, api } from "@/upstream/api";
 import type { RecordResponse } from "@/upstream/contract";
 import {
+  liveLoginsSection,
   lookUpCode,
   machineLogin,
   pendingRecord,
@@ -50,6 +51,27 @@ test("one 720 px column with one primary action: Look up, then Approve once a re
   await lookUp();
   expect(primaries()).toEqual(["Approve"]);
   expect(screen.getByRole("button", { name: "Look up" }).className).toContain("border-input");
+});
+
+test("the page's one h1 names what it holds, and no heading under it says it again", async () => {
+  stub();
+  renderPage();
+  await lookUp();
+  const titles = screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent);
+  expect(titles).toEqual(["Machine logins"]);
+  const sections = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+  expect(sections).toEqual(["Log in a machine", "Live logins"]);
+  // The looked-up login ranks under its section.
+  expect(
+    screen.getByRole("heading", {
+      level: 3,
+      name: "worker-7.example.com asks to start agent sessions as you",
+    })
+  ).toBeDefined();
+  // The code form is the first section.
+  expect(screen.getByRole("region", { name: "Log in a machine" })).toContainElement(
+    screen.getByLabelText("Code shown on the machine")
+  );
 });
 
 test("the code field has the focus when the page opens, so typing goes to it", async () => {
@@ -189,7 +211,7 @@ test("the policy text folds behind a marked trigger, and only the question's Rev
   stub();
   renderPage();
   const user = userEvent.setup();
-  const section = within(await screen.findByRole("region", { name: "Machine logins" }));
+  const section = await liveLoginsSection();
   const revoke = await section.findByRole("button", {
     name: "Revoke the machine login for devbox.example.com, credential cred-devbox",
   });

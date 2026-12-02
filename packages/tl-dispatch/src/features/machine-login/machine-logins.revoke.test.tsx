@@ -9,7 +9,12 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import userEvent from "@testing-library/user-event";
 import { ApiError, api, NetworkError } from "@/upstream/api";
 import { stoppedWriteNote } from "@/upstream/writes";
-import { confirmRevoke, machineLogin } from "../../../tests/machine-logins";
+import {
+  confirmRevoke,
+  liveLogins,
+  liveLoginsSection,
+  machineLogin,
+} from "../../../tests/machine-logins";
 import {
   keyedAttempt,
   realClock,
@@ -19,7 +24,6 @@ import {
 } from "../../../tests/upstream";
 import { MachineLogins } from "./machine-logins";
 
-const heading = "Machine logins";
 const empty = "No live machine logins.";
 /** The listed row as the section's sentences of its revoke name it. */
 const name = "the machine login for devbox.example.com, credential cred-devbox";
@@ -63,8 +67,8 @@ function stub(revokeCall: (id: string) => Promise<void>, more: (typeof tablet)[]
       list.mockResolvedValue({ credentials });
     },
     /** The next list read fails. */
-    failList: () => {
-      list.mockRejectedValue(new ApiError(500, { code: "BROKER_DOWN", error: "broker down" }));
+    failList: (status = 500) => {
+      list.mockRejectedValue(new ApiError(status, { code: "BROKER_DOWN", error: "broker down" }));
     },
     restore: () => {
       list.mockRestore();
@@ -81,7 +85,7 @@ async function renderSection(): Promise<HTMLElement> {
       <MachineLogins />
     </QueryClientProvider>
   );
-  const region = within(await screen.findByRole("region", { name: heading }));
+  const region = await liveLoginsSection();
   return region.findByRole("button", revoke);
 }
 
@@ -197,7 +201,7 @@ test("RVL-04 a refused revoke's line goes once its row leaves the list", async (
         <MachineLogins />
       </QueryClientProvider>
     );
-    const region = within(await screen.findByRole("region", { name: heading }));
+    const region = await liveLoginsSection();
     await user.click(await region.findByRole("button", revoke));
     await confirmRevoke(user);
     const line = `Couldn't revoke ${name} — ${refusal}`;
@@ -220,7 +224,7 @@ test("RVL-05 a revoke refreshes the list, so the revoked row leaves it", async (
   try {
     await user.click(await renderSection());
     await confirmRevoke(user);
-    const region = within(screen.getByRole("region", { name: heading }));
+    const region = within(screen.getByRole("region", liveLogins));
     expect(await region.findByText(empty)).toBeDefined();
     expect(region.queryByRole("button", revoke)).not.toBeInTheDocument();
     expect(stubs.revokeCalls()).toEqual([[rowId, keyedAttempt]]);
@@ -263,11 +267,10 @@ test("RVL-08 a revoked row leaves the list and hands the focus to a listed Revok
 test("RVL-10 a revoked row hands the focus to a listed Revoke, not to a cut name drawn before it", async () => {
   const user = userEvent.setup();
   // happy-dom lays nothing out; every name reads as cut, so each is a button, while these stand.
-  const prototypes = [HTMLSpanElement.prototype, HTMLButtonElement.prototype];
-  for (const proto of prototypes) {
-    Object.defineProperty(proto, "scrollWidth", { configurable: true, get: () => 200 });
-    Object.defineProperty(proto, "clientWidth", { configurable: true, get: () => 100 });
-  }
+  // TruncatedText measures its span.
+  const span = HTMLSpanElement.prototype;
+  Object.defineProperty(span, "scrollWidth", { configurable: true, get: () => 200 });
+  Object.defineProperty(span, "clientWidth", { configurable: true, get: () => 100 });
   const out = Promise.withResolvers<void>();
   const stubs = stub(async (id) => {
     stubs.dropRow(id);
@@ -285,10 +288,8 @@ test("RVL-10 a revoked row hands the focus to a listed Revoke, not to a cut name
   } finally {
     cleanup();
     stubs.restore();
-    for (const proto of prototypes) {
-      Reflect.deleteProperty(proto, "scrollWidth");
-      Reflect.deleteProperty(proto, "clientWidth");
-    }
+    Reflect.deleteProperty(span, "scrollWidth");
+    Reflect.deleteProperty(span, "clientWidth");
   }
 });
 
@@ -331,7 +332,7 @@ test("RVL-09 a loaded list whose refresh fails keeps its rows and says so, with 
     await user.click(await renderSection());
     await confirmRevoke(user);
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Could not load the latest machine logins.");
+    expect(alert).toHaveTextContent("Could not refresh machine logins.");
     expect(screen.getByRole("button", revoke)).toBeDefined();
 
     stubs.clearList();
@@ -343,6 +344,28 @@ test("RVL-09 a loaded list whose refresh fails keeps its rows and says so, with 
     stubs.restore();
   }
 });
+
+for (const [id, status, line] of [
+  ["RVL-14", 403, "Could not refresh machine logins: access refused."],
+  ["RVL-14", 404, "Could not refresh machine logins: not found."],
+  ["RVL-14", 400, "Could not refresh machine logins."],
+] as const) {
+  test(`${id} a loaded list whose refresh is refused with a ${status} keeps its rows and says so, with no Retry`, async () => {
+    const user = userEvent.setup();
+    const stubs = stub(async () => stubs.failList(status));
+    try {
+      await user.click(await renderSection());
+      await confirmRevoke(user);
+      const alert = await screen.findByRole("alert");
+      expect(alert.textContent).toBe(line);
+      expect(within(alert).queryByRole("button", { name: "Retry" })).toBeNull();
+      expect(screen.getByRole("button", revoke)).toBeDefined();
+    } finally {
+      cleanup();
+      stubs.restore();
+    }
+  });
+}
 
 test("RVL-06 a revoke the reader stopped says it may have been made", async () => {
   jest.useFakeTimers();
@@ -357,7 +380,7 @@ test("RVL-06 a revoke the reader stopped says it may have been made", async () =
         <MachineLogins />
       </QueryClientProvider>
     );
-    const region = within(await screen.findByRole("region", { name: heading }));
+    const region = await liveLoginsSection();
     await user.click(await region.findByRole("button", revoke));
     await confirmRevoke(user);
     await stopTheLateWrite(queryClient);
