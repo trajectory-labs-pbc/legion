@@ -1,14 +1,18 @@
 // What the fork's frame takes from upstream's shell; a component that draws DOM in place is marked.
 import { DeploymentResilience as UpstreamDeploymentResilience } from "@upstream-dispatch/features/shell/DeploymentResilience";
 import { ErrorBoundary as UpstreamErrorBoundary } from "@upstream-dispatch/features/shell/ErrorBoundary";
+import { ShellNavigationButton as UpstreamShellNavigationButton } from "@upstream-dispatch/features/shell/shell-navigation";
 
 import { upstreamView } from "@/upstream/mark";
 
 export const DeploymentResilience = upstreamView(UpstreamDeploymentResilience);
 export const ErrorBoundary = upstreamView(UpstreamErrorBoundary);
+// The control a page of upstream's draws to open the shell's navigation; only a test draws it here.
+export const ShellNavigationButton = upstreamView(UpstreamShellNavigationButton);
 
 // Draws only portals, into a root that upstream's markdown clears.
 export { TextAskBlockCard } from "@upstream-dispatch/features/doc/AskBlockCard";
+export { useInboxFillsViewport } from "@upstream-dispatch/features/inbox/fills-viewport";
 export { ISSUE_TAB_LABELS } from "@upstream-dispatch/features/issue/issue-tab-list";
 export { useIssuePageChoice } from "@upstream-dispatch/features/issue-page/choice";
 export {
@@ -25,11 +29,8 @@ export {
   useMarginDrawsSlot,
   useMarginSlotFill,
 } from "@upstream-dispatch/features/issue-page/margin-slot";
-export {
-  type ShellNavigation,
-  ShellNavigationContext,
-  useShellNavigation,
-} from "@upstream-dispatch/features/issue-page/shell-navigation";
+// Draws nothing: it keeps `?issue_page=new` on the moves and links within that issue.
+export { KeepNewIssuePage } from "@upstream-dispatch/features/issue-page/new-page-parameter";
 export {
   ShortcutHelpOpener,
   useShortcutHelpOpener,
@@ -58,8 +59,13 @@ export {
 // The whole signed-in app is its child; its chord indicator is the one element it draws.
 export { KeymapProvider } from "@upstream-dispatch/features/shell/KeymapProvider";
 export {
+  type ShellNavigation,
+  ShellNavigationContext,
+} from "@upstream-dispatch/features/shell/shell-navigation";
+export {
   COMPACT_VIEWPORT_QUERY,
   MD_VIEWPORT_QUERY,
+  PHONE_VIEWPORT_QUERY,
   READING_PANE_QUERY,
   useMediaQuery,
 } from "@upstream-dispatch/features/shell/useDialog";

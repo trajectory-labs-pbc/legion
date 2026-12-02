@@ -70,7 +70,7 @@ html:has([data-testid="panel-header"]) {
 
 /* Fields that name a border colour but draw no border need one on the panel's card. */
 [data-testid="content-panel"]
-  :is(input, textarea, select)[class~="border-slate-300"]:not([class~="border"]) {
+:is(input, textarea, select)[class~="border-slate-300"]:not([class~="border"]) {
   border-width: var(--border-width);
 }
 

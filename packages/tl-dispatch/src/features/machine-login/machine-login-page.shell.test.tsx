@@ -17,6 +17,7 @@ afterEach(() => {
 test("opened by G N from another page, the page gives its code field the focus", async () => {
   holdShellReads();
   const capabilities = spyOn(api, "getCredentialCapabilities").mockResolvedValue({
+    dispatch_sign_in: false,
     machine_code_page: true,
   });
   const logins = spyOn(api, "getMachineLogins").mockResolvedValue({ credentials: [] });

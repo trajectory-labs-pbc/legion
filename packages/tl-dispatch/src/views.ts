@@ -45,8 +45,8 @@ export const sharedViews: Readonly<Record<string, readonly string[]>> = {
     "features/inbox/BlockedOnYou.tsx",
     "features/inbox/Inbox.tsx",
     "features/issue-page/margin-slot.tsx",
+    "features/issue-page/new-page-parameter.tsx",
     "features/issue-page/reference-names.tsx",
-    "features/issue-page/shell-navigation.tsx",
     "features/issue-page/shortcut-help-opener.tsx",
     "features/issue/ClaimChip.tsx",
     "features/issue/GitHubLink.tsx",
@@ -56,6 +56,7 @@ export const sharedViews: Readonly<Record<string, readonly string[]>> = {
     "features/issue/SubscribedAgents.tsx",
     "features/project/IssuesTable.tsx",
     "features/project/issues-table-controls.tsx",
+    "features/shell/shell-navigation.tsx",
   ],
 };
 

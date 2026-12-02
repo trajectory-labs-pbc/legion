@@ -737,11 +737,7 @@ const SHADOWS: readonly (readonly [
   ],
   [
     "a floating bar",
-    () =>
-      withClasses(
-        upstreamClasses("features/project/issues-table-controls.tsx", "shadow-xl"),
-        "div"
-      ),
+    () => withClasses(upstreamClasses("components/SelectionBar.tsx", "shadow-xl"), "div"),
     POPOVER,
   ],
   [
@@ -813,8 +809,19 @@ const SHADOWS: readonly (readonly [
   ],
   [
     "the stuck header",
+    () => withClasses(upstreamClasses("features/issue-page/IssueHeader.tsx", "0_6px_14px"), "div"),
+    "0 var(--border-width) 0 var(--border)",
+  ],
+  [
+    "the stuck header once the page scrolls",
     () =>
-      withClasses(upstreamClasses("features/issue-page/IssueHeader.tsx", "shadow-[0_1px_0"), "div"),
+      withClasses(
+        upstreamClasses(
+          "features/issue-page/IssueHeader.tsx",
+          "shadow-[0_1px_0_var(--color-page-line)]"
+        ),
+        "div"
+      ),
     "0 var(--border-width) 0 var(--border)",
   ],
   [
@@ -1554,13 +1561,16 @@ describe("the repaint of upstream's pages", async () => {
        :root { --left-control: var(--border); }
        ${DARK_QUERY} { :root:not(.light) { --left-control: var(--destructive); } }`,
     ],
-  ])("fails, in dark alone, when a card's left side differs from its right through %s", async (_how, rule) => {
-    const changed = await generate(`${repaintText}\n${rule}`);
-    for (const media of Object.values(VIEWS)) {
-      expect(stripedCards(changed, media, "light")).toEqual([]);
-      expect(stripedCards(changed, media, "dark")).toEqual(["an ask on the issue page"]);
+  ])(
+    "fails, in dark alone, when a card's left side differs from its right through %s",
+    async (_how, rule) => {
+      const changed = await generate(`${repaintText}\n${rule}`);
+      for (const media of Object.values(VIEWS)) {
+        expect(stripedCards(changed, media, "light")).toEqual([]);
+        expect(stripedCards(changed, media, "dark")).toEqual(["an ask on the issue page"]);
+      }
     }
-  });
+  );
 
   test("fails when a card's stripe comes back, or a selected card's left side keeps the theme's edge", async () => {
     const stripe = /\.rounded-xl\.border-l-4 \{[^}]*\}/;
