@@ -58,13 +58,14 @@ function InboxGroupHeader({
   );
 }
 
-/** How the list selects the row the reading pane shows; there is none while no pane shows. */
-type RowSelection = Pick<ReadingPaneSelection, "selectedId" | "select">;
+/** How the list opens the row the reading pane shows, beside the list or in its place. */
+type RowSelection = Pick<ReadingPaneSelection, "selectedId" | "open">;
 
 /** What inside a row is a control of its own, and the row's content, which selects it. */
 const ROW_CONTROLS = "a, button, input, label, select, textarea";
 
-/** A row, its stored markdown read as plain words. Beside the pane, a click selects it. */
+/** A row, its stored markdown read as plain words. A click opens it: in the pane from 1024 px,
+ *  in the list's place below. */
 function PlainInboxRow({
   row,
   facts,
@@ -76,38 +77,32 @@ function PlainInboxRow({
   facts: InboxRowFacts;
   now: Date;
   urgencyShown: boolean;
-  selection: RowSelection | undefined;
+  selection: RowSelection;
 }): ReactNode {
   const { owner, title, preview, reads } = usePlainRowText(row);
-  const selected = selection !== undefined && selection.selectedId === facts.id;
+  const selected = selection.selectedId === facts.id;
   return (
     <>
       {reads}
       <InboxRowView
-        {...rowMark(facts.id)}
         data-current={selected ? "" : undefined}
         // The whole row selects, its avatar and bars too; a control inside it keeps its click
         // (INB-47). The row's own button is how the keyboard reaches it.
-        onClick={
-          selection === undefined
-            ? undefined
-            : (event: MouseEvent) => {
-                const control =
-                  event.target instanceof Element ? event.target.closest(ROW_CONTROLS) : null;
-                if (control === null || control.matches(ROW_FOCUS)) selection.select(facts.id);
-              }
-        }
+        onClick={(event: MouseEvent) => {
+          const control =
+            event.target instanceof Element ? event.target.closest(ROW_CONTROLS) : null;
+          if (control === null || control.matches(ROW_FOCUS)) selection.open(facts.id);
+        }}
         facts={facts}
         now={now}
         owner={owner}
         preview={preview}
-        // Without the pane the row is no button, but `j` and `k` still move the focus to it.
         render={
-          selection === undefined ? (
-            <div tabIndex={-1} />
-          ) : (
-            <button aria-current={selected ? "true" : undefined} type="button" />
-          )
+          <button
+            {...rowMark(facts.id)}
+            aria-current={selected ? "true" : undefined}
+            type="button"
+          />
         }
         title={title}
         urgencyShown={urgencyShown}
@@ -168,7 +163,7 @@ export function InboxGroups({
   list: InboxList;
   grouping: InboxGrouping;
   bands: ReturnType<typeof useInboxBands>;
-  selection: RowSelection | undefined;
+  selection: RowSelection;
   /** Beside the reading pane, what the list's keys move and open. */
   pane?: ListPane;
 }): ReactNode {
