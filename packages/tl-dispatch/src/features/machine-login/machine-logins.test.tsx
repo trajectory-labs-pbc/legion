@@ -669,7 +669,7 @@ test("MLS-14 a list still loading shows still skeleton rows after 200 ms, and ke
       const table = section.getByRole("table");
       expect(table).toHaveAttribute("aria-busy", "true");
       // A skeleton row has a loaded row's cells: a bar under each heading, and a Revoke no one
-      // sees or reaches, so it is as tall as a loaded row at every width.
+      // sees or reaches, so it is as tall as a one-line loaded row at every width.
       const rows = within(table).getAllByRole("row").slice(1);
       expect(rows).toHaveLength(3);
       for (const row of rows) {

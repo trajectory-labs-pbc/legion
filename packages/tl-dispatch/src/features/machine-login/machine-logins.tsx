@@ -181,8 +181,8 @@ function SignInLines({ login }: { login: LauncherCredentialResp }): ReactNode {
 const LOADING_ROWS = [0, 1, 2];
 
 /** The list's rows while they load: a loaded row's cells, a still bar under each heading and a
- *  Revoke no one sees or reaches, so they are as tall as a loaded row at any width, and the
- *  headings stay near where the loaded rows put them. */
+ *  Revoke no one sees or reaches, so they are as tall as a one-line loaded row at any width, and
+ *  the headings stay near where the loaded rows put them. */
 function LoadingRows(): ReactNode {
   return LOADING_ROWS.map((row) => (
     <TableRow key={row}>
