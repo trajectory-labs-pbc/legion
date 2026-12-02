@@ -386,7 +386,10 @@ export const signedOutRegions: readonly Region[] = [
   },
 ];
 
-/** The pages the fork draws, each read at every width without what `hideLeftOut` hides. */
+/**
+ * The signed-in pages the width check reads, each at every width without what `hideLeftOut`
+ * hides; the sign-in page is read from `signedOutRegions`.
+ */
 export const forkPages: readonly Region[] = [
   { ...onInbox, name: "Inbox's frame", selector: SHELL },
   machineLoginListed,
