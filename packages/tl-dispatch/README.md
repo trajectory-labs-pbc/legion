@@ -282,15 +282,13 @@ refuses to start it on a folder with no build.
   first (`sign-out-asks`; only the local mode confirms it). The first two pages change with no
   reload by the test.
   `e2e/accessibility.e2e.ts`, in the local mode only, runs axe at WCAG 2.0 and 2.1 A and AA on
-  each region the app draws, in light and in dark, and leaves out upstream's views in each region
-  (what draws in a `data-upstream-view` mark with no nearer `data-fork-view` mark, and the issue
-  frame's page).
+  each region in `regions` (`e2e/accessibility-regions.ts`), in light and in dark, and leaves out
+  upstream's views in each region (what draws in a `data-upstream-view` mark with no nearer
+  `data-fork-view` mark, and the issue frame's page).
   With the same scope, a Tab walk finds the focus outline at each Tab stop of each region but the
   account menu and the key tooltip; a region that holds no control is walked too, and must have no
-  stop. Each page in `forkPages`, and the sign-in page, read without what `hideLeftOut` hides,
-  fits the window at 390, 768 and 1440 px, and no box in it scrolls or clips content wider than
-  itself, as `wideBoxes` reads it, except a table wider than its column, which may scroll inside
-  its own box, and a field's own value.
+  stop. Each page in `forkPages`, and the sign-in page, is read at 390, 768 and 1440 px as FR4's
+  Check says (`.agents/skills/ui-design-system/references/frame-and-lists.md`).
 - `bun run test:browser:deployed-local`: the deployed mode once, against a local stack that
   `e2e/local-stack.ts` starts as the local mode does and whose URL it prints, with a dev
   sign-in's storage state and an agent token with no scope.
