@@ -1,7 +1,7 @@
-// What the Inbox's browser tests read on the page, each found by its role, its label or its
-// text, never by an upstream class or test ID, so one test reads upstream's view and the fork's;
-// and the flag they set before the page loads.
-import type { Locator } from "@playwright/test";
+// What the Inbox's browser tests read on the page, and the New Inbox flag they set before it
+// loads; each read is found by its role, its label or its text, never by an upstream class or
+// test ID, so one test reads upstream's view and the fork's.
+import type { Disposable, Locator } from "@playwright/test";
 
 import { expandedState } from "../../../dispatch/e2e/settled";
 import { controlName } from "../../../dispatch/web/src/features/inbox/ask-name";
@@ -49,7 +49,7 @@ export function row(scope: Locator, seeded: Seeded): Locator {
 export const main = (page: Page): Locator => page.getByRole("main");
 
 /** Turns the New Inbox flag on for every page this test loads, as the flags store keeps it. */
-export const turnOnNewInbox = (page: Page): Promise<unknown> =>
+export const turnOnNewInbox = (page: Page): Promise<Disposable> =>
   page.addInitScript(() =>
     window.localStorage.setItem(
       "tl-dispatch.flags",
