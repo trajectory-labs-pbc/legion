@@ -19,8 +19,9 @@ export interface ListPane {
   region: RefObject<HTMLElement | null>;
   /** The link `o` follows, the page of the row the pane shows; null while it draws none. */
   openLink: () => HTMLElement | null;
-  /** Where the pane shows in the list's place: brings the list back, which Escape from the pane
-   *  does, while `j` and `k` move the pane's row with the focus left in the pane. */
+  /** Where the pane shows in the list's place: what Escape does from the pane, or from the
+   *  page's body, where a control that went away leaves the focus. `j` and `k` then move the
+   *  pane's row with the focus left where it is. */
   close?: () => void;
 }
 
@@ -65,9 +66,12 @@ const useListActions = defineActions(
       const at = place();
       return pane === undefined ? at === "row" : at !== "pane" && at !== "outside";
     };
-    // From the pane, only while a drawn row is selected to come back to.
+    // From the pane, only while a drawn row is selected to come back to; in the list's place,
+    // from the pane or the page's body.
     const backFrom = () => {
       const at = place();
+      if (pane?.close !== undefined)
+        return at === "pane" || document.activeElement === document.body;
       return at === "pane" ? selectedRow() !== null : at === "row" || at === "in-row";
     };
     return {
@@ -147,7 +151,7 @@ export function List({
     pane.step(delta);
   };
   const back = () => {
-    if (pane?.close !== undefined && place() === "pane") {
+    if (pane?.close !== undefined) {
       pane.close();
       return;
     }

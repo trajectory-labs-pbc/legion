@@ -68,7 +68,7 @@ export function useShellLayout(): ShellLayout {
   const marginBeside = !useMediaQuery(UNDER_1280_QUERY);
   const splitShown = useMediaQuery(SPLIT_VIEW_QUERY);
   // Upstream's Inbox also fills it below the reading pane's width while the reader has a row open;
-  // the new Inbox's split view starts at 1024 px.
+  // the new Inbox does from 1024 px, and below on the same rule (the Inbox's view reads both too).
   const upstreamInboxFills = useInboxFillsViewport();
   const newInbox = useFlag("new-inbox");
   const detailsDrawer = useDetailsDrawer(issueFrame, layout.issue);

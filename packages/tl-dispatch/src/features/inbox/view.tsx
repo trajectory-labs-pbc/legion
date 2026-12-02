@@ -1,10 +1,11 @@
 import { EmptyState } from "@legion/ui/blocks/states";
 import { Button } from "@legion/ui/components/button";
-import { headerBarClass } from "@legion/ui/lib/header-styles";
+import { headerBarClass, headerEndClass } from "@legion/ui/lib/header-styles";
 import { cn } from "@legion/ui/lib/utils";
 import { ChevronLeftIcon, InboxIcon } from "lucide-react";
 import { type ComponentType, type ReactNode, useLayoutEffect, useRef } from "react";
 
+import { CommandButton } from "@/commands/command-button";
 import { credentialsHoldEmptyList } from "@/data/inbox/empty-list";
 import { useInboxList } from "@/data/inbox/list";
 import {
@@ -26,7 +27,7 @@ import { useInboxAddress } from "@/navigation/hooks";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
 import { ViewHeader } from "@/parts/view-header";
-import { useMediaQuery } from "@/upstream/shell";
+import { useInboxFillsViewport, useMediaQuery } from "@/upstream/shell";
 import { emptyList } from "./empty-list";
 import { InboxGroups, useInboxBands } from "./list";
 import { InboxListBoundary } from "./list-states";
@@ -103,10 +104,46 @@ export function InboxView({
   const beside = paneShown && pane.subject !== undefined;
   // Below 1024 px the open row takes the place of the list and its header.
   const inPlace = !paneShown && pane.subject !== undefined;
-  // That hides the row that had the focus, so the row's view takes it, as each row it moves to.
+  // The window is filled as the shell fills it (use-shell-layout.ts), so the list scrolls in itself.
+  const opened = useInboxFillsViewport();
+  const fills = paneShown || opened;
+  const scroller = useRef<HTMLDivElement>(null);
+  // Set by the reader's own pick below 1024 px, so the row's scroller takes the focus once drawn.
+  const landing = useRef(false);
+  const open = (id: string) => {
+    landing.current = !paneShown;
+    pane.open(id);
+  };
+  // The opened row hides the list. The reader's pick, or a focus the hidden list or a control that
+  // went away leaves on the page's body, lands on the row's scroller, where the keys scroll it; a
+  // focus the reader put elsewhere stays. Each row starts at its top.
   useLayoutEffect(() => {
-    if (inPlace) paneRef.current?.focus({ preventScroll: true });
+    const box = scroller.current;
+    if (!inPlace || box === null) return;
+    box.scrollTop = 0;
+    const active = document.activeElement;
+    if (
+      landing.current ||
+      active === null ||
+      active === document.body ||
+      listRef.current?.contains(active) === true
+    ) {
+      box.focus({ preventScroll: true });
+    }
+    landing.current = false;
   }, [inPlace, pane.selectedId]);
+  // Escape inside the row first takes the focus to its scroller, as upstream's view does, so a text
+  // box or a picked option keeps what the reader did there; from the scroller it brings the list
+  // back.
+  const leave = () => {
+    const box = scroller.current;
+    const active = document.activeElement;
+    if (box !== null && active !== null && active !== box && box.contains(active)) {
+      box.focus();
+      return;
+    }
+    pane.close();
+  };
   const empty =
     list.state === "ready" && list.data.groups.length === 0
       ? emptyList({
@@ -118,10 +155,10 @@ export function InboxView({
         })
       : undefined;
   const listColumn = (
-    // From 1024 px the page owns its scroller (route.tsx): the list scrolls, the header stays.
-    // Below, the list stays drawn while a row is read in its place, so Back finds it as it was.
+    // In a filled window (route.tsx) the list scrolls in itself and the header stays. The list
+    // stays drawn while a row is read in its place, so Back finds it as it was.
     <div
-      className="min-h-0 lg:scroll-pt-list-row-1 lg:overflow-y-auto"
+      className={cn("min-h-0", fills && "scroll-pt-list-row-1 overflow-y-auto")}
       hidden={inPlace}
       ref={listRef}
     >
@@ -160,11 +197,11 @@ export function InboxView({
                       // The pane head's Open page, which upstream's `o` follows.
                       openLink: () =>
                         paneRef.current?.querySelector<HTMLElement>("[data-inbox-owner]") ?? null,
-                      close: inPlace ? pane.close : undefined,
+                      close: inPlace ? leave : undefined,
                     }
                   : undefined
               }
-              selection={pane}
+              selection={{ selectedId: pane.selectedId, open }}
             />
           ) : null}
         </InboxListBoundary>
@@ -179,7 +216,7 @@ export function InboxView({
       <div
         className={cn(
           "grid min-h-0 flex-1",
-          (paneShown || inPlace) && "grid-rows-[minmax(0,1fr)]",
+          fills && "grid-rows-[minmax(0,1fr)]",
           beside ? "grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : "grid-cols-[minmax(0,1fr)]"
         )}
       >
@@ -188,20 +225,20 @@ export function InboxView({
           <aside
             aria-label="Reading pane"
             className="min-h-0 min-w-0 overflow-y-auto border-l border-border p-3"
+            data-inbox-pane=""
             ref={paneRef}
           >
             {reading}
           </aside>
         ) : null}
         {inPlace ? (
-          // The row under the page header's 44 px bar, which holds the way back to the list and
-          // stays while the row scrolls under it. The focus rests on the view itself.
+          // The row under the page header's 44 px bar: the way back to the list at its left, the
+          // previous and next rows at its right. The bar stays while the row scrolls under it.
           <section
             aria-label="Reading pane"
-            className="flex min-h-0 min-w-0 flex-col outline-hidden"
-            data-inbox-item=""
+            className="flex min-h-0 min-w-0 flex-col"
+            data-inbox-pane=""
             ref={paneRef}
-            tabIndex={-1}
           >
             <div className={headerBarClass}>
               <Button
@@ -211,11 +248,21 @@ export function InboxView({
                 size="sm"
                 variant="ghost"
               >
-                <ChevronLeftIcon aria-hidden="true" />
+                <ChevronLeftIcon aria-hidden="true" data-icon="inline-start" />
                 Inbox
               </Button>
+              <div className={headerEndClass}>
+                <CommandButton commandId="inbox.previous-row" size="icon-sm" />
+                <CommandButton commandId="inbox.next-row" size="icon-sm" />
+              </div>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-3">{reading}</div>
+            <div
+              className="min-h-0 flex-1 overflow-y-auto p-3 outline-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+              ref={scroller}
+              tabIndex={-1}
+            >
+              {reading}
+            </div>
           </section>
         ) : null}
       </div>

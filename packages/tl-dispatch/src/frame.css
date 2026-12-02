@@ -7,10 +7,21 @@
   }
 }
 
-/* Under a mouse the navigation, the panel's top row and the Inbox's row read in the list's place
-   keep their own size too, the row's as beside the list. */
+/* A list row's button keeps its own box below 1280 px: upstream's inline 44 px box would centre
+   its lines and keep its end part off the row's right edge. */
+@media (max-width: 1279px) {
+  [data-slot="list-row-content"] {
+    display: revert-layer;
+    align-items: revert-layer;
+    min-width: revert-layer;
+    min-height: revert-layer;
+  }
+}
+
+/* Under a mouse the navigation, the panel's top row and the Inbox's reading pane, beside the list
+   or in its place, keep their own size too. */
 @media (max-width: 1279px) and (pointer: fine) {
-  :is([data-slot="nav-surface"], [data-testid="panel-header"], [data-inbox-item])
+  :is([data-slot="nav-surface"], [data-testid="panel-header"], [data-inbox-pane])
     :is(button, a:not(.prose a)) {
     min-width: revert-layer;
     min-height: revert-layer;

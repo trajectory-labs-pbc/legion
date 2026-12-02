@@ -99,7 +99,7 @@ test("the New Inbox flag turns the new Inbox on, which stays after a reload, and
       .first()
   ).toBeVisible();
   await expect(main(page).getByText(/\*\*migration\*\*/)).toHaveCount(0);
-  // From 1280 px the first row is selected at once, and a click shows another in the reading pane.
+  // From 1024 px the first row is selected at once, and a click shows another in the reading pane.
   const pane = page.getByRole("complementary", { name: "Reading pane" });
   await expect(main(page).locator('[aria-current="true"]')).toHaveCount(1);
   const migration = main(page).getByRole("button", { name: /Migration notes/ });
@@ -133,7 +133,7 @@ test("the New Inbox flag turns the new Inbox on, which stays after a reload, and
   await page.reload();
   await expect(newView(page)).toBeVisible();
 
-  // From 1280 px the list scrolls in itself under the header, which stays; the page does not.
+  // From 1024 px the list scrolls in itself under the header, which stays; the page does not.
   const fold = main(page).getByRole("button", { name: /^Later/ });
   // The row's click area covers its words, so the pointer goes to the row.
   await main(page).locator('[data-slot="list-row"]').filter({ hasText: release.text }).hover();
@@ -175,6 +175,14 @@ test("the New Inbox flag turns the new Inbox on, which stays after a reload, and
   await page.mouse.wheel(0, -4000);
   for (const width of WIDTHS) {
     await page.setViewportSize({ height: 900, width });
+    // Below 1024 px the row picked above is read in the list's place; the list comes back.
+    if (width < 1024) {
+      await page
+        .getByRole("region", { name: "Reading pane" })
+        .getByRole("button", { name: "Back to the Inbox list" })
+        .click();
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    }
     await keep(page, testInfo, `inbox-preview-${width}`);
   }
   // Later open, under the pointer: the band's hover, the snoozed row, and above it the end of
@@ -314,28 +322,34 @@ test("below 1024 px a row is read in the list's place, under a way back to it, a
   await expect(inPlace).toHaveCount(0);
   await expect(runner()).toBeVisible();
 
-  // Enter opens the focused row, and the focus rests on its view; under a mouse the way back keeps
-  // its own size. j moves to the next row there, and Escape brings the list back on it (LR3).
+  // Enter opens the focused row, and the focus rests inside its view; under a mouse the way back
+  // keeps its own 28 px. j moves to the next row there, and Escape brings the list back on it
+  // (LR3); the bar's Next and Previous move by pointer.
   await page.setViewportSize({ height: 900, width: 900 });
   await runner().focus();
   await page.keyboard.press("Enter");
   await expect(inPlace).toBeVisible();
-  await expect(inPlace).toBeFocused();
-  expect((await back.boundingBox())?.height).toBeLessThan(44);
+  expect(await inPlace.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+  expect((await back.boundingBox())?.height).toBe(28);
   await keep(page, testInfo, "in-place-900");
   await page.keyboard.press("j");
   await expect(inPlace.getByText(/Which region takes the first wave\?/).first()).toBeVisible();
   await page.keyboard.press("k");
   await expect(inPlace.getByText(/Which runner builds the image\?/).first()).toBeVisible();
-  await page.keyboard.press("j");
+  await inPlace.getByRole("button", { name: "Next row" }).click();
+  await expect(inPlace.getByText(/Which region takes the first wave\?/).first()).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(inPlace).toHaveCount(0);
   await expect(region()).toBeFocused();
 
-  // A row open beside the list stays open, in the list's place, when the window narrows (INB-311).
+  // A row open beside the list stays beside it down to 1024 px, and in the list's place below
+  // (INB-311).
   await page.setViewportSize({ height: 900, width: 1440 });
   await runner().click();
   await expect(page.getByRole("complementary", { name: "Reading pane" })).toBeVisible();
+  await page.setViewportSize({ height: 900, width: 1100 });
+  await expect(page.getByRole("complementary", { name: "Reading pane" })).toBeVisible();
+  await expect(inPlace).toHaveCount(0);
   await page.setViewportSize({ height: 900, width: 900 });
   await expect(inPlace).toBeVisible();
   await expect(inPlace.getByText(/Which runner builds the image\?/).first()).toBeVisible();

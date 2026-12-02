@@ -208,15 +208,15 @@ describe("the reading pane", () => {
   /** A row's own button, by a line of its text. */
   const rowButton = (line: string) => screen.getAllByText(line)[0]?.closest("button") ?? null;
   const pane = () => screen.queryByRole("complementary", { name: "Reading pane" });
-  /** A window `width` px wide, where the pane's or the peek's head reads the issue's
-   *  subscribers, and there are none. */
+  /** A window `width` px wide, where the pane's head reads the issue's subscribers, and there
+   *  are none. */
   const at = (width: number) => {
     setWidth(width);
     answerReads(["/api/v1/issues/:key/subscribers"], () => json([]));
   };
 
   test("INB-6 INB-48 from 1024 px a row is selected at once, and a click shows another in the pane", async () => {
-    at(1440);
+    at(1100);
     await draw("/");
     // The row and, where it is the one selected at once, the pane.
     await screen.findAllByText("Which release path?");
@@ -392,11 +392,31 @@ describe("the reading pane", () => {
     await userEvent.click(rowButton("Is the retry fixed?") as HTMLElement);
     const opened = await screen.findByRole("region", { name: "Reading pane" });
     expect(within(opened).getAllByText("Is the retry fixed?").length).toBeGreaterThan(0);
-    expect(document.activeElement).toBe(opened);
+    // The focus rests on the box that scrolls the row, not on its bar.
+    expect(
+      document.activeElement?.contains(
+        within(opened).getAllByText("Is the retry fixed?")[0] as HTMLElement
+      )
+    ).toBe(true);
     expect(screen.queryByRole("heading", { name: "Inbox" })).toBeNull();
     await userEvent.click(within(opened).getByRole("button", { name: "Back to the Inbox list" }));
     await waitFor(() => inPlace() === null);
     expect(document.activeElement).toBe(rowButton("Is the retry fixed?"));
     expect(document.querySelectorAll('[aria-current="true"]')).toHaveLength(0);
+  });
+
+  test("INB-304 in the list's place Escape in a text box first takes the focus out of it, and the next brings the list back", async () => {
+    at(900);
+    await draw("/");
+    await userEvent.click(rowButton("Which release path?") as HTMLElement);
+    const opened = await screen.findByRole("region", { name: "Reading pane" });
+    const box = (await within(opened).findAllByRole("textbox"))[0] as HTMLElement;
+    await userEvent.click(box);
+    key("Escape");
+    expect(inPlace()).not.toBeNull();
+    expect(document.activeElement).not.toBe(box);
+    expect(opened.contains(document.activeElement)).toBe(true);
+    key("Escape");
+    await waitFor(() => inPlace() === null);
   });
 });
