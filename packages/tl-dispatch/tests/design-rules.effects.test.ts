@@ -99,6 +99,14 @@ const ALLOWED: readonly AllowedControl[] = [
   ],
   [
     "tsx",
+    "export default function useTick() {\n  useEffect(() => {\n    const t = setTimeout(go, 9);\n    return () => clearTimeout(t);\n  });\n}",
+  ],
+  [
+    "tsx",
+    "const useTick = memo(function inner() {\n  useEffect(() => {\n    const t = setTimeout(go, 9);\n    return () => clearTimeout(t);\n  });\n});",
+  ],
+  [
+    "tsx",
     "const useCache = (client) =>\n  useEffect(() => client.getQueryCache().subscribe(go), [client]);",
   ],
   [

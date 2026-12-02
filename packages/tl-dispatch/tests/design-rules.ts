@@ -804,19 +804,16 @@ function startsOne(node: ts.Node): boolean {
   return ts.forEachChild(node, startsOne) === true;
 }
 
-/** The innermost function around `node` is a component: its own or bound name is capitalised, or
- *  it is the file's anonymous default export. */
+/** The innermost function around `node` is a component: its own name, or that of the variable it
+ *  is assigned to, is capitalised, or it is the file's anonymous default export. */
 function inComponent(node: ts.Node): boolean {
   let at = node.parent;
   while (!ts.isSourceFile(at) && !ts.isFunctionLike(at)) at = at.parent;
-  if (ts.isFunctionDeclaration(at)) {
-    return at.name === undefined
-      ? (ts.getCombinedModifierFlags(at) & ts.ModifierFlags.Default) !== 0
-      : /^[A-Z]/.test(at.name.text);
-  }
+  // Only a default export declares a function with no name.
+  if (ts.isFunctionDeclaration(at)) return at.name === undefined || /^[A-Z]/.test(at.name.text);
   if (!ts.isArrowFunction(at) && !ts.isFunctionExpression(at)) return false;
   if (at.name !== undefined && /^[A-Z]/.test(at.name.text)) return true;
-  // Through `memo(…)`, `as FC` and the like to the name it is bound under, or to `export default`.
+  // Through any call it is passed to and any wrapper, to its variable or to `export default`.
   let bound: ts.Node = at.parent;
   while (ts.isCallExpression(bound) || isWrapper(bound)) bound = bound.parent;
   if (ts.isExportAssignment(bound)) return true;
