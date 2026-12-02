@@ -163,9 +163,11 @@ test("the sidebar, the account menu and the machine login page", async ({ page }
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
 
-  // 7. Narrow: the top bar, then the drawer open.
+  // 7. Narrow: the top bar, then the drawer open. The phone Inbox draws its own header, so this
+  // is the machine login page.
   await page.setViewportSize(PHONE);
-  await page.goto("/");
+  await page.goto("/credentials/machine");
+  await expect(page.getByRole("heading", { level: 1, name: "Machine logins" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Menu" })).toBeVisible();
   await shoot(page, "7a-top-bar-375", out);
   await page.getByRole("button", { name: "Menu" }).click();
