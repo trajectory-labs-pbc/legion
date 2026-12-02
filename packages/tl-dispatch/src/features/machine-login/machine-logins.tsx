@@ -159,8 +159,7 @@ function RevokeQuestionDialog({
  *  so the 24 px bands of stacked cut lines keep 2 px apart (PT2): where two bands touch, the
  *  browser's hit test gives the lower one the upper one's last half pixel. The selector matches
  *  the button TruncatedText draws while its text is cut. */
-const CUT_LINE =
-  "block has-[>button[data-slot=truncated-text]]:flex has-[>button[data-slot=truncated-text]]:min-h-6.5 has-[>button[data-slot=truncated-text]]:items-center";
+const CUT_LINE = "flex items-center has-[>button[data-slot=truncated-text]]:min-h-6.5";
 const SUB_LINE = textVariants({ className: CUT_LINE, size: "caption", tone: "muted" });
 
 /** A Dispatch sign-in's lines under its machine: its approved scopes, then the reason its request
