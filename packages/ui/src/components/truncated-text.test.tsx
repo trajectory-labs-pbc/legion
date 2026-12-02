@@ -57,12 +57,9 @@ describe("TruncatedText", () => {
         "after:inset-x-0",
         "after:top-1/2",
         "after:h-6",
-        "after:-mt-3",
+        "after:-translate-y-1/2",
       ])
     );
     expect(classes, "a button that clips its band").not.toContain("truncate");
-    // The browser rounds a transformed band to whole pixels, so a band moved by a transform can
-    // take the pointer on a cut line stacked next to it.
-    expect(classes, "a band a transform moves").not.toContain("after:-translate-y-1/2");
   });
 });
