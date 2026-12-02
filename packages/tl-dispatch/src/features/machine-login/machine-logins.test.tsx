@@ -562,7 +562,7 @@ test("MLS-11 a Dispatch sign-in is marked with its approved scopes, an unknown o
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Machine logins" }));
+    const section = within(await screen.findByRole("region", { name: "Live logins" }));
     const row = (await section.findByText("Dispatch sign-in: Act as you")).closest("tr");
     expect(within(row as HTMLElement).getByText("devbox.example.com")).toBeDefined();
     const newer = section.getByText("Dispatch sign-in: Act as you, triage").closest("tr");
@@ -585,7 +585,7 @@ test("MLS-12 the list says who may revoke a login and what a revoke ends, beside
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Machine logins" }));
+    const section = within(await screen.findByRole("region", { name: "Live logins" }));
     await user.click(section.getByRole("button", { name: "How machine logins work" }));
     for (const words of [
       "A pod logs in as you when the broker's BROKER_POD_OPERATORS maps the pod's Kubernetes account to you.",
@@ -624,7 +624,7 @@ test("MLS-13 a Dispatch sign-in's row names its reason, and its Revoke asks abou
 
   try {
     renderPage();
-    const section = within(await screen.findByRole("region", { name: "Machine logins" }));
+    const section = within(await screen.findByRole("region", { name: "Live logins" }));
     const row = (await section.findByText("the release tool")).closest("tr") as HTMLElement;
     expect(within(row).getByText("Dispatch sign-in: Act as you")).toBeDefined();
     await user.click(
@@ -635,8 +635,9 @@ test("MLS-13 a Dispatch sign-in's row names its reason, and its Revoke asks abou
     const question = await screen.findByRole("alertdialog", {
       name: "Revoke the Dispatch sign-in for devbox.example.com?",
     });
-    expect(question).toHaveAccessibleDescription(
-      "Credential cred-dispatch. Its Dispatch sign-in ends at once. The session or tool needs a new approval."
+    const described = document.getElementById(question.getAttribute("aria-describedby") ?? "");
+    expect(described?.textContent).toBe(
+      "Its Dispatch sign-in ends at once. The session or tool needs a new approval. This revokes credential cred-dispatch."
     );
     await user.click(within(question).getByRole("button", { name: "Cancel" }));
     expect(revokeMachineLogin).not.toHaveBeenCalled();
