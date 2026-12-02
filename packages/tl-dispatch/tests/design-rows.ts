@@ -31,17 +31,19 @@ export function controlTests(
     found = await designViolations([...controls, ...others]);
   });
 
-  test.each(
-    refused.map((control, index) => [index, ...control] as const)
-  )("refuses control %d (%s): %s", (index, extension, _text, rule) => {
-    expect(rulesOf(pathOf(index, extension)).join("\n")).toContain(rule);
-  });
+  test.each(refused.map((control, index) => [index, ...control] as const))(
+    "refuses control %d (%s): %s",
+    (index, extension, _text, rule) => {
+      expect(rulesOf(pathOf(index, extension)).join("\n")).toContain(rule);
+    }
+  );
 
-  test.each(
-    allowed.map((control, index) => [refused.length + index, ...control] as const)
-  )("allows control %d (%s): %s", (index, extension) => {
-    expect(rulesOf(pathOf(index, extension))).toEqual([]);
-  });
+  test.each(allowed.map((control, index) => [refused.length + index, ...control] as const))(
+    "allows control %d (%s): %s",
+    (index, extension) => {
+      expect(rulesOf(pathOf(index, extension))).toEqual([]);
+    }
+  );
 
   return { found: () => found, rulesOf };
 }

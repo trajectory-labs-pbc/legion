@@ -860,12 +860,15 @@ describe("design rules", () => {
       "a layer names its theme token",
     ],
     ["--tw-ring-color", "red", ["@media x", "*, ::before, ::after, ::backdrop"], "focus"],
-  ] as const)("refuses a class's (fromClass) %s: %s in %j: not a --tw-* initial value on Tailwind's block", (property, value, context, rule) => {
-    const problems = declarationProblems({ property, value, context }, themeTokens(""), {
-      fromClass: true,
-    });
-    expect(problems.join("\n")).toContain(rule);
-  });
+  ] as const)(
+    "refuses a class's (fromClass) %s: %s in %j: not a --tw-* initial value on Tailwind's block",
+    (property, value, context, rule) => {
+      const problems = declarationProblems({ property, value, context }, themeTokens(""), {
+        fromClass: true,
+      });
+      expect(problems.join("\n")).toContain(rule);
+    }
+  );
 
   test("a file is exempt only by the list: a file that says it maps upstream is checked", () => {
     expect(rulesOf(MAPS_UPSTREAM.path).join()).toContain("raw colour");

@@ -75,11 +75,12 @@ describe("cn", () => {
   });
 
   // A shadow token is a shadow's size, never its colour, so a shadow colour keeps it.
-  it.each(
-    TOKENS.filter(([, , namespace]) => namespace === "shadow")
-  )("keeps %s beside a shadow colour", (token) => {
-    expect(cn(token, "shadow-red-500")).toBe(`${token} shadow-red-500`);
-  });
+  it.each(TOKENS.filter(([, , namespace]) => namespace === "shadow"))(
+    "keeps %s beside a shadow colour",
+    (token) => {
+      expect(cn(token, "shadow-red-500")).toBe(`${token} shadow-red-500`);
+    }
+  );
 
   // An alias named like one of Tailwind's sizes is still a token: cn knows `shadow-sm` and `h-10`,
   // but not `shadow-1` or `h-sm`.
