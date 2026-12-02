@@ -35,15 +35,15 @@ function newestOf(rows: readonly IssueSummary[], start: string | undefined): str
   return newest;
 }
 
-/** A changed read answers `previous` itself when no row changed it, so nothing that reads it
- *  draws again. */
+/** Reads every open issue, or only the changed ones onto `previous`. A changed read answers
+ *  `previous` itself when no row changed it, so nothing that reads it draws again. */
 export async function readOpenIssues(
   list: (query: IssueListQuery) => Promise<readonly IssueSummary[]>,
   previous: OpenIssues | undefined,
   now: number
 ): Promise<OpenIssues> {
   const sinceFull = now - (previous?.fullAt ?? now);
-  // A clock now more than a tick before the last full read makes the full read due.
+  // A clock correction smaller than a tick is not worth a 3.8 MB full read.
   if (
     previous?.newest === undefined ||
     sinceFull < -CHANGED_READ_EVERY_MS ||

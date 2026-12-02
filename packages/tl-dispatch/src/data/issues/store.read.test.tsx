@@ -5,7 +5,7 @@ import { http } from "msw";
 import { APP_QUERY_DEFAULTS, DispatchQueryClient } from "@/upstream/api";
 import { issueRow } from "../../../tests/issues";
 import { mount } from "../../../tests/mount";
-import { json } from "../../../tests/network";
+import { json, readFailed } from "../../../tests/network";
 import { settle, sleep } from "../../../tests/react";
 import { answerRequests } from "../../../tests/upstream";
 import { until } from "../../../tests/wait";
@@ -56,7 +56,7 @@ describe("useOpenIssues", () => {
   test("reads every open issue, and keeps them through a failed changed read", async () => {
     const asked = answerIssues(
       () => json([issueRow({ key: "A-1" }), issueRow({ key: "A-2" })]),
-      () => json({ code: "INTERNAL", error: "internal server error" }, 500)
+      readFailed
     );
     const { client, read } = mountStore(true);
     await until(() => read().state === "ready");
