@@ -1,10 +1,9 @@
 import { Toast as ToastPrimitive } from "@base-ui/react/toast";
-import { cn } from "cn";
 import type { ReactNode } from "react";
 
 import { popupMotion } from "#registry/legion/lib/overlay-styles";
 import { textVariants } from "#registry/legion/lib/typography";
-import { isDrawn } from "#registry/legion/lib/utils";
+import { cn, isDrawn } from "#registry/legion/lib/utils";
 import { Button } from "#registry/legion/ui/button";
 import { KbdSequence } from "#registry/legion/ui/kbd";
 

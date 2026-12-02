@@ -1,7 +1,7 @@
 import { useRender } from "@base-ui/react/use-render";
-import { cn } from "cn";
 import { ChevronRightIcon, MoreHorizontalIcon } from "lucide-react";
 import type { ComponentProps } from "react";
+import { cn } from "#registry/legion/lib/utils";
 
 function Breadcrumb({ "aria-label": ariaLabel = "Breadcrumb", ...props }: ComponentProps<"nav">) {
   return <nav aria-label={ariaLabel} data-slot="breadcrumb" {...props} />;

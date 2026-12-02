@@ -1,7 +1,7 @@
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
 
-import { cn } from "cn";
+import { cn } from "#registry/legion/lib/utils";
 
 import { targetSquareClass } from "#registry/legion/lib/target-styles";
 
@@ -23,7 +23,7 @@ function RadioGroupItem({ className, ...props }: RadioPrimitive.Root.Props) {
         "relative flex aspect-square size-4 shrink-0 items-center justify-center rounded-full border border-input bg-field data-checked:border-primary",
         targetSquareClass,
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
-        "data-disabled:cursor-not-allowed data-disabled:opacity-50",
+        "data-disabled:cursor-not-allowed data-disabled:opacity-disabled",
         "aria-invalid:border-danger",
         className
       )}

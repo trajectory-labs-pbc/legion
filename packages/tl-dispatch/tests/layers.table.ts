@@ -177,6 +177,13 @@ export const LIBRARIES: readonly {
     reason: "Base UI comes through packages/ui: import its component, or add one there",
   },
   {
+    name: /^cn(\/|$)/,
+    owners: [],
+    tests: false,
+    reason:
+      "cn comes through packages/ui: merge with @legion/ui/lib/utils's cn, which knows the theme's token classes",
+  },
+  {
     name: /^@legion\/ui\/components\/bars-glyph$/,
     owners: ["src/parts/priority"],
     tests: false,

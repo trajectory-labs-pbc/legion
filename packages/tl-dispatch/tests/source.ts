@@ -43,10 +43,11 @@ export function sourceFiles(root = PACKAGE_ROOT): SourceFile[] {
   return filesUnder(root, "src").filter((file) => !TEST.test(file.path));
 }
 
-/** The UI package's scripts and stylesheets, tests left out, by path from this package's root. */
+/** The UI package's scripts and stylesheets, tests and cn's generated tables left out, by path
+ *  from this package's root. The tables hold class names as data, as Tailwind is told too. */
 export function uiSourceFiles(): SourceFile[] {
   return sourceFiles(join(PACKAGE_ROOT, "../ui"))
-    .filter((file) => !file.path.startsWith("src/test/"))
+    .filter((file) => !file.path.startsWith("src/test/") && file.path !== "src/lib/cn-tables.ts")
     .map((file) => ({ ...file, path: `../ui/${file.path}` }));
 }
 

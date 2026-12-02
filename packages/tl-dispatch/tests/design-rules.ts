@@ -1,11 +1,27 @@
 import { readFileSync } from "node:fs";
-import { extname, join, resolve, sep } from "node:path";
+import { extname, join, sep } from "node:path";
 import { compile } from "@tailwindcss/node";
 import { Scanner } from "@tailwindcss/oxide";
 import ts from "typescript";
 
+import {
+  allSure,
+  checkerOf,
+  classWords,
+  expressionWords,
+  isClassExpression,
+} from "./class-expressions";
+import { utilityOf } from "./class-words";
 import { CHECK_SIZES, CONTROL_HEIGHTS, TOUCH_MIN_HEIGHT } from "./control-scale";
-import { type CssDeclaration, importedPath, parseCss } from "./css";
+import {
+  type CssDeclaration,
+  declarationText,
+  ESCAPE,
+  parseCss,
+  unescapeCss,
+  unprefixed,
+  varNames,
+} from "./css";
 import { EXEMPT } from "./design-config";
 import { filesWith, importsOf, ownFiles, resolutionCache } from "./imports";
 import { openingOf } from "./map/source";
@@ -13,12 +29,27 @@ import {
   APP_STYLESHEET,
   PACKAGE_ROOT,
   type SourceFile,
-  SRC_DIR,
   UI_STYLESHEET,
   UPSTREAM_WEB,
 } from "./source";
+import {
+  collectStripe,
+  colouredLeft,
+  drawsStripe,
+  noStripes,
+  type StripeParts,
+  stylesheetStripes,
+} from "./stripes";
 import { type Hidden, type StyleWrite, styleWrites } from "./style-writes";
-import { bare, literal, literalText, parseScript } from "./typescript";
+import {
+  DURATION,
+  LAYER,
+  namesOne,
+  setsThemeOnly,
+  unnamedDuration,
+  unnamedLayer,
+} from "./theme-tokens";
+import { bare, literalText, parseScript } from "./typescript";
 
 export interface DesignViolation {
   file: string;
@@ -38,6 +69,12 @@ export const RULES = {
   motion: "motion only under `motion-safe:`, inside `prefers-reduced-motion: no-preference`",
   scale: "nothing scales, on a press or otherwise: motion is an opacity fade",
   fade: "a transition moves opacity alone: a row's hover and highlight change at once",
+  layer:
+    "a layer names its theme token (`z-raised`, `z-overlay`, or `var()` of the theme's `--layer-*` in a stylesheet), never a number",
+  duration:
+    "a fade's length names its theme token (`duration-popup`, `duration-modal`, or `var()` of the theme's `--duration-*` in a stylesheet), never a number or the `transition` shorthand",
+  themeOnly:
+    "a layer, a fade's length (`--default-transition-duration` too), the disabled opacity and every theme key in the namespaces their classes resolve through (`--z-index-*`, `--transition-duration-*`, `--opacity-disabled`) are declared in the theme alone (`packages/ui/src/styles/theme.css`), and no reset clears one (`--z-*: initial`, or `--z-index-overlay-*` inside a namespace)",
   cursor:
     "a control keeps the default cursor: only a link that leaves the app shows the pointer, which the browser gives it",
   apply: "`@apply` hides classes from the compile check; put the classes in the markup",
@@ -74,18 +111,25 @@ export interface ThemeTokens {
   radii: ReadonlySet<string>;
   /** Each corner token's value: the theme's `rounded-*` classes compile to these. */
   radiusValues: ReadonlySet<string>;
+  /** Each layer token's name (`--layer-*`) and each fade length's (`--duration-*`). */
+  layers: ReadonlySet<string>;
+  durations: ReadonlySet<string>;
 }
 
 /** The colours of the theme and of the app's own stylesheets, and the theme's corners. The UI
  *  package's own test holds each of the theme's corner tokens to a step of `--radius`, so this
- *  check takes them as they are; a corner token the app declares is no corner. */
+ *  check takes them as they are; a corner, a layer or a fade's length the app declares is none. */
 export function themeTokens(theme: string, ...own: string[]): ThemeTokens {
   const colours = new Set<string>();
   const radii = new Set<string>();
   const radiusValues = new Set<string>();
+  const layers = new Set<string>();
+  const durations = new Set<string>();
   for (const css of [theme, ...own]) {
     for (const { property, value, context } of parseCss(css).declarations) {
-      if (/^--radius(-|$)/.test(property)) {
+      if (property.startsWith(LAYER) || property.startsWith(DURATION)) {
+        if (css === theme) (property.startsWith(LAYER) ? layers : durations).add(property);
+      } else if (/^--radius(-|$)/.test(property)) {
         if (css === theme) {
           radii.add(property);
           radiusValues.add(property === "--radius" ? "var(--radius)" : value);
@@ -98,7 +142,7 @@ export function themeTokens(theme: string, ...own: string[]): ThemeTokens {
         colours.add(property);
     }
   }
-  return { colours, radii, radiusValues };
+  return { colours, radii, radiusValues, layers, durations };
 }
 
 const NAMED_COLOURS = new Set(
@@ -121,7 +165,7 @@ const NAME_VALUES = new Set([
   "counter-increment",
   "list-style-type",
 ]);
-const SKIPPED = /^@(keyframes|property)\b|^@layer properties$/;
+const SKIPPED = /^@(keyframes|property)\b/;
 const MOTION_GUARD = /^@media.*prefers-reduced-motion:\s*no-preference/;
 const COLOUR_PROPERTY =
   /(^|-)colou?r$|^(fill|stroke|background|background-image|outline|border|border-(top|right|bottom|left|block|inline|block-start|block-end|inline-start|inline-end|start|end|before|after)|border-image(-source)?|(column-|row-)?rule|text-decoration|text-stroke|color-scheme|filter|backdrop-filter)$|(^|-)text-emphasis$|shadow|gradient/;
@@ -132,8 +176,6 @@ const FOCUS_PROPERTY = new Set([
   "--tw-ring-offset-color",
   "--tw-inset-ring-color",
 ]);
-/** A CSS property without its vendor prefix. */
-const unprefixed = (property: string) => property.replace(/^-(webkit|moz|ms|epub)-/, "");
 const TEXT_PROPERTY = new Set(["color", "text-fill-color"]);
 const RADIUS_PROPERTY = /radius$/;
 const MOTION_PROPERTY = /^(transition|animation)(-|$)|^(transform|translate|scale|rotate)$/;
@@ -179,35 +221,6 @@ function rawColour(property: string, value: string): boolean {
   );
 }
 
-function varNames(value: string): string[] {
-  return [...value.matchAll(/var\(\s*(--[\w-]+)/g)].map((match) => match[1] as string);
-}
-
-/** The colours a left edge may take: the theme's neutral borders, the muted fill that a row
- *  card's edge takes, or none. */
-const NEUTRAL_EDGE = new Set(["--border", "--sidebar-border", "--input", "--muted"]);
-// `start` is WebKit's older name for the inline start edge (`-webkit-border-start`).
-const LEFT_EDGE = /^border-(left|inline-start|inline|start)(-color)?$/;
-const LEFT_COLOUR = /^border-(left|inline-start|inline|start)-color$/;
-const LEFT_WIDTH = /^border-(left|inline-start|inline|start)-width$/;
-
-/** Whether an edge's colour, or a border shorthand's, is other than a neutral border or none. A
- *  shorthand's `*-width` token is its width, as `var(--border-width)` is. */
-function colouredEdge(property: string, value: string): boolean {
-  if (value === "transparent") return false;
-  const names = varNames(value).filter((name) => !/^--tw-|-width$/.test(name));
-  if (names.length === 0) return property.endsWith("-color") || /currentcolor/i.test(value);
-  return names.some((name) => !NEUTRAL_EDGE.has(name));
-}
-
-/** Whether a `border-width` value gives the left edge a width the right edge lacks. */
-function leftWidthOf(value: string): boolean {
-  const sides = value.trim().split(/\s+/);
-  const left = sides[sides.length === 1 ? 0 : sides.length === 4 ? 3 : 1];
-  const right = sides[sides.length === 1 ? 0 : 1];
-  return left !== undefined && left !== right && !/^0(px)?$/.test(left);
-}
-
 function radiusAllowed(
   value: string,
   { radii, radiusValues }: ThemeTokens,
@@ -217,9 +230,23 @@ function radiusAllowed(
   if (value === "calc(infinity * 1px)") return circle;
   // The theme's corners compile inline, to the value of their token.
   if (radiusValues.has(value)) return true;
-  // Or it names one corner token, with no fallback and nothing around it.
-  const name = /^var\(\s*(--[\w-]+)\s*\)$/.exec(value)?.[1];
-  return name !== undefined && radii.has(name);
+  // Or it names one corner token.
+  return namesOne(value, radii);
+}
+
+/** Whether the rules skip a declaration: in `@keyframes`, `@property` or, of compiled CSS,
+ *  Tailwind's own `@layer properties` block, not a class under `[@layer_properties]:`. */
+function skipped(
+  { property, context }: Pick<CssDeclaration, "property" | "context">,
+  fromClass: boolean
+): boolean {
+  return (
+    context.some((prelude) => SKIPPED.test(prelude)) ||
+    (fromClass &&
+      context[0] === "@layer properties" &&
+      context.at(-1) === "*, ::before, ::after, ::backdrop" &&
+      property.startsWith("--tw-"))
+  );
 }
 
 /**
@@ -249,7 +276,7 @@ function propertyKind(property: string, value?: string): string | undefined {
 /**
  * The rules one declaration breaks. `circle` is set for the CSS of `rounded-full` alone, whose
  * size the script rule checks; no other class or stylesheet sets an infinite radius. `fromClass`
- * is set for a class's CSS, which may not set type; a stylesheet may.
+ * is set for compiled CSS: a class may not set type, and `skipped` reads it.
  */
 export function declarationProblems(
   declaration: Pick<CssDeclaration, "property" | "value" | "context">,
@@ -258,15 +285,17 @@ export function declarationProblems(
 ): string[] {
   const { value, context } = declaration;
   const property = unprefixed(declaration.property);
-  if (context.some((prelude) => SKIPPED.test(prelude))) return [];
-  const problems: string[] = [];
+  // A skipped block declares a theme token no more freely than any other.
+  const themeOnly = setsThemeOnly(declaration.property, context);
+  const problems: string[] = themeOnly ? [RULES.themeOnly] : [];
+  if (skipped(declaration, fromClass)) return problems;
   const kind = propertyKind(property, value);
   // An image is held to the colour checks, its value read as a background image's. Any other
   // value is read by the property as written, so the name-valued skip covers only unprefixed names.
   if (rawColour(kind === "an image" ? "background-image" : declaration.property, value)) {
     problems.push(RULES.raw);
   }
-  if (LEFT_EDGE.test(property) && colouredEdge(property, value)) problems.push(RULES.stripe);
+  if (colouredLeft(property, value)) problems.push(RULES.stripe);
   if (kind === "a colour" || kind === "an image") {
     const names = varNames(value);
     if (names.some((name) => !name.startsWith("--tw-") && !tokens.colours.has(name))) {
@@ -300,50 +329,39 @@ export function declarationProblems(
   }
   if (!fades(property, value)) problems.push(RULES.fade);
   if (property === "cursor" && /\bpointer\b/.test(value)) problems.push(RULES.cursor);
+  if (unnamedLayer(property, value, tokens.layers)) problems.push(RULES.layer);
+  if (unnamedDuration(property, value, tokens.durations)) problems.push(RULES.duration);
   if (fromClass && typeSet(property, value)) problems.push(RULES.type);
   // As written: `-moz-osx-` is a prefix `unprefixed` cuts only in part.
   if (WRAP_OR_SMOOTHING.test(declaration.property)) problems.push(RULES.wrap);
   return problems;
 }
 
-/**
- * What the app's entry stylesheet loads, as references: Tailwind, upstream's theme and plugins,
- * and ours, so a class compiles here exactly as in the build, with nothing else emitted.
- */
-function compilerInput(): string {
-  const imports = parseCss(readFileSync(APP_STYLESHEET, "utf8"))
-    .statements.filter((statement) => statement.name === "import")
-    .map((statement) => resolve(SRC_DIR, importedPath(statement.prelude) ?? ""));
-  return [
-    ...imports.map((path) => `@import ${JSON.stringify(path)} reference;`),
-    "@tailwind utilities;",
-  ].join("\n");
-}
-
-function unescapeClass(name: string): string {
-  return name
-    .replace(/\\([0-9a-f]{1,6})\s?/gi, (_, hex: string) =>
-      String.fromCodePoint(Number.parseInt(hex, 16))
-    )
-    .replace(/\\(.)/g, "$1");
-}
+/** The app's entry stylesheet as a reference, so a class compiles to its value in the build; a
+ *  plain `@theme` key's `var()` carries that value as a fallback, as a reference emits no theme. */
+const COMPILER_INPUT = `@import ${JSON.stringify(APP_STYLESHEET)} reference;\n@tailwind utilities;`;
 
 /** The declarations `classes` compile to, with Tailwind and the app's theme, as the build does. */
 export async function compiledDeclarations(classes: readonly string[]): Promise<CssDeclaration[]> {
-  const compiler = await compile(compilerInput(), { base: PACKAGE_ROOT, onDependency: () => {} });
+  const compiler = await compile(COMPILER_INPUT, { base: PACKAGE_ROOT, onDependency: () => {} });
   return parseCss(compiler.build([...classes])).declarations;
 }
 
-/** The class a compiled declaration came from: the innermost selector naming a scanned class. */
+const CLASS_NAME = new RegExp(String.raw`\.((?:${ESCAPE}|[\w-])+)`, "g");
+
+/** The class a compiled declaration came from: of the scanned classes the innermost selector that
+ *  names one names, the longest. A variant's class holds the class its variant names, so
+ *  `.group .\[\.group_\&\]\:\!border-l-0` is `[.group_&]:!border-l-0`'s, not `group`'s. */
 function sourceClass(
   context: readonly string[],
   classes: ReadonlyMap<string, unknown>
 ): string | undefined {
   for (const prelude of [...context].reverse()) {
-    for (const match of prelude.matchAll(/\.((?:\\[0-9a-f]{1,6}\s?|\\.|[\w-])+)/gi)) {
-      const name = unescapeClass(match[1] as string);
-      if (classes.has(name)) return name;
-    }
+    const [longest] = [...prelude.matchAll(CLASS_NAME)]
+      .map((match) => unescapeCss(match[1] as string))
+      .filter((name) => classes.has(name))
+      .sort((a, b) => b.length - a.length);
+    if (longest !== undefined) return longest;
   }
   return undefined;
 }
@@ -367,52 +385,13 @@ function lineIndex(text: string): (position: number) => number {
   };
 }
 
-/** The classes that draw a left edge, those that colour every edge, those that give the left
- *  edge a neutral colour and those that give every edge one. */
-interface StripeParts {
-  leftWidths: Set<string>;
-  edgeColours: Set<string>;
-  neutralLefts: Set<string>;
-  neutralEdges: Set<string>;
-}
-
-/** A class's variants: `md:hover:border-l-4` gives `md:hover:`. */
-function variantOf(word: string): string {
-  const at = word.lastIndexOf(utilityOf(word));
-  return at > 0 ? word.slice(0, at).replace(/!$/, "") : "";
-}
-
-/**
- * Whether `words`, the classes of one element, draw a stripe. A left width draws one beside a
- * colour for every edge, unless a neutral left colour of its variant, or of none, overrides it.
- * With `inApp`, a left width with no neutral colour draws one too: the edge then takes the text's
- * colour, as nothing in the app gives it the border's (the UI package's parts take it from
- * `data-slot`).
- */
-function drawsStripe(words: readonly string[], stripes: StripeParts, inApp = false): boolean {
-  return words.some((width) => {
-    if (!stripes.leftWidths.has(width)) return false;
-    const variant = variantOf(width);
-    const covers = (set: Set<string>) =>
-      words.some((word) => set.has(word) && [variant, ""].includes(variantOf(word)));
-    if (covers(stripes.neutralLefts)) return false;
-    if (words.some((word) => stripes.edgeColours.has(word))) return true;
-    return inApp && !covers(stripes.neutralEdges);
-  });
-}
-
 /** Compiles every class the files hold, with Tailwind and the app's theme, and checks the CSS.
  *  Gives the stripe parts too, which the script rule reads. */
 async function classViolations(
   files: readonly SourceFile[],
   tokens: ThemeTokens
 ): Promise<{ violations: DesignViolation[]; stripes: StripeParts }> {
-  const stripes: StripeParts = {
-    leftWidths: new Set(),
-    edgeColours: new Set(),
-    neutralLefts: new Set(),
-    neutralEdges: new Set(),
-  };
+  const stripes = noStripes();
   const scanner = new Scanner({ sources: [] });
   const classes = new Map<string, Where[]>();
   for (const file of files) {
@@ -432,12 +411,10 @@ async function classViolations(
     const name = sourceClass(declaration.context, classes);
     const circle = name !== undefined && utilityOf(name) === "rounded-full";
     const problems = declarationProblems(declaration, tokens, { circle, fromClass: true });
-    const { property, value, context } = declaration;
-    const plain = unprefixed(property);
     // What a class sets on its children, as `divide-x` does, is not the element's own edge. A
     // media query's `>` (`md:` is `@media (width >= 48rem)`), an escaped one in a class name and
     // one inside `:has()` name no child.
-    const onChildren = context.some(
+    const onChildren = declaration.context.some(
       (prelude) =>
         !prelude.startsWith("@") &&
         prelude
@@ -445,15 +422,7 @@ async function classViolations(
           .replace(/:has\([^)]*\)/g, "")
           .includes(">")
     );
-    if (name !== undefined && !onChildren) {
-      if (LEFT_WIDTH.test(plain) && !/^0(px)?$/.test(value)) stripes.leftWidths.add(name);
-      if (property === "border-color") {
-        (colouredEdge(property, value) ? stripes.edgeColours : stripes.neutralEdges).add(name);
-      }
-      if (LEFT_COLOUR.test(plain) && !colouredEdge(property, value)) {
-        stripes.neutralLefts.add(name);
-      }
-    }
+    if (name !== undefined && !onChildren) collectStripe(stripes, name, declaration);
     if (problems.length === 0) continue;
     const where =
       name === undefined ? [{ file: "(compiled CSS)", line: 0 }] : (classes.get(name) ?? []);
@@ -462,7 +431,7 @@ async function classViolations(
         violations.push({
           file,
           line,
-          text: name ?? `${declaration.property}: ${declaration.value}`,
+          text: name ?? declarationText(declaration),
           rule,
         });
       }
@@ -471,42 +440,13 @@ async function classViolations(
   return { violations, stripes };
 }
 
-/** The declarations of each rule of a stylesheet that give a left edge a width and every edge a
- *  colour, with no neutral left colour: the stripe `border-left-width: 4px; border-color: …`
- *  draws. */
-function stylesheetStripes(declarations: readonly CssDeclaration[]): CssDeclaration[] {
-  const rules = new Map<string, CssDeclaration[]>();
-  for (const declaration of declarations) {
-    const key = declaration.context.join("\n");
-    const rule = rules.get(key) ?? [];
-    if (rule.length === 0) rules.set(key, rule);
-    rule.push(declaration);
-  }
-  return [...rules.values()].flatMap((rule) => {
-    const width = rule.find(
-      ({ property, value }) =>
-        (LEFT_WIDTH.test(unprefixed(property)) && !/^0(px)?$/.test(value)) ||
-        (property === "border-width" && leftWidthOf(value))
-    );
-    const coloured = rule.some(
-      ({ property, value }) =>
-        (property === "border-color" || property === "border") && colouredEdge(property, value)
-    );
-    const neutral = rule.some(
-      ({ property, value }) =>
-        LEFT_COLOUR.test(unprefixed(property)) && !colouredEdge(property, value)
-    );
-    return width !== undefined && coloured && !neutral ? [width] : [];
-  });
-}
-
 function stylesheetViolations(file: SourceFile, tokens: ThemeTokens): DesignViolation[] {
   const parsed = parseCss(file.text);
   const violations: DesignViolation[] = stylesheetStripes(parsed.declarations).map(
-    ({ property, value, line }) => ({
+    (declaration) => ({
       file: file.path,
-      line,
-      text: `${property}: ${value}`,
+      line: declaration.line,
+      text: declarationText(declaration),
       rule: RULES.stripe,
     })
   );
@@ -515,7 +455,7 @@ function stylesheetViolations(file: SourceFile, tokens: ThemeTokens): DesignViol
       violations.push({
         file: file.path,
         line: declaration.line,
-        text: `${declaration.property}: ${declaration.value}`,
+        text: declarationText(declaration),
         rule,
       });
     }
@@ -561,6 +501,7 @@ function styleKeyKind(key: string): string | undefined {
   if (/^(min|max)?(height|blockSize)$/i.test(camel)) return "a height";
   if (/^(animation|transition)/i.test(camel)) return "motion";
   if (camel === "scale") return "a scale";
+  if (camel === "zIndex") return "a layer";
   if (camel === "cursor") return "a cursor";
   return undefined;
 }
@@ -590,85 +531,6 @@ const UI_CONTROL = new Set([
   "ComboboxInput",
   "InputGroup",
 ]);
-
-/** The words of every string literal under `node`, with the node that holds each. */
-function classWords(node: ts.Node): { word: string; at: ts.Node }[] {
-  const words: { word: string; at: ts.Node }[] = [];
-  const visit = (child: ts.Node) => {
-    if (ts.isStringLiteralLike(child) || ts.isTemplateLiteralToken(child)) {
-      for (const word of child.text.split(/\s+/)) if (word !== "") words.push({ word, at: child });
-    }
-    ts.forEachChild(child, visit);
-  };
-  visit(node);
-  return words;
-}
-
-/** The calls that join class lists: their arguments are the classes of one element. */
-const CLASS_CALLS = new Set(["cn", "clsx", "cva", "cx", "twMerge"]);
-
-/** A `className` attribute or a class call: the classes of one element. */
-function isClassExpression(node: ts.Node): boolean {
-  if (ts.isJsxAttribute(node) || ts.isPropertyAssignment(node)) {
-    return node.name.getText() === "className";
-  }
-  return (
-    ts.isCallExpression(node) &&
-    ts.isIdentifier(node.expression) &&
-    CLASS_CALLS.has(node.expression.text)
-  );
-}
-
-/** The file's string constants by name, as `const ACCENT = "border-primary"` gives one. An object
- *  or an array gives the strings it holds, as `const TONE = { danger: "border-danger" }` does. */
-function stringConstants(source: ts.SourceFile): Map<string, string> {
-  const constants = new Map<string, string>();
-  const visit = (node: ts.Node) => {
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
-      const value = node.initializer;
-      const text =
-        value !== undefined &&
-        (ts.isObjectLiteralExpression(value) || ts.isArrayLiteralExpression(value))
-          ? classWords(value)
-              .map(({ word }) => word)
-              .join(" ")
-          : literal(value);
-      if (text !== undefined) constants.set(node.name.text, text);
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
-  return constants;
-}
-
-/** The words of a class expression: its literals, and the file's constants that it names. */
-function expressionWords(node: ts.Node, constants: ReadonlyMap<string, string>): string[] {
-  const words: string[] = [];
-  const visit = (child: ts.Node) => {
-    const text =
-      ts.isStringLiteralLike(child) || ts.isTemplateLiteralToken(child)
-        ? child.text
-        : ts.isIdentifier(child)
-          ? constants.get(child.text)
-          : undefined;
-    if (text !== undefined) words.push(...text.split(/\s+/));
-    ts.forEachChild(child, visit);
-  };
-  visit(node);
-  return words;
-}
-
-/** A class without its variants and its important mark: `md:!h-10` gives `h-10`. */
-function utilityOf(word: string): string {
-  let depth = 0;
-  let start = 0;
-  for (let at = 0; at < word.length; at += 1) {
-    if (word[at] === "[" || word[at] === "(") depth += 1;
-    if (word[at] === "]" || word[at] === ")") depth -= 1;
-    if (word[at] === ":" && depth === 0) start = at + 1;
-  }
-  return word.slice(start).replace(/^!|!$/g, "");
-}
 
 const HEIGHT = /^(min-h|h|size)-(.+)$/;
 const inScale = (kind: string, value: string) =>
@@ -724,7 +586,7 @@ function scriptViolations(
 
   // Only a file that names a left-width class can draw a stripe.
   const mayStripe = [...stripes.leftWidths].some((name) => file.text.includes(name));
-  const constants = mayStripe ? stringConstants(source) : new Map<string, string>();
+  let checker: ts.TypeChecker | undefined;
   // The UI package's parts take the border's colour from `data-slot`; the app's elements do not.
   const inApp = !file.path.startsWith("../");
   // Inside a class expression, the expression is judged whole; outside, each literal is.
@@ -734,8 +596,11 @@ function scriptViolations(
     const opens = mayStripe && !inClass && isClassExpression(node);
     const row = !inRow && isRowElement(node);
     if (row) inRow = true;
-    if (opens && drawsStripe(expressionWords(node, constants), stripes, inApp)) {
-      refuse(node, node.getText(), RULES.stripe);
+    if (opens) {
+      checker ??= checkerOf(source);
+      if (drawsStripe(expressionWords(node, checker), stripes, inApp)) {
+        refuse(node, node.getText(), RULES.stripe);
+      }
     }
     if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
       const utilities = node.text.split(/\s+/).map(utilityOf);
@@ -745,7 +610,7 @@ function scriptViolations(
       ) {
         refuse(node, node.text, RULES.round);
       }
-      if (mayStripe && !inClass && drawsStripe(node.text.split(/\s+/), stripes)) {
+      if (mayStripe && !inClass && drawsStripe(allSure(node.text.split(/\s+/)), stripes, false)) {
         refuse(node, node.text, RULES.stripe);
       }
       if (inRow) {

@@ -1,5 +1,4 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { cn } from "cn";
 import { XIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import {
@@ -9,6 +8,7 @@ import {
   scrimClass,
 } from "#registry/legion/lib/overlay-styles";
 import { headingVariants, textVariants } from "#registry/legion/lib/typography";
+import { cn } from "#registry/legion/lib/utils";
 import { OverlayOutline, SurfaceTitleElement } from "#registry/legion/ui/heading";
 import { ModalSurfaceProvider } from "#registry/legion/ui/modal-surface-context";
 

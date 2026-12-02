@@ -183,6 +183,8 @@ describe("layers", () => {
       'import { Dialog } from "@base-ui/react/dialog";',
       "Base UI comes through",
     ],
+    ["src/shell/x.tsx", 'import { cn } from "cn";', "cn comes through packages/ui"],
+    ["tests/x.ts", 'import { createCn } from "cn/config";', "cn comes through packages/ui"],
     [
       "src/features/inbox/x.tsx",
       'import { useQuery } from "@tanstack/react-query";',

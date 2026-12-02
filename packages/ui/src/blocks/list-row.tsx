@@ -1,9 +1,8 @@
 import { useRender } from "@base-ui/react/use-render";
-import { cn } from "cn";
 import type { ComponentProps, ReactNode } from "react";
 
 import { textVariants } from "#registry/legion/lib/typography";
-import { isDrawn } from "#registry/legion/lib/utils";
+import { cn, isDrawn } from "#registry/legion/lib/utils";
 
 interface ListRowProps extends Omit<ComponentProps<"div">, "children" | "title"> {
   /** Line one, at weight 500; it truncates. */
@@ -93,7 +92,7 @@ function ListRow({
     >
       {hasLeading || hasSelect ? (
         // The row's left edge, padding included: the pointer on it shows the box.
-        <span className="group/list-row-start relative z-10 -ml-3 grid shrink-0 place-items-center pl-3 *:col-start-1 *:row-start-1">
+        <span className="group/list-row-start relative z-raised -ml-3 grid shrink-0 place-items-center pl-3 *:col-start-1 *:row-start-1">
           {hasLeading ? (
             <span
               className={cn(

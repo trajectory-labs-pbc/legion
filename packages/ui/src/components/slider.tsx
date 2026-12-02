@@ -1,6 +1,6 @@
 import { Slider as SliderPrimitive } from "@base-ui/react/slider";
 
-import { cn } from "cn";
+import { cn } from "#registry/legion/lib/utils";
 
 import { targetSquareClass } from "#registry/legion/lib/target-styles";
 
@@ -33,7 +33,7 @@ function Slider({
       )}
       {...props}
     >
-      <SliderPrimitive.Control className="relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-[orientation=vertical]:h-full data-[orientation=vertical]:min-h-44 data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col">
+      <SliderPrimitive.Control className="relative flex w-full touch-none items-center select-none data-disabled:opacity-disabled data-[orientation=vertical]:h-full data-[orientation=vertical]:min-h-44 data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col">
         <SliderPrimitive.Track
           data-slot="slider-track"
           className="relative grow overflow-hidden bg-muted data-[orientation=horizontal]:h-1.5 data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-1.5"
@@ -52,7 +52,7 @@ function Slider({
             aria-label={ariaLabel}
             {...(getAriaLabel === undefined ? {} : { getAriaLabel })}
             className={cn(
-              "block size-4 shrink-0 rounded-full border border-primary bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus data-disabled:pointer-events-none data-disabled:opacity-50",
+              "block size-4 shrink-0 rounded-full border border-primary bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus data-disabled:pointer-events-none data-disabled:opacity-disabled",
               targetSquareClass
             )}
           />

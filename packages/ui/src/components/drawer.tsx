@@ -1,8 +1,8 @@
 import { Drawer as DrawerPrimitive } from "@base-ui/react/drawer";
-import { cn } from "cn";
 import type { ComponentProps } from "react";
 import { coveredClass, modalPopupMotion, scrimClass } from "#registry/legion/lib/overlay-styles";
 import { headingVariants, textVariants } from "#registry/legion/lib/typography";
+import { cn } from "#registry/legion/lib/utils";
 import { OverlayOutline, SurfaceTitleElement } from "#registry/legion/ui/heading";
 import { ModalSurfaceProvider } from "#registry/legion/ui/modal-surface-context";
 
@@ -29,11 +29,11 @@ function DrawerContent({ className, children, ...props }: DrawerPrimitive.Popup.
   return (
     <DrawerPortal>
       <DrawerOverlay />
-      <DrawerPrimitive.Viewport data-slot="drawer-viewport" className="fixed inset-0 z-50">
+      <DrawerPrimitive.Viewport data-slot="drawer-viewport" className="fixed inset-0 z-overlay">
         <DrawerPrimitive.Popup
           data-slot="drawer-content"
           className={cn(
-            "fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] flex-col rounded-t-xl border-t bg-popover text-popover-foreground shadow-dialog pb-[env(safe-area-inset-bottom)] outline-hidden",
+            "fixed inset-x-0 bottom-0 z-overlay flex max-h-[90dvh] flex-col rounded-t-xl border-t bg-popover text-popover-foreground shadow-dialog pb-[env(safe-area-inset-bottom)] outline-hidden",
             "transform-[translateY(var(--drawer-swipe-movement-y))] data-swiping:duration-0 data-swiping:select-none",
             modalPopupMotion,
             coveredClass,

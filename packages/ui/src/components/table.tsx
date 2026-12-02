@@ -1,6 +1,6 @@
-import { cn } from "cn";
 import type { ComponentProps } from "react";
 import { textVariants } from "#registry/legion/lib/typography";
+import { cn } from "#registry/legion/lib/utils";
 
 function Table({ className, ...props }: ComponentProps<"table">) {
   return (

@@ -24,7 +24,11 @@ function ListView({
     <ul className={className} data-slot="list-view" {...props}>
       {groups.flatMap((group) => [
         isDrawn(group.header) ? (
-          <li className="sticky top-0 z-10" data-list-group={group.key} key={`header:${group.key}`}>
+          <li
+            className="sticky top-0 z-raised"
+            data-list-group={group.key}
+            key={`header:${group.key}`}
+          >
             {group.header}
           </li>
         ) : null,

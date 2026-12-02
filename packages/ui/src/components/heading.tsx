@@ -1,6 +1,6 @@
-import { cn } from "cn";
 import { type ComponentProps, createContext, type ReactNode, useContext, useMemo } from "react";
 import { type HeadingSize, headingVariants, type Tone } from "#registry/legion/lib/typography";
+import { cn } from "#registry/legion/lib/utils";
 
 type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 

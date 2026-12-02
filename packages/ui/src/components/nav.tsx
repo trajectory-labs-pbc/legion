@@ -1,5 +1,5 @@
 import { useRender } from "@base-ui/react/use-render";
-import { cn } from "cn";
+import { cn } from "#registry/legion/lib/utils";
 
 /** The surface a navigation sits on, a sidebar or its drawer, on the window's ground. */
 function NavSurface({ className, render, ...props }: useRender.ComponentProps<"aside">) {

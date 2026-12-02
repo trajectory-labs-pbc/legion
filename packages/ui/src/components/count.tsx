@@ -1,7 +1,7 @@
-import { cn } from "cn";
 import type { ComponentProps } from "react";
 
 import { textVariants } from "#registry/legion/lib/typography";
+import { cn } from "#registry/legion/lib/utils";
 
 /** A row's number at its right edge: muted and tabular; none at zero. */
 function Count({

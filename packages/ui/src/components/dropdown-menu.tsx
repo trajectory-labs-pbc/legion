@@ -1,7 +1,7 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
-import { cn } from "cn";
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import { highlightClass, popupMotion } from "#registry/legion/lib/overlay-styles";
+import { cn } from "#registry/legion/lib/utils";
 import { KbdSequence, type KeySteps } from "#registry/legion/ui/kbd";
 import { useIsInsideModalSurface } from "#registry/legion/ui/modal-surface-context";
 
@@ -16,7 +16,7 @@ function DropdownMenuTrigger<Payload = unknown>(props: MenuPrimitive.Trigger.Pro
 
 /** Class names for a menu's popup, shared with the context menu. */
 const menuPopupClass = cn(
-  "z-50 max-h-(--available-height) min-w-[8rem] overflow-x-hidden overflow-y-auto rounded-md border bg-popover p-1 shadow-popover text-popover-foreground outline-hidden",
+  "z-overlay max-h-(--available-height) min-w-[8rem] overflow-x-hidden overflow-y-auto rounded-md border bg-popover p-1 shadow-popover text-popover-foreground outline-hidden",
   popupMotion
 );
 
@@ -32,11 +32,11 @@ function DropdownMenuContent({
   children,
   ...props
 }: DropdownMenuContentProps) {
-  // z-50 on the portal puts Base UI's modal backdrop over a sheet's scrim below.
+  // z-overlay on the portal puts Base UI's modal backdrop over a sheet's scrim below.
   return (
-    <MenuPrimitive.Portal className="relative z-50">
+    <MenuPrimitive.Portal className="relative z-overlay">
       <MenuPrimitive.Positioner
-        className="isolate z-50 outline-hidden"
+        className="isolate z-overlay outline-hidden"
         side={side}
         align={align}
         sideOffset={sideOffset}
@@ -64,7 +64,7 @@ function DropdownMenuGroup(props: MenuPrimitive.Group.Props) {
 const ICON_ROOM_CLASS =
   "in-[[role=menu]:has([data-icon=inline-start],[role=menuitemcheckbox])]:not-has-[[data-icon=inline-start]]:ps-8";
 
-const ITEM_CLASS = `relative flex h-control-sm cursor-default items-center gap-2 rounded-sm px-2 text-sm outline-hidden select-none ${highlightClass} ${ICON_ROOM_CLASS} data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground`;
+const ITEM_CLASS = `relative flex h-control-sm cursor-default items-center gap-2 rounded-sm px-2 text-sm outline-hidden select-none ${highlightClass} ${ICON_ROOM_CLASS} data-[disabled]:pointer-events-none data-[disabled]:opacity-disabled [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground`;
 
 const DESTRUCTIVE_CLASS =
   "data-[variant=destructive]:text-danger data-[variant=destructive]:data-highlighted:bg-danger-tint data-[variant=destructive]:data-highlighted:text-danger data-[variant=destructive]:*:[svg]:text-danger!";
@@ -220,7 +220,7 @@ function DropdownMenuSubContent({
   return (
     <MenuPrimitive.Portal>
       <MenuPrimitive.Positioner
-        className="isolate z-50 outline-hidden"
+        className="isolate z-overlay outline-hidden"
         side={side}
         align={align}
         sideOffset={sideOffset}
