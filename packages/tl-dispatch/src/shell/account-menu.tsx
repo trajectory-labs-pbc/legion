@@ -49,7 +49,7 @@ export function AccountMenu({
         <DropdownMenuItem
           render={<PageLink onClick={onNavigate} page={routes.people.person} params={{ login }} />}
         >
-          <UserIcon aria-hidden />
+          <UserIcon aria-hidden data-icon="inline-start" />
           Your page
         </DropdownMenuItem>
         <CommandMenuItem commandId="global.flags" />
