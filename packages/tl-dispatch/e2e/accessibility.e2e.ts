@@ -127,12 +127,14 @@ async function seedListedLogin(): Promise<void> {
   const login: FakeLauncherCredential = {
     approved_by: "alice",
     credential_id: "cred-worker-7",
+    dispatch_scopes: null,
     expired: false,
     expires_at: new Date(Date.now() + 60 * 60_000).toISOString(),
     host: "worker-7.example.com",
     issued_at: new Date().toISOString(),
     listedFor: "alice",
     person: null,
+    reason: "",
     service: null,
     subject: null,
   };
