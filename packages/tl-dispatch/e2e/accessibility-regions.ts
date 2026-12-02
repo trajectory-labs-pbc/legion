@@ -81,23 +81,31 @@ export async function seedMachineLogin(dispatchScopes: string[] | null): Promise
   await setMachineLogins([{ code: MACHINE_CODE, record }]);
 }
 
-/** A live machine login of alice's, so the page lists it with its Revoke. */
-async function seedListedLogin(): Promise<void> {
-  const login: FakeLauncherCredential = {
+/** A live machine login of alice's on `host`, issued at `issuedAt`, that expires in an hour. */
+export function liveLogin(
+  credentialId: string,
+  host: string,
+  issuedAt = new Date()
+): FakeLauncherCredential {
+  return {
     approved_by: "alice",
-    credential_id: "cred-worker-7",
+    credential_id: credentialId,
     dispatch_scopes: null,
     expired: false,
     expires_at: new Date(Date.now() + 60 * 60_000).toISOString(),
-    host: "worker-7.example.com",
-    issued_at: new Date().toISOString(),
+    host,
+    issued_at: issuedAt.toISOString(),
     listedFor: "alice",
     person: null,
     reason: "",
     service: null,
     subject: null,
   };
-  await setLauncherCredentials([login]);
+}
+
+/** A live machine login of alice's, so the page lists it with its Revoke. */
+async function seedListedLogin(): Promise<void> {
+  await setLauncherCredentials([liveLogin("cred-worker-7", "worker-7.example.com")]);
 }
 
 /** Holds every request to `url` unanswered. */

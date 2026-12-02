@@ -28,6 +28,7 @@ import { assertPageFits } from "../../dispatch/e2e/unclipped";
 import {
   forkPages,
   heading,
+  liveLogin,
   lookUpCode,
   MAIN,
   machineLogin,
@@ -683,21 +684,8 @@ const HOLDERS = [
 
 /** A live machine login whose machine name is too long for its cell, so the row cuts it. */
 function cutLogin(credentialId: string): FakeLauncherCredential {
-  const hour = 60 * 60_000;
-  return {
-    approved_by: "alice",
-    credential_id: credentialId,
-    dispatch_scopes: null,
-    expired: false,
-    expires_at: new Date(Date.now() + hour).toISOString(),
-    host: `${credentialId}.${"build-runners.".repeat(12)}example.com`,
-    issued_at: new Date(Date.now() - hour).toISOString(),
-    listedFor: "alice",
-    person: null,
-    reason: "",
-    service: null,
-    subject: null,
-  };
+  const host = `${credentialId}.${"build-runners.".repeat(12)}example.com`;
+  return liveLogin(credentialId, host, new Date(Date.now() - 60 * 60_000));
 }
 
 /** An expired Dispatch sign-in whose machine name, scopes line and reason are each too long for
