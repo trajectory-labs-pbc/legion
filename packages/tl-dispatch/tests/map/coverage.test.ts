@@ -61,7 +61,7 @@ describe("the view map", () => {
   test("a seam file many pages read leads only the readers of a name to its module", () => {
     // Pages and the shell read src/upstream/queries.ts; only machine login takes machineLogins.ts's names.
     const added = "features/zz-new/NewMachineLoginNotice.tsx";
-    const loaded = new Map([...graph, [added, ["features/credentials/machineLogins.ts"]]]);
+    const loaded = new Map([...graph, [added, ["features/credentials/logic/machineLogins.ts"]]]);
     expect(messages(coverage([...files, added], all, loaded))).toEqual([
       `${added} is new upstream, and only page:machine-login's files load it, which this app serves: port what it adds, then name it in src/features/machine-login/route.tsx views`,
     ]);

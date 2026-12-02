@@ -25,19 +25,28 @@ function formatLifetime(seconds: number | null): string {
 // The approver a record names when any signed-in person may decide it.
 const ANYONE_APPROVER = "anyone";
 
-/** A looked-up machine login: what it asks, its durations, its approver and its reason. */
-export function RecordFacts({ record }: { record: RecordResponse }): ReactNode {
+/** A looked-up machine login or Dispatch sign-in (`signIn`): what it asks, its durations, its
+ *  approver and its reason. */
+export function RecordFacts({
+  record,
+  signIn,
+}: {
+  record: RecordResponse;
+  signIn: boolean;
+}): ReactNode {
   const pending = record.state === "pending";
   return (
     <div className="space-y-3">
       <Heading size="section">
         <span className="wrap-anywhere">{(record.identifiers ?? []).join(", ")}</span>{" "}
-        {pending ? "asks" : "asked"} to start{" "}
-        {record.service ? `worker pods as ${record.service}` : "agent sessions as you"}
+        {pending ? "asks" : "asked"} to{" "}
+        {signIn
+          ? "sign in to Dispatch"
+          : `start ${record.service ? `worker pods as ${record.service}` : "agent sessions as you"}`}
       </Heading>
       <div className={textVariants()}>
         <p className="flex h-8 items-center">
-          Login lasts {formatLifetime(record.lifetime_seconds)}
+          {signIn ? "Sign-in" : "Login"} lasts {formatLifetime(record.lifetime_seconds)}
         </p>
         {pending || record.state === "expired" ? (
           <p className="flex h-8 items-center gap-1">

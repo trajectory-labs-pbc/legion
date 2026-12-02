@@ -25,6 +25,26 @@ describe("a row's facts", () => {
     expect(of(null)).toEqual({ value: null, label: "No priority" });
   });
 
+  test("INB-390 an ask and a Reply whose issue inherits P0 show P0 and name its source", () => {
+    const inherited = { resolved_priority: 0, priority_from: "ACME-1" } as const;
+    const ask = rowFacts({
+      kind: "ask",
+      ask: { ...INBOX_ASKS.withOptions, ...inherited, priority: null },
+    });
+    const reply = rowFacts({
+      kind: "thread",
+      thread: { ...UNREAD_THREAD, ...inherited, issue: { key: "ACME-2", title: "Child issue" } },
+    });
+    for (const facts of [ask, reply]) {
+      expect(facts.priority).toEqual({ value: 0, label: "P0, from ACME-1" });
+    }
+    const own = { priority: 0, resolved_priority: 0, priority_from: null } as const;
+    expect(rowFacts({ kind: "ask", ask: { ...INBOX_ASKS.withOptions, ...own } }).priority).toEqual({
+      value: 0,
+      label: "P0",
+    });
+  });
+
   test("an ask with a reply shows the reply's writer beside the reply's time", () => {
     const at = "2026-11-20T11:55:00Z";
     const ask: InboxRow = {

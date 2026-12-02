@@ -430,19 +430,21 @@ describe("design rules", () => {
     expect(line).toBe(2);
   });
 
-  test.each(
-    REFUSED.map((control, index) => [index, ...control] as const)
-  )("refuses control %d (%s): %s", (index, extension, _text, rule) => {
-    expect(rulesOf(controlPath(index, extension)).join("\n")).toContain(rule);
-  });
+  test.each(REFUSED.map((control, index) => [index, ...control] as const))(
+    "refuses control %d (%s): %s",
+    (index, extension, _text, rule) => {
+      expect(rulesOf(controlPath(index, extension)).join("\n")).toContain(rule);
+    }
+  );
 
   test.each(PLACED)("%s: %s", (path, _text, rules) => {
     expect(rulesOf(path)).toEqual([...rules]);
   });
 
-  test.each(
-    ALLOWED.map((control, index) => [REFUSED.length + index, ...control] as const)
-  )("allows control %d (%s): %s", (index, extension) => {
-    expect(rulesOf(controlPath(index, extension))).toEqual([]);
-  });
+  test.each(ALLOWED.map((control, index) => [REFUSED.length + index, ...control] as const))(
+    "allows control %d (%s): %s",
+    (index, extension) => {
+      expect(rulesOf(controlPath(index, extension))).toEqual([]);
+    }
+  );
 });

@@ -44,7 +44,7 @@ function Line({ className, text, end }: { className: string; text: ReactNode; en
 
 /** A list's row: one line at 36 px, or two at 56 px, and no edge or card around it (LR1, R2). The
  *  caller marks it with `data-highlighted` and `data-selected`, and with `aria-selected` where the
- *  row is an option. */
+ *  row is an option; `data-current` marks the row a reading pane beside the list shows. */
 function ListRow({
   title,
   description,
@@ -84,7 +84,7 @@ function ListRow({
       className={cn(
         "group/list-row relative isolate flex w-full min-w-0 shrink-0 items-stretch gap-2 px-3",
         twoLines ? "h-list-row-2" : "h-list-row-1",
-        "data-highlighted:bg-secondary data-selected:bg-muted data-selected:data-highlighted:bg-accent",
+        "data-highlighted:bg-secondary data-selected:bg-muted data-selected:data-highlighted:bg-accent data-current:bg-accent",
         className
       )}
       data-selecting={selecting ? "" : undefined}
