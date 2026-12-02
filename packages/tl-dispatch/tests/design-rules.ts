@@ -99,6 +99,8 @@ export const RULES = {
   globalAlias:
     "name the browser's globals through `window`, `self` or `globalThis`, so the door rules see them",
   stripe: "no coloured left border: a left edge takes the neutral border colour (rule SU2)",
+  effect:
+    "a component starts no timer and adds no listener, observer or subscription in a bare effect: call a named hook that cleans up (react-quality rule 8)",
 } as const;
 
 // ---- Declarations, from the compiled classes and from the app's own stylesheets ----
@@ -782,6 +784,67 @@ function doorViolations(file: SourceFile, source: ts.SourceFile): DesignViolatio
   return violations;
 }
 
+// ---- A component's timers and listeners ----
+const EFFECT = new Set(["useEffect", "useLayoutEffect"]);
+/** The calls that start a timer or add a listener, an observer or a subscription. */
+const STARTS = new Set([
+  "setTimeout",
+  "setInterval",
+  "requestAnimationFrame",
+  "addEventListener",
+  "subscribe",
+  "observe",
+]);
+
+/** A call's name: `f` of `f()` and of `a.b.f()`. */
+function calleeName(node: ts.Expression): string | undefined {
+  const inner = bare(node);
+  if (ts.isIdentifier(inner)) return inner.text;
+  return ts.isPropertyAccessExpression(inner) ? inner.name.text : undefined;
+}
+
+function startsOne(node: ts.Node): boolean {
+  if (ts.isCallExpression(node) && STARTS.has(calleeName(node.expression) ?? "")) return true;
+  if (ts.isNewExpression(node) && /Observer$/.test(calleeName(node.expression) ?? "")) return true;
+  return ts.forEachChild(node, startsOne) === true;
+}
+
+/** The innermost function around `node` is a component: its declared or bound name is capitalised. */
+function inComponent(node: ts.Node): boolean {
+  let at = node.parent;
+  while (!ts.isSourceFile(at) && !ts.isFunctionLike(at)) at = at.parent;
+  if ((ts.isFunctionDeclaration(at) || ts.isFunctionExpression(at)) && at.name !== undefined) {
+    return /^[A-Z]/.test(at.name.text);
+  }
+  if (!ts.isArrowFunction(at) && !ts.isFunctionExpression(at)) return false;
+  // Through a wrapper such as `memo(…)` to the name it is bound under.
+  let bound: ts.Node = at.parent;
+  while (ts.isCallExpression(bound) || ts.isParenthesizedExpression(bound)) bound = bound.parent;
+  return ts.isVariableDeclaration(bound) && /^[A-Z]/.test(bound.name.getText());
+}
+
+/** An effect in a component's own body whose callback starts a timer or adds a listener. A helper
+ *  the callback calls hides what it starts; a reviewer reads those. */
+function effectViolations(file: SourceFile, source: ts.SourceFile): DesignViolation[] {
+  const violations: DesignViolation[] = [];
+  const refuse = refuserOf(file, source, violations);
+  const visit = (node: ts.Node) => {
+    const callback = ts.isCallExpression(node) ? node.arguments[0] : undefined;
+    if (
+      ts.isCallExpression(node) &&
+      EFFECT.has(calleeName(node.expression) ?? "") &&
+      callback !== undefined &&
+      inComponent(node) &&
+      startsOne(callback)
+    ) {
+      refuse(node, node.expression.getText(), RULES.effect);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return violations;
+}
+
 const UPSTREAM_THEME = join(UPSTREAM_WEB, "theme") + sep;
 
 export interface DesignOptions {
@@ -817,7 +880,11 @@ export async function designViolations(
         .filter((entry) => entry.file?.startsWith(UPSTREAM_THEME) === true)
         .map((entry) => entry.line);
       const source = parseScript(file.path, file.text);
-      return [...scriptViolations(file, source, lines, stripes), ...doorViolations(file, source)];
+      return [
+        ...scriptViolations(file, source, lines, stripes),
+        ...doorViolations(file, source),
+        ...effectViolations(file, source),
+      ];
     }),
   ];
   const seen = new Set<string>();

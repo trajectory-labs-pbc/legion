@@ -122,6 +122,8 @@ A port of an upstream test keeps upstream's assertion and adds the ID. A new par
 
 A component starts no timer and adds no listener or observer in a bare effect: it calls a named hook that also cleans up, or uses a ref callback that returns its cleanup.
 
+A subscription is a listener. The design rules (`packages/tl-dispatch/tests/design-rules.ts`) refuse a bare effect in a component whose callback starts a timer, adds a listener, observes, or subscribes. A helper that the callback calls hides what it starts, so a reviewer reads those.
+
 ```tsx
 // Bad
 function PageFallback() {

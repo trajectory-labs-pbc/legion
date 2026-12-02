@@ -777,6 +777,27 @@ const REFUSED: readonly RefusedControl[] = [
     'const ACCENT = "border-primary";\n<p className={cn("border-l-4 border-border", ACCENT)} />;',
     "coloured left border",
   ],
+  // A component's timer, listener, observer or subscription in a bare effect.
+  [
+    "tsx",
+    "function Page() {\n  useEffect(() => client.getQueryCache().subscribe(go), [client]);\n}",
+    "rule 8",
+  ],
+  [
+    "tsx",
+    "const Page = memo(() => {\n  React.useLayoutEffect(() => {\n    const t = setTimeout(go, 9);\n    return () => clearTimeout(t);\n  });\n});",
+    "rule 8",
+  ],
+  [
+    "tsx",
+    "export default function Page() {\n  useEffect(() => {\n    const o = new ResizeObserver(go);\n    return () => o.disconnect();\n  });\n}",
+    "rule 8",
+  ],
+  [
+    "tsx",
+    'const Page = () => {\n  useEffect(() => {\n    window.addEventListener("focus", go);\n    return () => window.removeEventListener("focus", go);\n  });\n};',
+    "rule 8",
+  ],
 ];
 
 const ALLOWED: readonly AllowedControl[] = [
@@ -946,6 +967,20 @@ const ALLOWED: readonly AllowedControl[] = [
   ["ts", 'cn("border-l-4 border-primary", <string>"!border-l-0");'],
   ["tsx", 'const OFF = "!border-l-0";\n<p className={cn("border-l-4 border-primary", OFF!)} />;'],
   ["jsx", 'const OFF = "!border-l-0";\n<p className={cn("border-l-4 border-primary", OFF)} />;'],
+  // A named hook may start a timer or a subscription in its effect; a component's effect may do
+  // other work.
+  [
+    "tsx",
+    "function useTick() {\n  useEffect(() => {\n    const t = setTimeout(go, 9);\n    return () => clearTimeout(t);\n  });\n}",
+  ],
+  [
+    "tsx",
+    "const useCache = (client) =>\n  useEffect(() => client.getQueryCache().subscribe(go), [client]);",
+  ],
+  [
+    "tsx",
+    "function Page() {\n  useEffect(() => {\n    void client.prefetchQuery(query);\n  }, [client]);\n}",
+  ],
 ];
 
 /** Controls whose path decides: each file, its text, and the rules it breaks, none if allowed. */
