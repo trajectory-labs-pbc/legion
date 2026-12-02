@@ -32,8 +32,10 @@
 # nats-server with JetStream on a port the kernel picks. driver builds the daemon package's
 # `-tags e2e` test binary (build_daemon_driver), unless the caller hands it DRIVER, a binary it
 # built that way before the run: the check then notes DRIVER and builds nothing. proof runs the
-# one test TEST against them and holds that it passed, under the test binary's own deadline
-# TIMEOUT (a Go duration; 20m when the caller gives none, or gives it empty):
+# one test TEST against them and holds that it passed: the driver exits 0 and prints its own
+# `--- PASS: TEST (` line, which go_tests_passed (lib/go-tests-passed.sh) reads, since a driver
+# that skipped, or whose -test.run matched no test, exits 0 too. It runs under the test binary's
+# own deadline TIMEOUT (a Go duration; 20m when the caller gives none, or gives it empty):
 # approved-version-news.sh's part two runs real model sessions for longer than that. The driver
 # check builds with STAMP when the caller gives one (build_daemon_driver's second argument), and
 # owner-steps-client.sh alone gives one; a handed DRIVER was stamped, or not, by its caller.
@@ -60,9 +62,13 @@
 # shellcheck source-path=SCRIPTDIR source=run-verdict.sh
 . "$root/scripts/e2e/lib/run-verdict.sh"
 # lib/loopback-dsn.sh holds require_loopback_dsn, the guard prerequisites reads LEGION_TEST_PG_DSN
-# with. It needs nothing of this file's.
+# with, through require_loopback_env. It needs nothing of this file's.
 # shellcheck source-path=SCRIPTDIR source=loopback-dsn.sh
 . "$root/scripts/e2e/lib/loopback-dsn.sh"
+# lib/go-tests-passed.sh holds go_tests_passed, which proof reads the driver's own `--- PASS` line
+# with. It needs nothing of this file's.
+# shellcheck source-path=SCRIPTDIR source=go-tests-passed.sh
+. "$root/scripts/e2e/lib/go-tests-passed.sh"
 
 # require_dispatch_cli refuses a host where the proof's driver could not run the `dispatch` CLI,
 # with exit 1 and a FAIL line of its own, before the run builds or starts anything: that CLI is
@@ -135,7 +141,7 @@ cleanup() {
 }
 
 live_daemon_proof() {
-  local slug=$2 test_name=$3 timeout=${5:-20m} handed=${6:-} stamp=${7:-} tool nats_bin db_host
+  local slug=$2 test_name=$3 timeout=${5:-20m} handed=${6:-} stamp=${7:-} tool nats_bin db_host missing
   proof_label=$1
   evidence=${4:-$(mktemp -d "${TMPDIR:-/tmp}/legion-e2e-$slug-evidence.XXXXXXXX")}
   mkdir -p "$evidence"
@@ -148,15 +154,16 @@ live_daemon_proof() {
   trap cleanup EXIT
 
   begin prerequisites
-  [ -n "${LEGION_TEST_PG_DSN:-}" ] ||
+  [ -n "${LEGION_TEST_PG_DSN:+set}" ] ||
     refuse "LEGION_TEST_PG_DSN is required: it names the PostgreSQL the daemon migrates and runs on (postgres://<user>@<host>:<port>/<database>?sslmode=disable). This script starts no database."
   for tool in go awk python3; do
     command -v "$tool" >/dev/null || fail "$tool is not on PATH"
   done
   # require_loopback_dsn in lib/loopback-dsn.sh says why a caller of the loopback guard clears
-  # these three, and why the call comes after the tool check above.
+  # these three, and why the call comes after the tool check above. The call names the variable
+  # and not its value (require_loopback_env), so a run under `bash -x` traces no DSN.
   unset PGHOSTADDR PGSERVICE PGSERVICEFILE
-  require_loopback_dsn db_host LEGION_TEST_PG_DSN "$LEGION_TEST_PG_DSN" "this run creates and drops a database there" ||
+  require_loopback_env db_host LEGION_TEST_PG_DSN "this run creates and drops a database there" ||
     refuse "$db_host"
   note "go $(go version | awk '{print $3}'), store LEGION_TEST_PG_DSN (set; not printed)"
   nats_bin=${LEGION_E2E_NATS_BIN:-}
@@ -225,8 +232,8 @@ live_daemon_proof() {
     -test.run "^$test_name\$" 2>&1 | tee "$evidence/proof.log" ||
     fail "the proof's driver failed; see $evidence/proof.log and $evidence/daemon.log"
   # A driver that skipped, or whose -test.run matched nothing, exits 0 having proved nothing.
-  grep -q "^--- PASS: $test_name" "$evidence/proof.log" ||
-    fail "the proof's driver ran no step: it skipped, or -test.run matched no test; see $evidence/proof.log"
+  missing=$(go_tests_passed "$evidence/proof.log" "$test_name") ||
+    fail "the proof's driver printed no --- PASS line for $missing: it skipped, or -test.run matched no test; see $evidence/proof.log"
   pass
   run_end
 }

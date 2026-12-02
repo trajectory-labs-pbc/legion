@@ -18,20 +18,32 @@ interface AppOptions {
   path?: string;
   client?: QueryClient;
   move?: Move;
+  inbox?: ReactNode;
+}
+
+/** The app's pages, with `inbox` drawn as the Inbox page. */
+function pagesWithInbox(inbox: ReactNode) {
+  return pages.map((page) =>
+    page.id === "inbox"
+      ? { ...page, routes: { ...page.routes, home: { ...page.routes.home, element: inbox } } }
+      : page
+  );
 }
 
 /**
  * `element` inside the app's providers: its query client, a router held at `path` (`move` takes
- * it elsewhere) and the app's pages.
+ * it elsewhere) and the app's pages, with `inbox`, when given, drawn as the Inbox page.
  */
 export function appTree(
   element: ReactNode,
-  { path = "/", client = new QueryClient(), move }: AppOptions = {}
+  { path = "/", client = new QueryClient(), move, inbox }: AppOptions = {}
 ): ReactNode {
   return (
     <QueryClientProvider client={client}>
       <MemoryNavigationProvider move={move} path={path}>
-        <RouteProvider pages={pages}>{element}</RouteProvider>
+        <RouteProvider pages={inbox === undefined ? pages : pagesWithInbox(inbox)}>
+          {element}
+        </RouteProvider>
       </MemoryNavigationProvider>
     </QueryClientProvider>
   );

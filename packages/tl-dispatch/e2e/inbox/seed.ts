@@ -240,8 +240,10 @@ export class InboxSeed {
       {
         approve_url: "https://secrets.example/approve",
         approver: await this.reader(),
+        dispatch_scopes: null,
         identifiers: [identifier],
         kind: "agent_secret",
+        reason: "",
         record_id: `${runName.toLowerCase()}-${identifier.toLowerCase()}`,
         requested_at: new Date().toISOString(),
         session: { enrollment: null, request: null },

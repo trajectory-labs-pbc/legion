@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { type ReactNode, useContext } from "react";
 import {
   type MarginDrawer,
   type MarginFill,
   NOTHING_PUBLISHED,
   type PublishedReferences,
   type ShellNavigation,
+  ShellNavigationContext,
   useFillMarginSlot,
   useKnownReferences,
   useMargin,
@@ -14,7 +15,6 @@ import {
   useMarginDrawsSlot,
   useMarginSlotFill,
   usePublishReferenceNames,
-  useShellNavigation,
   useShortcutHelpOpener,
 } from "@/upstream/shell";
 
@@ -22,7 +22,7 @@ import { render, settle } from "../../tests/react";
 import { ShellProviders } from "./shell-providers";
 
 const drawer: MarginDrawer = { open: false, setOpen: () => {}, setPage: () => {} };
-const navigation: ShellNavigation = { open: false, onOpen: () => {} };
+const navigation: ShellNavigation = { hold: () => () => {}, open: false, onOpen: () => {} };
 
 const mounted: { unmount(): void }[] = [];
 afterEach(() => {
@@ -110,7 +110,7 @@ describe("ShellProviders", () => {
   test("SHL-6 a page reads the shell's navigation", () => {
     const seen: { navigation?: ShellNavigation } = {};
     function Page() {
-      seen.navigation = useShellNavigation();
+      seen.navigation = useContext(ShellNavigationContext);
       return null;
     }
     mount(<Page />);

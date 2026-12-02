@@ -1,8 +1,10 @@
-// Check `inbox-preview`, the page's part: upstream's Inbox until the palette's command turns the
-// preview on, the new Inbox at once and after a reload, and upstream's again after the command
-// that leaves it. Upstream's Inbox is the one that draws a row with its select checkbox
-// (page.ts's `row`). The test also keeps the new list's screenshots, light and dark, at each width
-// the pull request's design review reads (test-results, which CI uploads).
+// Check the Inbox page's preview: upstream's Inbox until the New Inbox flag is turned on
+// in the Flags dialog (the palette's Flags), the new Inbox at once and after a reload, and
+// upstream's again once the flag is off (the account menu's Flags, by keyboard). Upstream's Inbox
+// is the one that draws a row with its select checkbox (page.ts's `row`). The test also keeps the
+// new list's and the dialog's screenshots, light and dark, at each width the pull request's design
+// review reads (test-results, which CI uploads). A second test runs the new list's keys at two
+// widths, beside the reading pane and without it.
 import type { Locator, Page } from "@playwright/test";
 
 import { main, row } from "./page";
@@ -21,6 +23,9 @@ async function paletteActions(page: Page, words: string) {
   return dialog.getByRole("group", { name: "Actions" });
 }
 
+const flagsDialog = (page: Page) => page.getByRole("dialog", { name: "Flags" });
+const newInboxSwitch = (page: Page) => flagsDialog(page).getByRole("switch", { name: "New Inbox" });
+
 /** Runs `option` with the keyboard: arrows down to it, then Enter. */
 async function runWithKeys(page: Page, option: Locator) {
   const input = page.getByRole("combobox", { name: "Search" });
@@ -34,7 +39,7 @@ async function runWithKeys(page: Page, option: Locator) {
   await input.press("Enter");
 }
 
-test("the palette turns the new Inbox on, which stays after a reload, and off again", async ({
+test("the New Inbox flag turns the new Inbox on, which stays after a reload, and off again", async ({
   inbox,
   page,
 }, testInfo) => {
@@ -47,19 +52,67 @@ test("the palette turns the new Inbox on, which stays after a reload, and off ag
   const later = await inbox.ask("oneChoice", "Where does the canary run first?");
   await inbox.snooze(later.id);
   await inbox.unreadThread("Is the retry fix in?", ["Looking now.", "Done: the retry is in."]);
+  // A deployed Inbox often lists a pending credential request above the list.
+  const credential = await inbox.credentialRequest("DEPLOY_KEY");
 
   await inbox.open();
   await expect(row(main(page), release)).toBeVisible();
   await expect(newView(page)).toHaveCount(0);
 
-  let actions = await paletteActions(page, "preview");
-  await expect(actions.getByRole("option", { name: "Leave the Inbox preview" })).toHaveCount(0);
-  await actions.getByRole("option", { name: "Preview the new Inbox" }).click();
+  const actions = await paletteActions(page, "flags");
+  await runWithKeys(page, actions.getByRole("option", { exact: true, name: "Flags" }));
+  await expect(newInboxSwitch(page)).toHaveAttribute("aria-checked", "false");
+  for (const colorScheme of SCHEMES) {
+    await page.emulateMedia({ colorScheme });
+    await page.screenshot({
+      animations: "disabled",
+      path: testInfo.outputPath(`flags-dialog-1440-${colorScheme}.png`),
+    });
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+  await newInboxSwitch(page).click();
+  await expect(newInboxSwitch(page)).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+  await expect(flagsDialog(page)).toHaveCount(0);
   await expect(newView(page)).toBeVisible();
   await expect(row(main(page), release)).toHaveCount(0);
   await expect(page.getByText(release.text).first()).toBeVisible();
-  await expect(main(page).getByText(/Who reviews the migration notes\?$/)).toBeVisible();
+  await expect(
+    main(page)
+      .getByText(/Who reviews the migration notes\?$/)
+      .first()
+  ).toBeVisible();
   await expect(main(page).getByText(/\*\*migration\*\*/)).toHaveCount(0);
+  // From 1280 px the first row is selected at once, and a click shows another in the reading pane.
+  const pane = page.getByRole("complementary", { name: "Reading pane" });
+  await expect(main(page).locator('[aria-current="true"]')).toHaveCount(1);
+  const migration = main(page).getByRole("button", { name: /Migration notes/ });
+  await migration.click();
+  await expect(migration).toHaveAttribute("aria-current", "true");
+  await expect(pane.getByText(/Who reviews the migration notes\?/).first()).toBeVisible();
+  if (credential)
+    await expect(
+      main(page)
+        .getByText(/DEPLOY_KEY/)
+        .first()
+    ).toBeVisible();
+  // The app's sidebar stays beside the new Inbox and takes the pointer, here and in a wide window.
+  for (const size of [
+    { height: 900, width: 1440 },
+    { height: 1500, width: 2620 },
+  ]) {
+    await page.setViewportSize(size);
+    const sidebar = page.getByRole("complementary", { name: "Navigation" });
+    await expect(sidebar.getByRole("link", { name: /^Agents/ })).toBeVisible();
+    await sidebar.getByRole("link", { name: /^Agents/ }).click({ trial: true });
+    await expect(pane).toBeVisible();
+    await main(page)
+      .getByRole("button", { name: /Which release path/ })
+      .click();
+    await expect(pane.getByText(/Which release path for the train\?/).first()).toBeVisible();
+    await migration.click();
+  }
+  await page.setViewportSize({ height: 900, width: 1440 });
 
   await page.reload();
   await expect(newView(page)).toBeVisible();
@@ -118,8 +171,14 @@ test("the palette turns the new Inbox on, which stays after a reload, and off ag
   // "Needs you" with its Show more.
   await page.setViewportSize({ height: 900, width: 1440 });
   await fold.click();
-  await main(page).getByText(later.text).first().scrollIntoViewIfNeeded();
-  await expect(main(page).getByRole("button", { name: /^Show 2 more/ })).toBeInViewport();
+  // The row, not its words: a title's truncating box would scroll sideways to show them.
+  await main(page)
+    .locator('[data-slot="list-row"]')
+    .filter({ hasText: later.text })
+    .scrollIntoViewIfNeeded();
+  await expect(
+    main(page).getByRole("button", { name: "Show 2 more in Needs you" })
+  ).toBeInViewport();
   await fold.hover();
   for (const colorScheme of SCHEMES) {
     await page.emulateMedia({ colorScheme });
@@ -131,9 +190,98 @@ test("the palette turns the new Inbox on, which stays after a reload, and off ag
   await fold.click();
   await page.emulateMedia({ colorScheme: "light" });
 
-  actions = await paletteActions(page, "preview");
-  await expect(actions.getByRole("option", { name: "Preview the new Inbox" })).toHaveCount(0);
-  await runWithKeys(page, actions.getByRole("option", { name: "Leave the Inbox preview" }));
+  // The account menu's Flags, then the switch by keyboard: Tab to it and Space.
+  const account = page.getByRole("button", { name: /^Signed in as/ });
+  await account.click();
+  await page.getByRole("menuitem", { name: "Flags" }).click();
+  await expect(flagsDialog(page)).toBeVisible();
+  for (let step = 0; step < 10; step += 1) {
+    if (await newInboxSwitch(page).evaluate((node) => node === document.activeElement)) break;
+    await page.keyboard.press("Tab");
+  }
+  await expect(newInboxSwitch(page)).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(newInboxSwitch(page)).toHaveAttribute("aria-checked", "false");
+  await page.keyboard.press("Escape");
+  await expect(flagsDialog(page)).toHaveCount(0);
+  // Focus goes back to the account button the menu was opened from.
+  await expect(account).toBeFocused();
   await expect(row(main(page), release)).toBeVisible();
   await expect(newView(page)).toHaveCount(0);
+});
+
+test("the new Inbox's j, k and arrows move the pane's row from 1280 px, and the focus under it", async ({
+  inbox,
+  page,
+}, testInfo) => {
+  /** Light and dark screenshots of the page as it is, for the pull request's review. */
+  const keep = async (name: string) => {
+    for (const colorScheme of SCHEMES) {
+      await page.emulateMedia({ colorScheme });
+      await page.screenshot({
+        animations: "disabled",
+        path: testInfo.outputPath(`${name}-${colorScheme}.png`),
+      });
+    }
+    await page.emulateMedia({ colorScheme: "light" });
+  };
+  // Older rows first, enough to scroll the list; then three rows of "Needs you", the newest first.
+  await inbox.asks(30, "Which shard replays the ledger");
+  await inbox.ask("withOptions", "Which region takes the first wave?");
+  await inbox.ask("withOptions", "Which runner builds the image?");
+  await inbox.ask("withOptions", "Which week freezes the branch?");
+  await page.addInitScript(() =>
+    window.localStorage.setItem(
+      "tl-dispatch.flags",
+      JSON.stringify({ state: { set: { "new-inbox": true } }, version: 1 })
+    )
+  );
+  await page.setViewportSize({ height: 900, width: 1440 });
+  await inbox.open();
+  await expect(newView(page)).toBeVisible();
+  const rowNamed = (words: RegExp) => main(page).getByRole("button", { name: words });
+  const week = rowNamed(/Which week freezes the branch/);
+  const runner = rowNamed(/Which runner builds the image/);
+  const region = rowNamed(/Which region takes the first wave/);
+  await expect(week).toHaveAttribute("aria-current", "true");
+
+  // Beside the pane, j and k move the pane's row and its address, and the focus stays put.
+  await page.keyboard.press("j");
+  await expect(runner).toHaveAttribute("aria-current", "true");
+  await expect(page).toHaveURL(/[?&]item=/);
+  const atRunner = page.url();
+  await expect(runner).not.toBeFocused();
+  await page.keyboard.press("j");
+  await expect(region).toHaveAttribute("aria-current", "true");
+  await expect(page).not.toHaveURL(atRunner);
+  await page.keyboard.press("k");
+  await expect(runner).toHaveAttribute("aria-current", "true");
+  // The arrows move it while the focus is in the list.
+  await runner.focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(week).toHaveAttribute("aria-current", "true");
+  await expect(runner).toBeFocused();
+
+  // Down past the fold and back up: the row k scrolls up to stops below the stuck group header.
+  for (let step = 0; step < 25; step += 1) await page.keyboard.press("j");
+  await expect(main(page).locator('[aria-current="true"]')).toHaveText(
+    /Which shard replays the ledger/
+  );
+  await expect(week).not.toBeInViewport();
+  for (let step = 0; step < 24; step += 1) await page.keyboard.press("k");
+  await expect(runner).toHaveAttribute("aria-current", "true");
+  const header = main(page).locator('[data-slot="group-header"]').first();
+  const headerBottom = await header.evaluate((node) => node.getBoundingClientRect().bottom);
+  const rowTop = await runner.evaluate((node) => node.getBoundingClientRect().top);
+  expect(rowTop).toBeGreaterThanOrEqual(headerBottom - 1);
+  await keep("list-keys-1440");
+
+  // Under 1280 px the pane goes, and j moves the focus to a row instead (the unit tests hold the
+  // rest of that case).
+  await page.setViewportSize({ height: 900, width: 1024 });
+  await expect(page.getByRole("complementary", { name: "Reading pane" })).toHaveCount(0);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("j");
+  await expect(main(page).locator('[data-slot="list-row-content"]').first()).toBeFocused();
+  await keep("list-keys-1024");
 });

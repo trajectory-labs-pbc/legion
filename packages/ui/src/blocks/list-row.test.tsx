@@ -93,7 +93,6 @@ describe("ListRow", () => {
     const onLink = jest.fn();
     render(
       <ListRow
-        // biome-ignore lint/a11y/useAnchorContent: the row gives the link its content
         render={<a href="#x" />}
         select={<input aria-label="Select" type="checkbox" />}
         title="Title"

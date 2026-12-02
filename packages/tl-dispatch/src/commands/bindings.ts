@@ -5,8 +5,8 @@ import {
   type Catalog,
   type CommandSpec,
   type CommandSpecs,
+  canRun,
   type OverlayReach,
-  runCommand,
 } from "./schema";
 
 /** A global command's copy in the dialog scope ends in this, so the sheet shows it once. */
@@ -31,10 +31,9 @@ function bindingsOf(spec: CommandSpec, gate: () => boolean = () => true): KeyBin
     id,
     keys: own,
     label: spec.label,
-    run: () => {
-      runCommand(spec);
-    },
-    when: () => spec.enabled && gate(),
+    // The engine runs a binding only once its `when` holds, which is `canRun`.
+    run: () => spec.run(),
+    when: () => canRun(spec) && gate(),
     ...(inEditable ? { inEditable: true } : {}),
     // Stated every time: the engine's own default drops a binding with two keys.
     palette: command.hideFrom?.includes("palette") !== true,

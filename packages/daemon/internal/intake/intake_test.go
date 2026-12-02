@@ -24,6 +24,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/nats-io/nats.go/jetstream"
 
+	"github.com/sjawhar/envoy/lockwaittest"
 	"github.com/sjawhar/legion/daemon/internal/claim"
 	"github.com/sjawhar/legion/daemon/internal/dispatch"
 	"github.com/sjawhar/legion/daemon/internal/ghrepo"
@@ -492,6 +493,20 @@ func TestDecodeCapturedProducerEnvelopes(t *testing.T) {
 			subject: "notifications.dispatch.issue.CAPTURE-4.issue.released",
 			file:    "dispatch/issue-released.json",
 			want:    DispatchClaim{Key: "CAPTURE-4", Seq: 12},
+		},
+		// The update Dispatch appends on an issue whose resolved priority a write to an issue
+		// above it changed, which wakes no session (J3 of dispatch://INFRA-5793). Its payload is
+		// the event a Dispatch stack of that change appended on CAPTURE-12 when OTHER-5's priority
+		// was set to 0, captured from the issue's event log; the envelope around it is written in
+		// the shape of the other files here (testdata/dispatch-resolved/README). The consumer
+		// reads it as an update of the resolved priority alone.
+		{
+			name:    "Dispatch issue updated in its resolved priority alone (captured payload)",
+			subject: "notifications.dispatch.issue.CAPTURE-12.issue.updated",
+			file:    "dispatch/issue-updated-resolved-only.json",
+			want: DispatchIssue{Key: "CAPTURE-12", Seq: 3, Type: "issue.updated", Status: "todo", Title: "Captured child issue", Parent: "CAPTURE-7", Rank: "f",
+				Resolved: record.Resolved{Priority: record.P0, From: "OTHER-5", Known: true}, ResolvedOnly: true, Labels: []string{}, ResolvedRepo: "sjawhar/legion",
+				Blockers: []string{}, ClaimKnown: true},
 		},
 		{
 			name:    "pull request opened",
@@ -1107,7 +1122,10 @@ func TestEnvoyGoldenSubjectsReachTheirRepositorysConsumer(t *testing.T) {
 // A completed workflow run, as Envoy's own normalizer writes it from a real sjawhar/legion
 // release.yaml push run on main (the workflow-run-completed golden), is no fact: no run of any
 // workflow wakes a production check, so the GitHub durable that carries the envelope
-// acknowledges it without a transaction, and it is never poison.
+// acknowledges it without a transaction, and it is never poison. Envoy publishes a run of the
+// default branch a second time first, on its default-branch topic, with the same payload and
+// dedupe key: that copy is no fact either, and both decode under the one fact id the dedupe key
+// gives, so the daemon applies the delivery once whichever it hears.
 func TestAWorkflowRunEnvelopeIsNoFact(t *testing.T) {
 	t.Parallel()
 	data, err := os.ReadFile(filepath.Join("..", "..", "..", "contracts", "fixtures", "github-envelopes", "workflow-run-completed.json"))
@@ -1126,20 +1144,25 @@ func TestAWorkflowRunEnvelopeIsNoFact(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	envelope, err := json.Marshal(map[string]any{
-		"event_id": "golden", "source": "github", "source_event_id": "golden", "topic": golden.Topic,
-		"dedupe_key": "golden", "issued_at": 1, "payload_summary": golden.PayloadSummary,
-		"payload": string(text), "trace_id": "golden",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	decoded, err := decodeMessage(golden.Topic, "GOLDEN", capturedRepositories, envelope)
-	if err != nil {
-		t.Fatalf("decode %s: %v, want no poison", golden.Topic, err)
-	}
-	if decoded.Fact != nil {
-		t.Fatalf("the golden's fact = %#v, want none", decoded.Fact)
+	for _, subject := range []string{
+		golden.Topic,
+		"notifications.github.sjawhar.legion.default_branch.workflow.release_yaml.completed.push",
+	} {
+		envelope, err := json.Marshal(map[string]any{
+			"event_id": "golden", "source": "github", "source_event_id": "golden-delivery", "topic": subject,
+			"dedupe_key": "github.golden-delivery", "issued_at": 1, "payload_summary": golden.PayloadSummary,
+			"payload": string(text), "trace_id": "golden",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		decoded, err := decodeMessage(subject, "GOLDEN", capturedRepositories, envelope)
+		if err != nil {
+			t.Fatalf("decode %s: %v, want no poison", subject, err)
+		}
+		if decoded.Fact != nil || decoded.EventID != "github.golden-delivery" {
+			t.Fatalf("%s decodes fact %#v under id %q, want no fact under the dedupe key github.golden-delivery", subject, decoded.Fact, decoded.EventID)
+		}
 	}
 }
 
@@ -1250,7 +1273,8 @@ func TestADispatchIssueDeployedEventIsNoFact(t *testing.T) {
 // The daemon opens no durable on Dispatch's announcement that every server process serves a build
 // (notifications.dispatch.server.started): no build wakes a production check any more, so the
 // subject is nobody's. A boot opens the Dispatch, GitHub and listener-wake durables and no
-// fourth; a durable an older daemon left on the stream is neither read nor deleted.
+// fourth; the durable an older daemon opened on it is deleted at each start
+// (TestAStartDeletesTheConsumersOfItsEarlierReleasesAndNoOther).
 func TestABootedDaemonOpensNoDispatchServerDurable(t *testing.T) {
 	t.Parallel()
 	pool := migratedPool(t)
@@ -1907,7 +1931,7 @@ func TestApplyFactSerializesConcurrentFacts(t *testing.T) {
 	}()
 	testwait.Eventually(t, "the second fact to wait for the first", func() bool {
 		var waiting int
-		if err := pool.QueryRow(ctx, `select count(*) from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock' and wait_event = 'advisory'`).Scan(&waiting); err != nil {
+		if err := pool.QueryRow(ctx, `select count(*) from pg_stat_activity where datname = current_database() and `+lockwaittest.WaitingOn("advisory")).Scan(&waiting); err != nil {
 			return false
 		}
 		return waiting == 1
@@ -2077,8 +2101,10 @@ func TestDecodeReopenedPullRequestAsOpened(t *testing.T) {
 
 // A Dispatch event names who wrote it. A session actor's id is decoded, so the workflow can tell a
 // write by an agent holding a claim, or by an outside session, from a person's move. A user actor
-// decodes none, and neither does the daemon's own session, legion-daemon:<PROJECT>: both are the
-// writes the workflow acts on.
+// decodes none, and neither does the daemon's own session, legion-daemon:<PROJECT> of its own
+// project: both are the writes the workflow acts on. The daemon of another project writes an issue
+// of this project as its own session when it runs a claim on one, and that session decodes as any
+// other session does. An event of another project's issue is no fact, whoever wrote it.
 func TestDecodeDispatchIssueNamesASessionActor(t *testing.T) {
 	t.Parallel()
 	data, err := os.ReadFile("testdata/dispatch/issue-updated.json")
@@ -2123,6 +2149,33 @@ func TestDecodeDispatchIssueNamesASessionActor(t *testing.T) {
 	}
 	if issue, ok := daemon.Fact.(DispatchIssue); !ok || issue.ActorSession != "" || !issue.DaemonActor {
 		t.Fatalf("fact = %#v, want the daemon's own actor", daemon.Fact)
+	}
+	envelope["payload"] = strings.Replace(payload, `"actor":{"kind":"user","id":"smoke"}`, `"actor":{"kind":"session","id":"legion-daemon:OTHER"}`, 1)
+	byOtherDaemon, err := json.Marshal(envelope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherDaemon, err := decodeMessage("notifications.dispatch.issue.CAPTURE-3.issue.updated", "CAPTURE", capturedRepositories, byOtherDaemon)
+	if err != nil {
+		t.Fatalf("decode the write of another project's daemon: %v", err)
+	}
+	if issue, ok := otherDaemon.Fact.(DispatchIssue); !ok || issue.ActorSession != "legion-daemon:OTHER" || issue.DaemonActor {
+		t.Fatalf("fact = %#v, want the session actor legion-daemon:OTHER", otherDaemon.Fact)
+	}
+	// The same event on OTHER-3, an issue of another project, written by this daemon's own session.
+	onOther := strings.ReplaceAll(payload, "CAPTURE", "OTHER")
+	envelope["payload"] = strings.Replace(onOther, `"actor":{"kind":"user","id":"smoke"}`, `"actor":{"kind":"session","id":"legion-daemon:CAPTURE"}`, 1)
+	envelope["topic"] = "notifications.dispatch.issue.OTHER-3.issue.updated"
+	ofOther, err := json.Marshal(envelope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	elsewhere, err := decodeMessage("notifications.dispatch.issue.OTHER-3.issue.updated", "CAPTURE", capturedRepositories, ofOther)
+	if err != nil {
+		t.Fatalf("decode the daemon's write on another project's issue: %v", err)
+	}
+	if elsewhere.Fact != nil {
+		t.Fatalf("fact = %#v, want no fact for an event of another project's issue", elsewhere.Fact)
 	}
 }
 
@@ -2493,4 +2546,13 @@ func TestARateLimitedPermissionReadWaitsTheTimeGitHubNames(t *testing.T) {
 func withState(review PullRequestReview, state string) PullRequestReview {
 	review.State = state
 	return review
+}
+
+func TestAMergeGroupEnvelopeIsNoFact(t *testing.T) {
+	t.Parallel()
+	message := []byte(`{"event_id":"merge-group-1","source":"github","source_event_id":"merge-group-1","dedupe_key":"github.merge-group-1","trace_id":"merge-group-1","issued_at":1795000000,"payload_summary":"merge_group checks_requested","topic":"notifications.github.sjawhar.legion.merge_group","payload":"{\"kind\":\"merge_group\",\"action\":\"checks_requested\",\"repo\":\"sjawhar/legion\",\"head_sha\":\"group\",\"head_ref\":\"queue\",\"base_sha\":\"base\",\"base_ref\":\"refs/heads/main\"}"}`)
+	fact, err := decodeMessage("notifications.github.sjawhar.legion.merge_group", "CAPTURE", capturedRepositories, message)
+	if err != nil || fact.Fact != nil || len(fact.Unread) != 0 {
+		t.Fatalf("merge group became a daemon fact or unread state: %v, %v", fact, err)
+	}
 }

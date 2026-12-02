@@ -2,6 +2,8 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { QueryClient, useQueryClient } from "@tanstack/react-query";
 import { http } from "msw";
 import { useAddress } from "@/navigation/hooks";
+import { PageLink } from "@/navigation/page-link";
+import { routes } from "@/navigation/routes";
 import { json, waitFor } from "../../tests/network";
 import { render, settle } from "../../tests/react";
 import { answerRequests } from "../../tests/upstream";
@@ -65,5 +67,38 @@ describe("AppProviders", () => {
         ?.click()
     );
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  test("SHL-47 from an issue's address with ?issue_page=new, a link to another of its addresses carries it and a move by it keeps it; a link to another issue carries nothing", () => {
+    window.history.replaceState(null, "", "/issues/AB-1/activity?issue_page=new");
+    const seen: { address?: string } = {};
+    function Page() {
+      const { pathname, search } = useAddress();
+      seen.address = `${pathname}${search}`;
+      return (
+        <>
+          <PageLink page={routes.issue.issue} params={{ key: "AB-1" }}>
+            AB-1
+          </PageLink>
+          <PageLink page={routes.issue.issue} params={{ key: "CD-2" }}>
+            CD-2
+          </PageLink>
+        </>
+      );
+    }
+    mounted.push(
+      render(
+        <AppProviders client={new QueryClient()}>
+          <Page />
+        </AppProviders>
+      )
+    );
+    const link = (name: string) =>
+      [...document.body.querySelectorAll("a")].find((anchor) => anchor.textContent === name);
+    expect(link("AB-1")?.getAttribute("href")).toBe("/issues/AB-1?issue_page=new");
+    expect(link("CD-2")?.getAttribute("href")).toBe("/issues/CD-2");
+    settle(() => link("AB-1")?.click());
+    expect(seen.address).toBe("/issues/AB-1?issue_page=new");
+    expect(window.location.search).toBe("?issue_page=new");
   });
 });
