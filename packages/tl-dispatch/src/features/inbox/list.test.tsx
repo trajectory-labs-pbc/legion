@@ -83,9 +83,9 @@ async function drawAnswered(path: string, answers: Parameters<typeof inboxReads>
   await waitFor(() => client.isFetching() === 0);
   // A skeleton that showed holds the rows a while after the reads (ES4).
   await waitFor(() => screen.queryByRole("status", { name: "Loading your inbox" }) === null);
-  // The move to another address, as a followed link.
   return { asked, client, move };
 }
+
 /** Whether `second` comes after `first` in the page. */
 const follows = (first: Node, second: Node) =>
   (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
