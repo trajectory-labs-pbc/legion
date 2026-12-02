@@ -250,8 +250,8 @@ export function declarationProblems(
   const { property, value, context } = declaration;
   // A skipped block declares a theme token no more freely than any other.
   const themeOnly = setsThemeOnly(property, context);
-  if (skipped(declaration, fromClass)) return themeOnly ? [RULES.themeOnly] : [];
-  const problems: string[] = [];
+  const problems: string[] = themeOnly ? [RULES.themeOnly] : [];
+  if (skipped(declaration, fromClass)) return problems;
   if (rawColour(property, value)) problems.push(RULES.raw);
   if (colouredLeft(property, value)) problems.push(RULES.stripe);
   if (COLOUR_PROPERTY.test(property) || TEXT_PROPERTY.has(property)) {
@@ -287,7 +287,6 @@ export function declarationProblems(
   if (property === "cursor" && /\bpointer\b/.test(value)) problems.push(RULES.cursor);
   if (unnamedLayer(property, value, tokens.layers)) problems.push(RULES.layer);
   if (unnamedDuration(property, value, tokens.durations)) problems.push(RULES.duration);
-  if (themeOnly) problems.push(RULES.themeOnly);
   if (fromClass && typeSet(property, value)) problems.push(RULES.type);
   return problems;
 }
