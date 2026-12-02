@@ -9,8 +9,14 @@ import { roveFocus } from "@/upstream/shell";
 /** A group of a `List`: its `end` is its Show more, there while rows wait behind it. */
 export type ListGroup = ListViewGroup;
 
-/** With a reading pane, the keys move the row the pane shows, and the focus stays put. */
-export interface ListPane {
+/** With a reading pane, the keys move the row the pane shows, and the focus stays put. The
+ *  pane shows beside the list, or in its place, where Escape from the pane or from the page's
+ *  body (where a control that went away leaves the focus) runs `close`, and `j` and `k` move the
+ *  pane's row with the focus left where it is. */
+export type ListPane = ListPaneKeys &
+  ({ kind: "beside" } | { kind: "in-place"; close: () => void });
+
+interface ListPaneKeys {
   /** Selects the row `delta` rows from the selected one. */
   step: (delta: 1 | -1) => void;
   /** Whether a row is `delta` rows from the selected one. */
@@ -21,10 +27,6 @@ export interface ListPane {
   region: RefObject<HTMLElement | null>;
   /** The link `o` follows, the page of the row the pane shows; null while it draws none. */
   openLink: () => HTMLElement | null;
-  /** Where the pane shows in the list's place: what Escape does from the pane, or from the
-   *  page's body, where a control that went away leaves the focus. `j` and `k` then move the
-   *  pane's row with the focus left where it is. */
-  close?: () => void;
 }
 
 /** A row of `list-row`, and the part of it that takes the focus and the click. */
@@ -72,10 +74,12 @@ const useListActions = defineActions(
     // from the pane or the page's body.
     const backFrom = () => {
       const at = place();
-      if (pane?.close !== undefined)
+      if (pane?.kind === "in-place")
         return at === "pane" || document.activeElement === document.body;
       return at === "pane" ? selectedRow() !== null : at === "row" || at === "in-row";
     };
+    // In the list's place the steps are off at the list's ends, so the bar's buttons grey out.
+    const canStep = (delta: 1 | -1) => pane?.kind !== "in-place" || pane.canStep(delta);
     return {
       "show-more": {
         enabled: more !== undefined,
@@ -83,8 +87,8 @@ const useListActions = defineActions(
           if (more !== undefined) onShowMore(more);
         },
       },
-      "next-row": { enabled: hasRows && (pane?.canStep(1) ?? true), run: () => move(1) },
-      "previous-row": { enabled: hasRows && (pane?.canStep(-1) ?? true), run: () => move(-1) },
+      "next-row": { enabled: hasRows && canStep(1), run: () => move(1) },
+      "previous-row": { enabled: hasRows && canStep(-1), run: () => move(-1) },
       "next-row-arrow": { enabled: hasRows, when: arrows, run: () => move(1) },
       "previous-row-arrow": { enabled: hasRows, when: arrows, run: () => move(-1) },
       // Only beside the pane until a row draws its own page's link.
@@ -149,11 +153,11 @@ export function List({
       roveFocus(rows(), rowFocusOf(document.activeElement), delta);
       return;
     }
-    if (pane.close === undefined) leavePane();
+    if (pane.kind === "beside") leavePane();
     pane.step(delta);
   };
   const back = () => {
-    if (pane?.close !== undefined) {
+    if (pane?.kind === "in-place") {
       pane.close();
       return;
     }

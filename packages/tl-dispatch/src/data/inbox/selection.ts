@@ -58,8 +58,9 @@ export interface ReadingPaneSelection {
   step: (delta: 1 | -1) => void;
   /** Whether a row is `delta` rows from the selected one. */
   canStep: (delta: 1 | -1) => boolean;
-  /** Upstream's scroller of the row the pane shows; null while it draws none. */
-  scroller: () => HTMLElement | null;
+  /** Escape in the list's place: from a text box or a control of the row, the focus goes to
+   *  its scroller, as upstream's view does; from there, or from its head, the list comes back. */
+  leave: () => void;
   /** The list's element of the selected row; null while the list draws none. */
   selectedRow: () => HTMLElement | null;
   /** The row the pane shows, which can outlive its row in the list (an unsent answer). */
@@ -153,7 +154,12 @@ export function useReadingPaneSelection({
       selection.step(delta);
     },
     canStep: (delta) => selection.neighbour(delta) !== undefined,
-    scroller,
+    leave: () => {
+      const box = scroller();
+      const active = document.activeElement;
+      if (box !== null && active !== null && active !== box && box.contains(active)) box.focus();
+      else selection.close();
+    },
     selectedRow: selection.selectedRow,
     subject: selection.showing(listed),
     onAnswered: (askId) => {

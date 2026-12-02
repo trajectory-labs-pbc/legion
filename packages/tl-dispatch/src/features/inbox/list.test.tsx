@@ -436,4 +436,43 @@ describe("the reading pane", () => {
     await waitFor(() => next.hasAttribute("disabled"));
     expect(previous).toBeEnabled();
   });
+
+  test("INB-107 from inside the pane on the last row, j still brings the focus back to the row", async () => {
+    wideStepping();
+    await draw("/");
+    await screen.findAllByText("Which release path?");
+    const last = rowFocus().at(-1) as HTMLElement;
+    await userEvent.click(last);
+    const scroller = await within(pane() as HTMLElement).findByTestId("inbox-pane-scroller");
+    settle(() => scroller.focus());
+    key("j");
+    expect(document.activeElement).toBe(last);
+  });
+
+  test("INB-318 in the list's place an answer opens the next row", async () => {
+    at(900);
+    holdReads("/api/v1/issues/:key", "/api/v1/issues/:key/comments");
+    answerRequests(
+      http.post("/api/v1/asks/:id/answer", () =>
+        json({
+          ...ASKS[0],
+          answer: { at: "2026-09-11T03:00:00Z", selected: ["Ship"], text: "", user: "reader" },
+          state: "answered",
+        })
+      )
+    );
+    await draw("/");
+    await screen.findByText("Which release path?");
+    // The first row is the reader's ask, and the next the unread thread.
+    await userEvent.click(rowButton("Which release path?") as HTMLElement);
+    const opened = await screen.findByRole("region", { name: "Reading pane" });
+    expect(within(opened).queryAllByText("Root")).toHaveLength(0);
+    await userEvent.click(await within(opened).findByRole("radio", { name: /^Ship/ }));
+    await userEvent.click(within(opened).getByRole("button", { name: "Answer" }));
+    // The thread's view reads its issue, which stays pending, so it shows the thread's head.
+    await waitFor(
+      () => within(inPlace() as HTMLElement).queryAllByText("Which release path?").length === 0
+    );
+    expect(within(inPlace() as HTMLElement).getAllByText("Root").length).toBeGreaterThan(0);
+  });
 });

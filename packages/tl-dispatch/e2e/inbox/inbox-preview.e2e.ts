@@ -173,11 +173,16 @@ test("the New Inbox flag turns the new Inbox on, which stays after a reload, and
   // The screenshots show the list's top at rest: no focus ring, and no colour mid-transition.
   await fold.blur();
   await page.mouse.wheel(0, -4000);
+  const inPlace = page.getByRole("region", { name: "Reading pane" });
   for (const width of WIDTHS) {
     await page.setViewportSize({ height: 900, width });
-    // The row selected at once is no pick of the reader's, so below 1024 px the list stays.
-    if (width < 1024)
-      await expect(page.getByRole("region", { name: "Reading pane" })).toHaveCount(0);
+    // The row clicked above is the reader's, so at 900 px it is read in the list's place, and
+    // its way back brings the list, which stays at 390 px.
+    if (width === 900) {
+      await inPlace.getByRole("button", { name: "Back to the Inbox list" }).click();
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    }
+    if (width < 1024) await expect(inPlace).toHaveCount(0);
     await keep(page, testInfo, `inbox-preview-${width}`);
   }
   // Later open, under the pointer: the band's hover, the snoozed row, and above it the end of

@@ -1,11 +1,8 @@
 import { EmptyState } from "@legion/ui/blocks/states";
-import { Button } from "@legion/ui/components/button";
-import { headerBarClass, headerEndClass } from "@legion/ui/lib/header-styles";
 import { cn } from "@legion/ui/lib/utils";
-import { ChevronLeftIcon, InboxIcon } from "lucide-react";
+import { InboxIcon } from "lucide-react";
 import { type ComponentType, type ReactNode, useRef } from "react";
 
-import { CommandButton } from "@/commands/command-button";
 import { credentialsHoldEmptyList } from "@/data/inbox/empty-list";
 import { useInboxList } from "@/data/inbox/list";
 import {
@@ -21,10 +18,12 @@ import { useSession } from "@/data/session";
 import { useInboxAddress } from "@/navigation/hooks";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
+import type { ListPane } from "@/parts/list";
 import { SPLIT_VIEW_QUERY, useInboxFillsWindow } from "@/parts/split-view";
 import { ViewHeader } from "@/parts/view-header";
 import { useMediaQuery } from "@/upstream/shell";
 import { emptyList } from "./empty-list";
+import { InPlaceReading } from "./in-place";
 import { InboxGroups, useInboxBands } from "./list";
 import { InboxListBoundary } from "./list-states";
 
@@ -98,21 +97,25 @@ export function InboxView({
         viewer={viewer}
       />
     );
-  const beside = paneShown && pane.subject !== undefined;
   // Below 1024 px the open row takes the place of the list and its header.
-  const inPlace = !paneShown && pane.subject !== undefined;
+  const layout: "list" | "beside" | "in-place" =
+    pane.subject === undefined ? "list" : paneShown ? "beside" : "in-place";
   const fills = useInboxFillsWindow();
-  // Escape in a text box or on a control of the row first moves the focus to its scroller, as
-  // upstream's view does; from there, or from its head, it brings the list back.
-  const leave = () => {
-    const box = pane.scroller();
-    const active = document.activeElement;
-    if (box !== null && active !== null && active !== box && box.contains(active)) {
-      box.focus();
-      return;
-    }
-    pane.close();
+  const paneKeys = {
+    step: pane.step,
+    canStep: pane.canStep,
+    selectedRow: pane.selectedRow,
+    region: paneRef,
+    // The pane head's Open page, which upstream's `o` follows.
+    openLink: () => paneRef.current?.querySelector<HTMLElement>("[data-inbox-owner]") ?? null,
   };
+  // From 1024 px the list drives the pane even before it shows a row.
+  const listPane: ListPane | undefined =
+    layout === "in-place"
+      ? { ...paneKeys, kind: "in-place", close: pane.leave }
+      : paneShown
+        ? { ...paneKeys, kind: "beside" }
+        : undefined;
   const empty =
     list.state === "ready" && list.data.groups.length === 0
       ? emptyList({
@@ -128,7 +131,7 @@ export function InboxView({
     // stays drawn while a row is read in its place, so Back finds it as it was.
     <div
       className={cn("min-h-0", fills && "scroll-pt-list-row-1 overflow-y-auto")}
-      hidden={inPlace}
+      hidden={layout === "in-place"}
       ref={listRef}
     >
       {/* Hidden while neither part draws anything, so no empty gutter sits above the list. The
@@ -157,20 +160,7 @@ export function InboxView({
               bands={bands}
               grouping={address.group}
               list={list.data}
-              pane={
-                paneShown || inPlace
-                  ? {
-                      step: pane.step,
-                      canStep: pane.canStep,
-                      selectedRow: pane.selectedRow,
-                      region: paneRef,
-                      // The pane head's Open page, which upstream's `o` follows.
-                      openLink: () =>
-                        paneRef.current?.querySelector<HTMLElement>("[data-inbox-owner]") ?? null,
-                      close: inPlace ? leave : undefined,
-                    }
-                  : undefined
-              }
+              pane={listPane}
               selection={pane}
             />
           ) : null}
@@ -180,18 +170,20 @@ export function InboxView({
   );
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      {inPlace ? null : <ViewHeader tabs={TABS} title="Inbox" />}
+      {layout === "in-place" ? null : <ViewHeader tabs={TABS} title="Inbox" />}
       {/* One grid whether the pane shows or not, so the list column is never drawn anew. The pane
           holds 60 % of the width, upstream's first share; its divider comes with the split view. */}
       <div
         className={cn(
           "grid min-h-0 flex-1",
           fills && "grid-rows-[minmax(0,1fr)]",
-          beside ? "grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : "grid-cols-[minmax(0,1fr)]"
+          layout === "beside"
+            ? "grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+            : "grid-cols-[minmax(0,1fr)]"
         )}
       >
         {listColumn}
-        {beside ? (
+        {layout === "beside" ? (
           <aside
             aria-label="Reading pane"
             className="min-h-0 min-w-0 overflow-y-auto border-l border-border p-3"
@@ -201,33 +193,10 @@ export function InboxView({
             {reading}
           </aside>
         ) : null}
-        {inPlace ? (
-          // Under a 44 px bar with the way back and the previous and next rows; upstream's pane
-          // scrolls in itself under it.
-          <section
-            aria-label="Reading pane"
-            className="flex min-h-0 min-w-0 flex-col"
-            data-inbox-pane=""
-            ref={paneRef}
-          >
-            <div className={headerBarClass}>
-              <Button
-                aria-label="Back to the Inbox list"
-                className="-ml-2"
-                onClick={pane.close}
-                size="sm"
-                variant="ghost"
-              >
-                <ChevronLeftIcon aria-hidden="true" data-icon="inline-start" />
-                Inbox
-              </Button>
-              <div className={headerEndClass}>
-                <CommandButton commandId="inbox.previous-row" showIfDisabled size="icon-sm" />
-                <CommandButton commandId="inbox.next-row" showIfDisabled size="icon-sm" />
-              </div>
-            </div>
-            <div className="min-h-0 flex-1 p-3">{reading}</div>
-          </section>
+        {layout === "in-place" ? (
+          <InPlaceReading onBack={pane.close} paneRef={paneRef}>
+            {reading}
+          </InPlaceReading>
         ) : null}
       </div>
     </section>
