@@ -1,7 +1,7 @@
 // What a class expression gives an element: its class words, and of them, those it adds for sure.
 
 import ts from "typescript";
-import { literal } from "./typescript";
+import { isWrapper, literalText } from "./typescript";
 
 /** One class of an element: `sure` when the element has it outside any condition (of a class
  *  expression, when only the parts `passes` names hold it), and `merge`, the number of the
@@ -73,7 +73,9 @@ function constantWords(
     const lookup =
       value !== undefined &&
       (ts.isObjectLiteralExpression(value) || ts.isArrayLiteralExpression(value));
-    const found = lookup ? classWords(value).map(({ word }) => word) : literal(value)?.split(/\s+/);
+    const found = lookup
+      ? classWords(value).map(({ word }) => word)
+      : literalText(value)?.split(/\s+/);
     if (found === undefined) continue;
     words.push(...found);
     fixed &&= !lookup && (ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const) !== 0;
@@ -82,15 +84,12 @@ function constantWords(
 }
 
 /** Whether a part of a class expression adds all that it holds: the expression itself, its `{}`,
- *  parentheses, `as`, `satisfies`, `!` and an array. Any other part is a condition: a branch, an
- *  object, a lookup, another call, a function, a template with a substitution or a `+`. */
+ *  a wrapper and an array. Any other part is a condition: a branch, an object, a lookup, another
+ *  call, a function, a template with a substitution or a `+`. */
 const passes = (node: ts.Node) =>
   isClassExpression(node) ||
   ts.isJsxExpression(node) ||
-  ts.isParenthesizedExpression(node) ||
-  ts.isAsExpression(node) ||
-  ts.isSatisfiesExpression(node) ||
-  ts.isNonNullExpression(node) ||
+  isWrapper(node) ||
   ts.isArrayLiteralExpression(node);
 
 /** The words of a class expression: its literals, and the variables that it names; each sure when

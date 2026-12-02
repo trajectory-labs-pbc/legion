@@ -928,6 +928,10 @@ const ALLOWED: readonly AllowedControl[] = [
   ["tsx", '<p className={cn("border-l-4 border-primary", c && "pl-2", "!border-l-0")} />'],
   // A string constant gives all its words.
   ["tsx", 'const OFF = "!border-l-0";\n<p className={cn("border-l-4 border-primary", OFF)} />;'],
+  [
+    "tsx",
+    'const OFF = "!border-l-0" as const;\n<p className={cn("border-l-4 border-primary", OFF)} />;',
+  ],
   // An array that `cn()` takes whole gives every value.
   ["tsx", '<p className={cn(["border-l-4 border-primary", "!border-l-0"])} />'],
   // A class call inside a class call adds what it holds.
@@ -935,10 +939,11 @@ const ALLOWED: readonly AllowedControl[] = [
     "tsx",
     'const OFF = "!border-l-0";\n<p className={cn("border-l-4 border-primary", cn(OFF))} />;',
   ],
-  // Parentheses, `as`, `satisfies` and `!` add what they hold.
+  // Parentheses, `as`, `<T>`, `satisfies` and `!` add what they hold.
   ["tsx", '<p className={cn("border-l-4 border-primary", ("!border-l-0"))} />;'],
   ["tsx", '<p className={cn("border-l-4 border-primary", "!border-l-0" as const)} />;'],
   ["tsx", '<p className={cn("border-l-4 border-primary", "!border-l-0" satisfies string)} />;'],
+  ["ts", 'cn("border-l-4 border-primary", <string>"!border-l-0");'],
   ["tsx", 'const OFF = "!border-l-0";\n<p className={cn("border-l-4 border-primary", OFF!)} />;'],
   ["jsx", 'const OFF = "!border-l-0";\n<p className={cn("border-l-4 border-primary", OFF)} />;'],
 ];
