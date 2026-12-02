@@ -47,6 +47,16 @@ export function row(scope: Locator, seeded: Seeded): Locator {
 /** The page's own list, beside the drawer's. */
 export const main = (page: Page): Locator => page.getByRole("main");
 
+/** Turns the New Inbox flag on for every page this test loads, as the flags store keeps it. */
+export async function turnOnNewInbox(page: Page): Promise<void> {
+  await page.addInitScript(() =>
+    window.localStorage.setItem(
+      "tl-dispatch.flags",
+      JSON.stringify({ state: { set: { "new-inbox": true } }, version: 1 })
+    )
+  );
+}
+
 /** Waits for the row of `seeded` to be the one the reading pane shows. */
 export function expectOpen(page: Page, seeded: Seeded): Promise<void> {
   return expect(row(main(page), seeded)).toHaveAttribute("aria-current", "true");

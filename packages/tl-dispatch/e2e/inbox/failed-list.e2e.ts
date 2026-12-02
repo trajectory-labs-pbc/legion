@@ -4,19 +4,14 @@
 // the ring. It keeps the focused title's screenshots, light and dark (test-results, which CI
 // uploads).
 import { expect, test } from "../test";
-import { main } from "./page";
+import { main, turnOnNewInbox } from "./page";
 
 const SCHEMES = ["light", "dark"] as const;
 
 test("a refusal that answers the list's Retry hands the focus to its title, whose ring shows whole", async ({
   page,
 }, testInfo) => {
-  await page.addInitScript(() =>
-    window.localStorage.setItem(
-      "tl-dispatch.flags",
-      JSON.stringify({ state: { set: { "new-inbox": true } }, version: 1 })
-    )
-  );
+  await turnOnNewInbox(page);
   // The asks read is refused for good; the threads read fails until the Retry asks it again.
   await page.route(/\/api\/v1\/inbox(\?.*)?$/u, (route) =>
     route.fulfill({ json: { code: "FORBIDDEN", error: "no" }, status: 403 })
