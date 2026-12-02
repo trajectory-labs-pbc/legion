@@ -334,7 +334,9 @@ const regions: readonly Region[] = [
     open: async (page) => {
       await revokeButton(page).click();
       await expect(
-        page.getByRole("alertdialog", { name: "Revoke worker-7.example.com?" })
+        page.getByRole("alertdialog", {
+          name: "Revoke the machine login for worker-7.example.com?",
+        })
       ).toBeVisible();
     },
   },
