@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { appCatalog } from "@/commands/app-catalog";
+import { APP_CONTEXTS, appCatalog } from "@/commands/app-catalog";
 import { UNDER_OVERLAY } from "@/commands/bindings";
+import { SEARCH_BOX } from "@/commands/search-box";
 import { appKeymap } from "@/upstream/keys";
+import { press as pressOn } from "../../tests/keymap";
+import { openAppLayer } from "../../tests/layers";
 import { render, settle } from "../../tests/react";
 import { type GlobalActions, useGlobalCommands } from "./global-commands";
 
@@ -35,6 +38,11 @@ function setup(overrides: Partial<GlobalActions> = {}) {
     rerender: (next: Partial<GlobalActions>) =>
       view.rerender(<Harness actions={{ ...actions, ...next }} />),
   };
+}
+
+/** A page's search box, as `SearchBox` registers it. */
+function Box() {
+  return <input aria-label="Search" {...{ [SEARCH_BOX]: "" }} />;
 }
 
 const mounted: { unmount(): void }[] = [];
@@ -94,6 +102,40 @@ describe("the shell's global commands", () => {
       "sidebar",
       "margin",
     ]);
+  });
+
+  test("INB-123 / moves the focus to the page's search box, is a slash typed in it, and opens the palette once the box goes", () => {
+    const { calls } = setup();
+    const page = render(<Box />);
+    const box = document.querySelector("input");
+    press("/");
+    expect(document.activeElement).toBe(box);
+    // Typed in the box, it stays a slash.
+    expect(pressOn(appKeymap, "/", {}, box ?? undefined)).toBe(false);
+    page.unmount();
+    press("/");
+    expect(calls).toEqual(["search"]);
+  });
+
+  test("INB-123 under the navigation drawer / opens the palette, not the box behind it", () => {
+    const { calls } = setup();
+    render(<Box />);
+    let close = () => {};
+    settle(() => {
+      close = openAppLayer("passthrough").close;
+    });
+    press("/");
+    settle(close);
+    expect(calls).toEqual(["search"]);
+    expect(document.activeElement).not.toBe(document.querySelector("input"));
+  });
+
+  test("INB-123 no command takes $mod+f, so it stays the browser's find", () => {
+    const keys = APP_CONTEXTS.flatMap(({ name }) =>
+      appCatalog.commandsOf(name).flatMap((command) => command.keys ?? [])
+    );
+    expect(keys).toContain("$mod+k");
+    expect(keys).not.toContain("$mod+f");
   });
 
   test("an absent action shuts its gate: the key does nothing until it is given", () => {

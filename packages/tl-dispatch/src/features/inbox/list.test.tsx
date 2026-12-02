@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
+import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
 
+import { focusSearchBox } from "@/commands/search-box";
 import { ROW_FOCUS } from "@/parts/list";
 import { useFlags } from "@/stores/flags";
 import type { CredentialPendingRow, InboxRow, MyReplyRow } from "@/upstream/contract";
@@ -52,7 +55,18 @@ const ASKS = [
 const mounted: { unmount(): void }[] = [];
 afterEach(() => {
   for (const view of mounted.splice(0)) view.unmount();
+  addresses.splice(0);
 });
+
+/** Each address the page was at, one entry for each move, a move in place included. */
+const addresses: string[] = [];
+function Where() {
+  const { key, search } = useLocation();
+  useEffect(() => {
+    addresses.push(new URLSearchParams(search).get("q") ?? "");
+  }, [key, search]);
+  return null;
+}
 
 async function draw(
   path: string,
@@ -77,7 +91,15 @@ async function drawAnswered(path: string, answers: Parameters<typeof inboxReads>
   const client = signedInClient();
   const move: Move = {};
   useFlags.getState().turn("new-inbox", true);
-  mounted.push(renderApp(<InboxPage />, { path, client, move }));
+  mounted.push(
+    renderApp(
+      <>
+        <InboxPage />
+        <Where />
+      </>,
+      { path, client, move }
+    )
+  );
   await screen.findByRole("heading", { name: "Inbox" });
   // Every read lands inside `act`.
   await waitFor(() => client.isFetching() === 0);
@@ -797,5 +819,85 @@ describe("the reading pane", () => {
     await readAgain(client);
     await waitFor(() => inPlace() === null);
     expect(rowLeftLine()).toBe("");
+  });
+});
+
+describe("the search box", () => {
+  const box = () => screen.getByRole("searchbox", { name: "Search asks" });
+  /** `key` pressed in the search box, which takes it from the browser. */
+  const pressInBox = (key: string) => {
+    expect(press(appKeymap, key, {}, box())).toBe(true);
+  };
+  // The pane beside the list reads its issue's subscribers, and there are none.
+  beforeEach(() => answerReads(["/api/v1/issues/:key/subscribers"], () => json([])));
+
+  test("INB-67 the search box sits in the header, says its cap, and narrows the list as the reader types", async () => {
+    await draw("/");
+    expect(box().getAttribute("placeholder")).toBe("Issue, title, question or author");
+    expect(box().getAttribute("title")).toBe("At most 1000 characters");
+    expect(box().closest('[data-slot="view-header"]')).not.toBeNull();
+    // `/` finds this box.
+    settle(() => {
+      expect(focusSearchBox()).toBe(true);
+    });
+    expect(document.activeElement).toBe(box());
+    await userEvent.click(box());
+    await userEvent.keyboard("retry");
+    await waitFor(() => document.querySelector('[data-inbox-row="mine"]') === null);
+    expect(document.querySelector('[data-inbox-row="agents"]')).not.toBeNull();
+    expect(addresses.at(-1)).toBe("retry");
+  });
+
+  test("INB-67 on a phone the search box takes its own line under the header", async () => {
+    setWidth(390);
+    await draw("/");
+    expect(box().closest('[data-slot="view-header"]')).toBeNull();
+    const header = document.querySelector('[data-slot="view-header"]');
+    expect(header?.nextElementSibling?.contains(box())).toBe(true);
+  });
+
+  test("INB-71 a key that leaves the capped text as it was writes nothing to the address", async () => {
+    await draw("/");
+    await userEvent.click(box());
+    await userEvent.paste("a".repeat(1001));
+    await waitFor(() => addresses.at(-1)?.length === 1000);
+    const moves = addresses.length;
+    await userEvent.keyboard("b");
+    expect(addresses.length).toBe(moves);
+    expect(box()).toHaveProperty("value", "a".repeat(1000));
+  });
+
+  test("INB-124 Escape in the box first clears its text, then moves the focus back to the row the pane reads", async () => {
+    await draw("/");
+    await userEvent.click(box());
+    await userEvent.keyboard("retry");
+    await waitFor(() => addresses.at(-1) === "retry");
+    pressInBox("Escape");
+    await waitFor(() => addresses.at(-1) === "");
+    expect(document.activeElement).toBe(box());
+    pressInBox("Escape");
+    // The search left one row, which the pane then read; it reads it still.
+    expect(document.activeElement).toBe(document.querySelector('[data-inbox-row="agents"]'));
+    expect(document.activeElement?.getAttribute("aria-current")).toBe("true");
+  });
+
+  test("INB-124 under 1024 px, where no row is read, Escape in an empty box moves the focus to the first row", async () => {
+    setWidth(900);
+    await draw("/");
+    await userEvent.click(box());
+    pressInBox("Escape");
+    expect(document.activeElement).toBe(document.querySelector(ROW_FOCUS));
+    expect(document.activeElement).not.toBeNull();
+  });
+
+  test("INB-338 the search narrows only the rows: the credential requests and Blocked on you stay", async () => {
+    await draw("/", ASKS, [], [PENDING_CREDENTIAL_REQUEST]);
+    await screen.findByRole("heading", { name: "Credential requests" });
+    await screen.findByText(/^Blocked on you: 2 items/);
+    await userEvent.click(box());
+    await userEvent.keyboard("matches no row");
+    await waitFor(() => document.querySelector("[data-inbox-row]") === null);
+    expect(screen.getByRole("heading", { name: "Credential requests" })).toBeTruthy();
+    expect(screen.getByText(/^Blocked on you: 2 items/)).toBeTruthy();
   });
 });

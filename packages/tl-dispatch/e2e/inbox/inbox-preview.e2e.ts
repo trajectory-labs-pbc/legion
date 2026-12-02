@@ -460,3 +460,39 @@ test("INB-319 below 1024 px a row the agent withdraws while it is read in the li
   await page.keyboard.press("j");
   await expect(said).toHaveText("");
 });
+
+test("INB-67 INB-123 INB-124 / moves the focus to the header's search box, typing narrows the list, and Escape clears it, then goes back to the row", async ({
+  inbox,
+  page,
+}, testInfo) => {
+  await inbox.ask("withOptions", "Which region takes the first wave?");
+  await inbox.ask("withOptions", "Which runner builds the image?");
+  await turnOnNewInbox(page);
+  await page.setViewportSize({ height: 900, width: 1440 });
+  await inbox.open();
+  const rows = main(page).locator('[data-slot="list-row-content"]');
+  await expect(rows).toHaveCount(2);
+  const box = page.getByRole("searchbox", { name: "Search asks" });
+  await page.keyboard.press("/");
+  await expect(box).toBeFocused();
+  await page.keyboard.type("region");
+  await expect(rows).toHaveCount(1);
+  await expect(page).toHaveURL(/[?&]q=region/);
+  await keep(page, testInfo, "search-typed-1440");
+  await page.keyboard.press("Escape");
+  await expect(box).toHaveValue("");
+  await expect(box).toBeFocused();
+  await expect(rows).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(rows.filter({ hasText: /Which region takes the first wave/ })).toBeFocused();
+  await page.setViewportSize({ height: 844, width: 390 });
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  // On a phone the box takes its own line, under the header.
+  await expect(page.locator('[data-slot="view-header"]').getByRole("searchbox")).toHaveCount(0);
+  await expect(box).toBeVisible();
+  await keep(page, testInfo, "search-390");
+  await box.click();
+  await page.keyboard.type("region");
+  await expect(rows).toHaveCount(1);
+  await keep(page, testInfo, "search-typed-390");
+});
