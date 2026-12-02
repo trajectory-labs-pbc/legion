@@ -156,8 +156,10 @@ function RevokeQuestionDialog({
 }
 
 /** A line of the Machine cell. While its text is cut it is 24 px tall with the text on its middle,
- *  so the 24 px bands of stacked cut lines do not overlap (PT2). */
-const CUT_LINE = "block has-[>button]:flex has-[>button]:min-h-6 has-[>button]:items-center";
+ *  so the 24 px bands of stacked cut lines do not overlap (PT2). The selector matches the button
+ *  TruncatedText draws while its text is cut. */
+const CUT_LINE =
+  "block has-[>button[data-slot=truncated-text]]:flex has-[>button[data-slot=truncated-text]]:min-h-6 has-[>button[data-slot=truncated-text]]:items-center";
 const SUB_LINE = textVariants({ className: CUT_LINE, size: "caption", tone: "muted" });
 
 /** A Dispatch sign-in's lines under its machine: its approved scopes, then the reason its request
