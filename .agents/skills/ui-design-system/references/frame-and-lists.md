@@ -20,7 +20,7 @@ Linear publishes no pixel sizes for its app; a size here is this app's choice, a
 
 **FR8** Each page the fork draws, except not-found, marks one destination row as current. A page with no row of its own marks the row of the page it belongs to (a destination's `members` in `src/commands/destinations.ts`): the machine login page marks Machines. Linear: the sidebar always shows where you are. Pages: the shell. Check: the sidebar test opens each route of each page the fork draws, not-found excepted, and counts the current destination rows.
 
-**FR9** The account is a menu on the app's name, at the sidebar's top: it names who is signed in, then the person's page and Sign out. The sidebar has no footer. A section with no rows is not drawn. Linear: the workspace menu. Pages: the shell. Check: the navigation panel tests; the sidebar test for empty sections.
+**FR9** The account is a menu on the app's name, at the sidebar's top: it names who is signed in, then the person's page, Flags and Sign out. The sidebar has no footer. A section with no rows is not drawn. Linear: the workspace menu. Pages: the shell. Check: the navigation panel tests; the sidebar test for empty sections.
 
 **FR10** A sidebar row shows its subject's name once. A second form of the name, such as a project's key, goes in the row's tooltip; a project row whose name another project's row also shows, or that has no name, shows the key in the row instead; a project named as its key shows it once, with no tooltip. Linear: a team row shows the team's name. Pages: the shell. Check: reviewer; the sidebar's two project-row tests hold today's cases.
 
