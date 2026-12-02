@@ -10,8 +10,8 @@
 // or puts a caret in one, and the Tab walk gives the focus after both scans. The run seeds, so it
 // is local only: the deployed mode leaves this file out (modes.ts).
 //
-// Beside it: a Tab walk over each region but one with `tabStops: "skip"`, with the same scope, in
-// light and in dark, that goes round the page back to its first stop and finds FO1's outline at
+// Beside it: a Tab walk over each region but those with `tabStops: "skip"`, with the same scope,
+// in light and in dark, that goes round the page back to its first stop and finds FO1's outline at
 // every stop in the region; and the width check, which reads each page in `forkPages` and in
 // `signedOutRegions` as FR4's Check says. The walk reads the marks as the scan does: an element
 // is upstream's when its nearest mark is a `data-upstream-view` one, and the fork's under a nearer
