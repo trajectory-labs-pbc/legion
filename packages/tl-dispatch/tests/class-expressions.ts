@@ -1,7 +1,7 @@
 // What a class expression gives an element: its class words, and of them, those it adds for sure.
 
 import ts from "typescript";
-import { isWrapper, literalText } from "./typescript";
+import { calleeName, isWrapper, literalText } from "./typescript";
 
 /** One class of an element: `sure` when the element has it outside any condition (of a class
  *  expression, when only the parts `passes` names hold it), and `merge`, the number of the
@@ -33,10 +33,9 @@ const CLASS_CALLS = new Set(["cn", "clsx", "cva", "cx", "twMerge"]);
 /** Of them, those that merge the classes with tailwind-merge. */
 const MERGING_CALLS = new Set(["cn", "twMerge"]);
 
-/** The name a call is made by, as `cn` is in `cn(...)`; "" for another node or a callee that is
- *  no plain name. */
+/** The name a call is made by, as `cn` is in `cn(...)` and `ui.cn(...)`; "" for another node. */
 const callName = (node: ts.Node) =>
-  ts.isCallExpression(node) && ts.isIdentifier(node.expression) ? node.expression.text : "";
+  (ts.isCallExpression(node) && calleeName(node.expression)) || "";
 
 /** A `className` attribute or a class call: the classes of one element. */
 export function isClassExpression(node: ts.Node): boolean {

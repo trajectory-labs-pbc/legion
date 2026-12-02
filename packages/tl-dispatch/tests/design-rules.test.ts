@@ -439,6 +439,12 @@ const REFUSED: readonly RefusedControl[] = [
   ["tsx", '<p className="border-l-4 border-primary dark:border-l-border">', "coloured left border"],
   ["tsx", '<p className="has-[>svg]:border-l-4 border-primary">', "coloured left border"],
   ["tsx", 'const row = clsx("border-l-2", on && "border-primary");', "coloured left border"],
+  ["tsx", 'const row = ui.cn("border-l-2", on && "border-primary");', "coloured left border"],
+  [
+    "tsx",
+    'const row = (cn as typeof cn)("border-l-2", on && "border-primary");',
+    "coloured left border",
+  ],
   [
     "tsx",
     'const TONE = { danger: "border-danger" };\n<p className={cn("border-l-4", TONE.danger)} />;',
