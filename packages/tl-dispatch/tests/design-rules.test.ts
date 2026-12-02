@@ -487,8 +487,7 @@ const REFUSED: readonly RefusedControl[] = [
     "coloured left border",
   ],
   // `border-inline` and its width set the left edge, and a right reset is not read, so a
-  // `border-inline` rule counts as a left edge whether or not a right reset follows it: the rows
-  // with no right reset draw both edges, and refusing them is an over-refusal.
+  // `border-inline` rule counts as a left edge whether or not a right reset follows it.
   [
     "css",
     ".r { border-style: solid; border-inline-width: 4px; border-right-width: 0; border-color: var(--primary); }",
