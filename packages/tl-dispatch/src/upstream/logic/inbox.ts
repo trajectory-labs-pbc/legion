@@ -177,8 +177,9 @@ export {
   scopeKinds,
 } from "@upstream-dispatch/features/inbox/write-scope";
 export { inheritedPriorityWords } from "@upstream-dispatch/features/issue/issue-priority";
-export type { InboxGroupBy, InboxRoute } from "@upstream-dispatch/features/refs/routes";
-export { INBOX_FILTER_FIELDS } from "@upstream-dispatch/features/refs/routes";
+export type { InboxRoute } from "@upstream-dispatch/features/refs/page-routes";
+export { INBOX_FILTER_FIELDS } from "@upstream-dispatch/features/refs/page-routes";
+export type { InboxGroupBy } from "@upstream-dispatch/features/refs/routes";
 export type { TextSource } from "@upstream-dispatch/features/refs/text-references";
 export {
   textSourceKind,

@@ -217,10 +217,10 @@
     "file": "packages/dispatch/web/vite.config.ts",
     "part": "default.resolve",
     "copy": "vite.config.ts",
-    "commit": "6cc7414fbcd2c55911aac3a7e3349c5d9b0eaf3c",
-    "sha256": "c8f0a332bfd87a8aacfbacb9347f94fe9d2929df4995a8731c30a8d75398679e",
+    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
+    "sha256": "c9d6ec8aa73d14adc0c3efaaa5cf253951c231da56452fe0a12381cd50f7385d",
     "outcome": "ported",
-    "reason": "the @legion/contracts/http-status alias reaches the fork build through mergeConfig of upstream config, ahead of the plain @legion/contracts alias as upstream orders it; no fork change"
+    "reason": "95a0c9cc0 adds an alias for each @legion/contracts subpath ahead of the plain package; they reach the fork build through mergeConfig of upstream config, after the fork's own aliases, which name no contracts path; no fork change"
   },
   {
     "file": "packages/dispatch/web/vite.config.ts",
@@ -240,8 +240,10 @@
     "file": "packages/dispatch/web/src/app.tsx",
     "part": "ANSWERS_PATH",
     "copy": "src/navigation/routes.ts",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "d71043e638b511b08a4b2fcc73b6d308383160ee7f9038d1e93e157e3d0fa8d3"
+    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
+    "sha256": "e053a8908c5409ca62b9fe7a9e6fa77761a2e22dc073c81b3de383c8a8bf6478",
+    "outcome": "ported",
+    "reason": "95a0c9cc0 moves ANSWERS_PATH to features/refs/page-routes, which the seam's routes file now reads; the path is unchanged"
   },
   {
     "file": "packages/dispatch/web/src/app.tsx",
@@ -286,15 +288,19 @@
     "file": "packages/dispatch/web/src/app.tsx",
     "part": "linkHoverText",
     "copy": "src/features/inbox/page.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "92db9a3c38362b435645ed5980fd681cfd2bbc11fca73bf38d0687e4e62d31e8"
+    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
+    "sha256": "2df56dde899c113057db7cfeb9c25de56951c9fdf9dc371bdcb9cc646eae91ec",
+    "outcome": "ported",
+    "reason": "95a0c9cc0 moves linkHoverText to theme/shell-classes; the fork page draws its links with packages/ui, so only the import moved"
   },
   {
     "file": "packages/dispatch/web/src/app.tsx",
     "part": "linkText",
     "copy": "src/features/inbox/page.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "99b310d3e2f1e4b5332eb230b9bfd1dad46e28fe83bad7f53fb58bff7a375081"
+    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
+    "sha256": "fd08372a1441f69398ca9990156afcf7f45bfafc9da30c984eea48ea6fb196d2",
+    "outcome": "ported",
+    "reason": "95a0c9cc0 moves linkText to theme/shell-classes; the fork page draws its links with packages/ui, so only the import moved"
   },
   {
     "file": "packages/dispatch/web/src/app.tsx",
@@ -447,8 +453,10 @@
     "file": "packages/dispatch/web/src/app.tsx",
     "part": "buildInboxPath",
     "copy": "src/features/inbox/route.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "551a13bc2c05904356062afe9fa88a9f9a50222570c75fdd240aa273f6727ae9"
+    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
+    "sha256": "89efc280fed8162e85402510ffcfdd89139716fe645c581f1fd85bcfa1988db0",
+    "outcome": "ported",
+    "reason": "95a0c9cc0 moves buildInboxPath to features/refs/page-routes, which the seam's routes file now reads; the function is unchanged"
   },
   {
     "file": "packages/dispatch/web/src/app.tsx",
@@ -461,28 +469,28 @@
     "file": "packages/dispatch/web/src/features/credentials/CredentialDecisionButtons.tsx",
     "part": "*",
     "copy": "src/features/machine-login/decision-buttons.tsx",
-    "commit": "a869784c4e0f81729a12fe51d17dc1de8b5fa1f3",
-    "sha256": "107ef523d17736b8ef99b0e5e40e0e246dc36ce246d719f9f4abb1333bf1223d",
+    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
+    "sha256": "f5256c118d1e93ae1e3b7a4466f961e08254382192d8f339d0e5d04f59da24f8",
     "outcome": "ported",
-    "reason": "a869784c4: Approve takes the press the page builds (ApprovalButton) instead of the mutation, so an approval carries the scopes ticked when it was pressed; ported to decision-buttons.tsx"
+    "reason": "95a0c9cc0 moves theme imports to theme/shell-classes and signInScopes to @legion/contracts/dispatch-api-constants; the fork copy draws with packages/ui and reads the logic through the seam, so nothing to port"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/CredentialRecordFacts.tsx",
     "part": "*",
     "copy": "src/features/machine-login/record-facts.tsx",
-    "commit": "a869784c4e0f81729a12fe51d17dc1de8b5fa1f3",
-    "sha256": "1e2bce308ec5d8484af5104b314d8f393164a21a09d8ae100762171b04fbdf14",
+    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
+    "sha256": "1b2922276f895711036c4714cebef273ee4cbf3dec82310dedf06eeb512ac5b0",
     "outcome": "ported",
-    "reason": "bf1b6cca1 moves machineName to features/credentials/logic/, which the seam reads; a869784c4 names a Dispatch sign-in as one and draws its consent (a box per asked scope, an unknown scope as its word, a sign-in asking none said so, and what approving allows): ported as the sign-in headline of record-facts.tsx and SignInConsent in machine-login-page.tsx (MLP-11, MLP-15 to MLP-18)"
+    "reason": "95a0c9cc0 moves theme imports to theme/shell-classes and signInScopes to @legion/contracts/dispatch-api-constants; the fork copy draws with packages/ui and reads the logic through the seam, so nothing to port"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/MachineLoginPage.tsx",
     "part": "*",
     "copy": "src/features/machine-login/machine-login-page.tsx",
-    "commit": "a869784c4e0f81729a12fe51d17dc1de8b5fa1f3",
-    "sha256": "55a97385be55e6d4a8780088f34f81052603d51c68041bcbe27ac91ecd38033a",
+    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
+    "sha256": "a30571698e0a1c47ad6bf3e1c76ae9cc3d56033d99fa0cd4844491b0f2fe08fd",
     "outcome": "ported",
-    "reason": "bf1b6cca1 moves the logic imports, which the seam reads; 930a53482 is closed: it widens upstream page to max-w-4xl for its six-column table, a layout fix of a view the fork replaced, whose 720 px column already shows every column by cutting long cells (MLS-10); a869784c4 is ported: the boxes start ticked for known scopes but p0, Approve sends the ticked asked scopes with its press, and the decision names the reason and the approved scopes, or the asked ones for a record decided elsewhere (MLP-11 to MLP-19)"
+    "reason": "95a0c9cc0 moves theme imports to theme/shell-classes and signInScopes to @legion/contracts/dispatch-api-constants; the fork copy draws with packages/ui and reads the logic through the seam, so nothing to port"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/MachineLoginRoute.tsx",
@@ -497,19 +505,19 @@
     "file": "packages/dispatch/web/src/features/credentials/MachineLoginsSection.tsx",
     "part": "*",
     "copy": "src/features/machine-login/machine-logins.tsx",
-    "commit": "a869784c4e0f81729a12fe51d17dc1de8b5fa1f3",
-    "sha256": "fe0b145055e89c9d3c72fcf0760d87abd8370026d8c00ea8023d417811f60fa7",
+    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
+    "sha256": "80185a7fdb659b4a3c84f5f879dc43d29ef5390355e16f52c5784227c3a8a27b",
     "outcome": "ported",
-    "reason": "bf1b6cca1 moves the logic imports, which the seam reads; a869784c4 is ported: a sign-in row names its approved scopes and its reason, its Revoke and question name it as a sign-in with its own outcome, and the list words say what a sign-in is and who may revoke one (MLS-11 to MLS-13)"
+    "reason": "95a0c9cc0 moves theme imports to theme/shell-classes and signInScopes to @legion/contracts/dispatch-api-constants; the fork copy draws with packages/ui and reads the logic through the seam, so nothing to port"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/RevocableList.tsx",
     "part": "*",
     "copy": "src/features/machine-login/machine-logins.tsx",
-    "commit": "5271561fa422462c65a9993e537d36c9a9e5c87c",
-    "sha256": "2062f630a90c9e3ce035c505d1367c3a9bb1543a8a2ab806a1894405c409032a",
+    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
+    "sha256": "cf3eb36e9f16f2dc1b5ca1a23e767a78da5723bdc9a1978fd9d24dd84d8e3a14",
     "outcome": "ported",
-    "reason": "5271561fa holds every Revoke while a revoke is out, never disabling one; the fork now holds the other rows' Revoke by aria-disabled and a press that asks nothing, so it keeps its Tab stop (RVL-13), while the pressed one shows loading and keeps the focus (RVL-01, RVL-02). Its TableShell markup restyles a view the fork replaced with its own Table, whose box takes no tab stop, so the tabindex it adds has nothing to remove"
+    "reason": "95a0c9cc0 moves theme imports to theme/shell-classes and signInScopes to @legion/contracts/dispatch-api-constants; the fork copy draws with packages/ui and reads the logic through the seam, so nothing to port"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/pending.ts",
@@ -544,8 +552,10 @@
     "file": "packages/dispatch/web/src/features/shell/NotFoundPage.tsx",
     "part": "*",
     "copy": "src/features/not-found/not-found.tsx",
-    "commit": "8f3d55230c6b7af1cdb6c04b41bdb1697949d41e",
-    "sha256": "f058f5f2a86caab994efe5d57919e0598e126750e9418c93c42309e701a8bb32"
+    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
+    "sha256": "f8b167e8619ab64dadc84a9b6c3329a3745899418111afe6bdb257025388f7f3",
+    "outcome": "ported",
+    "reason": "95a0c9cc0 moves a theme import to theme/shell-classes; the fork page draws with packages/ui, so nothing to port"
   },
   {
     "file": "packages/dispatch/web/src/features/sidebar/Sidebar.tsx",
@@ -556,10 +566,10 @@
       "src/data/sidebar.ts",
       "src/data/agent-pins.ts"
     ],
-    "commit": "5631a6d7cd8a57d038a5eb2c7ddd641a8ebb3af3",
-    "sha256": "1fb42f12222a34ebca619db3245a013233d0910fddc39083df130d7fcf0d1a54",
+    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
+    "sha256": "ec1fc8549d1cabda1060d896df139f77c5fee1569546b870ad9f47e8f7ff371e",
     "outcome": "ported",
-    "reason": "91e57a488 no pinned issue row is the page at an address only the new issue page knows: the sidebar reads useCurrentRoute (SHL-46); 5631a6d7c only moves the Inbox count into InboxCountBadge, the same badge, which the fork draws as RowCountMark; 488bc6457 rewraps RailRow and puts a page description under its name, a restyle: the fork NavRow truncates, so nothing scrolls sideways"
+    "reason": "95a0c9cc0 moves theme imports to theme/shell-classes and route imports to features/refs/page-routes, which the seam's routes file now reads; nothing else changed"
   },
   {
     "file": "packages/dispatch/web/src/hooks/useIsHuman.ts",

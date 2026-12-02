@@ -17,11 +17,9 @@ export { isDecisionAsk } from "@upstream-dispatch/features/inbox/ask-decision";
 export { createDraftStore, DRAFT_KEPT_UNITS } from "@upstream-dispatch/features/inbox/draft-store";
 export { issueAsk } from "@upstream-dispatch/features/inbox/inbox-fixture";
 export { UnreadDot } from "@upstream-dispatch/features/project/UnreadDot";
-// Functions of the reference preview's module; a widget file gives only marked components, or a name `UNMARKED` lists.
-export {
-  closeRefPreview,
-  referenceTriggerProps,
-} from "@upstream-dispatch/features/refs/RefPreview";
+// Functions of the reference preview's modules; a widget file gives only marked components, or a name `UNMARKED` lists.
+export { closeRefPreview } from "@upstream-dispatch/features/refs/RefPreview";
+export { referenceTriggerProps } from "@upstream-dispatch/features/refs/reference-trigger";
 export { replyRow } from "@upstream-dispatch/features/threads/replies-fixture";
 export {
   ASK_BLOCK_PILL_BLOCKING_BG,
@@ -31,7 +29,6 @@ export {
   askUrgencyAccent,
   BORDER_DEFAULT,
   BORDER_STRONG,
-  borderDefault,
   CALLOUT_DANGER_BG,
   CALLOUT_INFO_BG,
   CALLOUT_WARNING_BG,
@@ -39,7 +36,6 @@ export {
   CONTRAST_CHECKS,
   CONTROL_HOVER_ACCENT,
   type ColorPair,
-  card,
   DANGER_HOVER_BORDER,
   DANGER_HOVER_TEXT,
   DANGER_TEXT,
@@ -52,13 +48,8 @@ export {
   pageComposer,
   pageFocusedRow,
   pageFoldedHalo,
-  pageLineBorder,
   pageOwnWordsRule,
-  primaryButtonBg,
   primaryButtonDisabled,
-  railBg,
-  railBorder,
-  railText,
   SUCCESS_HOVER_TEXT,
   SUCCESS_TEXT,
   SURFACE,
@@ -71,3 +62,12 @@ export {
   TEXT_SECONDARY,
 } from "@upstream-dispatch/theme/classes";
 export { contrastRatio, type Oklch } from "@upstream-dispatch/theme/contrast";
+export {
+  borderDefault,
+  card,
+  pageLineBorder,
+  primaryButtonBg,
+  railBg,
+  railBorder,
+  railText,
+} from "@upstream-dispatch/theme/shell-classes";
