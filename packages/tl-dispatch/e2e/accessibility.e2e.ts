@@ -477,12 +477,14 @@ function cutLogin(credentialId: string): FakeLauncherCredential {
   return {
     approved_by: "alice",
     credential_id: credentialId,
+    dispatch_scopes: null,
     expired: false,
     expires_at: new Date(Date.now() + hour).toISOString(),
     host: `${credentialId}.${"build-runners.".repeat(12)}example.com`,
     issued_at: new Date(Date.now() - hour).toISOString(),
     listedFor: "alice",
     person: null,
+    reason: "",
     service: null,
     subject: null,
   };
