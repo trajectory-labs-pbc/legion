@@ -8,14 +8,7 @@ function drawn(split: boolean, onShare = jest.fn(), onReset = jest.fn()) {
     <SplitView share={0.6} split={split}>
       <div>List</div>
       {split ? (
-        <SplitViewDivider
-          aria-label="Resize"
-          max={0.8}
-          min={0.3}
-          onReset={onReset}
-          onShare={onShare}
-          share={0.6}
-        />
+        <SplitViewDivider aria-label="Resize" onReset={onReset} onShare={onShare} share={0.6} />
       ) : null}
       {split ? <div>Pane</div> : null}
     </SplitView>
@@ -26,15 +19,20 @@ function drawn(split: boolean, onShare = jest.fn(), onReset = jest.fn()) {
 }
 
 describe("SplitView", () => {
-  it("gives the pane its share, and the list its floor", () => {
+  it("gives the pane its share as a whole percent, held to 30 % and 80 %", () => {
     const { grid } = drawn(true);
-    expect(grid.style.gridTemplateColumns).toBe(
-      "minmax(var(--spacing-split-list), 0.4fr) auto minmax(0, 0.6fr)"
-    );
+    expect(grid.classList.contains("split-pane-60")).toBe(true);
+    const { rerender } = render(<SplitView share={0.95} split />);
+    const wide = document.querySelectorAll<HTMLElement>("[data-slot=split-view]")[1];
+    expect(wide?.classList.contains("split-pane-80")).toBe(true);
+    rerender(<SplitView share={0.1} split />);
+    expect(wide?.classList.contains("split-pane-30")).toBe(true);
   });
 
   it("is one column without a pane", () => {
-    expect(drawn(false).grid.style.gridTemplateColumns).toBe("minmax(0, 1fr)");
+    const { grid } = drawn(false);
+    expect([...grid.classList].some((name) => name.startsWith("split-pane-"))).toBe(false);
+    expect(grid.classList.contains("grid-cols-[minmax(0,1fr)]")).toBe(true);
   });
 });
 
@@ -67,10 +65,13 @@ describe("SplitViewDivider", () => {
     expect(onShare).toHaveBeenCalledTimes(1);
   });
 
-  it("starts no drag on a secondary press, and resets on a double-click", () => {
+  it("starts no drag on a secondary press or with no width, and resets on a double-click", () => {
     const { grid, onShare, onReset } = drawn(true);
-    Object.defineProperty(grid, "clientWidth", { value: 1000 });
     const divider = screen.getByRole("separator");
+    // A grid with no width yet starts no drag either.
+    fireEvent.pointerDown(divider, { button: 0, clientX: 400, pointerId: 1 });
+    expect(divider.hasAttribute("data-dragging")).toBe(false);
+    Object.defineProperty(grid, "clientWidth", { value: 1000 });
     fireEvent.pointerDown(divider, { button: 2, clientX: 400, pointerId: 1 });
     fireEvent.pointerMove(divider, { clientX: 300, pointerId: 1 });
     expect(onShare).not.toHaveBeenCalled();

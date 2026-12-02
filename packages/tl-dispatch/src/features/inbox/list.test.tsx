@@ -636,7 +636,7 @@ describe("the reading pane", () => {
   });
 
   /** The reader's Inbox read again, as an event from the server has it read. */
-  const readAgain = (client: Awaited<ReturnType<typeof draw>>) =>
+  const readAgain = (client: Awaited<ReturnType<typeof drawAnswered>>["client"]) =>
     act(async () => {
       await client.invalidateQueries();
     });
@@ -722,8 +722,13 @@ describe("the reading pane", () => {
     holdReads("/api/v1/issues/:key", "/api/v1/issues/:key/comments");
     // The write stays out for the rest of the test.
     answerRequests(http.patch("/api/v1/issues/:key", () => new Promise<Response>(() => {})));
+    // Nobody holds them, so the server names nobody they wait on.
     const free = (id: string, question: string, key: string) =>
-      ask(id, question, { issue: { assignee: null, key, title: question }, issue_key: key });
+      ask(id, question, {
+        issue: { assignee: null, key, title: `Work on ${key}` },
+        issue_key: key,
+        waiting_on_person: undefined,
+      });
     await draw(
       "/?assignee=unassigned",
       [
@@ -747,7 +752,8 @@ describe("the reading pane", () => {
 
   test("INB-319 INB-321 a row read in the list's place that the server drops brings the list back with the line, until the next key", async () => {
     at(900);
-    holdReads("/api/v1/issues/:key", "/api/v1/issues/:key/comments");
+    // Read again, the open row's own read is out too, and held.
+    holdReads("/api/v1/issues/:key", "/api/v1/issues/:key/comments", "/api/v1/asks/:id");
     const served = [...ASKS];
     const { client } = await drawAnswered("/", {
       inbox: () => served,
@@ -767,13 +773,17 @@ describe("the reading pane", () => {
     expect(screen.queryByText("Is the retry fixed?")).toBeNull();
     expect(rowLeftLine()).toBe("This item left your Inbox.");
     expect(document.querySelector("[data-inbox-row-left]")?.getAttribute("role")).toBe("status");
+    // A modifier alone, as at the start of a shortcut, keeps it.
+    await userEvent.keyboard("{Shift}");
+    expect(rowLeftLine()).toBe("This item left your Inbox.");
     await userEvent.keyboard("j");
     await waitFor(() => rowLeftLine() === "");
   });
 
   test("INB-319 a row read in the list's place that leaves only the filter brings the list back with no line", async () => {
     at(900);
-    holdReads("/api/v1/issues/:key", "/api/v1/issues/:key/comments");
+    // Read again, the open row's own read is out too, and held.
+    holdReads("/api/v1/issues/:key", "/api/v1/issues/:key/comments", "/api/v1/asks/:id");
     const served = [...ASKS];
     const { client } = await drawAnswered("/?urgency=high", {
       inbox: () => served,

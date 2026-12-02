@@ -2,7 +2,7 @@ import { EmptyState } from "@legion/ui/blocks/states";
 import { Text } from "@legion/ui/components/text";
 import { cn } from "@legion/ui/lib/utils";
 import { InboxIcon } from "lucide-react";
-import { type ComponentType, type ReactNode, useCallback, useId, useRef, useState } from "react";
+import { type ComponentType, type ReactNode, useRef, useState } from "react";
 
 import { useNextPress } from "@/commands/use-next-press";
 import { credentialsHoldEmptyList } from "@/data/inbox/empty-list";
@@ -21,13 +21,17 @@ import { useInboxAddress } from "@/navigation/hooks";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
 import type { ListPane } from "@/parts/list";
-import { ReadingSplit, SPLIT_VIEW_QUERY, useInboxFillsWindow } from "@/parts/split-view";
+import { ReadingSplit } from "@/parts/reading-split";
+import { SPLIT_VIEW_QUERY, useInboxFillsWindow } from "@/parts/split-view";
 import { ViewHeader } from "@/parts/view-header";
 import { useMediaQuery } from "@/upstream/shell";
 import { emptyList } from "./empty-list";
 import { InPlaceReading } from "./in-place";
 import { InboxGroups, useInboxBands } from "./list";
 import { InboxListBoundary, useHeldInboxList } from "./list-states";
+
+/** The reading pane's id, which the line beside it controls. */
+const PANE_ID = "inbox-pane";
 
 const TABS = [
   { label: "Inbox", link: <PageLink page={routes.inbox.home} />, current: true },
@@ -79,14 +83,10 @@ export function InboxView({
   const paneRef = useRef<HTMLElement>(null);
   const paneShown = useMediaQuery(SPLIT_VIEW_QUERY);
   // Whether the row read in the list's place left the reader's Inbox by itself, so the list they
-  // are back at says so: until their next key or press, or a window wide enough for the pane.
+  // are back at says so: until their next key or press, a row read in the list's place again,
+  // or a window wide enough for the pane.
   const [rowLeft, setRowLeft] = useState(false);
-  if (rowLeft && paneShown) setRowLeft(false);
-  useNextPress(
-    rowLeft,
-    useCallback(() => setRowLeft(false), [])
-  );
-  const paneId = useId();
+  useNextPress(rowLeft, () => setRowLeft(false));
   const pane = useReadingPaneSelection({
     address,
     candidates: ready?.candidates ?? [],
@@ -118,6 +118,7 @@ export function InboxView({
   // Below 1024 px the open row takes the place of the list and its header.
   const layout: "list" | "beside" | "in-place" =
     pane.subject === undefined ? "list" : paneShown ? "beside" : "in-place";
+  if (rowLeft && (paneShown || layout === "in-place")) setRowLeft(false);
   const fills = useInboxFillsWindow();
   const paneKeys = {
     step: pane.step,
@@ -218,14 +219,14 @@ export function InboxView({
               aria-label="Reading pane"
               className="min-h-0 min-w-0 overflow-y-auto p-3"
               data-inbox-pane=""
-              id={paneId}
+              id={PANE_ID}
               ref={paneRef}
             >
               {reading}
             </aside>
           ) : null
         }
-        paneId={paneId}
+        paneId={PANE_ID}
       />
     </section>
   );

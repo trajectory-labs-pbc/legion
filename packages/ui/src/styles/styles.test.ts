@@ -699,6 +699,25 @@ describe("the theme's heights", () => {
   });
 });
 
+describe("the split view's columns", () => {
+  it("are a class for each whole percent of the pane from 30 to 80, and none past them", async () => {
+    const columns = new Map<string, string>();
+    (await generate()).walkRules(/^\.split-pane-/, (rule) => {
+      rule.walkDecls("grid-template-columns", (decl) => {
+        columns.set(rule.selector, decl.value.replace(/\s+/g, " "));
+      });
+    });
+    expect(columns.size).toBe(51);
+    expect(columns.get(".split-pane-60")).toBe(
+      "max(var(--split-list), calc((100 - 60) * 1%)) auto minmax(0, 1fr)"
+    );
+    expect(columns.has(".split-pane-30")).toBe(true);
+    expect(columns.has(".split-pane-80")).toBe(true);
+    expect(columns.has(".split-pane-29")).toBe(false);
+    expect(columns.has(".split-pane-81")).toBe(false);
+  });
+});
+
 describe("the theme", () => {
   it("fills a row both selected and highlighted with a step unlike either alone", () => {
     expect(generated.toString()).toContain(".data-selected\\:data-highlighted\\:bg-accent");

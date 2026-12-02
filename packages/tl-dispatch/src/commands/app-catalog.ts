@@ -154,7 +154,7 @@ export const APP_CONTEXTS = [
       },
       {
         name: "read-pane",
-        label: "Move the focus into the reading pane",
+        label: "Focus the reading pane",
         keys: ["l"],
         hideFrom: ["palette"],
         group: COMMAND_GROUPS.list,
@@ -177,8 +177,9 @@ export const APP_CONTEXTS = [
     ],
   },
   {
-    // The line between the Inbox's list and its pane, which its `SplitDivider` registers: the
-    // keys move it while it has the focus, as upstream's divider's do.
+    // The line between the Inbox's list and its pane, which `ReadingSplit` registers: the
+    // keys move it while it has the focus, as upstream's divider's do, and as there no list
+    // names them, since they mean the page's own keys elsewhere.
     name: "split-view",
     parent: "global",
     scope: "inbox",
@@ -187,21 +188,21 @@ export const APP_CONTEXTS = [
         name: "widen-pane",
         label: "Widen the reading pane",
         keys: ["ArrowLeft"],
-        hideFrom: ["palette"],
+        hideFrom: ["palette", "sheet"],
         group: COMMAND_GROUPS.layout,
       },
       {
         name: "narrow-pane",
         label: "Narrow the reading pane",
         keys: ["ArrowRight"],
-        hideFrom: ["palette"],
+        hideFrom: ["palette", "sheet"],
         group: COMMAND_GROUPS.layout,
       },
       {
         name: "reset-pane",
-        label: "Reset the reading pane's width",
+        label: "Reset the pane's width",
         keys: ["Enter"],
-        hideFrom: ["palette"],
+        hideFrom: ["palette", "sheet"],
         group: COMMAND_GROUPS.layout,
       },
     ],

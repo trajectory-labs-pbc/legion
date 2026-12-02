@@ -373,3 +373,90 @@ test("INB-304 below 1024 px the browser's Back brings the list back with the row
   await expect(far).toBeInViewport();
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 });
+
+test("INB-135 from 1024 px the line between the list and the pane moves by keys and by a drag, the list keeps 300 px, and the browser keeps the share", async ({
+  inbox,
+  page,
+}, testInfo) => {
+  await inbox.ask("withOptions", "Which region takes the first wave?");
+  await inbox.ask("withOptions", "Which runner builds the image?");
+  await turnOnNewInbox(page);
+  await page.setViewportSize({ height: 900, width: 1440 });
+  await inbox.open();
+  const line = page.getByRole("separator", { name: "Resize the reading pane" });
+  await expect(line).toHaveAttribute("aria-valuenow", "60");
+  await expect(line).toHaveAttribute("aria-controls", "inbox-pane");
+
+  await line.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(line).toHaveAttribute("aria-valuenow", "62");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(line).toHaveAttribute("aria-valuenow", "58");
+  await page.keyboard.press("Enter");
+  await expect(line).toHaveAttribute("aria-valuenow", "60");
+  await keep(page, testInfo, "divider-focused-1440");
+
+  // Dragged to the window's left edge, the line stops where the list keeps its 300 px, and the
+  // share kept is the one drawn there.
+  const list = main(page).locator('[data-slot="split-view"] > :first-child');
+  const grid = main(page).locator('[data-slot="split-view"]');
+  const widthOf = (part: typeof list) =>
+    part.evaluate((node) => node.getBoundingClientRect().width);
+  const box = await line.boundingBox();
+  if (box === null) throw new Error("the line has no box");
+  const middle = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width / 2, middle);
+  await page.mouse.down();
+  await page.mouse.move(0, middle, { steps: 10 });
+  await page.mouse.up();
+  const listWidth = await widthOf(list);
+  expect(Math.abs(listWidth - 300)).toBeLessThanOrEqual(1);
+  const drawn = String(Math.round((1 - listWidth / (await widthOf(grid))) * 100));
+  await expect(line).toHaveAttribute("aria-valuenow", drawn);
+  await page.reload();
+  await expect(line).toHaveAttribute("aria-valuenow", drawn);
+  await line.dblclick();
+  await expect(line).toHaveAttribute("aria-valuenow", "60");
+
+  // A share kept at 80 % from a wider window: the list still keeps its 300 px.
+  const reader = await inbox.reader();
+  await page.evaluate(
+    (key) => window.localStorage.setItem(key, "0.8"),
+    `dispatch.inbox.pane-width:${reader}`
+  );
+  await page.reload();
+  await expect(line).toHaveAttribute("aria-valuenow", "80");
+  expect(await widthOf(list)).toBeGreaterThanOrEqual(299.5);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.mouse.move(1300, 450);
+  await keep(page, testInfo, "divider-80-1440");
+  await line.dblclick();
+  await expect(line).toHaveAttribute("aria-valuenow", "60");
+});
+
+test("INB-319 below 1024 px a row the agent withdraws while it is read in the list's place brings the list back with the line, until the next key", async ({
+  inbox,
+  page,
+}, testInfo) => {
+  const withdrawn = await inbox.ask("withOptions", "Which region takes the first wave?");
+  await inbox.ask("withOptions", "Which runner builds the image?");
+  await turnOnNewInbox(page);
+  await page.setViewportSize({ height: 844, width: 390 });
+  await inbox.open();
+  await main(page)
+    .locator('[data-slot="list-row-content"]')
+    .filter({ hasText: /Which region takes the first wave/ })
+    .click();
+  const inPlace = page.getByRole("region", { name: "Reading pane" });
+  await expect(inPlace).toBeVisible();
+  await inbox.retract(withdrawn.id);
+  await expect(inPlace).toHaveCount(0);
+  const said = page.locator("[data-inbox-row-left]");
+  await expect(said).toHaveText("This item left your Inbox.");
+  await expect(said).toHaveAttribute("role", "status");
+  await expect(main(page).getByText(/Which region takes the first wave/)).toHaveCount(0);
+  await keep(page, testInfo, "row-left-390");
+  await page.keyboard.press("j");
+  await expect(said).toHaveText("");
+});

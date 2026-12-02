@@ -1,4 +1,4 @@
-import { SplitView, SplitViewDivider } from "@legion/ui/blocks/split-view";
+import { drawableMax, SplitView, SplitViewDivider } from "@legion/ui/blocks/split-view";
 import { type ReactNode, type RefObject, useRef } from "react";
 
 import { defineActions } from "@/commands/actions";
@@ -23,9 +23,15 @@ const useDividerActions = defineActions(
     // Only while the line has the focus, so the arrows and Enter stay the page's elsewhere.
     const focused = () => divider.current !== null && document.activeElement === divider.current;
     const on = { enabled: shown, when: focused };
+    // From the line as drawn, and held to what it can draw, as a drag is.
+    const by = (step: number) => {
+      if (divider.current === null) return;
+      const cap = drawableMax(divider.current);
+      setShare(Math.min(cap, Math.min(share, cap) + step));
+    };
     return {
-      "widen-pane": { ...on, run: () => setShare(share + PANE_SHARE.step) },
-      "narrow-pane": { ...on, run: () => setShare(share - PANE_SHARE.step) },
+      "widen-pane": { ...on, run: () => by(PANE_SHARE.step) },
+      "narrow-pane": { ...on, run: () => by(-PANE_SHARE.step) },
       "reset-pane": { ...on, run: () => setShare(PANE_SHARE.first) },
     };
   }
@@ -65,8 +71,6 @@ export function ReadingSplit({
         <SplitViewDivider
           aria-controls={paneId}
           aria-label="Resize the reading pane"
-          max={PANE_SHARE.max}
-          min={PANE_SHARE.min}
           onReset={() => setShare(PANE_SHARE.first)}
           onShare={setShare}
           ref={divider}

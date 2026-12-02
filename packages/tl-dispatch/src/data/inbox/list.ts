@@ -148,7 +148,7 @@ export function inboxList({
   return {
     candidates,
     inInbox: (id) =>
-      asks.some((ask) => ask.id === id) ||
+      asks.some((ask) => rowId({ kind: "ask", ask }) === id) ||
       threads.some((thread) => rowId({ kind: "thread", thread }) === id),
     groups:
       address.group === "needs-you"

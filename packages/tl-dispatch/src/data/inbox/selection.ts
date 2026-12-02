@@ -170,6 +170,15 @@ export function useReadingPaneSelection({
     drawn.map((row) => placed(group.key, row))
   );
   const own = useOwnWrites();
+  const { mark } = own;
+  // Stable, as the pane's head re-registers a live write on each new callback.
+  const markSnooze = useCallback(
+    (askId: string, live: boolean) => {
+      mark(askId, live);
+      onSnoozeLive(askId, live);
+    },
+    [mark, onSnoozeLive]
+  );
   const answered = useRef<string | null>(null);
   const selection = usePaneSelection({
     bulkSnoozing: 0,
@@ -224,10 +233,7 @@ export function useReadingPaneSelection({
         selection.select(selection.nextAfterSelected());
       }
     },
-    onAssignWrite: own.mark,
-    onSnoozeLive: (askId, live) => {
-      own.mark(askId, live);
-      onSnoozeLive(askId, live);
-    },
+    onAssignWrite: mark,
+    onSnoozeLive: markSnooze,
   };
 }
