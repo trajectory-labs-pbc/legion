@@ -7,7 +7,7 @@
 // widths, beside the reading pane and without it.
 import type { Locator, Page } from "@playwright/test";
 
-import { main, row } from "./page";
+import { main, row, turnOnNewInbox } from "./page";
 import { expect, test } from "./seed";
 
 const WIDTHS = [1440, 1024, 390] as const;
@@ -230,12 +230,7 @@ test("the new Inbox's j, k and arrows move the pane's row from 1280 px, and the 
   await inbox.ask("withOptions", "Which region takes the first wave?");
   await inbox.ask("withOptions", "Which runner builds the image?");
   await inbox.ask("withOptions", "Which week freezes the branch?");
-  await page.addInitScript(() =>
-    window.localStorage.setItem(
-      "tl-dispatch.flags",
-      JSON.stringify({ state: { set: { "new-inbox": true } }, version: 1 })
-    )
-  );
+  await turnOnNewInbox(page);
   await page.setViewportSize({ height: 900, width: 1440 });
   await inbox.open();
   await expect(newView(page)).toBeVisible();

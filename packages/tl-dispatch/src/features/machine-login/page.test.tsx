@@ -15,6 +15,7 @@ import { credentialCapabilitiesQuery, machineLoginsQuery } from "@/upstream/quer
 import * as resilience from "@/upstream/shell";
 import { ErrorBoundary } from "@/upstream/shell";
 import { appTree } from "../../../tests/app";
+import { answered } from "../../../tests/network";
 import { changesOutsideAct, shows } from "../../../tests/outside-act";
 import { onFakeClock, tick } from "../../../tests/upstream";
 import { MachineLoginRoute } from "./page";
@@ -40,8 +41,8 @@ function routeTree(queryClient = newClient()): ReactNode {
   return appTree(<MachineLoginRoute />, { path: "/credentials/machine", client: queryClient });
 }
 
-function renderRoute(): HTMLElement {
-  return render(routeTree()).container;
+function renderRoute(queryClient?: QueryClient): HTMLElement {
+  return render(routeTree(queryClient)).container;
 }
 
 const loading = { name: "Loading the page" };
@@ -371,4 +372,65 @@ test("MLR-09 a visit after the page's code failed to load loads the code again",
   code.state.loads = true;
   render(inBoundary(routeTree(queryClient)));
   expect(await screen.findByRole("heading", { name: "Enter machine login code" })).toBeDefined();
+});
+
+for (const [id, status, shown] of [
+  ["MLR-10", 403, "a line with no Retry"],
+  ["MLR-11", 404, "the not-found page"],
+] as const) {
+  test(`${id} a capabilities read the server answers with a ${status} shows ${shown}`, async () => {
+    const capabilities = spyOn(api, "getCredentialCapabilities").mockRejectedValue(
+      answered(status)
+    );
+    const logins = spyOn(api, "getMachineLogins").mockResolvedValue({ credentials: [] });
+    try {
+      renderRoute();
+      if (status === 404) {
+        expect(await screen.findByRole("heading", { name: "Page not found" })).toBeDefined();
+        expect(screen.queryByRole("alert")).toBeNull();
+      } else {
+        const alert = await screen.findByRole("alert");
+        expect(alert.textContent).toBe("You cannot see the machine login page.");
+        expect(within(alert).queryByRole("button", { name: "Retry" })).toBeNull();
+      }
+    } finally {
+      cleanup();
+      capabilities.mockRestore();
+      logins.mockRestore();
+    }
+  });
+}
+
+test("MLR-12 a logins list refused before the route mounts again is loading until it answers", async () => {
+  const capabilities = spyOn(api, "getCredentialCapabilities").mockResolvedValue({
+    dispatch_sign_in: false,
+    machine_code_page: true,
+  });
+  const logins = spyOn(api, "getMachineLogins").mockRejectedValue(answered(403));
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const section = async () => within(await screen.findByRole("region", { name: "Machine logins" }));
+  try {
+    renderRoute(queryClient);
+    expect((await (await section()).findByRole("alert")).textContent).toBe(
+      "You cannot see machine logins."
+    );
+    cleanup();
+
+    // The route asks the list again beside the page, so it is out when the list mounts.
+    const again = Promise.withResolvers<never>();
+    logins.mockReturnValue(again.promise);
+    const asked = logins.mock.calls.length;
+    renderRoute(queryClient);
+    const shown = await section();
+    expect(logins.mock.calls.length).toBeGreaterThan(asked);
+    expect(shown.queryByRole("alert")).toBeNull();
+    expect(shown.queryByRole("button", { name: "Retry" })).toBeNull();
+
+    again.reject(answered(403));
+    expect((await shown.findByRole("alert")).textContent).toBe("You cannot see machine logins.");
+  } finally {
+    cleanup();
+    capabilities.mockRestore();
+    logins.mockRestore();
+  }
 });

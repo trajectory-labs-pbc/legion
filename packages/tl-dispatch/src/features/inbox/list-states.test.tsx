@@ -91,9 +91,9 @@ describe("the Inbox list's states", () => {
     expect(screen.queryByText("rows")).toBeNull();
   });
 
-  test("a read Dispatch refused offers no Retry", () => {
+  test("a read Dispatch refused says why, and offers no Retry", () => {
     draw({ state: "error", error: new Error("no"), retrying: false, refusal: "forbidden" });
-    expect(screen.getByRole("alert").textContent).toContain("Could not load your inbox.");
+    expect(screen.getByRole("alert").textContent).toContain("You cannot see your inbox.");
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   });
 

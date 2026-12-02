@@ -84,7 +84,7 @@ Pinned by name: `emptyStateMessage` in `features/inbox/Inbox.tsx`.
 | ID | Region | Item | Mark | Note |
 | --- | --- | --- | --- | --- |
 | INB-28 | List states | While the inbox read or the login is pending, the page shows a skeleton labelled "Loading your inbox". | changed | ES4: the skeleton shows after 200 ms and, once shown, stays until the read ends and about 300 ms in all, so a read that answers or fails sooner waits out the hold. The reading pane and `?item=` wait out the hold too. |
-| INB-29 | List states | When the inbox read fails, or the login does not resolve, the page says "Could not load your inbox." | | |
+| INB-29 | List states | When the inbox read fails, or the login does not resolve, the page says "Could not load your inbox." | changed | ER4 and ER5: a 403 says "You cannot see your inbox." and a 404 "Could not find your inbox.", with no Retry; a 400 keeps the line, with no Retry; a failure that a second try can clear wins over a refusal, so its Retry shows. |
 | INB-30 | List states | Empty because of typed text: "Nothing matches this text" (this wins over every other reason). | changed | R15 (rule ES1): the empty list adds the sentence "No row holds the text in the search box.", and Clear filters (`Alt+Shift+F`) when a filter is also set (rule ES2). |
 | INB-31 | List states | Empty Dismissed view: "Nothing dismissed". | changed | R15 (rule ES1): the empty list adds the sentence "Threads that you dismiss show here.". |
 | INB-32 | List states | Empty under an agent filter: "No open asks from <agent>", with the agent named in plain text, and the clear link still shown. | changed | R15 (rule ES1): the empty list adds the sentence "New asks from this agent show here.", and its action is Clear filters (`Alt+Shift+F`). |

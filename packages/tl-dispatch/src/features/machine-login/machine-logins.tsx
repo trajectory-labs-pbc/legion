@@ -32,7 +32,7 @@ import { textVariants } from "@legion/ui/lib/typography";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { Fragment, memo, type ReactNode, useRef, useState } from "react";
-import { ReadFailure, readFailureOf, refreshFailureOf } from "@/data/read-failure";
+import { ReadFailure, refreshFailureOf, useReadFailure } from "@/data/read-failure";
 import { WriteFailure } from "@/data/write-failure";
 import { useSkeleton } from "@/loading/page-skeleton";
 import type { LauncherCredentialResp } from "@/upstream/contract";
@@ -328,7 +328,7 @@ export const MachineLogins = memo(function MachineLogins({
   // question knows its login, not the row the login stood in.
   const finalFocus = (login: LauncherCredentialResp) =>
     isListed(logins.data, login) || afterRevoke(section.current, howTrigger.current);
-  const fault = readFailureOf(logins);
+  const fault = useReadFailure(logins);
   const refreshFault = refreshFailureOf(logins);
   const skeleton = useSkeleton(logins.data === undefined && fault === undefined);
   const rows = skeleton ? (
@@ -373,7 +373,7 @@ export const MachineLogins = memo(function MachineLogins({
         </Collapsible>
       </div>
       {refreshFault !== undefined ? (
-        <ReadFailure fault={refreshFault} noun="the latest machine logins" />
+        <ReadFailure fault={refreshFault} noun="machine logins" />
       ) : null}
       {/* Mounted before its text, so a screen reader reads the text when it comes. */}
       <p className="sr-only" role="status">

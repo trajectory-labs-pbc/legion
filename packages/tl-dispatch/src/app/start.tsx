@@ -2,6 +2,7 @@
 import "@/upstream/write-kinds";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { readRetry } from "@/data/read";
 import { AuthGate } from "@/shell/auth-gate";
 import { APP_QUERY_DEFAULTS, DispatchQueryClient } from "@/upstream/api";
 import { ForkView } from "@/upstream/mark";
@@ -13,8 +14,10 @@ import { AppProviders } from "./providers";
 export function start(root: HTMLElement): { stop(): void } {
   // Upstream's page client (its api/query-client.ts): never two requests in flight for one read,
   // and a search past the server's bound is sent again only when the reader asks. The defaults
-  // set its retries and its 30 s stale time.
-  const queryClient = new DispatchQueryClient({ defaultOptions: { queries: APP_QUERY_DEFAULTS } });
+  // set its retry wait and its 30 s stale time; `readRetry` never asks a refused read again.
+  const queryClient = new DispatchQueryClient({
+    defaultOptions: { queries: { ...APP_QUERY_DEFAULTS, retry: readRetry } },
+  });
   const app = createRoot(root);
   app.render(
     <StrictMode>

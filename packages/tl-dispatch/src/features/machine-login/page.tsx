@@ -1,6 +1,6 @@
 import { hashKey, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect } from "react";
-import { ReadFailure, readFailureOf } from "@/data/read-failure";
+import { ReadFailure, useReadFailure } from "@/data/read-failure";
 import { NotFound } from "@/features/not-found";
 import { loadNamed } from "@/loading/lazy-named";
 import { PageSkeleton, useSkeleton } from "@/loading/page-skeleton";
@@ -45,7 +45,7 @@ export function MachineLoginRoute(): ReactNode {
       }),
     [queryClient, code.refetch]
   );
-  const fault = readFailureOf(capabilities);
+  const fault = useReadFailure(capabilities);
   const served = capabilities.data?.machine_code_page === true;
   // A query with no data goes back to pending when it loads again, so a refetch drops the failure.
   const waiting =
@@ -54,6 +54,8 @@ export function MachineLoginRoute(): ReactNode {
   // A failed code load is the page's error only where the page is served, and it shows at once.
   if (served && code.isError) throw code.error;
   if (skeleton) return <PageSkeleton />;
+  // A 404 of the page's own read: the server has no machine login page.
+  if (fault?.refusal === "not-found") return <NotFound />;
   if (fault !== undefined) {
     return (
       <div className="max-w-180">
