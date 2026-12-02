@@ -73,12 +73,12 @@ async function seedAsk(page: Page): Promise<void> {
 }
 
 /** A machine login pending on alice, whom upstream's `test` signs in, which a typed code looks
- *  up. */
-async function seedMachineLogin(): Promise<void> {
+ *  up; with `dispatchScopes`, a Dispatch sign-in asking for them. */
+async function seedMachineLogin(dispatchScopes: string[] | null = null): Promise<void> {
   const record: RecordResponse = {
     approver: "alice",
     decided: null,
-    dispatch_scopes: null,
+    dispatch_scopes: dispatchScopes,
     enrollment: null,
     expires_at: new Date(Date.now() + 60 * 60_000).toISOString(),
     identifiers: ["worker-7.example.com"],
@@ -93,6 +93,13 @@ async function seedMachineLogin(): Promise<void> {
     state: "pending",
   };
   await setMachineLogins([{ code: MACHINE_CODE, record }]);
+}
+
+/** Types the seeded code and looks it up. */
+async function lookUpCode(page: Page): Promise<void> {
+  await page.getByLabel("Code shown on the machine").fill(MACHINE_CODE);
+  await page.getByRole("button", { name: "Look up" }).click();
+  await expect(page.getByRole("button", { name: "Approve" })).toBeVisible();
 }
 
 /** Holds every request to `url` unanswered. */
@@ -231,12 +238,8 @@ const regions: readonly Region[] = [
   {
     ...machineLogin,
     name: "machine login page with a login looked up",
-    prepare: seedMachineLogin,
-    open: async (page) => {
-      await page.getByLabel("Code shown on the machine").fill(MACHINE_CODE);
-      await page.getByRole("button", { name: "Look up" }).click();
-      await expect(page.getByRole("button", { name: "Approve" })).toBeVisible();
-    },
+    prepare: () => seedMachineLogin(),
+    open: lookUpCode,
   },
   {
     ...machineLogin,
@@ -430,7 +433,7 @@ test("an input without its label inside an upstream widget's wrapper is left out
 });
 
 // The pointer targets (PT2); `targetFaults` says what breaks one. The four slots are PT2's controls
-// other than IE1's glyphs; the app draws only the truncated-text one today.
+// other than IE1's glyphs; the app draws two today: cut text, and a sign-in's consent checkboxes.
 const SMALL_CONTROLS = [
   '[data-slot="checkbox"]',
   '[data-slot="radio-group-item"]',
@@ -597,6 +600,21 @@ test("each small control takes the pointer across its whole target, and its targ
   // One cut name, then the sign-in's four stacked cut lines.
   const logins = [cutLogin("cred-cut-1"), cutSignIn("cred-cut-2")];
   for (const control of await (await machineLoginRows(page, logins, 5)).all()) {
+    expect(await targetFaults(control), (await control.textContent()) ?? "").toEqual({
+      misses: [],
+      meets: [],
+    });
+  }
+});
+
+test("each consent checkbox of a looked-up sign-in takes the pointer across its whole target, and its target meets no other", async ({
+  page,
+}) => {
+  await seedMachineLogin(["person", "p0"]);
+  await page.goto("/credentials/machine");
+  await lookUpCode(page);
+  await expect(page.locator(MAIN).locator('[data-slot="checkbox"]')).toHaveCount(2);
+  for (const control of await page.locator(MAIN).locator(SMALL_CONTROLS).all()) {
     expect(await targetFaults(control), (await control.textContent()) ?? "").toEqual({
       misses: [],
       meets: [],
