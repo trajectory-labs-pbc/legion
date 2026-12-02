@@ -687,11 +687,10 @@ test("MLP-21 a Dispatch sign-in's approval refused for a scope shows under the d
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(refusal);
-    expect(alert.parentElement).toContainElement(approve);
-    expect(approve.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(alert.previousElementSibling).toContainElement(approve);
     for (const box of [person, triage]) {
       expect(box).not.toHaveAttribute("aria-invalid");
-      expect(box).not.toHaveAccessibleDescription(/not consentable/);
+      expect(box).not.toHaveAccessibleDescription(expect.stringContaining(refusal));
     }
   } finally {
     restore();
