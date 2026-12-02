@@ -8,7 +8,7 @@ const T0 = Date.parse("2026-12-02T12:00:00Z");
 
 function rows(count: number, updated: string, closedEvery: number): IssueSummary[] {
   return Array.from({ length: count }, (_, n) => {
-    const closed = n % closedEvery === 0;
+    const closed = closedEvery > 0 && n % closedEvery === 0;
     return issueRow({
       key: `A-${n}`,
       status: closed ? "done" : "todo",

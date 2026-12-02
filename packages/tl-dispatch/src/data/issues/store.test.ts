@@ -126,11 +126,12 @@ describe("readOpenIssues", () => {
     expect(keys(after)).toEqual(["A-1", "A-2"]);
   });
 
-  it("reads all open issues again when the browser's clock stepped back", async () => {
+  it("reads all open issues again when the browser's clock stepped back past a tick", async () => {
     const s = server([issue("A-1", "11:00:00")]);
     const before = await readOpenIssues(s.list, undefined, T0);
     await readOpenIssues(s.list, before, T0 - 1);
-    expect(s.asked).toEqual([{ open: true }, { open: true }]);
+    await readOpenIssues(s.list, before, T0 - 60_000);
+    expect(s.asked).toEqual([{ open: true }, { updated_since: since("11:00:00") }, { open: true }]);
   });
 
   it("reads all open issues again while it has read no update, so no browser time is asked", async () => {

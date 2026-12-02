@@ -5,8 +5,8 @@ import { type Read, useRead } from "../read";
 const CHANGED_READ_EVERY_MS = 30_000;
 /** How often the store reads every open issue again, to repair what a changed read missed. */
 export const FULL_READ_EVERY_MS = 600_000;
-/** How far before the newest update a changed read starts. The server dates a write by the start
- *  of its transaction, and its own notes record a 249 s gap between start order and commit order. */
+/** How far before the newest update a changed read starts. A write can commit minutes after the
+ *  time it carries: the server's notes record an event 249 s older than one with a lower id. */
 export const CHANGED_OVERLAP_MS = 300_000;
 
 /** One read of the issue list, unpaged so it is one snapshot: every open issue, or every issue
@@ -42,9 +42,13 @@ export async function readOpenIssues(
   previous: OpenIssues | undefined,
   now: number
 ): Promise<OpenIssues> {
-  const sinceFull = previous === undefined ? 0 : now - previous.fullAt;
-  // A clock that stepped back makes the full read due, so the step cannot delay it.
-  if (previous?.newest === undefined || sinceFull < 0 || sinceFull >= FULL_READ_EVERY_MS) {
+  const sinceFull = now - (previous?.fullAt ?? now);
+  // A clock now more than a tick before the last full read makes the full read due.
+  if (
+    previous?.newest === undefined ||
+    sinceFull < -CHANGED_READ_EVERY_MS ||
+    sinceFull >= FULL_READ_EVERY_MS
+  ) {
     const rows = await list({ open: true });
     return {
       byKey: new Map(rows.map((issue) => [issue.key, issue])),
