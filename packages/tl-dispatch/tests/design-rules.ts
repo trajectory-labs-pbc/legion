@@ -805,7 +805,8 @@ function startsOne(node: ts.Node): boolean {
 }
 
 /** The innermost function around `node` is a component: its own name, or that of the variable it
- *  is assigned to, is capitalised, or it is the file's anonymous default export. */
+ *  initialises, is capitalised, or it is under the file's default export and is not a declaration
+ *  named in lowercase. */
 function inComponent(node: ts.Node): boolean {
   let at = node.parent;
   while (!ts.isSourceFile(at) && !ts.isFunctionLike(at)) at = at.parent;
@@ -813,7 +814,7 @@ function inComponent(node: ts.Node): boolean {
   if (ts.isFunctionDeclaration(at)) return at.name === undefined || /^[A-Z]/.test(at.name.text);
   if (!ts.isArrowFunction(at) && !ts.isFunctionExpression(at)) return false;
   if (at.name !== undefined && /^[A-Z]/.test(at.name.text)) return true;
-  // Through any call it is passed to and any wrapper, to its variable or to `export default`.
+  // Through any call around it and any wrapper, to the variable it initialises or `export default`.
   let bound: ts.Node = at.parent;
   while (ts.isCallExpression(bound) || isWrapper(bound)) bound = bound.parent;
   if (ts.isExportAssignment(bound)) return true;
