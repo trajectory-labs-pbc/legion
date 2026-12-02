@@ -490,15 +490,36 @@ function cutLogin(credentialId: string): FakeLauncherCredential {
   };
 }
 
-/** The machine login page with two rows whose machine names are cut, and their two buttons. */
-async function cutRows(page: Page): Promise<Locator> {
-  await setLauncherCredentials([cutLogin("cred-cut-1"), cutLogin("cred-cut-2")]);
+/** An expired Dispatch sign-in whose machine name, scopes line and reason are each too long for
+ *  the cell, so its row stacks three cut lines, and the expired line under them. */
+function cutSignIn(credentialId: string): FakeLauncherCredential {
+  return {
+    ...cutLogin(credentialId),
+    // A word this build does not know is drawn as itself.
+    dispatch_scopes: ["person", "p0", "read-every-build-runner-log-across-the-fleet"],
+    expired: true,
+    expires_at: new Date(Date.now() - 60_000).toISOString(),
+    reason: `the nightly release tool on ${"the shared build runners, ".repeat(4)}for the deploys`,
+  };
+}
+
+/** The machine login page listing `logins`, and its `count` small controls. */
+async function machineLoginRows(
+  page: Page,
+  logins: FakeLauncherCredential[],
+  count: number
+): Promise<Locator> {
+  await setLauncherCredentials(logins);
   await page.goto("/credentials/machine");
   await expect(page.getByRole("region", { name: "Machine logins" })).toBeVisible();
   const controls = page.locator(MAIN).locator(SMALL_CONTROLS);
-  await expect(controls).toHaveCount(2);
+  await expect(controls).toHaveCount(count);
   return controls;
 }
+
+/** The machine login page with two rows whose machine names are cut, and their two buttons. */
+const cutRows = (page: Page) =>
+  machineLoginRows(page, [cutLogin("cred-cut-1"), cutLogin("cred-cut-2")], 2);
 
 /** What breaks PT2 at `control`. `misses`: each probe of its target, a 5 by 5 grid from edge to
  *  edge, that the pointer does not reach it at. `meets`: each control that holds it and is not in
@@ -573,7 +594,9 @@ async function targetFaults(control: Locator): Promise<{ misses: string[]; meets
 test("each small control takes the pointer across its whole target, and its target meets no other", async ({
   page,
 }) => {
-  for (const control of await (await cutRows(page)).all()) {
+  // The sign-in's name, scopes line and reason are cut; its expired line fits.
+  const logins = [cutLogin("cred-cut-1"), cutSignIn("cred-cut-2")];
+  for (const control of await (await machineLoginRows(page, logins, 4)).all()) {
     expect(await targetFaults(control), (await control.textContent()) ?? "").toEqual({
       misses: [],
       meets: [],
