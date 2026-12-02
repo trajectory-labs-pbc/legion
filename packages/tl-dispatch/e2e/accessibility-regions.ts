@@ -209,6 +209,16 @@ export const regions: readonly Region[] = [
       await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
     },
   },
+  {
+    ...onInbox,
+    name: "flags dialog",
+    selector: '[role="dialog"]',
+    open: async (page) => {
+      await page.getByRole("button", { name: /^Signed in as / }).click();
+      await page.getByRole("menuitem", { name: "Flags" }).click();
+      await expect(page.getByRole("dialog", { name: "Flags" })).toBeVisible();
+    },
+  },
   // The tooltip that names a control's command and its keys.
   {
     ...onInbox,
