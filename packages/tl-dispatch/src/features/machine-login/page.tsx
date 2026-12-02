@@ -22,6 +22,23 @@ const pageCodeQuery = queryOptions({
 const capabilitiesHash = hashKey(credentialCapabilitiesQuery().queryKey);
 
 /**
+ * Each new capabilities read (Retry, the tab's return, a reconnect, a refresh) also asks again for
+ * a failed page code, as the read starts, so no render sees the old failure.
+ */
+function useRetryFailedCodeOnCapabilitiesRead(refetch: () => Promise<unknown>): void {
+  const queryClient = useQueryClient();
+  useEffect(
+    () =>
+      queryClient.getQueryCache().subscribe((event) => {
+        if (event.type !== "updated" || event.action.type !== "fetch") return;
+        if (event.query.queryHash !== capabilitiesHash) return;
+        if (queryClient.getQueryState(pageCodeQuery.queryKey)?.status === "error") void refetch();
+      }),
+    [queryClient, refetch]
+  );
+}
+
+/**
  * Served only while the broker still serves the device grant. One skeleton covers both waits,
  * the capabilities answer and the page's code, so nothing suspends into the outlet after it.
  */
@@ -33,18 +50,7 @@ export function MachineLoginRoute(): ReactNode {
   useEffect(() => {
     void queryClient.prefetchQuery(machineLoginsQuery());
   }, [queryClient]);
-  // Each new capabilities read (Retry, the tab's return, a reconnect, a refresh) also asks again for
-  // a failed page code, as the read starts, so no render sees the old failure.
-  useEffect(
-    () =>
-      queryClient.getQueryCache().subscribe((event) => {
-        if (event.type !== "updated" || event.action.type !== "fetch") return;
-        if (event.query.queryHash !== capabilitiesHash) return;
-        if (queryClient.getQueryState(pageCodeQuery.queryKey)?.status === "error")
-          void code.refetch();
-      }),
-    [queryClient, code.refetch]
-  );
+  useRetryFailedCodeOnCapabilitiesRead(code.refetch);
   const fault = useReadFailure(capabilities);
   const served = capabilities.data?.machine_code_page === true;
   // A query with no data goes back to pending when it loads again, so a refetch drops the failure.
