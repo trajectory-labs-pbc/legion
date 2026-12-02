@@ -70,7 +70,7 @@ const CODES: Readonly<Partial<Record<number, string>>> = {
 const codeOf = (status: number) => CODES[status] ?? "INTERNAL";
 
 /** The server's refusal of a read that failed on its side. */
-export const readFailed = () => json({ code: codeOf(500), error: "internal server error" }, 500);
+export const readFailed = () => json({ code: "INTERNAL", error: "internal server error" }, 500);
 
 /** The server's refusal of a read: a 403, or a 404 of a record it does not have. */
 export const readRefused = (status: 403 | 404) =>
