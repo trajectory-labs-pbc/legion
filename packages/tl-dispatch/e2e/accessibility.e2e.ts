@@ -28,7 +28,7 @@ import { assertPageFits } from "../../dispatch/e2e/unclipped";
 import {
   forkPages,
   heading,
-  lookUp,
+  lookUpCode,
   MAIN,
   machineLogin,
   PHONE,
@@ -638,12 +638,6 @@ test("content wider than the window fails the width check at each width", async 
     }
   }
 });
-
-/** Types the seeded code and looks it up. */
-async function lookUpCode(page: Page): Promise<void> {
-  await lookUp(page);
-  await expect(page.getByRole("button", { name: "Approve" })).toBeVisible();
-}
 
 // The pointer targets (PT2); `targetFaults` says what breaks one. The four slots are PT2's controls
 // other than IE1's glyphs; the app draws two today: cut text, and a sign-in's consent checkboxes.

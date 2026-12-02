@@ -151,6 +151,11 @@ export async function lookUp(page: Page): Promise<void> {
   await page.getByLabel("Code shown on the machine").fill(MACHINE_CODE);
   await page.getByRole("button", { name: "Look up" }).click();
 }
+/** Types the seeded code and looks it up. */
+export async function lookUpCode(page: Page): Promise<void> {
+  await lookUp(page);
+  await expect(page.getByRole("button", { name: "Approve" })).toBeVisible();
+}
 // A box for each scope the sign-in asks for; a scope the page does not know draws as its word.
 const signInLookedUp: Region = {
   ...machineLogin,
@@ -305,10 +310,7 @@ export const regions: readonly Region[] = [
     ...machineLogin,
     name: "machine login page with a login looked up",
     prepare: () => seedMachineLogin(null),
-    open: async (page) => {
-      await lookUp(page);
-      await expect(page.getByRole("button", { name: "Approve" })).toBeVisible();
-    },
+    open: lookUpCode,
   },
   signInLookedUp,
   // Nothing here answers it.
