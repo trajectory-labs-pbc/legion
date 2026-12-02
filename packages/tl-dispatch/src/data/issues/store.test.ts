@@ -82,6 +82,25 @@ describe("readOpenIssues", () => {
     expect(after.fullAt).toBe(T0);
   });
 
+  it("replaces a held issue whose events moved on under the same updated_at", async () => {
+    const s = server([issue("A-1", "11:00:00", { last_seq: 3 })]);
+    const before = await readOpenIssues(s.list, undefined, T0);
+    s.table.splice(0, 1, issue("A-1", "11:00:00", { last_seq: 4 }));
+    const after = await readOpenIssues(s.list, before, T0 + 30_000);
+    expect(after).not.toBe(before);
+    expect(after.byKey.get("A-1")?.last_seq).toBe(4);
+  });
+
+  it("keeps its watermark through a full read whose open issues are all older", async () => {
+    const s = server([issue("A-1", "11:00:00")]);
+    const before = await readOpenIssues(s.list, undefined, T0);
+    s.table.push(closed("B-1", "11:40:00"));
+    const after = await readOpenIssues(s.list, before, T0 + 30_000);
+    const full = await readOpenIssues(s.list, after, T0 + FULL_READ_EVERY_MS);
+    expect(full.fullAt).toBe(T0 + FULL_READ_EVERY_MS);
+    expect(full.newest).toBe("2026-12-02T11:40:00Z");
+  });
+
   it("moves its watermark past a closed issue it did not hold, so it is not read again", async () => {
     const s = server([issue("A-1", "11:00:00")]);
     const before = await readOpenIssues(s.list, undefined, T0);

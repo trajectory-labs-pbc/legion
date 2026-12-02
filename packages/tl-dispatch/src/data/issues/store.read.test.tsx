@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { http } from "msw";
 
+import { APP_QUERY_DEFAULTS, DispatchQueryClient } from "@/upstream/api";
 import { mount } from "../../../tests/mount";
 import { json } from "../../../tests/network";
 import { settle, sleep } from "../../../tests/react";
@@ -33,7 +34,9 @@ function answerIssues(...answers: (() => Response)[]) {
 }
 
 function mountStore(enabled: boolean) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new DispatchQueryClient({
+    defaultOptions: { queries: { ...APP_QUERY_DEFAULTS, retry: false } },
+  });
   let read: Read<OpenIssues> = { state: "loading" };
   function Probe() {
     read = useOpenIssues({ enabled });
@@ -72,5 +75,14 @@ describe("useOpenIssues", () => {
     if (state.state !== "ready") return;
     expect([...state.data.byKey.keys()]).toEqual(["A-1", "A-2"]);
     expect(state.refreshError).toBeInstanceOf(Error);
+  });
+
+  test("reads the changed issues when the app's own write refreshes the issue lists", async () => {
+    const asked = answerIssues(() => json([issue("A-1")]));
+    const { client, read } = mountStore(true);
+    await until(() => read().state === "ready");
+    await settle(() => client.invalidateQueries({ queryKey: ["issues"] }));
+    await until(() => asked.length === 2);
+    expect(asked[1]?.has("updated_since")).toBe(true);
   });
 });

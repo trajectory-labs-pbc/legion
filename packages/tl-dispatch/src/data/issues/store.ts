@@ -4,18 +4,16 @@ import { api } from "@/upstream/api";
 import type { IssueSummary } from "@/upstream/contract";
 import { type Read, useRead } from "../read";
 
-/** How often the store reads the issues that changed, while the tab shows. */
-export const CHANGED_READ_EVERY_MS = 30_000;
+const CHANGED_READ_EVERY_MS = 30_000;
 /** How often the store reads every open issue again: it repairs a change the changed read missed. */
 export const FULL_READ_EVERY_MS = 600_000;
-/** How far before the newest update a changed read starts, so a write in the same second is read. */
+/** How far before the newest update a changed read starts, so a write that commits up to 5 s
+ *  after its `updated_at` is still read. */
 export const CHANGED_OVERLAP_MS = 5_000;
 
 /** One read of the issue list, unpaged so it is one snapshot: every open issue, or every issue
  *  updated at or after a time, open or closed. */
 export type IssueListQuery = { open: true } | { updated_since: string };
-
-export type IssueList = (query: IssueListQuery) => Promise<readonly IssueSummary[]>;
 
 /** Every open issue the person can read, of every project. */
 export interface OpenIssues {
@@ -26,25 +24,28 @@ export interface OpenIssues {
   readonly fullAt: number;
 }
 
-/** Open as the server's `open=true` reads it. */
-const isOpen = (issue: IssueSummary) => issue.closed_at == null;
-
 function newestOf(rows: readonly IssueSummary[], start: string | undefined): string | undefined {
   let newest = start;
+  let newestMs = newest === undefined ? -Infinity : Date.parse(newest);
   for (const { updated_at } of rows) {
-    if (newest === undefined || Date.parse(updated_at) > Date.parse(newest)) newest = updated_at;
+    const ms = Date.parse(updated_at);
+    if (ms > newestMs) {
+      newest = updated_at;
+      newestMs = ms;
+    }
   }
   return newest;
 }
 
 /**
  * The open issues after one read. With no update read yet, or the last full read 10 minutes old,
- * it reads every open issue. Otherwise it reads the issues updated since the newest update read, less the
- * overlap, and applies those that change something: an open one is put, a closed one leaves.
- * When nothing changed it answers `previous` itself, so no view draws again.
+ * it reads every open issue. Otherwise it reads the issues updated since the newest update read,
+ * less the overlap, and applies those that change something: an open one is put, a closed one
+ * leaves. When nothing changed and the watermark did not move, it answers `previous` itself, so
+ * nothing that reads the data draws again.
  */
 export async function readOpenIssues(
-  list: IssueList,
+  list: (query: IssueListQuery) => Promise<readonly IssueSummary[]>,
   previous: OpenIssues | undefined,
   now: number
 ): Promise<OpenIssues> {
@@ -52,7 +53,7 @@ export async function readOpenIssues(
     const rows = await list({ open: true });
     return {
       byKey: new Map(rows.map((issue) => [issue.key, issue])),
-      newest: newestOf(rows, undefined),
+      newest: newestOf(rows, previous?.newest),
       fullAt: now,
     };
   }
@@ -61,10 +62,14 @@ export async function readOpenIssues(
   let byKey: Map<string, IssueSummary> | undefined;
   for (const issue of changed) {
     const held = previous.byKey.get(issue.key);
-    const same = isOpen(issue) ? held?.updated_at === issue.updated_at : held === undefined;
+    // The server can stamp two writes with one `updated_at`; each moves `last_seq`.
+    const open = issue.closed_at == null;
+    const same = open
+      ? held?.updated_at === issue.updated_at && held.last_seq === issue.last_seq
+      : held === undefined;
     if (same) continue;
     byKey ??= new Map(previous.byKey);
-    if (isOpen(issue)) byKey.set(issue.key, issue);
+    if (open) byKey.set(issue.key, issue);
     else byKey.delete(issue.key);
   }
   const newest = newestOf(changed, previous.newest);
@@ -72,9 +77,9 @@ export async function readOpenIssues(
   return { byKey: byKey ?? previous.byKey, newest, fullAt: previous.fullAt };
 }
 
-/** The store's key. No upstream refresh target names it, so only a refresh of the whole cache
- *  reads it, and that read is a changed read. */
-export const openIssuesKey = ["tl-dispatch", "open-issues"] as const;
+/** The store's key, under upstream's issue lists, so a write the app lands there reads the
+ *  changed issues at once. No upstream code writes data into it. */
+export const openIssuesKey = ["issues", "open-store"] as const;
 
 /**
  * Every open issue the person can read, while a view that needs it is mounted and `enabled`.
