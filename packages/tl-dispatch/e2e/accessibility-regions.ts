@@ -59,12 +59,12 @@ async function seedAsk(page: Page): Promise<void> {
 }
 
 /** A machine login pending on alice, whom upstream's `test` signs in, which a typed code looks
- *  up. */
-async function seedMachineLogin(): Promise<void> {
+ *  up: a Dispatch sign-in where `dispatchScopes` is a list. */
+async function seedMachineLogin(dispatchScopes: string[] | null): Promise<void> {
   const record: RecordResponse = {
     approver: "alice",
     decided: null,
-    dispatch_scopes: null,
+    dispatch_scopes: dispatchScopes,
     enrollment: null,
     expires_at: new Date(Date.now() + 60 * 60_000).toISOString(),
     identifiers: ["worker-7.example.com"],
@@ -145,6 +145,21 @@ const machineLoginListed: Region = {
   name: "machine login page with a login listed",
   prepare: seedListedLogin,
   ready: (page) => [...machineLogin.ready(page), revokeButton(page)],
+};
+async function lookUp(page: Page): Promise<void> {
+  await page.getByLabel("Code shown on the machine").fill(MACHINE_CODE);
+  await page.getByRole("button", { name: "Look up" }).click();
+}
+// A box for each scope the sign-in asks for; a scope the page does not know draws as its word.
+const signInLookedUp: Region = {
+  ...machineLogin,
+  name: "machine login page with a Dispatch sign-in looked up",
+  prepare: () => seedMachineLogin(["person", "deploy"]),
+  open: async (page) => {
+    await lookUp(page);
+    await expect(page.getByRole("checkbox", { name: "Act as you" })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "deploy" })).toBeVisible();
+  },
 };
 const notFoundPage: Region = {
   name: "not-found page",
@@ -289,13 +304,13 @@ export const regions: readonly Region[] = [
   {
     ...machineLogin,
     name: "machine login page with a login looked up",
-    prepare: seedMachineLogin,
+    prepare: () => seedMachineLogin(null),
     open: async (page) => {
-      await page.getByLabel("Code shown on the machine").fill(MACHINE_CODE);
-      await page.getByRole("button", { name: "Look up" }).click();
+      await lookUp(page);
       await expect(page.getByRole("button", { name: "Approve" })).toBeVisible();
     },
   },
+  signInLookedUp,
   // Nothing here answers it.
   {
     ...machineLoginListed,
@@ -375,6 +390,7 @@ export const signedOutRegions: readonly Region[] = [
 export const forkPages: readonly Region[] = [
   { ...onInbox, name: "Inbox's frame", selector: SHELL },
   machineLoginListed,
+  signInLookedUp,
   notFoundPage,
   issueFrame,
   connectionErrorPage,
