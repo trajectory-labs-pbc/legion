@@ -77,10 +77,10 @@ function PlainInboxRow({
   facts: InboxRowFacts;
   now: Date;
   urgencyShown: boolean;
-  selection: RowSelection | undefined;
+  selection: RowSelection;
 }): ReactNode {
   const { owner, title, preview, reads } = usePlainRowText(row);
-  const selected = selection !== undefined && selection.selectedId === facts.id;
+  const selected = selection.selectedId === facts.id;
   return (
     <>
       {reads}
@@ -89,27 +89,16 @@ function PlainInboxRow({
         data-current={selected ? "" : undefined}
         // The whole row selects, its avatar and bars too; a control inside it keeps its click
         // (INB-47). The row's own button is how the keyboard reaches it.
-        onClick={
-          selection === undefined
-            ? undefined
-            : (event: MouseEvent) => {
-                const control =
-                  event.target instanceof Element ? event.target.closest(ROW_CONTROLS) : null;
-                if (control === null || control.matches(ROW_FOCUS)) selection.open(facts.id);
-              }
-        }
+        onClick={(event: MouseEvent) => {
+          const control =
+            event.target instanceof Element ? event.target.closest(ROW_CONTROLS) : null;
+          if (control === null || control.matches(ROW_FOCUS)) selection.open(facts.id);
+        }}
         facts={facts}
         now={now}
         owner={owner}
         preview={preview}
-        // A list that opens no row draws no button, but `j` and `k` still move the focus to it.
-        render={
-          selection === undefined ? (
-            <div tabIndex={-1} />
-          ) : (
-            <button aria-current={selected ? "true" : undefined} type="button" />
-          )
-        }
+        render={<button aria-current={selected ? "true" : undefined} type="button" />}
         title={title}
         urgencyShown={urgencyShown}
       />
@@ -169,7 +158,7 @@ export function InboxGroups({
   list: InboxList;
   grouping: InboxGrouping;
   bands: ReturnType<typeof useInboxBands>;
-  selection: RowSelection | undefined;
+  selection: RowSelection;
   /** Beside the reading pane, what the list's keys move and open. */
   pane?: ListPane;
 }): ReactNode {

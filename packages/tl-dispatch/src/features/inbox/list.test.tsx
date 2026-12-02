@@ -205,14 +205,15 @@ describe("the reading pane", () => {
   /** A row's own button, by a line of its text. */
   const rowButton = (line: string) => screen.getAllByText(line)[0]?.closest("button") ?? null;
   const pane = () => screen.queryByRole("complementary", { name: "Reading pane" });
-  /** The pane at 1440 px; its head reads the issue's subscribers, and there are none. */
-  const wide = () => {
-    setWidth(1440);
+  /** A window `width` px wide, where the pane's or the peek's head reads the issue's
+   *  subscribers, and there are none. */
+  const at = (width: number) => {
+    setWidth(width);
     answerReads(["/api/v1/issues/:key/subscribers"], () => json([]));
   };
 
   test("INB-6 INB-48 from 1280 px a row is selected at once, and a click shows another in the pane", async () => {
-    wide();
+    at(1440);
     await draw("/");
     // The row and, where it is the one selected at once, the pane.
     await screen.findAllByText("Which release path?");
@@ -226,7 +227,7 @@ describe("the reading pane", () => {
   });
 
   test("INB-7 ?item= naming a row in folded Later opens Later and shows the row", async () => {
-    wide();
+    at(1440);
     await draw("/?item=snoozed", [
       ...ASKS,
       ask("snoozed", "Ship on Friday?", { snoozed_until: "2099-01-01T00:00:00Z" }),
@@ -238,7 +239,7 @@ describe("the reading pane", () => {
   });
 
   test("INB-47 a click on a row's avatar selects the row", async () => {
-    wide();
+    at(1440);
     await draw("/");
     await screen.findAllByText("Which release path?");
     const row = screen
@@ -249,7 +250,7 @@ describe("the reading pane", () => {
   });
 
   test("INB-62 a snooze from the pane keeps its row selected in folded Later while it is out", async () => {
-    wide();
+    at(1440);
     // The write stays out for the rest of the test.
     answerRequests(http.put("/api/v1/me/asks/:id/snooze", () => new Promise<Response>(() => {})));
     await draw("/?item=mine");
@@ -264,7 +265,7 @@ describe("the reading pane", () => {
   });
 
   test("INB-16 a selection on ?group=priority keeps the Priority bands", async () => {
-    wide();
+    at(1440);
     await draw("/?group=priority");
     await userEvent.click(rowButton("Is the retry fixed?") as HTMLElement);
     expect(headerOf("Which release path?")?.textContent).toContain("No priority");
@@ -278,7 +279,7 @@ describe("the reading pane", () => {
   const key = (name: string) => press(appKeymap, name);
   /** The pane at 1440 px, where a step to an issue's ask reads the issue, which stays pending. */
   const wideStepping = () => {
-    wide();
+    at(1440);
     holdReads("/api/v1/issues/:key", "/api/v1/issues/:key/comments");
   };
 
@@ -320,7 +321,7 @@ describe("the reading pane", () => {
   });
 
   test("INB-112 o follows the pane head's Open page", async () => {
-    wide();
+    at(1440);
     await draw("/");
     await screen.findAllByText("Which release path?");
     const openLink = () => pane()?.querySelector<HTMLElement>("[data-inbox-owner]") ?? null;
@@ -375,40 +376,22 @@ describe("the reading pane", () => {
     }
   });
 
-  /** The peek, below 1280 px, where the head reads the issue's subscribers, and there are none. */
+  /** The peek, below 1280 px. */
   const peek = () => screen.queryByRole("dialog", { name: "Reading pane" });
-  const narrow = (width = 1024) => {
-    setWidth(width);
-    answerReads(["/api/v1/issues/:key/subscribers"], () => json([]));
-  };
-  /** The peek, once it is open. */
-  const openPeek = async () => {
-    await waitFor(() => peek() !== null);
-    return peek() as HTMLElement;
-  };
 
   test("INB-127 INB-304 under 1280 px there is no pane and no row is selected; a click opens the row in the peek, and Back to the Inbox list closes it", async () => {
-    narrow();
+    at(1024);
     await draw("/");
     await screen.findByText("Which release path?");
     expect(pane()).toBeNull();
     expect(peek()).toBeNull();
     expect(document.querySelectorAll('[aria-current="true"]')).toHaveLength(0);
     await userEvent.click(rowButton("Is the retry fixed?") as HTMLElement);
-    const opened = await openPeek();
+    const opened = await screen.findByRole("dialog", { name: "Reading pane" });
     expect(within(opened).getAllByText("Is the retry fixed?").length).toBeGreaterThan(0);
     expect(rowButton("Is the retry fixed?")?.getAttribute("aria-current")).toBe("true");
     await userEvent.click(within(opened).getByRole("button", { name: "Back to the Inbox list" }));
     await waitFor(() => peek() === null);
     expect(document.querySelectorAll('[aria-current="true"]')).toHaveLength(0);
-  });
-
-  test("INB-304 Escape closes the peek", async () => {
-    narrow(390);
-    await draw("/");
-    await userEvent.click(rowButton("Which release path?") as HTMLElement);
-    await openPeek();
-    await userEvent.keyboard("{Escape}");
-    await waitFor(() => peek() === null);
   });
 });

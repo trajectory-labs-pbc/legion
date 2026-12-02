@@ -1,8 +1,8 @@
 import { EmptyState } from "@legion/ui/blocks/states";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@legion/ui/components/sheet";
+import { Sheet, SheetContent, SheetTitle } from "@legion/ui/components/sheet";
 import { cn } from "@legion/ui/lib/utils";
 import { InboxIcon } from "lucide-react";
-import { type ComponentType, type ReactNode, useRef } from "react";
+import { type ComponentType, type ReactNode, useEffect, useRef } from "react";
 
 import { credentialsHoldEmptyList } from "@/data/inbox/empty-list";
 import { useInboxList } from "@/data/inbox/list";
@@ -94,6 +94,11 @@ export function InboxView({
         viewer={viewer}
       />
     );
+  // The peek's last row, so the peek fades out with it rather than empty.
+  const lastReading = useRef<ReactNode>(null);
+  useEffect(() => {
+    if (reading !== null) lastReading.current = reading;
+  });
   const empty =
     list.state === "ready" && list.data.groups.length === 0
       ? emptyList({
@@ -184,12 +189,14 @@ export function InboxView({
           open={reading !== null}
         >
           <SheetContent
-            className="w-full max-w-120 gap-0 overflow-y-auto p-3 pt-12 sm:max-w-120"
+            className="w-full max-w-120 gap-0 pt-12 sm:max-w-120"
             closeLabel="Back to the Inbox list"
           >
             <SheetTitle className="sr-only">Reading pane</SheetTitle>
-            <SheetDescription className="sr-only">The row you opened.</SheetDescription>
-            {reading}
+            {/* The row scrolls under the band of the close control, which stays in view. */}
+            <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+              {reading ?? lastReading.current}
+            </div>
           </SheetContent>
         </Sheet>
       )}

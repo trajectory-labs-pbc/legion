@@ -282,10 +282,14 @@ test("the new Inbox's j, k and arrows move the pane's row from 1280 px, and the 
   expect(rowTop).toBeGreaterThanOrEqual(headerBottom - 1);
   await keep(page, testInfo, "list-keys-1440");
 
-  // Under 1280 px the pane goes, and j moves the focus to a row instead (the unit tests hold the
-  // rest of that case).
+  // Under 1280 px the pane goes and its row stays open in the peek; once the peek is closed, j
+  // moves the focus to a row instead (the unit tests hold the rest of that case).
   await page.setViewportSize({ height: 900, width: 1024 });
   await expect(page.getByRole("complementary", { name: "Reading pane" })).toHaveCount(0);
+  const peek = page.getByRole("dialog", { name: "Reading pane" });
+  await expect(peek).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(peek).toHaveCount(0);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press("j");
   await expect(main(page).locator('[data-slot="list-row-content"]').first()).toBeFocused();

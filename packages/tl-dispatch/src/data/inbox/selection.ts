@@ -44,7 +44,6 @@ export function useSnoozing(): [ReadonlySet<string>, (askId: string, live: boole
 export interface ReadingPaneSelection {
   /** The selected row's id, or undefined while none is. */
   selectedId: string | undefined;
-  select: (id: string) => void;
   /** The reader's pick of a row: from 1280 px `select`; below it, opens the row in the peek as a
    *  new history entry, so the browser's Back closes it. */
   open: (id: string) => void;
@@ -110,7 +109,8 @@ export function useReadingPaneSelection({
     candidates,
     columns: paneShown,
     filter: { ...address, group: address.group === "needs-you" ? undefined : address.group },
-    // The peek's next row and its "This item left your Inbox." line come with the split view.
+    // A row that leaves the peek closes it for now; the next row in its place and the "This item
+    // left your Inbox." line come with the split view.
     leftByReader: () => false,
     onOpenRowLeft: () => undefined,
     listRef,
@@ -123,14 +123,14 @@ export function useReadingPaneSelection({
   });
   return {
     selectedId: selection.id,
-    select: selection.select,
     open: selection.open,
     close: selection.close,
     step: selection.step,
     selectedRow: selection.selectedRow,
     subject: selection.showing(listed),
     onAnswered: (askId) => {
-      if (paneShown && selection.selectedNow.current === askId) {
+      // As upstream's: in the pane or the peek, the next row takes the answered one's place.
+      if (selection.selectedNow.current === askId) {
         selection.select(selection.nextAfterSelected());
       }
     },
