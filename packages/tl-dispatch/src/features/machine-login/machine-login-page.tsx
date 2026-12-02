@@ -68,7 +68,7 @@ function SignInConsent({
                 </Label>
                 <p
                   className={textVariants({
-                    className: "mt-1 ml-6 text-pretty",
+                    className: "mt-1 ml-6",
                     size: "caption",
                     tone: "muted",
                   })}
@@ -82,7 +82,7 @@ function SignInConsent({
           })}
         </fieldset>
       )}
-      <p className={textVariants({ className: "text-pretty", weight: "medium" })}>
+      <p className={textVariants({ weight: "medium" })}>
         {asked.length === 0 ? "Approving" : "Whatever is ticked, approving"} lets this session or
         tool write in Dispatch and work on Envoy as its own session within your projects, and it
         reads no secret{asked.length === 0 ? "." : `; ${ACT_AS_YOU.label} adds acting as you.`}
