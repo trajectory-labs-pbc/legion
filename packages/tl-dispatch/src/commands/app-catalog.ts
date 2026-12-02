@@ -1,8 +1,10 @@
 import {
+  ArrowRightIcon,
   CheckCheckIcon,
   ChevronsDownIcon,
   EyeIcon,
   FileTextIcon,
+  FlagIcon,
   FolderIcon,
   KeyboardIcon,
   KeyRoundIcon,
@@ -11,8 +13,6 @@ import {
   PanelRightIcon,
   PlusIcon,
   SearchIcon,
-  SparklesIcon,
-  Undo2Icon,
 } from "lucide-react";
 import { navCommandDefinitions } from "./destinations";
 import { COMMAND_GROUPS } from "./groups";
@@ -101,20 +101,8 @@ export const APP_CONTEXTS = [
         group: COMMAND_GROUPS.layout,
       },
       { name: "sign-out", label: "Sign out", icon: LogOutIcon },
-      // Until the Inbox's last pull request: each shows only while it applies (R16). A label
-      // has four words at most, so R16's "Leave the new Inbox preview" drops "new".
-      {
-        name: "preview-inbox",
-        label: "Preview the new Inbox",
-        icon: SparklesIcon,
-        group: COMMAND_GROUPS.layout,
-      },
-      {
-        name: "leave-inbox-preview",
-        label: "Leave the Inbox preview",
-        icon: Undo2Icon,
-        group: COMMAND_GROUPS.layout,
-      },
+      // Opens the dialog that lists every flag of the fork's app (R16).
+      { name: "flags", label: "Flags", icon: FlagIcon, group: COMMAND_GROUPS.layout },
     ],
   },
   {
@@ -123,6 +111,51 @@ export const APP_CONTEXTS = [
     parent: "global",
     scope: "inbox",
     commands: [
+      // Upstream's list keys, at upstream's meanings. Moving is what a key is for, so the palette
+      // lists none of the moves.
+      {
+        name: "next-row",
+        label: "Next row",
+        keys: ["j"],
+        hideFrom: ["palette"],
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "previous-row",
+        label: "Previous row",
+        keys: ["k"],
+        hideFrom: ["palette"],
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "next-row-arrow",
+        label: "Move down the list",
+        keys: ["ArrowDown"],
+        hideFrom: ["palette"],
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "previous-row-arrow",
+        label: "Move up the list",
+        keys: ["ArrowUp"],
+        hideFrom: ["palette"],
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "open-row",
+        label: "Open the row's page",
+        keys: ["o"],
+        icon: ArrowRightIcon,
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "back-to-row",
+        label: "Back to the row",
+        keys: ["Escape"],
+        hideFrom: ["palette"],
+        inEditable: true,
+        group: COMMAND_GROUPS.list,
+      },
       {
         name: "show-more",
         label: "Show more rows",

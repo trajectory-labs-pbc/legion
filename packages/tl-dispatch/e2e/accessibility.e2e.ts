@@ -76,6 +76,7 @@ async function seedMachineLogin(): Promise<void> {
   const record: RecordResponse = {
     approver: "alice",
     decided: null,
+    dispatch_scopes: null,
     enrollment: null,
     expires_at: new Date(Date.now() + 60 * 60_000).toISOString(),
     identifiers: ["worker-7.example.com"],
@@ -115,6 +116,9 @@ const onInbox = {
   prepare: seedAsk,
   ready: (page: Page) => [heading(page, "Inbox"), page.getByText(ASK).first()],
 };
+// On a phone the Inbox draws upstream's own bar in place of the compact header (INB-391), so the
+// header and its drawer are read on another page of the shell.
+const onAnswers = { href: "/answers", ready: (page: Page) => [heading(page, "Answered by you")] };
 async function signOutFromMenu(page: Page): Promise<void> {
   await page.getByRole("button", { name: /^Dispatch, signed in as / }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
@@ -140,9 +144,9 @@ const regions: readonly Region[] = [
       await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
     },
   },
-  { ...onInbox, name: "compact header", selector: `${SHELL} > header`, viewport: PHONE },
+  { ...onAnswers, name: "compact header", selector: `${SHELL} > header`, viewport: PHONE },
   {
-    ...onInbox,
+    ...onAnswers,
     name: "navigation drawer",
     selector: '[role="dialog"]',
     viewport: PHONE,

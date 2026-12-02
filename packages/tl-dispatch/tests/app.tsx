@@ -16,9 +16,18 @@ export { pages };
 /** The page and route the app's route map gives an address. */
 export const { pageAt } = createRouteTree<PageLayout, (typeof pages)[number]>(pages);
 
+/** The app's pages, with `inbox` drawn as the Inbox page. */
+function pagesWithInbox(inbox: ReactNode) {
+  return pages.map((page) =>
+    page.id === "inbox"
+      ? { ...page, routes: { ...page.routes, home: { ...page.routes.home, element: inbox } } }
+      : page
+  );
+}
+
 /**
  * Draws `element` with the app's providers: its query client, a router held at `path` (`move`
- * takes it elsewhere) and the app's pages.
+ * takes it elsewhere) and the app's pages, with `inbox`, when given, drawn as the Inbox page.
  */
 export function renderApp(
   element: ReactNode,
@@ -26,12 +35,15 @@ export function renderApp(
     path = "/",
     client = new QueryClient(),
     move,
-  }: { path?: string; client?: QueryClient; move?: Move } = {}
+    inbox,
+  }: { path?: string; client?: QueryClient; move?: Move; inbox?: ReactNode } = {}
 ) {
   return render(
     <QueryClientProvider client={client}>
       <MemoryNavigationProvider move={move} path={path}>
-        <RouteProvider pages={pages}>{element}</RouteProvider>
+        <RouteProvider pages={inbox === undefined ? pages : pagesWithInbox(inbox)}>
+          {element}
+        </RouteProvider>
       </MemoryNavigationProvider>
     </QueryClientProvider>
   );

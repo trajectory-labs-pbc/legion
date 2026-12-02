@@ -28,16 +28,16 @@ describe("EmptyState", () => {
     expect(state?.getAttribute("role")).toBeNull();
   });
 
-  it.each([
-    undefined,
-    false,
-  ])("draws no icon and no action, nor their wrappers, for %p", (empty) => {
-    const { container } = render(
-      <EmptyState action={empty} description="Nothing here." icon={empty} title="Nothing" />
-    );
-    expect(container.querySelector("[aria-hidden]")).toBeNull();
-    expect(container.querySelector("[data-slot=empty-state] > div")).toBeNull();
-  });
+  it.each([undefined, false])(
+    "draws no icon and no action, nor their wrappers, for %p",
+    (empty) => {
+      const { container } = render(
+        <EmptyState action={empty} description="Nothing here." icon={empty} title="Nothing" />
+      );
+      expect(container.querySelector("[aria-hidden]")).toBeNull();
+      expect(container.querySelector("[data-slot=empty-state] > div")).toBeNull();
+    }
+  );
 });
 
 describe("ErrorState", () => {

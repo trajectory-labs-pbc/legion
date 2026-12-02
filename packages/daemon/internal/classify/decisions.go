@@ -1484,24 +1484,6 @@ func FirstConflictReadWaits(pr record.PullRequest) bool {
 	return pr.ConflictRead != nil && pr.ConflictRead.Head == pr.HeadSHA
 }
 
-// MergeStateFact is the kind of fact that asks whether GitHub's merge state is read for a pull
-// request (MergeStateReadOwed). Workflow's askMergeState names it from the fact it applied, and
-// workflow's basePush names MergeStateFactBasePush for each pull request its walk recorded the
-// push on.
-type MergeStateFact int
-
-const (
-	// MergeStateFactOther is a fact that moves neither the head nor the base: a review, a CI
-	// settlement, a push to the pull request's branch, whose synchronize is the fact that moves
-	// the head.
-	MergeStateFactOther MergeStateFact = iota
-	// MergeStateFactHeadMove is a fact that moves the pull request's head or opens it at one: the
-	// pull request opened or reopened, a synchronize.
-	MergeStateFactHeadMove
-	// MergeStateFactBasePush is a push to the base branch the pull request sits on.
-	MergeStateFactBasePush
-)
-
 // MergeForwardStands says whether a merge forward is asked, and stands, where issue stands, on
 // line, the phases its task walks (the workflow's Walk.Line: one for each step, then retro and
 // merging; phase.Order for an issue with no plan rows): implementing, where the work already is,
@@ -1530,90 +1512,42 @@ func MergeForwardStands(issue record.Issue, line []phase.Phase) bool {
 	return at == phase.Implementing && implementing >= 0 || implementing >= 0 && here > implementing
 }
 
-// MergeStateReadOwed is the gate of the read of GitHub's merge state for an issue's open pull
-// request (workflow's mergeStateOwed, which both a fact of one pull request reads by, to queue the
-// ladder behind daemon's readMergeState, and a base push reads by for each pull request on the
-// base, to queue that base's batch of reads, daemon's queueBaseMergeStates): whether a fact of
-// kind fact asks for it, for an issue whose task walks line. Each of two reasons asks, and one is
-// enough:
-//
-//   - The fact moves the head, and a merge forward stands where the issue stands
-//     (MergeForwardStands, dispatch://INFRA-4374 R0): implementing, or a phase after it on the
-//     task's line. GitHub runs no checks on a head that conflicts with its base, so without a read
-//     a conflicting push stands with no CI and nobody is told; the read that finds the head
-//     CONFLICTING is the first of the two reads that confirm a conflict (R2).
-//   - The fact is a push to the base, and the issue stands in a phase after implementing on the
-//     task's line. GitHub sends no event of the pull request while it computes whether the head
-//     still merges into the moved base. In merging the merge is next (record.ConflictMergeNext),
-//     so a conflict there is acted on at once (R0). Where the merge comes next before merging
-//     (MergeComesNext: retro, or accepting where no step of the task follows the acceptance) it
-//     is recorded for the move into merging (cybermonklabs/legion#4979). Elsewhere, without a
-//     read, the record would keep the state the read before the push left: a record read
-//     `blocked` while GitHub answered DIRTY, because no read followed the base push (INFRA-4315,
-//     dispatch://INFRA-4374/spec#b-r4). A base push reads nothing for an issue in implementing or
-//     before it: there the head the implementer pushes next is read, by the reason above.
-//
-// Every other fact asks nothing here, and so does a head move or a base push of an issue outside
-// those phases. The third reason a read is owed is not the gate's: the issue's review round
-// waiting on GitHub's answer about the head, whatever the fact - an approval that stands on a head
-// GitHub has answered nothing for, or a state that does not end its round (RoundWaitsOnMergeState),
-// or a head whose first conflicting read waits for its second (workflow's reviewRound,
-// round.waitsOnMergeState). Only the engine works out the round, so workflow's mergeStateOwed adds
-// that reason, and works the round out only for a fact the gate owes no read for.
-func MergeStateReadOwed(issue record.Issue, line []phase.Phase, fact MergeStateFact) bool {
-	switch fact {
-	case MergeStateFactHeadMove:
-		return MergeForwardStands(issue, line)
-	case MergeStateFactBasePush:
-		return MergeForwardStands(issue, line) && record.StandsAt(issue) != phase.Implementing
-	}
-	return false
+// ConflictDefersForRound reports whether the issue stands in testing or reviewing, the tester's
+// and the reviewer's rounds, which a confirmed conflict does not interrupt. A hold counts as the
+// phase it is held from (record.StandsAt). Entry to either phase withdraws the implementer's
+// earlier merge-forward ask, even one that would otherwise stand (workflow's mergeForwardOnEntry
+// and withdrawUnowed). ConflictNeedsMerge requests no merge in either phase, except for an issue
+// in reviewing itself, not held from it, after a technical handoff at the conflicting head
+// (ReviewedConflictingHead): ConflictNeedsMerge reads that case before this one and decides it
+// with technicalReviewNeedsMerge.
+func ConflictDefersForRound(issue record.Issue) bool {
+	at := record.StandsAt(issue)
+	return at == phase.Testing || at == phase.Reviewing
 }
 
-// ConflictNeedsMerge is R0's decision on a confirmed conflict (dispatch://INFRA-4374 R0): why the
-// head that conflicts with its base must be merged forward now, or "" when nothing needs that yet,
-// and the conflict is recorded and nothing else is done. line is the phases the issue's task walks
-// (the workflow's Walk.Line: one for each step, then retro and merging). The reasons are read in
-// this order, and the first that holds is the answer:
+// ConflictNeedsMerge gives the reason to merge a confirmed conflict forward now, or an empty
+// reason to leave it on record. line is the phases the issue's task walks (the workflow's
+// Walk.Line), reviewer is the reviewer's phase row (nil reads as no technical handoff), and green
+// is the contexts green on the head, sorted (GreenContexts). The first case that holds, in this
+// order, is the answer:
 //
-//   - record.ConflictMergeNext: the issue stands in merging, or is held from it. The merge is the
-//     merger's next step, GitHub merges no head that conflicts with its base, and the merger merges
-//     the base forward itself (record.MergeForwardAsker, cybermonklabs/legion#4979).
-//   - "": the merge comes next for the issue before merging (MergeComesNext): it stands in retro,
-//     or in accepting where no step of its task follows the acceptance, or is held from one of
-//     them. Every step of the task has run, so the conflict waits for merging, where the merger
-//     resolves it (workflow's mergeForwardOnEntry), rather than going back to the implementer
-//     (cybermonklabs/legion#4979). Neither the architect's acceptance nor retro needs a head that
-//     merges, so nothing there waits on the merge forward. In accepting where a tester or a
-//     reviewer step follows the acceptance, the reasons below decide, as in testing and
-//     reviewing: that step still needs a head the base's checks run on.
-//   - record.ConflictRulesUnread: the daemon could not read the base's rules (rules nil, or
-//     rules.Unread set). It cannot tell whether every check the base requires passed, so it acts
-//     at once, which is never later than a daemon that acted on every conflicting read. GitHub's
-//     refusal of rulesets to a plan that has none is no failed read: it reads as no rules
-//     (record.BaseRules).
-//   - record.ConflictRequiresCurrent: a ruleset of the base requires a pull request to be current
-//     with it (rules.Strict), so the head cannot merge whatever its checks say until the base is
-//     merged into it.
-//   - record.ConflictCheckNotGreen: a context the base requires (rules.Required) is not green on
-//     the head (green, which is GreenContexts of the pull request). GitHub runs no checks on a
-//     head that conflicts with its base, so a required check that has not passed there never
-//     will: only a merge forward gives it a head to run on. A check still running reads as not
-//     green too, since the record holds a run only once the head's CI settles, and R0 acts at
-//     once rather than wait for it.
-//
-// Otherwise every check the base requires is green on the head and no rule requires the head to
-// be current: the step the issue stands at goes on at that head, and the merge forward waits for
-// the step that needs it, the issue's move into merging, where record.ConflictMergeNext holds.
-//
-// It is pure, so the engine, which acts on the answer (workflow's mergeability and mergeForward),
-// and any reader of the record decide alike. green is the caller's, so the engine, which logs the
-// contexts green on the head when nothing needs a merge yet, reads them once.
-func ConflictNeedsMerge(issue record.Issue, line []phase.Phase, rules *record.BaseRules, green []string) record.ConflictWhy {
+//   - Merging, or held from it: record.ConflictMergeNext. The merger merges the base forward.
+//   - Reviewing, not held, after a technical handoff at the conflicting head
+//     (ReviewedConflictingHead): technicalReviewNeedsMerge gives the answer.
+//   - Testing and reviewing otherwise (ConflictDefersForRound), retro, and an acceptance that no
+//     step of the task follows (MergeComesNext): empty. The round goes on at this head, or the
+//     merger merges the base forward once the issue reaches merging.
+//   - Every other phase needs a head that merges: record.ConflictRulesUnread when the base's
+//     rules are unread, record.ConflictRequiresCurrent when a rule requires the head to be
+//     current with the base, record.ConflictCheckNotGreen when a required context is not in
+//     green, and empty when none of these holds.
+func ConflictNeedsMerge(issue record.Issue, line []phase.Phase, pr *record.PullRequest, reviewer *record.PhaseRow, rules *record.BaseRules, green []string) record.ConflictWhy {
 	switch {
 	case record.StandsIn(issue, phase.Merging):
 		return record.ConflictMergeNext
-	case MergeComesNext(issue, line):
+	case issue.Phase == phase.Reviewing && ReviewedConflictingHead(reviewer, pr):
+		return technicalReviewNeedsMerge(pr, rules)
+	case ConflictDefersForRound(issue), MergeComesNext(issue, line):
 		return ""
 	case rules == nil || rules.Unread != "":
 		return record.ConflictRulesUnread
@@ -1628,10 +1562,57 @@ func ConflictNeedsMerge(issue record.Issue, line []phase.Phase, rules *record.Ba
 	return ""
 }
 
+// technicalReviewNeedsMerge is ConflictNeedsMerge's answer in reviewing after a technical handoff
+// at the conflicting head pr stands at (ReviewedConflictingHead). The first case that holds, in
+// this order, is the answer:
+//
+//   - The read does not show concluded checks (record.HeadChecksConcluded): empty, whatever the rules.
+//   - The base's rules are unread: record.ConflictRulesUnread.
+//   - A required check has no result on this head, neither a check run nor a commit status
+//     (hasCheckResultAtHead): record.ConflictCheckNotGreen.
+//   - Otherwise: empty. A strict rule, or a required check that failed on this head, does not
+//     request a merge after the handoff.
+func technicalReviewNeedsMerge(pr *record.PullRequest, rules *record.BaseRules) record.ConflictWhy {
+	switch {
+	case pr.HeadChecks != record.HeadChecksConcluded:
+		return ""
+	case rules == nil || rules.Unread != "":
+		return record.ConflictRulesUnread
+	}
+	for _, required := range rules.Required {
+		if !hasCheckResultAtHead(pr, required) {
+			return record.ConflictCheckNotGreen
+		}
+	}
+	return ""
+}
+
+// ReviewedConflictingHead reports a technical handoff at the current open, conflicting head
+// without a decision that advances or returns the review.
+func ReviewedConflictingHead(reviewer *record.PhaseRow, pr *record.PullRequest) bool {
+	return reviewer != nil && pr != nil && pr.State == record.PullRequestOpen && ConflictRound(*pr) &&
+		reviewer.HandoffRecord != "" && reviewer.HandoffCommit == pr.HeadSHA &&
+		(reviewer.Decision == nil || reviewer.Decision.State == "")
+}
+
+func hasCheckResultAtHead(pr *record.PullRequest, required string) bool {
+	for _, run := range pr.CheckRuns {
+		if run.Name == required && run.Head == pr.HeadSHA {
+			return true
+		}
+	}
+	for _, status := range pr.Statuses {
+		if status.Context == required && status.StampedWith(pr.HeadSHA) {
+			return true
+		}
+	}
+	return false
+}
+
 // MergeComesNext says whether the merge is the next step for issue, whose task walks line (one
 // phase for each step, then retro and merging): the issue stands in its retro or its merge, or in
-// accepting where no step of the task follows the acceptance, or is held from one of them
-// merges. In the default steps these are accepting, retro and merging. In merging the merger
+// accepting where no step of the task follows the acceptance, or is held from one of them. In
+// the default steps these are accepting, retro and merging. In merging the merger
 // merges the base forward itself, and before it the conflict waits for merging
 // (ConflictNeedsMerge, cybermonklabs/legion#4979). Where a step of the task follows the
 // acceptance, that step runs at the head before the merge, as a tester or a reviewer does after
@@ -1688,19 +1669,9 @@ func GreenContexts(pr record.PullRequest) []string {
 	return once
 }
 
-// ConflictRound says whether a backward move made now is a round a conflict with the base caused:
-// the record holds the pull request's own recorded head in a confirmed conflict
-// (record.PullRequest.ConflictingHead, which only the second CONFLICTING read of that head writes,
-// workflow's mergeability), whatever fact is making the move. The exemption keys on that mark
-// rather than on the cause, because every way back out of a conflicting head is the same round of
-// work - a reviewer's request for changes, a tester's fail, a worker's backward move to any
-// earlier step of its task - and what the conflict needs is the one forward merge, which the
-// implementer makes. That merge moves
-// the recorded head, the mark no longer equals it, and the next rejection counts, which is how the
-// exemption ends without a write of its own. The same mark is what says a head needs merging
-// forward before it can merge at all: an approval of it ends its review round (workflow's
-// reviewRound), and a move into accepting, retro or merging at it asks for the merge forward
-// (workflow's mergeForwardOnEntry).
+// ConflictRound reports a confirmed conflict at the current head. The second conflicting read
+// marks the head, and a mergeable read clears it. The review and the merge on phase entry use
+// this mark. The work-back count and the review cap instead use an open merge request.
 func ConflictRound(pr record.PullRequest) bool {
 	return pr.ConflictingHead != "" && pr.ConflictingHead == pr.HeadSHA
 }
@@ -1712,6 +1683,10 @@ const (
 	DesignGateApproved         DesignGateEventKind = "approved"
 	DesignGateChangesRequested DesignGateEventKind = "changes_requested"
 	DesignGateVersion          DesignGateEventKind = "version"
+	// DesignGateDigest is Dispatch's verdict on one version of the document (artifact.digest,
+	// dispatch://INFRA-6065): whether the approval of the document stands for that version. Only
+	// ApplyGateFact takes it; ApplyDesignGateEvent is the rule of a Dispatch that sends none.
+	DesignGateDigest DesignGateEventKind = "digest"
 )
 
 // ApplyDesignGateEvent updates a registered gate from one artifact observation, at mark: where
@@ -1726,9 +1701,31 @@ const (
 // at that version, read again (record.EventMark.Same), keeps the fuller of the two marks
 // (record.EventMark.Merged), so a read that gave only its time never takes the sequence the live
 // event gave.
+//
+// A step that stands open on an ancestor's approval, or waits on an ancestor's request
+// (record.DesignGate.Basis), changes as a step a person approved at the version registered
+// changes (R3 of dispatch://INFRA-3320): a newer version of the issue's own document, and a
+// review of it at the version registered or a later one, end the basis (record.CloseBasis,
+// record.EndPendingBasis) before the event applies as it does to any step. So a newer version
+// closes the step and falls back to the person's own approval the basis kept, never to the
+// version the basis opened; a changes request closes it and clears that approval too; and a
+// person's approval opens the step on that approval and leaves no basis behind. A review of an
+// earlier version, delivered late or twice, and a version the step already holds change nothing.
+//
+// This is the rule of a Dispatch that sends no verdict (version mode). A fact that may carry
+// Dispatch's verdict (dispatch://INFRA-6065) goes through ApplyGateFact, which applies this rule
+// unchanged to a row in version mode for a fact with no digest field, and as today's rules for a
+// review in hash mode.
 func ApplyDesignGateEvent(gate record.DesignGate, kind DesignGateEventKind, version int, mark record.EventMark) record.DesignGate {
+	registered := gate.LatestVersion
 	if version > gate.LatestVersion {
 		gate.LatestVersion = version
+	}
+	if gate.Basis != nil {
+		if version < registered || kind == DesignGateVersion && version == registered {
+			return gate
+		}
+		gate = record.EndPendingBasis(record.CloseBasis(gate))
 	}
 	switch kind {
 	case DesignGateApproved:
@@ -1749,28 +1746,34 @@ func clearChangesTold(gate record.DesignGate) record.DesignGate {
 	return gate
 }
 
-// LatestReview is the review the gate has applied last and the document version it reviewed: the
-// approval it records, else the changes request it records as told. The two never stand together
-// (ApplyDesignGateEvent), so whichever is set is the gate's newest applied review. ok is false
-// when the gate records no review at all.
+// LatestReview is the review a person gave of the issue's own document that the gate has applied
+// last, and the document version it reviewed: the person's approval it records
+// (record.DesignGate.ApprovedByPerson), else the changes request it records as told. The two never
+// stand together (ApplyDesignGateEvent), so whichever is set is the gate's newest applied review.
+// A step a basis opened records no review of the root's document by its approval: the person's
+// approval it kept apart (KeptPerson) is read instead, never the basis's version or its mark,
+// which is a place in the ancestor's event log. ok is false when the gate records no review at
+// all.
 func LatestReview(gate record.DesignGate) (record.EventMark, int, bool) {
-	switch {
-	case gate.ApprovedVersion != nil:
-		return gate.ApprovedMark, *gate.ApprovedVersion, true
-	case gate.ToldChangesVersion != nil:
+	if approval := gate.ApprovedByPerson(); approval != nil {
+		return approval.Mark, approval.Version, true
+	}
+	if gate.ToldChangesVersion != nil {
 		return gate.ToldChangesMark, *gate.ToldChangesVersion, true
 	}
 	return record.EventMark{}, 0, false
 }
 
 // StaleReview reports whether a review of version at mark is older than the review the gate has
-// already applied at that version: the person reviewed again after it, so this one changes no gate
-// state. It covers an approval delivered after the changes request that superseded it, and a
-// changes request delivered after a newer approval. A review Dispatch placed neither by sequence
-// nor by time against the recorded one is not stale (record.EventMark.After), which keeps the
-// earlier behaviour for marks a Dispatch did not give, and neither is the recorded review itself
-// (record.EventMark.Same): a read that gave only its time and the live event that carries its
-// sequence are one review, and the sequenced one completes what the gate records of it.
+// already applied at that version (LatestReview): the person reviewed again after it, so this one
+// changes no gate state. It covers an approval delivered after the changes request that
+// superseded it, and a changes request delivered after a newer approval. A review Dispatch placed
+// neither by sequence nor by time against the recorded one is not stale
+// (record.EventMark.After), which keeps the earlier behaviour for marks a Dispatch did not give,
+// and neither is the recorded review itself (record.EventMark.Same): a read that gave only its
+// time and the live event that carries its sequence are one review, and the sequenced one
+// completes what the gate records of it. On a step a basis opened, the review it is read against
+// is the person's own (KeptPerson) or the told changes request, never the basis.
 func StaleReview(gate record.DesignGate, version int, mark record.EventMark) bool {
 	recorded, reviewed, ok := LatestReview(gate)
 	return ok && reviewed == version && !mark.Same(recorded) && !mark.After(recorded)
@@ -1810,49 +1813,42 @@ func RecordChangesTold(gate record.DesignGate, version int, reason string, mark 
 	return gate
 }
 
-// ApprovalFollows reports whether the gate records an approval given after a review of version at
-// mark: an approval of a later version, or one of that version the review does not come after
-// (record.EventMark.After). A changes request that such an approval followed was answered by the
-// person's own approval, so nothing of it is left to tell.
-func ApprovalFollows(gate record.DesignGate, version int, mark record.EventMark) bool {
-	if gate.ApprovedVersion == nil {
+// ReviewSuperseded is the changes-request rule of the one answer to "is this recorded decision
+// still the person's current word": it reports whether gate records a person's approval given
+// after a review of version at mark — an approval of a later version, or one of that version the
+// review does not come after (record.EventMark.After). Such an approval is the person's decision
+// in the review's place, whichever approval request carried it, so nothing of the review is left
+// to tell or to act on. The approval read is the person's (record.DesignGate.ApprovedByPerson): a
+// basis's version is no answer a person gave. Every sender of a task or a notice about a person's
+// recorded decision, the news of an approved version included, reaches this rule through one
+// predicate, workflow's SupersedingApproval, which holds the rule for an approval itself and is
+// asked from the gates as the record holds them at that moment. That predicate's doc lists the
+// guards that choose which of the two rules is asked of a decision.
+//
+// An approval request the ask mirror holds is asked the same way (workflow's requestStands, the
+// one other caller, since a request is the architect's and no person's decision): the mirror
+// records no version for a request, and Dispatch moves an open request to each new version of its
+// document at that version's own place in the log (ask.edited), so a request whose newest event
+// the approval does not follow asked for no version above the approved one, and is asked at the
+// approved version and that event's mark. So when two requests are made for one version and the
+// approval lands on the second, the first, still open on the mirror, is answered by it. A changes
+// request a daemon of an earlier release kept records no version either, and is asked the same
+// way, at the approved version and its own mark (workflow's SupersedingApproval).
+func ReviewSuperseded(gate record.DesignGate, version int, mark record.EventMark) bool {
+	approval := gate.ApprovedByPerson()
+	if approval == nil {
 		return false
 	}
-	approved := *gate.ApprovedVersion
-	return approved > version || approved == version && !mark.After(gate.ApprovedMark)
+	return approval.Version > version || approval.Version == version && !mark.After(approval.Mark)
 }
 
-// DesignApprovalStands reports whether the approval a news item names, of version to of the
-// document artifact, is still the person's current word: the gate's row for the item's step holds
-// that document, and its approved version is to. It is the approval case of the question
-// ApprovalFollows answers for a review — is this recorded decision still the person's current
-// word — asked when a task that names the decision is sent, not when it was composed. Where the
-// step now records another document (a registration that named one since), a later approval has
-// replaced the one the item names, or a changes request has cleared it (ApplyDesignGateEvent), the
-// item would tell the holder of a version that is no longer the person's word. A new version that
-// closed the gate since leaves it standing: the gate keeps that approval as the version a person
-// approved below the latest. It is named for the design gate because ApprovalStands already
-// answers the pull request's question of a review.
-func DesignApprovalStands(gate record.DesignGate, artifact string, to int) bool {
-	return gate.ArtifactID == artifact && gate.ApprovedVersion != nil && *gate.ApprovedVersion == to
-}
-
-// DesignGateOpen reports whether a human approved the gate's current document version. It
-// answers one step's question; the deployment's whole list is DesignGatesOpen. It is
-// record.GateOpen, where the rule lives because the record package needs it too and may not read
-// this one, and it keeps its name here because every decision in this file is named this way.
+// DesignGateOpen reports whether an approval stands on the gate's current document version: a
+// human's, or the ancestor's approval a basis opened the step on. It answers one step's
+// question; the deployment's whole list is DesignGatesOpen. It is record.GateOpen, where the rule
+// lives because the record package needs it too and may not read this one, and it keeps its name
+// here because every decision in this file is named this way.
 func DesignGateOpen(gate record.DesignGate) bool {
 	return record.GateOpen(gate)
-}
-
-// RequiredSteps is the steps a root must hold an open gate at before its tree works: the steps
-// it is given, in their order, or the single step spec when it is given none. It is
-// record.RequiredSteps, where the rule lives because the record package needs it too and may not
-// read this one, and it keeps its name here because every reader of a step list in this file
-// reads it through this name. It takes no rows, so a caller that holds a root's rows gives it
-// TreeSteps' answer.
-func RequiredSteps(configured []record.DesignStep) []record.DesignStep {
-	return record.RequiredSteps(configured)
 }
 
 // TreeSteps is the steps one tree is gated on: the steps the deployment gates, and criteria
@@ -1860,14 +1856,14 @@ func RequiredSteps(configured []record.DesignStep) []record.DesignStep {
 // `gates.design` names the steps every root must register, any step a root registers holds its
 // tree, a criteria row exists only by the architect's registration, and a row kept after a switch
 // to `gates.design: off` gates nothing. It is record.TreeSteps, where the rule lives because the
-// record package needs it too and may not read this one, and it keeps its name here as
-// RequiredSteps does.
+// record package needs it too and may not read this one, and it keeps its name here because every
+// decision in this file is named this way.
 func TreeSteps(configured []record.DesignStep, gates map[record.DesignStep]record.DesignGate) []record.DesignStep {
 	return record.TreeSteps(configured, gates)
 }
 
 // DesignGatesOpen reports whether gates, every design gate an issue holds by its step, lets the
-// tree's work run: no required step (RequiredSteps over TreeSteps) holds the work. A required
+// tree's work run: no required step (record.TreeGate.Required) holds the work. A required
 // step with no row holds the work, as an unregistered gate always has, and since a root always
 // requires at least one step, an issue holding no row at all is held too. A row of a step the
 // tree is not gated on is read by nothing here: it is kept as the record of a step gated before,
@@ -1881,7 +1877,7 @@ func DesignGatesOpen(configured []record.DesignStep, gates map[record.DesignStep
 	return record.TreeGate{Steps: configured, Rows: gates}.Open()
 }
 
-// FirstClosedStep is the first required step (RequiredSteps over TreeSteps) whose gate is not
+// FirstClosedStep is the first required step (record.TreeGate.Required) whose gate is not
 // open, in the configured order with a registered criteria row after the deployment's steps,
 // with the row it holds — the zero row when it holds none, which is the step nobody has
 // registered. ok is false when every required step is open, which is DesignGatesOpen.
@@ -1891,7 +1887,7 @@ func DesignGatesOpen(configured []record.DesignStep, gates map[record.DesignStep
 // person is being asked about is another question, since nobody can be asked about a document
 // the record does not know, and the wait reads its own rule for it (StandingGate).
 func FirstClosedStep(configured []record.DesignStep, gates map[record.DesignStep]record.DesignGate) (record.DesignStep, record.DesignGate, bool) {
-	for _, step := range RequiredSteps(TreeSteps(configured, gates)) {
+	for _, step := range (record.TreeGate{Steps: configured, Rows: gates}).Required() {
 		if gate, ok := gates[step]; !ok || !DesignGateOpen(gate) {
 			return step, gate, true
 		}
@@ -1900,7 +1896,7 @@ func FirstClosedStep(configured []record.DesignStep, gates map[record.DesignStep
 }
 
 // StandingGate is the gate a person is being asked about: the row of the first required step
-// (RequiredSteps over TreeSteps), in the configured order with a registered criteria row after
+// (record.TreeGate.Required), in the configured order with a registered criteria row after
 // the deployment's steps, that is closed and has a row. That is a different question from which
 // step holds the tree's work (FirstClosedStep), which a step nobody has registered also holds:
 // such a step names no document, so nobody can be asked about it, and the wait it raised would
@@ -1919,13 +1915,30 @@ func FirstClosedStep(configured []record.DesignStep, gates map[record.DesignStep
 //
 // Everything a root's wait is built from reads this one rule: the document its approval requests
 // are counted on (workflow's gateRequestArtifact), the wait it records (waitSubject) and the step
-// its resume speaks of (gateInQuestion).
+// its resume speaks of (stepInQuestion).
 func StandingGate(configured []record.DesignStep, gates map[record.DesignStep]record.DesignGate) (record.DesignGate, bool) {
+	return standingGateBy(configured, gates, DesignGateOpen)
+}
+
+// StandingGateTold is StandingGate over the standing each row last told (record.ToldStanding)
+// rather than over DesignGateOpen: the two differ only while a row owes Dispatch's digest
+// (dispatch://INFRA-6065 R3), when the row reads closed to every reader that holds work on it, the
+// merger's start hold among them (the outbox's readGateSnapshot), and its told standing stays as
+// it was. Every reader that tells the tree's standing reads it (workflow's putGateTold), so a fill
+// window tells nobody, and a member is never told the gate opened while the hold still holds its
+// merger past that window, nor left untold when the hold lets it go.
+func StandingGateTold(configured []record.DesignStep, gates map[record.DesignStep]record.DesignGate) (record.DesignGate, bool) {
+	return standingGateBy(configured, gates, record.ToldStanding)
+}
+
+// standingGateBy is the rule of StandingGate and StandingGateTold, with open the reader of each
+// row's standing.
+func standingGateBy(configured []record.DesignStep, gates map[record.DesignStep]record.DesignGate, open func(record.DesignGate) bool) (record.DesignGate, bool) {
 	if len(configured) == 0 {
 		return record.DesignGate{}, false
 	}
-	for _, step := range RequiredSteps(TreeSteps(configured, gates)) {
-		if gate, ok := gates[step]; ok && !DesignGateOpen(gate) {
+	for _, step := range (record.TreeGate{Steps: configured, Rows: gates}).Required() {
+		if gate, ok := gates[step]; ok && !open(gate) {
 			return gate, true
 		}
 	}

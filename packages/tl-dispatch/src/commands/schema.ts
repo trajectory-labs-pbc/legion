@@ -222,15 +222,20 @@ export interface CommandSpec {
   command: CatalogCommand;
   label: string;
   enabled: boolean;
+  /** The gate read at the press (`CommandState.when`). */
+  when?: () => boolean;
   run: () => void;
 }
 
 /** A context's specs: each of its commands once, in the catalog's order. */
 export type CommandSpecs = readonly CommandSpec[];
 
+/** Whether the command can run now: its gate, then what the press shows. */
+export const canRun = (spec: CommandSpec): boolean => spec.enabled && spec.when?.() !== false;
+
 /** Runs the command unless its gate is shut. Every surface runs a command through this. */
 export function runCommand(spec: CommandSpec): boolean {
-  if (!spec.enabled) return false;
+  if (!canRun(spec)) return false;
   spec.run();
   return true;
 }

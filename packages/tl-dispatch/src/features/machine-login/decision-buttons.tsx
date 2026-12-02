@@ -2,9 +2,18 @@ import { Button } from "@legion/ui/components/button";
 import type { ReactNode } from "react";
 import { WriteFailure } from "@/data/write-failure";
 import { apiErrorMessage } from "@/upstream/api";
-import type { DecisionResponse, StateResponse } from "@/upstream/contract";
+import type { StateResponse } from "@/upstream/contract";
 import type { SubmitGuard } from "@/upstream/writes";
 import type { KeyedWrite } from "./use-machine-login";
+
+/** What Approve reads of an approval, and the press that makes one: the page builds the press,
+ *  so it carries what the page showed when Approve was pressed. */
+export interface ApprovalButton {
+  readonly error: Error | null;
+  readonly isError: boolean;
+  readonly isPending: boolean;
+  readonly mutate: () => void;
+}
 
 /** Approve and Deny for a pending machine login; with no `approve`, only Deny shows. One decision is out at a time. */
 export function DecisionButtons({
@@ -12,7 +21,7 @@ export function DecisionButtons({
   deny,
   submitGuard,
 }: {
-  approve?: KeyedWrite<DecisionResponse>;
+  approve?: ApprovalButton;
   deny: KeyedWrite<StateResponse>;
   submitGuard: SubmitGuard;
 }): ReactNode {

@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import type { QueryClient } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
+import { type ReactNode, useState } from "react";
 import { commandStore } from "@/commands/command-store";
+import { useFlags } from "@/stores/flags";
 import { liveViewsOf, readRecents, userPreferenceStorageKey } from "@/upstream/data-hooks";
 import { userAgentStateQuery } from "@/upstream/queries";
+import { DOCUMENT_SCROLL_ATTRIBUTE, ShellNavigationButton } from "@/upstream/shell";
 import { renderApp } from "../../tests/app";
 import type { Move } from "../../tests/navigation";
 import { holdReads, holdShellReads, waitFor } from "../../tests/network";
@@ -32,23 +36,42 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-// An address whose page has no chunk, so none arrives while a test waits or after it.
-async function mount(path = "/no-such-page", client = signedInClient(), move?: Move) {
+/**
+ * Mounts the shell at `path`, by default an address whose page has no chunk, so none arrives
+ * while a test waits or after it; `inbox`, when given, is drawn as the Inbox page.
+ */
+async function mount(
+  path = "/no-such-page",
+  {
+    client = signedInClient(),
+    move,
+    inbox,
+  }: { client?: QueryClient; move?: Move; inbox?: ReactNode } = {}
+) {
   const view = renderApp(
     <SignedInParts>
       <AppShell user={reader} />
     </SignedInParts>,
-    { path, client, move }
+    { path, client, move, inbox }
   );
   mounted.push(view);
   await shellChunksArrive();
   return view;
 }
 
+/** An Inbox page that draws upstream's control opening the navigation once `draw` says so, as
+ *  upstream's Inbox draws one in its phone bar once its reads answer. */
+const pageControl: { draw?: (drawn: boolean) => void } = {};
+function InboxWithControl() {
+  const [drawn, draw] = useState(false);
+  pageControl.draw = draw;
+  return drawn ? <ShellNavigationButton className="" /> : null;
+}
+
 /** Mounts the shell at `path`, and gives back the move to another address, as a followed link. */
 async function mountMovable(path: string) {
   const move: Move = {};
-  const view = await mount(path, signedInClient(), move);
+  const view = await mount(path, { move });
   const moveTo = (to: string) =>
     settle(() => {
       if (move.to === undefined) throw new Error("the router has not handed over its move");
@@ -151,59 +174,61 @@ describe("AppShell", () => {
     return { part, button };
   }
 
-  test.each(
-    foldKeys
-  )("%s folds the sidebar away: the panel fills the window under a row that shows it again", async (_key, init) => {
-    const { part, button } = await foldable();
-    expect(part("main-content")?.getAttribute("data-shell-layout")).toBe("standard");
-    expect(part("panel-header")).toBeNull();
-    expect(part("sidebar")?.className).toContain("w-(--sidebar-width)");
-    expect(part("content-panel")?.className).not.toContain("md:ml-(--panel-inset)");
-    press(init);
-    expect(part("main-content")?.getAttribute("data-shell-layout")).toBe("full-width");
-    expect(part("sidebar")).toBeNull();
-    // Inset 8 px on all four sides, with a 44 px row on top that holds only Show sidebar and
-    // stays in view while the page scrolls, over a strip that hides the page in the inset.
-    expect(part("content-panel")?.className.split(" ")).toEqual(
-      expect.arrayContaining(["md:ml-(--panel-inset)", "[--panel-row:--spacing(11)]"])
-    );
-    const row = part("panel-header");
-    expect(row?.parentElement).toBe(part("content-panel"));
-    expect(row?.className.split(" ")).toEqual(
-      expect.arrayContaining([
-        "h-(--panel-row)",
-        "border-b",
-        "sticky",
-        "top-(--panel-inset)",
-        "bg-card",
-        "before:h-(--panel-inset)",
-        "before:bg-background",
-      ])
-    );
-    expect(
-      [...(row?.querySelectorAll("button") ?? [])].map((b) => b.getAttribute("aria-label"))
-    ).toEqual(["Show sidebar"]);
-    press(init);
-    expect(part("main-content")?.getAttribute("data-shell-layout")).toBe("standard");
-    expect(part("panel-header")).toBeNull();
-    expect(button("Show sidebar")).toBeNull();
-  });
+  test.each(foldKeys)(
+    "%s folds the sidebar away: the panel fills the window under a row that shows it again",
+    async (_key, init) => {
+      const { part, button } = await foldable();
+      expect(part("main-content")?.getAttribute("data-shell-layout")).toBe("standard");
+      expect(part("panel-header")).toBeNull();
+      expect(part("sidebar")?.className).toContain("w-(--sidebar-width)");
+      expect(part("content-panel")?.className).not.toContain("md:ml-(--panel-inset)");
+      press(init);
+      expect(part("main-content")?.getAttribute("data-shell-layout")).toBe("full-width");
+      expect(part("sidebar")).toBeNull();
+      // Inset 8 px on all four sides, with a 44 px row on top that holds only Show sidebar and
+      // stays in view while the page scrolls, over a strip that hides the page in the inset.
+      expect(part("content-panel")?.className.split(" ")).toEqual(
+        expect.arrayContaining(["md:ml-(--panel-inset)", "[--panel-row:--spacing(11)]"])
+      );
+      const row = part("panel-header");
+      expect(row?.parentElement).toBe(part("content-panel"));
+      expect(row?.className.split(" ")).toEqual(
+        expect.arrayContaining([
+          "h-(--panel-row)",
+          "border-b",
+          "sticky",
+          "top-(--panel-inset)",
+          "bg-card",
+          "before:h-(--panel-inset)",
+          "before:bg-background",
+        ])
+      );
+      expect(
+        [...(row?.querySelectorAll("button") ?? [])].map((b) => b.getAttribute("aria-label"))
+      ).toEqual(["Show sidebar"]);
+      press(init);
+      expect(part("main-content")?.getAttribute("data-shell-layout")).toBe("standard");
+      expect(part("panel-header")).toBeNull();
+      expect(button("Show sidebar")).toBeNull();
+    }
+  );
 
-  test.each(
-    foldKeys
-  )("%s from inside the sidebar hands the focus to Show sidebar, and back to Hide sidebar", async (_key, init) => {
-    const { part, button } = await foldable();
-    settle(() => part("sidebar")?.querySelector<HTMLElement>("a[href]")?.focus());
-    expect(part("sidebar")?.contains(document.activeElement)).toBe(true);
-    // The focused button shows its tooltip, which places itself a moment later.
-    const placed = () => sleep(50);
-    press(init);
-    expect(document.activeElement).toBe(button("Show sidebar"));
-    await placed();
-    press(init);
-    expect(document.activeElement).toBe(button("Hide sidebar"));
-    await placed();
-  });
+  test.each(foldKeys)(
+    "%s from inside the sidebar hands the focus to Show sidebar, and back to Hide sidebar",
+    async (_key, init) => {
+      const { part, button } = await foldable();
+      settle(() => part("sidebar")?.querySelector<HTMLElement>("a[href]")?.focus());
+      expect(part("sidebar")?.contains(document.activeElement)).toBe(true);
+      // The focused button shows its tooltip, which places itself a moment later.
+      const placed = () => sleep(50);
+      press(init);
+      expect(document.activeElement).toBe(button("Show sidebar"));
+      await placed();
+      press(init);
+      expect(document.activeElement).toBe(button("Hide sidebar"));
+      await placed();
+    }
+  );
 
   test.each(foldKeys)("%s from the page leaves the focus where it is", async (_key, init) => {
     const { part } = await foldable();
@@ -217,17 +242,18 @@ describe("AppShell", () => {
     expect(document.activeElement).toBe(main);
   });
 
-  test.each([
-    767, 768,
-  ])("below 768 px the navigation is a drawer under a top bar, and from 768 px a column: %i px", async (width) => {
-    setWidth(width);
-    const view = await mount();
-    const column = view.container.querySelector('[data-testid="sidebar"]');
-    const menu = menuButton(view.container);
-    expect([column !== null, menu !== undefined]).toEqual(
-      width < 768 ? [false, true] : [true, false]
-    );
-  });
+  test.each([767, 768])(
+    "below 768 px the navigation is a drawer under a top bar, and from 768 px a column: %i px",
+    async (width) => {
+      setWidth(width);
+      const view = await mount();
+      const column = view.container.querySelector('[data-testid="sidebar"]');
+      const menu = menuButton(view.container);
+      expect([column !== null, menu !== undefined]).toEqual(
+        width < 768 ? [false, true] : [true, false]
+      );
+    }
+  );
 
   test("draws the inverted L: the sidebar on the window's ground, main in an inset rounded card", async () => {
     setWidth(1440);
@@ -322,10 +348,9 @@ describe("AppShell", () => {
   test("SHL-40 a margin that fails to draw says so in the margin, the page stays, and the next page clears it", async () => {
     quietConsoleError();
     holdIssueReads();
-    // Comments in a shape the margin cannot draw.
-    answerRequests(
-      http.get("/api/v1/issues/AB-1/comments", () => Response.json({ comments: "none" }))
-    );
+    // A list of comments whose row is no comment, which the margin cannot draw. The read takes any
+    // object as a page of threads, so an object with no list in it reads as no comments.
+    answerRequests(http.get("/api/v1/issues/AB-1/comments", () => Response.json([null])));
     setWidth(1440);
     const { view, moveTo } = await mountMovable("/issues/AB-1");
     await issuePageArrives();
@@ -357,6 +382,83 @@ describe("AppShell", () => {
     expect(drawer()?.querySelector('[aria-label="Dispatch, signed in as reader"]')).not.toBeNull();
   });
 
+  test("SHL-46 at an address only the new issue page knows, a reader who draws the new page has a new issue's project preselected", async () => {
+    holdIssueReads();
+    answerRequests(
+      http.get("/api/v1/projects", () =>
+        Response.json([
+          { key: "ZZ", name: "Zed" },
+          { key: "AB", name: "Alpha" },
+        ])
+      )
+    );
+    window.localStorage.setItem(userPreferenceStorageKey(reader.login, "issue.page"), "outline");
+    await mount("/issues/AB-1/threads");
+    await issuePageArrives();
+    settle(() => commandStore.run("global.create"));
+    const project = () =>
+      document.body.querySelector<HTMLSelectElement>('form[aria-label="Create issue"] select')
+        ?.value ?? "";
+    // The dialog's code loads when it first opens, and its select is empty until projects arrive.
+    await waitFor(() => project() !== "");
+    // Today's issue page would preselect none, and the select would show the first project, ZZ.
+    expect(project()).toBe("AB");
+  });
+
+  test("SHL-45 on the Inbox on a phone, the page's own control takes the top bar's place while it is drawn, and opens the navigation", async () => {
+    setWidth(375);
+    const view = await mount("/", { inbox: <InboxWithControl /> });
+    // Before the page draws its control, as while upstream's Inbox loads, the top bar stays.
+    expect(menuButton(view.container)).not.toBeUndefined();
+    settle(() => pageControl.draw?.(true));
+    expect(menuButton(view.container)).toBeUndefined();
+    const control = view.container.querySelector<HTMLElement>(
+      'main button[aria-label="Open navigation"]'
+    );
+    expect(control?.getAttribute("aria-expanded")).toBe("false");
+    settle(() => control?.click());
+    const drawer = () => document.body.querySelector('[data-slot="sheet-content"][data-open]');
+    // The drawer's code loads when it first opens, and it takes the focus a moment after.
+    await waitFor(() => drawer()?.contains(document.activeElement) === true);
+    expect(drawer()?.textContent).toContain("Signed in as reader");
+    expect(control?.getAttribute("aria-expanded")).toBe("true");
+    // A page that stops drawing its control gives the top bar back.
+    settle(() => pageControl.draw?.(false));
+    expect(menuButton(view.container)).not.toBeUndefined();
+  });
+
+  test("SHL-45 from 768 px the Inbox page's control draws nothing, and the sidebar stays", async () => {
+    setWidth(1024);
+    const view = await mount("/", { inbox: <InboxWithControl /> });
+    settle(() => pageControl.draw?.(true));
+    expect(view.container.querySelector('main button[aria-label="Open navigation"]')).toBeNull();
+    expect(view.container.querySelector('[data-testid="sidebar"]')).not.toBeNull();
+  });
+
+  /** Whether the page scrolls as one document, rather than filling the viewport. */
+  const scrollsAsDocument = (root: HTMLElement) =>
+    root.querySelector("main")?.hasAttribute(DOCUMENT_SCROLL_ATTRIBUTE);
+
+  test.each([
+    [375, "/", true],
+    [375, "/?item=ask%3Aa1", false],
+    [1440, "/", false],
+  ] as const)(
+    "SHL-48 upstream's Inbox at %i px at %s scrolls as one document: %p",
+    async (width, path, document) => {
+      setWidth(width);
+      const view = await mount(path, { inbox: <div /> });
+      expect(scrollsAsDocument(view.container)).toBe(document);
+    }
+  );
+
+  test("SHL-48 the new Inbox below the reading pane's width scrolls as one document with a row in its address", async () => {
+    useFlags.getState().turn("new-inbox", true);
+    setWidth(375);
+    const view = await mount("/?item=ask%3Aa1", { inbox: <div /> });
+    expect(scrollsAsDocument(view.container)).toBe(true);
+  });
+
   // Each part's duty has its own test; these say only that the shell mounts the part.
   test("SHL-3 the shell gives its pages their contexts: the margin draws in them", async () => {
     const view = await mount();
@@ -369,7 +471,7 @@ describe("AppShell", () => {
     client.setQueryData(userAgentStateQuery().queryKey, {
       pinned: { pinned_at: "2026-11-01T00:00:00Z", unread_replies: 0 },
     });
-    await mount(undefined, client);
+    await mount(undefined, { client });
     // A draft written and then emptied leaves a view that only a pin keeps.
     settle(() => {
       liveViewsOf(client).setDraft("pinned", "Hi");

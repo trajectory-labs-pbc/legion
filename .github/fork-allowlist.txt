@@ -11,6 +11,7 @@ packages/tl-dispatch/
 .github/scripts/fork-envoy-base.sh
 .github/scripts/fork-envoy-base.test.sh
 .github/scripts/check-image-trigger-paths.test.sh
+.github/scripts/image_build_entries.py
 
 # The fork's UI package, outside the root workspaces, and the shadcn registry that serves it.
 packages/ui/
@@ -40,6 +41,12 @@ registry.json
 # The fork's own image line: no upstream release numbers.
 .github/workflows/fork-worker-image.yaml
 .github/workflows/release-envoy-listener.yaml
+
+# With no release tags of its own, the two-build checks pair a tree with main's commit before it.
+# Upstream's workflow comments and CI notes still name the release-tag rule; they stay as upstream
+# writes them, and the script's header is the fork's record.
+packages/envoy/scripts/build-dispatch-build.sh
+packages/envoy/scripts/README.md
 
 # The leak scan masks links to the pull request's own repository, which on a fork is not upstream's.
 .github/scripts/check-pr-text.sh

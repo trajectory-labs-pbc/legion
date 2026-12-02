@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http } from "msw";
 
-import { useInboxPreview } from "@/stores/inbox-preview";
+import { ROW_FOCUS } from "@/parts/list";
+import { useFlags } from "@/stores/flags";
 import type { CredentialPendingRow, InboxRow, MyReplyRow } from "@/upstream/contract";
 import { appKeymap } from "@/upstream/keys";
 import { renderApp } from "../../../tests/app";
@@ -14,8 +16,10 @@ import {
   UNREAD_THREAD,
 } from "../../../tests/inbox";
 import { press } from "../../../tests/keymap";
-import { answerReads, json, waitFor } from "../../../tests/network";
+import { answerReads, holdReads, json, waitFor } from "../../../tests/network";
 import { settle } from "../../../tests/react";
+import { answerRequests } from "../../../tests/upstream";
+import { setWidth } from "../../../tests/viewport";
 import { signedInClient } from "../../../tests/writes";
 import { InboxPage } from "./page";
 
@@ -52,7 +56,7 @@ async function draw(
   // Upstream's credential section asks whether the machine code page exists.
   answerReads(["/api/v1/credentials/capabilities"], () => json({ machine_code_page: false }));
   const client = signedInClient();
-  useInboxPreview.getState().turn(true);
+  useFlags.getState().turn("new-inbox", true);
   mounted.push(renderApp(<InboxPage />, { path, client }));
   await screen.findByRole("heading", { name: "Inbox" });
   // Every read lands inside `act`.
@@ -76,11 +80,13 @@ const bars = (line: string) =>
   ).queryByRole("img", { name: /^Urgency/ });
 
 describe("the new Inbox's list", () => {
-  test("with no ?group=, the reader's own list starts with the Needs you mark, then the urgencies", async () => {
+  test("with no ?group=, the reader's own list starts with Needs you and its mark, then the urgencies", async () => {
     await draw("/");
     await screen.findByText("Which release path?");
     const first = headers()[0];
-    expect(first?.querySelector('[aria-label="Needs you: 2"]')).not.toBeNull();
+    expect(first?.textContent).toBe("Needs you2");
+    // The word is the mark's name, so the header is read once: "Needs you: 2".
+    expect(within(first as HTMLElement).getByRole("button", { name: "Needs you: 2" })).toBeTruthy();
     // The thread is in Needs you; the ask whose turn is an agent's is under its urgency.
     expect(headerOf("Agent: Done.")).toBe(first ?? null);
     expect(headerOf("Is the retry fixed?")?.textContent).toContain("Blocking");
@@ -192,5 +198,188 @@ describe("the new Inbox's list", () => {
   test("an empty list says that nothing needs the reader", async () => {
     await draw("/", [], []);
     expect(await screen.findByText("Nothing needs you")).toBeDefined();
+  });
+});
+
+describe("the reading pane", () => {
+  /** A row's own button, by a line of its text. */
+  const rowButton = (line: string) => screen.getAllByText(line)[0]?.closest("button") ?? null;
+  const pane = () => screen.queryByRole("complementary", { name: "Reading pane" });
+  /** The pane at 1440 px; its head reads the issue's subscribers, and there are none. */
+  const wide = () => {
+    setWidth(1440);
+    answerReads(["/api/v1/issues/:key/subscribers"], () => json([]));
+  };
+
+  test("INB-6 INB-48 from 1280 px a row is selected at once, and a click shows another in the pane", async () => {
+    wide();
+    await draw("/");
+    // The row and, where it is the one selected at once, the pane.
+    await screen.findAllByText("Which release path?");
+    expect(document.querySelectorAll('[aria-current="true"]')).toHaveLength(1);
+    await userEvent.click(rowButton("Is the retry fixed?") as HTMLElement);
+    expect(rowButton("Is the retry fixed?")?.getAttribute("aria-current")).toBe("true");
+    expect(rowButton("Which release path?")?.getAttribute("aria-current")).toBeNull();
+    expect(
+      within(pane() as HTMLElement).getAllByText("Is the retry fixed?").length
+    ).toBeGreaterThan(0);
+  });
+
+  test("INB-7 ?item= naming a row in folded Later opens Later and shows the row", async () => {
+    wide();
+    await draw("/?item=snoozed", [
+      ...ASKS,
+      ask("snoozed", "Ship on Friday?", { snoozed_until: "2099-01-01T00:00:00Z" }),
+    ]);
+    await screen.findAllByText("Which release path?");
+    await waitFor(() => fold(/^Later/).getAttribute("aria-expanded") === "true");
+    expect(rowButton("Ship on Friday?")?.getAttribute("aria-current")).toBe("true");
+    expect(within(pane() as HTMLElement).getAllByText("Ship on Friday?").length).toBeGreaterThan(0);
+  });
+
+  test("INB-47 a click on a row's avatar selects the row", async () => {
+    wide();
+    await draw("/");
+    await screen.findAllByText("Which release path?");
+    const row = screen
+      .getAllByText("Is the retry fixed?")[0]
+      ?.closest<HTMLElement>('[data-slot="list-row"]');
+    await userEvent.click(within(row as HTMLElement).getAllByRole("img")[0] as HTMLElement);
+    expect(rowButton("Is the retry fixed?")?.getAttribute("aria-current")).toBe("true");
+  });
+
+  test("INB-62 a snooze from the pane keeps its row selected in folded Later while it is out", async () => {
+    wide();
+    // The write stays out for the rest of the test.
+    answerRequests(http.put("/api/v1/me/asks/:id/snooze", () => new Promise<Response>(() => {})));
+    await draw("/?item=mine");
+    await screen.findAllByText("Which release path?");
+    const snooze = within(pane() as HTMLElement).getByRole("combobox", { name: /^Snooze/ });
+    await userEvent.selectOptions(snooze, "tomorrow");
+    expect(fold(/^Later/).getAttribute("aria-expanded")).toBe("false");
+    expect(rowButton("Which release path?")?.getAttribute("aria-current")).toBe("true");
+    expect(
+      within(pane() as HTMLElement).getAllByText("Which release path?").length
+    ).toBeGreaterThan(0);
+  });
+
+  test("INB-16 a selection on ?group=priority keeps the Priority bands", async () => {
+    wide();
+    await draw("/?group=priority");
+    await userEvent.click(rowButton("Is the retry fixed?") as HTMLElement);
+    expect(headerOf("Which release path?")?.textContent).toContain("No priority");
+    expect(screen.queryByLabelText(/^Needs you/)).toBeNull();
+  });
+
+  /** The part of each row that takes the focus, in the list's order, and the index of the one the
+   *  pane shows. */
+  const rowFocus = () => [...document.querySelectorAll<HTMLElement>(ROW_FOCUS)];
+  const shown = () => rowFocus().findIndex((row) => row.getAttribute("aria-current") === "true");
+  const key = (name: string) => press(appKeymap, name);
+  /** The pane at 1440 px, where a step to an issue's ask reads the issue, which stays pending. */
+  const wideStepping = () => {
+    wide();
+    holdReads("/api/v1/issues/:key", "/api/v1/issues/:key/comments");
+  };
+
+  test("INB-107 INB-109 from 1280 px j and k move the pane's row and the focus stays; the arrows move it only from the list", async () => {
+    wideStepping();
+    await draw("/");
+    await screen.findAllByText("Which release path?");
+    await waitFor(() => shown() === 0);
+    key("j");
+    await waitFor(() => shown() === 1);
+    expect(document.activeElement).toBe(document.body);
+    key("k");
+    await waitFor(() => shown() === 0);
+    // With the focus outside the list, the arrows are the browser's.
+    key("ArrowDown");
+    expect(shown()).toBe(0);
+    const first = rowFocus()[0] as HTMLElement;
+    settle(() => first.focus());
+    key("ArrowDown");
+    await waitFor(() => shown() === 1);
+    expect(document.activeElement).toBe(first);
+    key("ArrowUp");
+    await waitFor(() => shown() === 0);
+  });
+
+  test("INB-107 INB-118 from inside the pane, Escape and j first bring the focus back to the pane's row", async () => {
+    wideStepping();
+    await draw("/");
+    await screen.findAllByText("Which release path?");
+    await waitFor(() => shown() === 0);
+    const snooze = () => within(pane() as HTMLElement).getByRole("combobox", { name: /^Snooze/ });
+    settle(() => snooze().focus());
+    key("Escape");
+    expect(document.activeElement).toBe(rowFocus()[0] as HTMLElement);
+    settle(() => snooze().focus());
+    key("j");
+    await waitFor(() => shown() === 1);
+    expect(document.activeElement).toBe(rowFocus()[0] as HTMLElement);
+  });
+
+  test("INB-112 o follows the pane head's Open page", async () => {
+    wide();
+    await draw("/");
+    await screen.findAllByText("Which release path?");
+    const openLink = () => pane()?.querySelector<HTMLElement>("[data-inbox-owner]") ?? null;
+    await waitFor(() => openLink() !== null);
+    const open = openLink() as HTMLElement;
+    let followed = 0;
+    open.addEventListener("click", (event) => {
+      event.preventDefault();
+      followed += 1;
+    });
+    key("o");
+    expect(followed).toBe(1);
+  });
+
+  test("INB-107 INB-108 INB-109 INB-120 under 1280 px j and k move the focus over the rows only, and Escape leaves the row", async () => {
+    setWidth(1024);
+    await draw("/");
+    await screen.findByText("Which release path?");
+    // From nothing, j takes the first row, never a group header.
+    key("j");
+    expect(document.activeElement).toBe(rowFocus()[0] as HTMLElement);
+    key("j");
+    expect(document.activeElement).toBe(rowFocus()[1] as HTMLElement);
+    key("k");
+    expect(document.activeElement).toBe(rowFocus()[0] as HTMLElement);
+    key("ArrowDown");
+    expect(document.activeElement).toBe(rowFocus()[1] as HTMLElement);
+    key("Escape");
+    expect(document.activeElement).toBe(document.body);
+    // With no row focused, the arrows are the browser's.
+    key("ArrowDown");
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  test("INB-109 the arrows read the focus as they are pressed: a focused row taken out of the page leaves them the browser's", async () => {
+    setWidth(1024);
+    await draw("/");
+    await screen.findByText("Which release path?");
+    key("j");
+    const focused = rowFocus()[0] as HTMLElement;
+    expect(document.activeElement).toBe(focused);
+    // A node taken out of the page fires no focusout, so only a read at the press sees it gone.
+    const row = focused.closest('[data-slot="list-row"]') as HTMLElement;
+    const parent = row.parentElement as HTMLElement;
+    const next = row.nextSibling;
+    parent.removeChild(row);
+    try {
+      expect(key("ArrowDown")).toBe(false);
+      expect(document.activeElement).not.toBe(rowFocus()[0]);
+    } finally {
+      parent.insertBefore(row, next);
+    }
+  });
+
+  test("INB-23 under 1280 px there is no pane, and a row is no button", async () => {
+    setWidth(1024);
+    await draw("/");
+    await screen.findByText("Which release path?");
+    expect(rowButton("Which release path?")).toBeNull();
+    expect(pane()).toBeNull();
   });
 });

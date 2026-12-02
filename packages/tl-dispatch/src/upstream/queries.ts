@@ -10,7 +10,7 @@ export {
   userAgentStateQuery,
   whoAmIQuery,
 } from "@upstream-dispatch/api/queries";
-export { credentialCapabilitiesQuery } from "@upstream-dispatch/features/credentials/capabilities";
-export { credentialGrantsQuery } from "@upstream-dispatch/features/credentials/grants";
-export { machineLoginsQuery } from "@upstream-dispatch/features/credentials/machineLogins";
+export { credentialCapabilitiesQuery } from "@upstream-dispatch/features/credentials/logic/capabilities";
+export { credentialGrantsQuery } from "@upstream-dispatch/features/credentials/logic/grants";
+export { machineLoginsQuery } from "@upstream-dispatch/features/credentials/logic/machineLogins";
 export { credentialPendingQuery } from "@upstream-dispatch/features/credentials/pending";

@@ -300,7 +300,7 @@ export function linkFormProblems(fork: readonly ForkRoute[], hrefs: readonly str
   const problems: string[] = [];
   for (const href of hrefs) {
     const route = resolveHref(fork, href);
-    if (!route || route.server !== "fork") continue;
+    if (route?.server !== "fork") continue;
     const { query, fragment } = linkForm(href);
     for (const name of query) {
       problems.push(`${href}: page ${route.page}, which this app serves, does not read ?${name}=`);
