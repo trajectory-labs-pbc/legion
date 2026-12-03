@@ -478,19 +478,19 @@
     "file": "packages/dispatch/web/src/features/credentials/CredentialRecordFacts.tsx",
     "part": "*",
     "copy": "src/features/machine-login/record-facts.tsx",
-    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
-    "sha256": "1b2922276f895711036c4714cebef273ee4cbf3dec82310dedf06eeb512ac5b0",
-    "outcome": "closed",
-    "reason": "95a0c9cc0 moves only imports: theme names to theme/shell-classes and signInScopes to @legion/contracts/dispatch-api-constants; the fork copy draws with packages/ui and reads the logic through the seam"
+    "commit": "e03b44b994a69e7c550179c0ec635a6e31fe5b71",
+    "sha256": "22d223568546ca29f065c36cccba5131109ebb8f4aa35a8089b0984aff840dfd",
+    "outcome": "ported",
+    "reason": "e03b44b99 a box-approve request (kind person_signin_approve): the heading names its machine account and asks to approve as you, a Box sign-in key line shows the short thumbprint with the whole one as its title, and the lifetime and the policy are left out; its one approve box, unticked, is a ScopeCheckbox of the page (MLP-22 to MLP-24)"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/MachineLoginPage.tsx",
     "part": "*",
     "copy": "src/features/machine-login/machine-login-page.tsx",
-    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
-    "sha256": "a30571698e0a1c47ad6bf3e1c76ae9cc3d56033d99fa0cd4844491b0f2fe08fd",
-    "outcome": "closed",
-    "reason": "95a0c9cc0 moves only imports: theme names to theme/shell-classes and signInScopes to @legion/contracts/dispatch-api-constants; the fork copy draws with packages/ui and reads the logic through the seam"
+    "commit": "e03b44b994a69e7c550179c0ec635a6e31fe5b71",
+    "sha256": "407de1fa39e5667a1e8681c472c6b44f431deb05dde7d8560cd657eb7daa6a09",
+    "outcome": "ported",
+    "reason": "e03b44b99 a box-approve request sends approve alone when ticked, else no scope; its approval refreshes the sign-ins and its denial no list; its decision says what it did to the box sign-in (BoxApproveDecision, MLD-08, MLP-25, MLP-26)"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/MachineLoginRoute.tsx",

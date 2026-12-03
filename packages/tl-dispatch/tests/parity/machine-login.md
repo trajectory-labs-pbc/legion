@@ -46,6 +46,11 @@ This list holds only the items that the page's tests already named by ID, so it 
 | MLP-19 | Code form | A Dispatch sign-in looked up once approved names what it asked for, not what was approved | | |
 | MLP-20 | Code form | While the code field holds the code looked up, it names the failed lookup as its description, and is invalid only when the server refused that code | changed | Upstream draws the failure under the field without tying it to the field (rule FM2) |
 | MLP-21 | Code form | A Dispatch sign-in's approval refused for a scope shows under the decision buttons and marks no box | | |
+| MLP-22 | Code form | A box-approve request shows its machine, its key and one unticked approve box, and no lifetime or policy | | |
+| MLP-23 | Code form | A box-approve request's approve, once ticked, is sent with the approval | | |
+| MLP-24 | Code form | A box-approve request approved with approve unticked sends no scope, and the broker's refusal shows | | |
+| MLP-25 | Code form | Deny on a box-approve request posts the code and refreshes no list | | |
+| MLP-26 | Code form | An approved box-approve request says it holds approve, names no credential and refreshes the sign-ins | | |
 | MLD-01 | Code form | After Approve succeeds, the page shows the decision and no decision buttons | | |
 | MLD-02 | Code form | After Deny succeeds, the page shows the decision and no decision buttons | | |
 | MLD-03 | Code form | A looked-up login already approved shows its decision and no decision buttons | | |
@@ -53,6 +58,7 @@ This list holds only the items that the page's tests already named by ID, so it 
 | MLD-05 | Code form | A looked-up login that expired before the sweep offers no decision | | |
 | MLD-06 | Code form | A looked-up login that expired after the sweep offers no decision | | |
 | MLD-07 | Code form | A looked-up approved service's login says it starts worker pods as the service | | |
+| MLD-08 | Code form | A box-approve request approved, denied, expired or revoked says so and offers no decision | | |
 | MLS-01 | Machine logins | An expired login whose sessions still run is listed and marked so | | |
 | MLS-02 | Machine logins | A revoke refreshes the live grants | | |
 | MLS-03 | Machine logins | The page lists the reader's machine logins, and Revoke ends the one confirmed | | |

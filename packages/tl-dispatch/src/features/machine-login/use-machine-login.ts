@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, apiErrorCodeIn } from "@/upstream/api";
 import type { DecisionResponse, RecordResponse, StateResponse } from "@/upstream/contract";
-import { credentialPendingQuery, machineLoginsQuery } from "@/upstream/queries";
+import { credentialPendingQuery, machineLoginsQuery, signInsQuery } from "@/upstream/queries";
 import {
   type KeyedWriteResult,
   type SubmitGuard,
@@ -57,6 +57,11 @@ interface MachineLogin {
 /** The lookup's refusal that says the typed code is wrong. A blank code is never sent. */
 const CODE_REFUSALS = new Set(["NO_SUCH_CODE"]);
 
+/** Whether `record` is a box sign-in's request for approve, which adds the scope to a sign-in the
+ *  box holds and mints no credential. */
+export const isBoxApprove = (record: RecordResponse): boolean =>
+  record.kind === "person_signin_approve";
+
 /** The machine login page's state: the typed code, its lookup, and the two decisions. */
 export function useMachineLogin(): MachineLogin {
   const [code, setCode] = useState("");
@@ -73,6 +78,8 @@ export function useMachineLogin(): MachineLogin {
     write: (lookupCode: string, bounds) => api.lookupMachineCredential(lookupCode, bounds),
   });
   const record = lookup.data ?? undefined;
+  // A box-approve request is no credential request: its decision changes only the box's sign-in.
+  const boxApprove = record !== undefined && isBoxApprove(record);
   // The code the shown record was looked up by, not what the field holds now.
   const lookedUpCode = lookup.variables ?? "";
   // A decision empties the field for the next machine, unless another code was typed meanwhile.
@@ -97,8 +104,12 @@ export function useMachineLogin(): MachineLogin {
     label: () => "Approval of a machine login",
     onSettled: () => submitGuard.release(),
     onSuccess: (decided, press) => {
-      void queryClient.invalidateQueries({ queryKey: credentialPendingQuery().queryKey });
-      void queryClient.invalidateQueries({ queryKey: machineLoginsQuery().queryKey });
+      if (boxApprove) {
+        void queryClient.invalidateQueries({ queryKey: signInsQuery().queryKey });
+      } else {
+        void queryClient.invalidateQueries({ queryKey: credentialPendingQuery().queryKey });
+        void queryClient.invalidateQueries({ queryKey: machineLoginsQuery().queryKey });
+      }
       settle(decided, press.code);
     },
   });
@@ -110,7 +121,9 @@ export function useMachineLogin(): MachineLogin {
     label: () => "Denial of a machine login",
     onSettled: () => submitGuard.release(),
     onSuccess: (decided) => {
-      void queryClient.invalidateQueries({ queryKey: credentialPendingQuery().queryKey });
+      if (!boxApprove) {
+        void queryClient.invalidateQueries({ queryKey: credentialPendingQuery().queryKey });
+      }
       settle(decided, lookedUpCode);
     },
   });
