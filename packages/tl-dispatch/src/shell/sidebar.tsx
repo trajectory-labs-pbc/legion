@@ -1,5 +1,5 @@
+import { Count } from "@legion/ui/components/count";
 import { NavRow } from "@legion/ui/components/nav";
-import { Count } from "@legion/ui/components/value/count";
 import { textVariants } from "@legion/ui/lib/typography";
 import { cn } from "@legion/ui/lib/utils";
 import { PinIcon } from "lucide-react";

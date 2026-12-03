@@ -1,5 +1,5 @@
 import { type ReactNode, useRef, useState } from "react";
-import { Count } from "#registry/legion/components/value/count";
+import { Count } from "#registry/legion/components/count";
 import { headerBarClass, headerEndClass } from "#registry/legion/lib/header-styles";
 import { cn, isDrawn } from "#registry/legion/lib/utils";
 import { SurfaceTitle } from "#registry/legion/ui/heading";

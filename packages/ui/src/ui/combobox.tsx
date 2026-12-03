@@ -1,6 +1,7 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { CheckIcon, ChevronDownIcon, XIcon } from "lucide-react";
 import { useRef } from "react";
+import { useIsInsideModalSurface } from "#registry/legion/lib/modal-surface-context";
 import { listItemClass, popupMotion } from "#registry/legion/lib/overlay-styles";
 import { textVariants } from "#registry/legion/lib/typography";
 import { cn } from "#registry/legion/lib/utils";
@@ -11,7 +12,6 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "#registry/legion/ui/input-group";
-import { useIsInsideModalSurface } from "#registry/legion/ui/modal-surface-context";
 
 function Combobox<Value, Multiple extends boolean | undefined = false, Item = Value>({
   modal,

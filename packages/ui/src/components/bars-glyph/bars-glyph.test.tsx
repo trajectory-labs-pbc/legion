@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { render, screen } from "@testing-library/react";
 
-import { BarsGlyph } from "#registry/legion/components/indicator/bars-glyph";
+import { BarsGlyph } from "./bars-glyph";
 
 const fills = (glyph: Element) =>
   [...glyph.querySelectorAll("rect, path")].map((part) => part.getAttribute("class"));

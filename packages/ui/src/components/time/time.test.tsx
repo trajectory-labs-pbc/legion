@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { render, screen } from "@testing-library/react";
-import { Time } from "#registry/legion/components/value/time";
 import { formatInstant } from "#registry/legion/lib/format";
+import { Time } from "./time";
 
 const AT = new Date("2026-11-26T09:00:00Z");
 

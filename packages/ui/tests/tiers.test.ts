@@ -29,17 +29,14 @@ const BUTTON = file("ui/button.tsx");
 const REFUSED: readonly [Rule, string, readonly SourceFile[]][] = [
   ["placement", "a top folder no tier holds", [file("hooks/use-thing.ts")]],
   ["placement", "a loose file in components/", [file("components/thing.tsx")]],
-  ["placement", "a folder in a flat folder", [file("components/value/count/count.tsx")]],
-  ["placement", "a flat file with another extension", [file("components/value/count.ts")]],
+  ["placement", "a folder in a flat folder", [file("ui/button/button.tsx")]],
+  ["placement", "a flat file with another extension", [file("ui/button.ts")]],
   ["placement", "a file that is no script in components/", [file("components/notes.md")]],
   ["placement", "a stylesheet in a folder", [...NAV, file("components/nav/nav.css")]],
   [
     "placement",
-    "a link named like a part",
-    [
-      file("components/value/count.tsx"),
-      { path: "components/value/alias.tsx", text: "", link: true },
-    ],
+    "a link named like a file of ui/",
+    [{ path: "ui/badge.tsx", text: "", link: true }],
   ],
   ["ui-files", "a file of ui/ that UI_FILES does not name", [file("ui/chip.tsx")]],
   [
@@ -138,7 +135,7 @@ const REFUSED: readonly [Rule, string, readonly SourceFile[]][] = [
     "a registry name of its own folder",
     listView("#registry/legion/blocks/list-view"),
   ],
-  ["one-index-at-the-root", "an index in a flat folder", [file("components/value/index.tsx")]],
+  ["one-index-at-the-root", "an index in a flat folder", [file("lib/index.ts")]],
   [
     "one-index-at-the-root",
     "an index inside a folder",
@@ -148,8 +145,11 @@ const REFUSED: readonly [Rule, string, readonly SourceFile[]][] = [
   ["one-index-at-the-root", "a folder with no index", [file("blocks/thing/thing.tsx")]],
   [
     "one-name-per-item",
-    "a value and a block of one name",
-    [file("components/value/count.tsx"), ...folder("blocks/count", file("blocks/count/count.tsx"))],
+    "a part and a block of one name",
+    [
+      ...folder("components/count", file("components/count/count.tsx")),
+      ...folder("blocks/count", file("blocks/count/count.tsx")),
+    ],
   ],
   [
     "no-cycles",
@@ -161,13 +161,10 @@ const REFUSED: readonly [Rule, string, readonly SourceFile[]][] = [
   ],
   [
     "no-cycles",
-    "a part and a value that import each other",
+    "two files of ui/ that import each other",
     [
-      ...folder(
-        "components/nav",
-        imports("components/nav/nav.tsx", "#registry/legion/components/value/count")
-      ),
-      imports("components/value/count.tsx", "#registry/legion/components/nav"),
+      imports("ui/button.tsx", "#registry/legion/ui/badge"),
+      imports("ui/badge.tsx", "#registry/legion/ui/button"),
     ],
   ],
 ];
@@ -175,18 +172,16 @@ const REFUSED: readonly [Rule, string, readonly SourceFile[]][] = [
 /** Imports the rules allow, each beside a rule it could be mistaken for. */
 const ALLOWED: readonly [string, readonly SourceFile[]][] = [
   [
-    "a block imports a part through its index, a value, ui/, lib/ and peers",
+    "a block imports a part through its index, ui/, lib/ and peers",
     [
       ...listView(
         "#registry/legion/components/nav",
-        "#registry/legion/components/value/count",
         "#registry/legion/ui/button",
         "#registry/legion/lib/utils",
         "react",
         "@base-ui/react/dialog"
       ),
       ...NAV,
-      file("components/value/count.tsx"),
       BUTTON,
       file("lib/utils.ts"),
     ],

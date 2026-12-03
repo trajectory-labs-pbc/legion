@@ -1,6 +1,6 @@
 import { ChevronRightIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
-import { Count } from "#registry/legion/components/value/count";
+import { Count } from "#registry/legion/components/count";
 import { textVariants } from "#registry/legion/lib/typography";
 import { cn, isDrawn } from "#registry/legion/lib/utils";
 

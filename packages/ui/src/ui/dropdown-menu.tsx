@@ -1,10 +1,10 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
+import { useIsInsideModalSurface } from "#registry/legion/lib/modal-surface-context";
 import { highlightClass, popupMotion } from "#registry/legion/lib/overlay-styles";
 import { textVariants } from "#registry/legion/lib/typography";
 import { cn } from "#registry/legion/lib/utils";
 import { KbdSequence, type KeySteps } from "#registry/legion/ui/kbd";
-import { useIsInsideModalSurface } from "#registry/legion/ui/modal-surface-context";
 
 function DropdownMenu<Payload = unknown>({ modal, ...props }: MenuPrimitive.Root.Props<Payload>) {
   const insideModalSurface = useIsInsideModalSurface();

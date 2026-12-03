@@ -6,8 +6,6 @@
   "private": true,
   "imports": {
     "#registry/legion/ui/*": "./src/ui/*.tsx",
-    "#registry/legion/components/value/*": "./src/components/value/*.tsx",
-    "#registry/legion/components/indicator/*": "./src/components/indicator/*.tsx",
     "#registry/legion/components/*": "./src/components/*/index.ts",
     "#registry/legion/blocks/*": "./src/blocks/*/index.ts",
     "#registry/legion/lib/*": "./src/lib/*.ts"
@@ -16,8 +14,6 @@
     "./globals.css": "./src/styles/globals.css",
     "./theme.css": "./src/styles/theme.css",
     "./ui/*": "./src/ui/*.tsx",
-    "./components/value/*": "./src/components/value/*.tsx",
-    "./components/indicator/*": "./src/components/indicator/*.tsx",
     "./components/*": "./src/components/*/index.ts",
     "./blocks/*": "./src/blocks/*/index.ts",
     "./lib/*": "./src/lib/*.ts"

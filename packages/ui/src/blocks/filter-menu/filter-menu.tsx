@@ -1,6 +1,6 @@
 import { type ReactElement, type ReactNode, useState } from "react";
+import { Count } from "#registry/legion/components/count";
 import { Text } from "#registry/legion/components/text";
-import { Count } from "#registry/legion/components/value/count";
 import type { FilterValue } from "#registry/legion/lib/filters";
 import {
   DropdownMenu,

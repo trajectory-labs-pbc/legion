@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { render, screen } from "@testing-library/react";
 
-import { Count } from "#registry/legion/components/value/count";
+import { Count } from "./count";
 
 describe("Count", () => {
   it("is a muted tabular number, named by its title", () => {
