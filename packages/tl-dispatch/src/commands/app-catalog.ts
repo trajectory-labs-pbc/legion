@@ -250,6 +250,7 @@ export const APP_CONTEXTS = [
       {
         name: "filter",
         label: "Filter",
+        effect: "moves the reader",
         keys: ["f"],
         icon: ListFilterIcon,
         group: COMMAND_GROUPS.list,
@@ -257,6 +258,7 @@ export const APP_CONTEXTS = [
       {
         name: "display",
         label: "Display",
+        effect: "moves the reader",
         keys: ["Shift+V"],
         icon: SlidersHorizontalIcon,
         group: COMMAND_GROUPS.list,
@@ -264,6 +266,7 @@ export const APP_CONTEXTS = [
       {
         name: "mark-all-read",
         label: "Mark all read",
+        effect: "moves nothing",
         keys: ["Alt+U"],
         icon: CheckCheckIcon,
         group: COMMAND_GROUPS.list,
@@ -271,6 +274,7 @@ export const APP_CONTEXTS = [
       {
         name: "clear-filters",
         label: "Clear filters",
+        effect: "moves nothing",
         keys: ["Alt+Shift+F"],
         icon: FunnelXIcon,
         group: COMMAND_GROUPS.list,
