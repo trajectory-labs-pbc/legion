@@ -1,14 +1,14 @@
-import { FilterChip, FilterChips } from "@legion/ui/blocks/filter-chips";
-import type { FilterMenuField } from "@legion/ui/blocks/filter-menu";
 import type { ReactNode } from "react";
 
+import { FilterChip, FilterChips } from "#registry/legion/blocks/filter-chips";
+import type { FilterMenuField } from "#registry/legion/blocks/filter-menu";
 import {
   activeFilters,
   type Filter,
   type PickerFilter,
   pickerValues,
   withoutFilters,
-} from "@/data/filters/model";
+} from "#registry/legion/lib/filters";
 
 /** What a view adds to one field of the picker: its message while no value matches, an error,
  *  and what opening it starts, such as a read of its values. */

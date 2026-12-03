@@ -1,5 +1,6 @@
 import { type ReactElement, type ReactNode, useState } from "react";
 
+import type { FilterValue } from "#registry/legion/lib/filters";
 import { Count } from "#registry/legion/ui/count";
 import {
   DropdownMenu,
@@ -18,18 +19,12 @@ import {
 import { Text } from "#registry/legion/ui/text";
 
 /** One value a field filters by, with how many rows it holds. */
-interface FilterMenuValue {
-  value: string;
-  label: string;
-  count: number;
-}
-
 /** One field of the picker and its values. */
 interface FilterMenuField {
   id: string;
   label: string;
   /** In the picker's order. */
-  values: readonly FilterMenuValue[];
+  values: readonly FilterValue[];
   selected: readonly string[];
   onChange: (next: string[]) => void;
   /** Said when no value matches the search, or while the values load. */
@@ -44,8 +39,7 @@ interface FilterMenuField {
 function FieldValues({ field }: { field: FilterMenuField }) {
   const [query, setQuery] = useState("");
   const [unfolded, setUnfolded] = useState(false);
-  const empty = (value: FilterMenuValue) =>
-    value.count === 0 && !field.selected.includes(value.value);
+  const empty = (value: FilterValue) => value.count === 0 && !field.selected.includes(value.value);
   const folds = !unfolded && query.trim() === "";
   const shown = folds ? field.values.filter((value) => !empty(value)) : field.values;
   const folded = field.values.length - shown.length;
@@ -149,4 +143,4 @@ function FilterMenu({
   );
 }
 
-export { FilterMenu, type FilterMenuField, type FilterMenuValue };
+export { FilterMenu, type FilterMenuField };

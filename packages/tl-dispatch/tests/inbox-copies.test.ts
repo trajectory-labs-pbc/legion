@@ -10,7 +10,7 @@ import { parseScript } from "./typescript";
 // constant or method that takes the name of one of its exports is read as a copy, and the import
 // is the fix. A copy under another name is for copies.json, which pins what the fork does again.
 
-const READERS = ["src/features/inbox", "src/parts", "src/data/inbox", "src/data/filters"];
+const READERS = ["src/features/inbox", "src/parts", "src/data/inbox"];
 
 /** The name a node declares as a function, a constant or a method, if any. */
 function declaredName(node: ts.Node): string | undefined {

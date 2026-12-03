@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { activeFilters, pickerValues, withoutFilters } from "@legion/ui/lib/filters";
 
 import type { InboxRow } from "@/upstream/contract";
 import type { InboxListRow } from "@/upstream/logic/inbox";
 import { INBOX_ASKS } from "../../../tests/inbox";
 import { reader } from "../../../tests/writes";
-import { activeFilters, pickerValues, withoutFilters } from "../filters/model";
 import { agentFilter, inboxPickerFilters } from "./filters";
 import type { InboxListAddress } from "./list";
 

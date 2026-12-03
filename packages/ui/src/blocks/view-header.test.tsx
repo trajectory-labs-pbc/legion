@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import { render, screen } from "@testing-library/react";
+import { act, render, renderHook, screen } from "@testing-library/react";
 
-import { ViewHeader } from "#registry/legion/blocks/view-header";
+import { useHeaderMenu, ViewHeader } from "#registry/legion/blocks/view-header";
 
 describe("ViewHeader", () => {
   it("is one 44 px row with a line under it: the control, the h1, the count, the tabs, the controls, then the end", () => {
@@ -47,5 +47,40 @@ describe("ViewHeader", () => {
     expect(screen.getByRole("button", { name: "Filter" }).parentElement?.className).toBe(
       "flex min-w-0 items-center gap-1"
     );
+  });
+});
+
+describe("useHeaderMenu", () => {
+  it("gives the focus back to where a key opened the menu, while that element is on the page", () => {
+    // A row of the page's own, which the test takes off the page as a filter would.
+    const row = document.body.appendChild(document.createElement("button"));
+    row.focus();
+    const { result } = renderHook(() => useHeaderMenu(true));
+    act(() => result.current.openByKey());
+    expect(result.current.open).toBe(true);
+    expect(result.current.returnFocusTo()).toBe(row);
+    row.remove();
+    expect(result.current.returnFocusTo()).toBeNull();
+  });
+
+  it("leaves the focus to the menu's button when the button opened it", () => {
+    render(<button type="button">Row</button>);
+    screen.getByRole("button", { name: "Row" }).focus();
+    const { result } = renderHook(() => useHeaderMenu(true));
+    act(() => result.current.openByKey());
+    act(() => result.current.onOpenChange(false));
+    act(() => result.current.onOpenChange(true));
+    expect(result.current.returnFocusTo()).toBeNull();
+  });
+
+  it("closes while the header is not drawn, and stays closed when it comes back", () => {
+    const { result, rerender } = renderHook(({ shown }) => useHeaderMenu(shown), {
+      initialProps: { shown: true },
+    });
+    act(() => result.current.onOpenChange(true));
+    rerender({ shown: false });
+    expect(result.current.open).toBe(false);
+    rerender({ shown: true });
+    expect(result.current.open).toBe(false);
   });
 });

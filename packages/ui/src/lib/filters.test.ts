@@ -7,9 +7,9 @@ import {
   pickerFilter,
   pickerValues,
   withoutFilters,
-} from "./model";
+} from "#registry/legion/lib/filters";
 
-// A view of its own, so the model is seen to need nothing of the Inbox.
+// A view of its own, as a page's would be.
 interface Address {
   colours?: readonly string[];
   owner?: readonly string[];

@@ -1,3 +1,4 @@
+import { keepsRow } from "@legion/ui/lib/filters";
 import type { InboxRow, MyReplyRow } from "@/upstream/contract";
 import { useAgentText } from "@/upstream/data-hooks";
 import {
@@ -16,7 +17,6 @@ import {
   sectionTitles,
   sortRows,
 } from "@/upstream/logic/inbox";
-import { keepsRow } from "../filters/model";
 import type { Read } from "../read";
 import { failedTogether } from "../read-join";
 import { isPerson, useSession } from "../session";

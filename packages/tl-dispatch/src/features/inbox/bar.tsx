@@ -1,5 +1,7 @@
 import { DisplayMenu, type DisplaySetting } from "@legion/ui/blocks/display-menu";
+import { filterBar } from "@legion/ui/blocks/filter-bar";
 import { FilterMenu } from "@legion/ui/blocks/filter-menu";
+import { useHeaderMenu } from "@legion/ui/blocks/view-header";
 import { Text } from "@legion/ui/components/text";
 import { type ReactNode, useState } from "react";
 
@@ -20,8 +22,6 @@ import { agentFilter, inboxPickerFilters } from "@/data/inbox/filters";
 import type { InboxList, InboxListAddress } from "@/data/inbox/list";
 import { useInboxPeople } from "@/data/inbox/reads";
 import { useInboxFilter } from "@/navigation/hooks";
-import { filterBar } from "@/parts/filters";
-import { useHeaderMenu } from "@/parts/view-header";
 
 const useBarActions = defineActions(
   appCatalog,

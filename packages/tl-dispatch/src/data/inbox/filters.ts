@@ -1,4 +1,5 @@
-import { type Filter, type PickerFilter, pickerFilter } from "@/data/filters/model";
+import { type Filter, type PickerFilter, pickerFilter } from "@legion/ui/lib/filters";
+
 import {
   DIMENSION_LABELS,
   dimensionValue,

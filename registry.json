@@ -1817,6 +1817,93 @@
       ]
     },
     {
+      "name": "filter-bar",
+      "type": "registry:block",
+      "dependencies": [
+        "@base-ui/react@1.9.0",
+        "class-variance-authority@0.7.1",
+        "cn@0.2.6",
+        "lucide-react@1.70.0"
+      ],
+      "files": [
+        {
+          "path": "packages/ui/src/blocks/filter-bar.tsx",
+          "type": "registry:component",
+          "target": "@components/filter-bar.tsx"
+        },
+        {
+          "path": "packages/ui/src/blocks/filter-chips.tsx",
+          "type": "registry:component",
+          "target": "@components/filter-chips.tsx"
+        },
+        {
+          "path": "packages/ui/src/blocks/filter-menu.tsx",
+          "type": "registry:component",
+          "target": "@components/filter-menu.tsx"
+        },
+        {
+          "path": "packages/ui/src/components/button.tsx",
+          "type": "registry:ui",
+          "target": "@ui/button.tsx"
+        },
+        {
+          "path": "packages/ui/src/components/count.tsx",
+          "type": "registry:ui",
+          "target": "@ui/count.tsx"
+        },
+        {
+          "path": "packages/ui/src/components/dropdown-menu.tsx",
+          "type": "registry:ui",
+          "target": "@ui/dropdown-menu.tsx"
+        },
+        {
+          "path": "packages/ui/src/components/kbd.tsx",
+          "type": "registry:ui",
+          "target": "@ui/kbd.tsx"
+        },
+        {
+          "path": "packages/ui/src/components/modal-surface-context.tsx",
+          "type": "registry:ui",
+          "target": "@ui/modal-surface-context.tsx"
+        },
+        {
+          "path": "packages/ui/src/components/spinner.tsx",
+          "type": "registry:ui",
+          "target": "@ui/spinner.tsx"
+        },
+        {
+          "path": "packages/ui/src/components/text.tsx",
+          "type": "registry:ui",
+          "target": "@ui/text.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-tables.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-tables.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/filters.ts",
+          "type": "registry:lib",
+          "target": "@lib/filters.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/overlay-styles.ts",
+          "type": "registry:lib",
+          "target": "@lib/overlay-styles.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/typography.ts",
+          "type": "registry:lib",
+          "target": "@lib/typography.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
+        }
+      ]
+    },
+    {
       "name": "filter-chips",
       "type": "registry:block",
       "dependencies": [
@@ -1902,6 +1989,11 @@
           "path": "packages/ui/src/lib/cn-tables.ts",
           "type": "registry:lib",
           "target": "@lib/cn-tables.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/filters.ts",
+          "type": "registry:lib",
+          "target": "@lib/filters.ts"
         },
         {
           "path": "packages/ui/src/lib/overlay-styles.ts",

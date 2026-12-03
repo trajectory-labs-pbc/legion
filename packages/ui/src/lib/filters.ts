@@ -1,7 +1,12 @@
-import type { FilterMenuValue } from "@legion/ui/blocks/filter-menu";
+// The filters of a view, with no read and no word of their own: a view declares its filters with
+// them, and the filter-menu, filter-chips and filter-bar blocks draw them.
 
-// A pure model with no read of its own: it sits in src/data beside the views' data that declare
-// their filters with it, as src/data/inbox/filters.ts does.
+/** One value of a picker filter, with the rows it would keep. */
+export interface FilterValue {
+  value: string;
+  label: string;
+  count: number;
+}
 
 /**
  * A filter that a view's address `A` can hold, which shows as a chip under the view's header
@@ -59,7 +64,7 @@ export function pickerValues<A, R>(
   filter: PickerFilter<A, R>,
   address: A,
   rows: readonly R[]
-): FilterMenuValue[] {
+): FilterValue[] {
   const others = filters.filter((other) => other !== filter);
   const counts = filter.counts(rows, (row) => keepsRow(others, row, address));
   const listed = filter.vocabulary(rows);

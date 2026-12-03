@@ -2,10 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { type Filter, pickerFilter } from "@/data/filters/model";
-import { filterBar } from "./filter-bar";
+import { filterBar } from "#registry/legion/blocks/filter-bar";
+import { type Filter, pickerFilter } from "#registry/legion/lib/filters";
 
-// A view of its own, so the bar is seen to need nothing of the Inbox.
+// A view of its own, as a page's would be.
 interface Address {
   sizes?: readonly string[];
   shop?: string;
