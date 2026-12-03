@@ -2,17 +2,8 @@
 
 React components on [Base UI](https://base-ui.com), styled with Tailwind CSS 4, in
 [shadcn's monorepo layout](https://ui.shadcn.com/docs/monorepo), with a `components.json`. The
-sources are in three tiers:
-
-- `src/ui`: shadcn's components, and the heading and modal surface beside them, one file each.
-- `src/components`: the parts this package adds. `value/` holds the parts that draw one datum
-  (a count, a time) and `indicator/` the marks of one state, one file each; every other part is a
-  folder, imported through its `index.ts`.
-- `src/blocks`: the parts with words of their own, such as the shortcuts sheet, a folder each.
-  Each is a `registry:block`, which a project installs among its components and edits.
-
-`src/lib` holds the helpers, `src/styles` the stylesheets and `src/test` the test helpers. A file
-of a folder imports the folder's other files relatively, and never the folder's own `index.ts`.
+sources are in three tiers, `ui/`, `components/` and `blocks/`: `tests/tiers.md` says what each
+holds, the rules over their imports and the questions that place a new file.
 
 ## Use it from a package in this repository
 

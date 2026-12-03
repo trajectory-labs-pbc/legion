@@ -56,9 +56,9 @@ describe("registry.json", () => {
   });
 
   it("lists a package a component imports for its side effect or loads on demand", () => {
-    const item = componentItem("badge", (path) =>
-      path.endsWith("badge.tsx") ? 'import "lucide-react";\nconst load = () => import("cn");\n' : ""
-    );
+    const item = componentItem("badge", [
+      { path: "ui/badge.tsx", text: 'import "lucide-react";\nconst load = () => import("cn");\n' },
+    ]);
     expect(item.dependencies).toEqual(["cn@0.2.6", "lucide-react@1.70.0"]);
   });
 
@@ -73,28 +73,28 @@ describe("registry.json", () => {
       expect([name, exported.get(name)]).toEqual([name, file]);
   });
 
-  it("refuses an import into a folder's inner file, out of its folder, or of its own index.ts", () => {
-    const importing = (specifier: string) => (path: string) =>
-      path.endsWith("list-view/list-view.tsx")
-        ? `import "${specifier}";\n`
-        : path.endsWith("list-view/index.ts")
-          ? 'export * from "./list-view";\n'
-          : "";
-    expect(() =>
-      componentItem("list-view", importing("#registry/legion/components/nav/nav"), "block")
-    ).toThrow("names no registry file");
-    expect(() => componentItem("list-view", importing("../nav/nav"), "block")).toThrow(
-      "never its index.ts"
+  it("refuses a tree that breaks a tier rule (tests/tiers.md)", () => {
+    expect(() => buildRegistry([{ path: "hooks/use-thing.ts", text: "" }])).toThrow(
+      "placement: hooks: no tier holds it"
     );
-    expect(() => componentItem("list-view", importing("./index"), "block")).toThrow(
-      "never its index.ts"
-    );
-    expect(() =>
-      componentItem("list-view", importing("#registry/legion/blocks/list-view"), "block")
-    ).toThrow("its own folder's index.ts");
-    expect(
-      componentItem("list-view", importing("#registry/legion/components/nav"), "block").files
-    ).toContainEqual(expect.objectContaining({ target: "@components/nav/index.ts" }));
+  });
+
+  it("carries the folder of a part a block imports, its index.ts first in its own item", () => {
+    const files = [
+      { path: "blocks/list-view/index.ts", text: 'export * from "./list-view";\n' },
+      {
+        path: "blocks/list-view/list-view.tsx",
+        text: 'import "#registry/legion/components/nav";\n',
+      },
+      { path: "components/nav/index.ts", text: 'export * from "./nav";\n' },
+      { path: "components/nav/nav.tsx", text: "" },
+    ];
+    expect(componentItem("list-view", files, "blocks").files.map((file) => file.target)).toEqual([
+      "@components/blocks/list-view/index.ts",
+      "@components/blocks/list-view/list-view.tsx",
+      "@components/nav/index.ts",
+      "@components/nav/nav.tsx",
+    ]);
   });
 
   it("refuses a peer dependency at another version than the one the package is tested against", () => {
