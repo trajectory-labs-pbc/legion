@@ -17,7 +17,7 @@
 `scripts/tiers.ts` holds the rules below.
 `tiers.test.ts` checks every file of `src/` against them, and the registry script refuses a tree that breaks one.
 They read the files git sees there: the tracked ones, and the untracked ones no ignore rule excludes, so a tool's cache or an editor's swap file is not the package's.
-A link is one file, so a link where a part should be is refused like any loose file.
+A link is one file, and the tiers and `lib/` hold none, so a link is refused wherever it points.
 Each heading names its rule as the test and the script report it.
 `package.json`'s `imports` says which folders are flat and which hold one folder for each part, so the rules read the layout from it.
 

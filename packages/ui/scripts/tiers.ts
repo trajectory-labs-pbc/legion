@@ -2,7 +2,7 @@
 // script refuses a tree that breaks one, `tests/tiers.test.ts` checks each rule, and
 // `tests/tiers.md` gives the reason for each and the questions that place a new file.
 
-import { existsSync, readFileSync } from "node:fs";
+import { lstatSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { spawnSync } from "bun";
 import ts from "typescript";
@@ -82,6 +82,8 @@ export interface TierViolation {
 export interface SourceFile {
   path: string;
   text: string;
+  /** A symbolic link, whose text is not read. */
+  link?: boolean;
 }
 
 const SRC = join(import.meta.dir, "..", "src");
@@ -100,12 +102,15 @@ export function packageFiles(root = SRC): SourceFile[] {
   );
   if (listed.exitCode !== 0) throw new Error(`git ls-files in ${root}: ${listed.stderr}`);
   return [...new Set(listed.stdout.toString().split("\0"))]
-    .filter((path) => path !== "" && existsSync(join(root, path)))
+    .filter((path) => path !== "")
     .sort()
-    .map((path) => ({
-      path,
-      text: SCRIPT.test(path) ? readFileSync(join(root, path), "utf8") : "",
-    }));
+    .flatMap((path) => {
+      // A tracked file deleted from the working tree is gone; a link is kept, even a dangling one.
+      const stat = lstatSync(join(root, path), { throwIfNoEntry: false });
+      if (stat === undefined) return [];
+      if (stat.isSymbolicLink()) return [{ path, text: "", link: true }];
+      return [{ path, text: SCRIPT.test(path) ? readFileSync(join(root, path), "utf8") : "" }];
+    });
 }
 
 /** Every module a source imports: static, side-effect, dynamic and type-only imports. */
@@ -187,11 +192,11 @@ function resolve(specifier: string, from: string, paths: ReadonlySet<string>): T
 }
 
 /** The rules where a file of a top folder some tier holds sits breaks. */
-function placementRules(path: string): Rule[] {
+function placementRules({ path, link }: SourceFile): Rule[] {
   const top = tierOf(path);
   if (top === "test" || top === "styles") return [];
   const unit = unitOf(path);
-  if (unit === undefined || !SCRIPT.test(path)) return ["placement"];
+  if (unit === undefined || !SCRIPT.test(path) || link === true) return ["placement"];
   const rules: Rule[] = [];
   const layout = LAYOUT.find((kind) => kind.dir === posix.dirname(path))?.layout;
   if (layout !== undefined && SCRIPT.test(path) && !path.endsWith(layout)) rules.push("placement");
@@ -282,7 +287,7 @@ export function tierViolations(files: readonly SourceFile[]): TierViolation[] {
     found.push({ rule: "one-name-per-item", path: name, text: "two items" });
   for (const file of files) {
     if (!tops.includes(tierOf(file.path))) continue;
-    for (const rule of placementRules(file.path)) found.push({ rule, path: file.path, text: "" });
+    for (const rule of placementRules(file)) found.push({ rule, path: file.path, text: "" });
     if (!SCRIPT.test(file.path)) continue;
     const own = unitOf(file.path);
     const shipped = !isTestCode(file.path);

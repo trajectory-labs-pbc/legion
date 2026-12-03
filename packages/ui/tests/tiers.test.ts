@@ -33,6 +33,14 @@ const REFUSED: readonly [Rule, string, readonly SourceFile[]][] = [
   ["placement", "a flat file with another extension", [file("components/value/count.ts")]],
   ["placement", "a file that is no script in components/", [file("components/notes.md")]],
   ["placement", "a stylesheet in a folder", [...NAV, file("components/nav/nav.css")]],
+  [
+    "placement",
+    "a link named like a part",
+    [
+      file("components/value/count.tsx"),
+      { path: "components/value/alias.tsx", text: "", link: true },
+    ],
+  ],
   ["ui-files", "a file of ui/ that UI_FILES does not name", [file("ui/chip.tsx")]],
   [
     "imports-resolve",
@@ -228,7 +236,7 @@ describe("the UI package's tiers", () => {
     expect(tierViolations(files)).toEqual([]);
   });
 
-  test("list the files git sees, a link as one file", () => {
+  test("list the files git sees, each link as one, dangling or not", () => {
     const repository = makeDirectory();
     const root = join(repository, "src");
     const write = (path: string, text = "") => {
@@ -245,13 +253,14 @@ describe("the UI package's tiers", () => {
     write("src/.ruff_cache/0.1/cache");
     mkdirSync(join(root, "components/nav"), { recursive: true });
     symlinkSync("nav", join(root, "components/alias"));
-    expect(packageFiles(root).map(({ path }) => path)).toEqual([
-      "blocks/.wip/wip.tsx",
-      "components/alias",
-      "components/notes.md",
-      "ui/button.tsx",
+    symlinkSync("nowhere.tsx", join(root, "ui/chip.tsx"));
+    expect(packageFiles(root)).toEqual([
+      { path: "blocks/.wip/wip.tsx", text: "" },
+      { path: "components/alias", text: "", link: true },
+      { path: "components/notes.md", text: "" },
+      { path: "ui/button.tsx", text: "export {};" },
+      { path: "ui/chip.tsx", text: "", link: true },
     ]);
-    expect(packageFiles(root).at(-1)).toEqual({ path: "ui/button.tsx", text: "export {};" });
   });
 
   test("UI_FILES names only files of ui/", () => {
