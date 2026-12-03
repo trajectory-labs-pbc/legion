@@ -8,6 +8,7 @@ export {
   prioritySummaryQuery,
   projectsQuery,
   userAgentStateQuery,
+  usersQuery,
   whoAmIQuery,
 } from "@upstream-dispatch/api/queries";
 export { credentialCapabilitiesQuery } from "@upstream-dispatch/features/credentials/logic/capabilities";
