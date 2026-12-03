@@ -181,7 +181,7 @@ Pinned by name: none.
 
 | Region | Rebuilt |
 | --- | --- |
-| Filter bar and View menu | no |
+| Filter bar and View menu | yes |
 
 View files: `features/inbox/InboxBar.tsx`, `features/inbox/ViewMenu.tsx`, `features/inbox/AssigneeFilter.tsx`.
 Pinned by name: none.
@@ -190,10 +190,10 @@ Pinned by name: none.
 | --- | --- | --- | --- | --- |
 | INB-74 | Filter bar and View menu | "Filter" at the left of the bar toggles a row of five field controls: Priority, Urgency, Type, Project, Assignee. | changed | R10 (rule LR9): the Filter button and `f` open one Filter picker, with the fields first and then the chosen field's values and their counts. Escape closes it and moves the focus back to its opener, and a reload closes it. |
 | INB-75 | Filter bar and View menu | Each field is a searchable multi-select; each value shows how many rows it holds, counted under the other fields' filters, so a ticked value never empties the list by surprise. | | |
-| INB-76 | Filter bar and View menu | Values are listed in order: Priority P0–P3 then No priority; Urgency most urgent first then No urgency; Type Question, Decision, Approval, Reply, Agent message; Project the keys on the rows sorted, then No project. A value the address carries but no row has is still listed. | | |
+| INB-76 | Filter bar and View menu | Values are listed in order: Priority P0–P3 then No priority; Urgency most urgent first then No urgency; Type Question, Decision, Approval, Reply, Agent message; Project the keys on the rows sorted, then No project. A value the address carries but no row has is still listed. | changed | R10: a value with no rows under the other fields' filters, unless it is chosen, folds under one row, "Show N options with no matches", which lists every value; a typed search lists every value too. |
 | INB-77 | Filter bar and View menu | Only one bar popover is open at a time (a field, Assignee or View). | | |
 | INB-78 | Filter bar and View menu | A multi-select's search moves with ArrowDown and ArrowUp, toggles with Enter, closes with Escape or Tab, and says "No matching <field>." when nothing matches. | | |
-| INB-79 | Filter bar and View menu | The Assignee trigger names the selection: "Assignee · you", "· everyone", "· Unassigned", one email, or a count. | | |
+| INB-79 | Filter bar and View menu | The Assignee trigger names the selection: "Assignee · you", "· everyone", "· Unassigned", one email, or a count. | changed | R10 (rule LR9): Assignee is a field of the one Filter picker, with no trigger of its own. A chip names the selection, as "Assignee \| is \| Everyone", and the reader's own list shows no chip. |
 | INB-80 | Filter bar and View menu | The people list is read on the first open only and then kept; it lists Unassigned first, then logins, and marks the reader's own row "you". | | |
 | INB-81 | Filter bar and View menu | The people search says "Loading people…" while the read is out and "No matching person." when it matches nobody; a failed read says "Could not load the people list." and the filter keeps working from the address; a selected person not in the list is still a row. | | |
 | INB-82 | Filter bar and View menu | Picking another person lists their questions under "Waiting on a person". | | |

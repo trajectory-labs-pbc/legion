@@ -5,7 +5,7 @@
 // new list's and the dialog's screenshots, light and dark, at each width the pull request's design
 // review reads (test-results, which CI uploads). A second test runs the new list's keys at two
 // widths, beside the reading pane and without it, and a third reads a row in the list's place
-// below 1024 px.
+// below 1024 px. The last drives the header's Filter, chips and Display.
 import type { Locator, Page, TestInfo } from "@playwright/test";
 
 import { ACCOUNT } from "../flows";
@@ -500,4 +500,46 @@ test("INB-67 INB-123 INB-124 / moves the focus to the header's search box, typin
   await page.keyboard.type("region");
   await expect(rows).toHaveCount(1);
   await keep(page, testInfo, "search-typed-390");
+});
+
+test("INB-74 INB-83 INB-87 the header's Filter, its chip, Display and Clear filters, by pointer and by keys", async ({
+  inbox,
+  page,
+}, testInfo) => {
+  await inbox.ask("withOptions", "Which region takes the first wave?");
+  await inbox.ask("withOptions", "Which runner builds the image?");
+  await turnOnNewInbox(page);
+  await page.setViewportSize({ height: 900, width: 1440 });
+  await inbox.open();
+  const rows = main(page).locator('[data-slot="list-row-content"]');
+  await expect(rows).toHaveCount(2);
+  const menus = page.getByRole("menu");
+  await page.getByRole("button", { name: "Filter" }).click();
+  await expect(page.getByRole("searchbox", { name: "Search fields" })).toBeFocused();
+  await keep(page, testInfo, "filter-1440");
+  await page.getByRole("menuitem", { name: "Type" }).click();
+  const value = page.getByRole("menuitemcheckbox", { name: /, 2 rows$/ });
+  await expect(value).toBeVisible();
+  await keep(page, testInfo, "filter-values-1440");
+  await value.click();
+  await expect(page).toHaveURL(/[?&]type=/);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(menus).toHaveCount(0);
+  const chip = page.getByRole("button", { name: /^Remove the filter Type/ });
+  await expect(chip).toBeVisible();
+  await expect(rows).toHaveCount(2);
+  await keep(page, testInfo, "chips-1440");
+  await page.setViewportSize({ height: 844, width: 390 });
+  await expect(chip).toBeVisible();
+  await keep(page, testInfo, "chips-390");
+  await page.setViewportSize({ height: 900, width: 1440 });
+  await page.keyboard.press("Shift+V");
+  await expect(page.getByRole("menuitem", { name: /^Sort by/ })).toBeVisible();
+  await keep(page, testInfo, "display-1440");
+  await page.keyboard.press("Escape");
+  await expect(menus).toHaveCount(0);
+  await page.keyboard.press("Alt+Shift+F");
+  await expect(chip).toHaveCount(0);
+  await expect(page).not.toHaveURL(/[?&]type=/);
 });

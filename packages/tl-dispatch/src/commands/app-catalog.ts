@@ -8,13 +8,16 @@ import {
   FileTextIcon,
   FlagIcon,
   FolderIcon,
+  FunnelXIcon,
   KeyboardIcon,
   KeyRoundIcon,
+  ListFilterIcon,
   LogOutIcon,
   PanelLeftIcon,
   PanelRightIcon,
   PlusIcon,
   SearchIcon,
+  SlidersHorizontalIcon,
 } from "lucide-react";
 import { navCommandDefinitions } from "./destinations";
 import { COMMAND_GROUPS } from "./groups";
@@ -201,6 +204,44 @@ export const APP_CONTEXTS = [
         label: "Show more rows",
         keys: ["Shift+ArrowRight"],
         icon: ChevronsDownIcon,
+        group: COMMAND_GROUPS.list,
+      },
+      // The list's one Filter picker (R10, LR9).
+      {
+        name: "filter",
+        label: "Filter",
+        keys: ["f"],
+        icon: ListFilterIcon,
+        group: COMMAND_GROUPS.list,
+      },
+    ],
+  },
+  {
+    // The Inbox header's controls beside the Filter picker, which the header registers, so they
+    // work on an empty list too.
+    name: "inbox-bar",
+    parent: "global",
+    scope: "inbox",
+    commands: [
+      {
+        name: "display",
+        label: "Display",
+        keys: ["Shift+V"],
+        icon: SlidersHorizontalIcon,
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "mark-all-read",
+        label: "Mark all read",
+        keys: ["Alt+U"],
+        icon: CheckCheckIcon,
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "clear-filters",
+        label: "Clear filters",
+        keys: ["Alt+Shift+F"],
+        icon: FunnelXIcon,
         group: COMMAND_GROUPS.list,
       },
     ],

@@ -4,6 +4,7 @@ import { cn } from "@legion/ui/lib/utils";
 import { InboxIcon } from "lucide-react";
 import { type ComponentType, type ReactNode, useRef, useState } from "react";
 
+import { CommandButton } from "@/commands/command-button";
 import { useNextPress } from "@/commands/use-next-press";
 import { credentialsHoldEmptyList } from "@/data/inbox/empty-list";
 import { useInboxList } from "@/data/inbox/list";
@@ -25,6 +26,7 @@ import { ReadingSplit } from "@/parts/reading-split";
 import { SPLIT_VIEW_QUERY, useInboxFillsWindow } from "@/parts/split-view";
 import { ViewHeader } from "@/parts/view-header";
 import { useMediaQuery } from "@/upstream/shell";
+import { useInboxBar } from "./bar";
 import { emptyList } from "./empty-list";
 import { InPlaceReading } from "./in-place";
 import { InboxGroups, useInboxBands } from "./list";
@@ -120,6 +122,13 @@ export function InboxView({
   const layout: "list" | "beside" | "in-place" =
     pane.subject === undefined ? "list" : paneShown ? "beside" : "in-place";
   if (rowLeft && (paneShown || layout === "in-place")) setRowLeft(false);
+  const bar = useInboxBar({
+    address,
+    list: list.state === "ready" ? list.data : undefined,
+    viewer,
+    agentName: list.state === "ready" ? list.data.agentName : undefined,
+    shown: layout !== "in-place",
+  });
   const fills = useInboxFillsWindow();
   // Back to the row: the one the pane reads, else the list's first.
   const leaveSearch = () =>
@@ -174,7 +183,16 @@ export function InboxView({
         <InboxListBoundary
           empty={
             empty === undefined ? null : (
-              <EmptyState description={empty.sentence} icon={<InboxIcon />} title={empty.title} />
+              <EmptyState
+                action={
+                  empty.clearsFilters ? (
+                    <CommandButton commandId="inbox-bar.clear-filters" size="sm" />
+                  ) : undefined
+                }
+                description={empty.sentence}
+                icon={<InboxIcon />}
+                title={empty.title}
+              />
             )
           }
           read={list}
@@ -184,6 +202,7 @@ export function InboxView({
               bands={bands}
               grouping={address.group}
               list={list.data}
+              onFilter={bar.openFilter}
               pane={listPane}
               selection={pane}
             />
@@ -198,11 +217,13 @@ export function InboxView({
         <>
           {/* On a phone the tabs fill the header's row, so the box wraps to a line of its own. */}
           <ViewHeader
+            controls={bar.controls}
             end={<InboxSearch address={address} onLeave={leaveSearch} />}
             endWraps
             tabs={TABS}
             title="Inbox"
           />
+          {bar.chips}
         </>
       )}
       {/* Always drawn, and empty while there is nothing to say, so a screen reader hears the

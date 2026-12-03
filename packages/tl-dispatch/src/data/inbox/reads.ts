@@ -5,6 +5,7 @@ import {
   inboxQuery,
   inboxThreadsQuery,
   myRepliesCountQuery,
+  usersQuery,
 } from "@/upstream/queries";
 import { type Read, useRead } from "../read";
 import { isPerson, useSession } from "../session";
@@ -38,6 +39,15 @@ export function useInboxThreads<T = MyRepliesResponse>({
 /** How many of the reader's threads are unread; for a person only, as upstream asks. */
 export function useUnreadThreadTotal(): Read<number> {
   return useRead({ ...myRepliesCountQuery(), enabled: isPerson(useSession()) });
+}
+
+/** Every person's login. It asks only once `enabled`, and keeps the answer from then on, as
+ *  upstream's assignee filter does on its first open (INB-80). */
+export function useInboxPeople(enabled: boolean): Read<string[]> {
+  return useRead(
+    { ...usersQuery(), enabled },
+    { select: (people) => people.map((person) => person.login) }
+  );
 }
 
 /** The credential requests waiting on the reader: `null` is a Dispatch with no secrets broker. */

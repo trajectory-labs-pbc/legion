@@ -41,6 +41,11 @@ export interface InboxList {
   groups: readonly InboxGroup[];
   /** Every row the list could hold before the address narrows it. */
   candidates: readonly InboxListRow[];
+  /** The rows the list shows, narrowed and sorted, before its grouping. */
+  rows: readonly InboxListRow[];
+  /** The `as_of` of the threads read the list shows, the read mark Mark all read sends; none
+   *  while the list reads no threads. */
+  asOf: string | undefined;
   /** Whether the row with this id is in the reader's Inbox, whatever the address narrows. */
   inInbox: (id: string) => boolean;
   own: boolean;
@@ -111,9 +116,11 @@ export function inboxList({
   viewer,
   now,
   nameAgent,
+  asOf,
 }: {
   asks: readonly InboxRow[];
   threads: readonly MyReplyRow[];
+  asOf?: string;
   address: InboxListAddress;
   /** The signed-in person's login. */
   viewer: string;
@@ -147,6 +154,8 @@ export function inboxList({
   const context = { now, titles: sectionTitles(selection, viewer), viewer };
   return {
     candidates,
+    rows: sorted,
+    asOf,
     inInbox: (id) =>
       asks.some((ask) => rowId({ kind: "ask", ask }) === id) ||
       threads.some((thread) => rowId({ kind: "thread", thread }) === id),
@@ -187,6 +196,7 @@ export function useInboxList(address: InboxListAddress): Read<InboxList> {
   const list = inboxList({
     asks: asks.data,
     threads: threadsShown && threads.state === "ready" ? (threads.data.rows ?? []) : [],
+    ...(threadsShown && threads.state === "ready" ? { asOf: threads.data.as_of } : {}),
     address,
     viewer: session.data.login,
     now: Date.now(),
