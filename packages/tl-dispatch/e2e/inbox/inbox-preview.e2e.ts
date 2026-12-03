@@ -514,7 +514,7 @@ test("INB-74 INB-83 INB-87 the header's Filter, its chip, Display and Clear filt
   const rows = main(page).locator('[data-slot="list-row-content"]');
   await expect(rows).toHaveCount(2);
   const menus = page.getByRole("menu");
-  await page.getByRole("button", { name: "Filter" }).click();
+  await page.getByRole("button", { exact: true, name: "Filter" }).click();
   await expect(page.getByRole("searchbox", { name: "Search fields" })).toBeFocused();
   await keep(page, testInfo, "filter-1440");
   await page.getByRole("menuitem", { name: "Type" }).click();
