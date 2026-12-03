@@ -534,6 +534,8 @@ test("INB-74 INB-83 INB-87 the header's Filter, its chip, Display and Clear filt
   await expect(chip).toBeVisible();
   await keep(page, testInfo, "chips-390");
   await page.setViewportSize({ height: 900, width: 1440 });
+  // The pointer leaves the menus' place, where a hover would open a submenu that Escape closes alone.
+  await page.mouse.move(1, 899);
   await page.keyboard.press("Shift+V");
   await expect(page.getByRole("menuitem", { name: /^Sort by/ })).toBeVisible();
   await keep(page, testInfo, "display-1440");
@@ -543,6 +545,7 @@ test("INB-74 INB-83 INB-87 the header's Filter, its chip, Display and Clear filt
   const first = rows.first();
   await first.click();
   await first.focus();
+  await page.mouse.move(1, 899);
   await page.keyboard.press("f");
   await expect(page.getByRole("searchbox", { name: "Search fields" })).toBeFocused();
   await page.keyboard.press("Escape");
