@@ -371,7 +371,7 @@ const COMMENT_LINK = `<div class="dispatch-markdown prose prose-sm prose-slate">
 
 // ---- Pills and cards ----
 
-const badgeText = readFileSync(join(PACKAGE_ROOT, "../ui/src/components/badge.tsx"), "utf8");
+const badgeText = readFileSync(join(PACKAGE_ROOT, "../ui/src/ui/badge.tsx"), "utf8");
 
 /** What a pill takes from the Badge, whose classes are `rounded-badge text-xs font-medium`. */
 const BADGE = {

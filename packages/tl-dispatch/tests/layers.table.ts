@@ -184,14 +184,14 @@ export const LIBRARIES: readonly {
       "cn comes through packages/ui: merge with @legion/ui/lib/utils's cn, which knows the theme's token classes",
   },
   {
-    name: /^@legion\/ui\/components\/bars-glyph$/,
+    name: /^@legion\/ui\/components\/indicator\/bars-glyph$/,
     owners: ["src/parts/priority"],
     tests: false,
     reason:
       "only src/parts/priority draws BarsGlyph, from its one table of priorities and urgencies to levels",
   },
   {
-    name: /^@legion\/ui\/components\/attention-mark$/,
+    name: /^@legion\/ui\/components\/indicator\/attention-mark$/,
     owners: ["src/parts/needs-you"],
     tests: false,
     reason:

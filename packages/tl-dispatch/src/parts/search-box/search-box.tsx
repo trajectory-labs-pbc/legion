@@ -1,4 +1,4 @@
-import { Input } from "@legion/ui/components/input";
+import { Input } from "@legion/ui/ui/input";
 import { type ReactNode, type RefObject, useRef } from "react";
 
 import { defineActions } from "@/commands/actions";

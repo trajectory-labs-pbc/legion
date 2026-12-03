@@ -1,5 +1,5 @@
-import { Heading, HeadingSection } from "@legion/ui/components/heading";
 import { textVariants } from "@legion/ui/lib/typography";
+import { Heading, HeadingSection } from "@legion/ui/ui/heading";
 import type { ReactNode } from "react";
 
 import type { RecordResponse } from "@/upstream/contract";

@@ -16,7 +16,7 @@ replaces them one page at a time.
 | `src/data` | The hooks through which a view reads and writes Dispatch's data, the signed-in person (`session.ts`, the one file that reads it), which read is refused and the retry policy every read takes (`read.ts`), and what a surface says of a failed read (`read-failure`, the alert with its Retry) or write; only it and the seam reach the network |
 | `src/shell` | The frame every page renders in |
 | `src/app` | The composition root: the route map (`routes.ts`), the app's providers and the start; only `src/main.tsx` and the tests import it |
-| `src/parts` | The parts several pages and the shell share: `view-header`, a view's header row with its views as tabs; `needs-you`, the one mark for what waits on the reader; `priority`, a priority or an urgency as bars, from one table of levels; `flags`, `<Flagged>`, which draws a part's new view while its flag is on, else upstream's; only `needs-you` imports `@legion/ui/components/attention-mark`, and only `priority` imports `@legion/ui/components/bars-glyph` (`tests/layers.table.ts`) |
+| `src/parts` | The parts several pages and the shell share: `view-header`, a view's header row with its views as tabs; `needs-you`, the one mark for what waits on the reader; `priority`, a priority or an urgency as bars, from one table of levels; `flags`, `<Flagged>`, which draws a part's new view while its flag is on, else upstream's; only `needs-you` imports `@legion/ui/components/indicator/attention-mark`, and only `priority` imports `@legion/ui/components/indicator/bars-glyph` (`tests/layers.table.ts`) |
 | `src/features` | Each page's folder, with its route file (`route.tsx`) and, where this app draws the page, its `page.tsx` |
 
 `tests/layers.table.ts` holds the layers and their rules as data, with the list of the imports
@@ -33,12 +33,13 @@ The components, the tokens and the typeface are `packages/ui` (`@legion/ui`), im
 sources:
 
 ```tsx
-import { Button } from "@legion/ui/components/button";
+import { Button } from "@legion/ui/ui/button";
 import { cn } from "@legion/ui/lib/utils";
 ```
 
-- `tsconfig.json` and `vite.config.ts` point `@legion/ui/components`, `@legion/ui/blocks` and
-  `@legion/ui/lib` at `packages/ui/src`. A block is a part with words of its own, such as the
+- `tsconfig.json` and `vite.config.ts` point `@legion/ui/ui`, `@legion/ui/components`,
+  `@legion/ui/blocks` and `@legion/ui/lib` at `packages/ui/src`, as the package's exports do: a
+  folder's name resolves to its `index.ts`. A block is a part with words of its own, such as the
   shortcuts sheet. `src/styles.css` imports the package's `theme.css` after upstream's stylesheet: the tokens
   and the typeface, and not the package's Tailwind entry, dark variant or base rules, which
   would recompile or recolour upstream's pages.

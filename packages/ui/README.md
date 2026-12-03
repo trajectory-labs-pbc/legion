@@ -1,10 +1,18 @@
 # @legion/ui
 
 React components on [Base UI](https://base-ui.com), styled with Tailwind CSS 4, in
-[shadcn's monorepo layout](https://ui.shadcn.com/docs/monorepo): `src/components`, `src/lib`
-and `src/styles`, with a `components.json`. `src/blocks` holds the parts with words of their
-own, such as the shortcuts sheet: each is a `registry:block`, which a project installs among its
-components and edits.
+[shadcn's monorepo layout](https://ui.shadcn.com/docs/monorepo), with a `components.json`. The
+sources are in three tiers:
+
+- `src/ui`: shadcn's components, and the heading and modal surface beside them, one file each.
+- `src/components`: the parts this package adds. `value/` holds the parts that draw one datum
+  (a count, a time) and `indicator/` the marks of one state, one file each; every other part is a
+  folder, imported through its `index.ts`.
+- `src/blocks`: the parts with words of their own, such as the shortcuts sheet, a folder each.
+  Each is a `registry:block`, which a project installs among its components and edits.
+
+`src/lib` holds the helpers, `src/styles` the stylesheets and `src/test` the test helpers. A file
+of a folder imports the folder's other files relatively, and never the folder's own `index.ts`.
 
 ## Use it from a package in this repository
 
@@ -25,7 +33,7 @@ fonts, the tokens and the components' sources. Dark then follows the OS setting,
 gives the components their edge and focus colours, which the base rules set on every element.
 
 ```tsx
-import { Button } from "@legion/ui/components/button";
+import { Button } from "@legion/ui/ui/button";
 import { ShortcutsSheet } from "@legion/ui/blocks/shortcuts-sheet";
 ```
 
@@ -46,6 +54,14 @@ Each component item lists every file it imports and has no `registryDependencies
 not pass an item's `#<ref>` on to its dependencies: a dependency with no tag or commit of its own
 installs from the default branch, not from the ref you asked for. When you update the components,
 add the theme again at the same ref: a component can name a token that an older theme lacks.
+
+An item installs in its tier's folder: a shadcn component in the `ui` alias, a value or an indicator
+in `components/value/` or `components/indicator/`, a part in `components/<name>/` and a block in
+`components/blocks/<name>/`, each folder with its `index.ts`. A project that installed an item
+before the tiers (a block in `components/<name>.tsx`, a value or a part in the `ui` alias) gets a
+second copy at the new place: remove the old file and point its imports at the new one. shadcn
+writes an import of a folder as an import of the folder's main file (`components/text/text`), not
+of its `index.ts`.
 
 An item whose parts merge classes also copies `lib/cn-tables.ts`, the tables `cn` reads. They hold
 class names as data, so add `@source not "<path to your lib>/cn-tables.ts";` to the app's

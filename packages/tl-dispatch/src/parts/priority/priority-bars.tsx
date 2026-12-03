@@ -1,4 +1,4 @@
-import { BarsGlyph, type BarsLevel } from "@legion/ui/components/bars-glyph";
+import { BarsGlyph, type BarsLevel } from "@legion/ui/components/indicator/bars-glyph";
 import type { ComponentProps, ReactNode } from "react";
 
 import type { AskUrgency, IssuePriority } from "@/data/priority";

@@ -192,22 +192,22 @@ describe("layers", () => {
     ],
     [
       "src/features/inbox/x.tsx",
-      'import { BarsGlyph } from "@legion/ui/components/bars-glyph";',
+      'import { BarsGlyph } from "@legion/ui/components/indicator/bars-glyph";',
       "only src/parts/priority draws BarsGlyph",
     ],
     [
       "src/features/inbox/x.test.tsx",
-      'import { BarsGlyph } from "@legion/ui/components/bars-glyph";',
+      'import { BarsGlyph } from "@legion/ui/components/indicator/bars-glyph";',
       "only src/parts/priority draws BarsGlyph",
     ],
     [
       "src/features/inbox/x.tsx",
-      'import { BarsGlyph } from "../../../../ui/src/components/bars-glyph";',
+      'import { BarsGlyph } from "../../../../ui/src/components/indicator/bars-glyph";',
       "only src/parts/priority draws BarsGlyph",
     ],
     [
       "src/shell/x.tsx",
-      'import { AttentionMark } from "@legion/ui/components/attention-mark";',
+      'import { AttentionMark } from "@legion/ui/components/indicator/attention-mark";',
       "only src/parts/needs-you draws AttentionMark",
     ],
     ["src/shell/x.tsx", 'import { create } from "zustand";', "src/stores"],
@@ -256,7 +256,7 @@ describe("layers", () => {
     ],
     [
       "src/features/x/route.tsx",
-      'import { Button } from "@legion/ui/components/button";',
+      'import { Button } from "@legion/ui/ui/button";',
       "routes-draw-nothing",
     ],
     [
@@ -575,16 +575,16 @@ describe("layers", () => {
   test.each([
     ["src/shell/x.tsx", 'import { y } from "./y";', ["src/shell/y.ts", "export const y = 1;"]],
     ["src/shell/x.tsx", 'import { useState } from "react";', undefined],
-    ["src/shell/x.tsx", 'import { Button } from "@legion/ui/components/button";', undefined],
+    ["src/shell/x.tsx", 'import { Button } from "@legion/ui/ui/button";', undefined],
     ["src/shell/x.tsx", 'import { NeedsYouMark } from "@/parts/needs-you";', undefined],
     [
       "src/parts/priority/x.tsx",
-      'import { BarsGlyph } from "@legion/ui/components/bars-glyph";',
+      'import { BarsGlyph } from "@legion/ui/components/indicator/bars-glyph";',
       undefined,
     ],
     [
       "src/parts/needs-you/x.tsx",
-      'import { AttentionMark } from "@legion/ui/components/attention-mark";',
+      'import { AttentionMark } from "@legion/ui/components/indicator/attention-mark";',
       undefined,
     ],
     [

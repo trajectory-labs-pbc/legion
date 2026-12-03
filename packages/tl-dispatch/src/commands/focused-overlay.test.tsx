@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { Dialog, DialogContent, DialogTitle } from "@legion/ui/components/dialog";
-import { Sheet, SheetContent, SheetTitle } from "@legion/ui/components/sheet";
+import { Dialog, DialogContent, DialogTitle } from "@legion/ui/ui/dialog";
+import { Sheet, SheetContent, SheetTitle } from "@legion/ui/ui/sheet";
 
 import { mount } from "../../tests/mount";
 import { settle } from "../../tests/react";

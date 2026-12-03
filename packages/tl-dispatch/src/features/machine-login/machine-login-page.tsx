@@ -1,10 +1,10 @@
-import { Button } from "@legion/ui/components/button";
-import { Card } from "@legion/ui/components/card";
-import { Checkbox } from "@legion/ui/components/checkbox";
-import { Heading, HeadingSection, SurfaceTitle } from "@legion/ui/components/heading";
-import { Input } from "@legion/ui/components/input";
-import { Label } from "@legion/ui/components/label";
 import { textVariants } from "@legion/ui/lib/typography";
+import { Button } from "@legion/ui/ui/button";
+import { Card } from "@legion/ui/ui/card";
+import { Checkbox } from "@legion/ui/ui/checkbox";
+import { Heading, HeadingSection, SurfaceTitle } from "@legion/ui/ui/heading";
+import { Input } from "@legion/ui/ui/input";
+import { Label } from "@legion/ui/ui/label";
 import { type ReactNode, useEffect, useId, useRef } from "react";
 import { WriteFailure } from "@/data/write-failure";
 import { apiErrorMessage } from "@/upstream/api";

@@ -1,5 +1,5 @@
-import { KbdSequence, type KeySteps } from "@legion/ui/components/kbd";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@legion/ui/components/tooltip";
+import { KbdSequence, type KeySteps } from "@legion/ui/ui/kbd";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@legion/ui/ui/tooltip";
 import type { ReactElement } from "react";
 
 /** Where a tooltip opens beside its control. */
