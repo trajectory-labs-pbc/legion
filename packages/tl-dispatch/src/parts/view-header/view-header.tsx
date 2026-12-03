@@ -27,16 +27,20 @@ export function ViewHeader({
   count,
   tabs = [],
   end,
+  endWraps,
 }: {
   title: string;
   count?: number;
   tabs?: readonly ViewTab[];
   end?: ReactNode;
+  /** Below 768 px, `end` takes a full-width line of its own under the row. */
+  endWraps?: boolean;
 }): ReactNode {
   return (
     <HeaderRow
       count={count}
       end={end}
+      endWraps={endWraps}
       tabs={
         tabs.length === 0 ? undefined : (
           <nav aria-label={`${title} views`} className="flex items-center gap-1">

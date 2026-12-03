@@ -3,6 +3,7 @@ import {
   AGENT_ARTIFACT_PATH,
   AGENT_LIVE_PATH,
   ANSWERS_PATH,
+  buildInboxPath,
   PERSON_PATH,
   parseInboxSearch,
 } from "@/upstream/routes";
@@ -19,6 +20,17 @@ export function inboxAddress(search: string): InboxListAddress {
   const { group, ...route } = parseInboxSearch(search);
   const named = new URLSearchParams(search).get("group");
   return { ...route, group: named === "priority" ? "priority" : (group ?? "needs-you") };
+}
+
+/**
+ * The Inbox's address that `inboxAddress` reads back as `address`. Upstream leaves out
+ * `?group=priority`, its own default, so it is put back: here no `?group=` is "Needs you".
+ */
+export function inboxHref(address: InboxListAddress): string {
+  const { group, ...route } = address;
+  const path = buildInboxPath({ ...route, group: group === "needs-you" ? undefined : group });
+  if (group !== "priority") return path;
+  return `${path}${path === "/" ? "?" : "&"}group=priority`;
 }
 
 /**
