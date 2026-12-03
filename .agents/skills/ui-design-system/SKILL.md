@@ -10,9 +10,10 @@ tl-dispatch follows Linear's layout and interaction as closely as the theme allo
 ## How the rules are written
 
 - Each rule has an ID and one home: the reference that states it. Another file cites the ID and never states the rule again. A reviewer cites the ID of each rule a change breaks.
-- A rule names the Linear surface it comes from where it has one, the pages it applies to, and its check.
-- The check names the cheapest layer that holds the rule first, in this order: the type check (`tsc`), the lint (`bun run lint`), a test, and last a reviewer. When a small test can hold a rule, the test comes with the rule; a larger one is marked (new).
+- A rule names the Linear surface it comes from where it has one, the pages it applies to when it does not hold on every page, and its check.
+- The check names the cheapest layer that holds the rule first, in this order: the type check (`tsc`), the lint (`bun run lint`), a test, and last a reviewer. When a small test can hold a rule, the test comes with the rule.
 - A check marked (new) is a test that does not exist yet: write it with the first change that needs it, and until then a reviewer holds the rule. `rg -F '(new)' .agents/skills` lists every test owed.
+- A retired ID is never used again.
 
 ## Read first
 
@@ -27,12 +28,14 @@ tl-dispatch follows Linear's layout and interaction as closely as the theme allo
 
 ## When no rule decides
 
-- The content comes first: the frame, the bars and the lines recede.
-- Do less, and do it well. A part, an option or a prop that no caller uses is not added.
-- One way to do each thing: a strong default, not a setting.
-- Speed first: a key for each frequent action, a write that shows at once, no wait for the reader's own change.
-- Hierarchy comes from weight, size and lightness; colour marks meaning only (TK3).
-- What is not the main content or the main action is not shown at rest.
+Apply these in order; the first that decides wins.
+
+1. The content comes first: the frame, the bars and the lines recede, and what is not the main content or the main action is not shown at rest.
+2. Do less, and do it well. A part, an option or a prop that no caller uses is not added.
+3. One way to do each thing: a strong default, not a setting.
+4. Speed first: a key for each frequent action, a write that shows at once, no wait for the reader's own change.
+
+If none decides, do what Linear does. If that does not decide, ask the maintainer, and record the answer as a rule.
 
 ## Before a pull request
 
@@ -56,5 +59,6 @@ Check the change against these rules first; they are the ones a change breaks mo
 ## Checks
 
 - `bun run test` in `packages/tl-dispatch`: the design-rule tests (`tests/design-rules.ts`), the layering test and the other tests each rule's check names.
+- `bun run lint` in each package: the Biome rules that a rule's check names.
 - `bun run test` in `packages/ui`: `packages/ui/src/styles/styles.test.ts`, whose checks `packages/ui/README.md` lists. Run it after a token change.
 - A reviewer checks each rule that no test holds.

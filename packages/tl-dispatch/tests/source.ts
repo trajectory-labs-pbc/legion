@@ -9,6 +9,16 @@ export interface SourceFile {
 
 export const PACKAGE_ROOT = join(import.meta.dir, "..");
 export const REPO_ROOT = join(PACKAGE_ROOT, "../..");
+
+/** The fork allowlist's entries, each line read as `check-fork-allowlist.sh` reads it. */
+export function allowlistEntries(
+  allowlist = readFileSync(join(REPO_ROOT, ".github/fork-allowlist.txt"), "utf8")
+): string[] {
+  return allowlist
+    .split("\n")
+    .map((line) => line.replace(/#.*/, "").trim())
+    .filter(Boolean);
+}
 /** The UI package's theme, which holds every token the app's classes may name. */
 export const UI_STYLESHEET = join(PACKAGE_ROOT, "../ui/src/styles/theme.css");
 /** Upstream's web app, whose pages this app shows and whose code the checks read. */

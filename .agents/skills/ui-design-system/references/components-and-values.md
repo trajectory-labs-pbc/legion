@@ -8,7 +8,7 @@ A part that `shadcn add` wrote keeps shadcn's props.
 
 **CP1** Search `packages/ui/src/components` and `packages/ui/src/blocks` before you write markup for a control, an overlay, a list part, a layout part or a value. Use the part as it is. Check: reviewer.
 
-**CP2** A part's look comes from its `variant` and `size` props, and a type part's also from `tone` and `weight` (`Text`). A new part declares them with `cva`, never as a boolean prop (`isPrimary`, `compact`). A caller's `className` sets only layout: margin, width, flex, grid, and a height that the layout needs. It never sets a colour, a radius, a border or a shadow. Check: the design-rule tests refuse a height off the control scale (TY1) on a control of `packages/ui` (`Button`, `Input`, `SelectTrigger` and the others that `UI_CONTROL` in `tests/design-rules.ts` lists); reviewer for a boolean look prop and for a `className` that sets more than layout.
+**CP2** A part's look comes from its `variant` and `size` props, and a type part's also from `tone` and `weight` (`Text`). A new part declares them with `cva`, never as a boolean prop (`isPrimary`, `compact`). A caller's `className` sets only layout: margin, width, flex, grid, and the height of a part that is not a control. It never sets a control's height, which its `size` gives, nor a colour, a radius, a border or a shadow. Check: the design-rule tests refuse each height class on a control of `packages/ui` (`Button`, `Input`, `SelectTrigger` and the others that `UI_CONTROL` in `tests/design-rules.ts` lists); reviewer for a boolean look prop and for a `className` that sets more than layout.
 
 **CP3** Never write a `<button>` or a `<select>` in tl-dispatch, except as the element that a part's `render` prop draws. Never write a hand-built dialog, menu or tooltip, or a `div` with a click handler. An action is a `Button`, a move to a page is a `PageLink`, and a link that leaves the app is an `<a>`. Check: `bun run lint` refuses a handler on a static element (Biome's `noStaticElementInteractions`); the design-rule tests refuse a `<button>` or a `<select>`; reviewer for a hand-built overlay.
 
@@ -18,7 +18,7 @@ A part that `shadcn add` wrote keeps shadcn's props.
 
 **CP6** Fix a `packages/ui` part in `packages/ui`. Never copy it into tl-dispatch to change it. Check: reviewer.
 
-**CP7** The parts of `packages/ui` follow every rule of this skill. Check: `packages/ui/src/styles/styles.test.ts` holds SU1 and MO2 there; the design-rule tests apply their rules for `packages/ui` (`uiRules` in `tests/design-rules.ts`); reviewer for the rest.
+**CP7** The parts of `packages/ui` follow every rule of this skill. Check: `packages/ui/src/styles/styles.test.ts` holds SU1 and MO2 there; the design-rule tests apply their rules for `packages/ui` (`uiRules` in `tests/design-rules.test.ts`); reviewer for the rest.
 
 **CP8** A part with regions takes them as sub-parts (`Card`, `CardHeader`, `CardContent`) or as `ReactNode` slots (`action`), never as a bag of strings and flags (`title`, `showAction`). Check: reviewer.
 
@@ -36,7 +36,7 @@ A part that `shadcn add` wrote keeps shadcn's props.
 
 A value is a part that shows one datum as text: a time, a count, a duration, an id.
 
-**VA1** A datum shows through a value part of `packages/ui`, which owns its format, its missing case and its figures. Each `Intl` call, and each method that turns a date, a time or a number into text (`toLocaleString`, `toDateString` and the others), is in `packages/ui/src/lib/format.ts`. Check: the design-rule tests refuse each call outside that file; reviewer for a part that formats by hand in another way.
+**VA1** A datum shows through a value part of `packages/ui`, which owns its format and its missing case. Each `Intl` call, and each method that turns a date, a time or a number into text (`toLocaleString`, `toDateString` and the others), is in `packages/ui/src/lib/format.ts`. Check: the design-rule tests refuse each call outside that file; reviewer for a part that formats by hand in another way.
 
 **VA2** A missing value draws the missing case of its value part. A page never writes a dash, an empty string, "None" or "N/A" for one. IV6 gives an editable property's empty case. Check: (new) a design-rule test for a dash, "None" or "N/A" written as a value; reviewer.
 

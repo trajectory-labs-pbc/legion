@@ -114,6 +114,6 @@ A failed read draws through `ReadFailure`; a failed list through its own state w
 
 **FO5** Back from a record to its list restores the highlight and the scroll position. Check: (new) a browser test.
 
-**FO6** The Tab order is the order of the page: no `tabIndex` above 0. Check: the design-rule tests refuse a positive `tabIndex` in the app and in `packages/ui`.
+**FO6** The Tab order is the order of the page: no `tabIndex` above 0. Check: `bun run lint` refuses a positive `tabIndex` in the app and in `packages/ui` (Biome's `noPositiveTabindex`).
 
 **FO7** After a create, the focus goes to the new record: its row on a list, or its title on its page. Check: (new) a test per create form.

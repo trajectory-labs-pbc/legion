@@ -783,8 +783,6 @@ const REFUSED: readonly RefusedControl[] = [
     'const ACCENT = "border-primary";\n<p className={cn("border-l-4 border-border", ACCENT)} />;',
     "coloured left border",
   ],
-  ["tsx", "<p tabIndex={1} />", "Tab order"],
-  ["tsx", "<p tabIndex={(2)} />", "Tab order"],
   ["tsx", "<h2>Title</h2>", "a heading's rank"],
   ["tsx", '<Text className="flex gap-2">x</Text>', "one run of text"],
   ["tsx", '<Text className={cn("md:grid", "truncate")}>x</Text>', "one run of text"],
@@ -798,8 +796,6 @@ const REFUSED: readonly RefusedControl[] = [
 ];
 
 const ALLOWED: readonly AllowedControl[] = [
-  ["tsx", "<p tabIndex={0} />"],
-  ["tsx", "<p tabIndex={-1} />"],
   ["tsx", '<Text className="truncate">x</Text>'],
   ["tsx", '<p className="flex break-words mt-3 gap-x-2 my-(--panel-inset) max-w-[280px]">'],
   ["tsx", '<p className="pb-[env(safe-area-inset-bottom)]">'],
@@ -1020,8 +1016,8 @@ const PLACED: readonly [string, string, readonly string[]][] = [
   ["src/shell/copy-old.tsx", 'document.execCommand("copy");', [RULES.clipboard]],
   [
     "../ui/src/components/when.tsx",
-    'at.toDateString();\nlocalStorage.getItem("k");\n<h2 tabIndex={1}>x</h2>;',
-    [RULES.heading, RULES.tabOrder, RULES.format, RULES.storage],
+    'at.toDateString();\nlocalStorage.getItem("k");\n<h2>x</h2>;',
+    [RULES.heading, RULES.format, RULES.storage],
   ],
   ["src/browser/clipboard.ts", 'navigator.clipboard.writeText("x");', []],
   ["src/shell/local.tsx", 'localStorage.getItem("k");', [RULES.storage]],
@@ -1144,7 +1140,6 @@ describe("design rules", () => {
       RULES.storage,
       RULES.clipboard,
       RULES.format,
-      RULES.tabOrder,
       RULES.heading,
       RULES.textLeaf,
       RULES.breakAll,

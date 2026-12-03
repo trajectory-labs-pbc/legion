@@ -101,7 +101,6 @@ export const RULES = {
   stripe: "no coloured left border: a left edge takes the neutral border colour (rule SU2)",
   effect:
     "a component starts no timer and adds no listener, observer or subscription in a bare effect: call a named hook that cleans up (react-quality rule 8)",
-  tabOrder: "the Tab order is the page's order: no `tabIndex` above 0 (rule FO6)",
   heading:
     "a heading's rank comes from `SurfaceTitle`, `Heading` and `HeadingSection`: no `h1` to `h6` element (rule TY12)",
   textLeaf:
@@ -587,16 +586,6 @@ function renderTarget(node: ts.JsxOpeningElement | ts.JsxSelfClosingElement): bo
     holder.parent.name.getText() === "render"
   );
 }
-
-/** Whether a `tabIndex` attribute is a number literal above 0, through its wrappers (`{(1)}`). */
-function positiveTabIndex(attribute: ts.JsxAttribute): boolean {
-  const value = attribute.initializer;
-  if (value === undefined || !ts.isJsxExpression(value) || value.expression === undefined) {
-    return false;
-  }
-  const inner = bare(value.expression);
-  return ts.isNumericLiteral(inner) && Number(inner.text) > 0;
-}
 const isRowElement = (node: ts.Node) => ROW_TAGS.has(openingOf(node)?.tagName.getText() ?? "");
 
 type Refuse = (node: ts.Node, text: string, rule: string) => void;
@@ -666,18 +655,10 @@ function scriptViolations(
       if (mayStripe && !inClass && drawsStripe(allSure(node.text.split(/\s+/)), stripes, false)) {
         refuse(node, node.text, RULES.stripe);
       }
-      if (inRow) {
-        for (const utility of utilities) {
-          const height = ROW_HEIGHT.exec(utility)?.[2];
-          if (height !== undefined && !ROW_TOKENS.has(height)) {
-            refuse(node, utility, RULES.rowHeight);
-          }
-        }
-      }
-      if (inApp) {
-        for (const utility of utilities) {
-          if (ARBITRARY_SPACING.test(utility)) refuse(node, utility, RULES.spacing);
-        }
+      for (const utility of utilities) {
+        const height = inRow ? ROW_HEIGHT.exec(utility)?.[2] : undefined;
+        if (height !== undefined && !ROW_TOKENS.has(height)) refuse(node, utility, RULES.rowHeight);
+        if (inApp && ARBITRARY_SPACING.test(utility)) refuse(node, utility, RULES.spacing);
       }
     }
     styleWrites(node, write);
@@ -687,10 +668,6 @@ function scriptViolations(
       if (/^h[1-6]$/.test(tag)) refuse(node, `<${tag}>`, RULES.heading);
       if (inApp && (tag === "button" || tag === "select") && !renderTarget(node)) {
         refuse(node, `<${tag}>`, RULES.nativeControl);
-      }
-      const tabIndex = attributeOf(node, "tabIndex");
-      if (tabIndex !== undefined && positiveTabIndex(tabIndex)) {
-        refuse(tabIndex, tabIndex.getText(), RULES.tabOrder);
       }
       const className = attributeOf(node, "className");
       if (tag === "Text" && className?.initializer !== undefined) {

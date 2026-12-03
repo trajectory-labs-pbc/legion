@@ -199,7 +199,7 @@ function Footer({ open }: { open: boolean }) {
 
 ## 11. What does not change is outside the component
 
-A value that does not depend on props or state lives at the module's top level: static JSX, a constant table, and an object or array default. A default written in the parameter list (`rows = []`) is a new value on each render, which breaks a memo and a dependency list. A reviewer holds this rule; (new) a design-rule test refuses an `[]` or `{}` default in a component's parameters.
+A value that does not depend on props or state lives at the module's top level: static JSX, a constant table, and an object or array default. A default written in the parameter list (`rows = []`) is a new value on each render, which breaks a memo and a dependency list. Check: (new) a design-rule test refuses an `[]` or `{}` default in a component's parameters; until then a reviewer holds this rule.
 
 ```tsx
 // Bad

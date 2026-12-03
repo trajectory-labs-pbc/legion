@@ -28,7 +28,7 @@ The tokens are in `tokens.md`.
 
 **TY3** Show the most work per screen: a list shows its rows from the top of the panel, with no hero block, summary cards or tall empty bodies above them. Linear: the issue list. Pages: agents, priorities, delivery. Check: reviewer.
 
-## Type (TY4 to TY8)
+## Type (TY4 to TY15)
 
 **TY4** Type comes only from `SurfaceTitle`, `Heading`, `Text` and `textVariants`; `tokens.md` lists the recipes. A part that draws its own element passes `textVariants(...)` to its `className`. No raw `text-*`, `font-*`, `leading-*` or `tracking-*` class in a page. Body and rows are 14 px; metadata is 12 px; a metric's figure is 16 px; a record's title is 20 px. Linear publishes no app text size (its site uses 13 and 15 px); this app keeps the 14/12 scale. Check: a design-rule test fails on a raw size, weight, `leading-*` or `tracking-*` class outside `packages/ui`, an arbitrary size or weight (`text-[13px]`, `font-[550]`) included. `font-mono` is the code face (`tokens.md`), not a size, so the test allows it.
 
