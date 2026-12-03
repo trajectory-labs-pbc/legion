@@ -107,11 +107,14 @@ export const RULES = {
   textLeaf:
     "a `Text` is one run of text: lay out parts in an element that passes `textVariants(...)` to its `className` (rule TY13)",
   breakAll:
-    "nothing breaks a word at any letter: bound the text with `truncate` or `line-clamp-*` (rule TY15)",
-  spacing: "spacing is on the 4 px scale: no arbitrary margin, padding, gap or space (rule TY2)",
+    "no `break-all`: bound a string with `truncate` or `line-clamp-*`, and wrap a long word with `wrap-anywhere` (rule TY15)",
+  spacing:
+    "spacing is a step of the spacing scale: no arbitrary margin, padding, gap or space (rule TY2)",
   format:
-    "a date, a time or a number turns into words only in `packages/ui/src/lib/format.ts`: no `Intl` or `toLocale…String` elsewhere (rule VA1)",
+    "only `packages/ui/src/lib/format.ts` turns a date, a time or a number into text: no `Intl` or date-to-text method elsewhere (rule VA1)",
   clipboard: "only `src/browser` writes the clipboard, through one helper (rule VA5)",
+  nativeControl:
+    "no `<button>` or `<select>` in the app, except as the element that a `render` prop draws: use `Button` or `Select` of `packages/ui` (rule CP3)",
 } as const;
 
 // ---- Declarations, from the compiled classes and from the app's own stylesheets ----
@@ -558,9 +561,9 @@ export const ROW_FILE =
 const ROW_TAGS = new Set(["ListRow", "GroupHeader"]);
 const ROW_HEIGHT = /^(min-h|max-h|h)-(.+)$/;
 const ROW_TOKENS = new Set(["list-row-1", "list-row-2"]);
-/** A margin, a padding, a gap or a space with an arbitrary value (`mt-[13px]`); a variable that
- *  names a theme length (`my-(--panel-inset)`) is not one. */
-const ARBITRARY_SPACING = /^-?(?:[mp][trblxyse]?|gap(?:-[xy])?|space-[xy])-\[/;
+/** A margin, a padding, a gap or a space with an arbitrary value (`mt-[13px]`). A theme length
+ *  names its variable (`my-(--panel-inset)`), and a safe-area inset is `env()`. */
+const ARBITRARY_SPACING = /^-?(?:[mp][trblxyse]?|gap(?:-[xy])?|space-[xy])-\[(?!env\()/;
 /** The display classes that lay out parts, which a `Text` never takes. */
 const LAYOUT_DISPLAY = new Set(["flex", "inline-flex", "grid", "inline-grid"]);
 
@@ -575,16 +578,24 @@ function attributeOf(
   );
 }
 
-/** Whether a `tabIndex` attribute's value is a number above 0, as a literal or an expression. */
+/** Whether a tag is the element a `render` prop draws (`render={<button />}`): the part styles it. */
+function renderTarget(node: ts.JsxOpeningElement | ts.JsxSelfClosingElement): boolean {
+  const holder = (ts.isJsxOpeningElement(node) ? node.parent : node).parent;
+  return (
+    ts.isJsxExpression(holder) &&
+    ts.isJsxAttribute(holder.parent) &&
+    holder.parent.name.getText() === "render"
+  );
+}
+
+/** Whether a `tabIndex` attribute is a number literal above 0, through its wrappers (`{(1)}`). */
 function positiveTabIndex(attribute: ts.JsxAttribute): boolean {
   const value = attribute.initializer;
-  if (value === undefined) return false;
-  const literal = ts.isJsxExpression(value) ? value.expression : value;
-  return (
-    literal !== undefined &&
-    (ts.isNumericLiteral(literal) || ts.isStringLiteral(literal)) &&
-    Number(literal.text) > 0
-  );
+  if (value === undefined || !ts.isJsxExpression(value) || value.expression === undefined) {
+    return false;
+  }
+  const inner = bare(value.expression);
+  return ts.isNumericLiteral(inner) && Number(inner.text) > 0;
 }
 const isRowElement = (node: ts.Node) => ROW_TAGS.has(openingOf(node)?.tagName.getText() ?? "");
 
@@ -674,6 +685,9 @@ function scriptViolations(
       const tag = node.tagName.getText();
       if (tag === "style") refuse(node, "<style>", RULES.styleTag);
       if (/^h[1-6]$/.test(tag)) refuse(node, `<${tag}>`, RULES.heading);
+      if (inApp && (tag === "button" || tag === "select") && !renderTarget(node)) {
+        refuse(node, `<${tag}>`, RULES.nativeControl);
+      }
       const tabIndex = attributeOf(node, "tabIndex");
       if (tabIndex !== undefined && positiveTabIndex(tabIndex)) {
         refuse(tabIndex, tabIndex.getText(), RULES.tabOrder);
@@ -724,12 +738,20 @@ const DIALOG = new Set(["confirm", "alert", "prompt"]);
 const GLOBAL_OBJECT = new Set(["window", "self", "globalThis"]);
 const SESSION = new Set(["whoAmI", "whoAmIQuery"]);
 const SESSION_FILE = "src/data/session.ts";
-/** The methods that turn a date, a time or a number into words. */
-const LOCALE_METHODS = ["toLocaleString", "toLocaleDateString", "toLocaleTimeString"];
-const FORMAT = new Set(["Intl", ...LOCALE_METHODS]);
+/** The methods that turn a date, a time or a number into text. */
+const TEXT_METHODS = [
+  "toLocaleString",
+  "toLocaleDateString",
+  "toLocaleTimeString",
+  "toDateString",
+  "toTimeString",
+  "toUTCString",
+];
+const FORMAT = new Set(["Intl", ...TEXT_METHODS]);
+const CLIPBOARD = new Set(["clipboard", "execCommand"]);
 const FORMAT_FILE = "../ui/src/lib/format.ts";
 /** Names refused wherever they stand, a member's name included. */
-const ANYWHERE = new Set([...SESSION, "onbeforeunload", "clipboard", ...LOCALE_METHODS]);
+const ANYWHERE = new Set([...SESSION, "onbeforeunload", ...CLIPBOARD, ...TEXT_METHODS]);
 
 /**
  * The rule that a file at `path` breaks when it names `name`. A door's global is refused by its
@@ -744,7 +766,7 @@ function doorRule(path: string, name: string): string | undefined {
     return RULES.session;
   }
   if (name === "onbeforeunload" && !path.startsWith("src/browser/")) return RULES.unload;
-  if (name === "clipboard" && !path.startsWith("src/browser/")) return RULES.clipboard;
+  if (CLIPBOARD.has(name) && !path.startsWith("src/browser/")) return RULES.clipboard;
   if (FORMAT.has(name) && path !== FORMAT_FILE) return RULES.format;
   return undefined;
 }

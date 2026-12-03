@@ -88,7 +88,7 @@ Use the `*-tint` fill and the `*-border` line together for a whole block of a st
 
 ## Type recipes
 
-TY4 sets type from these recipes. Each recipe's classes are in `packages/ui/src/lib/typography.ts`. TY1 gives the heights, TY2 the spacing and CP13 the icon sizes.
+TY4 sets type from these recipes. Each recipe's classes are in `packages/ui/src/lib/typography.ts`.
 
 | Recipe | Use |
 | --- | --- |

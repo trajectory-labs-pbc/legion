@@ -14,7 +14,7 @@ A record is an issue, a document, an agent, a priority, a machine or a broadcast
 
 **IV5** The title is the page's `h1`, a `SurfaceTitle size="page"` (20 px, semibold) and edits in place: a click puts the cursor in it, Enter or a blur saves, Escape restores it. No Edit button and no dialog. Linear: inline title editing. Pages: issue, document, priority. Check: (new) a test for Enter, blur and Escape.
 
-**IV6** Each property in the panel is one 32 px row: its label at the left (`Heading size="label"`, muted) and its value at the right (icon and text). An empty value reads "Add <property>" in `muted-foreground`; never "—" or "None". Linear: the details pane's label and value rows. Pages: issue, agent, machine. Check: reviewer; (new) a test renders an empty value.
+**IV6** Each property in the panel is one 32 px row: its label at the left (`Heading size="label"`, muted) and its value at the right (icon and text). An empty value reads "Add <property>" in `muted-foreground` (VA2). Linear: the details pane's label and value rows. Pages: issue, agent, machine. Check: (new) a test renders an empty value; reviewer.
 
 **IV7** Activity is one line per event: a 14 px icon, the actor, the change, and the time at the right in `muted-foreground`. A comment is a block with the author's avatar and name. Oldest first, with the composer last. Linear: issue activity. Pages: issue, document (when the activity widget is rebuilt). Check: reviewer.
 
@@ -32,7 +32,7 @@ A record is an issue, a document, an agent, a priority, a machine or a broadcast
 
 **SP5** A picker lists its values in their order (`ISSUE_STATUSES`; P0 to P3, then no priority), each with its glyph and label, the current value checked. Typing filters; `1` to `9` pick the first nine rows. In a picker of several values (labels) the chosen values sort to the top. Linear: the status and priority menus. Check: (new) a test per picker.
 
-**SP7** A badge says what kind of fact it shows. A neutral fact (a role, a kind) is an `outline` badge, and a flag that lowers attention (archived, revoked) is a `muted` badge. A state is its glyph (SP1), or a `danger`, `warning` or `success` badge. One folder of `src/parts` maps each domain value to its badge (CP4). Pages: all. Check: reviewer.
+**SP7** A badge says what kind of fact it shows. A neutral fact (a role, a kind) is an `outline` badge, and a flag that lowers attention (archived, revoked) is a `muted` badge. A state is its glyph (SP1), or a `danger`, `warning` or `success` badge. Pages: all. Check: reviewer.
 
 ## Inline editing (IE)
 

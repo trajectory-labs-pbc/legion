@@ -36,7 +36,7 @@ If an item that a region needs is missing, do not build it inside the page: wait
 
 1. Read the page's spec: the document of the page's issue in the tracker. It names the regions, the upstream view files of each region, the parity list draft, the parts that each region needs, and the pull requests.
 2. Read upstream's view files of the page and their tests. A behaviour that upstream's tests name is a parity item.
-3. Check that the spec names the page's jobs: three to five tasks a reader does on the page, each one a reviewer can run on fixtures, such as "from the Inbox, answer the oldest blocking ask in two actions". If it names none, ask the person who approves the spec for them.
+3. Check that the spec names the page's jobs: three to five tasks a reader does on the page, each one a reviewer can run on fixtures, such as "from the Inbox, answer the oldest blocking ask in two actions", and the default order of each of its lists, which serves those jobs. If it names none, ask the person who approves the spec for them.
 
 ## The sequence
 
@@ -88,7 +88,7 @@ CP12 in `.agents/skills/ui-design-system/references/components-and-values.md` ho
 
 ## Shared parts
 
-CP1 to CP13 in `.agents/skills/ui-design-system/references/components-and-values.md` say where a part goes and what it needs. For a page rebuild, one more rule holds: build a shared part in the pull request of the first page that uses it, so a reviewer sees it on a real page, and add no option, prop or abstraction that no caller uses.
+CP1 to CP13 in `.agents/skills/ui-design-system/references/components-and-values.md` say where a part goes and what it needs. For a page rebuild, one more rule holds: build a shared part in the pull request of the first page that uses it, so a reviewer sees it on a real page.
 
 ## The review pass
 

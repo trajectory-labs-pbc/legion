@@ -4,19 +4,21 @@ The components live in `packages/ui` (`@legion/ui`): shadcn components on Base U
 
 ## Components (CP)
 
+A part that `shadcn add` wrote keeps shadcn's props.
+
 **CP1** Search `packages/ui/src/components` and `packages/ui/src/blocks` before you write markup for a control, an overlay, a list part, a layout part or a value. Use the part as it is. Check: reviewer.
 
-**CP2** A part's look is its `variant` and its `size`, and nothing else. A part declares them with `cva`, never as a boolean prop (`isPrimary`, `compact`). A caller uses `className` only for layout: margin, width, flex, grid; it never overrides a colour, a height, a radius, a border or a shadow. Check: the design-rule tests refuse a height class on a part of `packages/ui`; reviewer for a boolean look prop and for a `className` that sets more than layout.
+**CP2** A part's look comes from its `variant` and `size` props, and a type part's also from `tone` and `weight` (`Text`). A new part declares them with `cva`, never as a boolean prop (`isPrimary`, `compact`). A caller's `className` sets only layout: margin, width, flex, grid, and a height that the layout needs. It never sets a colour, a radius, a border or a shadow. Check: the design-rule tests refuse a height off the control scale (TY1) on a control of `packages/ui` (`Button`, `Input`, `SelectTrigger` and the others that `UI_CONTROL` in `tests/design-rules.ts` lists); reviewer for a boolean look prop and for a `className` that sets more than layout.
 
-**CP3** Never write a styled `<button>`, a native `<select>`, a hand-built dialog, menu or tooltip, or a `div` with a click handler in tl-dispatch. An action is a `Button`, a move to a page is a `PageLink`, and a link that leaves the app is an `<a>`. Check: reviewer.
+**CP3** Never write a `<button>` or a `<select>` in tl-dispatch, except as the element that a part's `render` prop draws. Never write a hand-built dialog, menu or tooltip, or a `div` with a click handler. An action is a `Button`, a move to a page is a `PageLink`, and a link that leaves the app is an `<a>`. Check: `bun run lint` refuses a handler on a static element (Biome's `noStaticElementInteractions`); the design-rule tests refuse a `<button>` or a `<select>`; reviewer for a hand-built overlay.
 
 **CP4** Add a part to `packages/ui` when it renders from props alone (no query, no router, no command store, no app state) and it is a control, an overlay, a layout part or a value. Its props hold no domain word: it takes a kind or a level, never an issue status, and one folder of `src/parts` maps the domain value to its props. Add it with `shadcn add` or write it in the same style, give it a test file beside it, and run the package's `registry` script, which writes the root `registry.json`. Check: (new) the UI package's tier test refuses an import of the app, the router or a data library in `packages/ui`; reviewer for a domain word in a prop.
 
-**CP5** A part that reads data, the router or the command store stays in tl-dispatch: in its feature's folder, or in `src/parts/<name>/` once two features use it. Check: `tests/layering.test.ts`.
+**CP5** A part that reads data, the router or the command store stays in tl-dispatch: in its feature's folder, or in `src/parts/<name>/` once two features use it. Check: CP4's (new) tier test; reviewer for the folder.
 
 **CP6** Fix a `packages/ui` part in `packages/ui`. Never copy it into tl-dispatch to change it. Check: reviewer.
 
-**CP7** The parts of `packages/ui` follow every rule of this skill: a shadow only from the theme's two shadow tokens (SU1) and fades only (MO2). Remove any other shadow or a scale you find there. Check: `packages/ui/src/styles/styles.test.ts`.
+**CP7** The parts of `packages/ui` follow every rule of this skill. Check: `packages/ui/src/styles/styles.test.ts` holds SU1 and MO2 there; the design-rule tests apply their rules for `packages/ui` (`uiRules` in `tests/design-rules.ts`); reviewer for the rest.
 
 **CP8** A part with regions takes them as sub-parts (`Card`, `CardHeader`, `CardContent`) or as `ReactNode` slots (`action`), never as a bag of strings and flags (`title`, `showAction`). Check: reviewer.
 
@@ -34,9 +36,9 @@ The components live in `packages/ui` (`@legion/ui`): shadcn components on Base U
 
 A value is a part that shows one datum as text: a time, a count, a duration, an id.
 
-**VA1** A datum shows through a value part of `packages/ui`, which owns its format, its missing case and its figures. A date, a time or a number turns into words only in `packages/ui/src/lib/format.ts`: no other file calls `Intl` or a `toLocale…String` method. Check: the design-rule tests refuse each call outside that file; reviewer for a part that formats by hand in another way.
+**VA1** A datum shows through a value part of `packages/ui`, which owns its format, its missing case and its figures. Each `Intl` call, and each method that turns a date, a time or a number into text (`toLocaleString`, `toDateString` and the others), is in `packages/ui/src/lib/format.ts`. Check: the design-rule tests refuse each call outside that file; reviewer for a part that formats by hand in another way.
 
-**VA2** A missing value draws the missing case of its value part. A page never writes a dash, an empty string or "N/A" for one. An editable property with no value reads "Add <property>" (IV6). Check: reviewer; (new) a design-rule test for a dash or "N/A" written as a value.
+**VA2** A missing value draws the missing case of its value part. A page never writes a dash, an empty string, "None" or "N/A" for one. IV6 gives an editable property's empty case. Check: (new) a design-rule test for a dash, "None" or "N/A" written as a value; reviewer.
 
 **VA3** One line of metadata separates its values with a middle dot that one part draws. A page never writes `" · "` by hand. A document's title is not a line of metadata. Check: (new) a design-rule test, once the part exists; reviewer.
 

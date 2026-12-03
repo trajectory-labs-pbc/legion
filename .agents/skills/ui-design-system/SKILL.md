@@ -5,7 +5,7 @@ description: "Use when you build or review a page, a layout, a list, a menu, an 
 
 # The design system
 
-tl-dispatch follows Linear's layout and interaction as closely as the theme allows, and Plane's structure for views and progress. The theme wins where the two differ; its fixed choices are in `references/tokens.md`. Where another written rule disagrees with these, these hold. A change to a fixed choice or to a rule waits for the maintainer's decision, recorded before the change. Where a test disagrees with a rule here, never weaken the test: say so in the pull request.
+tl-dispatch follows Linear's layout and interaction as closely as the theme allows. The theme wins where the two differ; its fixed choices are in `references/tokens.md`. Where another written rule disagrees with these, these hold. A change to a fixed choice or to a rule waits for the maintainer's decision, recorded before the change. Where a test disagrees with a rule here, never weaken the test: say so in the pull request.
 
 ## How the rules are written
 

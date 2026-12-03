@@ -26,7 +26,7 @@ Keys come from the command catalog (`.agents/skills/commands/SKILL.md`); this fi
 
 **KB11** The command menu's search finds values as well as commands: "done" finds "Status > Done", which sets the subject's status. Linear: the command menu finds a status by its name. Pages: all. Check: (new) the palette tests.
 
-**KB12** A tooltip only names its control: the action and its key (KB6). A fact that the screen shows nowhere else goes on the page, or in a popover that a click opens, because a touch screen and a screen reader do not show a tooltip. A second form of a name the row shows (FR10) and a destination's description (FR1) may stay in a tooltip. Check: reviewer.
+**KB12** A tooltip only names its control: the action and its key (KB6). A fact that the screen shows nowhere else goes on the page, or in a popover that a click opens, because a touch screen and a screen reader do not show a tooltip. A second form of a name the row shows (FR10), a destination's description (FR1) and the whole text of a cut string (LR1) may stay in a tooltip. Check: reviewer.
 
 **KB13** A key hint (`Kbd`) hides on a device whose main pointer is coarse and cannot hover, where a keyboard is unlikely. Check: (new) a `Kbd` test; reviewer on a phone.
 
@@ -64,7 +64,7 @@ Keys come from the command catalog (`.agents/skills/commands/SKILL.md`); this fi
 
 **ES5** On a filter, sort or search change, the rows stay until the new rows come; no skeleton shows. Put `placeholderData: keepPreviousData` only on query keys the fork owns, never on upstream's query options. Search waits about 250 ms after typing stops before it asks again. Linear: a filtered list keeps its rows while it loads. Pages: every list with a filter, a sort or a search. Check: on the Inbox list, the ES5 test in `src/features/inbox/list.test.tsx` changes the sort, then a field filter, then the assignee filter, and finds the rows there and the list ready after each move, inside `act`; a reviewer holds that its search narrows the same held reads, and that setting `?agent=` or `?section=needs-you` turns the threads read off and starts no new read (`useInboxList` in `src/data/inbox/list.ts`). (new) Clearing its agent filter or leaving `?section=needs-you` turns its threads read on, and until that read first answers the list goes back to loading and draws its skeleton; the fix and its test are owed: with the server's answer held, a test makes that change and finds the old rows and no skeleton.
 
-**ES6** An empty section of a page is one line: its heading, and its add action in `muted-foreground` ("Add link"). Empty sections come after the sections that hold something. Pages: every record and settings page. Check: reviewer.
+**ES6** An empty section of a page is one line: its heading, and its add action in `muted-foreground` ("Add link"). Pages: every record and settings page. Check: reviewer.
 
 ## Error states (ER)
 
@@ -92,11 +92,11 @@ A failed read draws through `ReadFailure`; a failed list through its own state w
 
 ## Motion (MO)
 
-**MO1** Row hover and highlight change with no transition, in and out. Linear: the hover with no fade-out. Check: reviewer (a row's hover and highlight fade nothing); the design-rule tests refuse a transition of anything but opacity.
+**MO1** Row hover and highlight change with no transition, in and out. Linear: the hover with no fade-out. Check: the design-rule tests refuse a transition of anything but opacity; reviewer for a row's hover and highlight, which fade nothing.
 
-**MO2** Motion is a fade of 150 to 200 ms, opacity only: `duration-popup` (150 ms) or `duration-modal` (200 ms), as tokens.md's fade rows assign them. An exit is a fade no longer than the entry. Check: `packages/ui`'s style test holds it for the components. In tl-dispatch, the design-rule test refuses a transition of anything but opacity, `motion-safe:transition-colors` too, and each fade length and declaration that tokens.md's "Layers, fades and the disabled look" lists as refused.
+**MO2** Motion is a fade of 150 to 200 ms, opacity only: `duration-popup` (150 ms) or `duration-modal` (200 ms), as TK5 says. An exit is a fade no longer than the entry. Check: `packages/ui`'s style test holds it for the components. In tl-dispatch, the design-rule test refuses a transition of anything but opacity, `motion-safe:transition-colors` too, and each fade length and declaration that TK5 refuses.
 
-**MO3** No stagger on lists, no blur, no move or scale when an overlay opens, no scale on press, no bounce, no pulse or shimmer. Linear: removed its pulsing animation. Check: reviewer.
+**MO3** No stagger on lists, no blur, no move or scale when an overlay opens, no scale on press, no bounce, no pulse or shimmer. Linear: removed its pulsing animation. Check: the design-rule tests refuse a scale; reviewer for the rest.
 
 **MO4** Every animation is `motion-safe:`, so the system's reduced-motion setting stops it. Linear: reduced motion follows the system. Check: the design-rule tests.
 

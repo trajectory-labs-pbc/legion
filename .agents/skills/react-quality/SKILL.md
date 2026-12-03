@@ -182,7 +182,7 @@ function List({ rows }: { rows: Row[] }) {
 
 ## 10. A branch in JSX is a ternary or a named component
 
-Write `cond ? <A /> : null`, never `cond && <A />`: a `0` or an empty string on the left renders as text. A branch of more than one element, or one kept in a `const`, becomes a named component with an early return. `bun run lint` fails on `&&` in tl-dispatch (Biome's `noLeakedRender`); in `packages/ui`, whose generated parts still write it, a reviewer refuses a new one.
+Write `cond ? <A /> : null`, never `cond && <A />`: a `0` or an empty string on the left renders as text. A branch of more than one element becomes a named component with an early return. In tl-dispatch, `bun run lint` fails on `&&` unless its left side is a comparison or a `!!` cast (Biome's `noLeakedRender`), and a reviewer refuses those too; in `packages/ui`, whose generated parts still write `&&`, a reviewer refuses a new one.
 
 ```tsx
 // Bad
@@ -199,7 +199,7 @@ function Footer({ open }: { open: boolean }) {
 
 ## 11. What does not change is outside the component
 
-A value that does not depend on props or state lives at the module's top level: static JSX, a constant table, and an object or array default. A default written in the parameter list (`rows = []`) is a new value on each render, which breaks a memo and a dependency list.
+A value that does not depend on props or state lives at the module's top level: static JSX, a constant table, and an object or array default. A default written in the parameter list (`rows = []`) is a new value on each render, which breaks a memo and a dependency list. A reviewer holds this rule; (new) a design-rule test refuses an `[]` or `{}` default in a component's parameters.
 
 ```tsx
 // Bad
@@ -218,7 +218,7 @@ function Picker({ options = NO_OPTIONS }: { options?: readonly Option[] }) {
 
 ## 12. Reads start together
 
-A page starts its independent reads at the same time: the route's `prefetch` starts every first read of the page (`.agents/skills/navigation/SKILL.md`), and a part never waits for one read to start a read that does not need its answer. A filter, a sort or a tab change keeps the old view until the new one is ready (ES5 in `.agents/skills/ui-design-system/references/keyboard-and-feedback.md`).
+A page starts its independent reads at the same time: the route's `prefetch` starts every first read of the page (`.agents/skills/navigation/SKILL.md`), and a part never waits for one read to start a read that does not need its answer.
 
 ```tsx
 // Bad: the labels wait for the issue for no reason
@@ -232,7 +232,7 @@ const labels = useRead(labelsQuery(project));
 
 ## 13. File and folder names are kebab-case
 
-Each file and folder in a folder the fork owns (a line that ends in `/` in `.github/fork-allowlist.txt`: `packages/tl-dispatch`, `packages/ui`, the fork's skills, and each folder added later) has a kebab-case name: lowercase words with dashes. The names in the code keep their usual case. A disk that ignores case (macOS, Windows) cannot see a rename that changes only the case, so git and the imports break; a lowercase name cannot hit that. Four names keep the case that a tool or a convention reads: `README.md`, `AGENTS.md`, `SKILL.md` and `Dockerfile`. Upstream's files keep upstream's names, so the daily sync stays cheap; upstream code copied into a fork folder takes a kebab-case name (`packages/tl-dispatch/tests/map/copies.json` pairs each copy with its upstream file). `packages/tl-dispatch/tests/file-names.test.ts` fails on an uppercase letter in a name in those folders, and on a name under `packages/tl-dispatch/src` that is not kebab-case.
+Each file and folder in a folder the fork owns (a line of `.github/fork-allowlist.txt` that ends in `/`, such as `packages/tl-dispatch/` and `packages/ui/`) has a kebab-case name: lowercase words and digits with dashes. The names in the code keep their usual case. A disk that ignores case (macOS, Windows) cannot see a rename that changes only the case, so git and the imports break; a lowercase name cannot hit that. Four names keep the case that a tool or a convention reads: `README.md`, `AGENTS.md`, `SKILL.md` and `Dockerfile`; a name that starts with a dot keeps its own. Upstream's files keep upstream's names, so the daily sync stays cheap; upstream code copied into a fork folder takes a kebab-case name (`packages/tl-dispatch/tests/map/copies.json` pairs each copy with its upstream file). `packages/tl-dispatch/tests/file-names.test.ts` fails on any other name in those folders that is not kebab-case.
 
 ```text
 Bad:  src/features/inbox/AskCard.tsx           export function AskCard
