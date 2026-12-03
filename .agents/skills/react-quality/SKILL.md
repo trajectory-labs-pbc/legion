@@ -1,11 +1,11 @@
 ---
 name: react-quality
-description: "Use when you write or review TypeScript or React code in packages/tl-dispatch or packages/ui: the code bar for casts, refs, context values, typed maps, comments, parity tests, and timers and listeners, each rule with a bad and a good example."
+description: "Use when you write or review TypeScript or React code in packages/tl-dispatch or packages/ui: the code bar for casts, refs, context values, typed maps, comments, parity tests, timers and listeners, nested components, branches in JSX, constants, reads and file names, each rule with a bad and a good example."
 ---
 
 # The code bar
 
-Each rule below holds for every file this repository adds under `packages/tl-dispatch` and `packages/ui`. A reviewer blocks a change that breaks one. Upstream's own files keep upstream's rules.
+Each rule below holds for every file this repository adds under `packages/tl-dispatch` and `packages/ui` (rule 13 also in the fork's other folders). A reviewer blocks a change that breaks one. Upstream's own files keep upstream's rules.
 
 ## 1. No casts
 
@@ -228,6 +228,17 @@ const labels = useRead({ ...labelsQuery(project), enabled: issue.state === "read
 // Good
 const issue = useRead(issueQuery(key));
 const labels = useRead(labelsQuery(project));
+```
+
+## 13. File and folder names are kebab-case
+
+Each file and folder in a folder the fork owns (a line that ends in `/` in `.github/fork-allowlist.txt`: `packages/tl-dispatch`, `packages/ui`, the fork's skills, and each folder added later) has a kebab-case name: lowercase words with dashes. The names in the code keep their usual case. A disk that ignores case (macOS, Windows) cannot see a rename that changes only the case, so git and the imports break; a lowercase name cannot hit that. Four names keep the case that a tool or a convention reads: `README.md`, `AGENTS.md`, `SKILL.md` and `Dockerfile`. Upstream's files keep upstream's names, so the daily sync stays cheap; upstream code copied into a fork folder takes a kebab-case name (`packages/tl-dispatch/tests/map/copies.json` pairs each copy with its upstream file). `packages/tl-dispatch/tests/file-names.test.ts` fails on an uppercase letter in a name in those folders, and on a name under `packages/tl-dispatch/src` that is not kebab-case.
+
+```text
+Bad:  src/features/inbox/AskCard.tsx           export function AskCard
+      src/data/useAnswerFormFocus.ts           export function useAnswerFormFocus
+Good: src/features/inbox/ask-card.tsx          export function AskCard
+      src/data/use-answer-form-focus.ts        export function useAnswerFormFocus
 ```
 
 ## Checks
