@@ -33,12 +33,13 @@ The components, the tokens and the typeface are `packages/ui` (`@legion/ui`), im
 sources:
 
 ```tsx
-import { Button } from "@legion/ui/components/button";
+import { Button } from "@legion/ui/ui/button";
 import { cn } from "@legion/ui/lib/utils";
 ```
 
-- `tsconfig.json` and `vite.config.ts` point `@legion/ui/components`, `@legion/ui/blocks` and
-  `@legion/ui/lib` at `packages/ui/src`. A block is a part with words of its own, such as the
+- `tsconfig.json` and `vite.config.ts` point `@legion/ui/ui`, `@legion/ui/components`,
+  `@legion/ui/blocks` and `@legion/ui/lib` at `packages/ui/src`, as the package's exports do: a
+  folder's name resolves to its `index.ts`. A block is a part with words of its own, such as the
   shortcuts sheet. `src/styles.css` imports the package's `theme.css` after upstream's stylesheet: the tokens
   and the typeface, and not the package's Tailwind entry, dark variant or base rules, which
   would recompile or recolour upstream's pages.

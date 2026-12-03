@@ -1,4 +1,4 @@
-import { Skeleton } from "@legion/ui/components/skeleton";
+import { Skeleton } from "@legion/ui/ui/skeleton";
 import { type ReactNode, useEffect, useState } from "react";
 
 const ROWS = [0, 1, 2, 3];

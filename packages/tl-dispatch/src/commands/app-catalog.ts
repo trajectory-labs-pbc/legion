@@ -8,13 +8,16 @@ import {
   FileTextIcon,
   FlagIcon,
   FolderIcon,
+  FunnelXIcon,
   KeyboardIcon,
   KeyRoundIcon,
+  ListFilterIcon,
   LogOutIcon,
   PanelLeftIcon,
   PanelRightIcon,
   PlusIcon,
   SearchIcon,
+  SlidersHorizontalIcon,
 } from "lucide-react";
 import { navCommandDefinitions } from "./destinations";
 import { COMMAND_GROUPS } from "./groups";
@@ -32,14 +35,22 @@ export const APP_CONTEXTS = [
     parent: null,
     scope: "global",
     commands: [
-      // Both keys open the same palette; a slash typed into a field stays a slash.
       {
         name: "search",
         label: "Search or run commands",
-        keys: ["$mod+k", "/"],
+        keys: ["$mod+k"],
         icon: SearchIcon,
         inEditable: true,
         // The palette does not list the key that opens it.
+        hideFrom: ["palette"],
+      },
+      // The page's search box where it has one, else the palette (R9), under upstream's label; a
+      // slash typed into a field stays a slash.
+      {
+        name: "search-list",
+        label: "Search",
+        keys: ["/"],
+        icon: SearchIcon,
         hideFrom: ["palette"],
       },
       {
@@ -108,6 +119,27 @@ export const APP_CONTEXTS = [
     ],
   },
   {
+    // A list's search box, which `SearchBox` registers: one on a page at most.
+    name: "search-box",
+    parent: "global",
+    scope: "global",
+    commands: [
+      // What `/` runs while a box is mounted (R9).
+      {
+        name: "focus-search",
+        label: "Search",
+        hideFrom: ["palette", "sheet"],
+      },
+      {
+        name: "leave-search",
+        label: "Clear or leave search",
+        keys: ["Escape"],
+        inEditable: true,
+        hideFrom: ["palette", "sheet"],
+      },
+    ],
+  },
+  {
     // The new Inbox's commands, which its `List` registers; upstream's Inbox keeps its own.
     name: "inbox",
     parent: "global",
@@ -153,6 +185,13 @@ export const APP_CONTEXTS = [
         group: COMMAND_GROUPS.list,
       },
       {
+        name: "read-pane",
+        label: "Focus the reading pane",
+        keys: ["l"],
+        hideFrom: ["palette"],
+        group: COMMAND_GROUPS.list,
+      },
+      {
         name: "back-to-row",
         label: "Back to the row",
         keys: ["Escape"],
@@ -166,6 +205,74 @@ export const APP_CONTEXTS = [
         keys: ["Shift+ArrowRight"],
         icon: ChevronsDownIcon,
         group: COMMAND_GROUPS.list,
+      },
+    ],
+  },
+  {
+    // The Inbox header's controls, which the header registers, so they work on an empty list too.
+    name: "inbox-bar",
+    parent: "global",
+    scope: "inbox",
+    commands: [
+      // The one Filter picker (R10, LR9).
+      {
+        name: "filter",
+        label: "Filter",
+        keys: ["f"],
+        icon: ListFilterIcon,
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "display",
+        label: "Display",
+        keys: ["Shift+V"],
+        icon: SlidersHorizontalIcon,
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "mark-all-read",
+        label: "Mark all read",
+        keys: ["Alt+U"],
+        icon: CheckCheckIcon,
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "clear-filters",
+        label: "Clear filters",
+        keys: ["Alt+Shift+F"],
+        icon: FunnelXIcon,
+        group: COMMAND_GROUPS.list,
+      },
+    ],
+  },
+  {
+    // The line between the Inbox's list and its pane, which `ReadingSplit` registers: the
+    // keys move it while it has the focus, as upstream's divider's do, and as there no list
+    // names them, since they mean the page's own keys elsewhere.
+    name: "split-view",
+    parent: "global",
+    scope: "inbox",
+    commands: [
+      {
+        name: "widen-pane",
+        label: "Widen the reading pane",
+        keys: ["ArrowLeft"],
+        hideFrom: ["palette", "sheet"],
+        group: COMMAND_GROUPS.layout,
+      },
+      {
+        name: "narrow-pane",
+        label: "Narrow the reading pane",
+        keys: ["ArrowRight"],
+        hideFrom: ["palette", "sheet"],
+        group: COMMAND_GROUPS.layout,
+      },
+      {
+        name: "reset-pane",
+        label: "Reset the pane's width",
+        keys: ["Enter"],
+        hideFrom: ["palette", "sheet"],
+        group: COMMAND_GROUPS.layout,
       },
     ],
   },

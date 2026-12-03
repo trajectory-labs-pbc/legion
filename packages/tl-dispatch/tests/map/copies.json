@@ -25,7 +25,7 @@
   {
     "file": "packages/dispatch/web/src/app.tsx",
     "part": "ShellMessagePage",
-    "copy": "../ui/src/blocks/message-page.tsx",
+    "copy": "../ui/src/blocks/message-page/message-page.tsx",
     "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
     "sha256": "f5387c34d6a605366e1781a84a3c2f79e76d9e4ad097ff745621b37e01b61ead"
   },
@@ -532,7 +532,7 @@
   {
     "file": "packages/dispatch/web/src/features/delivery/lib/barScale.ts",
     "part": "barScale",
-    "copy": "../ui/src/components/bar-series.tsx",
+    "copy": "../ui/src/components/bar-series/bar-series.tsx",
     "commit": "971ae88c95cf4f7f7e1808f848988bf0f48a97c9",
     "sha256": "7356c0d2c8c6a1b0255c4c89bc41f0fc40bfa1865b1fad372e628a556adb9e50",
     "outcome": "ported",
@@ -610,5 +610,51 @@
     ],
     "commit": "0297a21a3b079d12048d560307c5ca9f15628a7f",
     "sha256": "21f44fce3891f21138db334cd11896283689a3a4d861edc75a187c379807e21d"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/inbox/PaneDivider.tsx",
+    "part": "*",
+    "copy": "src/parts/reading-split/reading-split.tsx",
+    "also": [
+      "src/data/inbox/pane-share.ts",
+      "../ui/src/blocks/split-view/split-view.tsx"
+    ],
+    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
+    "sha256": "7f3cec1dd6bac61d261ea666ff78a80871aa0325f832f6d1a6550c54ac3f3346",
+    "outcome": "closed",
+    "reason": "upstream moved its theme import to shell-classes; the copies import their own classes, so nothing to port"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/inbox/AssigneeFilter.tsx",
+    "part": "*",
+    "copy": "src/features/inbox/bar.tsx",
+    "also": [
+      "src/data/inbox/filters.ts",
+      "src/data/inbox/display.ts"
+    ],
+    "commit": "e709e226e1680d05c39ac341af8d91c0210230a3",
+    "sha256": "c1861b1f81ff584a5ec7e5967781a8e4cb1e415b183817fa722f8e58968d9075"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/inbox/InboxBar.tsx",
+    "part": "*",
+    "copy": "src/features/inbox/bar.tsx",
+    "also": [
+      "src/data/inbox/filters.ts",
+      "src/data/inbox/display.ts"
+    ],
+    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
+    "sha256": "a6a9e9711f82001287c3a49a3c3b8334810a25b3a636332d2db2d451de978549"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/inbox/ViewMenu.tsx",
+    "part": "*",
+    "copy": "src/features/inbox/bar.tsx",
+    "also": [
+      "src/data/inbox/filters.ts",
+      "src/data/inbox/display.ts"
+    ],
+    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
+    "sha256": "2a4369f3fa8003f3a2e8d0fdc886765662ec89163a30ef2db0c07d7f9173fd74"
   }
 ]

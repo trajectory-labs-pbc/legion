@@ -1,19 +1,18 @@
+import { keepsRow } from "@legion/ui/lib/filters";
 import type { InboxRow, MyReplyRow } from "@/upstream/contract";
 import { useAgentText } from "@/upstream/data-hooks";
 import {
   GROUP_PAGE,
   type GroupingContext,
   group,
-  INBOX_FILTER_FIELDS,
   type InboxGroup,
   type InboxGroupBy,
   type InboxListRow,
   type InboxRoute,
-  inAssigneeFilter,
-  inFieldFilter,
   isOwnList,
   LATER_GROUP_KEY,
   matchesInboxSearch,
+  rowId,
   sectionOf,
   sectionTitles,
   sortRows,
@@ -22,6 +21,7 @@ import type { Read } from "../read";
 import { failedTogether } from "../read-join";
 import { isPerson, useSession } from "../session";
 import { searchWordsOf } from "./empty-list";
+import { inboxPickerFilters, selectionOf } from "./filters";
 import { useInboxAsks, useInboxThreads } from "./reads";
 
 export type { InboxGroup } from "@/upstream/logic/inbox";
@@ -40,6 +40,13 @@ export interface InboxList {
   groups: readonly InboxGroup[];
   /** Every row the list could hold before the address narrows it. */
   candidates: readonly InboxListRow[];
+  /** The rows the list shows, narrowed and sorted, before its grouping. */
+  rows: readonly InboxListRow[];
+  /** The `as_of` of the threads read the list shows, the read mark Mark all read sends; none
+   *  while the list reads no threads. */
+  asOf: string | undefined;
+  /** Whether the row with this id is in the reader's Inbox, whatever the address narrows. */
+  inInbox: (id: string) => boolean;
   own: boolean;
   /** The signed-in person's login. */
   viewer: string;
@@ -116,7 +123,7 @@ export function inboxList({
   viewer: string;
   now: number;
   nameAgent: NameAgent;
-}): InboxList {
+}): Omit<InboxList, "asOf"> {
   const { agent, section } = address;
   const fromAgent = asks.filter(
     (ask) => agent === undefined || (ask.author.kind === "session" && ask.author.id === agent)
@@ -129,21 +136,21 @@ export function inboxList({
   const threadRows: InboxListRow[] = asksOnly(address)
     ? []
     : threads.map((thread) => ({ kind: "thread", thread }));
-  const selection = address.assignees ?? [viewer];
+  const selection = selectionOf(address, viewer);
   const words = searchWordsOf(address.q);
   const candidates = [...askRows, ...threadRows];
+  const filters = inboxPickerFilters(viewer);
   const narrowed = candidates.filter(
-    (row) =>
-      inAssigneeFilter(row, selection, viewer) &&
-      matchesInboxSearch(row, words) &&
-      INBOX_FILTER_FIELDS.every((field) =>
-        inFieldFilter(row, field, address.filters?.[field], viewer)
-      )
+    (row) => matchesInboxSearch(row, words) && keepsRow(filters, row, address)
   );
   const sorted = sortRows(narrowed, address.sort ?? "newest", viewer);
   const context = { now, titles: sectionTitles(selection, viewer), viewer };
   return {
     candidates,
+    rows: sorted,
+    inInbox: (id) =>
+      asks.some((ask) => rowId({ kind: "ask", ask }) === id) ||
+      threads.some((thread) => rowId({ kind: "thread", thread }) === id),
     groups:
       address.group === "needs-you"
         ? needsYouGroups(sorted, context)
@@ -178,9 +185,10 @@ export function useInboxList(address: InboxListAddress): Read<InboxList> {
   if (failed !== undefined) return failed;
   if (session.state !== "ready" || asks.state !== "ready") return { state: "loading" };
   if (threadsShown && threads.state !== "ready") return { state: "loading" };
+  const shownThreads = threadsShown && threads.state === "ready" ? threads.data : undefined;
   const list = inboxList({
     asks: asks.data,
-    threads: threadsShown && threads.state === "ready" ? (threads.data.rows ?? []) : [],
+    threads: shownThreads?.rows ?? [],
     address,
     viewer: session.data.login,
     now: Date.now(),
@@ -188,7 +196,7 @@ export function useInboxList(address: InboxListAddress): Read<InboxList> {
   });
   return {
     state: "ready",
-    data: list,
+    data: { ...list, asOf: shownThreads?.as_of },
     refreshError: reads
       .map((read) => (read.state === "ready" ? read.refreshError : undefined))
       .find((error) => error !== undefined),

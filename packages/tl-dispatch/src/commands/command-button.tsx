@@ -1,8 +1,8 @@
-import { Button, type ButtonProps } from "@legion/ui/components/button";
-import type { CommandId } from "./app-catalog";
+import { Button, type ButtonProps } from "@legion/ui/ui/button";
+import { appCatalog, type CommandId } from "./app-catalog";
 import { type CommandView, commandStore } from "./command-store";
 import { HotkeyTooltip, type HotkeyTooltipProps } from "./hotkey-tooltip";
-import { useCommand } from "./use-command";
+import { useAriaKeyShortcuts, useCommand } from "./use-command";
 
 export interface CommandButtonProps extends Omit<ButtonProps, "onClick" | "children" | "render"> {
   commandId: CommandId;
@@ -12,6 +12,8 @@ export interface CommandButtonProps extends Omit<ButtonProps, "onClick" | "child
   showIfDisabled?: boolean;
   /** Where the tooltip opens; the top unless the button sits on an edge, as the sidebar's do. */
   tooltipSide?: HotkeyTooltipProps["side"];
+  /** Classes of the label, such as `max-md:sr-only` to show the icon alone on a phone. */
+  labelClassName?: string;
 }
 
 /** A destructive command draws as one; an icon-only button is ghost; any other is outline. */
@@ -28,6 +30,7 @@ export function CommandButton({
   variant,
   showIfDisabled = false,
   tooltipSide,
+  labelClassName,
   ...rest
 }: CommandButtonProps) {
   const view = useCommand(commandId);
@@ -49,8 +52,35 @@ export function CommandButton({
         {Icon === undefined ? null : (
           <Icon aria-hidden data-icon={onlyIcon ? undefined : "inline-start"} />
         )}
-        {onlyIcon ? null : <span>{shown}</span>}
+        {onlyIcon ? null : <span className={labelClassName}>{shown}</span>}
       </Button>
     </HotkeyTooltip>
+  );
+}
+
+export interface CommandMenuTriggerProps extends Omit<ButtonProps, "children"> {
+  commandId: CommandId;
+  /** As for `CommandButton`. */
+  labelClassName?: string;
+}
+
+/**
+ * The button that opens a command's menu, such as a header's Filter: its label, icon and keys are
+ * the command's. The menu's trigger renders it through its render prop, which would clone a
+ * tooltip's wrapper in its place, so it carries its keys as `aria-keyshortcuts` alone. It runs
+ * nothing itself; the command opens the menu by its key.
+ */
+export function CommandMenuTrigger({
+  commandId,
+  labelClassName,
+  ...props
+}: CommandMenuTriggerProps) {
+  const { label, icon: Icon } = appCatalog.command(commandId);
+  const keys = useAriaKeyShortcuts(commandId);
+  return (
+    <Button size="sm" variant="ghost" {...props} aria-keyshortcuts={keys}>
+      {Icon === undefined ? null : <Icon aria-hidden data-icon="inline-start" />}
+      <span className={labelClassName}>{label}</span>
+    </Button>
   );
 }

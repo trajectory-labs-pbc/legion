@@ -27,10 +27,19 @@ export function registerContext(catalog: Catalog, context: string, specs: Comman
   return { keymap, layers, stack };
 }
 
-/** Presses one key on the engine, inside React's `act`, as a window listener hands it over. */
-/** Presses `key` on `keymap`; true when a binding took it, false when it stays the browser's. */
-export function press(keymap: Keymap, key: string, init: KeyboardEventInit = {}): boolean {
+/**
+ * Presses `key` on `keymap` inside React's `act`, as a window listener hands it over, sent first
+ * to `target` where one is given, as the browser does; true when a binding took it, false when it
+ * stays the browser's.
+ */
+export function press(
+  keymap: Keymap,
+  key: string,
+  init: KeyboardEventInit = {},
+  target?: EventTarget
+): boolean {
   const event = new KeyboardEvent("keydown", { key, cancelable: true, ...init });
+  target?.dispatchEvent(event);
   settle(() => {
     keymap.handleKeyDown(event);
   });

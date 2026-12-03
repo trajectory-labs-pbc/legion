@@ -1,5 +1,5 @@
 import { NavSurface } from "@legion/ui/components/nav";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@legion/ui/components/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@legion/ui/ui/sheet";
 import type { ReactNode, RefObject } from "react";
 
 import { GLOBAL_KEYS_ATTRIBUTE } from "@/commands/focused-overlay";

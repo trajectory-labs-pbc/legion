@@ -1,6 +1,6 @@
-import { Button } from "@legion/ui/components/button";
-import { SurfaceTitle } from "@legion/ui/components/heading";
 import { textVariants } from "@legion/ui/lib/typography";
+import { Button } from "@legion/ui/ui/button";
+import { SurfaceTitle } from "@legion/ui/ui/heading";
 import type { ReactNode } from "react";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";

@@ -21,7 +21,7 @@ export { UnreadDot } from "@upstream-dispatch/features/project/UnreadDot";
 // Functions of the reference preview's module; a widget file gives only marked components, or a name `UNMARKED` lists.
 export { closeRefPreview } from "@upstream-dispatch/features/refs/RefPreview";
 export { referenceTriggerProps } from "@upstream-dispatch/features/refs/reference-trigger";
-export { replyRow } from "@upstream-dispatch/features/threads/replies-fixture";
+export { agentRow, replyRow } from "@upstream-dispatch/features/threads/replies-fixture";
 export {
   ASK_BLOCK_PILL_BLOCKING_BG,
   ASK_BLOCK_PILL_HIGH_BG,

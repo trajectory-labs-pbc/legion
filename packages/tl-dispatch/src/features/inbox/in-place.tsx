@@ -1,5 +1,5 @@
-import { Button } from "@legion/ui/components/button";
 import { headerBarClass, headerEndClass } from "@legion/ui/lib/header-styles";
+import { Button } from "@legion/ui/ui/button";
 import { ChevronLeftIcon } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
 

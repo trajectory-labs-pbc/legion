@@ -6,15 +6,15 @@ The components live in `packages/ui` (`@legion/ui`): shadcn components on Base U
 
 A part that `shadcn add` wrote keeps shadcn's props.
 
-**CP1** Search `packages/ui/src/components` and `packages/ui/src/blocks` before you write markup for a control, an overlay, a list part, a layout part or a value. Use the part as it is. Check: reviewer.
+**CP1** Search `packages/ui/src` (`ui/`, `components/` and `blocks/`) before you write markup for a control, an overlay, a list part, a layout part or a value. Use the part as it is. Check: reviewer.
 
 **CP2** A part's look comes from its `variant` and `size` props, and a type part's also from `tone` and `weight` (`Text`). A new part declares them with `cva`, never as a boolean prop (`isPrimary`, `compact`). A caller's `className` sets only layout: margin, width, flex, grid, and the height of a part that is not a control. It never sets a control's height, which its `size` gives, nor a colour, a radius, a border or a shadow. Check: the design-rule tests refuse each height class on a control of `packages/ui` (`Button`, `Input`, `SelectTrigger` and the others that `UI_CONTROL` in `tests/design-rules.ts` lists); reviewer for a boolean look prop and for a `className` that sets more than layout.
 
 **CP3** Never write a `<button>` or a `<select>` in tl-dispatch, except as the element that a part's `render` prop draws. Never write a hand-built dialog, menu or tooltip, or a `div` with a click handler. An action is a `Button`, a move to a page is a `PageLink`, and a link that leaves the app is an `<a>`. Check: `bun run lint` refuses a handler on a static element (Biome's `noStaticElementInteractions`); the design-rule tests refuse a `<button>` or a `<select>`; reviewer for a hand-built overlay.
 
-**CP4** Add a part to `packages/ui` when it renders from props alone (no query, no router, no command store, no app state) and it is a control, an overlay, a layout part or a value. Its props hold no domain word: it takes a kind or a level, never an issue status, and one folder of `src/parts` maps the domain value to its props. Add it with `shadcn add` or write it in the same style, give it a test file beside it, and run the package's `registry` script, which writes the root `registry.json`. Check: (new) the UI package's tier test refuses an import of the app, the router or a data library in `packages/ui`; reviewer for a domain word in a prop.
+**CP4** Add a part to `packages/ui` when it renders from props alone (no query, no router, no command store, no app state) and it is a control, an overlay, a layout part or a value. Its props hold no domain word: it takes a kind or a level, never an issue status, and one folder of `src/parts` maps the domain value to its props. Put it in its tier (`packages/ui/tests/tiers.md`), add it with `shadcn add` or write it in the same style, give it a test file beside it, and run the package's `registry` script, which writes the root `registry.json`. Check: `packages/ui/tests/tiers.test.ts` refuses an import of the app, or of a library that is not a peer dependency such as the router or a data library (`nothing-outside-the-package`); reviewer for a domain word in a prop.
 
-**CP5** A part that reads data, the router or the command store stays in tl-dispatch: in its feature's folder, or in `src/parts/<name>/` once two features use it. Check: CP4's (new) tier test; reviewer for the folder.
+**CP5** A part that reads data, the router or the command store stays in tl-dispatch: in its feature's folder, or in `src/parts/<name>/` once two features use it. Check: CP4's tier test; reviewer for the folder.
 
 **CP6** Fix a `packages/ui` part in `packages/ui`. Never copy it into tl-dispatch to change it. Check: reviewer.
 

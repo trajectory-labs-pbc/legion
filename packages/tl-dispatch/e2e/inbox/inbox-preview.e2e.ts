@@ -5,7 +5,7 @@
 // new list's and the dialog's screenshots, light and dark, at each width the pull request's design
 // review reads (test-results, which CI uploads). A second test runs the new list's keys at two
 // widths, beside the reading pane and without it, and a third reads a row in the list's place
-// below 1024 px.
+// below 1024 px. The last drives the header's Filter, chips and Display.
 import type { Locator, Page, TestInfo } from "@playwright/test";
 
 import { ACCOUNT } from "../flows";
@@ -372,4 +372,195 @@ test("INB-304 below 1024 px the browser's Back brings the list back with the row
   await expect(far).toBeFocused();
   await expect(far).toBeInViewport();
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+});
+
+test("INB-135 from 1024 px the line between the list and the pane moves by keys and by a drag, the list keeps 300 px, and the browser keeps the share", async ({
+  inbox,
+  page,
+}, testInfo) => {
+  await inbox.ask("withOptions", "Which region takes the first wave?");
+  await inbox.ask("withOptions", "Which runner builds the image?");
+  await turnOnNewInbox(page);
+  await page.setViewportSize({ height: 900, width: 1440 });
+  await inbox.open();
+  const line = page.getByRole("separator", { name: "Resize the reading pane" });
+  await expect(line).toHaveAttribute("aria-valuenow", "60");
+  await expect(line).toHaveAttribute("aria-controls", "inbox-pane");
+
+  await line.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(line).toHaveAttribute("aria-valuenow", "62");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(line).toHaveAttribute("aria-valuenow", "58");
+  await page.keyboard.press("Enter");
+  await expect(line).toHaveAttribute("aria-valuenow", "60");
+  await keep(page, testInfo, "divider-focused-1440");
+
+  // Dragged to the window's left edge, the line stops where the list keeps its 300 px, and the
+  // share kept is the one drawn there.
+  const list = main(page).locator('[data-slot="split-view"] > :first-child');
+  const grid = main(page).locator('[data-slot="split-view"]');
+  const widthOf = (part: typeof list) =>
+    part.evaluate((node) => node.getBoundingClientRect().width);
+  const box = await line.boundingBox();
+  if (box === null) throw new Error("the line has no box");
+  const middle = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width / 2, middle);
+  await page.mouse.down();
+  await page.mouse.move(0, middle, { steps: 10 });
+  await page.mouse.up();
+  const listWidth = await widthOf(list);
+  expect(Math.abs(listWidth - 300)).toBeLessThanOrEqual(1);
+  const drawn = String(Math.round((1 - listWidth / (await widthOf(grid))) * 100));
+  await expect(line).toHaveAttribute("aria-valuenow", drawn);
+  await page.reload();
+  await expect(line).toHaveAttribute("aria-valuenow", drawn);
+  await line.dblclick();
+  await expect(line).toHaveAttribute("aria-valuenow", "60");
+
+  // A share kept at 80 % from a wider window: the list still keeps its 300 px.
+  const reader = await inbox.reader();
+  await page.evaluate(
+    (key) => window.localStorage.setItem(key, "0.8"),
+    `dispatch.inbox.pane-width:${reader}`
+  );
+  await page.reload();
+  await expect(line).toHaveAttribute("aria-valuenow", "80");
+  expect(await widthOf(list)).toBeGreaterThanOrEqual(299.5);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.mouse.move(1300, 450);
+  await keep(page, testInfo, "divider-80-1440");
+  await line.dblclick();
+  await expect(line).toHaveAttribute("aria-valuenow", "60");
+});
+
+test("INB-319 below 1024 px a row the agent withdraws while it is read in the list's place brings the list back with the line, until the next key", async ({
+  inbox,
+  page,
+}, testInfo) => {
+  const withdrawn = await inbox.ask("withOptions", "Which region takes the first wave?");
+  await inbox.ask("withOptions", "Which runner builds the image?");
+  await turnOnNewInbox(page);
+  await page.setViewportSize({ height: 844, width: 390 });
+  await inbox.open();
+  await main(page)
+    .locator('[data-slot="list-row-content"]')
+    .filter({ hasText: /Which region takes the first wave/ })
+    .click();
+  const inPlace = page.getByRole("region", { name: "Reading pane" });
+  await expect(inPlace).toBeVisible();
+  await inbox.retract(withdrawn.id);
+  await expect(inPlace).toHaveCount(0);
+  const said = page.locator("[data-inbox-row-left]");
+  await expect(said).toHaveText("This item left your Inbox.");
+  await expect(said).toHaveAttribute("role", "status");
+  await expect(main(page).getByText(/Which region takes the first wave/)).toHaveCount(0);
+  await keep(page, testInfo, "row-left-390");
+  await page.keyboard.press("j");
+  await expect(said).toHaveText("");
+});
+
+test("INB-67 INB-123 INB-124 / moves the focus to the header's search box, typing narrows the list, and Escape clears it, then goes back to the row", async ({
+  inbox,
+  page,
+}, testInfo) => {
+  await inbox.ask("withOptions", "Which region takes the first wave?");
+  await inbox.ask("withOptions", "Which runner builds the image?");
+  await turnOnNewInbox(page);
+  await page.setViewportSize({ height: 900, width: 1440 });
+  await inbox.open();
+  const rows = main(page).locator('[data-slot="list-row-content"]');
+  await expect(rows).toHaveCount(2);
+  const box = page.getByRole("searchbox", { name: "Search asks" });
+  await page.keyboard.press("/");
+  await expect(box).toBeFocused();
+  await page.keyboard.type("region");
+  await expect(rows).toHaveCount(1);
+  await expect(page).toHaveURL(/[?&]q=region/);
+  await keep(page, testInfo, "search-typed-1440");
+  await page.keyboard.press("Escape");
+  await expect(box).toHaveValue("");
+  await expect(box).toBeFocused();
+  await expect(rows).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(rows.filter({ hasText: /Which region takes the first wave/ })).toBeFocused();
+  // The box keeps the focus while the window crosses 768 px.
+  await box.click();
+  await page.setViewportSize({ height: 844, width: 390 });
+  await expect(box).toBeFocused();
+  // On a phone the box takes a full-width line of its own, under the header's tabs.
+  const tabs = await newView(page).boundingBox();
+  const line = await box.boundingBox();
+  expect(tabs !== null && line !== null && line.y >= tabs.y + tabs.height).toBe(true);
+  expect(line !== null && line.width > 300).toBe(true);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await keep(page, testInfo, "search-390");
+  await box.click();
+  await page.keyboard.type("region");
+  await expect(rows).toHaveCount(1);
+  await keep(page, testInfo, "search-typed-390");
+});
+
+test("INB-74 INB-83 INB-87 the header's Filter, its chip, Display and Clear filters, by pointer and by keys", async ({
+  inbox,
+  page,
+}, testInfo) => {
+  await inbox.ask("withOptions", "Which region takes the first wave?");
+  await inbox.ask("withOptions", "Which runner builds the image?");
+  await turnOnNewInbox(page);
+  await page.setViewportSize({ height: 900, width: 1440 });
+  await inbox.open();
+  const rows = main(page).locator('[data-slot="list-row-content"]');
+  await expect(rows).toHaveCount(2);
+  const menus = page.getByRole("menu");
+  await page.getByRole("button", { exact: true, name: "Filter" }).click();
+  await expect(page.getByRole("searchbox", { name: "Search fields" })).toBeFocused();
+  await keep(page, testInfo, "filter-1440");
+  await page.getByRole("menuitem", { name: "Type" }).click();
+  const value = page.getByRole("menuitemcheckbox", { name: /, 2 rows$/ });
+  await expect(value).toBeVisible();
+  await keep(page, testInfo, "filter-values-1440");
+  await value.click();
+  await expect(page).toHaveURL(/[?&]type=/);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(menus).toHaveCount(0);
+  const chip = page.getByRole("button", { name: /^Remove the filter Type/ });
+  await expect(chip).toBeVisible();
+  await expect(rows).toHaveCount(2);
+  await keep(page, testInfo, "chips-1440");
+  await page.setViewportSize({ height: 844, width: 390 });
+  await expect(chip).toBeVisible();
+  await keep(page, testInfo, "chips-390");
+  await page.setViewportSize({ height: 900, width: 1440 });
+  // The pointer leaves the menus' place, where a hover would open a submenu that Escape closes alone.
+  await page.mouse.move(1, 899);
+  await page.keyboard.press("Shift+V");
+  await expect(page.getByRole("menuitem", { name: /^Sort by/ })).toBeVisible();
+  await keep(page, testInfo, "display-1440");
+  await page.keyboard.press("Escape");
+  await expect(menus).toHaveCount(0);
+  // Opened by a key from a row, Filter gives the focus back to that row.
+  const first = rows.first();
+  await first.click();
+  await first.focus();
+  await page.mouse.move(1, 899);
+  await page.keyboard.press("f");
+  await expect(page.getByRole("searchbox", { name: "Search fields" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menus).toHaveCount(0);
+  await expect(first).toBeFocused();
+  await page.keyboard.press("Alt+Shift+F");
+  await expect(chip).toHaveCount(0);
+  await expect(page).not.toHaveURL(/[?&]type=/);
+  // Below 1024 px the open row takes the header's place; a picker open then is closed when the
+  // header comes back.
+  await page.getByRole("button", { exact: true, name: "Filter" }).click();
+  await expect(menus).toHaveCount(1);
+  await page.setViewportSize({ height: 900, width: 900 });
+  await expect(page.getByRole("heading", { name: "Inbox" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Back to the Inbox list" }).click();
+  await expect(page.getByRole("button", { exact: true, name: "Filter" })).toBeVisible();
+  await expect(menus).toHaveCount(0);
 });

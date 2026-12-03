@@ -1,4 +1,4 @@
-import { Button } from "@legion/ui/components/button";
+import { Button } from "@legion/ui/ui/button";
 import type { ReactNode } from "react";
 import { WriteFailure } from "@/data/write-failure";
 import { apiErrorMessage } from "@/upstream/api";

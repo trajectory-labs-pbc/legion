@@ -5,7 +5,7 @@ import type { InboxListAddress } from "@/data/inbox/list";
 import { type PageAddress, type PageSearch, pageHref, type RoutePath } from "./page-route";
 import { isParamsOf, type ParamsProp, type PathParamName, type PathParams } from "./path";
 import { routerPath } from "./router-path";
-import { inboxAddress } from "./routes";
+import { inboxAddress, inboxHref } from "./routes";
 
 /** Where a move goes on a page: its params, required where its path binds any, and search. */
 type PageTarget<Path extends string, Search extends string> = ParamsProp<Path> & {
@@ -65,6 +65,20 @@ export function usePageSearch<Search extends string>(
 export function useInboxAddress(): InboxListAddress {
   const { search } = useLocation();
   return useMemo(() => inboxAddress(search), [search]);
+}
+
+/**
+ * Narrows the Inbox to `next`, as upstream's does: in place of the history entry, so trying
+ * filters leaves no trail for Back, and with the entry's state while the row stays the same.
+ */
+export function useInboxFilter(): (next: InboxListAddress) => void {
+  const navigate = useNavigate();
+  const { search, state } = useLocation();
+  return (next) =>
+    navigate(inboxHref(next), {
+      replace: true,
+      state: next.item === inboxAddress(search).item ? (state as unknown) : undefined,
+    });
 }
 
 /** The address as text, for upstream's helpers that read it. */
