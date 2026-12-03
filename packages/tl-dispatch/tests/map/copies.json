@@ -623,5 +623,38 @@
     "sha256": "7f3cec1dd6bac61d261ea666ff78a80871aa0325f832f6d1a6550c54ac3f3346",
     "outcome": "closed",
     "reason": "upstream moved its theme import to shell-classes; the copies import their own classes, so nothing to port"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/inbox/AssigneeFilter.tsx",
+    "part": "*",
+    "copy": "src/features/inbox/bar.tsx",
+    "also": [
+      "src/data/inbox/filters.ts",
+      "src/data/inbox/display.ts"
+    ],
+    "commit": "e709e226e1680d05c39ac341af8d91c0210230a3",
+    "sha256": "c1861b1f81ff584a5ec7e5967781a8e4cb1e415b183817fa722f8e58968d9075"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/inbox/InboxBar.tsx",
+    "part": "*",
+    "copy": "src/features/inbox/bar.tsx",
+    "also": [
+      "src/data/inbox/filters.ts",
+      "src/data/inbox/display.ts"
+    ],
+    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
+    "sha256": "a6a9e9711f82001287c3a49a3c3b8334810a25b3a636332d2db2d451de978549"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/inbox/ViewMenu.tsx",
+    "part": "*",
+    "copy": "src/features/inbox/bar.tsx",
+    "also": [
+      "src/data/inbox/filters.ts",
+      "src/data/inbox/display.ts"
+    ],
+    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
+    "sha256": "2a4369f3fa8003f3a2e8d0fdc886765662ec89163a30ef2db0c07d7f9173fd74"
   }
 ]

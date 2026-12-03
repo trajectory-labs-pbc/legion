@@ -7,7 +7,7 @@ import { FilterChip, FilterChips } from "#registry/legion/blocks/filter-chips";
 describe("FilterChip", () => {
   it("reads field, operator, value, then its remove control", () => {
     const { container } = render(
-      <FilterChip field="Project" onRemove={() => {}} operator="is" value="Web" />
+      <FilterChip field="Project" onRemove={() => {}} values={["Web"]} />
     );
     const chip = container.querySelector("[data-slot=filter-chip]");
     expect([...(chip?.children ?? [])].map((part) => part.textContent)).toEqual([
@@ -18,19 +18,24 @@ describe("FilterChip", () => {
     ]);
   });
 
+  it("names every value, with is any of for more than one", () => {
+    render(<FilterChip field="Priority" onRemove={() => {}} values={["P1", "P2"]} />);
+    expect(
+      screen.getByRole("button", { name: "Remove the filter Priority is any of P1, P2" })
+    ).toBeDefined();
+  });
+
   it("removes its filter through its caller, named apart from another filter on its field", async () => {
     const onRemove = jest.fn();
     render(
       <>
-        <FilterChip field="Project" onRemove={onRemove} operator="is" value="Web" />
-        <FilterChip field="Project" onRemove={() => {}} operator="is not" value="Web" />
+        <FilterChip field="Project" onRemove={onRemove} values={["Web"]} />
+        <FilterChip field="Project" onRemove={() => {}} values={["Api"]} />
       </>
     );
     await userEvent.click(screen.getByRole("button", { name: "Remove the filter Project is Web" }));
     expect(onRemove).toHaveBeenCalledTimes(1);
-    expect(
-      screen.getByRole("button", { name: "Remove the filter Project is not Web" })
-    ).toBeDefined();
+    expect(screen.getByRole("button", { name: "Remove the filter Project is Api" })).toBeDefined();
   });
 });
 
@@ -39,7 +44,7 @@ describe("FilterChips", () => {
     const { container } = render(
       <FilterChips end={<button type="button">Mark all read</button>}>
         <input aria-label="Search" />
-        <FilterChip field="Type" onRemove={() => {}} operator="is" value="Reply" />
+        <FilterChip field="Type" onRemove={() => {}} values={["Reply"]} />
       </FilterChips>
     );
     const row = container.querySelector("[data-slot=filter-chips]");
