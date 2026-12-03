@@ -848,12 +848,18 @@ describe("the search box", () => {
     expect(addresses.at(-1)).toBe("retry");
   });
 
-  test("INB-67 on a phone the search box takes its own line under the header", async () => {
-    setWidth(390);
+  test("INB-67 the search box keeps the focus while the window crosses 768 px", async () => {
+    setWidth(900);
     await draw("/");
-    expect(box().closest('[data-slot="view-header"]')).toBeNull();
-    const header = document.querySelector('[data-slot="view-header"]');
-    expect(header?.nextElementSibling?.contains(box())).toBe(true);
+    const typing = box();
+    await userEvent.click(typing);
+    for (const width of [390, 900]) {
+      // The header moves the box with CSS alone, so the same box keeps the focus.
+      act(() => setWidth(width));
+      await act(() => new Promise((done) => setTimeout(done, 0)));
+      expect(box()).toBe(typing);
+      expect(document.activeElement).toBe(typing);
+    }
   });
 
   test("INB-71 a key that leaves the capped text as it was writes nothing to the address", async () => {

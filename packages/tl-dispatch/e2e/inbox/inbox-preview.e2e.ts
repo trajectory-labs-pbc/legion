@@ -485,11 +485,16 @@ test("INB-67 INB-123 INB-124 / moves the focus to the header's search box, typin
   await expect(rows).toHaveCount(2);
   await page.keyboard.press("Escape");
   await expect(rows.filter({ hasText: /Which region takes the first wave/ })).toBeFocused();
+  // The box keeps the focus while the window crosses 768 px.
+  await box.click();
   await page.setViewportSize({ height: 844, width: 390 });
+  await expect(box).toBeFocused();
+  // On a phone the box takes a full-width line of its own, under the header's tabs.
+  const tabs = await newView(page).boundingBox();
+  const line = await box.boundingBox();
+  expect(tabs !== null && line !== null && line.y >= tabs.y + tabs.height).toBe(true);
+  expect(line !== null && line.width > 300).toBe(true);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  // On a phone the box takes its own line, under the header.
-  await expect(page.locator('[data-slot="view-header"]').getByRole("searchbox")).toHaveCount(0);
-  await expect(box).toBeVisible();
   await keep(page, testInfo, "search-390");
   await box.click();
   await page.keyboard.type("region");

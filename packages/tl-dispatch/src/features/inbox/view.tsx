@@ -5,7 +5,7 @@ import { InboxIcon } from "lucide-react";
 import { type ComponentType, type ReactNode, useRef, useState } from "react";
 
 import { useNextPress } from "@/commands/use-next-press";
-import { credentialsHoldEmptyList, SEARCH_QUERY_MAX, searchText } from "@/data/inbox/empty-list";
+import { credentialsHoldEmptyList } from "@/data/inbox/empty-list";
 import { useInboxList } from "@/data/inbox/list";
 import {
   type CredentialPendingRow,
@@ -17,19 +17,19 @@ import {
 } from "@/data/inbox/reads";
 import { type InboxListRow, useReadingPaneSelection, useSnoozing } from "@/data/inbox/selection";
 import { useSession } from "@/data/session";
-import { useInboxAddress, useInboxFilter } from "@/navigation/hooks";
+import { useInboxAddress } from "@/navigation/hooks";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
 import { type ListPane, ROW_FOCUS } from "@/parts/list";
 import { ReadingSplit } from "@/parts/reading-split";
-import { SearchBox } from "@/parts/search-box";
 import { SPLIT_VIEW_QUERY, useInboxFillsWindow } from "@/parts/split-view";
 import { ViewHeader } from "@/parts/view-header";
-import { PHONE_VIEWPORT_QUERY, useMediaQuery } from "@/upstream/shell";
+import { useMediaQuery } from "@/upstream/shell";
 import { emptyList } from "./empty-list";
 import { InPlaceReading } from "./in-place";
 import { InboxGroups, useInboxBands } from "./list";
 import { InboxListBoundary, useHeldInboxList } from "./list-states";
+import { InboxSearch } from "./search";
 
 /** The reading pane's id, which the line beside it controls. */
 const PANE_ID = "inbox-pane";
@@ -83,7 +83,6 @@ export function InboxView({
   const listRef = useRef<HTMLDivElement>(null);
   const paneRef = useRef<HTMLElement>(null);
   const paneShown = useMediaQuery(SPLIT_VIEW_QUERY);
-  const phone = useMediaQuery(PHONE_VIEWPORT_QUERY);
   // Whether the row read in the list's place left the reader's Inbox by itself, so the list they
   // are back at says so: until their next key or press, a row read in the list's place again,
   // or a window wide enough for the pane.
@@ -122,12 +121,6 @@ export function InboxView({
     pane.subject === undefined ? "list" : paneShown ? "beside" : "in-place";
   if (rowLeft && (paneShown || layout === "in-place")) setRowLeft(false);
   const fills = useInboxFillsWindow();
-  const filter = useInboxFilter();
-  // A key that leaves the cut text as it was writes nothing (INB-71).
-  const typeSearch = (typed: string) => {
-    const q = searchText(typed);
-    if (q !== address.q) filter({ ...address, q });
-  };
   // Back to the row: the one the pane reads, else the list's first.
   const leaveSearch = () =>
     (pane.selectedRow() ?? listRef.current?.querySelector<HTMLElement>(ROW_FOCUS))?.focus();
@@ -199,25 +192,17 @@ export function InboxView({
       )}
     </div>
   );
-  // One box at a time: its Escape is a command, which the store mounts once.
-  const search = (
-    <SearchBox
-      className={phone ? "w-full" : "w-64"}
-      label="Search asks"
-      onLeave={leaveSearch}
-      onType={typeSearch}
-      placeholder="Issue, title, question or author"
-      text={address.q ?? ""}
-      title={`At most ${SEARCH_QUERY_MAX} characters`}
-    />
-  );
   return (
     <section className="flex min-h-0 flex-1 flex-col">
       {layout === "in-place" ? null : (
         <>
-          <ViewHeader end={phone ? undefined : search} tabs={TABS} title="Inbox" />
-          {/* On a phone the tabs fill the header, so the box takes its own line under it. */}
-          {phone ? <div className="border-b border-border px-3 py-2">{search}</div> : null}
+          {/* On a phone the tabs fill the header's row, so the box wraps to a line of its own. */}
+          <ViewHeader
+            end={<InboxSearch address={address} onLeave={leaveSearch} />}
+            endWraps
+            tabs={TABS}
+            title="Inbox"
+          />
         </>
       )}
       {/* Always drawn, and empty while there is nothing to say, so a screen reader hears the
