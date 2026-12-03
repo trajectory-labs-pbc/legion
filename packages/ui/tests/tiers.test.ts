@@ -35,7 +35,7 @@ const REFUSED: readonly [Rule, string, readonly SourceFile[]][] = [
   ["placement", "a stylesheet in a folder", [...NAV, file("components/nav/nav.css")]],
   [
     "placement",
-    "a link named like a part",
+    "a link named like a file of ui/",
     [BUTTON, { path: "ui/badge.tsx", text: "", link: true }],
   ],
   ["ui-files", "a file of ui/ that UI_FILES does not name", [file("ui/chip.tsx")]],

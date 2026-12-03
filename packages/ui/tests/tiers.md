@@ -24,11 +24,11 @@ Each heading names its rule as the test and the script report it.
 
 Ask these questions in order, and stop at the first yes.
 
-1. Did `shadcn add` write it, or does a file of `ui/` import it?
-   Put it in `ui/`, and add its name to `UI_FILES` in `scripts/tiers.ts`.
-
-2. Is it a helper with no markup (a hook, a class-name function, a formatter)?
+1. Is it a helper with no markup (a hook, a context and its provider, a class-name function, a formatter)?
    Put it in `lib/`.
+
+2. Did `shadcn add` write it, or is it a component that a file of `ui/` imports?
+   Put it in `ui/`, and add its name to `UI_FILES` in `scripts/tiers.ts`.
 
 3. Does it hold words a consumer changes, or lay out several parts on one screen?
    It is a block: put it in `blocks/<name>/`, with `index.ts` (`export * from "./<name>";`).

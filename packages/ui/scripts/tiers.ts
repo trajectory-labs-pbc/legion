@@ -31,7 +31,7 @@ const TIERS: readonly string[] = ["ui", "components", "blocks"];
 /** The folders outside the tiers: each tier may import `lib`, and only a test `test`. */
 const HELPERS: readonly string[] = ["lib", "styles"];
 
-/** The files of `ui/`: the ones `shadcn add` writes, and two the fork wrote that they import. */
+/** The files of `ui/`: the ones `shadcn add` writes, and `heading`, which they import. */
 export const UI_FILES = [
   "alert",
   "alert-dialog",
@@ -197,7 +197,7 @@ function placementRules({ path, link }: SourceFile): Rule[] {
   if (unit === undefined || !SCRIPT.test(path) || link === true) return ["placement"];
   const rules: Rule[] = [];
   const layout = LAYOUT.find((kind) => kind.dir === posix.dirname(path))?.layout;
-  if (layout !== undefined && SCRIPT.test(path) && !path.endsWith(layout)) rules.push("placement");
+  if (layout !== undefined && !path.endsWith(layout)) rules.push("placement");
   if (top === "ui" && !isTestCode(path) && !UI_FILES.includes(posix.basename(unit)))
     rules.push("ui-files");
   if (INDEX.test(path) && !(isFolder(unit) && path === `${unit}/index.ts`))
