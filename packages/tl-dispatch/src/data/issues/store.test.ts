@@ -4,7 +4,6 @@ import type { IssueSummary } from "@/upstream/contract";
 import { compareTimestamps } from "@/upstream/logic/timestamps";
 import { closedRow, issueRow } from "../../../tests/issues";
 import {
-  CHANGED_OVERLAP_MS,
   CHANGED_READ_EVERY_MS,
   FULL_READ_EVERY_MS,
   type IssueListQuery,
@@ -40,8 +39,6 @@ function server(rows: IssueSummary[]) {
 }
 
 const keys = (issues: OpenIssues) => [...issues.byKey.keys()].sort();
-const since = (time: string) => new Date(Date.parse(at(time)) - CHANGED_OVERLAP_MS).toISOString();
-
 describe("readOpenIssues", () => {
   test("reads every open issue in one request on the first read", async () => {
     const s = server([issue("A-1", "11:00:00"), closed("A-2", "11:10:00")]);
@@ -56,7 +53,7 @@ describe("readOpenIssues", () => {
     const s = server([issue("A-1", "11:00:00"), issue("A-2", "11:30:00.123456")]);
     const before = await readOpenIssues(s.list, undefined, T0);
     const after = await readOpenIssues(s.list, before, T0 + 30_000);
-    expect(s.asked[1]).toEqual({ updated_since: since("11:30:00.123") });
+    expect(s.asked[1]).toEqual({ updated_since: at("11:25:00.123") });
     expect(after).toBe(before);
   });
 
@@ -113,7 +110,7 @@ describe("readOpenIssues", () => {
     expect(keys(after)).toEqual(["A-1"]);
     expect(after.newest).toBe(at("11:40:00"));
     const again = await readOpenIssues(s.list, after, T0 + 60_000);
-    expect(s.asked[2]).toEqual({ updated_since: since("11:40:00") });
+    expect(s.asked[2]).toEqual({ updated_since: at("11:35:00.000") });
     expect(again).toBe(after);
   });
 
@@ -142,7 +139,11 @@ describe("readOpenIssues", () => {
     const before = await readOpenIssues(s.list, undefined, T0);
     await readOpenIssues(s.list, before, T0 - CHANGED_READ_EVERY_MS);
     await readOpenIssues(s.list, before, T0 - CHANGED_READ_EVERY_MS - 1);
-    expect(s.asked).toEqual([{ open: true }, { updated_since: since("11:00:00") }, { open: true }]);
+    expect(s.asked).toEqual([
+      { open: true },
+      { updated_since: at("10:55:00.000") },
+      { open: true },
+    ]);
   });
 
   test("reads all open issues again while it has read no update for a changed read to start from", async () => {

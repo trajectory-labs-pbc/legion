@@ -47,11 +47,8 @@ describe("useOpenIssues", () => {
     expect(read().state).toBe("loading");
   });
 
-  test("reads every open issue, and keeps them through a failed changed read", async () => {
-    const asked = answerIssues(
-      () => json([issueRow({ key: "A-1" }), issueRow({ key: "A-2" })]),
-      readFailed
-    );
+  test("asks for every open issue, then for the changed issues of every state", async () => {
+    const asked = answerIssues(() => json([issueRow({ key: "A-1" })]));
     const { client, read } = mountStore(true);
     await until(() => read().state === "ready");
     expect(query(asked[0]).get("open")).toBe("true");
@@ -59,6 +56,13 @@ describe("useOpenIssues", () => {
     expect(asked).toHaveLength(2);
     expect(query(asked[1]).has("updated_since")).toBe(true);
     expect(query(asked[1]).has("open")).toBe(false);
+  });
+
+  test("keeps the last issues through a failed read", async () => {
+    answerIssues(() => json([issueRow({ key: "A-1" }), issueRow({ key: "A-2" })]), readFailed);
+    const { client, read } = mountStore(true);
+    await until(() => read().state === "ready");
+    await settle(() => client.refetchQueries({ queryKey: openIssuesKey }));
     const state = read();
     expect(state.state).toBe("ready");
     if (state.state !== "ready") return;

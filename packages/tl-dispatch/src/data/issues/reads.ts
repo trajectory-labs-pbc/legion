@@ -2,9 +2,10 @@ import { api } from "@/upstream/api";
 import { type Read, useRead } from "../read";
 import { CHANGED_READ_EVERY_MS, type OpenIssues, readOpenIssues } from "./store";
 
-/** Under upstream's issue lists, so an app write or a live event that refreshes `["issues"]`
- *  starts a read of the store at once, or once the read in flight ends; one that refreshes only
- *  narrower keys shows on the next tick. No upstream code writes data into this key. */
+/** Under upstream's issue lists, so an app write or a live event whose refresh of `["issues"]`
+ *  reaches this key starts a read of the store at once, or once the read in flight ends; one that
+ *  refreshes only narrower keys shows on the next tick. No upstream code writes data into this
+ *  key. */
 export const openIssuesKey = ["issues", "open-store"] as const;
 
 /**

@@ -71,8 +71,8 @@ async function readChanged(list: ListIssues, previous: DatedIssues): Promise<Ope
   return { ...previous, byKey, newest };
 }
 
-function isOpen(row: IssueSummary): boolean {
-  return row.closed_at == null;
+function changedSince(newest: string): string {
+  return new Date(Date.parse(newest) - CHANGED_OVERLAP_MS).toISOString();
 }
 
 function withChanges(
@@ -84,6 +84,10 @@ function withChanges(
   const next = new Map(byKey);
   for (const row of changes) putOrDrop(next, row);
   return next;
+}
+
+function isOpen(row: IssueSummary): boolean {
+  return row.closed_at == null;
 }
 
 function changesStore(held: IssueSummary | undefined, row: IssueSummary): boolean {
@@ -98,16 +102,12 @@ function putOrDrop(byKey: Map<string, IssueSummary>, row: IssueSummary): void {
   else byKey.delete(row.key);
 }
 
-function changedSince(newest: string): string {
-  return new Date(Date.parse(newest) - CHANGED_OVERLAP_MS).toISOString();
-}
-
-function isNewer(time: string, than: string | undefined): boolean {
-  return than === undefined || compareTimestamps(time, than) > 0;
-}
-
 function newestOf(rows: readonly IssueSummary[], start: string | undefined): string | undefined {
   let newest = start;
   for (const { updated_at } of rows) if (isNewer(updated_at, newest)) newest = updated_at;
   return newest;
+}
+
+function isNewer(time: string, than: string | undefined): boolean {
+  return than === undefined || compareTimestamps(time, than) > 0;
 }
