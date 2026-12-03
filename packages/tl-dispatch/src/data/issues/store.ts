@@ -24,26 +24,25 @@ export interface OpenIssues {
   readonly fullAt: number;
 }
 
-/** A store that has read an update, so a changed read has a time to start from. */
-type DatedIssues = OpenIssues & { readonly newest: string };
-
 /** Reads every open issue, or only the changed ones onto `previous`. A changed read answers
- *  `previous` itself when no row changed it, so what is memoized on it keeps its result. */
+ *  `previous` itself when it changes neither its issues nor its newest update, so what is memoized
+ *  on it keeps its result. */
 export function readOpenIssues(
   list: ListIssues,
   previous: OpenIssues | undefined,
   now: number
 ): Promise<OpenIssues> {
-  return canReadChanged(previous, now)
-    ? readChanged(list, previous)
-    : readAll(list, previous?.newest, now);
+  if (previous?.newest === undefined || fullReadDue(previous.fullAt, now)) {
+    return readAll(list, previous?.newest, now);
+  }
+  return readChanged(list, previous, previous.newest);
 }
 
-function canReadChanged(previous: OpenIssues | undefined, now: number): previous is DatedIssues {
-  if (previous?.newest === undefined) return false;
-  const sinceFull = now - previous.fullAt;
+/** Whether the store must read every open issue again, by the browser's clock. */
+function fullReadDue(fullAt: number, now: number): boolean {
+  const sinceFull = now - fullAt;
   // A clock correction of up to one tick is not worth a full read of every open issue.
-  return sinceFull >= -CHANGED_READ_EVERY_MS && sinceFull < FULL_READ_EVERY_MS;
+  return sinceFull < -CHANGED_READ_EVERY_MS || sinceFull >= FULL_READ_EVERY_MS;
 }
 
 async function readAll(
@@ -59,35 +58,43 @@ async function readAll(
   };
 }
 
-async function readChanged(list: ListIssues, previous: DatedIssues): Promise<OpenIssues> {
-  const since = new Date(Date.parse(previous.newest) - CHANGED_OVERLAP_MS).toISOString();
+/** Reads the issues updated since `newest`, less the overlap, onto `previous`. */
+async function readChanged(
+  list: ListIssues,
+  previous: OpenIssues,
+  newest: string
+): Promise<OpenIssues> {
+  const since = new Date(Date.parse(newest) - CHANGED_OVERLAP_MS).toISOString();
   const rows = await list({ updated_since: since });
-  const changes = rows.filter((row) => changesStore(previous.byKey.get(row.key), row));
-  const newest = newestOf(rows, previous.newest);
-  if (changes.length === 0 && newest === previous.newest) return previous;
-  return { ...previous, byKey: withChanges(previous.byKey, changes), newest };
+  const byKey = withChanges(previous.byKey, rows);
+  const latest = newestOf(rows, newest);
+  if (byKey === previous.byKey && latest === newest) return previous;
+  return { ...previous, byKey, newest: latest };
 }
 
 const isOpen = (row: IssueSummary) => row.closed_at == null;
 
-/** Whether `row` changes a store that holds `held` under its key. */
-function changesStore(held: IssueSummary | undefined, row: IssueSummary): boolean {
-  if (!isOpen(row)) return held !== undefined;
-  // The server can stamp two writes with one `updated_at`; each moves `last_seq`.
-  return held?.updated_at !== row.updated_at || held.last_seq !== row.last_seq;
-}
-
+/** `byKey` with each row that changes it put or dropped, or `byKey` itself when none does. */
 function withChanges(
   byKey: ReadonlyMap<string, IssueSummary>,
-  changes: readonly IssueSummary[]
+  rows: readonly IssueSummary[]
 ): ReadonlyMap<string, IssueSummary> {
+  const changes = rows.filter((row) => changesStore(byKey.get(row.key), row));
   if (changes.length === 0) return byKey;
   const next = new Map(byKey);
-  for (const row of changes) apply(next, row);
+  for (const row of changes) putOrDrop(next, row);
   return next;
 }
 
-function apply(byKey: Map<string, IssueSummary>, row: IssueSummary): void {
+/** Whether `row` changes a store that holds `held` under its key. */
+function changesStore(held: IssueSummary | undefined, row: IssueSummary): boolean {
+  if (!isOpen(row)) return held !== undefined;
+  if (held === undefined) return true;
+  // The server can stamp two writes with one `updated_at`; each moves `last_seq`.
+  return held.updated_at !== row.updated_at || held.last_seq !== row.last_seq;
+}
+
+function putOrDrop(byKey: Map<string, IssueSummary>, row: IssueSummary): void {
   if (isOpen(row)) byKey.set(row.key, row);
   else byKey.delete(row.key);
 }
