@@ -274,6 +274,23 @@ describe("the chips", () => {
     expect(params().get("assignee")).toBeNull();
     expect(params().get("sort")).toBe("urgency");
   });
+
+  test("INB-85 Alt+Shift+F moves the reader: back on their own list, another person's row goes", async () => {
+    await draw("/?assignee=everyone");
+    const theirs = () => document.querySelector<HTMLElement>('[data-inbox-row="theirs"]');
+    const row = theirs();
+    expect(row).not.toBeNull();
+    settle(() => row?.focus());
+    // Widened to the scan's string.
+    const effect: string | undefined = appKeymap.effectOf(
+      new KeyboardEvent("keydown", { key: "F", altKey: true, shiftKey: true })
+    );
+    expect(effect).toBe("moves the reader");
+    settle(() => {
+      expect(press(appKeymap, "F", { altKey: true, shiftKey: true }, row ?? undefined)).toBe(true);
+    });
+    await waitFor(() => theirs() === null);
+  });
 });
 
 describe("Display", () => {

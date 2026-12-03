@@ -274,7 +274,8 @@ export const APP_CONTEXTS = [
       {
         name: "clear-filters",
         label: "Clear filters",
-        effect: "moves nothing",
+        // Back on the reader's own list, another person's rows go, and the chips with them.
+        effect: "moves the reader",
         keys: ["Alt+Shift+F"],
         icon: FunnelXIcon,
         group: COMMAND_GROUPS.list,
