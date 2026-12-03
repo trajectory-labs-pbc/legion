@@ -57,7 +57,9 @@ const KINDS = {
 } as const;
 type Kind = keyof typeof KINDS;
 const ITEM_KINDS = (Object.keys(KINDS) as Kind[]).filter((kind) => kind !== "lib");
-const kindOfDir = new Map(Object.entries(KINDS).map(([kind, { dir }]) => [dir, kind as Kind]));
+const kindOfDir = new Map<string, Kind>(
+  Object.entries(KINDS).map(([kind, { dir }]) => [dir, kind as Kind])
+);
 
 const posixPath = (path: string) => path.split(sep).join("/");
 
