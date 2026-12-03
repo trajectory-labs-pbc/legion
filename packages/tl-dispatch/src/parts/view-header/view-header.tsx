@@ -21,17 +21,20 @@ export function ViewTabLink({ tab }: { tab: ViewTab }): ReactNode {
   );
 }
 
-/** A view's header row, with the page's views as tabs that link to each (FR3). */
+/** A view's header row, with the page's views as tabs that link to each (FR3), then the view's
+ *  `controls`, such as its Filter and Display buttons. */
 export function ViewHeader({
   title,
   count,
   tabs = [],
+  controls,
   end,
   endWraps,
 }: {
   title: string;
   count?: number;
   tabs?: readonly ViewTab[];
+  controls?: ReactNode;
   end?: ReactNode;
   /** Below 768 px, `end` takes a full-width line of its own under the row. */
   endWraps?: boolean;
@@ -41,6 +44,7 @@ export function ViewHeader({
       count={count}
       end={end}
       endWraps={endWraps}
+      controls={controls}
       tabs={
         tabs.length === 0 ? undefined : (
           <nav aria-label={`${title} views`} className="flex items-center gap-1">
@@ -50,8 +54,9 @@ export function ViewHeader({
           </nav>
         )
       }
+      title={title}
       // When the first tab repeats the title, the tab shows it; the h1 keeps it for readers.
-      title={tabs[0]?.label === title ? <span className="sr-only">{title}</span> : title}
+      titleHidden={tabs[0]?.label === title}
     />
   );
 }

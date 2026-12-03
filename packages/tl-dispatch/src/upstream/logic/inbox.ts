@@ -183,12 +183,27 @@ export {
   scopeKinds,
 } from "@upstream-dispatch/features/inbox/write-scope";
 export { inheritedPriorityWords } from "@upstream-dispatch/features/issue/issue-priority";
-export type { InboxRoute } from "@upstream-dispatch/features/refs/page-routes";
+export type { InboxFilterField, InboxRoute } from "@upstream-dispatch/features/refs/page-routes";
 export { INBOX_FILTER_FIELDS } from "@upstream-dispatch/features/refs/page-routes";
-export type { InboxGroupBy } from "@upstream-dispatch/features/refs/routes";
+export type { InboxGroupBy, InboxShow, InboxSort } from "@upstream-dispatch/features/refs/routes";
+export {
+  INBOX_GROUP_BYS,
+  INBOX_PRIORITY_VALUES,
+  INBOX_SHOWS,
+  INBOX_SORTS,
+  INBOX_TYPE_VALUES,
+  INBOX_URGENCY_VALUES,
+  NO_FILTER_VALUE,
+} from "@upstream-dispatch/features/refs/routes";
 export type { TextSource } from "@upstream-dispatch/features/refs/text-references";
 export {
   textSourceKind,
   textSourceOf,
 } from "@upstream-dispatch/features/refs/text-references";
+export type { ThreadOrder } from "@upstream-dispatch/features/threads/thread-order";
+export {
+  THREAD_ORDER_LABELS,
+  THREAD_ORDERS,
+  useThreadOrder,
+} from "@upstream-dispatch/features/threads/thread-order";
 export { capSearchQuery } from "@upstream-dispatch/lib/query-param";
