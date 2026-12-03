@@ -163,7 +163,7 @@ export function viaImports(specifier: string): string | undefined {
   for (const [pattern, target] of PATTERNS) {
     const prefix = pattern.slice(0, pattern.indexOf("*"));
     if (specifier.startsWith(prefix))
-      return target.replace("*", specifier.slice(prefix.length)).replace(/^\.\/src\//, "");
+      return target.replaceAll("*", specifier.slice(prefix.length)).replace(/^\.\/src\//, "");
   }
   return undefined;
 }
