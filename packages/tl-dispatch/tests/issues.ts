@@ -1,6 +1,6 @@
 import type { IssueSummary } from "@/upstream/contract";
 
-/** A whole issue row as the issue list answers it, with `fields` over the defaults. */
+/** A whole issue row as the issue list answers it. */
 export function issueRow(fields: Partial<IssueSummary> & Pick<IssueSummary, "key">): IssueSummary {
   return {
     advances: [],
@@ -35,7 +35,6 @@ export function issueRow(fields: Partial<IssueSummary> & Pick<IssueSummary, "key
   };
 }
 
-/** A closed issue row, closed when it was last updated. */
 export function closedRow(
   fields: Partial<IssueSummary> & Pick<IssueSummary, "key" | "updated_at">
 ): IssueSummary {

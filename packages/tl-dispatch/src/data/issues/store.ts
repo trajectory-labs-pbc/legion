@@ -26,9 +26,8 @@ export interface OpenIssues {
 /** A store that has read an update, so a changed read has a time to start from. */
 type DatedIssues = OpenIssues & { readonly newest: string };
 
-/** Reads every open issue, or only the changed ones onto `previous`. A changed read answers
- *  `previous` itself when it changes neither its issues nor its newest update, so what is memoized
- *  on it keeps its result. */
+/** A changed read answers `previous` itself when it changes neither its issues nor its newest
+ *  update, so what is memoized on it keeps its result. */
 export function readOpenIssues(
   list: ListIssues,
   previous: OpenIssues | undefined,
@@ -50,7 +49,7 @@ function fullReadDue(fullAt: number, now: number): boolean {
   return sinceFull < -CHANGED_READ_EVERY_MS || sinceFull >= FULL_READ_EVERY_MS;
 }
 
-/** Keeps `newest` where no row is newer, so the newest update never moves back. */
+/** The newest update never moves back, though every open issue it reads is older. */
 async function readAll(
   list: ListIssues,
   newest: string | undefined,
@@ -65,8 +64,7 @@ async function readAll(
 }
 
 async function readChanged(list: ListIssues, previous: DatedIssues): Promise<OpenIssues> {
-  const since = new Date(Date.parse(previous.newest) - CHANGED_OVERLAP_MS).toISOString();
-  const rows = await list({ updated_since: since });
+  const rows = await list({ updated_since: changedSince(previous.newest) });
   const byKey = withChanges(previous.byKey, rows);
   const newest = newestOf(rows, previous.newest);
   if (byKey === previous.byKey && newest === previous.newest) return previous;
@@ -77,7 +75,6 @@ function isOpen(row: IssueSummary): boolean {
   return row.closed_at == null;
 }
 
-/** `byKey` with each row that changes it put or dropped, or `byKey` itself when none does. */
 function withChanges(
   byKey: ReadonlyMap<string, IssueSummary>,
   rows: readonly IssueSummary[]
@@ -99,6 +96,10 @@ function changesStore(held: IssueSummary | undefined, row: IssueSummary): boolea
 function putOrDrop(byKey: Map<string, IssueSummary>, row: IssueSummary): void {
   if (isOpen(row)) byKey.set(row.key, row);
   else byKey.delete(row.key);
+}
+
+function changedSince(newest: string): string {
+  return new Date(Date.parse(newest) - CHANGED_OVERLAP_MS).toISOString();
 }
 
 function isNewer(time: string, than: string | undefined): boolean {

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import type { IssueSummary } from "@/upstream/contract";
+import { compareTimestamps } from "@/upstream/logic/timestamps";
 import { closedRow, issueRow } from "../../../tests/issues";
 import {
   CHANGED_OVERLAP_MS,
@@ -11,13 +12,13 @@ import {
   readOpenIssues,
 } from "./store";
 
-const T0 = Date.parse("2026-12-02T12:00:00Z");
+const at = (time: string) => `2026-12-02T${time}Z`;
+const T0 = Date.parse(at("12:00:00"));
 
 const issue = (key: string, updated: string, fields: Partial<IssueSummary> = {}) =>
-  issueRow({ key, updated_at: `2026-12-02T${updated}Z`, ...fields });
+  issueRow({ key, updated_at: at(updated), ...fields });
 
-const closed = (key: string, updated: string) =>
-  closedRow({ key, updated_at: `2026-12-02T${updated}Z` });
+const closed = (key: string, updated: string) => closedRow({ key, updated_at: at(updated) });
 
 /** A fake server over `rows`, which filters as the route does, and records every query. */
 function server(rows: IssueSummary[]) {
@@ -29,7 +30,7 @@ function server(rows: IssueSummary[]) {
     return Promise.resolve(
       "open" in query
         ? all.filter((row) => row.closed_at == null)
-        : all.filter((row) => Date.parse(row.updated_at) >= Date.parse(query.updated_since))
+        : all.filter((row) => compareTimestamps(row.updated_at, query.updated_since) >= 0)
     );
   };
   const write = (...written: IssueSummary[]) => {
@@ -39,24 +40,23 @@ function server(rows: IssueSummary[]) {
 }
 
 const keys = (issues: OpenIssues) => [...issues.byKey.keys()].sort();
-const since = (time: string) =>
-  new Date(Date.parse(`2026-12-02T${time}Z`) - CHANGED_OVERLAP_MS).toISOString();
+const since = (time: string) => new Date(Date.parse(at(time)) - CHANGED_OVERLAP_MS).toISOString();
 
 describe("readOpenIssues", () => {
   test("reads every open issue in one request on the first read", async () => {
-    const { asked, list } = server([issue("A-1", "11:00:00"), closed("A-2", "11:10:00")]);
-    const issues = await readOpenIssues(list, undefined, T0);
+    const s = server([issue("A-1", "11:00:00"), closed("A-2", "11:10:00")]);
+    const issues = await readOpenIssues(s.list, undefined, T0);
     expect(keys(issues)).toEqual(["A-1"]);
-    expect(issues.newest).toBe("2026-12-02T11:00:00Z");
+    expect(issues.newest).toBe(at("11:00:00"));
     expect(issues.fullAt).toBe(T0);
-    expect(asked).toEqual([{ open: true }]);
+    expect(s.asked).toEqual([{ open: true }]);
   });
 
   test("answers the same object when nothing changed, though the newest issue comes back", async () => {
-    const { asked, list } = server([issue("A-1", "11:00:00"), issue("A-2", "11:30:00.123456")]);
-    const before = await readOpenIssues(list, undefined, T0);
-    const after = await readOpenIssues(list, before, T0 + 30_000);
-    expect(asked[1]).toEqual({ updated_since: since("11:30:00.123") });
+    const s = server([issue("A-1", "11:00:00"), issue("A-2", "11:30:00.123456")]);
+    const before = await readOpenIssues(s.list, undefined, T0);
+    const after = await readOpenIssues(s.list, before, T0 + 30_000);
+    expect(s.asked[1]).toEqual({ updated_since: since("11:30:00.123") });
     expect(after).toBe(before);
   });
 
@@ -75,7 +75,7 @@ describe("readOpenIssues", () => {
     const after = await readOpenIssues(s.list, before, T0 + 30_000);
     expect(keys(after)).toEqual(["A-1", "A-3", "A-9"]);
     expect(after.byKey.get("A-1")?.status).toBe("in_progress");
-    expect(after.newest).toBe("2026-12-02T12:00:07Z");
+    expect(after.newest).toBe(at("12:00:07"));
     expect(after.fullAt).toBe(T0);
   });
 
@@ -92,7 +92,7 @@ describe("readOpenIssues", () => {
     // `Date.parse` reads both as one millisecond, and text order puts `.12Z` after `.1201Z`.
     const s = server([issue("A-1", "11:00:00.12"), issue("A-2", "11:00:00.1201")]);
     const read = await readOpenIssues(s.list, undefined, T0);
-    expect(read.newest).toBe("2026-12-02T11:00:00.1201Z");
+    expect(read.newest).toBe(at("11:00:00.1201"));
   });
 
   test("keeps its newest update through a full read whose open issues are all older", async () => {
@@ -102,7 +102,7 @@ describe("readOpenIssues", () => {
     const after = await readOpenIssues(s.list, before, T0 + 30_000);
     const full = await readOpenIssues(s.list, after, T0 + FULL_READ_EVERY_MS);
     expect(full.fullAt).toBe(T0 + FULL_READ_EVERY_MS);
-    expect(full.newest).toBe("2026-12-02T11:40:00Z");
+    expect(full.newest).toBe(at("11:40:00"));
   });
 
   test("moves its newest update past a closed issue it did not hold, and skips it when it comes back", async () => {
@@ -111,7 +111,7 @@ describe("readOpenIssues", () => {
     s.write(closed("B-1", "11:40:00"));
     const after = await readOpenIssues(s.list, before, T0 + 30_000);
     expect(keys(after)).toEqual(["A-1"]);
-    expect(after.newest).toBe("2026-12-02T11:40:00Z");
+    expect(after.newest).toBe(at("11:40:00"));
     const again = await readOpenIssues(s.list, after, T0 + 60_000);
     expect(s.asked[2]).toEqual({ updated_since: since("11:40:00") });
     expect(again).toBe(after);
