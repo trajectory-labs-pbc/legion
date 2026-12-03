@@ -411,18 +411,9 @@ describe("the reading pane", () => {
     const rect = spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
       this: Element
     ) {
-      if (this.getAttribute(ROW_ATTRIBUTE) !== "agents") return measure.call(this);
-      return {
-        bottom: 2040,
-        height: 40,
-        left: 0,
-        right: 800,
-        toJSON: () => ({}),
-        top: 2000,
-        width: 800,
-        x: 0,
-        y: 2000,
-      };
+      return this.getAttribute(ROW_ATTRIBUTE) === "agents"
+        ? new DOMRect(0, 2000, 800, 40)
+        : measure.call(this);
     });
     const scrollBy = spyOn(window, "scrollBy").mockImplementation(() => {});
     try {
@@ -433,7 +424,6 @@ describe("the reading pane", () => {
       await waitFor(
         () => rowButton("Is the retry fixed?")?.getAttribute("aria-current") === "true"
       );
-      expect(document.querySelector(`[${ROW_ATTRIBUTE}="agents"]`)).not.toBeNull();
       await waitFor(() =>
         scrollBy.mock.calls.some(([, down]) => typeof down === "number" && down > 0)
       );

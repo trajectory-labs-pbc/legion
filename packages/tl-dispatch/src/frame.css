@@ -51,7 +51,7 @@
 
 /* Beside the sidebar, upstream's folded margin sheet starts at the sidebar's edge, so its 64 px bar
    does not cover the sidebar's last rows. Open, it is a dialog over the whole page. */
-@media (min-width: 768px) and (width < 80rem) {
+@media (min-width: 48rem) and (width < 80rem) {
   :root:has([data-testid="sidebar"]) [data-testid="margin-sheet"][data-expanded="false"] {
     left: var(--sidebar-width);
   }
