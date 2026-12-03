@@ -29,7 +29,7 @@ describe("ViewHeader", () => {
     expect(container.querySelector("header")?.children).toHaveLength(1);
   });
 
-  it("clips the tabs, so they never paint over the end controls", () => {
+  it("clips the tabs sideways, so they never paint over the end controls", () => {
     render(
       <ViewHeader
         end={<button type="button">Display</button>}
@@ -38,7 +38,7 @@ describe("ViewHeader", () => {
       />
     );
     expect(screen.getByRole("link", { name: "Tab" }).parentElement?.className).toContain(
-      "overflow-hidden"
+      "overflow-x-clip"
     );
   });
 });

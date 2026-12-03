@@ -59,7 +59,8 @@ export function ViewHeader({
         )
       }
       // When the first tab repeats the title, the tab shows it; the h1 keeps it for readers.
-      title={tabs[0]?.label === title ? <span className="sr-only">{title}</span> : title}
+      title={title}
+      titleHidden={tabs[0]?.label === title}
     />
   );
 }

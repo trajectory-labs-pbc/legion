@@ -61,8 +61,11 @@ function FieldValues({ field }: { field: FilterMenuField }) {
         }}
       >
         <DropdownMenuSubTrigger label={field.label}>{field.label}</DropdownMenuSubTrigger>
-        <DropdownMenuSubContent className="w-60">
-          <DropdownMenuInput aria-label={`Search ${field.label.toLowerCase()}`} />
+        <DropdownMenuSubContent className="w-64">
+          <DropdownMenuInput
+            aria-label={`Search ${field.label.toLowerCase()}`}
+            placeholder="Filter…"
+          />
           {field.error === undefined ? null : (
             <Text className="px-2 py-1.5" render={<p />} role="alert" tone="muted">
               {field.error}
@@ -86,7 +89,11 @@ function FieldValues({ field }: { field: FilterMenuField }) {
               </DropdownMenuCheckboxItem>
             ))}
             {folded > 0 ? (
-              <DropdownMenuItem closeOnClick={false} onClick={() => setUnfolded(true)}>
+              <DropdownMenuItem
+                className="whitespace-nowrap text-muted-foreground"
+                closeOnClick={false}
+                onClick={() => setUnfolded(true)}
+              >
                 {`Show ${folded} ${folded === 1 ? "option" : "options"} with no matches`}
               </DropdownMenuItem>
             ) : null}

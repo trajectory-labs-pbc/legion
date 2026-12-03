@@ -50,8 +50,8 @@ function DisplayMenu({
         {settings.map((setting) => (
           <DropdownMenuSub key={setting.id}>
             <DropdownMenuSubTrigger>
-              <span>{setting.label}</span>
-              <span className="ms-auto min-w-0 truncate text-muted-foreground">
+              <span className="shrink-0">{setting.label}</span>
+              <span className="min-w-0 flex-1 truncate text-end text-muted-foreground">
                 {setting.options.find((option) => option.value === setting.value)?.label}
               </span>
             </DropdownMenuSubTrigger>

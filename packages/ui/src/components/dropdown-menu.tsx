@@ -107,10 +107,11 @@ function DropdownMenuCheckboxItem({
     <MenuPrimitive.CheckboxItem
       data-slot="dropdown-menu-checkbox-item"
       closeOnClick={closeOnClick}
-      className={cn(ITEM_CLASS, "ps-8", className)}
+      className={cn(ITEM_CLASS, "group ps-8", className)}
       {...props}
     >
-      <span className="pointer-events-none absolute start-2 flex size-3.5 items-center justify-center">
+      {/* An empty box on each row says it toggles; the check takes its place once chosen. */}
+      <span className="pointer-events-none absolute start-2 flex size-3.5 items-center justify-center rounded-sm border border-input group-data-checked:border-transparent">
         <MenuPrimitive.CheckboxItemIndicator>
           <CheckIcon aria-hidden="true" className="size-4" />
         </MenuPrimitive.CheckboxItemIndicator>
