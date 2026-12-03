@@ -346,7 +346,11 @@ const COMPILER_INPUT = `@import ${JSON.stringify(APP_STYLESHEET)} reference;\n@t
 /** The declarations `classes` compile to, with Tailwind and the app's theme, as the build does. */
 export async function compiledDeclarations(classes: readonly string[]): Promise<CssDeclaration[]> {
   const compiler = await compile(COMPILER_INPUT, { base: PACKAGE_ROOT, onDependency: () => {} });
-  return parseCss(compiler.build([...classes])).declarations;
+  // Only the asked classes' own: the theme's `@source inline` safelists classes of its own.
+  const asked = new Map(classes.map((name) => [name, true]));
+  return parseCss(compiler.build([...classes])).declarations.filter(
+    (declaration) => sourceClass(declaration.context, asked) !== undefined
+  );
 }
 
 const CLASS_NAME = new RegExp(String.raw`\.((?:${ESCAPE}|[\w-])+)`, "g");

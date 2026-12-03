@@ -153,6 +153,13 @@ export const APP_CONTEXTS = [
         group: COMMAND_GROUPS.list,
       },
       {
+        name: "read-pane",
+        label: "Focus the reading pane",
+        keys: ["l"],
+        hideFrom: ["palette"],
+        group: COMMAND_GROUPS.list,
+      },
+      {
         name: "back-to-row",
         label: "Back to the row",
         keys: ["Escape"],
@@ -166,6 +173,37 @@ export const APP_CONTEXTS = [
         keys: ["Shift+ArrowRight"],
         icon: ChevronsDownIcon,
         group: COMMAND_GROUPS.list,
+      },
+    ],
+  },
+  {
+    // The line between the Inbox's list and its pane, which `ReadingSplit` registers: the
+    // keys move it while it has the focus, as upstream's divider's do, and as there no list
+    // names them, since they mean the page's own keys elsewhere.
+    name: "split-view",
+    parent: "global",
+    scope: "inbox",
+    commands: [
+      {
+        name: "widen-pane",
+        label: "Widen the reading pane",
+        keys: ["ArrowLeft"],
+        hideFrom: ["palette", "sheet"],
+        group: COMMAND_GROUPS.layout,
+      },
+      {
+        name: "narrow-pane",
+        label: "Narrow the reading pane",
+        keys: ["ArrowRight"],
+        hideFrom: ["palette", "sheet"],
+        group: COMMAND_GROUPS.layout,
+      },
+      {
+        name: "reset-pane",
+        label: "Reset the pane's width",
+        keys: ["Enter"],
+        hideFrom: ["palette", "sheet"],
+        group: COMMAND_GROUPS.layout,
       },
     ],
   },

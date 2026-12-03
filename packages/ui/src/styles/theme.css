@@ -156,6 +156,8 @@
   --duration-popup: 150ms;
   --duration-modal: 200ms;
   --disabled-opacity: 50%;
+  /* The narrowest a split view's list gets beside its pane. */
+  --split-list: 300px;
 }
 
 .dark {
@@ -269,6 +271,15 @@
     --shadow-tint: rgb(0 0 0 / 0.5);
   }
 }
+
+/* A split view whose pane takes N % of its width, from 30 to 80: the list, the divider's 1 px,
+   then the pane, and the list never narrower than --split-list. */
+@utility split-pane-* {
+  grid-template-columns:
+    max(var(--split-list), calc((100 - --value(integer)) * 1%))
+    auto minmax(0, 1fr);
+}
+@source inline("split-pane-{30..80}");
 
 @layer base {
   /* Text is smoothed once, from the root: thin, even strokes in light and dark. */

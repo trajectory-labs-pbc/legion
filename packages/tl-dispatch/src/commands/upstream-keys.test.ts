@@ -16,9 +16,11 @@ const upstream = upstreamKeyRegistrations();
 
 /**
  * Upstream's Inbox, which the Inbox page draws in place of the new one (the "New Inbox" flag in
- * `src/features/inbox/page.tsx`), never beside it, so its keys never meet the `inbox` context's.
+ * `src/features/inbox/page.tsx`), never beside it, so its keys never meet the contexts only the
+ * new one registers.
  */
 const UPSTREAM_INBOX = "../dispatch/web/src/features/inbox/Inbox.tsx";
+const NEW_INBOX_CONTEXTS = new Set(["inbox", "split-view"]);
 
 /**
  * Each catalog key that clashes with a key an upstream page binds: one starts the other, which
@@ -38,7 +40,7 @@ function clashesWithUpstream(
           const sameScope =
             theirs.scope === context.scope &&
             theirs.scope !== "dialog" &&
-            !(context.name === "inbox" && theirs.file === UPSTREAM_INBOX);
+            !(NEW_INBOX_CONTEXTS.has(context.name) && theirs.file === UPSTREAM_INBOX);
           if (refuses(checker, theirs.keys) || (sameScope && clashes(checker, theirs.keys))) {
             found.push(
               `${context.name}.${command.name} (${keys}) and ${theirs.file}:${theirs.line} (${theirs.keys})`
