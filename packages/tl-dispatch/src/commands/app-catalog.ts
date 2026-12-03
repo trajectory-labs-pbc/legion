@@ -35,6 +35,7 @@ export const APP_CONTEXTS = [
       {
         name: "search",
         label: "Search or run commands",
+        effect: "moves the reader",
         keys: ["$mod+k"],
         icon: SearchIcon,
         inEditable: true,
@@ -46,6 +47,7 @@ export const APP_CONTEXTS = [
       {
         name: "search-list",
         label: "Search",
+        effect: "moves the reader",
         keys: ["/"],
         icon: SearchIcon,
         hideFrom: ["palette"],
@@ -53,16 +55,24 @@ export const APP_CONTEXTS = [
       {
         name: "help",
         label: "Show keyboard shortcuts",
+        effect: "moves the reader",
         keys: ["?"],
         icon: KeyboardIcon,
         group: COMMAND_GROUPS.help,
         overlays: "under-all",
       },
-      { name: "create", label: "Create issue", keys: ["c"], icon: PlusIcon },
+      {
+        name: "create",
+        label: "Create issue",
+        effect: "moves the reader",
+        keys: ["c"],
+        icon: PlusIcon,
+      },
       ...navCommandDefinitions(),
       {
         name: "go-documents",
         label: "Go to Documents",
+        effect: "moves the reader",
         keys: ["g d"],
         icon: FileTextIcon,
         group: COMMAND_GROUPS.navigation,
@@ -70,6 +80,7 @@ export const APP_CONTEXTS = [
       {
         name: "go-project",
         label: "Go to project…",
+        effect: "moves the reader",
         keys: ["g p"],
         icon: FolderIcon,
         group: COMMAND_GROUPS.navigation,
@@ -78,6 +89,7 @@ export const APP_CONTEXTS = [
       {
         name: "go-answered",
         label: "Open Answered by you",
+        effect: "moves the reader",
         icon: CheckCheckIcon,
         group: COMMAND_GROUPS.navigation,
       },
@@ -85,6 +97,7 @@ export const APP_CONTEXTS = [
         // Always open: `n` starts chords, so a shut chord's second press would start one.
         name: "go-machine-logins",
         label: "Go to Machine logins",
+        effect: "moves the reader",
         keys: ["g n"],
         icon: KeyRoundIcon,
         group: COMMAND_GROUPS.navigation,
@@ -92,6 +105,7 @@ export const APP_CONTEXTS = [
       {
         name: "inbox-drawer",
         label: "Peek inbox",
+        effect: "moves the reader",
         keys: ["i"],
         icon: EyeIcon,
         group: COMMAND_GROUPS.layout,
@@ -99,6 +113,7 @@ export const APP_CONTEXTS = [
       {
         name: "toggle-sidebar",
         label: "Toggle sidebar",
+        effect: "moves nothing",
         keys: ["Shift+S", "["],
         icon: PanelLeftIcon,
         group: COMMAND_GROUPS.layout,
@@ -106,13 +121,20 @@ export const APP_CONTEXTS = [
       {
         name: "toggle-margin",
         label: "Toggle margin",
+        effect: "moves nothing",
         keys: ["Shift+M"],
         icon: PanelRightIcon,
         group: COMMAND_GROUPS.layout,
       },
-      { name: "sign-out", label: "Sign out", icon: LogOutIcon },
+      { name: "sign-out", label: "Sign out", effect: "moves the reader", icon: LogOutIcon },
       // Opens the dialog that lists every flag of the fork's app (R16).
-      { name: "flags", label: "Flags", icon: FlagIcon, group: COMMAND_GROUPS.layout },
+      {
+        name: "flags",
+        label: "Flags",
+        effect: "moves the reader",
+        icon: FlagIcon,
+        group: COMMAND_GROUPS.layout,
+      },
     ],
   },
   {
@@ -125,11 +147,13 @@ export const APP_CONTEXTS = [
       {
         name: "focus-search",
         label: "Search",
+        effect: "moves the reader",
         hideFrom: ["palette", "sheet"],
       },
       {
         name: "leave-search",
         label: "Clear or leave search",
+        effect: "moves the reader",
         keys: ["Escape"],
         inEditable: true,
         hideFrom: ["palette", "sheet"],
@@ -147,6 +171,7 @@ export const APP_CONTEXTS = [
       {
         name: "next-row",
         label: "Next row",
+        effect: "moves the reader",
         keys: ["j"],
         icon: ChevronDownIcon,
         hideFrom: ["palette"],
@@ -155,6 +180,7 @@ export const APP_CONTEXTS = [
       {
         name: "previous-row",
         label: "Previous row",
+        effect: "moves the reader",
         keys: ["k"],
         icon: ChevronUpIcon,
         hideFrom: ["palette"],
@@ -163,6 +189,7 @@ export const APP_CONTEXTS = [
       {
         name: "next-row-arrow",
         label: "Move down the list",
+        effect: "moves the reader",
         keys: ["ArrowDown"],
         hideFrom: ["palette"],
         group: COMMAND_GROUPS.list,
@@ -170,6 +197,7 @@ export const APP_CONTEXTS = [
       {
         name: "previous-row-arrow",
         label: "Move up the list",
+        effect: "moves the reader",
         keys: ["ArrowUp"],
         hideFrom: ["palette"],
         group: COMMAND_GROUPS.list,
@@ -177,6 +205,7 @@ export const APP_CONTEXTS = [
       {
         name: "open-row",
         label: "Open the row's page",
+        effect: "moves the reader",
         keys: ["o"],
         icon: ArrowRightIcon,
         group: COMMAND_GROUPS.list,
@@ -184,6 +213,7 @@ export const APP_CONTEXTS = [
       {
         name: "read-pane",
         label: "Focus the reading pane",
+        effect: "moves the reader",
         keys: ["l"],
         hideFrom: ["palette"],
         group: COMMAND_GROUPS.list,
@@ -191,6 +221,7 @@ export const APP_CONTEXTS = [
       {
         name: "back-to-row",
         label: "Back to the row",
+        effect: "moves the reader",
         keys: ["Escape"],
         hideFrom: ["palette"],
         inEditable: true,
@@ -199,6 +230,7 @@ export const APP_CONTEXTS = [
       {
         name: "show-more",
         label: "Show more rows",
+        effect: "moves nothing",
         keys: ["Shift+ArrowRight"],
         icon: ChevronsDownIcon,
         group: COMMAND_GROUPS.list,
@@ -216,6 +248,7 @@ export const APP_CONTEXTS = [
       {
         name: "widen-pane",
         label: "Widen the reading pane",
+        effect: "moves nothing",
         keys: ["ArrowLeft"],
         hideFrom: ["palette", "sheet"],
         group: COMMAND_GROUPS.layout,
@@ -223,6 +256,7 @@ export const APP_CONTEXTS = [
       {
         name: "narrow-pane",
         label: "Narrow the reading pane",
+        effect: "moves nothing",
         keys: ["ArrowRight"],
         hideFrom: ["palette", "sheet"],
         group: COMMAND_GROUPS.layout,
@@ -230,6 +264,7 @@ export const APP_CONTEXTS = [
       {
         name: "reset-pane",
         label: "Reset the pane's width",
+        effect: "moves nothing",
         keys: ["Enter"],
         hideFrom: ["palette", "sheet"],
         group: COMMAND_GROUPS.layout,

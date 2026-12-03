@@ -20,8 +20,9 @@ export interface GlobalActions {
   toggleInboxDrawer: (() => void) | undefined;
   /** Absent where the layout has no sidebar to fold. */
   toggleSidebar: (() => void) | undefined;
-  /** The margin, or an issue's Details drawer with a label that says so; absent with neither. */
-  toggleMargin: { label?: string; run: () => void } | undefined;
+  /** The margin, or an issue's Details drawer with a label and an effect that say so; absent
+   *  with neither. */
+  toggleMargin: Pick<CommandState, "effect" | "label" | "run"> | undefined;
   openFlags: () => void;
 }
 
@@ -52,7 +53,11 @@ const useGlobalActions = defineActions(appCatalog, "global", (actions: GlobalAct
   "go-machine-logins": { run: actions.openMachineLogins },
   "inbox-drawer": off(actions.toggleInboxDrawer),
   "toggle-sidebar": off(actions.toggleSidebar),
-  "toggle-margin": { ...off(actions.toggleMargin?.run), label: actions.toggleMargin?.label },
+  "toggle-margin": {
+    ...off(actions.toggleMargin?.run),
+    label: actions.toggleMargin?.label,
+    effect: actions.toggleMargin?.effect,
+  },
   "sign-out": off(actions.signOut),
   flags: { run: actions.openFlags },
 }));

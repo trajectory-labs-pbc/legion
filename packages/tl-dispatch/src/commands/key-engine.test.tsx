@@ -23,7 +23,9 @@ function press(keymap: Keymap, init: KeyboardEventInit, target?: HTMLElement): v
 
 function bound(keymap: Keymap, keys: string, scope: KeymapScope = "global") {
   const fired: string[] = [];
-  keymap.register(scope, [{ id: keys, keys, label: keys, run: () => fired.push(keys) }]);
+  keymap.register(scope, [
+    { id: keys, keys, label: keys, effect: "moves nothing", run: () => fired.push(keys) },
+  ]);
   return fired;
 }
 
@@ -72,8 +74,21 @@ describe("upstream's key engine", () => {
     const keymap = testKeymap();
     const fired: string[] = [];
     keymap.register("global", [
-      { id: "k", keys: "$mod+k", label: "k", inEditable: true, run: () => fired.push("$mod+k") },
-      { id: "slash", keys: "/", label: "slash", run: () => fired.push("/") },
+      {
+        id: "k",
+        keys: "$mod+k",
+        label: "k",
+        inEditable: true,
+        effect: "moves nothing",
+        run: () => fired.push("$mod+k"),
+      },
+      {
+        id: "slash",
+        keys: "/",
+        label: "slash",
+        effect: "moves nothing",
+        run: () => fired.push("/"),
+      },
     ]);
     const field = document.createElement("textarea");
     document.body.append(field);
@@ -100,9 +115,28 @@ describe("upstream's key engine", () => {
     const keymap = testKeymap();
     const fired: string[] = [];
     keymap.register("global", [
-      { id: "first", keys: "x", label: "first", when: () => false, run: () => fired.push("first") },
-      { id: "second", keys: "x", label: "second", run: () => fired.push("second") },
-      { id: "third", keys: "x", label: "third", run: () => fired.push("third") },
+      {
+        id: "first",
+        keys: "x",
+        label: "first",
+        when: () => false,
+        effect: "moves nothing",
+        run: () => fired.push("first"),
+      },
+      {
+        id: "second",
+        keys: "x",
+        label: "second",
+        effect: "moves nothing",
+        run: () => fired.push("second"),
+      },
+      {
+        id: "third",
+        keys: "x",
+        label: "third",
+        effect: "moves nothing",
+        run: () => fired.push("third"),
+      },
     ]);
     press(keymap, { key: "x", code: "KeyX" });
     expect(fired).toEqual(["second"]);
@@ -118,10 +152,30 @@ describe("upstream's key engine", () => {
   test("offers a single-key binding in the palette by default, not one that fires while typing", () => {
     const keymap = testKeymap();
     keymap.register("global", [
-      { id: "help", keys: "?", label: "Keyboard shortcuts", run: () => {} },
-      { id: "search", keys: "$mod+k", label: "Search", inEditable: true, run: () => {} },
-      { id: "only", keys: "/", label: "Slash", palette: false, run: () => {} },
-      { id: "chord", keys: "g i", label: "Go", run: () => {} },
+      {
+        id: "help",
+        keys: "?",
+        label: "Keyboard shortcuts",
+        effect: "moves nothing",
+        run: () => {},
+      },
+      {
+        id: "search",
+        keys: "$mod+k",
+        label: "Search",
+        inEditable: true,
+        effect: "moves nothing",
+        run: () => {},
+      },
+      {
+        id: "only",
+        keys: "/",
+        label: "Slash",
+        palette: false,
+        effect: "moves nothing",
+        run: () => {},
+      },
+      { id: "chord", keys: "g i", label: "Go", effect: "moves nothing", run: () => {} },
     ]);
     expect(keymap.actions().map((action) => action.id)).toEqual(["chord", "help"]);
   });

@@ -129,10 +129,10 @@
     "also": [
       "src/shell/shell-background.tsx"
     ],
-    "commit": "5631a6d7cd8a57d038a5eb2c7ddd641a8ebb3af3",
-    "sha256": "7a038b37b50c0f6cca788b312aac9b47117adfca6a67b75576e2eb9abea795e3",
+    "commit": "4a894450bea1c87991b3c8abd3b04977e1c0778e",
+    "sha256": "2cd89c234602d7b260030d779ed914e84fefd1bc6266d3ebc6ddbff5fbece423",
     "outcome": "ported",
-    "reason": "d4b159627 Inbox fill rule below 1280 px (SHL-48), 91e57a488 no issue and no project at an address only the new issue page knows (SHL-46), 5631a6d7c the Inbox phone bar in the top bar place through ShellNavigation hold (SHL-45); 488bc6457 only rewraps the counts of upstream own top bar, which the fork draws as CompactHeader, its Menu kept at the right"
+    "reason": "4a894450b: each global binding says what it does to the reader; the catalog declares each command's effect, the Details toggle's state gives its own beside its label, and schema.test compares each with upstream's. a7aebde29 places upstream's top bar, sidebar and rail by xl: classes so a 1280 px crossing draws no frame of the other layout; the fork's shell switches at md through its own parts and keeps its placement"
   },
   {
     "file": "packages/dispatch/web/src/main.tsx",
@@ -217,10 +217,10 @@
     "file": "packages/dispatch/web/vite.config.ts",
     "part": "default.resolve",
     "copy": "vite.config.ts",
-    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
-    "sha256": "c9d6ec8aa73d14adc0c3efaaa5cf253951c231da56452fe0a12381cd50f7385d",
+    "commit": "a7aebde29477d3396e875298eb6d9c6b9174717b",
+    "sha256": "ee154590470f9608cf30ef2205f406baa8a6b24afade06f260d1d3c49e901f33",
     "outcome": "ported",
-    "reason": "95a0c9cc0 adds an alias for each @legion/contracts subpath ahead of the plain package; they reach the fork build through mergeConfig of upstream config, after the fork's own aliases, which name no contracts path; no fork change"
+    "reason": "a7aebde29 adds the @legion/proof-editor/raw-html alias ahead of the plain package; it reaches the fork build through mergeConfig of upstream config, after the fork's own aliases, which name no proof-editor path; no fork change"
   },
   {
     "file": "packages/dispatch/web/vite.config.ts",
