@@ -1,7 +1,7 @@
 import { describe, expect, it, jest } from "bun:test";
 import { fireEvent, render, screen } from "@testing-library/react";
 
-import { SplitView, SplitViewDivider } from "#registry/legion/blocks/split-view";
+import { SplitView, SplitViewDivider } from "./split-view";
 
 function drawn(split: boolean, onShare = jest.fn(), onReset = jest.fn()) {
   const view = render(

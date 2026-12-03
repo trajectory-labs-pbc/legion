@@ -2351,9 +2351,14 @@
       "dependencies": ["cn@0.2.6"],
       "files": [
         {
-          "path": "packages/ui/src/blocks/split-view.tsx",
+          "path": "packages/ui/src/blocks/split-view/index.ts",
           "type": "registry:component",
-          "target": "@components/split-view.tsx"
+          "target": "@components/blocks/split-view/index.ts"
+        },
+        {
+          "path": "packages/ui/src/blocks/split-view/split-view.tsx",
+          "type": "registry:component",
+          "target": "@components/blocks/split-view/split-view.tsx"
         },
         {
           "path": "packages/ui/src/lib/cn-tables.ts",

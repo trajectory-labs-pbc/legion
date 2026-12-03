@@ -617,7 +617,7 @@
     "copy": "src/parts/reading-split/reading-split.tsx",
     "also": [
       "src/data/inbox/pane-share.ts",
-      "../ui/src/blocks/split-view.tsx"
+      "../ui/src/blocks/split-view/split-view.tsx"
     ],
     "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
     "sha256": "7f3cec1dd6bac61d261ea666ff78a80871aa0325f832f6d1a6550c54ac3f3346",
