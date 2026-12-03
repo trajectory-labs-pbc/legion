@@ -2,8 +2,9 @@
 // script refuses a tree that breaks one, `tests/tiers.test.ts` checks each rule, and
 // `tests/tiers.md` gives the reason for each and the questions that place a new file.
 
-import { readdirSync, readFileSync } from "node:fs";
-import { join, posix, relative, sep } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join, posix } from "node:path";
+import { spawnSync } from "bun";
 import ts from "typescript";
 import manifest from "../package.json";
 
@@ -87,24 +88,19 @@ const SRC = join(import.meta.dir, "..", "src");
 const SCRIPT = /\.tsx?$/;
 const INDEX = /(^|\/)index\.[jt]sx?$/;
 
-export const posixPath = (path: string) => path.split(sep).join("/");
-
-/** Every file of `src/`, and the text of each script. A folder whose own `.gitignore` ignores all
- *  of it, such as a tool's cache, is not the package's, and is left out. */
+/** The files of `src/` git sees: the tracked ones, and the untracked ones no ignore rule excludes,
+ *  with the text of each script. A tool's cache, an editor's swap file or an empty folder is not
+ *  the package's, and a link is one file. */
 export function packageFiles(root = SRC): SourceFile[] {
-  const paths = readdirSync(root, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => posixPath(relative(root, join(entry.parentPath, entry.name))));
-  const ignored = paths
-    .filter((path) => posix.basename(path) === ".gitignore")
-    .filter((path) =>
-      readFileSync(join(root, path), "utf8")
-        .split("\n")
-        .some((line) => line.trim() === "*")
-    )
-    .map((path) => `${posix.dirname(path)}/`);
-  return paths
-    .filter((path) => !ignored.some((folder) => path.startsWith(folder)))
+  const listed = spawnSync(
+    ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+    {
+      cwd: root,
+    }
+  );
+  if (listed.exitCode !== 0) throw new Error(`git ls-files in ${root}: ${listed.stderr}`);
+  return [...new Set(listed.stdout.toString().split("\0"))]
+    .filter((path) => path !== "" && existsSync(join(root, path)))
     .sort()
     .map((path) => ({
       path,

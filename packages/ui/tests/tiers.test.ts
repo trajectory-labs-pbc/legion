@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { temporaryDirectories } from "@legion/test-fixtures/temporary-directories";
+import { spawnSync } from "bun";
 import {
   packageFiles,
   RULES,
@@ -227,22 +228,30 @@ describe("the UI package's tiers", () => {
     expect(tierViolations(files)).toEqual([]);
   });
 
-  test("list every file, but none of a folder that ignores itself", () => {
-    const root = makeDirectory();
+  test("list the files git sees, a link as one file", () => {
+    const repository = makeDirectory();
+    const root = join(repository, "src");
     const write = (path: string, text = "") => {
-      mkdirSync(dirname(join(root, path)), { recursive: true });
-      writeFileSync(join(root, path), text);
+      mkdirSync(dirname(join(repository, path)), { recursive: true });
+      writeFileSync(join(repository, path), text);
     };
-    write("ui/button.tsx", "export {};");
-    write("components/notes.md");
-    write("blocks/.wip/wip.tsx");
-    write(".ruff_cache/.gitignore", "# made by the tool\n*\n");
-    write(".ruff_cache/0.1/cache");
-    expect(packageFiles(root)).toEqual([
-      { path: "blocks/.wip/wip.tsx", text: "" },
-      { path: "components/notes.md", text: "" },
-      { path: "ui/button.tsx", text: "export {};" },
+    expect(spawnSync(["git", "init", "-q"], { cwd: repository }).exitCode).toBe(0);
+    write(".gitignore", ".DS_Store\n");
+    write("src/ui/button.tsx", "export {};");
+    write("src/ui/.DS_Store");
+    write("src/components/notes.md");
+    write("src/blocks/.wip/wip.tsx");
+    write("src/.ruff_cache/.gitignore", "# made by the tool\n*\n");
+    write("src/.ruff_cache/0.1/cache");
+    mkdirSync(join(root, "components/nav"), { recursive: true });
+    symlinkSync("nav", join(root, "components/alias"));
+    expect(packageFiles(root).map(({ path }) => path)).toEqual([
+      "blocks/.wip/wip.tsx",
+      "components/alias",
+      "components/notes.md",
+      "ui/button.tsx",
     ]);
+    expect(packageFiles(root).at(-1)).toEqual({ path: "ui/button.tsx", text: "export {};" });
   });
 
   test("UI_FILES names only files of ui/", () => {
