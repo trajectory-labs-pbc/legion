@@ -1,5 +1,5 @@
-import { Button } from "@legion/ui/components/button";
-import { Heading } from "@legion/ui/components/heading";
+import { Button } from "@legion/ui/ui/button";
+import { Heading } from "@legion/ui/ui/heading";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { useUiPreferences } from "@/stores/ui-preferences";

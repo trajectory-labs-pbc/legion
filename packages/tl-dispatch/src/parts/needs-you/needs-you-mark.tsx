@@ -1,4 +1,4 @@
-import { AttentionMark } from "@legion/ui/components/attention-mark";
+import { AttentionMark } from "@legion/ui/components/indicator/attention-mark";
 import type { ComponentProps } from "react";
 
 /** The name of what waits on the reader. */

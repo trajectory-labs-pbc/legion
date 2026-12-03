@@ -1,5 +1,5 @@
 import { GroupHeader } from "@legion/ui/blocks/group-header";
-import { Button } from "@legion/ui/components/button";
+import { Button } from "@legion/ui/ui/button";
 import { type MouseEvent, type ReactNode, useState } from "react";
 
 import { useInboxFolds } from "@/data/inbox/folds";

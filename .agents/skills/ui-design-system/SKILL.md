@@ -32,7 +32,7 @@ Read each in its reference before you build what it names.
 
 The components live in `packages/ui` (`@legion/ui`): shadcn components on Base UI, on this theme.
 
-1. Search `packages/ui/src/components` before you write markup for a control, an overlay, a list part or a value. Use the component as it is.
+1. Search `packages/ui/src` (`ui/`, `components/` and `blocks/`) before you write markup for a control, an overlay, a list part or a value. Use the component as it is.
 2. Choose a look with the component's `variant` and `size`. Use `className` only for layout: margin, width, flex, grid. Never override a colour, a height, a radius, a border or a shadow.
 3. Never write a styled `<button>`, a native `<select>` or a hand-built dialog, menu or tooltip in tl-dispatch.
 4. Add a component to `packages/ui` when it renders from props alone (no query, no router, no command store, no app state) and it is a control, an overlay, a layout part or a value display. Add it with `shadcn add` or write it in the same style, give it a test file beside it, and run the package's `registry` script, which writes the root `registry.json`.

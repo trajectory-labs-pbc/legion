@@ -1,5 +1,5 @@
 import { NavSurface } from "@legion/ui/components/nav";
-import { Skeleton } from "@legion/ui/components/skeleton";
+import { Skeleton } from "@legion/ui/ui/skeleton";
 import type { ReactNode } from "react";
 import { PageSkeleton } from "@/loading/page-skeleton";
 import { AppNameText } from "./app-name";

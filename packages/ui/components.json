@@ -14,6 +14,7 @@
     "components": "@legion/ui/components",
     "utils": "@legion/ui/lib/utils",
     "lib": "@legion/ui/lib",
-    "ui": "@legion/ui/components"
+    "ui": "@legion/ui/ui",
+    "hooks": "@legion/ui/lib"
   }
 }

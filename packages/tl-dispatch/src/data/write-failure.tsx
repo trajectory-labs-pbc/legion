@@ -1,4 +1,4 @@
-import { Alert, AlertTitle } from "@legion/ui/components/alert";
+import { Alert, AlertTitle } from "@legion/ui/ui/alert";
 import { type WriteFailureText, writeFailureNote } from "./write-failure-note";
 
 /** A failed write, announced: what the surface says of it, in a compact danger alert. */

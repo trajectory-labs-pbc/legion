@@ -1,17 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogTitle,
-} from "@legion/ui/components/alert-dialog";
-import { Dialog, DialogContent, DialogTitle } from "@legion/ui/components/dialog";
+import { AlertDialog, AlertDialogContent, AlertDialogTitle } from "@legion/ui/ui/alert-dialog";
+import { Dialog, DialogContent, DialogTitle } from "@legion/ui/ui/dialog";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@legion/ui/components/select";
+} from "@legion/ui/ui/select";
 import { appKeymap, DIALOG_SCOPE, type Keymap, useKeymap, useKeymapScope } from "@/upstream/keys";
 
 import { press, registerContext } from "../../tests/keymap";

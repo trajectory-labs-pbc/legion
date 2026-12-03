@@ -25,7 +25,7 @@
   {
     "file": "packages/dispatch/web/src/app.tsx",
     "part": "ShellMessagePage",
-    "copy": "../ui/src/blocks/message-page.tsx",
+    "copy": "../ui/src/blocks/message-page/message-page.tsx",
     "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
     "sha256": "f5387c34d6a605366e1781a84a3c2f79e76d9e4ad097ff745621b37e01b61ead"
   },
@@ -532,7 +532,7 @@
   {
     "file": "packages/dispatch/web/src/features/delivery/lib/barScale.ts",
     "part": "barScale",
-    "copy": "../ui/src/components/bar-series.tsx",
+    "copy": "../ui/src/components/bar-series/bar-series.tsx",
     "commit": "971ae88c95cf4f7f7e1808f848988bf0f48a97c9",
     "sha256": "7356c0d2c8c6a1b0255c4c89bc41f0fc40bfa1865b1fad372e628a556adb9e50",
     "outcome": "ported",

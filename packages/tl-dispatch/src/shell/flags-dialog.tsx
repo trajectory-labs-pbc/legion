@@ -1,13 +1,13 @@
 import { SettingsRow } from "@legion/ui/blocks/settings-section";
+import { textVariants } from "@legion/ui/lib/typography";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@legion/ui/components/dialog";
-import { Switch } from "@legion/ui/components/switch";
-import { textVariants } from "@legion/ui/lib/typography";
+} from "@legion/ui/ui/dialog";
+import { Switch } from "@legion/ui/ui/switch";
 import { useRef } from "react";
 
 import { FLAG_IDS, FLAGS, type FlagId, useFlag, useFlags } from "@/stores/flags";

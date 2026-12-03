@@ -2,7 +2,7 @@
 // as they are here.
 
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { spawnSync } from "bun";
 import postcss, { AtRule, type ChildNode, type Root, Rule } from "postcss";
 import ts from "typescript";
@@ -18,22 +18,81 @@ export const registryPath = join(repo, "registry.json");
 
 // The consumer's own React stays theirs.
 const CONSUMER_PROVIDED = new Set(["react", "react-dom"]);
-// A block is a component with words of its own: a consumer installs it among its components
-// and edits the copy.
+// One kind for each tier's shape (the spec's "The UI package's tiers"). A flat kind's item is one
+// file; a folder's item is every file of `<dir>/<name>/`, imported through its index.ts. `at` is
+// where shadcn writes the files: it rewrites `#registry/legion/components/...` to the consumer's
+// components alias, and `#registry/legion/blocks/...` to `components/blocks/...`.
 const KINDS = {
-  ui: { dir: "src/components", ext: ".tsx", type: "registry:ui", item: "registry:ui", at: "ui" },
-  blocks: {
-    dir: "src/blocks",
-    ext: ".tsx",
+  ui: { dir: "src/ui", folder: false, type: "registry:ui", item: "registry:ui", at: "ui" },
+  value: {
+    dir: "src/components/value",
+    folder: false,
     type: "registry:component",
-    item: "registry:block",
+    item: "registry:component",
+    at: "components/value",
+  },
+  indicator: {
+    dir: "src/components/indicator",
+    folder: false,
+    type: "registry:component",
+    item: "registry:component",
+    at: "components/indicator",
+  },
+  component: {
+    dir: "src/components",
+    folder: true,
+    type: "registry:component",
+    item: "registry:component",
     at: "components",
   },
-  lib: { dir: "src/lib", ext: ".ts", type: "registry:lib", item: "registry:lib", at: "lib" },
+  // A block is a layout with words of its own: a consumer installs it and edits the copy.
+  block: {
+    dir: "src/blocks",
+    folder: true,
+    type: "registry:component",
+    item: "registry:block",
+    at: "components/blocks",
+  },
+  lib: { dir: "src/lib", folder: false, type: "registry:lib", item: "registry:lib", at: "lib" },
 };
 type Kind = keyof typeof KINDS;
-const isKind = (value: string | undefined): value is Kind =>
-  value !== undefined && Object.hasOwn(KINDS, value);
+// The two flat folders inside components/, which hold no component of their own.
+const FLAT_IN_COMPONENTS = new Set(["value", "indicator"]);
+
+/** The registry file a `#registry/legion/...` import names, or undefined for any other import. */
+export function registryImport(specifier: string): [Kind, string] | undefined {
+  const local = specifier.match(/^#registry\/legion\/(.+)$/)?.[1];
+  if (local === undefined) return undefined;
+  const [first, second, third, ...more] = local.split("/");
+  const found: [Kind, string | undefined] | undefined =
+    more.length > 0
+      ? undefined
+      : first === "components" && (second === "value" || second === "indicator")
+        ? [second, third]
+        : third !== undefined
+          ? undefined
+          : first === "ui" || first === "lib"
+            ? [first, second]
+            : first === "components"
+              ? ["component", second]
+              : first === "blocks"
+                ? ["block", second]
+                : undefined;
+  if (found?.[1] === undefined) throw new Error(`${specifier} names no registry file`);
+  return [found[0], found[1]];
+}
+
+const isSource = (file: string) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file);
+
+/** The files of one item, relative to the package: a folder's whole tree, else its one file. */
+function filesOf(kind: Kind, name: string): string[] {
+  const { dir, folder } = KINDS[kind];
+  if (!folder) return [`${dir}/${name}${kind === "lib" ? ".ts" : ".tsx"}`];
+  return readdirSync(join(pkg, dir, name), { recursive: true, encoding: "utf8" })
+    .filter(isSource)
+    .map((file) => `${dir}/${name}/${file.split(sep).join("/")}`)
+    .sort();
+}
 
 /** Each peer dependency at another version than the one the package is developed against. */
 export function peerVersionProblems(
@@ -192,8 +251,6 @@ function themeItem(tokens: Root, css: Root): RegistryItem {
   };
 }
 
-const sourcePath = (kind: Kind, name: string) => `${KINDS[kind].dir}/${name}${KINDS[kind].ext}`;
-
 /** Every module a source imports: static, side-effect, dynamic and type-only imports. */
 const importsOf = (text: string): string[] =>
   ts.preProcessFile(text, true, true).importedFiles.map((file) => file.fileName);
@@ -208,33 +265,45 @@ export function componentItem(name: string, read = readSource, entryKind: Kind =
   const pending: [Kind, string][] = [[entryKind, name]];
   const seen = new Set<string>();
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    const [kind, file] = next;
-    const path = sourcePath(kind, file);
-    if (seen.has(path)) continue;
-    seen.add(path);
-    files.push({
-      path: relative(repo, join(pkg, path)),
-      type: KINDS[kind].type,
-      target: `@${KINDS[kind].at}/${file}${KINDS[kind].ext}`,
-    });
-    for (const specifier of importsOf(read(join(pkg, path)))) {
-      const [, local, localFile] = specifier.match(/^#registry\/legion\/([^/]+)\/(.+)$/) ?? [];
-      if (isKind(local) && localFile !== undefined) {
-        pending.push([local, localFile]);
-        continue;
+    const [kind, unit] = next;
+    for (const path of filesOf(kind, unit)) {
+      if (seen.has(path)) continue;
+      seen.add(path);
+      files.push({
+        path: relative(repo, join(pkg, path)),
+        type: KINDS[kind].type,
+        target: `@${KINDS[kind].at}/${relative(join(pkg, KINDS[kind].dir), join(pkg, path)).split(sep).join("/")}`,
+      });
+      for (const specifier of importsOf(read(join(pkg, path)))) {
+        // A folder's files import each other relatively, and the item carries the whole folder.
+        if (specifier.startsWith("./")) {
+          if (!KINDS[kind].folder)
+            throw new Error(`${path} imports ${specifier}, not a registry name`);
+          continue;
+        }
+        if (specifier.startsWith("."))
+          throw new Error(`${path} imports ${specifier}, outside its folder`);
+        const local = registryImport(specifier);
+        if (local !== undefined) {
+          pending.push(local);
+          continue;
+        }
+        const bare = specifier.startsWith("@")
+          ? specifier.split("/").slice(0, 2).join("/")
+          : (specifier.split("/")[0] ?? specifier);
+        if (CONSUMER_PROVIDED.has(bare)) continue;
+        const version = peers.get(bare);
+        if (version === undefined)
+          throw new Error(`${path} imports ${bare}, not a peer dependency`);
+        packages.add(`${bare}@${version}`);
       }
-      if (local !== undefined) throw new Error(`${path} imports ${specifier}, no registry file`);
-      const bare = specifier.startsWith("@")
-        ? specifier.split("/").slice(0, 2).join("/")
-        : (specifier.split("/")[0] ?? specifier);
-      if (CONSUMER_PROVIDED.has(bare)) continue;
-      const version = peers.get(bare);
-      if (version === undefined) throw new Error(`${path} imports ${bare}, not a peer dependency`);
-      packages.add(`${bare}@${version}`);
     }
   }
-  // The component's own file first, then the files it imports.
-  const entry = relative(repo, join(pkg, sourcePath(entryKind, name)));
+  // The item's own file first (a folder's index.ts), then the files it imports.
+  const [own] = filesOf(entryKind, name).sort(
+    (a, b) => Number(b.endsWith("/index.ts")) - Number(a.endsWith("/index.ts"))
+  );
+  const entry = relative(repo, join(pkg, own ?? ""));
   return {
     name,
     type: KINDS[entryKind].item,
@@ -245,26 +314,42 @@ export function componentItem(name: string, read = readSource, entryKind: Kind =
   };
 }
 
+/** The names of one kind's items: the files of a flat kind, the folders of a folder kind. */
+function named(kind: Kind): string[] {
+  const { dir, folder } = KINDS[kind];
+  const entries = readdirSync(join(pkg, dir), { withFileTypes: true });
+  return (
+    folder
+      ? entries
+          .filter(
+            (entry) =>
+              entry.isDirectory() && !(kind === "component" && FLAT_IN_COMPONENTS.has(entry.name))
+          )
+          .map((entry) => entry.name)
+      : entries
+          .filter((entry) => entry.isFile() && entry.name.endsWith(".tsx") && isSource(entry.name))
+          .map((entry) => entry.name.slice(0, -".tsx".length))
+  ).sort();
+}
+
 export function buildRegistry() {
   const problems = peerVersionProblems(manifest.peerDependencies, manifest.devDependencies);
   if (problems.length > 0) throw new Error(problems.join("\n"));
-  const named = (kind: Kind) =>
-    readdirSync(join(pkg, KINDS[kind].dir))
-      .filter((file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"))
-      .map((file) => file.slice(0, -".tsx".length))
-      .sort();
   const tokens = stylesheet("theme.css");
   const css = stylesheet("globals.css");
+  const kinds: Kind[] = ["ui", "value", "indicator", "component", "block"];
+  const items = kinds.flatMap((kind) =>
+    named(kind).map((name) => componentItem(name, readSource, kind))
+  );
+  // shadcn installs an item by its name alone, so two kinds cannot share one.
+  const names = items.map((item) => item.name);
+  const twice = names.filter((name, index) => names.indexOf(name) !== index);
+  if (twice.length > 0) throw new Error(`two items are named ${twice.join(", ")}`);
   return {
     $schema: "https://ui.shadcn.com/schema/registry.json",
     name: "legion",
     homepage: "https://github.com/<owner>/<repo>",
-    items: [
-      themeItem(tokens, css),
-      ...fontItems(tokens, css),
-      ...named("ui").map((name) => componentItem(name)),
-      ...named("blocks").map((name) => componentItem(name, readSource, "blocks")),
-    ],
+    items: [themeItem(tokens, css), ...fontItems(tokens, css), ...items],
   };
 }
 

@@ -30,6 +30,8 @@ export default mergeConfig(upstream, {
     alias: [
       { find: "@", replacement: at("./src") },
       { find: "@upstream-dispatch", replacement: at("../dispatch/web/src") },
+      // A folder's name resolves to its index.ts; tsconfig.json holds the package's export map.
+      { find: "@legion/ui/ui", replacement: at("../ui/src/ui") },
       { find: "@legion/ui/blocks", replacement: at("../ui/src/blocks") },
       { find: "@legion/ui/components", replacement: at("../ui/src/components") },
       { find: "@legion/ui/lib", replacement: at("../ui/src/lib") },

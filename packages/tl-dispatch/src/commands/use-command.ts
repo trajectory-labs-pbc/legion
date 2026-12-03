@@ -1,4 +1,4 @@
-import type { KeySteps } from "@legion/ui/components/kbd";
+import type { KeySteps } from "@legion/ui/ui/kbd";
 import { useSyncExternalStore } from "react";
 
 import { appCatalog, type CommandId } from "./app-catalog";
