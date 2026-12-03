@@ -3,7 +3,6 @@ import { type ReactNode, type RefObject, useRef } from "react";
 
 import { defineActions } from "@/commands/actions";
 import { appCatalog } from "@/commands/app-catalog";
-import { SEARCH_BOX } from "@/commands/search-box";
 import { useRegisterCommands } from "@/commands/use-register-commands";
 
 const useSearchBoxActions = defineActions(
@@ -20,6 +19,7 @@ const useSearchBoxActions = defineActions(
     onType: (typed: string) => void;
     onLeave: () => void;
   }) => ({
+    "focus-search": { run: () => box.current?.focus() },
     // Escape first clears the text, then leaves the box (R9).
     "leave-search": {
       when: () => box.current !== null && document.activeElement === box.current,
@@ -58,7 +58,6 @@ export function SearchBox({
   return (
     <Input
       aria-label={label}
-      {...{ [SEARCH_BOX]: "" }}
       className={className}
       onChange={(event) => onType(event.target.value)}
       placeholder={placeholder}

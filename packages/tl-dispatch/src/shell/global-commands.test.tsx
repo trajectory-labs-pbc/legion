@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { APP_CONTEXTS, appCatalog } from "@/commands/app-catalog";
 import { UNDER_OVERLAY } from "@/commands/bindings";
-import { SEARCH_BOX } from "@/commands/search-box";
+import { SearchBox } from "@/parts/search-box";
 import { appKeymap } from "@/upstream/keys";
 import { press as pressOn } from "../../tests/keymap";
 import { openAppLayer } from "../../tests/layers";
@@ -40,9 +40,9 @@ function setup(overrides: Partial<GlobalActions> = {}) {
   };
 }
 
-/** A page's search box, as `SearchBox` registers it. */
+/** A page's search box. */
 function Box() {
-  return <input aria-label="Search" {...{ [SEARCH_BOX]: "" }} />;
+  return <SearchBox label="Search" onLeave={() => {}} onType={() => {}} placeholder="" text="" />;
 }
 
 const mounted: { unmount(): void }[] = [];

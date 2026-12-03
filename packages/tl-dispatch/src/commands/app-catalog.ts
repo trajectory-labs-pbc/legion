@@ -121,6 +121,12 @@ export const APP_CONTEXTS = [
     parent: "global",
     scope: "global",
     commands: [
+      // What `/` runs while a box is mounted (R9).
+      {
+        name: "focus-search",
+        label: "Search",
+        hideFrom: ["palette", "sheet"],
+      },
       {
         name: "leave-search",
         label: "Clear or leave search",
