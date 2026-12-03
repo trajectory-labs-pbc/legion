@@ -1,4 +1,4 @@
-import { Button, type ButtonProps } from "@legion/ui/components/button";
+import { Button, type ButtonProps } from "@legion/ui/ui/button";
 import { cloneElement, type ReactElement, type Ref, useEffect, useSyncExternalStore } from "react";
 
 import { loadNamed } from "@/loading/lazy-named";

@@ -1,6 +1,6 @@
 import { MessagePage } from "@legion/ui/blocks/message-page";
-import { Button } from "@legion/ui/components/button";
 import { textVariants } from "@legion/ui/lib/typography";
+import { Button } from "@legion/ui/ui/button";
 import type { ReactNode } from "react";
 import { useLeaveToSignIn } from "@/data/sign-ins";
 import { KeptWrites } from "@/upstream/widgets/kept-writes";

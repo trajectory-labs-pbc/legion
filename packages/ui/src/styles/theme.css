@@ -11,6 +11,7 @@
 @source "../blocks";
 @source "../components";
 @source "../lib";
+@source "../ui";
 /* cn's compiled tables name classes as data, not classes to draw. */
 @source not "../lib/cn-tables.ts";
 

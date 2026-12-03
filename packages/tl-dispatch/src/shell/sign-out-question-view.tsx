@@ -7,7 +7,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@legion/ui/components/alert-dialog";
+} from "@legion/ui/ui/alert-dialog";
 
 /** The question a sign-out asks before it discards unsent changes. */
 export function SignOutQuestionView({

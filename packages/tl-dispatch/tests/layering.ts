@@ -141,12 +141,14 @@ function readable(entry: Import): string | undefined {
   return entry.resolved ? undefined : "the specifier resolves to no file and no package";
 }
 
-/** A file of the UI package by the name the app imports it as: `@legion/ui/components/x`. */
+/** A file of the UI package by the name the app imports it as: `@legion/ui/components/x`. A
+ *  folder's index.ts goes by the folder's name. */
 const uiName = (file: string) =>
   `@legion/ui/${relative(join(UI_PACKAGE, "src"), file)
     .split(sep)
     .join("/")
-    .replace(/\.[jt]sx?$/, "")}`;
+    .replace(/\.[jt]sx?$/, "")
+    .replace(/\/index$/, "")}`;
 
 function libraryRules(from: Place, named: string): [Rule, string][] {
   return LIBRARIES.filter(

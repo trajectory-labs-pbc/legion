@@ -1,0 +1,53 @@
+import { ChevronRightIcon } from "lucide-react";
+import type { ComponentProps, ReactNode } from "react";
+import { Count } from "#registry/legion/components/count";
+import { textVariants } from "#registry/legion/lib/typography";
+import { cn, isDrawn } from "#registry/legion/lib/utils";
+
+/** A group's header in a list: one 36 px line that folds its group (LR7). It shows the fold
+ *  mark, the group's glyph, its name and its count, and `end` at the right. The whole band but
+ *  `end` folds it. `ListView` keeps it at the list's top while its group scrolls under it. */
+function GroupHeader({
+  title,
+  count,
+  glyph,
+  end,
+  open,
+  onOpenChange,
+  className,
+  ...props
+}: Omit<ComponentProps<"div">, "children" | "title"> & {
+  title: ReactNode;
+  count?: number;
+  glyph?: ReactNode;
+  end?: ReactNode;
+  /** Whether the group's rows show. */
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <div
+      className={cn("flex h-list-row-1 shrink-0 items-center bg-muted", className)}
+      data-slot="group-header"
+      {...props}
+    >
+      <button
+        aria-expanded={open}
+        className="group/fold flex min-w-0 flex-1 items-center gap-2 self-stretch px-3 hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+        onClick={() => onOpenChange(!open)}
+        type="button"
+      >
+        <ChevronRightIcon
+          aria-hidden
+          className="size-3.5 shrink-0 text-muted-foreground group-aria-expanded/fold:rotate-90"
+        />
+        {isDrawn(glyph) ? <span className="flex shrink-0">{glyph}</span> : null}
+        <span className={cn(textVariants({ weight: "medium" }), "min-w-0 truncate")}>{title}</span>
+        {count === undefined ? null : <Count value={count} />}
+      </button>
+      {isDrawn(end) ? <div className="flex shrink-0 items-center gap-1 pr-3">{end}</div> : null}
+    </div>
+  );
+}
+
+export { GroupHeader };

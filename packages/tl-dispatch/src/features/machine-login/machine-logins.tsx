@@ -1,3 +1,5 @@
+import { TruncatedText } from "@legion/ui/components/truncated-text";
+import { textVariants } from "@legion/ui/lib/typography";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -9,26 +11,13 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
   createAlertDialogHandle,
-} from "@legion/ui/components/alert-dialog";
-import { Badge } from "@legion/ui/components/badge";
-import { Button } from "@legion/ui/components/button";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@legion/ui/components/collapsible";
-import { Heading } from "@legion/ui/components/heading";
-import { Skeleton } from "@legion/ui/components/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@legion/ui/components/table";
-import { TruncatedText } from "@legion/ui/components/truncated-text";
-import { textVariants } from "@legion/ui/lib/typography";
+} from "@legion/ui/ui/alert-dialog";
+import { Badge } from "@legion/ui/ui/badge";
+import { Button } from "@legion/ui/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@legion/ui/ui/collapsible";
+import { Heading } from "@legion/ui/ui/heading";
+import { Skeleton } from "@legion/ui/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@legion/ui/ui/table";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { Fragment, memo, type ReactNode, useRef, useState } from "react";

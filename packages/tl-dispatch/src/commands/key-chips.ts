@@ -1,4 +1,4 @@
-import type { KeySteps } from "@legion/ui/components/kbd";
+import type { KeySteps } from "@legion/ui/ui/kbd";
 import { MOD_KEY_LABEL } from "@/upstream/keys";
 
 import { keySteps, splitStep } from "./keys";

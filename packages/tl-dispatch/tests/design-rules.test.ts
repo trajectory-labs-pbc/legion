@@ -1066,18 +1066,14 @@ const PLACED: readonly [string, string, readonly string[]][] = [
     [RULES.rowHeight],
   ],
   ["src/features/x/row.tsx", '<span className="min-h-10" />;', [RULES.rowHeight]],
-  ["../ui/src/blocks/list-row.tsx", '<div className="h-14" />;', [RULES.rowHeight]],
+  ["../ui/src/blocks/list-row/list-row.tsx", '<div className="h-14" />;', [RULES.rowHeight]],
   [
     "src/shell/row-tokens.tsx",
     '<ListRow className="h-list-row-2" title="t" />;\n<GroupHeader className="h-list-row-1" />;',
     [],
   ],
   // The stripe rule reads the UI package's files too.
-  [
-    "../ui/src/components/stripe.tsx",
-    '<p className="border-l border-l-primary" />;',
-    [RULES.stripe],
-  ],
+  ["../ui/src/ui/stripe.tsx", '<p className="border-l border-l-primary" />;', [RULES.stripe]],
 ];
 
 const MAPS_UPSTREAM = {

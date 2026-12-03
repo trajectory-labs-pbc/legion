@@ -5,16 +5,18 @@
   "type": "module",
   "private": true,
   "imports": {
-    "#registry/legion/ui/*": "./src/components/*.tsx",
-    "#registry/legion/blocks/*": "./src/blocks/*.tsx",
+    "#registry/legion/ui/*": "./src/ui/*.tsx",
+    "#registry/legion/components/*": "./src/components/*/index.ts",
+    "#registry/legion/blocks/*": "./src/blocks/*/index.ts",
     "#registry/legion/lib/*": "./src/lib/*.ts"
   },
   "exports": {
     "./globals.css": "./src/styles/globals.css",
     "./theme.css": "./src/styles/theme.css",
-    "./components/*": "./src/components/*.tsx",
-    "./lib/*": "./src/lib/*.ts",
-    "./blocks/*": "./src/blocks/*.tsx"
+    "./ui/*": "./src/ui/*.tsx",
+    "./components/*": "./src/components/*/index.ts",
+    "./blocks/*": "./src/blocks/*/index.ts",
+    "./lib/*": "./src/lib/*.ts"
   },
   "scripts": {
     "test": "bun test",

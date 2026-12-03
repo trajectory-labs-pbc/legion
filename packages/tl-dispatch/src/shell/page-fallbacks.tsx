@@ -1,4 +1,4 @@
-import { Skeleton } from "@legion/ui/components/skeleton";
+import { Skeleton } from "@legion/ui/ui/skeleton";
 import type { ReactNode } from "react";
 import { ISSUE_TAB_LABELS } from "@/upstream/shell";
 

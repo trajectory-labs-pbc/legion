@@ -1,7 +1,7 @@
-import { DisplayMenu, type DisplaySetting } from "@legion/ui/blocks/display-menu";
 import { filterBar } from "@legion/ui/blocks/filter-bar";
 import { FilterMenu } from "@legion/ui/blocks/filter-menu";
 import { useHeaderMenu } from "@legion/ui/blocks/view-header";
+import { DisplayMenu, type DisplaySetting } from "@legion/ui/components/display-menu";
 import { Text } from "@legion/ui/components/text";
 import { type ReactNode, useState } from "react";
 

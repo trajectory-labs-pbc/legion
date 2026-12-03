@@ -1,8 +1,8 @@
 import { ReadBoundary } from "@legion/ui/blocks/read-boundary";
 import { ErrorState, LoadingState } from "@legion/ui/blocks/states";
-import { Button } from "@legion/ui/components/button";
-import { Skeleton } from "@legion/ui/components/skeleton";
 import { isDrawn } from "@legion/ui/lib/utils";
+import { Button } from "@legion/ui/ui/button";
+import { Skeleton } from "@legion/ui/ui/skeleton";
 import type { ReactNode } from "react";
 
 import type { Read, ReadFault } from "@/data/read";

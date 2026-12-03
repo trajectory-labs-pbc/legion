@@ -1,5 +1,5 @@
 import { MessagePage } from "@legion/ui/blocks/message-page";
-import { Button } from "@legion/ui/components/button";
+import { Button } from "@legion/ui/ui/button";
 import type { ReactNode } from "react";
 
 /** Shown when the sign-in check got no answer. */
