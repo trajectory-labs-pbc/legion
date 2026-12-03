@@ -240,8 +240,9 @@ function styleProps(path: string, text: string): string[] {
 }
 
 const SOURCES = [
-  ...["blocks", "components", "ui"].flatMap((dir) =>
-    [...new Glob(`${dir}/**/*.tsx`).scanSync(src)].filter((file) => !file.endsWith(".test.tsx"))
+  // Every tier's parts; the test helpers draw nothing the package ships.
+  ...[...new Glob("**/*.tsx").scanSync(src)].filter(
+    (file) => !file.endsWith(".test.tsx") && !file.startsWith("test/")
   ),
   // cn's generated tables hold class names as data, and Tailwind does not scan them either.
   ...readdirSync(join(src, "lib"))

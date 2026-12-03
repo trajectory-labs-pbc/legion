@@ -30,7 +30,7 @@ export default mergeConfig(upstream, {
     alias: [
       { find: "@", replacement: at("./src") },
       { find: "@upstream-dispatch", replacement: at("../dispatch/web/src") },
-      // A folder's name resolves to its index.ts; tsconfig.json holds the package's export map.
+      // Vite resolves a folder to its index.ts, as the UI package's exports do.
       { find: /^@legion\/ui\/(ui|components|blocks|lib)\//, replacement: `${at("../ui/src")}/$1/` },
     ],
   },

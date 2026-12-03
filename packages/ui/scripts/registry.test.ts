@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { temporaryDirectories } from "@legion/test-fixtures/temporary-directories";
 import { spawnSync } from "bun";
 import postcss from "postcss";
+import manifest from "../package.json";
 import {
   buildRegistry,
   componentItem,
@@ -59,6 +60,17 @@ describe("registry.json", () => {
       path.endsWith("badge.tsx") ? 'import "lucide-react";\nconst load = () => import("cn");\n' : ""
     );
     expect(item.dependencies).toEqual(["cn@0.2.6", "lucide-react@1.70.0"]);
+  });
+
+  it("exports each name the package's files import each other by, at the same file", () => {
+    const exported = new Map(
+      Object.entries(manifest.exports).map(([name, file]) => [
+        name.replace(/^\.\//, "#registry/legion/"),
+        file,
+      ])
+    );
+    for (const [name, file] of Object.entries(manifest.imports))
+      expect([name, exported.get(name)]).toEqual([name, file]);
   });
 
   it("refuses an import into a folder's inner file, out of its folder, or of its own index.ts", () => {
