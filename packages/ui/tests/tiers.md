@@ -43,7 +43,7 @@ A file that only one folder uses goes in that folder, beside the file that impor
 ## Each file where a tier puts it (`placement`)
 
 The top of `src/` holds `ui/`, `components/`, `blocks/`, `lib/`, `styles/` and `test/`, and nothing else.
-A flat folder holds files and no folder, and `components/` and `blocks/` hold folders and no loose file.
+A flat folder holds files with its kind's extension and no folder, and `components/` and `blocks/` hold folders and no loose file.
 The registry makes an item only from a file or a folder its layout names, so a file anywhere else is installed by nobody.
 
 ## `ui/` holds only the files it names (`ui-files`)
@@ -96,6 +96,11 @@ A test of the folder may import its `index.ts`.
 
 Each folder of `components/` and `blocks/` has an `index.ts` at its root, which the registry and other folders enter by.
 No other file is named `index`: not in a flat folder, not in a folder inside a folder, and not as `index.tsx`.
+
+## One name for each item (`one-name-per-item`)
+
+`shadcn add` installs an item by its name alone, so no two files or folders of the tiers share one.
+A value `count` and a block `count` would make two items called `count`.
 
 ## No cycles in one tier (`no-cycles`)
 

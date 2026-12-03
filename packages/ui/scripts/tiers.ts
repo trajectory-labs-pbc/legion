@@ -19,6 +19,7 @@ export const RULES = [
   "through-the-index",
   "no-own-index",
   "one-index-at-the-root",
+  "one-name-per-item",
   "no-cycles",
 ] as const;
 
@@ -69,9 +70,6 @@ export const UI_FILES = [
   "tooltip",
 ];
 
-/** The libraries a consumer brings, which an item names as no dependency of its own. */
-export const CONSUMER_PROVIDED = new Set(["react", "react-dom"]);
-
 export interface TierViolation {
   rule: Rule;
   /** The file, the folder or the top folder that breaks the rule. */
@@ -89,13 +87,15 @@ const SRC = join(import.meta.dir, "..", "src");
 const SCRIPT = /\.tsx?$/;
 const INDEX = /(^|\/)index\.[jt]sx?$/;
 
+export const posixPath = (path: string) => path.split(sep).join("/");
+
 /** The `.ts`, `.tsx` and `.css` files of `src/`, outside dot folders such as a tool's cache. */
-export function packageFiles(root = SRC): SourceFile[] {
-  return readdirSync(root, { recursive: true, encoding: "utf8" })
-    .map((file) => file.split(sep).join("/"))
+export function packageFiles(): SourceFile[] {
+  return readdirSync(SRC, { recursive: true, encoding: "utf8" })
+    .map(posixPath)
     .filter((path) => /\.(tsx?|css)$/.test(path) && !/(^|\/)\./.test(path))
     .sort()
-    .map((path) => ({ path, text: readFileSync(join(root, path), "utf8") }));
+    .map((path) => ({ path, text: readFileSync(join(SRC, path), "utf8") }));
 }
 
 /** Every module a source imports: static, side-effect, dynamic and type-only imports. */
@@ -109,18 +109,19 @@ export const packageOf = (specifier: string): string =>
     .slice(0, specifier.startsWith("@") ? 2 : 1)
     .join("/");
 
-// `package.json`'s `imports` is the layout: a target `<dir>/*.tsx` holds one file for each unit,
-// and a target `<dir>/*/index.ts` one folder for each.
-const LAYOUT = Object.values(manifest.imports).map((target) => ({
-  dir: target.slice("./src/".length, target.indexOf("/*")),
-  folders: target.endsWith("/*/index.ts"),
-}));
-const FLAT_DIRS = LAYOUT.filter((kind) => !kind.folders).map((kind) => kind.dir);
-const FOLDER_DIRS = LAYOUT.filter((kind) => kind.folders).map((kind) => kind.dir);
+/** The layout, from `package.json`'s `imports`: each target names a flat folder, which holds a
+ *  `<name>.tsx` or `<name>.ts` for each unit, or a folder kind, which holds `<name>/index.ts`. */
+export const LAYOUT = Object.values(manifest.imports).map((target) => {
+  const [dir, layout] = target.slice("./src/".length).split("/*");
+  return { dir: dir ?? "", layout: layout === "/index.ts" ? "folder" : (layout ?? "") };
+});
+const FLAT_DIRS = LAYOUT.filter((kind) => kind.layout !== "folder").map((kind) => kind.dir);
+const FOLDER_DIRS = LAYOUT.filter((kind) => kind.layout === "folder").map((kind) => kind.dir);
+const PATTERNS = Object.entries(manifest.imports).sort(([a], [b]) => b.length - a.length);
 
 /** The unit a path belongs to: a flat folder's file without its extension, or a folder kind's
  *  `<dir>/<name>`. Undefined for a path no kind holds, such as `test/` or a loose file. */
-function unitOf(path: string): string | undefined {
+export function unitOf(path: string): string | undefined {
   if (FLAT_DIRS.includes(posix.dirname(path))) return path.replace(/\.[^./]+$/, "");
   for (const dir of FOLDER_DIRS) {
     const [name, ...rest] = path.slice(dir.length + 1).split("/");
@@ -130,10 +131,12 @@ function unitOf(path: string): string | undefined {
   return undefined;
 }
 
-const isFolder = (unit: string | undefined): unit is string =>
+export const isFolder = (unit: string | undefined): unit is string =>
   unit !== undefined && FOLDER_DIRS.includes(posix.dirname(unit));
 const tierOf = (path: string) => path.split("/")[0] ?? "";
 const isTestCode = (path: string) => /\.test\.tsx?$/.test(path) || tierOf(path) === "test";
+/** A script an item ships: not a test, and not a test's helper. */
+export const isSource = (path: string) => SCRIPT.test(path) && !isTestCode(path);
 
 type Target =
   | { kind: "file"; path: string }
@@ -143,9 +146,8 @@ type Target =
   | { kind: "missing" };
 
 /** The file `#registry/legion/...` names through `package.json`'s `imports`, longest key first. */
-function viaImports(specifier: string): string | undefined {
-  const patterns = Object.entries(manifest.imports).sort(([a], [b]) => b.length - a.length);
-  for (const [pattern, target] of patterns) {
+export function viaImports(specifier: string): string | undefined {
+  for (const [pattern, target] of PATTERNS) {
     const prefix = pattern.slice(0, pattern.indexOf("*"));
     if (specifier.startsWith(prefix))
       return target.replace("*", specifier.slice(prefix.length)).replace(/^\.\/src\//, "");
@@ -181,6 +183,8 @@ function placementRules(path: string): Rule[] {
   const unit = unitOf(path);
   if (unit === undefined) return ["placement"];
   const rules: Rule[] = [];
+  const layout = LAYOUT.find((kind) => kind.dir === posix.dirname(path))?.layout;
+  if (layout !== undefined && SCRIPT.test(path) && !path.endsWith(layout)) rules.push("placement");
   if (top === "ui" && !isTestCode(path) && !UI_FILES.includes(posix.basename(unit)))
     rules.push("ui-files");
   if (INDEX.test(path) && !(isFolder(unit) && path === `${unit}/index.ts`))
@@ -188,8 +192,13 @@ function placementRules(path: string): Rule[] {
   return rules;
 }
 
-/** The rules one import of `from` breaks. */
-function importRules(from: string, specifier: string, target: Target): Rule[] {
+/** The rules one import of `from`, in the unit `own`, breaks. */
+function importRules(
+  from: string,
+  own: string | undefined,
+  specifier: string,
+  target: Target
+): Rule[] {
   const test = isTestCode(from);
   switch (target.kind) {
     case "outside":
@@ -208,7 +217,6 @@ function importRules(from: string, specifier: string, target: Target): Rule[] {
   const to = target.path;
   const top = tierOf(from);
   const toTop = tierOf(to);
-  const own = unitOf(from);
   const other = unitOf(to);
   const crossing = own === undefined || other !== own;
   const rules: Rule[] = [];
@@ -253,20 +261,28 @@ export function tierViolations(files: readonly SourceFile[]): TierViolation[] {
   for (const folder of folders)
     if (!paths.has(`${folder}/index.ts`))
       found.push({ rule: "one-index-at-the-root", path: folder, text: "no index.ts" });
+  // shadcn installs an item by its name alone, so two items of the tiers cannot share one.
+  const items = new Set(
+    files
+      .filter((file) => TIERS.includes(tierOf(file.path)) && isSource(file.path))
+      .map((file) => unitOf(file.path))
+  );
+  const names = [...items].flatMap((unit) => (unit === undefined ? [] : [posix.basename(unit)]));
+  for (const name of new Set(names.filter((name, index) => names.indexOf(name) !== index)))
+    found.push({ rule: "one-name-per-item", path: name, text: "two items" });
   for (const file of files) {
     if (!tops.includes(tierOf(file.path))) continue;
-    for (const rule of placementRules(file.path))
-      found.push({ rule, path: file.path, text: "where it sits" });
+    for (const rule of placementRules(file.path)) found.push({ rule, path: file.path, text: "" });
     if (!SCRIPT.test(file.path)) continue;
+    const own = unitOf(file.path);
+    const shipped = !isTestCode(file.path);
     for (const specifier of importsOf(file.text)) {
       const target = resolve(specifier, file.path, paths);
-      for (const rule of importRules(file.path, specifier, target))
+      for (const rule of importRules(file.path, own, specifier, target))
         found.push({ rule, path: file.path, text: specifier });
-      const own = unitOf(file.path);
       const other = target.kind === "file" ? unitOf(target.path) : undefined;
-      if (isTestCode(file.path) || own === undefined || other === undefined || own === other)
-        continue;
-      if (tierOf(own) === tierOf(other)) edges.set(own, (edges.get(own) ?? new Set()).add(other));
+      if (shipped && own !== undefined && other !== undefined && own !== other)
+        if (tierOf(own) === tierOf(other)) edges.set(own, (edges.get(own) ?? new Set()).add(other));
     }
   }
   for (const cycle of cycles(edges))

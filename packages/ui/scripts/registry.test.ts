@@ -56,9 +56,9 @@ describe("registry.json", () => {
   });
 
   it("lists a package a component imports for its side effect or loads on demand", () => {
-    const item = componentItem("badge", (path) =>
-      path.endsWith("badge.tsx") ? 'import "lucide-react";\nconst load = () => import("cn");\n' : ""
-    );
+    const item = componentItem("badge", [
+      { path: "ui/badge.tsx", text: 'import "lucide-react";\nconst load = () => import("cn");\n' },
+    ]);
     expect(item.dependencies).toEqual(["cn@0.2.6", "lucide-react@1.70.0"]);
   });
 
@@ -79,12 +79,22 @@ describe("registry.json", () => {
     );
   });
 
-  it("carries the folder of a part a block imports, entered through its index.ts", () => {
-    const read = (path: string) =>
-      path.endsWith("list-view/list-view.tsx") ? 'import "#registry/legion/components/nav";\n' : "";
-    expect(componentItem("list-view", read, "block").files).toContainEqual(
-      expect.objectContaining({ target: "@components/nav/index.ts" })
-    );
+  it("carries the folder of a part a block imports, its index.ts first in its own item", () => {
+    const files = [
+      { path: "blocks/list-view/index.ts", text: 'export * from "./list-view";\n' },
+      {
+        path: "blocks/list-view/list-view.tsx",
+        text: 'import "#registry/legion/components/nav";\n',
+      },
+      { path: "components/nav/index.ts", text: 'export * from "./nav";\n' },
+      { path: "components/nav/nav.tsx", text: "" },
+    ];
+    expect(componentItem("list-view", files, "blocks").files.map((file) => file.target)).toEqual([
+      "@components/blocks/list-view/index.ts",
+      "@components/blocks/list-view/list-view.tsx",
+      "@components/nav/index.ts",
+      "@components/nav/nav.tsx",
+    ]);
   });
 
   it("refuses a peer dependency at another version than the one the package is tested against", () => {

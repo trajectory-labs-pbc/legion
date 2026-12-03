@@ -28,6 +28,7 @@ const REFUSED: readonly [Rule, string, readonly SourceFile[]][] = [
   ["placement", "a top folder no tier holds", [file("hooks/use-thing.ts")]],
   ["placement", "a loose file in components/", [file("components/thing.tsx")]],
   ["placement", "a folder in a flat folder", [file("components/value/count/count.tsx")]],
+  ["placement", "a flat file with another extension", [file("components/value/count.ts")]],
   ["ui-files", "a file of ui/ that UI_FILES does not name", [file("ui/chip.tsx")]],
   [
     "imports-resolve",
@@ -100,7 +101,7 @@ const REFUSED: readonly [Rule, string, readonly SourceFile[]][] = [
     "a registry name of its own folder",
     listView("#registry/legion/blocks/list-view"),
   ],
-  ["one-index-at-the-root", "an index in a flat folder", [file("components/value/index.ts")]],
+  ["one-index-at-the-root", "an index in a flat folder", [file("components/value/index.tsx")]],
   [
     "one-index-at-the-root",
     "an index inside a folder",
@@ -108,6 +109,11 @@ const REFUSED: readonly [Rule, string, readonly SourceFile[]][] = [
   ],
   ["one-index-at-the-root", "a folder with an index.tsx", [file("blocks/thing/index.tsx")]],
   ["one-index-at-the-root", "a folder with no index", [file("blocks/thing/thing.tsx")]],
+  [
+    "one-name-per-item",
+    "a value and a block of one name",
+    [file("components/value/count.tsx"), ...folder("blocks/count", file("blocks/count/count.tsx"))],
+  ],
   [
     "no-cycles",
     "two blocks that import each other",
@@ -200,7 +206,6 @@ describe("the UI package's tiers", () => {
   for (const [rule, name, cases] of REFUSED) {
     test(`${rule} refuses ${name}`, () => {
       const rules = tierViolations(cases).map((violation) => violation.rule);
-      expect(rules.length).toBeGreaterThan(0);
       expect([...new Set(rules)]).toEqual([rule]);
     });
   }
@@ -214,7 +219,7 @@ describe("the UI package's tiers", () => {
   test("each rule has a case it refuses, and a heading in tiers.md", () => {
     const guide = readFileSync(join(import.meta.dir, "tiers.md"), "utf8");
     const headings = [...guide.matchAll(/^## .*\(`([a-z-]+)`\)$/gm)].map((match) => match[1]);
-    expect(headings).toEqual([...RULES]);
-    expect([...new Set(REFUSED.map(([rule]) => rule))]).toEqual([...RULES]);
+    expect(headings).toEqual(RULES);
+    expect([...new Set(REFUSED.map(([rule]) => rule))]).toEqual(RULES);
   });
 });
