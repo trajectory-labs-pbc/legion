@@ -36,7 +36,7 @@ A part that `shadcn add` wrote keeps shadcn's props.
 
 A value is a part that shows one datum as text: a time, a count, a duration, an id.
 
-**VA1** A datum shows through a value part of `packages/ui`, which owns its format and its missing case. Each `Intl` call, and each method that turns a date, a time or a number into text (`toLocaleString`, `toDateString` and the others), is in `packages/ui/src/lib/format.ts`. Check: the design-rule tests refuse each call outside that file; reviewer for a part that formats by hand in another way.
+**VA1** A datum shows through a value part of `packages/ui`, which owns its format and its missing case. Each use of `Intl`, and each call of `toLocaleString`, `toLocaleDateString`, `toLocaleTimeString`, `toDateString`, `toTimeString` or `toUTCString`, is in `packages/ui/src/lib/format.ts`. A machine format, such as `toISOString` for a `dateTime` attribute, may stand elsewhere. Check: the design-rule tests refuse each of those calls outside that file; reviewer for other text that a part makes by hand from a date or a number.
 
 **VA2** A missing value draws the missing case of its value part. A page never writes a dash, an empty string, "None" or "N/A" for one. IV6 gives an editable property's empty case. Check: (new) a design-rule test for a dash, "None" or "N/A" written as a value; reviewer.
 

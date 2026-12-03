@@ -110,7 +110,7 @@ export const RULES = {
   spacing:
     "spacing is a step of the spacing scale: no arbitrary margin, padding, gap or space (rule TY2)",
   format:
-    "only `packages/ui/src/lib/format.ts` turns a date, a time or a number into text: no `Intl` or date-to-text method elsewhere (rule VA1)",
+    "only `packages/ui/src/lib/format.ts` calls `Intl` or a locale or date-to-text method such as `toLocaleString` (rule VA1)",
   clipboard: "only `src/browser` writes the clipboard, through one helper (rule VA5)",
   nativeControl:
     "no `<button>` or `<select>` in the app, except as the element that a `render` prop draws: use `Button` or `Select` of `packages/ui` (rule CP3)",
