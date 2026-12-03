@@ -284,7 +284,7 @@ describe("the UI package's tiers", () => {
   test("each rule has a case it refuses, and a heading in tiers.md", () => {
     const guide = readFileSync(join(import.meta.dir, "tiers.md"), "utf8");
     const headings = [...guide.matchAll(/^## .*\(`([a-z-]+)`\)$/gm)].map((match) => match[1]);
-    expect(headings).toEqual(RULES);
-    expect([...new Set(REFUSED.map(([rule]) => rule))]).toEqual(RULES);
+    expect(headings).toEqual([...RULES]);
+    expect([...new Set(REFUSED.map(([rule]) => rule))]).toEqual([...RULES]);
   });
 });
