@@ -58,6 +58,16 @@ describe("useOpenIssues", () => {
     expect(query(asked[1]).has("open")).toBe(false);
   });
 
+  test("reads the store every 30 seconds", async () => {
+    answerIssues(() => json([]));
+    const { client, read } = mountStore(true);
+    await until(() => read().state === "ready");
+    // The app's query client wraps every interval in a function of its query.
+    const query = client.getQueryCache().find({ queryKey: openIssuesKey });
+    const interval = query?.observers[0]?.options.refetchInterval;
+    expect(typeof interval === "function" && query ? interval(query) : interval).toBe(30_000);
+  });
+
   test("keeps the last issues through a failed read", async () => {
     answerIssues(() => json([issueRow({ key: "A-1" }), issueRow({ key: "A-2" })]), readFailed);
     const { client, read } = mountStore(true);
@@ -70,7 +80,7 @@ describe("useOpenIssues", () => {
     expect(state.refreshError).toBeInstanceOf(Error);
   });
 
-  test("reads the changed issues when the app's own write refreshes the issue lists", async () => {
+  test("reads the changed issues when the issue lists are refreshed", async () => {
     const asked = answerIssues(() => json([issueRow({ key: "A-1" })]));
     const { client, read } = mountStore(true);
     await until(() => read().state === "ready");

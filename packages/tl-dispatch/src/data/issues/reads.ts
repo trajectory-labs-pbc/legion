@@ -10,16 +10,16 @@ export const openIssuesKey = ["issues", "open-store"] as const;
 
 /**
  * Every open issue the person can read, while a view that needs it is mounted and `enabled`.
- * React Query pauses the 30-second read while the tab is hidden, and reads on the tab's return
- * once the last read is 30 s old.
+ * React Query pauses the tick while the tab is hidden, and reads on the tab's return once the
+ * store is stale.
  */
 export function useOpenIssues({ enabled = true }: { enabled?: boolean } = {}): Read<OpenIssues> {
   return useRead({
     queryKey: openIssuesKey,
-    queryFn: ({ client }) =>
+    queryFn: ({ client, queryKey }) =>
       readOpenIssues(
         (query) => api.listIssues(query),
-        client.getQueryData<OpenIssues>(openIssuesKey),
+        client.getQueryData<OpenIssues>(queryKey),
         Date.now()
       ),
     enabled,

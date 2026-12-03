@@ -3,16 +3,12 @@ import { describe, expect, test } from "bun:test";
 import type { IssueSummary } from "@/upstream/contract";
 import { compareTimestamps } from "@/upstream/logic/timestamps";
 import { closedRow, issueRow } from "../../../tests/issues";
-import {
-  CHANGED_READ_EVERY_MS,
-  FULL_READ_EVERY_MS,
-  type IssueListQuery,
-  type OpenIssues,
-  readOpenIssues,
-} from "./store";
+import { type IssueListQuery, type OpenIssues, readOpenIssues } from "./store";
 
 const at = (time: string) => `2026-12-02T${time}Z`;
 const T0 = Date.parse(at("12:00:00"));
+const TICK = 30_000;
+const TEN_MINUTES = 600_000;
 
 const issue = (key: string, updated: string, fields: Partial<IssueSummary> = {}) =>
   issueRow({ key, updated_at: at(updated), ...fields });
@@ -98,8 +94,8 @@ describe("readOpenIssues", () => {
     const before = await readOpenIssues(s.list, undefined, T0);
     s.write(closed("B-1", "11:40:00"));
     const after = await readOpenIssues(s.list, before, T0 + 30_000);
-    const full = await readOpenIssues(s.list, after, T0 + FULL_READ_EVERY_MS);
-    expect(full.fullAt).toBe(T0 + FULL_READ_EVERY_MS);
+    const full = await readOpenIssues(s.list, after, T0 + TEN_MINUTES);
+    expect(full.fullAt).toBe(T0 + TEN_MINUTES);
     expect(full.newest).toBe(at("11:40:00"));
   });
 
@@ -120,11 +116,11 @@ describe("readOpenIssues", () => {
     const before = await readOpenIssues(s.list, undefined, T0);
     // A-2 closes with an older time than the newest update, which only a full read sees.
     s.write(closed("A-2", "10:00:00"));
-    const early = await readOpenIssues(s.list, before, T0 + FULL_READ_EVERY_MS - 1);
+    const early = await readOpenIssues(s.list, before, T0 + TEN_MINUTES - 1);
     expect(keys(early)).toEqual(["A-1", "A-2"]);
-    const late = await readOpenIssues(s.list, before, T0 + FULL_READ_EVERY_MS);
+    const late = await readOpenIssues(s.list, before, T0 + TEN_MINUTES);
     expect(keys(late)).toEqual(["A-1"]);
-    expect(late.fullAt).toBe(T0 + FULL_READ_EVERY_MS);
+    expect(late.fullAt).toBe(T0 + TEN_MINUTES);
   });
 
   test("reads a write that commits four minutes after its updated_at", async () => {
@@ -138,8 +134,8 @@ describe("readOpenIssues", () => {
   test("reads changed issues after a clock step back of one tick, and all after more", async () => {
     const s = server([issue("A-1", "11:00:00")]);
     const before = await readOpenIssues(s.list, undefined, T0);
-    await readOpenIssues(s.list, before, T0 - CHANGED_READ_EVERY_MS);
-    await readOpenIssues(s.list, before, T0 - CHANGED_READ_EVERY_MS - 1);
+    await readOpenIssues(s.list, before, T0 - TICK);
+    await readOpenIssues(s.list, before, T0 - TICK - 1);
     expect(s.asked).toEqual([
       { open: true },
       { updated_since: at("10:55:00.000") },

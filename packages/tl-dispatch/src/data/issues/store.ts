@@ -3,7 +3,7 @@ import { compareTimestamps } from "@/upstream/logic/timestamps";
 
 export const CHANGED_READ_EVERY_MS = 30_000;
 /** How often the store reads every open issue again, to repair what a changed read missed. */
-export const FULL_READ_EVERY_MS = 600_000;
+const FULL_READ_EVERY_MS = 600_000;
 /** How far before the newest update a changed read starts. A write can commit minutes after the
  *  time it carries: the server's notes record an event 249 s older than one with a lower id. */
 const CHANGED_OVERLAP_MS = 300_000;
