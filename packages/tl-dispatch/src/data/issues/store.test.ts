@@ -49,7 +49,7 @@ describe("readOpenIssues", () => {
   test("answers the same object when nothing changed, though the newest issue comes back", async () => {
     const s = server([issue("A-1", "11:00:00"), issue("A-2", "11:30:00.123456")]);
     const before = await readOpenIssues(s.list, undefined, T0);
-    const after = await readOpenIssues(s.list, before, T0 + 30_000);
+    const after = await readOpenIssues(s.list, before, T0 + TICK);
     expect(s.asked[1]).toEqual({ updated_since: at("11:25:00.123") });
     expect(after).toBe(before);
   });
@@ -66,7 +66,7 @@ describe("readOpenIssues", () => {
       closed("A-2", "12:00:06"),
       issue("A-9", "12:00:07")
     );
-    const after = await readOpenIssues(s.list, before, T0 + 30_000);
+    const after = await readOpenIssues(s.list, before, T0 + TICK);
     expect(keys(after)).toEqual(["A-1", "A-3", "A-9"]);
     expect(after.byKey.get("A-1")?.status).toBe("in_progress");
     expect(after.newest).toBe(at("12:00:07"));
@@ -77,7 +77,7 @@ describe("readOpenIssues", () => {
     const s = server([issue("A-1", "11:00:00", { last_seq: 3 })]);
     const before = await readOpenIssues(s.list, undefined, T0);
     s.write(issue("A-1", "11:00:00", { last_seq: 4 }));
-    const after = await readOpenIssues(s.list, before, T0 + 30_000);
+    const after = await readOpenIssues(s.list, before, T0 + TICK);
     expect(after).not.toBe(before);
     expect(after.byKey.get("A-1")?.last_seq).toBe(4);
   });
@@ -93,7 +93,7 @@ describe("readOpenIssues", () => {
     const s = server([issue("A-1", "11:00:00")]);
     const before = await readOpenIssues(s.list, undefined, T0);
     s.write(closed("B-1", "11:40:00"));
-    const after = await readOpenIssues(s.list, before, T0 + 30_000);
+    const after = await readOpenIssues(s.list, before, T0 + TICK);
     const full = await readOpenIssues(s.list, after, T0 + TEN_MINUTES);
     expect(full.fullAt).toBe(T0 + TEN_MINUTES);
     expect(full.newest).toBe(at("11:40:00"));
@@ -103,10 +103,10 @@ describe("readOpenIssues", () => {
     const s = server([issue("A-1", "11:00:00")]);
     const before = await readOpenIssues(s.list, undefined, T0);
     s.write(closed("B-1", "11:40:00"));
-    const after = await readOpenIssues(s.list, before, T0 + 30_000);
+    const after = await readOpenIssues(s.list, before, T0 + TICK);
     expect(keys(after)).toEqual(["A-1"]);
     expect(after.newest).toBe(at("11:40:00"));
-    const again = await readOpenIssues(s.list, after, T0 + 60_000);
+    const again = await readOpenIssues(s.list, after, T0 + 2 * TICK);
     expect(s.asked[2]).toEqual({ updated_since: at("11:35:00.000") });
     expect(again).toBe(after);
   });
@@ -127,7 +127,7 @@ describe("readOpenIssues", () => {
     const s = server([issue("A-1", "11:40:00")]);
     const before = await readOpenIssues(s.list, undefined, T0);
     s.write(issue("A-2", "11:36:00"));
-    const after = await readOpenIssues(s.list, before, T0 + 30_000);
+    const after = await readOpenIssues(s.list, before, T0 + TICK);
     expect(keys(after)).toEqual(["A-1", "A-2"]);
   });
 
@@ -147,7 +147,7 @@ describe("readOpenIssues", () => {
     const s = server([]);
     const before = await readOpenIssues(s.list, undefined, T0);
     s.write(issue("A-1", "11:59:00"));
-    const after = await readOpenIssues(s.list, before, T0 + 30_000);
+    const after = await readOpenIssues(s.list, before, T0 + TICK);
     expect(s.asked).toEqual([{ open: true }, { open: true }]);
     expect(keys(after)).toEqual(["A-1"]);
   });
