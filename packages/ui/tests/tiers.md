@@ -16,6 +16,7 @@
 
 `scripts/tiers.ts` holds the rules below.
 `tiers.test.ts` checks every file of `src/` against them, and the registry script refuses a tree that breaks one.
+A folder whose own `.gitignore` ignores all of it, such as a tool's cache, is not the package's, and the rules leave it out.
 Each heading names its rule as the test and the script report it.
 `package.json`'s `imports` says which folders are flat and which hold one folder for each part, so the rules read the layout from it.
 
@@ -43,7 +44,7 @@ A file that only one folder uses goes in that folder, beside the file that impor
 ## Each file where a tier puts it (`placement`)
 
 The top of `src/` holds `ui/`, `components/`, `blocks/`, `lib/`, `styles/` and `test/`, and nothing else.
-A flat folder holds files with its kind's extension and no folder, and `components/` and `blocks/` hold folders and no loose file.
+The tiers and `lib/` hold scripts and nothing else: a flat folder holds files with its kind's extension and no folder, and `components/` and `blocks/` hold folders and no loose file.
 The registry makes an item only from a file or a folder its layout names, so a file anywhere else is installed by nobody.
 
 ## `ui/` holds only the files it names (`ui-files`)
@@ -54,7 +55,7 @@ The test also refuses a name in `UI_FILES` whose file is gone.
 
 ## Every import names a file (`imports-resolve`)
 
-An import of `#registry/legion/...` or a relative import names a file of the package.
+An import of `#registry/legion/...`, or a relative import into `src/`, names a file there.
 `#registry/legion/...` resolves through `package.json`'s `imports`, as Bun and shadcn resolve it, so it names a flat file or a folder's `index.ts`, never a folder's other file.
 
 ## A tier imports its own tier or a lower one (`own-tier-or-lower`)
@@ -67,14 +68,15 @@ This keeps each item installable with only the items below it.
 Every tier may import `lib/`, so `lib/` and `styles/` import no tier: an item that uses a helper then gets no part with it.
 A test of a helper may draw a part to check it.
 
-## Only tests import `test/` (`only-tests-import-test`)
+## Only tests import test code (`only-tests-import-test`)
 
-`test/` holds what the tests share.
-The registry does not ship it, so a source file that imports it breaks at the consumer.
+`test/` holds what the tests share, and a `.test` file is a test.
+The registry ships neither, so a source file that imports one, by a relative path or by its registry name, breaks at the consumer.
 
 ## Nothing outside the package (`nothing-outside-the-package`)
 
-A source imports no file outside `src/`, and of libraries only the package's peer dependencies, which the registry lists as each item's dependencies.
+A source imports no file outside `src/`, and of libraries only the package's peer dependencies.
+The registry lists each one an item imports as its dependency, except React, which the consumer brings.
 A part gets its data from its props; the app owns where data comes from.
 A test may import any library and the package's scripts, which sit beside `src/`.
 No file imports the package by its own name (`@legion/ui/...`), which would pass by these rules.
@@ -95,15 +97,15 @@ A test of the folder may import its `index.ts`.
 ## One `index.ts`, at a folder's root (`one-index-at-the-root`)
 
 Each folder of `components/` and `blocks/` has an `index.ts` at its root, which the registry and other folders enter by.
-No other file is named `index`: not in a flat folder, not in a folder inside a folder, and not as `index.tsx`.
+No other file of the tiers or of `lib/` is named `index`: not in a flat folder, not in a folder inside a folder, and not as `index.tsx`.
 
 ## One name for each item (`one-name-per-item`)
 
 `shadcn add` installs an item by its name alone, so no two files or folders of the tiers share one.
 A value `count` and a block `count` would make two items called `count`.
 
-## No cycles in one tier (`no-cycles`)
+## No cycles in one top folder (`no-cycles`)
 
-Two parts, two blocks, or a part and a value, never import each other, directly or through a third.
-Either one of them belongs a tier higher, or what they share is a part of its own.
+Two parts, two blocks, a part and a value, or two helpers of `lib/`, never import each other, directly or through a third.
+Either one of them belongs a tier higher, or what they share goes in a unit of its own.
 A test's imports make no cycle, since no item ships a test.

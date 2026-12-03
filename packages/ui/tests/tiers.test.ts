@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { temporaryDirectories } from "@legion/test-fixtures/temporary-directories";
 import {
   packageFiles,
   RULES,
@@ -29,6 +30,8 @@ const REFUSED: readonly [Rule, string, readonly SourceFile[]][] = [
   ["placement", "a loose file in components/", [file("components/thing.tsx")]],
   ["placement", "a folder in a flat folder", [file("components/value/count/count.tsx")]],
   ["placement", "a flat file with another extension", [file("components/value/count.ts")]],
+  ["placement", "a file that is no script in components/", [file("components/notes.md")]],
+  ["placement", "a stylesheet in a folder", [...NAV, file("components/nav/nav.css")]],
   ["ui-files", "a file of ui/ that UI_FILES does not name", [file("ui/chip.tsx")]],
   [
     "imports-resolve",
@@ -56,6 +59,26 @@ const REFUSED: readonly [Rule, string, readonly SourceFile[]][] = [
     [imports("ui/button.tsx", "../test/setup"), file("test/setup.ts")],
   ],
   [
+    "only-tests-import-test",
+    "a source importing its folder's test",
+    folder(
+      "components/nav",
+      imports("components/nav/nav.tsx", "./nav.test"),
+      file("components/nav/nav.test.tsx")
+    ),
+  ],
+  [
+    "only-tests-import-test",
+    "a registry name of a test",
+    [
+      ...folder(
+        "components/nav",
+        imports("components/nav/nav.tsx", "#registry/legion/ui/button.test")
+      ),
+      file("ui/button.test.tsx"),
+    ],
+  ],
+  [
     "nothing-outside-the-package",
     "a library that is not a peer dependency",
     [imports("ui/button.tsx", "@tanstack/react-query")],
@@ -66,6 +89,11 @@ const REFUSED: readonly [Rule, string, readonly SourceFile[]][] = [
     [imports("ui/button.tsx", "../../../tl-dispatch/src/main")],
   ],
   ["nothing-outside-the-package", "an absolute path", [imports("ui/button.tsx", "/tmp/thing")]],
+  [
+    "nothing-outside-the-package",
+    "a name every object holds",
+    [imports("ui/button.tsx", "constructor")],
+  ],
   [
     "nothing-outside-the-package",
     "a source importing the package's scripts",
@@ -193,9 +221,28 @@ const ALLOWED: readonly [string, readonly SourceFile[]][] = [
 
 describe("the UI package's tiers", () => {
   const files = packageFiles();
+  const makeDirectory = temporaryDirectories("tiers");
 
   test("hold for every file of the package", () => {
     expect(tierViolations(files)).toEqual([]);
+  });
+
+  test("list every file, but none of a folder that ignores itself", () => {
+    const root = makeDirectory();
+    const write = (path: string, text = "") => {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), text);
+    };
+    write("ui/button.tsx", "export {};");
+    write("components/notes.md");
+    write("blocks/.wip/wip.tsx");
+    write(".ruff_cache/.gitignore", "# made by the tool\n*\n");
+    write(".ruff_cache/0.1/cache");
+    expect(packageFiles(root)).toEqual([
+      { path: "blocks/.wip/wip.tsx", text: "" },
+      { path: "components/notes.md", text: "" },
+      { path: "ui/button.tsx", text: "export {};" },
+    ]);
   });
 
   test("UI_FILES names only files of ui/", () => {

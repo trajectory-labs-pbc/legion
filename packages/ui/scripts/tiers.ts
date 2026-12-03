@@ -3,7 +3,7 @@
 // `tests/tiers.md` gives the reason for each and the questions that place a new file.
 
 import { readdirSync, readFileSync } from "node:fs";
-import { join, posix, sep } from "node:path";
+import { join, posix, relative, sep } from "node:path";
 import ts from "typescript";
 import manifest from "../package.json";
 
@@ -89,13 +89,27 @@ const INDEX = /(^|\/)index\.[jt]sx?$/;
 
 export const posixPath = (path: string) => path.split(sep).join("/");
 
-/** The `.ts`, `.tsx` and `.css` files of `src/`, outside dot folders such as a tool's cache. */
-export function packageFiles(): SourceFile[] {
-  return readdirSync(SRC, { recursive: true, encoding: "utf8" })
-    .map(posixPath)
-    .filter((path) => /\.(tsx?|css)$/.test(path) && !/(^|\/)\./.test(path))
+/** Every file of `src/`, and the text of each script. A folder whose own `.gitignore` ignores all
+ *  of it, such as a tool's cache, is not the package's, and is left out. */
+export function packageFiles(root = SRC): SourceFile[] {
+  const paths = readdirSync(root, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => posixPath(relative(root, join(entry.parentPath, entry.name))));
+  const ignored = paths
+    .filter((path) => posix.basename(path) === ".gitignore")
+    .filter((path) =>
+      readFileSync(join(root, path), "utf8")
+        .split("\n")
+        .some((line) => line.trim() === "*")
+    )
+    .map((path) => `${posix.dirname(path)}/`);
+  return paths
+    .filter((path) => !ignored.some((folder) => path.startsWith(folder)))
     .sort()
-    .map((path) => ({ path, text: readFileSync(join(SRC, path), "utf8") }));
+    .map((path) => ({
+      path,
+      text: SCRIPT.test(path) ? readFileSync(join(root, path), "utf8") : "",
+    }));
 }
 
 /** Every module a source imports: static, side-effect, dynamic and type-only imports. */
@@ -181,7 +195,7 @@ function placementRules(path: string): Rule[] {
   const top = tierOf(path);
   if (top === "test" || top === "styles") return [];
   const unit = unitOf(path);
-  if (unit === undefined) return ["placement"];
+  if (unit === undefined || !SCRIPT.test(path)) return ["placement"];
   const rules: Rule[] = [];
   const layout = LAYOUT.find((kind) => kind.dir === posix.dirname(path))?.layout;
   if (layout !== undefined && SCRIPT.test(path) && !path.endsWith(layout)) rules.push("placement");
@@ -208,7 +222,7 @@ function importRules(
     case "missing":
       return ["imports-resolve"];
     case "library": {
-      const peer = target.name in manifest.peerDependencies;
+      const peer = Object.hasOwn(manifest.peerDependencies, target.name);
       return target.name === manifest.name || (!test && !peer)
         ? ["nothing-outside-the-package"]
         : [];
@@ -220,14 +234,14 @@ function importRules(
   const other = unitOf(to);
   const crossing = own === undefined || other !== own;
   const rules: Rule[] = [];
-  if (toTop === "test" && !test) rules.push("only-tests-import-test");
+  if (isTestCode(to) && !test) rules.push("only-tests-import-test");
   if (HELPERS.includes(top) && TIERS.includes(toTop) && !test) rules.push("helpers-import-no-tier");
   if (TIERS.indexOf(toTop) > TIERS.indexOf(top) && TIERS.includes(top))
     rules.push("own-tier-or-lower");
   const relative = specifier.startsWith(".");
   if (
     crossing &&
-    ((relative && !test && toTop !== "test") || (isFolder(other) && to !== `${other}/index.ts`))
+    ((relative && !test && !isTestCode(to)) || (isFolder(other) && to !== `${other}/index.ts`))
   )
     rules.push("through-the-index");
   if (!crossing && !test && isFolder(own) && to === `${own}/index.ts`) rules.push("no-own-index");

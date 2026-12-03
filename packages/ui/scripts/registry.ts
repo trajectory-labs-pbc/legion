@@ -270,7 +270,8 @@ export function componentItem(name: string, files: readonly SourceFile[], dir = 
   };
 }
 
-/** The registry, from the package's files: it refuses a tree that breaks a tier rule. */
+/** The registry: its component items from `files`, which it refuses when they break a tier rule,
+ *  and the theme from the stylesheets. */
 export function buildRegistry(files: readonly SourceFile[] = packageFiles()) {
   const broken = tierViolations(files).map(({ rule, path, text }) =>
     text === "" ? `${rule}: ${path}` : `${rule}: ${path}: ${text}`
