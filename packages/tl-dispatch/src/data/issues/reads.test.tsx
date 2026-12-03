@@ -8,7 +8,8 @@ import { answerReads, json, readFailed } from "../../../tests/network";
 import { settle, sleep } from "../../../tests/react";
 import { until } from "../../../tests/wait";
 import type { Read } from "../read";
-import { type OpenIssues, openIssuesKey, useOpenIssues } from "./store";
+import { openIssuesKey, useOpenIssues } from "./reads";
+import type { OpenIssues } from "./store";
 
 /** Answers the issue list with each of `answers` in turn, the last one from then on; `asked`
  *  holds each read's address. */

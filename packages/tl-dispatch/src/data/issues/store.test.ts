@@ -85,6 +85,12 @@ describe("readOpenIssues", () => {
     expect(after.byKey.get("A-1")?.last_seq).toBe(4);
   });
 
+  test("takes the newest update to the microsecond the server writes", async () => {
+    const s = server([issue("A-1", "11:00:00.000001"), issue("A-2", "11:00:00.00002")]);
+    const read = await readOpenIssues(s.list, undefined, T0);
+    expect(read.newest).toBe("2026-12-02T11:00:00.00002Z");
+  });
+
   test("keeps its watermark through a full read whose open issues are all older", async () => {
     const s = server([issue("A-1", "11:00:00")]);
     const before = await readOpenIssues(s.list, undefined, T0);
