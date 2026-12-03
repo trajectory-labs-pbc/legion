@@ -109,6 +109,10 @@ function needsYouGroups(rows: readonly InboxListRow[], context: GroupingContext)
  * The list for its address, as upstream's Inbox narrows and sorts it: the agent, the turn, who it
  * is for, the search text and the four fields. Then the address's grouping.
  */
+/** Who the list is for: no `?assignee=` is the reader alone, and an empty one everyone. */
+export const selectionOf = (address: InboxListAddress, viewer: string) =>
+  address.assignees ?? [viewer];
+
 export function inboxList({
   asks,
   threads,
@@ -139,7 +143,7 @@ export function inboxList({
   const threadRows: InboxListRow[] = asksOnly(address)
     ? []
     : threads.map((thread) => ({ kind: "thread", thread }));
-  const selection = address.assignees ?? [viewer];
+  const selection = selectionOf(address, viewer);
   const words = searchWordsOf(address.q);
   const candidates = [...askRows, ...threadRows];
   const narrowed = candidates.filter(
@@ -193,10 +197,11 @@ export function useInboxList(address: InboxListAddress): Read<InboxList> {
   if (failed !== undefined) return failed;
   if (session.state !== "ready" || asks.state !== "ready") return { state: "loading" };
   if (threadsShown && threads.state !== "ready") return { state: "loading" };
+  const shownThreads = threadsShown && threads.state === "ready" ? threads.data : undefined;
   const list = inboxList({
     asks: asks.data,
-    threads: threadsShown && threads.state === "ready" ? (threads.data.rows ?? []) : [],
-    asOf: threadsShown && threads.state === "ready" ? threads.data.as_of : undefined,
+    threads: shownThreads?.rows ?? [],
+    asOf: shownThreads?.as_of,
     address,
     viewer: session.data.login,
     now: Date.now(),

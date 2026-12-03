@@ -41,13 +41,12 @@ export function useUnreadThreadTotal(): Read<number> {
   return useRead({ ...myRepliesCountQuery(), enabled: isPerson(useSession()) });
 }
 
+const loginsOf = (people: readonly { login: string }[]) => people.map((person) => person.login);
+
 /** Every person's login. It asks only once `enabled`, and keeps the answer from then on, as
  *  upstream's assignee filter does on its first open (INB-80). */
 export function useInboxPeople(enabled: boolean): Read<string[]> {
-  return useRead(
-    { ...usersQuery(), enabled },
-    { select: (people) => people.map((person) => person.login) }
-  );
+  return useRead({ ...usersQuery(), enabled }, { select: loginsOf });
 }
 
 /** The credential requests waiting on the reader: `null` is a Dispatch with no secrets broker. */

@@ -3,7 +3,6 @@ import { FilterChip, FilterChips } from "@legion/ui/blocks/filter-chips";
 import { FilterMenu, type FilterMenuField } from "@legion/ui/blocks/filter-menu";
 import { Button } from "@legion/ui/components/button";
 import { Text } from "@legion/ui/components/text";
-import { ListFilterIcon, SlidersHorizontalIcon } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 
 import { defineActions } from "@/commands/actions";
@@ -173,12 +172,15 @@ export function useInboxBar({
     setting("thread-order", "Thread order", threadOrder, THREAD_ORDER_CHOICES, setThreadOrder),
   ];
   // Below 768 px a header button shows its icon, and its label stays its name.
-  const menuButton = (label: string, icon: ReactNode) => (
-    <Button size="sm" variant="ghost">
-      {icon}
-      <span className="max-md:sr-only">{label}</span>
-    </Button>
-  );
+  const menuButton = (id: "inbox-bar.filter" | "inbox-bar.display") => {
+    const { label, icon: Icon } = appCatalog.command(id);
+    return (
+      <Button size="sm" variant="ghost">
+        {Icon === undefined ? null : <Icon aria-hidden data-icon="inline-start" />}
+        <span className="max-md:sr-only">{label}</span>
+      </Button>
+    );
+  };
   const controls = (
     <div className="flex min-w-0 items-center gap-1">
       <FilterMenu
@@ -186,7 +188,7 @@ export function useInboxBar({
         onOpenChange={openByPointer(setFilterOpen)}
         open={filterOpen}
         returnFocusTo={() => opener.current}
-        trigger={menuButton("Filter", <ListFilterIcon aria-hidden data-icon="inline-start" />)}
+        trigger={menuButton("inbox-bar.filter")}
       />
       {/* Between Filter and Display, and only while the list holds a row it would mark (INB-90). */}
       <CommandButton
@@ -205,10 +207,7 @@ export function useInboxBar({
         open={displayOpen}
         returnFocusTo={() => opener.current}
         settings={settings}
-        trigger={menuButton(
-          "Display",
-          <SlidersHorizontalIcon aria-hidden data-icon="inline-start" />
-        )}
+        trigger={menuButton("inbox-bar.display")}
       />
     </div>
   );

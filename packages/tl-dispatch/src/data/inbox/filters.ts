@@ -15,7 +15,7 @@ import {
   NO_FILTER_VALUE,
   UNASSIGNED_FILTER_VALUE,
 } from "@/upstream/logic/inbox";
-import type { InboxListAddress } from "./list";
+import { type InboxListAddress, selectionOf } from "./list";
 
 /** The Filter picker's fields, in its order: the address's four, then who the list is for. */
 export const PICKER_FIELDS = ["type", "priority", "urgency", "project", "assignee"] as const;
@@ -30,9 +30,6 @@ export interface PickerValue {
   label: string;
   count: number;
 }
-
-/** Who the list is for: no `?assignee=` is the reader alone, and an empty one everyone. */
-const selectionOf = (address: InboxListAddress, viewer: string) => address.assignees ?? [viewer];
 
 /** The values `field` holds in the address; for the assignee, who the list is for. */
 export function chosenOf(
@@ -176,10 +173,9 @@ export function inboxChips(
     });
   }
   for (const field of PICKER_FIELDS) {
-    // The reader's own list is the default, so it is no filter.
-    if (field === "assignee" && isOwnList(selectionOf(address, viewer), viewer)) continue;
     const chosen = chosenOf(field, address, viewer);
-    if (field !== "assignee" && chosen.length === 0) continue;
+    // The reader's own list is the default, so it is no filter.
+    if (field === "assignee" ? isOwnList(chosen, viewer) : chosen.length === 0) continue;
     chips.push({
       key: field,
       field: DIMENSION_LABELS[field],
