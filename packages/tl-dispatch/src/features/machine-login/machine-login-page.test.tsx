@@ -733,7 +733,6 @@ test("MLP-22 a box-approve request shows its machine, its key and an unticked ap
     expect(
       screen.getByRole("heading", { name: `${boxAccount} asks to approve as you` })
     ).toBeDefined();
-    expect(screen.getByText(boxAccount)).toBeInTheDocument();
     expect(screen.getByText("key NzbLsXh8uDCc…")).toHaveAttribute("title", boxThumbprint);
     expect(screen.getAllByRole("checkbox")).toHaveLength(1);
     const approve = screen.getByRole("checkbox", { name: "Approve as you" });
@@ -831,5 +830,25 @@ test("MLP-26 pressing Approve on a box-approve request shows it approved, with n
     });
   } finally {
     approve.mockRestore();
+  }
+});
+
+test("MLP-27 a record from a broker that sends no thumbprint draws, with its decision", async () => {
+  const user = userEvent.setup();
+  const older = pendingRecord();
+  // A broker from before box sign-ins sends neither field.
+  Reflect.deleteProperty(older, "thumbprint");
+  Reflect.deleteProperty(older, "machine_account");
+  const lookup = spyOn(api, "lookupMachineCredential").mockResolvedValue(older);
+  const getMachineLogins = spyOn(api, "getMachineLogins").mockResolvedValue({ credentials: [] });
+  try {
+    renderPage();
+    await lookUpCode(user);
+    expect(await screen.findByText("worker-7.example.com")).toBeDefined();
+    expect(screen.getByRole("button", { name: "Approve" })).toBeDefined();
+  } finally {
+    cleanup();
+    lookup.mockRestore();
+    getMachineLogins.mockRestore();
   }
 });

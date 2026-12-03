@@ -132,7 +132,7 @@
     "commit": "4a894450bea1c87991b3c8abd3b04977e1c0778e",
     "sha256": "2cd89c234602d7b260030d779ed914e84fefd1bc6266d3ebc6ddbff5fbece423",
     "outcome": "ported",
-    "reason": "4a894450b: each global binding says what it does to the reader; the catalog declares each command's effect, the Details toggle's state gives its own beside its label, and schema.test compares each with upstream's. a7aebde29 places upstream's top bar, sidebar and rail by xl: classes so a 1280 px crossing draws no frame of the other layout; the fork's shell switches at md through its own parts and keeps its placement"
+    "reason": "4a894450b: each global binding says what it does to the reader; the catalog declares each command's effect, schema.test compares each with upstream's shell binding, and the Details toggle's state gives upstream's toggle-details effect beside its label, which app-shell.test compares. a7aebde29 is not ported: upstream places its top bar, sidebar and rail by xl: classes so a 1280 px crossing draws no frame of the other layout; the fork's frame turns by md: classes while its top bar and sidebar follow the md media query's state, so it keeps that lag of a frame or two at 768 px, left to the shell's own work"
   },
   {
     "file": "packages/dispatch/web/src/main.tsx",

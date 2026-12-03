@@ -34,7 +34,7 @@ const clash = (a: string, aKeys: string, b: string, bKeys: string) =>
 /**
  * Upstream's Shift+M is `toggle-margin` in the plain shell and `toggle-details` in the new issue
  * page's frame. The catalog's command is the first, whose state takes the second's label and
- * effect in that frame (`use-shell-overlays.ts`).
+ * effect in that frame (`use-shell-overlays.ts`), which `app-shell.test.tsx` compares.
  */
 const FRAMED = "global.toggle-details";
 
@@ -93,11 +93,13 @@ describe("the app's catalog", () => {
     for (const binding of shell) {
       const expected = { ...binding, ...OURS[binding.id] };
       const command = appCatalog.find(expected.id);
+      // Widened to the scan's string.
+      const effect: string | undefined = command?.effect;
       expect({
         id: command?.id,
         keys: command?.keys,
         label: command?.label,
-        effect: command?.effect,
+        effect,
         inEditable: command?.inEditable === true,
         palette: command?.hideFrom?.includes("palette") !== true,
       }).toEqual(expected);

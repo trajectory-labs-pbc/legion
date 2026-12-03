@@ -78,7 +78,6 @@ export function useMachineLogin(): MachineLogin {
     write: (lookupCode: string, bounds) => api.lookupMachineCredential(lookupCode, bounds),
   });
   const record = lookup.data ?? undefined;
-  // A box-approve request is no credential request: its decision changes only the box's sign-in.
   const boxApprove = record !== undefined && isBoxApprove(record);
   // The code the shown record was looked up by, not what the field holds now.
   const lookedUpCode = lookup.variables ?? "";

@@ -53,11 +53,7 @@ const useGlobalActions = defineActions(appCatalog, "global", (actions: GlobalAct
   "go-machine-logins": { run: actions.openMachineLogins },
   "inbox-drawer": off(actions.toggleInboxDrawer),
   "toggle-sidebar": off(actions.toggleSidebar),
-  "toggle-margin": {
-    ...off(actions.toggleMargin?.run),
-    label: actions.toggleMargin?.label,
-    effect: actions.toggleMargin?.effect,
-  },
+  "toggle-margin": { ...off(actions.toggleMargin?.run), ...actions.toggleMargin },
   "sign-out": off(actions.signOut),
   flags: { run: actions.openFlags },
 }));

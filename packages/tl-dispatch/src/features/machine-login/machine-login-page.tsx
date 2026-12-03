@@ -172,29 +172,15 @@ function Decision(facts: DecisionFacts): ReactNode {
   );
 }
 
-/** How a box-approve request ended. The box is signed in already: the decision says only whether
- *  its sign-in holds approve. */
-function BoxApproveDecision({ state }: { state: string }): ReactNode {
-  let message: string;
-  switch (state) {
-    case "approved":
-      message =
-        "Approved. This box sign-in was given approve, which it keeps until the sign-in is revoked in Settings.";
-      break;
-    case "denied":
-      message = "Denied. This request granted no approve scope.";
-      break;
-    case "expired":
-      message = "This request expired before anyone decided it.";
-      break;
-    case "revoked":
-      message = "This box sign-in was revoked.";
-      break;
-    default:
-      return null;
-  }
-  return <p className={textVariants({ weight: "medium" })}>{message}</p>;
-}
+/** How a box-approve request ended, by its state. The box is signed in already: the decision
+ *  says only whether its sign-in holds approve. */
+const BOX_APPROVE_ENDS: Readonly<Record<string, string>> = {
+  approved:
+    "Approved. This box sign-in was given approve, which it keeps until the sign-in is revoked in Settings.",
+  denied: "Denied. This request granted no approve scope.",
+  expired: "This request expired before anyone decided it.",
+  revoked: "This box sign-in was revoked.",
+};
 
 /** A decision in place of the buttons; it takes the focus from the button that made it. */
 function Outcome({ children, ref }: { children: ReactNode; ref: Ref<HTMLDivElement> }): ReactNode {
@@ -320,7 +306,9 @@ export function MachineLoginPage(): ReactNode {
             <HeadingSection>
               <RecordFacts
                 boxKey={
-                  view.record.thumbprint === null ? null : shortThumbprint(view.record.thumbprint)
+                  boxApprove && typeof view.record.thumbprint === "string"
+                    ? shortThumbprint(view.record.thumbprint)
+                    : null
                 }
                 record={view.record}
                 signIn={asked !== null}
@@ -339,7 +327,9 @@ export function MachineLoginPage(): ReactNode {
             ) : null}
             {boxApprove && view.record.state !== "pending" ? (
               <Outcome ref={result}>
-                <BoxApproveDecision state={view.record.state} />
+                <p className={textVariants({ weight: "medium" })}>
+                  {BOX_APPROVE_ENDS[view.record.state]}
+                </p>
               </Outcome>
             ) : view.record.state === "expired" ? (
               <p className={textVariants({ weight: "medium" })}>

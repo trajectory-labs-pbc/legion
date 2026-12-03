@@ -56,10 +56,10 @@ export function RecordFacts({
       </Heading>
       <div className={textVariants()}>
         {boxApprove ? (
-          record.thumbprint === null || boxKey === null ? null : (
+          boxKey === null ? null : (
             <p className="flex h-8 items-center gap-1">
               Box sign-in{" "}
-              <span className="font-mono" title={record.thumbprint}>
+              <span className="font-mono" title={record.thumbprint ?? undefined}>
                 key {boxKey}
               </span>
             </p>

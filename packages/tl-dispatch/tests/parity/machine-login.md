@@ -51,6 +51,7 @@ This list holds only the items that the page's tests already named by ID, so it 
 | MLP-24 | Code form | A box-approve request approved with approve unticked sends no scope, and the broker's refusal shows | | |
 | MLP-25 | Code form | Deny on a box-approve request posts the code and refreshes no list | | |
 | MLP-26 | Code form | An approved box-approve request says it holds approve, names no credential and refreshes the sign-ins | | |
+| MLP-27 | Code form | A record from a broker that sends no thumbprint draws, with its decision buttons | | |
 | MLD-01 | Code form | After Approve succeeds, the page shows the decision and no decision buttons | | |
 | MLD-02 | Code form | After Deny succeeds, the page shows the decision and no decision buttons | | |
 | MLD-03 | Code form | A looked-up login already approved shows its decision and no decision buttons | | |
