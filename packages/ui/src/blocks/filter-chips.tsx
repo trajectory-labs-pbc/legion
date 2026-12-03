@@ -21,18 +21,20 @@ function FilterChip({
     <span
       className={cn(
         textVariants({ size: "caption" }),
-        "inline-flex h-6 shrink-0 items-center divide-x divide-border rounded-badge border border-border"
+        "inline-flex h-6 min-w-0 max-w-full items-center divide-x divide-border rounded-badge border border-border"
       )}
       data-slot="filter-chip"
     >
-      <span className="px-2 text-muted-foreground">{field}</span>
-      <span className="px-2 text-muted-foreground">{operator}</span>
-      <span className={cn(textVariants({ size: "caption", weight: "medium" }), "px-2")}>
+      <span className="shrink-0 px-2 text-muted-foreground">{field}</span>
+      <span className="shrink-0 px-2 text-muted-foreground">{operator}</span>
+      <span
+        className={cn(textVariants({ size: "caption", weight: "medium" }), "min-w-0 truncate px-2")}
+      >
         {value}
       </span>
       <Button
         aria-label={`Remove the filter ${field} ${operator} ${value}`}
-        className="h-full rounded-l-none rounded-r-badge text-muted-foreground"
+        className="h-full shrink-0 rounded-l-none rounded-r-badge text-muted-foreground"
         onClick={onRemove}
         size="icon-xs"
         type="button"

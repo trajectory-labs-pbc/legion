@@ -60,14 +60,12 @@ interface ListActions {
   /** Moves the row in hand one step: the pane's row, else the focus. */
   move: (delta: 1 | -1) => void;
   back: () => void;
-  /** Opens the page's Filter picker; none on a page with no picker. */
-  onFilter: (() => void) | undefined;
 }
 
 const useListActions = defineActions(
   appCatalog,
   "inbox",
-  ({ more, onShowMore, hasRows, place, pane, selectedRow, move, back, onFilter }: ListActions) => {
+  ({ more, onShowMore, hasRows, place, pane, selectedRow, move, back }: ListActions) => {
     // Beside the pane the arrows move while the focus is anywhere in the list; without it, while
     // a row has the focus, so a control inside the row keeps its arrows.
     const arrows = () => {
@@ -107,11 +105,6 @@ const useListActions = defineActions(
         run: () => pane?.scroller()?.focus(),
       },
       "back-to-row": { enabled: hasRows, when: backFrom, run: back },
-      // Off while a row is read in the list's place, which hides the picker with the list.
-      filter: {
-        enabled: onFilter !== undefined && pane?.kind !== "in-place",
-        run: () => onFilter?.(),
-      },
     };
   }
 );
@@ -134,7 +127,7 @@ const rowFocusOf = (element: Element | null) =>
  * the pane's scroller, where the browser's own keys scroll it. Escape brings the focus back
  * to the row from inside it or from the pane, or brings the list back where the pane is in its
  * place, then leaves the row. `Shift+→` draws more rows of the group in hand, the one
- * that holds the focus, and `f` opens the page's Filter picker. A command is off while it has nothing to act on, so its key stays the
+ * that holds the focus. A command is off while it has nothing to act on, so its key stays the
  * browser's.
  */
 export function List({
@@ -142,14 +135,11 @@ export function List({
   groups,
   onShowMore,
   pane,
-  onFilter,
 }: {
   label: string;
   groups: readonly ListGroup[];
   onShowMore: (key: string) => void;
   pane?: ListPane;
-  /** Opens the page's Filter picker, which `f` opens too. */
-  onFilter?: () => void;
 }): ReactNode {
   const listRef = useRef<HTMLUListElement>(null);
   const [inHand, setInHand] = useState<string | undefined>(undefined);
@@ -196,7 +186,6 @@ export function List({
       selectedRow,
       move,
       back,
-      onFilter,
     })
   );
   return (

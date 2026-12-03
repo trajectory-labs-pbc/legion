@@ -159,7 +159,6 @@ export function InboxGroups({
   bands: { bands, toggleFold, showMore },
   selection,
   pane,
-  onFilter,
 }: {
   list: InboxList;
   grouping: InboxGrouping;
@@ -167,8 +166,6 @@ export function InboxGroups({
   selection: RowSelection;
   /** Beside the reading pane, what the list's keys move and open. */
   pane?: ListPane;
-  /** Opens the header's Filter picker, which the list's `f` opens. */
-  onFilter: () => void;
 }): ReactNode {
   const now = new Date(list.now);
   const groups = bands.map(({ group, open, drawn, held }): ListGroup => {
@@ -213,7 +210,5 @@ export function InboxGroups({
         ),
     };
   });
-  return (
-    <List groups={groups} label="Inbox" onFilter={onFilter} onShowMore={showMore} pane={pane} />
-  );
+  return <List groups={groups} label="Inbox" onShowMore={showMore} pane={pane} />;
 }

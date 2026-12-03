@@ -240,9 +240,7 @@ function DropdownMenuSubContent({
 
 /** Makes the menu or submenu directly inside it filterable: its `DropdownMenuInput` filters the
  *  items of its `DropdownMenuList`, and a submenu needs a provider of its own. */
-function DropdownMenuFilter(props: MenuPrimitive.FilterProvider.Props) {
-  return <MenuPrimitive.FilterProvider {...props} />;
-}
+const DropdownMenuFilter = MenuPrimitive.FilterProvider;
 
 /** The search field at the top of a filterable menu; the arrows move through the items below. */
 function DropdownMenuInput({ className, ...props }: MenuPrimitive.Input.Props) {

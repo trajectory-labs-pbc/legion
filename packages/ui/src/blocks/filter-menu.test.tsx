@@ -57,7 +57,7 @@ describe("FilterMenu", () => {
     await userEvent.click(screen.getByRole("button", { name: "Filter" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: "Priority" }));
     await waitFor(() => expect(valueRows()).toEqual(["P02", "P2"]));
-    expect(screen.getByRole("menuitem", { name: "Show 1 options with no matches" })).toBeDefined();
+    expect(screen.getByRole("menuitem", { name: "Show 1 option with no matches" })).toBeDefined();
   });
 
   it("adds and removes a value through its caller", async () => {

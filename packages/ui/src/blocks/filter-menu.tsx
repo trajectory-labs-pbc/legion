@@ -87,7 +87,7 @@ function FieldValues({ field }: { field: FilterMenuField }) {
             ))}
             {folded > 0 ? (
               <DropdownMenuItem closeOnClick={false} onClick={() => setUnfolded(true)}>
-                {`Show ${folded} options with no matches`}
+                {`Show ${folded} ${folded === 1 ? "option" : "options"} with no matches`}
               </DropdownMenuItem>
             ) : null}
           </DropdownMenuList>
@@ -102,25 +102,33 @@ function FieldValues({ field }: { field: FilterMenuField }) {
  * The one Filter picker (LR9): `trigger` opens a menu of the fields, with its own search. A hover,
  * a press or the right arrow on a field opens its values in a second menu, each with its count, and
  * Escape or the left arrow there goes back to the fields. Escape in the fields closes the picker
- * and gives the focus back to `trigger`. The open state is the caller's.
+ * and gives the focus back to `trigger`, or to `returnFocusTo`'s element. The open state is the
+ * caller's.
  */
 function FilterMenu({
   fields,
   open,
   onOpenChange,
   trigger,
+  returnFocusTo,
 }: {
   fields: readonly FilterMenuField[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The button that opens the picker. */
   trigger: ReactElement;
+  /** Where Escape puts the focus back; none gives it back to `trigger`. */
+  returnFocusTo?: () => HTMLElement | null;
 }): ReactNode {
   return (
     <DropdownMenuFilter>
       <DropdownMenu onOpenChange={onOpenChange} open={open}>
         <DropdownMenuTrigger render={trigger} />
-        <DropdownMenuContent align="start" className="w-56">
+        <DropdownMenuContent
+          align="start"
+          className="w-56"
+          finalFocus={returnFocusTo && (() => returnFocusTo() ?? true)}
+        >
           <DropdownMenuInput aria-label="Search fields" placeholder="Filter…" />
           <DropdownMenuList>
             {fields.map((field) => (

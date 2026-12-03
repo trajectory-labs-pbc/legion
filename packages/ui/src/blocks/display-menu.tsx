@@ -29,17 +29,24 @@ function DisplayMenu({
   open,
   onOpenChange,
   trigger,
+  returnFocusTo,
 }: {
   settings: readonly DisplaySetting[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The button that opens the menu. */
   trigger: ReactElement;
+  /** Where Escape puts the focus back; none gives it back to `trigger`. */
+  returnFocusTo?: () => HTMLElement | null;
 }): ReactNode {
   return (
     <DropdownMenu onOpenChange={onOpenChange} open={open}>
       <DropdownMenuTrigger render={trigger} />
-      <DropdownMenuContent align="end" className="w-64">
+      <DropdownMenuContent
+        align="end"
+        className="w-64"
+        finalFocus={returnFocusTo && (() => returnFocusTo() ?? true)}
+      >
         {settings.map((setting) => (
           <DropdownMenuSub key={setting.id}>
             <DropdownMenuSubTrigger>
