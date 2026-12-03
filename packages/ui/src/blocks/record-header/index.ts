@@ -1,1 +1,1 @@
-export { RecordHeader } from "./record-header";
+export * from "./record-header";

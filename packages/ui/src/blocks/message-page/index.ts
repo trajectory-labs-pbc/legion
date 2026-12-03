@@ -1,1 +1,1 @@
-export { MessagePage } from "./message-page";
+export * from "./message-page";

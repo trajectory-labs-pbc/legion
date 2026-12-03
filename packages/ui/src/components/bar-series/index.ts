@@ -1,1 +1,1 @@
-export { type BarKind, type BarPoint, BarSeries } from "./bar-series";
+export * from "./bar-series";

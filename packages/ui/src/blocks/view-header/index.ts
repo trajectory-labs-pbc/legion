@@ -1,1 +1,1 @@
-export { ViewHeader } from "./view-header";
+export * from "./view-header";

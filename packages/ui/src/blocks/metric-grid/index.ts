@@ -1,1 +1,1 @@
-export { MetricCard, MetricFigure, MetricGrid } from "./metric-grid";
+export * from "./metric-grid";

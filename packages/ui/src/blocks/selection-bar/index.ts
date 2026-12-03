@@ -1,1 +1,1 @@
-export { SelectionBar } from "./selection-bar";
+export * from "./selection-bar";

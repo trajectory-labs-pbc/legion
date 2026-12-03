@@ -1,1 +1,1 @@
-export { Fact, FactList } from "./fact";
+export * from "./fact";

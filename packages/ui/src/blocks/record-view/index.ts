@@ -1,1 +1,1 @@
-export { RecordView } from "./record-view";
+export * from "./record-view";

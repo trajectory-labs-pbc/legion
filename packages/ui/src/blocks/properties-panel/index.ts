@@ -1,1 +1,1 @@
-export { PropertiesPanel, Property } from "./properties-panel";
+export * from "./properties-panel";

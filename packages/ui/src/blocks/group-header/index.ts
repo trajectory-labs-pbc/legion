@@ -1,1 +1,1 @@
-export { GroupHeader } from "./group-header";
+export * from "./group-header";

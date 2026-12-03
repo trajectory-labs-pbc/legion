@@ -1,1 +1,1 @@
-export { FilterChip, FilterChips } from "./filter-chips";
+export * from "./filter-chips";

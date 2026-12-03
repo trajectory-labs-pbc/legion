@@ -61,6 +61,30 @@ describe("registry.json", () => {
     expect(item.dependencies).toEqual(["cn@0.2.6", "lucide-react@1.70.0"]);
   });
 
+  it("refuses an import into a folder's inner file, out of its folder, or of its own index.ts", () => {
+    const importing = (specifier: string) => (path: string) =>
+      path.endsWith("list-view/list-view.tsx")
+        ? `import "${specifier}";\n`
+        : path.endsWith("list-view/index.ts")
+          ? 'export * from "./list-view";\n'
+          : "";
+    expect(() =>
+      componentItem("list-view", importing("#registry/legion/components/nav/nav"), "block")
+    ).toThrow("names no registry file");
+    expect(() => componentItem("list-view", importing("../nav/nav"), "block")).toThrow(
+      "never its index.ts"
+    );
+    expect(() => componentItem("list-view", importing("./index"), "block")).toThrow(
+      "never its index.ts"
+    );
+    expect(() =>
+      componentItem("list-view", importing("#registry/legion/blocks/list-view"), "block")
+    ).toThrow("its own folder's index.ts");
+    expect(
+      componentItem("list-view", importing("#registry/legion/components/nav"), "block").files
+    ).toContainEqual(expect.objectContaining({ target: "@components/nav/index.ts" }));
+  });
+
   it("refuses a peer dependency at another version than the one the package is tested against", () => {
     expect(peerVersionProblems({ cn: "0.2.6", react: "^19.2.0" }, { cn: "0.2.6" })).toEqual([]);
     expect(peerVersionProblems({ cn: "0.2.7", "lucide-react": "1.70.0" }, { cn: "0.2.6" })).toEqual(

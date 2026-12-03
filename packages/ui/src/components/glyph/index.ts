@@ -1,1 +1,1 @@
-export { Glyph } from "./glyph";
+export * from "./glyph";
