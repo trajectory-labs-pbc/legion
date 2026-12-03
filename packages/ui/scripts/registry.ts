@@ -5,8 +5,15 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, relative, sep } from "node:path";
 import { spawnSync } from "bun";
 import postcss, { AtRule, type ChildNode, type Root, Rule } from "postcss";
-import ts from "typescript";
 import manifest from "../package.json";
+import {
+  CONSUMER_PROVIDED,
+  importsOf,
+  packageFiles,
+  packageOf,
+  type SourceFile,
+  tierViolations,
+} from "./tiers";
 
 type CssJson = { [key: string]: string | CssJson };
 type RegistryFile = { path: string; type: string; target: string };
@@ -16,8 +23,6 @@ const pkg = join(import.meta.dirname, "..");
 const repo = join(pkg, "..", "..");
 export const registryPath = join(repo, "registry.json");
 
-// The consumer's own React stays theirs.
-const CONSUMER_PROVIDED = new Set(["react", "react-dom"]);
 // One kind for each tier's shape (README.md). A flat kind's unit is one file; a folder kind's unit
 // is every file of `<dir>/<name>/`, entered through its index.ts. `at` is where shadcn writes the
 // files: it rewrites `#registry/legion/components/...` to the consumer's components alias, and
@@ -62,15 +67,11 @@ const kindOfDir = new Map(Object.entries(KINDS).map(([kind, { dir }]) => [dir, k
 const posixPath = (path: string) => path.split(sep).join("/");
 
 /** The unit a `#registry/legion/...` import of `from` names, resolved through package.json's
- *  `imports`, or undefined for any other import. */
+ *  `imports`, or undefined for any other import. The tier rules have refused an import that
+ *  names no unit, so a throw here is a defect of this script. */
 function registryImport(specifier: string, from: string): [Kind, string] | undefined {
   if (!specifier.startsWith("#registry/legion/")) return undefined;
-  let file: string;
-  try {
-    file = posixPath(relative(pkg, Bun.resolveSync(specifier, dirname(join(pkg, from)))));
-  } catch (error) {
-    throw new Error(`${from} imports ${specifier}, which names no registry file`, { cause: error });
-  }
+  const file = posixPath(relative(pkg, Bun.resolveSync(specifier, dirname(join(pkg, from)))));
   const folder = file.endsWith("/index.ts");
   const unit = folder ? posix.dirname(file) : file.replace(/\.tsx?$/, "");
   const kind = kindOfDir.get(posix.dirname(unit));
@@ -91,12 +92,10 @@ function entryOf(kind: Kind, name: string): string {
 function filesOf(kind: Kind, name: string): string[] {
   const { dir, layout } = KINDS[kind];
   if (layout !== "folder") return [entryOf(kind, name)];
-  const files = readdirSync(join(pkg, dir, name), { recursive: true, encoding: "utf8" })
+  return readdirSync(join(pkg, dir, name), { recursive: true, encoding: "utf8" })
     .filter(isSource)
     .map((file) => `${dir}/${name}/${posixPath(file)}`)
     .sort();
-  if (!files.includes(entryOf(kind, name))) throw new Error(`${dir}/${name} has no index.ts`);
-  return files;
 }
 
 /** Each peer dependency at another version than the one the package is developed against. */
@@ -256,10 +255,6 @@ function themeItem(tokens: Root, css: Root): RegistryItem {
   };
 }
 
-/** Every module a source imports: static, side-effect, dynamic and type-only imports. */
-export const importsOf = (text: string): string[] =>
-  ts.preProcessFile(text, true, true).importedFiles.map((file) => file.fileName);
-
 const readSource = (path: string): string => readFileSync(path, "utf8");
 
 // A component item carries every file it imports, so it installs at the ref it was asked for.
@@ -273,40 +268,26 @@ export function componentItem(name: string, read = readSource, entryKind: Kind =
     const [kind, unit] = next;
     if (seenUnits.has(`${kind}:${unit}`)) continue;
     seenUnits.add(`${kind}:${unit}`);
-    const { dir, layout, type, at } = KINDS[kind];
-    const unitFiles = filesOf(kind, unit);
-    for (const path of unitFiles) {
+    const { dir, type, at } = KINDS[kind];
+    for (const path of filesOf(kind, unit)) {
       files.push({
         path: relative(repo, join(pkg, path)),
         type,
         target: `@${at}/${path.slice(dir.length + 1)}`,
       });
       for (const specifier of importsOf(read(join(pkg, path)))) {
-        // A folder's files import each other relatively, and the item carries the whole folder.
-        if (specifier.startsWith(".")) {
-          const imported = posix.join(posix.dirname(path), specifier);
-          const sibling = unitFiles.find((file) => file.replace(/\.tsx?$/, "") === imported);
-          if (sibling === undefined || sibling.endsWith("/index.ts"))
-            throw new Error(
-              `${path} imports ${specifier}: a file imports only its own folder's other files, never its index.ts`
-            );
-          continue;
-        }
+        // The tier rules keep a relative import inside its folder, which the item carries whole,
+        // and make every other import name a unit or a peer dependency.
+        if (specifier.startsWith(".")) continue;
         const local = registryImport(specifier, path);
         if (local !== undefined) {
-          if (local[0] === kind && local[1] === unit && layout === "folder")
-            throw new Error(`${path} imports ${specifier}, its own folder's index.ts`);
           pending.push(local);
           continue;
         }
-        const bare = specifier.startsWith("@")
-          ? specifier.split("/").slice(0, 2).join("/")
-          : (specifier.split("/")[0] ?? specifier);
-        if (CONSUMER_PROVIDED.has(bare)) continue;
+        const bare = packageOf(specifier);
         const version = peers.get(bare);
-        if (version === undefined)
-          throw new Error(`${path} imports ${bare}, not a peer dependency`);
-        packages.add(`${bare}@${version}`);
+        if (version !== undefined && !CONSUMER_PROVIDED.has(bare))
+          packages.add(`${bare}@${version}`);
       }
     }
   }
@@ -323,18 +304,10 @@ export function componentItem(name: string, read = readSource, entryKind: Kind =
 }
 
 /** The names of one kind's items: the files of a flat kind, and the folders of a folder kind
- *  that are not another kind's folder. */
+ *  that are not another kind's folder. The tier rules have refused a file no kind holds. */
 function named(kind: Kind): string[] {
   const { dir, layout } = KINDS[kind];
   const entries = readdirSync(join(pkg, dir), { withFileTypes: true });
-  // A file the kind cannot hold would get no item and no export path, so it fails here.
-  const misplaced = entries.filter((entry) =>
-    layout === "folder"
-      ? !entry.isDirectory()
-      : !entry.isFile() || (isSource(entry.name) && !entry.name.endsWith(layout))
-  );
-  if (misplaced.length > 0)
-    throw new Error(`${dir} cannot hold ${misplaced.map((entry) => entry.name).join(", ")}`);
   return (
     layout === "folder"
       ? entries.filter((entry) => !kindOfDir.has(`${dir}/${entry.name}`)).map((entry) => entry.name)
@@ -344,7 +317,10 @@ function named(kind: Kind): string[] {
   ).sort();
 }
 
-export function buildRegistry() {
+/** The registry, from the package's files: it refuses a tree that breaks a tier rule. */
+export function buildRegistry(files: readonly SourceFile[] = packageFiles()) {
+  const broken = tierViolations(files).map(({ rule, path, text }) => `${rule}: ${path}: ${text}`);
+  if (broken.length > 0) throw new Error(broken.join("\n"));
   const problems = peerVersionProblems(manifest.peerDependencies, manifest.devDependencies);
   if (problems.length > 0) throw new Error(problems.join("\n"));
   const tokens = stylesheet("theme.css");

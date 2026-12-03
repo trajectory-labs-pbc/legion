@@ -1,60 +1,130 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { packageFiles, RULES, type Rule, type SourceFile, tierViolations } from "./tiers";
+import {
+  packageFiles,
+  RULES,
+  type Rule,
+  type SourceFile,
+  tierViolations,
+  UI_FILES,
+} from "../scripts/tiers";
 
 const file = (path: string, text = ""): SourceFile => ({ path, text });
 const imports = (path: string, ...specifiers: string[]) =>
   file(path, specifiers.map((specifier) => `import "${specifier}";\n`).join(""));
+const folder = (unit: string, ...files: SourceFile[]) => {
+  const name = unit.split("/").at(-1);
+  return [file(`${unit}/index.ts`, `export * from "./${name}";`), ...files];
+};
 
-const NAV_INDEX = file("components/nav/index.ts", 'export * from "./nav";');
-const NAV = [NAV_INDEX, file("components/nav/nav.tsx")];
-const LIST_VIEW_INDEX = file("blocks/list-view/index.ts", 'export * from "./list-view";');
+const NAV = folder("components/nav", file("components/nav/nav.tsx"));
+const listView = (...specifiers: string[]) =>
+  folder("blocks/list-view", imports("blocks/list-view/list-view.tsx", ...specifiers));
 const BUTTON = file("ui/button.tsx");
 
-/** Each rule, and a set of files in which it is the only rule that fails. */
-const REFUSED: readonly [Rule, readonly SourceFile[]][] = [
-  ["top-folders", [file("hooks/use-thing.ts")]],
-  ["ui-files", [file("ui/chip.tsx")]],
-  ["imports-resolve", [imports("ui/button.tsx", "#registry/legion/ui/nope")]],
+/** Each rule, a name for the case, and files in which that rule is the only one that fails. */
+const REFUSED: readonly [Rule, string, readonly SourceFile[]][] = [
+  ["placement", "a top folder no tier holds", [file("hooks/use-thing.ts")]],
+  ["placement", "a loose file in components/", [file("components/thing.tsx")]],
+  ["placement", "a folder in a flat folder", [file("components/value/count/count.tsx")]],
+  ["ui-files", "a file of ui/ that UI_FILES does not name", [file("ui/chip.tsx")]],
+  [
+    "imports-resolve",
+    "a registry name with no file",
+    [imports("ui/button.tsx", "#registry/legion/ui/nope")],
+  ],
+  [
+    "imports-resolve",
+    "a registry name into a folder",
+    [imports("ui/button.tsx", "#registry/legion/components/nav/nav"), ...NAV],
+  ],
   [
     "own-tier-or-lower",
-    [
-      imports("ui/button.tsx", "#registry/legion/blocks/list-view"),
-      LIST_VIEW_INDEX,
-      file("blocks/list-view/list-view.tsx"),
-    ],
+    "ui/ importing a block",
+    [imports("ui/button.tsx", "#registry/legion/blocks/list-view"), ...listView()],
   ],
-  ["helpers-import-no-tier", [imports("lib/utils.ts", "#registry/legion/ui/button"), BUTTON]],
-  ["only-tests-import-test", [imports("ui/button.tsx", "../test/setup"), file("test/setup.ts")]],
-  ["nothing-outside-the-package", [imports("ui/button.tsx", "@tanstack/react-query")]],
-  ["nothing-outside-the-package", [imports("ui/button.tsx", "../../../tl-dispatch/src/main")]],
-  ["nothing-outside-the-package", [imports("ui/button.tsx", "../../scripts/registry")]],
+  [
+    "helpers-import-no-tier",
+    "lib/ importing ui/",
+    [imports("lib/utils.ts", "#registry/legion/ui/button"), BUTTON],
+  ],
+  [
+    "only-tests-import-test",
+    "a source importing a test helper",
+    [imports("ui/button.tsx", "../test/setup"), file("test/setup.ts")],
+  ],
+  [
+    "nothing-outside-the-package",
+    "a library that is not a peer dependency",
+    [imports("ui/button.tsx", "@tanstack/react-query")],
+  ],
+  [
+    "nothing-outside-the-package",
+    "a file of another package",
+    [imports("ui/button.tsx", "../../../tl-dispatch/src/main")],
+  ],
+  ["nothing-outside-the-package", "an absolute path", [imports("ui/button.tsx", "/tmp/thing")]],
+  [
+    "nothing-outside-the-package",
+    "a source importing the package's scripts",
+    [imports("ui/button.tsx", "../../scripts/registry")],
+  ],
+  [
+    "nothing-outside-the-package",
+    "a test importing the package by its own name",
+    [imports("ui/button.test.tsx", "@legion/ui/blocks/list-view")],
+  ],
   [
     "through-the-index",
+    "a relative import of another folder's index",
+    [...listView("../../components/nav"), ...NAV],
+  ],
+  [
+    "through-the-index",
+    "a relative import from one flat file to another",
+    [imports("ui/dialog.tsx", "./button"), BUTTON],
+  ],
+  [
+    "through-the-index",
+    "a test importing another folder's inner file",
     [
-      imports("blocks/list-view/list-view.tsx", "../../components/nav/nav"),
-      LIST_VIEW_INDEX,
+      imports("blocks/list-view/list-view.test.tsx", "../../components/nav/nav"),
+      ...listView(),
       ...NAV,
     ],
   ],
-  ["no-own-index", [imports("blocks/list-view/list-view.tsx", "./index"), LIST_VIEW_INDEX]],
+  ["no-own-index", "a relative import of its own index", listView("./index")],
   [
     "no-own-index",
-    [
-      imports("blocks/list-view/list-view.tsx", "#registry/legion/blocks/list-view"),
-      LIST_VIEW_INDEX,
-    ],
+    "a registry name of its own folder",
+    listView("#registry/legion/blocks/list-view"),
   ],
-  ["index-only-at-the-root", [file("components/value/index.ts")]],
-  ["index-only-at-the-root", [...NAV, file("components/nav/parts/index.ts")]],
+  ["one-index-at-the-root", "an index in a flat folder", [file("components/value/index.ts")]],
+  [
+    "one-index-at-the-root",
+    "an index inside a folder",
+    [...NAV, file("components/nav/parts/index.ts")],
+  ],
+  ["one-index-at-the-root", "a folder with an index.tsx", [file("blocks/thing/index.tsx")]],
+  ["one-index-at-the-root", "a folder with no index", [file("blocks/thing/thing.tsx")]],
   [
     "no-cycles",
+    "two blocks that import each other",
     [
-      imports("blocks/a/a.tsx", "#registry/legion/blocks/b"),
-      file("blocks/a/index.ts", 'export * from "./a";'),
-      imports("blocks/b/b.tsx", "#registry/legion/blocks/a"),
-      file("blocks/b/index.ts", 'export * from "./b";'),
+      ...folder("blocks/a", imports("blocks/a/a.tsx", "#registry/legion/blocks/b")),
+      ...folder("blocks/b", imports("blocks/b/b.tsx", "#registry/legion/blocks/a")),
+    ],
+  ],
+  [
+    "no-cycles",
+    "a part and a value that import each other",
+    [
+      ...folder(
+        "components/nav",
+        imports("components/nav/nav.tsx", "#registry/legion/components/value/count")
+      ),
+      imports("components/value/count.tsx", "#registry/legion/components/nav"),
     ],
   ],
 ];
@@ -62,16 +132,16 @@ const REFUSED: readonly [Rule, readonly SourceFile[]][] = [
 /** Imports the rules allow, each beside a rule it could be mistaken for. */
 const ALLOWED: readonly [string, readonly SourceFile[]][] = [
   [
-    "a block imports a component through its index, a value and the shadcn tier",
+    "a block imports a part through its index, a value, ui/, lib/ and peers",
     [
-      imports(
-        "blocks/list-view/list-view.tsx",
+      ...listView(
         "#registry/legion/components/nav",
         "#registry/legion/components/value/count",
         "#registry/legion/ui/button",
-        "#registry/legion/lib/utils"
+        "#registry/legion/lib/utils",
+        "react",
+        "@base-ui/react/dialog"
       ),
-      LIST_VIEW_INDEX,
       ...NAV,
       file("components/value/count.tsx"),
       BUTTON,
@@ -80,36 +150,68 @@ const ALLOWED: readonly [string, readonly SourceFile[]][] = [
   ],
   [
     "a folder's file imports its sibling",
-    [imports("components/nav/nav.tsx", "./nav-row"), NAV_INDEX, file("components/nav/nav-row.tsx")],
+    folder(
+      "components/nav",
+      imports("components/nav/nav.tsx", "./nav-row"),
+      file("components/nav/nav-row.tsx")
+    ),
   ],
   [
-    "a test imports test helpers and the package's scripts",
+    "a test imports its own folder's index and test libraries",
+    [
+      ...NAV,
+      imports("components/nav/nav.test.tsx", "./index", "bun:test", "@testing-library/react"),
+    ],
+  ],
+  [
+    "tests and their helpers import test helpers and the package's scripts",
     [
       imports("ui/button.test.tsx", "../test/setup", "../../scripts/registry"),
-      file("test/setup.ts"),
+      imports("test/setup.ts", "../../scripts/registry"),
     ],
   ],
   ["a helper's test draws a part", [imports("styles/styles.test.ts", "../ui/button"), BUTTON]],
+  [
+    "a test's import makes no cycle",
+    [
+      ...folder("components/a", imports("components/a/a.tsx", "#registry/legion/components/b")),
+      ...folder(
+        "components/b",
+        file("components/b/b.tsx"),
+        imports("components/b/b.test.tsx", "#registry/legion/components/a")
+      ),
+    ],
+  ],
+  ["a stylesheet", [file("styles/theme.css")]],
 ];
 
 describe("the UI package's tiers", () => {
+  const files = packageFiles();
+
   test("hold for every file of the package", () => {
-    expect(tierViolations(packageFiles())).toEqual([]);
+    expect(tierViolations(files)).toEqual([]);
   });
 
-  for (const [rule, files] of REFUSED) {
-    test(`${rule} refuses ${files[0]?.path}: ${files[0]?.text.trim() || "(the file itself)"}`, () => {
-      expect(tierViolations(files).map((violation) => violation.rule)).toEqual([rule]);
+  test("UI_FILES names only files of ui/", () => {
+    const missing = UI_FILES.filter((name) => !files.some(({ path }) => path === `ui/${name}.tsx`));
+    expect(missing).toEqual([]);
+  });
+
+  for (const [rule, name, cases] of REFUSED) {
+    test(`${rule} refuses ${name}`, () => {
+      const rules = tierViolations(cases).map((violation) => violation.rule);
+      expect(rules.length).toBeGreaterThan(0);
+      expect([...new Set(rules)]).toEqual([rule]);
     });
   }
 
-  for (const [name, files] of ALLOWED) {
+  for (const [name, cases] of ALLOWED) {
     test(`allow ${name}`, () => {
-      expect(tierViolations(files)).toEqual([]);
+      expect(tierViolations(cases)).toEqual([]);
     });
   }
 
-  test("each rule has a test that it refuses, and a heading in tiers.md", () => {
+  test("each rule has a case it refuses, and a heading in tiers.md", () => {
     const guide = readFileSync(join(import.meta.dir, "tiers.md"), "utf8");
     const headings = [...guide.matchAll(/^## .*\(`([a-z-]+)`\)$/gm)].map((match) => match[1]);
     expect(headings).toEqual([...RULES]);
