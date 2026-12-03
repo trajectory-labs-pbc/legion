@@ -20,9 +20,9 @@ import {
 } from "@/data/inbox/display";
 import {
   chosenOf,
+  DIMENSION_LABELS,
   inboxChips,
   PICKER_FIELDS,
-  PICKER_LABELS,
   pickerValues,
   withChosen,
   withoutFilters,
@@ -128,12 +128,12 @@ export function useInboxBar({
       clearFilters: chips.length === 0 ? undefined : () => filter(withoutFilters(address)),
     })
   );
-  // The values are counted only while the picker is open.
+  // Built while the picker closes too, so it never flashes empty.
   const fields =
-    viewer === undefined || !filterOpen
+    viewer === undefined
       ? []
       : PICKER_FIELDS.map((field): FilterMenuField => {
-          const label = PICKER_LABELS[field];
+          const label = DIMENSION_LABELS[field];
           const values = pickerValues({
             field,
             address,

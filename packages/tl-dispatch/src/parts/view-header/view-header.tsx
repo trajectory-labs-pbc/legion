@@ -44,18 +44,14 @@ export function ViewHeader({
       count={count}
       end={end}
       endWraps={endWraps}
+      controls={controls}
       tabs={
-        tabs.length === 0 && controls === undefined ? undefined : (
-          <>
-            {tabs.length === 0 ? null : (
-              <nav aria-label={`${title} views`} className="flex items-center gap-1">
-                {tabs.map((tab) => (
-                  <ViewTabLink key={tab.label} tab={tab} />
-                ))}
-              </nav>
-            )}
-            {controls}
-          </>
+        tabs.length === 0 ? undefined : (
+          <nav aria-label={`${title} views`} className="flex items-center gap-1">
+            {tabs.map((tab) => (
+              <ViewTabLink key={tab.label} tab={tab} />
+            ))}
+          </nav>
         )
       }
       // When the first tab repeats the title, the tab shows it; the h1 keeps it for readers.

@@ -105,14 +105,14 @@ function needsYouGroups(rows: readonly InboxListRow[], context: GroupingContext)
   ];
 }
 
-/**
- * The list for its address, as upstream's Inbox narrows and sorts it: the agent, the turn, who it
- * is for, the search text and the four fields. Then the address's grouping.
- */
 /** Who the list is for: no `?assignee=` is the reader alone, and an empty one everyone. */
 export const selectionOf = (address: InboxListAddress, viewer: string) =>
   address.assignees ?? [viewer];
 
+/**
+ * The list for its address, as upstream's Inbox narrows and sorts it: the agent, the turn, who it
+ * is for, the search text and the four fields. Then the address's grouping.
+ */
 export function inboxList({
   asks,
   threads,
