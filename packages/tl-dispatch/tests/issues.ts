@@ -34,3 +34,10 @@ export function issueRow(fields: Partial<IssueSummary> & Pick<IssueSummary, "key
     ...fields,
   };
 }
+
+/** A closed issue row, closed when it was last updated. */
+export function closedRow(
+  fields: Partial<IssueSummary> & Pick<IssueSummary, "key" | "updated_at">
+): IssueSummary {
+  return issueRow({ status: "done", closed_at: fields.updated_at, ...fields });
+}

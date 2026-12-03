@@ -11,8 +11,8 @@ import type { Read } from "../read";
 import { openIssuesKey, useOpenIssues } from "./reads";
 import type { OpenIssues } from "./store";
 
-/** Answers the issue list with each of `answers` in turn, the last one from then on; `asked`
- *  holds each read's address. */
+/** Answers the issue list with each of `answers` in turn, the last one from then on; returns
+ *  each read's address. */
 function answerIssues(...answers: (() => Response)[]) {
   let reads = 0;
   return answerReads(["/api/v1/issues"], () => answers[Math.min(reads++, answers.length - 1)]?.())

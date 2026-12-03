@@ -12,7 +12,6 @@ export const CHANGED_OVERLAP_MS = 300_000;
  *  updated at or after a time, open or closed. */
 export type IssueListQuery = { open: true } | { updated_since: string };
 
-/** Answers one read of the issue list. */
 export type ListIssues = (query: IssueListQuery) => Promise<readonly IssueSummary[]>;
 
 /** Every open issue the person can read, of every project. */
@@ -24,6 +23,9 @@ export interface OpenIssues {
   readonly fullAt: number;
 }
 
+/** A store that has read an update, so a changed read has a time to start from. */
+type DatedIssues = OpenIssues & { readonly newest: string };
+
 /** Reads every open issue, or only the changed ones onto `previous`. A changed read answers
  *  `previous` itself when it changes neither its issues nor its newest update, so what is memoized
  *  on it keeps its result. */
@@ -32,19 +34,23 @@ export function readOpenIssues(
   previous: OpenIssues | undefined,
   now: number
 ): Promise<OpenIssues> {
-  if (previous?.newest === undefined || fullReadDue(previous.fullAt, now)) {
+  if (!isDated(previous) || fullReadDue(previous.fullAt, now)) {
     return readAll(list, previous?.newest, now);
   }
-  return readChanged(list, previous, previous.newest);
+  return readChanged(list, previous);
 }
 
-/** Whether the store must read every open issue again, by the browser's clock. */
+function isDated(issues: OpenIssues | undefined): issues is DatedIssues {
+  return issues?.newest !== undefined;
+}
+
 function fullReadDue(fullAt: number, now: number): boolean {
   const sinceFull = now - fullAt;
   // A clock correction of up to one tick is not worth a full read of every open issue.
   return sinceFull < -CHANGED_READ_EVERY_MS || sinceFull >= FULL_READ_EVERY_MS;
 }
 
+/** Keeps `newest` where no row is newer, so the newest update never moves back. */
 async function readAll(
   list: ListIssues,
   newest: string | undefined,
@@ -58,21 +64,18 @@ async function readAll(
   };
 }
 
-/** Reads the issues updated since `newest`, less the overlap, onto `previous`. */
-async function readChanged(
-  list: ListIssues,
-  previous: OpenIssues,
-  newest: string
-): Promise<OpenIssues> {
-  const since = new Date(Date.parse(newest) - CHANGED_OVERLAP_MS).toISOString();
+async function readChanged(list: ListIssues, previous: DatedIssues): Promise<OpenIssues> {
+  const since = new Date(Date.parse(previous.newest) - CHANGED_OVERLAP_MS).toISOString();
   const rows = await list({ updated_since: since });
   const byKey = withChanges(previous.byKey, rows);
-  const latest = newestOf(rows, newest);
-  if (byKey === previous.byKey && latest === newest) return previous;
-  return { ...previous, byKey, newest: latest };
+  const newest = newestOf(rows, previous.newest);
+  if (byKey === previous.byKey && newest === previous.newest) return previous;
+  return { ...previous, byKey, newest };
 }
 
-const isOpen = (row: IssueSummary) => row.closed_at == null;
+function isOpen(row: IssueSummary): boolean {
+  return row.closed_at == null;
+}
 
 /** `byKey` with each row that changes it put or dropped, or `byKey` itself when none does. */
 function withChanges(
@@ -86,7 +89,6 @@ function withChanges(
   return next;
 }
 
-/** Whether `row` changes a store that holds `held` under its key. */
 function changesStore(held: IssueSummary | undefined, row: IssueSummary): boolean {
   if (!isOpen(row)) return held !== undefined;
   if (held === undefined) return true;
@@ -99,8 +101,9 @@ function putOrDrop(byKey: Map<string, IssueSummary>, row: IssueSummary): void {
   else byKey.delete(row.key);
 }
 
-const isNewer = (time: string, than: string | undefined) =>
-  than === undefined || compareTimestamps(time, than) > 0;
+function isNewer(time: string, than: string | undefined): boolean {
+  return than === undefined || compareTimestamps(time, than) > 0;
+}
 
 function newestOf(rows: readonly IssueSummary[], start: string | undefined): string | undefined {
   let newest = start;
