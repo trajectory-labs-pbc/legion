@@ -9,8 +9,8 @@ export interface FilterValue {
 }
 
 /**
- * A filter that a view's address `A` can hold, which shows as a chip under the view's header
- * (R10). A view declares its filters; the Filter picker, the chips and Clear filters read them.
+ * A filter that a view's address `A` can hold, which shows as a chip under the view's header.
+ * A view declares its filters; the Filter picker, the chips and Clear filters read them.
  */
 export interface Filter<A> {
   key: string;
@@ -56,8 +56,8 @@ export const keepsRow = <A, R>(filters: readonly PickerFilter<A, R>[], row: R, a
 
 /**
  * A filter's values, each with the rows it would keep under every other filter, so a value the
- * narrowed list has rows for never reads 0 (INB-75). Then each value the address holds that
- * the vocabulary lacks, so the reader always sees what they filter by (INB-76).
+ * narrowed list has rows for never reads 0. Then each value the address holds that the
+ * vocabulary lacks, so the reader always sees what they filter by.
  */
 export function pickerValues<A, R>(
   filters: readonly PickerFilter<A, R>[],

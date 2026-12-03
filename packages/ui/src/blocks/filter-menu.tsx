@@ -18,7 +18,6 @@ import {
 } from "#registry/legion/ui/dropdown-menu";
 import { Text } from "#registry/legion/ui/text";
 
-/** One value a field filters by, with how many rows it holds. */
 /** One field of the picker and its values. */
 interface FilterMenuField {
   id: string;

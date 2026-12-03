@@ -53,7 +53,7 @@ export function filterBar<A, R, K extends string>({
       emptyMessage: `No matching ${filter.label.toLowerCase()}.`,
       ...extras[filter.key],
     })),
-    // Nothing while no filter is on (R10).
+    // Nothing while no filter is on.
     chips:
       active.length === 0 ? null : (
         <FilterChips end={end}>
