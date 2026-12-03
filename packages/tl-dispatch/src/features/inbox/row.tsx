@@ -1,5 +1,5 @@
 import { ListRow } from "@legion/ui/blocks/list-row";
-import { Time } from "@legion/ui/components/value/time";
+import { Time } from "@legion/ui/components/time";
 import { isDrawn } from "@legion/ui/lib/utils";
 import { Avatar, AvatarFallback } from "@legion/ui/ui/avatar";
 import { Checkbox } from "@legion/ui/ui/checkbox";

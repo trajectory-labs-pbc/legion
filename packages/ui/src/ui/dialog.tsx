@@ -1,6 +1,7 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { XIcon } from "lucide-react";
 import type { ComponentProps } from "react";
+import { ModalSurfaceProvider } from "#registry/legion/lib/modal-surface-context";
 import {
   closeButtonClass,
   dialogPopupClass,
@@ -10,7 +11,6 @@ import {
 import { headingVariants, textVariants } from "#registry/legion/lib/typography";
 import { cn } from "#registry/legion/lib/utils";
 import { OverlayOutline, SurfaceTitleElement } from "#registry/legion/ui/heading";
-import { ModalSurfaceProvider } from "#registry/legion/ui/modal-surface-context";
 
 const Dialog = DialogPrimitive.Root;
 const DialogTrigger = DialogPrimitive.Trigger;

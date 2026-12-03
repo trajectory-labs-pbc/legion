@@ -2,12 +2,11 @@
 
 `src/` has three tiers, lowest first:
 
-1. `ui/`: the files `shadcn add` writes, and `heading` and `modal-surface-context`, which they import.
+1. `ui/`: the files `shadcn add` writes, and `heading`, which they import.
    One flat folder.
 
 2. `components/`: the parts this package adds.
-   A part that shows one value is a file in `components/value/` or `components/indicator/`.
-   Every other part is a folder `components/<name>/` with an `index.ts`.
+   Each part is a folder `components/<name>/` with an `index.ts`.
 
 3. `blocks/`: the layouts with words of their own, which a consumer installs and edits.
    Each block is a folder `blocks/<name>/` with an `index.ts`.
@@ -34,11 +33,7 @@ Ask these questions in order, and stop at the first yes.
 3. Does it hold words a consumer changes, or lay out several parts on one screen?
    It is a block: put it in `blocks/<name>/`, with `index.ts` (`export * from "./<name>";`).
 
-4. Does it show one value and nothing else?
-   Does a shape or a colour of it have a meaning (a level, a state, a warning)?
-   If it does, put it in `components/indicator/`; if not, in `components/value/`.
-
-5. Otherwise it is a part: put it in `components/<name>/`, with `index.ts`.
+4. Otherwise it is a part: put it in `components/<name>/`, with `index.ts`.
 
 A file that only one folder uses goes in that folder, beside the file that imports it.
 
@@ -103,10 +98,10 @@ No other file of the tiers or of `lib/` is named `index`: not in a flat folder, 
 ## One name for each item (`one-name-per-item`)
 
 `shadcn add` installs an item by its name alone, so no two files or folders of the tiers share one.
-A value `count` and a block `count` would make two items called `count`.
+A part `count` and a block `count` would make two items called `count`.
 
 ## No cycles in one top folder (`no-cycles`)
 
-Two parts, two blocks, a part and a value, or two helpers of `lib/`, never import each other, directly or through a third.
+Two files of `ui/`, two parts, two blocks, or two helpers of `lib/`, never import each other, directly or through a third.
 Either one of them belongs a tier higher, or what they share goes in a unit of its own.
 A test's imports make no cycle, since no item ships a test.

@@ -46,10 +46,9 @@ not pass an item's `#<ref>` on to its dependencies: a dependency with no tag or 
 installs from the default branch, not from the ref you asked for. When you update the components,
 add the theme again at the same ref: a component can name a token that an older theme lacks.
 
-An item installs in its tier's folder: a shadcn component in the `ui` alias, a value or an indicator
-in `components/value/` or `components/indicator/`, a part in `components/<name>/` and a block in
-`components/blocks/<name>/`, each folder with its `index.ts`. A project that installed an item
-before the tiers (a block in `components/<name>.tsx`, a value or a part in the `ui` alias) gets a
+An item installs in its tier's folder: a shadcn component in the `ui` alias, a part in
+`components/<name>/` and a block in `components/blocks/<name>/`, each folder with its `index.ts`. A project that installed an item
+before the tiers (a block in `components/<name>.tsx`, a value, a part or `modal-surface-context` in the `ui` alias) gets a
 second copy at the new place: remove the old file and point its imports at the new one. shadcn
 writes an import of a folder as an import of the folder's main file (`components/text/text`), not
 of its `index.ts`.

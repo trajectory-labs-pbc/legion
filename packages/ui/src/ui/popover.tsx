@@ -1,10 +1,10 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import type { ComponentProps } from "react";
+import { useIsInsideModalSurface } from "#registry/legion/lib/modal-surface-context";
 import { popupMotion } from "#registry/legion/lib/overlay-styles";
 import { headingVariants } from "#registry/legion/lib/typography";
 import { cn } from "#registry/legion/lib/utils";
 import { OverlayOutline, SurfaceTitleElement } from "#registry/legion/ui/heading";
-import { useIsInsideModalSurface } from "#registry/legion/ui/modal-surface-context";
 
 function Popover<Payload = unknown>({ modal, ...props }: PopoverPrimitive.Root.Props<Payload>) {
   const insideModalSurface = useIsInsideModalSurface();

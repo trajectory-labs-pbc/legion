@@ -1,10 +1,10 @@
 import { Drawer as DrawerPrimitive } from "@base-ui/react/drawer";
 import type { ComponentProps } from "react";
+import { ModalSurfaceProvider } from "#registry/legion/lib/modal-surface-context";
 import { coveredClass, modalPopupMotion, scrimClass } from "#registry/legion/lib/overlay-styles";
 import { headingVariants, textVariants } from "#registry/legion/lib/typography";
 import { cn } from "#registry/legion/lib/utils";
 import { OverlayOutline, SurfaceTitleElement } from "#registry/legion/ui/heading";
-import { ModalSurfaceProvider } from "#registry/legion/ui/modal-surface-context";
 
 const Drawer = DrawerPrimitive.Root;
 const DrawerTrigger = DrawerPrimitive.Trigger;

@@ -1,4 +1,4 @@
-import { Count } from "@legion/ui/components/value/count";
+import { Count } from "@legion/ui/components/count";
 import { CircleAlertIcon } from "lucide-react";
 import { LabelIconButton } from "@/commands/hotkey-tooltip";
 import type { ReadFault, RetryableFault } from "@/data/read";

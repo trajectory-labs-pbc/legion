@@ -192,22 +192,22 @@ describe("layers", () => {
     ],
     [
       "src/features/inbox/x.tsx",
-      'import { BarsGlyph } from "@legion/ui/components/indicator/bars-glyph";',
+      'import { BarsGlyph } from "@legion/ui/components/bars-glyph";',
       "only src/parts/priority draws BarsGlyph",
     ],
     [
       "src/features/inbox/x.test.tsx",
-      'import { BarsGlyph } from "@legion/ui/components/indicator/bars-glyph";',
+      'import { BarsGlyph } from "@legion/ui/components/bars-glyph";',
       "only src/parts/priority draws BarsGlyph",
     ],
     [
       "src/features/inbox/x.tsx",
-      'import { BarsGlyph } from "../../../../ui/src/components/indicator/bars-glyph";',
+      'import { BarsGlyph } from "../../../../ui/src/components/bars-glyph/bars-glyph";',
       "only src/parts/priority draws BarsGlyph",
     ],
     [
       "src/shell/x.tsx",
-      'import { AttentionMark } from "@legion/ui/components/indicator/attention-mark";',
+      'import { AttentionMark } from "@legion/ui/components/attention-mark";',
       "only src/parts/needs-you draws AttentionMark",
     ],
     ["src/shell/x.tsx", 'import { create } from "zustand";', "src/stores"],
@@ -579,12 +579,12 @@ describe("layers", () => {
     ["src/shell/x.tsx", 'import { NeedsYouMark } from "@/parts/needs-you";', undefined],
     [
       "src/parts/priority/x.tsx",
-      'import { BarsGlyph } from "@legion/ui/components/indicator/bars-glyph";',
+      'import { BarsGlyph } from "@legion/ui/components/bars-glyph";',
       undefined,
     ],
     [
       "src/parts/needs-you/x.tsx",
-      'import { AttentionMark } from "@legion/ui/components/indicator/attention-mark";',
+      'import { AttentionMark } from "@legion/ui/components/attention-mark";',
       undefined,
     ],
     [

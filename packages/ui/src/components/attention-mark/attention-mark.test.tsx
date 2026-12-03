@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { render, screen } from "@testing-library/react";
 
-import { AttentionMark } from "#registry/legion/components/indicator/attention-mark";
+import { AttentionMark } from "./attention-mark";
 
 describe("AttentionMark", () => {
   it("is a warning chip with the Badge's corner and no edge, holding the count, named by the label", () => {

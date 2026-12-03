@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { render, screen } from "@testing-library/react";
 
-import { StateGlyph, type StateShape } from "#registry/legion/components/indicator/state-glyph";
+import { StateGlyph, type StateShape } from "./state-glyph";
 
 const SHAPES: readonly StateShape[] = [
   { kind: "arrows" },

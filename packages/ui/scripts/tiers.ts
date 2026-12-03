@@ -53,7 +53,6 @@ export const UI_FILES = [
   "input-group",
   "kbd",
   "label",
-  "modal-surface-context",
   "popover",
   "radio-group",
   "select",
@@ -140,8 +139,7 @@ export function unitOf(path: string): string | undefined {
   if (FLAT_DIRS.includes(posix.dirname(path))) return path.replace(/\.[^./]+$/, "");
   for (const dir of FOLDER_DIRS) {
     const [name, ...rest] = path.slice(dir.length + 1).split("/");
-    if (path.startsWith(`${dir}/`) && rest.length > 0 && !FLAT_DIRS.includes(`${dir}/${name}`))
-      return `${dir}/${name}`;
+    if (path.startsWith(`${dir}/`) && rest.length > 0) return `${dir}/${name}`;
   }
   return undefined;
 }

@@ -582,6 +582,11 @@
           "target": "@lib/cn-tables.ts"
         },
         {
+          "path": "packages/ui/src/lib/modal-surface-context.ts",
+          "type": "registry:lib",
+          "target": "@lib/modal-surface-context.ts"
+        },
+        {
           "path": "packages/ui/src/lib/overlay-styles.ts",
           "type": "registry:lib",
           "target": "@lib/overlay-styles.ts"
@@ -610,11 +615,6 @@
           "path": "packages/ui/src/ui/input.tsx",
           "type": "registry:ui",
           "target": "@ui/input.tsx"
-        },
-        {
-          "path": "packages/ui/src/ui/modal-surface-context.tsx",
-          "type": "registry:ui",
-          "target": "@ui/modal-surface-context.tsx"
         },
         {
           "path": "packages/ui/src/ui/spinner.tsx",
@@ -649,6 +649,11 @@
           "target": "@lib/cn-tables.ts"
         },
         {
+          "path": "packages/ui/src/lib/modal-surface-context.ts",
+          "type": "registry:lib",
+          "target": "@lib/modal-surface-context.ts"
+        },
+        {
           "path": "packages/ui/src/lib/overlay-styles.ts",
           "type": "registry:lib",
           "target": "@lib/overlay-styles.ts"
@@ -672,11 +677,6 @@
           "path": "packages/ui/src/ui/kbd.tsx",
           "type": "registry:ui",
           "target": "@ui/kbd.tsx"
-        },
-        {
-          "path": "packages/ui/src/ui/modal-surface-context.tsx",
-          "type": "registry:ui",
-          "target": "@ui/modal-surface-context.tsx"
         }
       ]
     },
@@ -701,6 +701,11 @@
           "target": "@lib/cn-tables.ts"
         },
         {
+          "path": "packages/ui/src/lib/modal-surface-context.ts",
+          "type": "registry:lib",
+          "target": "@lib/modal-surface-context.ts"
+        },
+        {
           "path": "packages/ui/src/lib/overlay-styles.ts",
           "type": "registry:lib",
           "target": "@lib/overlay-styles.ts"
@@ -719,11 +724,6 @@
           "path": "packages/ui/src/ui/heading.tsx",
           "type": "registry:ui",
           "target": "@ui/heading.tsx"
-        },
-        {
-          "path": "packages/ui/src/ui/modal-surface-context.tsx",
-          "type": "registry:ui",
-          "target": "@ui/modal-surface-context.tsx"
         }
       ]
     },
@@ -743,6 +743,11 @@
           "target": "@lib/cn-tables.ts"
         },
         {
+          "path": "packages/ui/src/lib/modal-surface-context.ts",
+          "type": "registry:lib",
+          "target": "@lib/modal-surface-context.ts"
+        },
+        {
           "path": "packages/ui/src/lib/overlay-styles.ts",
           "type": "registry:lib",
           "target": "@lib/overlay-styles.ts"
@@ -761,11 +766,6 @@
           "path": "packages/ui/src/ui/heading.tsx",
           "type": "registry:ui",
           "target": "@ui/heading.tsx"
-        },
-        {
-          "path": "packages/ui/src/ui/modal-surface-context.tsx",
-          "type": "registry:ui",
-          "target": "@ui/modal-surface-context.tsx"
         }
       ]
     },
@@ -790,6 +790,11 @@
           "target": "@lib/cn-tables.ts"
         },
         {
+          "path": "packages/ui/src/lib/modal-surface-context.ts",
+          "type": "registry:lib",
+          "target": "@lib/modal-surface-context.ts"
+        },
+        {
           "path": "packages/ui/src/lib/overlay-styles.ts",
           "type": "registry:lib",
           "target": "@lib/overlay-styles.ts"
@@ -808,11 +813,6 @@
           "path": "packages/ui/src/ui/kbd.tsx",
           "type": "registry:ui",
           "target": "@ui/kbd.tsx"
-        },
-        {
-          "path": "packages/ui/src/ui/modal-surface-context.tsx",
-          "type": "registry:ui",
-          "target": "@ui/modal-surface-context.tsx"
         }
       ]
     },
@@ -989,18 +989,6 @@
       ]
     },
     {
-      "name": "modal-surface-context",
-      "type": "registry:ui",
-      "dependencies": [],
-      "files": [
-        {
-          "path": "packages/ui/src/ui/modal-surface-context.tsx",
-          "type": "registry:ui",
-          "target": "@ui/modal-surface-context.tsx"
-        }
-      ]
-    },
-    {
       "name": "popover",
       "type": "registry:ui",
       "dependencies": ["@base-ui/react@1.9.0", "class-variance-authority@0.7.1", "cn@0.2.6"],
@@ -1014,6 +1002,11 @@
           "path": "packages/ui/src/lib/cn-tables.ts",
           "type": "registry:lib",
           "target": "@lib/cn-tables.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/modal-surface-context.ts",
+          "type": "registry:lib",
+          "target": "@lib/modal-surface-context.ts"
         },
         {
           "path": "packages/ui/src/lib/overlay-styles.ts",
@@ -1034,11 +1027,6 @@
           "path": "packages/ui/src/ui/heading.tsx",
           "type": "registry:ui",
           "target": "@ui/heading.tsx"
-        },
-        {
-          "path": "packages/ui/src/ui/modal-surface-context.tsx",
-          "type": "registry:ui",
-          "target": "@ui/modal-surface-context.tsx"
         }
       ]
     },
@@ -1149,6 +1137,11 @@
           "target": "@lib/cn-tables.ts"
         },
         {
+          "path": "packages/ui/src/lib/modal-surface-context.ts",
+          "type": "registry:lib",
+          "target": "@lib/modal-surface-context.ts"
+        },
+        {
           "path": "packages/ui/src/lib/overlay-styles.ts",
           "type": "registry:lib",
           "target": "@lib/overlay-styles.ts"
@@ -1167,11 +1160,6 @@
           "path": "packages/ui/src/ui/heading.tsx",
           "type": "registry:ui",
           "target": "@ui/heading.tsx"
-        },
-        {
-          "path": "packages/ui/src/ui/modal-surface-context.tsx",
-          "type": "registry:ui",
-          "target": "@ui/modal-surface-context.tsx"
         }
       ]
     },
@@ -1416,73 +1404,19 @@
       ]
     },
     {
-      "name": "count",
-      "type": "registry:component",
-      "dependencies": ["class-variance-authority@0.7.1", "cn@0.2.6"],
-      "files": [
-        {
-          "path": "packages/ui/src/components/value/count.tsx",
-          "type": "registry:component",
-          "target": "@components/value/count.tsx"
-        },
-        {
-          "path": "packages/ui/src/lib/cn-tables.ts",
-          "type": "registry:lib",
-          "target": "@lib/cn-tables.ts"
-        },
-        {
-          "path": "packages/ui/src/lib/typography.ts",
-          "type": "registry:lib",
-          "target": "@lib/typography.ts"
-        },
-        {
-          "path": "packages/ui/src/lib/utils.ts",
-          "type": "registry:lib",
-          "target": "@lib/utils.ts"
-        }
-      ]
-    },
-    {
-      "name": "time",
-      "type": "registry:component",
-      "dependencies": ["class-variance-authority@0.7.1", "cn@0.2.6"],
-      "files": [
-        {
-          "path": "packages/ui/src/components/value/time.tsx",
-          "type": "registry:component",
-          "target": "@components/value/time.tsx"
-        },
-        {
-          "path": "packages/ui/src/lib/cn-tables.ts",
-          "type": "registry:lib",
-          "target": "@lib/cn-tables.ts"
-        },
-        {
-          "path": "packages/ui/src/lib/format.ts",
-          "type": "registry:lib",
-          "target": "@lib/format.ts"
-        },
-        {
-          "path": "packages/ui/src/lib/typography.ts",
-          "type": "registry:lib",
-          "target": "@lib/typography.ts"
-        },
-        {
-          "path": "packages/ui/src/lib/utils.ts",
-          "type": "registry:lib",
-          "target": "@lib/utils.ts"
-        }
-      ]
-    },
-    {
       "name": "attention-mark",
       "type": "registry:component",
       "dependencies": ["@base-ui/react@1.9.0", "class-variance-authority@0.7.1", "cn@0.2.6"],
       "files": [
         {
-          "path": "packages/ui/src/components/indicator/attention-mark.tsx",
+          "path": "packages/ui/src/components/attention-mark/index.ts",
           "type": "registry:component",
-          "target": "@components/indicator/attention-mark.tsx"
+          "target": "@components/attention-mark/index.ts"
+        },
+        {
+          "path": "packages/ui/src/components/attention-mark/attention-mark.tsx",
+          "type": "registry:component",
+          "target": "@components/attention-mark/attention-mark.tsx"
         },
         {
           "path": "packages/ui/src/lib/cn-tables.ts",
@@ -1498,70 +1432,6 @@
           "path": "packages/ui/src/ui/badge.tsx",
           "type": "registry:ui",
           "target": "@ui/badge.tsx"
-        }
-      ]
-    },
-    {
-      "name": "bars-glyph",
-      "type": "registry:component",
-      "dependencies": ["cn@0.2.6"],
-      "files": [
-        {
-          "path": "packages/ui/src/components/indicator/bars-glyph.tsx",
-          "type": "registry:component",
-          "target": "@components/indicator/bars-glyph.tsx"
-        },
-        {
-          "path": "packages/ui/src/components/glyph/glyph.tsx",
-          "type": "registry:component",
-          "target": "@components/glyph/glyph.tsx"
-        },
-        {
-          "path": "packages/ui/src/components/glyph/index.ts",
-          "type": "registry:component",
-          "target": "@components/glyph/index.ts"
-        },
-        {
-          "path": "packages/ui/src/lib/cn-tables.ts",
-          "type": "registry:lib",
-          "target": "@lib/cn-tables.ts"
-        },
-        {
-          "path": "packages/ui/src/lib/utils.ts",
-          "type": "registry:lib",
-          "target": "@lib/utils.ts"
-        }
-      ]
-    },
-    {
-      "name": "state-glyph",
-      "type": "registry:component",
-      "dependencies": ["cn@0.2.6"],
-      "files": [
-        {
-          "path": "packages/ui/src/components/indicator/state-glyph.tsx",
-          "type": "registry:component",
-          "target": "@components/indicator/state-glyph.tsx"
-        },
-        {
-          "path": "packages/ui/src/components/glyph/glyph.tsx",
-          "type": "registry:component",
-          "target": "@components/glyph/glyph.tsx"
-        },
-        {
-          "path": "packages/ui/src/components/glyph/index.ts",
-          "type": "registry:component",
-          "target": "@components/glyph/index.ts"
-        },
-        {
-          "path": "packages/ui/src/lib/cn-tables.ts",
-          "type": "registry:lib",
-          "target": "@lib/cn-tables.ts"
-        },
-        {
-          "path": "packages/ui/src/lib/utils.ts",
-          "type": "registry:lib",
-          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -1599,6 +1469,75 @@
           "path": "packages/ui/src/ui/tooltip.tsx",
           "type": "registry:ui",
           "target": "@ui/tooltip.tsx"
+        }
+      ]
+    },
+    {
+      "name": "bars-glyph",
+      "type": "registry:component",
+      "dependencies": ["cn@0.2.6"],
+      "files": [
+        {
+          "path": "packages/ui/src/components/bars-glyph/index.ts",
+          "type": "registry:component",
+          "target": "@components/bars-glyph/index.ts"
+        },
+        {
+          "path": "packages/ui/src/components/bars-glyph/bars-glyph.tsx",
+          "type": "registry:component",
+          "target": "@components/bars-glyph/bars-glyph.tsx"
+        },
+        {
+          "path": "packages/ui/src/components/glyph/glyph.tsx",
+          "type": "registry:component",
+          "target": "@components/glyph/glyph.tsx"
+        },
+        {
+          "path": "packages/ui/src/components/glyph/index.ts",
+          "type": "registry:component",
+          "target": "@components/glyph/index.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-tables.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-tables.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
+        }
+      ]
+    },
+    {
+      "name": "count",
+      "type": "registry:component",
+      "dependencies": ["class-variance-authority@0.7.1", "cn@0.2.6"],
+      "files": [
+        {
+          "path": "packages/ui/src/components/count/index.ts",
+          "type": "registry:component",
+          "target": "@components/count/index.ts"
+        },
+        {
+          "path": "packages/ui/src/components/count/count.tsx",
+          "type": "registry:component",
+          "target": "@components/count/count.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-tables.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-tables.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/typography.ts",
+          "type": "registry:lib",
+          "target": "@lib/typography.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
         }
       ]
     },
@@ -1684,6 +1623,43 @@
       ]
     },
     {
+      "name": "state-glyph",
+      "type": "registry:component",
+      "dependencies": ["cn@0.2.6"],
+      "files": [
+        {
+          "path": "packages/ui/src/components/state-glyph/index.ts",
+          "type": "registry:component",
+          "target": "@components/state-glyph/index.ts"
+        },
+        {
+          "path": "packages/ui/src/components/glyph/glyph.tsx",
+          "type": "registry:component",
+          "target": "@components/glyph/glyph.tsx"
+        },
+        {
+          "path": "packages/ui/src/components/glyph/index.ts",
+          "type": "registry:component",
+          "target": "@components/glyph/index.ts"
+        },
+        {
+          "path": "packages/ui/src/components/state-glyph/state-glyph.tsx",
+          "type": "registry:component",
+          "target": "@components/state-glyph/state-glyph.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-tables.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-tables.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
+        }
+      ]
+    },
+    {
       "name": "text",
       "type": "registry:component",
       "dependencies": ["@base-ui/react@1.9.0", "class-variance-authority@0.7.1", "cn@0.2.6"],
@@ -1702,6 +1678,43 @@
           "path": "packages/ui/src/lib/cn-tables.ts",
           "type": "registry:lib",
           "target": "@lib/cn-tables.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/typography.ts",
+          "type": "registry:lib",
+          "target": "@lib/typography.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
+        }
+      ]
+    },
+    {
+      "name": "time",
+      "type": "registry:component",
+      "dependencies": ["class-variance-authority@0.7.1", "cn@0.2.6"],
+      "files": [
+        {
+          "path": "packages/ui/src/components/time/index.ts",
+          "type": "registry:component",
+          "target": "@components/time/index.ts"
+        },
+        {
+          "path": "packages/ui/src/components/time/time.tsx",
+          "type": "registry:component",
+          "target": "@components/time/time.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-tables.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-tables.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/format.ts",
+          "type": "registry:lib",
+          "target": "@lib/format.ts"
         },
         {
           "path": "packages/ui/src/lib/typography.ts",
@@ -1872,9 +1885,14 @@
           "target": "@components/blocks/group-header/group-header.tsx"
         },
         {
-          "path": "packages/ui/src/components/value/count.tsx",
+          "path": "packages/ui/src/components/count/count.tsx",
           "type": "registry:component",
-          "target": "@components/value/count.tsx"
+          "target": "@components/count/count.tsx"
+        },
+        {
+          "path": "packages/ui/src/components/count/index.ts",
+          "type": "registry:component",
+          "target": "@components/count/index.ts"
         },
         {
           "path": "packages/ui/src/lib/cn-tables.ts",
@@ -2304,6 +2322,11 @@
           "target": "@lib/cn-tables.ts"
         },
         {
+          "path": "packages/ui/src/lib/modal-surface-context.ts",
+          "type": "registry:lib",
+          "target": "@lib/modal-surface-context.ts"
+        },
+        {
           "path": "packages/ui/src/lib/overlay-styles.ts",
           "type": "registry:lib",
           "target": "@lib/overlay-styles.ts"
@@ -2332,11 +2355,6 @@
           "path": "packages/ui/src/ui/kbd.tsx",
           "type": "registry:ui",
           "target": "@ui/kbd.tsx"
-        },
-        {
-          "path": "packages/ui/src/ui/modal-surface-context.tsx",
-          "type": "registry:ui",
-          "target": "@ui/modal-surface-context.tsx"
         },
         {
           "path": "packages/ui/src/ui/sheet.tsx",
@@ -2435,9 +2453,14 @@
           "target": "@components/blocks/view-header/view-header.tsx"
         },
         {
-          "path": "packages/ui/src/components/value/count.tsx",
+          "path": "packages/ui/src/components/count/count.tsx",
           "type": "registry:component",
-          "target": "@components/value/count.tsx"
+          "target": "@components/count/count.tsx"
+        },
+        {
+          "path": "packages/ui/src/components/count/index.ts",
+          "type": "registry:component",
+          "target": "@components/count/index.ts"
         },
         {
           "path": "packages/ui/src/lib/cn-tables.ts",

@@ -36,14 +36,6 @@ const CONSUMER_PROVIDED = new Set(["react", "react-dom"]);
 // Every folder but `lib` makes items.
 const SHADCN = new Map([
   ["ui", { type: "registry:ui", item: "registry:ui", at: "ui" }],
-  [
-    "components/value",
-    { type: "registry:component", item: "registry:component", at: "components/value" },
-  ],
-  [
-    "components/indicator",
-    { type: "registry:component", item: "registry:component", at: "components/indicator" },
-  ],
   ["components", { type: "registry:component", item: "registry:component", at: "components" }],
   // A block is a layout with words of its own: a consumer installs it and edits the copy.
   ["blocks", { type: "registry:component", item: "registry:block", at: "components/blocks" }],
