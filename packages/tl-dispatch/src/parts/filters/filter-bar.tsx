@@ -20,7 +20,7 @@ type PickerFieldExtras = Partial<Pick<FilterMenuField, "emptyMessage" | "error" 
  * sets, in its order; `chipOnly` are those another control sets, such as a link, whose chips
  * come first. The view keeps its own catalog commands, which open the picker and clear.
  */
-export function filterBar<A, R>({
+export function filterBar<A, R, K extends string>({
   picker,
   chipOnly = [],
   address,
@@ -29,7 +29,7 @@ export function filterBar<A, R>({
   end,
   extras = {},
 }: {
-  picker: readonly PickerFilter<A, R>[];
+  picker: readonly PickerFilter<A, R, K>[];
   chipOnly?: readonly Filter<A>[];
   address: A;
   /** The rows the values count: those every filter but the picker's and the search keeps,
@@ -38,8 +38,8 @@ export function filterBar<A, R>({
   write: (address: A) => void;
   /** At the right of the chips' row, such as Clear filters. */
   end?: ReactNode;
-  /** By the filter's key. */
-  extras?: Partial<Record<string, PickerFieldExtras>>;
+  /** By the filter's key, which must be a picker filter's. */
+  extras?: Partial<Record<NoInfer<K>, PickerFieldExtras>>;
 }): { fields: FilterMenuField[]; chips: ReactNode; clear: (() => void) | undefined } {
   const filters = [...chipOnly, ...picker];
   const active = activeFilters(filters, address);

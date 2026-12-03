@@ -155,7 +155,7 @@ export function useInboxBar({
       {/* Between Filter and Display, and only while the list holds a row it would mark (INB-90). */}
       <CommandButton
         commandId="inbox-bar.mark-all-read"
-        labelClassName="max-md:sr-only"
+        labelClassName={MENU_LABEL}
         size="sm"
         variant="ghost"
       />

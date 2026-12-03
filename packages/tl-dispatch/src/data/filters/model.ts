@@ -17,8 +17,10 @@ export interface Filter<A> {
 }
 
 /** A filter that the Filter picker sets: the reader ticks values, and each counts the rows `R`
- *  it would keep. The view gives how a row matches and counts, from its own logic. */
-export interface PickerFilter<A, R> extends Filter<A> {
+ *  it would keep. The view gives how a row matches and counts, from its own logic. `K` are the
+ *  view's keys, so what a view adds to a field names a filter it has. */
+export interface PickerFilter<A, R, K extends string = string> extends Filter<A> {
+  key: K;
   chosen(address: A): readonly string[];
   withChosen(address: A, chosen: readonly string[]): A;
   /** Whether the filter keeps a row under the address. */
@@ -32,10 +34,10 @@ export interface PickerFilter<A, R> extends Filter<A> {
 
 /** A picker filter whose chip names each value it holds, and whose × leaves it holding none,
  *  unless the filter gives its own. */
-export function pickerFilter<A, R>(
-  filter: Omit<PickerFilter<A, R>, "chipValues" | "cleared"> &
-    Partial<Pick<PickerFilter<A, R>, "chipValues" | "cleared">>
-): PickerFilter<A, R> {
+export function pickerFilter<A, R, K extends string = string>(
+  filter: Omit<PickerFilter<A, R, K>, "chipValues" | "cleared"> &
+    Partial<Pick<PickerFilter<A, R, K>, "chipValues" | "cleared">>
+): PickerFilter<A, R, K> {
   return {
     chipValues: (address) => filter.chosen(address).map((value) => filter.valueLabel(value)),
     cleared: (address) => filter.withChosen(address, []),

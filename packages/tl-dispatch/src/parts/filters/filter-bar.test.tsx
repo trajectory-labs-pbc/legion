@@ -14,7 +14,7 @@ interface Row {
   size: string;
 }
 const ROWS: Row[] = [{ size: "s" }, { size: "s" }, { size: "m" }];
-const size = pickerFilter<Address, Row>({
+const size = pickerFilter<Address, Row, "size">({
   key: "size",
   label: "Size",
   chosen: (address) => address.sizes ?? [],
@@ -36,7 +36,9 @@ const shop: Filter<Address> = {
   cleared: (address) => ({ ...address, shop: undefined }),
 };
 
-function barAt(address: Address, extras = {}) {
+type Extras = Parameters<typeof filterBar<Address, Row, "size">>[0]["extras"];
+
+function barAt(address: Address, extras: Extras = {}) {
   const written: Address[] = [];
   const bar = filterBar({
     picker: [size],
@@ -75,6 +77,12 @@ describe("a view's filter bar", () => {
     expect(field?.emptyMessage).toBe("Loading sizes…");
     field?.onOpen?.();
     expect(opened).toEqual(["size"]);
+  });
+
+  test("takes additions only for the keys of its picker filters", () => {
+    // @ts-expect-error a key no picker filter has, which the type check refuses
+    const { bar } = barAt({}, { colour: { emptyMessage: "No colour." } });
+    expect(bar.fields.map((field) => field.emptyMessage)).toEqual(["No matching size."]);
   });
 
   test("draws no chips and no Clear filters while no filter is on", () => {

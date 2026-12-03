@@ -18,7 +18,11 @@ import {
 } from "@/upstream/logic/inbox";
 import type { InboxListAddress } from "./list";
 
-type InboxPickerFilter = PickerFilter<InboxListAddress, InboxListRow>;
+type InboxPickerFilter = PickerFilter<
+  InboxListAddress,
+  InboxListRow,
+  InboxFilterField | "assignee"
+>;
 
 /** Who the list is for: no `?assignee=` is the reader alone, and an empty one everyone. */
 export const selectionOf = (address: InboxListAddress, viewer: string) =>
@@ -34,11 +38,11 @@ function projects(rows: readonly InboxListRow[], viewer: string): readonly strin
   return [...[...keys].sort((left, right) => left.localeCompare(right)), NO_FILTER_VALUE];
 }
 
-/** One of the address's four fields, with its fixed values or, for Project, the rows'. */
+/** One of the address's four fields, which lists the values `vocabulary` gives. */
 function fieldFilter(
   field: InboxFilterField,
   viewer: string,
-  fixed?: readonly string[]
+  vocabulary: (rows: readonly InboxListRow[]) => readonly string[]
 ): InboxPickerFilter {
   return pickerFilter({
     key: field,
@@ -52,7 +56,7 @@ function fieldFilter(
     },
     keeps: (row, address) => inFieldFilter(row, field, address.filters?.[field], viewer),
     counts: (rows, counted) => filterCounts(rows, field, counted, viewer),
-    vocabulary: (rows) => fixed ?? projects(rows, viewer),
+    vocabulary,
     valueLabel: (value) => dimensionValueLabel(field, value),
   });
 }
@@ -92,10 +96,10 @@ export const inboxPickerFilters = (
   viewer: string,
   people: readonly string[] = []
 ): InboxPickerFilter[] => [
-  fieldFilter("type", viewer, INBOX_TYPE_VALUES),
-  fieldFilter("priority", viewer, INBOX_PRIORITY_VALUES),
-  fieldFilter("urgency", viewer, INBOX_URGENCY_VALUES),
-  fieldFilter("project", viewer),
+  fieldFilter("type", viewer, () => INBOX_TYPE_VALUES),
+  fieldFilter("priority", viewer, () => INBOX_PRIORITY_VALUES),
+  fieldFilter("urgency", viewer, () => INBOX_URGENCY_VALUES),
+  fieldFilter("project", viewer, (rows) => projects(rows, viewer)),
   assigneeFilter(viewer, people),
 ];
 
