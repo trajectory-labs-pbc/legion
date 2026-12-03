@@ -206,7 +206,15 @@ export const APP_CONTEXTS = [
         icon: ChevronsDownIcon,
         group: COMMAND_GROUPS.list,
       },
-      // The list's one Filter picker (R10, LR9).
+    ],
+  },
+  {
+    // The Inbox header's controls, which the header registers, so they work on an empty list too.
+    name: "inbox-bar",
+    parent: "global",
+    scope: "inbox",
+    commands: [
+      // The one Filter picker (R10, LR9).
       {
         name: "filter",
         label: "Filter",
@@ -214,15 +222,6 @@ export const APP_CONTEXTS = [
         icon: ListFilterIcon,
         group: COMMAND_GROUPS.list,
       },
-    ],
-  },
-  {
-    // The Inbox header's controls beside the Filter picker, which the header registers, so they
-    // work on an empty list too.
-    name: "inbox-bar",
-    parent: "global",
-    scope: "inbox",
-    commands: [
       {
         name: "display",
         label: "Display",

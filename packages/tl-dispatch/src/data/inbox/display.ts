@@ -1,21 +1,18 @@
 import {
   DIMENSION_LABELS,
   INBOX_GROUP_BYS,
-  INBOX_SHOWS,
   INBOX_SORTS,
-  type InboxShow,
   type InboxSort,
   MARK_ALL_REFUSED_TEXT,
   MARK_ALL_STOPPED_TEXT,
   THREAD_ORDER_LABELS,
   THREAD_ORDERS,
-  type ThreadOrder,
   useMarkAllRead,
   useThreadOrder,
 } from "@/upstream/logic/inbox";
 import type { InboxGrouping, InboxList, InboxListAddress } from "./list";
 
-export { type ThreadOrder, useThreadOrder };
+export { useThreadOrder };
 
 /** One choice of a Display setting. */
 export interface DisplayChoice<T extends string> {
@@ -26,12 +23,6 @@ export interface DisplayChoice<T extends string> {
 const choices = <T extends string>(values: readonly T[], labels: Record<T, string>) =>
   values.map((value): DisplayChoice<T> => ({ value, label: labels[value] }));
 
-/** The choice a menu's `value` names, typed; none for a value the choices do not hold. */
-export const choiceOf = <T extends string>(
-  options: readonly DisplayChoice<T>[],
-  value: string
-): T | undefined => options.find((option) => option.value === value)?.value;
-
 /** Group by: the new default first, then each of upstream's groupings, named as its View menu
  *  names them (INB-86). */
 export const GROUP_CHOICES: readonly DisplayChoice<InboxGrouping>[] = [
@@ -41,20 +32,12 @@ export const GROUP_CHOICES: readonly DisplayChoice<InboxGrouping>[] = [
 
 export const SORT_CHOICES = choices(INBOX_SORTS, { ...DIMENSION_LABELS, newest: "Newest first" });
 
-export const SHOW_CHOICES = choices(INBOX_SHOWS, { dismissed: "Dismissed", inbox: "Inbox" });
-
 export const THREAD_ORDER_CHOICES = choices(THREAD_ORDERS, THREAD_ORDER_LABELS);
 
 /** The address with `sort`; the default, Newest first, leaves `?sort=` out. */
 export const withSort = (address: InboxListAddress, sort: InboxSort): InboxListAddress => ({
   ...address,
   sort: sort === "newest" ? undefined : sort,
-});
-
-/** The address showing `show`; the Inbox leaves `?show=` out. */
-export const withShow = (address: InboxListAddress, show: InboxShow): InboxListAddress => ({
-  ...address,
-  show: show === "dismissed" ? "dismissed" : undefined,
 });
 
 /** Mark all read over the list the view shows, as upstream's bar offers it (INB-90 to INB-93). */
@@ -81,11 +64,6 @@ export function useInboxMarkAll(
   return {
     offered,
     markAll,
-    failure:
-      failure === "refused"
-        ? MARK_ALL_REFUSED_TEXT
-        : failure === "stopped"
-          ? MARK_ALL_STOPPED_TEXT
-          : undefined,
+    failure: failure && { refused: MARK_ALL_REFUSED_TEXT, stopped: MARK_ALL_STOPPED_TEXT }[failure],
   };
 }

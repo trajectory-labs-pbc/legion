@@ -196,7 +196,7 @@ export function useInboxList(address: InboxListAddress): Read<InboxList> {
   const list = inboxList({
     asks: asks.data,
     threads: threadsShown && threads.state === "ready" ? (threads.data.rows ?? []) : [],
-    ...(threadsShown && threads.state === "ready" ? { asOf: threads.data.as_of } : {}),
+    asOf: threadsShown && threads.state === "ready" ? threads.data.as_of : undefined,
     address,
     viewer: session.data.login,
     now: Date.now(),

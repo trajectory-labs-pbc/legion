@@ -8,7 +8,6 @@ import {
   INBOX_PRIORITY_VALUES,
   INBOX_TYPE_VALUES,
   INBOX_URGENCY_VALUES,
-  type InboxFilterField,
   type InboxListRow,
   inAssigneeFilter,
   inFieldFilter,
@@ -98,8 +97,7 @@ function matchesOthers(
 ): boolean {
   return (
     INBOX_FILTER_FIELDS.every(
-      (other: InboxFilterField) =>
-        other === field || inFieldFilter(row, other, address.filters?.[other], viewer)
+      (other) => other === field || inFieldFilter(row, other, address.filters?.[other], viewer)
     ) &&
     (field === "assignee" || inAssigneeFilter(row, selectionOf(address, viewer), viewer))
   );

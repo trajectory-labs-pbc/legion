@@ -80,7 +80,7 @@ describe("the Filter picker's values", () => {
   test("INB-339 an ask counts under the person Dispatch resolved it to, and under Unassigned with nobody", () => {
     const candidates = [
       row("held", "WEB-4", { waiting_on_person: "someone" }),
-      row("nobody", "WEB-5", { waiting_on_person: null }),
+      row("nobody", "WEB-5", { waiting_on_person: undefined }),
     ];
     const counts = pickerValues({
       field: "assignee",

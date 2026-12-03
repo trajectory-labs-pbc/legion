@@ -181,7 +181,7 @@ Pinned by name: none.
 
 | Region | Rebuilt |
 | --- | --- |
-| Filter bar and View menu | yes |
+| Filter bar and View menu | no |
 
 View files: `features/inbox/InboxBar.tsx`, `features/inbox/ViewMenu.tsx`, `features/inbox/AssigneeFilter.tsx`.
 Pinned by name: none.
@@ -198,7 +198,7 @@ Pinned by name: none.
 | INB-81 | Filter bar and View menu | The people search says "Loading people…" while the read is out and "No matching person." when it matches nobody; a failed read says "Could not load the people list." and the filter keeps working from the address; a selected person not in the list is still a row. | | |
 | INB-82 | Filter bar and View menu | Picking another person lists their questions under "Waiting on a person". | | |
 | INB-83 | Filter bar and View menu | Each active filter is a removable token ("Priority: P1 ×", "Assignee: everyone ×"); a click removes that one value. | changed | R10 (rule FO3): a chip shows only for a filter that is set, as "field \| operator \| value \| ×". |
-| INB-84 | Filter bar and View menu | The `?agent=` token reads "Asks from <agent> · clear" (with " waiting on you" under `?section=needs-you`); a click clears the agent and keeps assignee, item and search. The clear is a link, so it pushes a history entry, and that entry keeps the mark that the reading column chose the row by itself. | changed | R10 (rule FO3): the agent filter shows as a chip, "field \| operator \| value \| ×". |
+| INB-84 | Filter bar and View menu | The `?agent=` token reads "Asks from <agent> · clear" (with " waiting on you" under `?section=needs-you`); a click clears the agent and keeps assignee, item and search. The clear is a link, so it pushes a history entry, and that entry keeps the mark that the reading column chose the row by itself. | changed | R10 (rule FO3): the agent filter shows as a chip, "field \| operator \| value \| ×". Its × removes the agent filter alone, as each chip's does, and replaces the history entry, as each filter write does. |
 | INB-85 | Filter bar and View menu | "Clear filters" appears with any token and clears the agent, the section, the four fields and the assignee filter (back to the reader's own list). Sort, group, show and search stay. | changed | R10: Clear filters (`Alt+Shift+F`) follows the chips. |
 | INB-86 | Filter bar and View menu | "View" at the right opens a menu with four radio sections: Sort by (Newest first, Priority, Urgency, Type, Project, Assignee), Group by (Priority, Urgency, Type, Project, Assignee, Waiting on, None), Show (Inbox, Dismissed) and Thread order (Oldest first, Newest first). | changed | R3: the View menu becomes Display. Its Group by keeps each of upstream's groupings, and with no `?group=` the list shows the new default grouping. |
 | INB-87 | Filter bar and View menu | The View menu closes on Escape (focus back to View), on a press outside it, and on its trigger. | | |

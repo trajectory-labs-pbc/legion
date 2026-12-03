@@ -4,21 +4,19 @@ import { FilterMenu, type FilterMenuField } from "@legion/ui/blocks/filter-menu"
 import { Button } from "@legion/ui/components/button";
 import { Text } from "@legion/ui/components/text";
 import { ListFilterIcon, SlidersHorizontalIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 import { defineActions } from "@/commands/actions";
 import { appCatalog } from "@/commands/app-catalog";
 import { CommandButton } from "@/commands/command-button";
 import { useRegisterCommands } from "@/commands/use-register-commands";
 import {
-  choiceOf,
+  type DisplayChoice,
   GROUP_CHOICES,
-  SHOW_CHOICES,
   SORT_CHOICES,
   THREAD_ORDER_CHOICES,
   useInboxMarkAll,
   useThreadOrder,
-  withShow,
   withSort,
 } from "@/data/inbox/display";
 import {
@@ -39,46 +37,65 @@ const useBarActions = defineActions(
   "inbox-bar",
   ({
     shown,
+    openFilter,
     openDisplay,
     markAll,
     clearFilters,
   }: {
     shown: boolean;
+    openFilter: () => void;
     openDisplay: () => void;
     markAll: (() => void) | undefined;
     clearFilters: (() => void) | undefined;
   }) => ({
+    filter: { enabled: shown, run: openFilter },
     display: { enabled: shown, run: openDisplay },
     "mark-all-read": { enabled: shown && markAll !== undefined, run: () => markAll?.() },
     "clear-filters": { enabled: shown && clearFilters !== undefined, run: () => clearFilters?.() },
   })
 );
 
+/** A Display setting whose choice is one of `options`; a value they do not hold does nothing. */
+const setting = <T extends string>(
+  id: string,
+  label: string,
+  value: T,
+  options: readonly DisplayChoice<T>[],
+  apply: (value: T) => void
+): DisplaySetting => ({
+  id,
+  label,
+  value,
+  options,
+  onChange: (next) => {
+    const choice = options.find((option) => option.value === next);
+    if (choice !== undefined) apply(choice.value);
+  },
+});
+
 /** The Inbox header's controls and the chips' row under it, with what opens the Filter picker. */
 export interface InboxBar {
   controls: ReactNode;
   /** Nothing while no filter is set (R10). */
   chips: ReactNode;
-  openFilter: () => void;
 }
 
 /**
  * The Inbox's Filter picker, Mark all read and Display, after the header's tabs, and the chips
  * of the set filters with Clear filters (R10). `shown` is false while a row is read in the list's
- * place, which hides the header: then `Shift+V`, `Alt+U` and `Alt+Shift+F` stay the browser's.
+ * place, which hides the header: then `f`, `Shift+V`, `Alt+U` and `Alt+Shift+F` stay the
+ * browser's. Display offers no Show until the Dismissed view lists its rows (INB-89).
  * The two menus' open state is this component's, so a reload closes them.
  */
 export function useInboxBar({
   address,
   list,
   viewer,
-  agentName,
   shown,
 }: {
   address: InboxListAddress;
   list: InboxList | undefined;
   viewer: string | undefined;
-  agentName: string | undefined;
   shown: boolean;
 }): InboxBar {
   const [filterOpen, setFilterOpen] = useState(false);
@@ -86,22 +103,35 @@ export function useInboxBar({
   // The people are read on the first open of the assignee's values, then kept (INB-80).
   const [peopleWanted, setPeopleWanted] = useState(false);
   const people = useInboxPeople(peopleWanted);
+  // What a key opened a menu from, such as a row, which Escape gives the focus back to (R10).
+  const opener = useRef<HTMLElement | null>(null);
+  const openByKey = (open: (next: boolean) => void) => () => {
+    const from = document.activeElement;
+    opener.current = from instanceof HTMLElement && from !== document.body ? from : null;
+    open(true);
+  };
+  const openByPointer = (open: (next: boolean) => void) => (next: boolean) => {
+    if (next) opener.current = null;
+    open(next);
+  };
   const filter = useInboxFilter();
   const markAll = useInboxMarkAll(list, address);
   const [threadOrder, setThreadOrder] = useThreadOrder();
-  const chips = viewer === undefined ? [] : inboxChips(address, viewer, agentName);
+  const chips = viewer === undefined ? [] : inboxChips(address, viewer, list?.agentName);
   useRegisterCommands(
     appCatalog,
     "inbox-bar",
     useBarActions({
       shown,
-      openDisplay: () => setDisplayOpen(true),
+      openFilter: openByKey(setFilterOpen),
+      openDisplay: openByKey(setDisplayOpen),
       markAll: markAll.offered ? markAll.markAll : undefined,
       clearFilters: chips.length === 0 ? undefined : () => filter(withoutFilters(address)),
     })
   );
+  // The values are counted only while the picker is open.
   const fields =
-    viewer === undefined
+    viewer === undefined || !filterOpen
       ? []
       : PICKER_FIELDS.map((field): FilterMenuField => {
           const label = PICKER_LABELS[field];
@@ -133,50 +163,16 @@ export function useInboxBar({
             onOpen: () => setPeopleWanted(true),
           };
         });
-  // Each choice comes from the menu's own options, so `choiceOf` finds it.
   const settings: DisplaySetting[] = [
-    {
-      id: "group",
-      label: "Group by",
-      value: address.group,
-      options: GROUP_CHOICES,
-      onChange: (value) => {
-        const group = choiceOf(GROUP_CHOICES, value);
-        if (group !== undefined) filter({ ...address, group });
-      },
-    },
-    {
-      id: "sort",
-      label: "Sort by",
-      value: address.sort ?? "newest",
-      options: SORT_CHOICES,
-      onChange: (value) => {
-        const sort = choiceOf(SORT_CHOICES, value);
-        if (sort !== undefined) filter(withSort(address, sort));
-      },
-    },
-    {
-      id: "show",
-      label: "Show",
-      value: address.show ?? "inbox",
-      options: SHOW_CHOICES,
-      onChange: (value) => {
-        const show = choiceOf(SHOW_CHOICES, value);
-        if (show !== undefined) filter(withShow(address, show));
-      },
-    },
-    {
-      id: "thread-order",
-      label: "Thread order",
-      value: threadOrder,
-      options: THREAD_ORDER_CHOICES,
-      onChange: (value) => {
-        const order = choiceOf(THREAD_ORDER_CHOICES, value);
-        if (order !== undefined) setThreadOrder(order);
-      },
-    },
+    setting("group", "Group by", address.group, GROUP_CHOICES, (group) =>
+      filter({ ...address, group })
+    ),
+    setting("sort", "Sort by", address.sort ?? "newest", SORT_CHOICES, (sort) =>
+      filter(withSort(address, sort))
+    ),
+    setting("thread-order", "Thread order", threadOrder, THREAD_ORDER_CHOICES, setThreadOrder),
   ];
-  // Below 768 px a menu button shows its icon, and its label stays its name.
+  // Below 768 px a header button shows its icon, and its label stays its name.
   const menuButton = (label: string, icon: ReactNode) => (
     <Button size="sm" variant="ghost">
       {icon}
@@ -184,23 +180,30 @@ export function useInboxBar({
     </Button>
   );
   const controls = (
-    <div className="flex shrink-0 items-center gap-1">
+    <div className="flex min-w-0 items-center gap-1">
       <FilterMenu
         fields={fields}
-        onOpenChange={setFilterOpen}
+        onOpenChange={openByPointer(setFilterOpen)}
         open={filterOpen}
+        returnFocusTo={() => opener.current}
         trigger={menuButton("Filter", <ListFilterIcon aria-hidden data-icon="inline-start" />)}
       />
       {/* Between Filter and Display, and only while the list holds a row it would mark (INB-90). */}
-      <CommandButton commandId="inbox-bar.mark-all-read" size="sm" variant="ghost" />
+      <CommandButton
+        commandId="inbox-bar.mark-all-read"
+        labelClassName="max-md:sr-only"
+        size="sm"
+        variant="ghost"
+      />
       {markAll.failure === undefined ? null : (
-        <Text className="truncate" render={<p />} role="alert" size="caption" tone="muted">
+        <Text className="min-w-0 truncate" render={<p />} role="alert" size="caption" tone="muted">
           {markAll.failure}
         </Text>
       )}
       <DisplayMenu
-        onOpenChange={setDisplayOpen}
+        onOpenChange={openByPointer(setDisplayOpen)}
         open={displayOpen}
+        returnFocusTo={() => opener.current}
         settings={settings}
         trigger={menuButton(
           "Display",
@@ -227,6 +230,5 @@ export function useInboxBar({
           ))}
         </FilterChips>
       ),
-    openFilter: () => setFilterOpen(true),
   };
 }

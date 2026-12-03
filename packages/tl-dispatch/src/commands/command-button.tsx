@@ -12,6 +12,8 @@ export interface CommandButtonProps extends Omit<ButtonProps, "onClick" | "child
   showIfDisabled?: boolean;
   /** Where the tooltip opens; the top unless the button sits on an edge, as the sidebar's do. */
   tooltipSide?: HotkeyTooltipProps["side"];
+  /** Classes of the label, such as `max-md:sr-only` to show the icon alone on a phone. */
+  labelClassName?: string;
 }
 
 /** A destructive command draws as one; an icon-only button is ghost; any other is outline. */
@@ -28,6 +30,7 @@ export function CommandButton({
   variant,
   showIfDisabled = false,
   tooltipSide,
+  labelClassName,
   ...rest
 }: CommandButtonProps) {
   const view = useCommand(commandId);
@@ -49,7 +52,7 @@ export function CommandButton({
         {Icon === undefined ? null : (
           <Icon aria-hidden data-icon={onlyIcon ? undefined : "inline-start"} />
         )}
-        {onlyIcon ? null : <span>{shown}</span>}
+        {onlyIcon ? null : <span className={labelClassName}>{shown}</span>}
       </Button>
     </HotkeyTooltip>
   );

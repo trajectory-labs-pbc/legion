@@ -118,6 +118,18 @@ describe("the Filter picker", () => {
       expect(press(appKeymap, "f", {}, row ?? undefined)).toBe(true);
     });
     await waitFor(() => fieldSearch() !== null);
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => fieldSearch() === null);
+    expect(document.activeElement).toBe(row);
+  });
+
+  test("INB-74 f opens the picker on a list that no row matches", async () => {
+    await draw("/?priority=P0");
+    await screen.findByText("Nothing matches this filter");
+    settle(() => {
+      expect(press(appKeymap, "f", {})).toBe(true);
+    });
+    await waitFor(() => fieldSearch() !== null);
   });
 
   test("INB-77 only one of the header's menus is open at a time", async () => {
@@ -149,7 +161,7 @@ describe("the Filter picker", () => {
     await userEvent.click(button("Filter"));
     await userEvent.click(item("Urgency"));
     const fold = await screen.findByRole("menuitem", {
-      name: /^Show \d+ options with no matches$/,
+      name: /^Show \d+ options? with no matches$/,
     });
     expect(screen.queryByRole("menuitemcheckbox", { name: "Low" })).toBeNull();
     await userEvent.click(fold);
@@ -300,17 +312,6 @@ describe("Display", () => {
     expect(kept[0]).toContain("reader");
   });
 
-  test("INB-89 Show › Dismissed opens the Dismissed view, which lists no ask", async () => {
-    await draw("/");
-    await userEvent.click(button("Display"));
-    await userEvent.click(item(/^Show/));
-    await userEvent.click(await radio("Dismissed"));
-    expect(params().get("show")).toBe("dismissed");
-    await waitFor(() => screen.queryByText("Which release path?") === null);
-  });
-});
-
-describe("Mark all read", () => {
   test("INB-90 shows only while the list holds an unread thread and no text is typed", async () => {
     const offered = () => screen.queryByRole("button", { name: "Mark all read" }) !== null;
     await draw("/");

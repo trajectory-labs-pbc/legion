@@ -126,7 +126,6 @@ export function InboxView({
     address,
     list: list.state === "ready" ? list.data : undefined,
     viewer,
-    agentName: list.state === "ready" ? list.data.agentName : undefined,
     shown: layout !== "in-place",
   });
   const fills = useInboxFillsWindow();
@@ -202,7 +201,6 @@ export function InboxView({
               bands={bands}
               grouping={address.group}
               list={list.data}
-              onFilter={bar.openFilter}
               pane={listPane}
               selection={pane}
             />

@@ -539,6 +539,15 @@ test("INB-74 INB-83 INB-87 the header's Filter, its chip, Display and Clear filt
   await keep(page, testInfo, "display-1440");
   await page.keyboard.press("Escape");
   await expect(menus).toHaveCount(0);
+  // Opened by a key from a row, Filter gives the focus back to that row.
+  const first = rows.first();
+  await first.click();
+  await first.focus();
+  await page.keyboard.press("f");
+  await expect(page.getByRole("searchbox", { name: "Search fields" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menus).toHaveCount(0);
+  await expect(first).toBeFocused();
   await page.keyboard.press("Alt+Shift+F");
   await expect(chip).toHaveCount(0);
   await expect(page).not.toHaveURL(/[?&]type=/);
