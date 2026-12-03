@@ -32,14 +32,22 @@ export const APP_CONTEXTS = [
     parent: null,
     scope: "global",
     commands: [
-      // Both keys open the same palette; a slash typed into a field stays a slash.
       {
         name: "search",
         label: "Search or run commands",
-        keys: ["$mod+k", "/"],
+        keys: ["$mod+k"],
         icon: SearchIcon,
         inEditable: true,
         // The palette does not list the key that opens it.
+        hideFrom: ["palette"],
+      },
+      // The page's search box where it has one, else the palette (R9), under upstream's label; a
+      // slash typed into a field stays a slash.
+      {
+        name: "search-list",
+        label: "Search",
+        keys: ["/"],
+        icon: SearchIcon,
         hideFrom: ["palette"],
       },
       {
@@ -105,6 +113,27 @@ export const APP_CONTEXTS = [
       { name: "sign-out", label: "Sign out", icon: LogOutIcon },
       // Opens the dialog that lists every flag of the fork's app (R16).
       { name: "flags", label: "Flags", icon: FlagIcon, group: COMMAND_GROUPS.layout },
+    ],
+  },
+  {
+    // A list's search box, which `SearchBox` registers: one on a page at most.
+    name: "search-box",
+    parent: "global",
+    scope: "global",
+    commands: [
+      // What `/` runs while a box is mounted (R9).
+      {
+        name: "focus-search",
+        label: "Search",
+        hideFrom: ["palette", "sheet"],
+      },
+      {
+        name: "leave-search",
+        label: "Clear or leave search",
+        keys: ["Escape"],
+        inEditable: true,
+        hideFrom: ["palette", "sheet"],
+      },
     ],
   },
   {

@@ -20,7 +20,7 @@ import { useSession } from "@/data/session";
 import { useInboxAddress } from "@/navigation/hooks";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
-import type { ListPane } from "@/parts/list";
+import { type ListPane, ROW_FOCUS } from "@/parts/list";
 import { ReadingSplit } from "@/parts/reading-split";
 import { SPLIT_VIEW_QUERY, useInboxFillsWindow } from "@/parts/split-view";
 import { ViewHeader } from "@/parts/view-header";
@@ -29,6 +29,7 @@ import { emptyList } from "./empty-list";
 import { InPlaceReading } from "./in-place";
 import { InboxGroups, useInboxBands } from "./list";
 import { InboxListBoundary, useHeldInboxList } from "./list-states";
+import { InboxSearch } from "./search";
 
 /** The reading pane's id, which the line beside it controls. */
 const PANE_ID = "inbox-pane";
@@ -120,6 +121,9 @@ export function InboxView({
     pane.subject === undefined ? "list" : paneShown ? "beside" : "in-place";
   if (rowLeft && (paneShown || layout === "in-place")) setRowLeft(false);
   const fills = useInboxFillsWindow();
+  // Back to the row: the one the pane reads, else the list's first.
+  const leaveSearch = () =>
+    (pane.selectedRow() ?? listRef.current?.querySelector<HTMLElement>(ROW_FOCUS))?.focus();
   const paneKeys = {
     step: pane.step,
     canStep: pane.canStep,
@@ -190,7 +194,17 @@ export function InboxView({
   );
   return (
     <section className="flex min-h-0 flex-1 flex-col">
-      {layout === "in-place" ? null : <ViewHeader tabs={TABS} title="Inbox" />}
+      {layout === "in-place" ? null : (
+        <>
+          {/* On a phone the tabs fill the header's row, so the box wraps to a line of its own. */}
+          <ViewHeader
+            end={<InboxSearch address={address} onLeave={leaveSearch} />}
+            endWraps
+            tabs={TABS}
+            title="Inbox"
+          />
+        </>
+      )}
       {/* Always drawn, and empty while there is nothing to say, so a screen reader hears the
           line as it appears; empty, it takes no room. */}
       <Text

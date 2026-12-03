@@ -71,17 +71,12 @@ function shellBindings(): ShellBinding[] {
 
 /**
  * The fork's deliberate differences from upstream's global bindings, by upstream's binding id:
- * `/` joins Ctrl K as one search command, `[` also folds the sidebar, and two labels change.
+ * `/` is a command of its own, which the page's search box takes where it has one (R9), `[`
+ * also folds the sidebar, and two labels change.
  */
 const OURS: Readonly<Record<string, Partial<ShellBinding>>> = {
-  "global.search": { keys: ["$mod+k", "/"], label: "Search or run commands" },
-  "global.search-only": {
-    id: "global.search",
-    keys: ["$mod+k", "/"],
-    label: "Search or run commands",
-    inEditable: true,
-    palette: false,
-  },
+  "global.search": { label: "Search or run commands" },
+  "global.search-only": { id: "global.search-list" },
   "global.help": { label: "Show keyboard shortcuts" },
   "global.inbox-drawer": { label: "Peek inbox" },
   "global.toggle-sidebar": { keys: ["Shift+S", "["] },
@@ -105,7 +100,7 @@ describe("the app's catalog", () => {
   });
 
   test("adds only the frame's own: a G chord for each page upstream gives none, and palette rows", () => {
-    const live = new Set(shellBindings().map((binding) => binding.id));
+    const live = new Set(shellBindings().map((binding) => OURS[binding.id]?.id ?? binding.id));
     const added = appCatalog.commandsOf("global").filter((command) => !live.has(command.id));
     expect(added.map((command) => `${command.id} ${command.keys?.join() ?? ""}`)).toEqual([
       "global.go-priorities g o",

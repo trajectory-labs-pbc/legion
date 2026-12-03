@@ -65,7 +65,7 @@ The app compiles the catalog to upstream's key engine (`@upstream-dispatch/featu
 - An overlay is one of three kinds. A `passthrough` one lets the global commands run: a popup with the `data-global-keys` attribute, as the navigation drawer's has. An `alert-dialog` stops every command. Any other stops all but the `under-all` ones.
 - `overlays: "under-all"` lets a global command run under every overlay but an alert dialog. No command of the catalog runs while one of upstream's own dialogs is open. `help` (`?`) uses it.
 - Never turn a command off in a component by checking focus or DOM roles: the engine does it once, for every command. Never deactivate a scope when an overlay opens. Closing the overlay brings the scope back, and focus returns to where it was.
-- The one exception is a list's keys that move by the focus (the arrows only while it is in the list, Escape back to a row): `parts/list` reads the focus in `when`, at the press. Never copy the focus into state for `enabled`: a removed node fires no `focusout`, so the copy goes stale. It holds until shared list commands in `src/commands` take these keys.
+- The exceptions are the keys that move by the focus: a list's (the arrows only while it is in the list, Escape back to a row), which `parts/list` reads in `when`, and the search box's Escape, which `parts/search-box` reads in `when`, each at the press. Never copy the focus into state for `enabled`: a removed node fires no `focusout`, so the copy goes stale. It holds until shared list commands in `src/commands` take these keys.
 - A key that a focused text control takes (letters, `/`) does not fire there. `inEditable: true` is for the few commands that must, such as `$mod+k`.
 
 ## The shortcuts sheet
