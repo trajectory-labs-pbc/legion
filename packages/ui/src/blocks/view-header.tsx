@@ -4,10 +4,10 @@ import { cn, isDrawn } from "#registry/legion/lib/utils";
 import { Count } from "#registry/legion/ui/count";
 import { SurfaceTitle } from "#registry/legion/ui/heading";
 
-/** A view's one header row, 44 px with a line under it (FR3): at the left the frame's control, the
- *  title, its count, the view's tabs and its controls; at the right the view's controls. With `endWraps`, below
- *  768 px `end` takes a full-width line of its own under the row, as the same elements. With
- *  `titleHidden`, the h1 is read out and not drawn, as where the first tab names the page. */
+/** A view's one header row, 44 px with a line under it (FR3): at the left `start`, the title, its
+ *  count, `tabs`, then `controls`; at the right `end`. With `endWraps`, below 768 px `end` takes a
+ *  full-width line of its own under the row, as the same elements. With `titleHidden`, the h1 is
+ *  read out and not drawn, as where the first tab names the page. */
 function ViewHeader({
   title,
   titleHidden = false,

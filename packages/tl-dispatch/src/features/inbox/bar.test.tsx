@@ -132,6 +132,24 @@ describe("the Filter picker", () => {
     await waitFor(() => fieldSearch() !== null);
   });
 
+  test("INB-74 when a filter takes the row off the page, Escape gives the focus to Filter", async () => {
+    await draw("/");
+    const row = document.querySelector<HTMLElement>('[data-inbox-row="mine"]');
+    settle(() => row?.focus());
+    settle(() => {
+      expect(press(appKeymap, "f", {}, row ?? undefined)).toBe(true);
+    });
+    await waitFor(() => fieldSearch() !== null);
+    await userEvent.keyboard("urg{ArrowDown}{ArrowRight}");
+    // Low holds no row, so it is folded until the search names it.
+    await userEvent.type(await screen.findByRole("searchbox", { name: "Search urgency" }), "low");
+    await userEvent.click(await screen.findByRole("menuitemcheckbox", { name: /^Low/ }));
+    await waitFor(() => document.querySelector('[data-inbox-row="mine"]') === null);
+    await userEvent.keyboard("{Escape}{Escape}");
+    await waitFor(() => fieldSearch() === null);
+    expect(document.activeElement).toBe(button("Filter"));
+  });
+
   test("INB-77 only one of the header's menus is open at a time", async () => {
     await draw("/");
     await userEvent.click(button("Filter"));

@@ -554,4 +554,13 @@ test("INB-74 INB-83 INB-87 the header's Filter, its chip, Display and Clear filt
   await page.keyboard.press("Alt+Shift+F");
   await expect(chip).toHaveCount(0);
   await expect(page).not.toHaveURL(/[?&]type=/);
+  // Below 1024 px the open row takes the header's place; a picker open then is closed when the
+  // header comes back.
+  await page.getByRole("button", { exact: true, name: "Filter" }).click();
+  await expect(menus).toHaveCount(1);
+  await page.setViewportSize({ height: 900, width: 900 });
+  await expect(page.getByRole("heading", { name: "Inbox" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Back to the Inbox list" }).click();
+  await expect(page.getByRole("button", { exact: true, name: "Filter" })).toBeVisible();
+  await expect(menus).toHaveCount(0);
 });

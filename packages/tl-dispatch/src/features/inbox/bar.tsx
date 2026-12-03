@@ -113,6 +113,13 @@ export function useInboxBar({
     if (next) opener.current = null;
     open(next);
   };
+  // A row a filter took off the page cannot take the focus; the menu's button takes it then.
+  const returnFocus = () => (opener.current?.isConnected ? opener.current : null);
+  // The menus close with the header, so they never open again on their own when it comes back.
+  if (!shown && (filterOpen || displayOpen)) {
+    setFilterOpen(false);
+    setDisplayOpen(false);
+  }
   const filter = useInboxFilter();
   const markAll = useInboxMarkAll(list, address);
   const [threadOrder, setThreadOrder] = useThreadOrder();
@@ -182,12 +189,12 @@ export function useInboxBar({
     );
   };
   const controls = (
-    <div className="flex min-w-0 items-center gap-1">
+    <>
       <FilterMenu
         fields={fields}
         onOpenChange={openByPointer(setFilterOpen)}
         open={filterOpen}
-        returnFocusTo={() => opener.current}
+        returnFocusTo={returnFocus}
         trigger={menuButton("inbox-bar.filter")}
       />
       {/* Between Filter and Display, and only while the list holds a row it would mark (INB-90). */}
@@ -205,11 +212,11 @@ export function useInboxBar({
       <DisplayMenu
         onOpenChange={openByPointer(setDisplayOpen)}
         open={displayOpen}
-        returnFocusTo={() => opener.current}
+        returnFocusTo={returnFocus}
         settings={settings}
         trigger={menuButton("inbox-bar.display")}
       />
-    </div>
+    </>
   );
   return {
     controls,

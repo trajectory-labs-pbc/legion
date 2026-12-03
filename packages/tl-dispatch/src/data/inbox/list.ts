@@ -120,17 +120,15 @@ export function inboxList({
   viewer,
   now,
   nameAgent,
-  asOf,
 }: {
   asks: readonly InboxRow[];
   threads: readonly MyReplyRow[];
-  asOf?: string;
   address: InboxListAddress;
   /** The signed-in person's login. */
   viewer: string;
   now: number;
   nameAgent: NameAgent;
-}): InboxList {
+}): Omit<InboxList, "asOf"> {
   const { agent, section } = address;
   const fromAgent = asks.filter(
     (ask) => agent === undefined || (ask.author.kind === "session" && ask.author.id === agent)
@@ -159,7 +157,6 @@ export function inboxList({
   return {
     candidates,
     rows: sorted,
-    asOf,
     inInbox: (id) =>
       asks.some((ask) => rowId({ kind: "ask", ask }) === id) ||
       threads.some((thread) => rowId({ kind: "thread", thread }) === id),
@@ -201,7 +198,6 @@ export function useInboxList(address: InboxListAddress): Read<InboxList> {
   const list = inboxList({
     asks: asks.data,
     threads: shownThreads?.rows ?? [],
-    asOf: shownThreads?.as_of,
     address,
     viewer: session.data.login,
     now: Date.now(),
@@ -209,7 +205,7 @@ export function useInboxList(address: InboxListAddress): Read<InboxList> {
   });
   return {
     state: "ready",
-    data: list,
+    data: { ...list, asOf: shownThreads?.as_of },
     refreshError: reads
       .map((read) => (read.state === "ready" ? read.refreshError : undefined))
       .find((error) => error !== undefined),

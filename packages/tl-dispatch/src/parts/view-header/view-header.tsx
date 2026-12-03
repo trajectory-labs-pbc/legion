@@ -54,8 +54,8 @@ export function ViewHeader({
           </nav>
         )
       }
-      // When the first tab repeats the title, the tab shows it; the h1 keeps it for readers.
       title={title}
+      // When the first tab repeats the title, the tab shows it; the h1 keeps it for readers.
       titleHidden={tabs[0]?.label === title}
     />
   );
