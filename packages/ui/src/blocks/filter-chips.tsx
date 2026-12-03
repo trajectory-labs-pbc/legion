@@ -5,18 +5,19 @@ import { textVariants } from "#registry/legion/lib/typography";
 import { cn, isDrawn } from "#registry/legion/lib/utils";
 import { Button } from "#registry/legion/ui/button";
 
-/** One set filter as a chip that reads `field | operator | value | ×` (LR9). */
+/** One set filter as a chip that reads `field | operator | values | ×` (LR9): "is" for one
+ *  value, "is any of" for more. */
 function FilterChip({
   field,
-  operator,
-  value,
+  values,
   onRemove,
 }: {
   field: string;
-  operator: string;
-  value: string;
+  values: readonly string[];
   onRemove: () => void;
 }) {
+  const operator = values.length > 1 ? "is any of" : "is";
+  const value = values.join(", ");
   return (
     <span
       className={cn(

@@ -1,5 +1,5 @@
 import { Button, type ButtonProps } from "@legion/ui/components/button";
-import type { CommandId } from "./app-catalog";
+import { appCatalog, type CommandId } from "./app-catalog";
 import { type CommandView, commandStore } from "./command-store";
 import { HotkeyTooltip, type HotkeyTooltipProps } from "./hotkey-tooltip";
 import { useCommand } from "./use-command";
@@ -55,5 +55,20 @@ export function CommandButton({
         {onlyIcon ? null : <span className={labelClassName}>{shown}</span>}
       </Button>
     </HotkeyTooltip>
+  );
+}
+
+/**
+ * The button that opens a command's menu, such as a header's Filter: its label and icon are the
+ * command's, and the menu's trigger renders it, so it runs nothing itself and carries no key
+ * tooltip. The command opens the menu by its key. `labelClassName` is as for `CommandButton`.
+ */
+export function commandMenuTrigger(commandId: CommandId, labelClassName?: string) {
+  const { label, icon: Icon } = appCatalog.command(commandId);
+  return (
+    <Button size="sm" variant="ghost">
+      {Icon === undefined ? null : <Icon aria-hidden data-icon="inline-start" />}
+      <span className={labelClassName}>{label}</span>
+    </Button>
   );
 }

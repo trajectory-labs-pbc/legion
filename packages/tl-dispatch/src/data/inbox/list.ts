@@ -4,13 +4,10 @@ import {
   GROUP_PAGE,
   type GroupingContext,
   group,
-  INBOX_FILTER_FIELDS,
   type InboxGroup,
   type InboxGroupBy,
   type InboxListRow,
   type InboxRoute,
-  inAssigneeFilter,
-  inFieldFilter,
   isOwnList,
   LATER_GROUP_KEY,
   matchesInboxSearch,
@@ -19,10 +16,12 @@ import {
   sectionTitles,
   sortRows,
 } from "@/upstream/logic/inbox";
+import { keepsRow } from "../filters/model";
 import type { Read } from "../read";
 import { failedTogether } from "../read-join";
 import { isPerson, useSession } from "../session";
 import { searchWordsOf } from "./empty-list";
+import { inboxPickerFilters, selectionOf } from "./filters";
 import { useInboxAsks, useInboxThreads } from "./reads";
 
 export type { InboxGroup } from "@/upstream/logic/inbox";
@@ -105,10 +104,6 @@ function needsYouGroups(rows: readonly InboxListRow[], context: GroupingContext)
   ];
 }
 
-/** Who the list is for: no `?assignee=` is the reader alone, and an empty one everyone. */
-export const selectionOf = (address: InboxListAddress, viewer: string) =>
-  address.assignees ?? [viewer];
-
 /**
  * The list for its address, as upstream's Inbox narrows and sorts it: the agent, the turn, who it
  * is for, the search text and the four fields. Then the address's grouping.
@@ -144,13 +139,9 @@ export function inboxList({
   const selection = selectionOf(address, viewer);
   const words = searchWordsOf(address.q);
   const candidates = [...askRows, ...threadRows];
+  const filters = inboxPickerFilters(viewer);
   const narrowed = candidates.filter(
-    (row) =>
-      inAssigneeFilter(row, selection, viewer) &&
-      matchesInboxSearch(row, words) &&
-      INBOX_FILTER_FIELDS.every((field) =>
-        inFieldFilter(row, field, address.filters?.[field], viewer)
-      )
+    (row) => matchesInboxSearch(row, words) && keepsRow(filters, row, address)
   );
   const sorted = sortRows(narrowed, address.sort ?? "newest", viewer);
   const context = { now, titles: sectionTitles(selection, viewer), viewer };

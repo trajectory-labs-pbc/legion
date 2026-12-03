@@ -4,7 +4,8 @@ import type { InboxRow } from "@/upstream/contract";
 import type { InboxListRow } from "@/upstream/logic/inbox";
 import { INBOX_ASKS } from "../../../tests/inbox";
 import { reader } from "../../../tests/writes";
-import { inboxChips, type PickerField, pickerValues, withChosen, withoutFilters } from "./filters";
+import { activeFilters, pickerValues, withoutFilters } from "../filters/model";
+import { agentFilter, inboxPickerFilters } from "./filters";
 import type { InboxListAddress } from "./list";
 
 const BASE = INBOX_ASKS.withOptions;
@@ -21,13 +22,25 @@ const at = (address: Partial<InboxListAddress>): InboxListAddress => ({
   group: "needs-you",
   ...address,
 });
+type Key = "type" | "priority" | "urgency" | "project" | "assignee";
+const picker = (people: readonly string[] = []) => inboxPickerFilters(reader.login, people);
+const filterOf = (key: Key, people: readonly string[] = []) => {
+  const filters = picker(people);
+  const filter = filters.find((each) => each.key === key);
+  if (filter === undefined) throw new Error(`no ${key} filter`);
+  return { filters, filter };
+};
 const values = (
-  field: PickerField,
+  key: Key,
   address: Partial<InboxListAddress> = {},
-  people: string[] = []
-) => pickerValues({ field, address: at(address), candidates: ROWS, viewer: reader.login, people });
-const counted = (field: PickerField, address: Partial<InboxListAddress> = {}) =>
-  values(field, address).map(({ value, count }) => [value, count]);
+  people: string[] = [],
+  rows = ROWS
+) => {
+  const { filters, filter } = filterOf(key, people);
+  return pickerValues(filters, filter, at(address), rows);
+};
+const counted = (key: Key, address: Partial<InboxListAddress> = {}) =>
+  values(key, address).map(({ value, count }) => [value, count]);
 
 describe("the Filter picker's values", () => {
   test("INB-75 each value counts the rows under the other fields' filters, not its own", () => {
@@ -82,13 +95,9 @@ describe("the Filter picker's values", () => {
       row("held", "WEB-4", { waiting_on_person: "someone" }),
       row("nobody", "WEB-5", { waiting_on_person: undefined }),
     ];
-    const counts = pickerValues({
-      field: "assignee",
-      address: at({ assignees: [] }),
-      candidates,
-      viewer: reader.login,
-      people: ["someone"],
-    }).map(({ value, count }) => [value, count]);
+    const counts = values("assignee", { assignees: [] }, ["someone"], candidates).map(
+      ({ value, count }) => [value, count]
+    );
     expect(counts).toEqual([
       ["unassigned", 1],
       ["someone", 1],
@@ -103,55 +112,59 @@ describe("the Filter picker's values", () => {
   });
 
   test("a field with no value left leaves the address with no filter of its own", () => {
-    const address = withChosen(at({ filters: { priority: ["P1"] } }), "priority", []);
+    const address = filterOf("priority").filter.withChosen(
+      at({ filters: { priority: ["P1"] } }),
+      []
+    );
     expect(address.filters).toBeUndefined();
-    expect(withChosen(at({}), "assignee", []).assignees).toEqual([]);
+    expect(filterOf("assignee").filter.withChosen(at({}), []).assignees).toEqual([]);
   });
 });
 
 describe("the chips", () => {
+  const filters = (agentName?: string) => [agentFilter(agentName), ...picker()];
+  const active = (address: Partial<InboxListAddress>, agentName?: string) =>
+    activeFilters(filters(agentName), at(address));
   const chips = (address: Partial<InboxListAddress>) =>
-    inboxChips(at(address), reader.login, "Builder").map(
-      ({ field, operator, value }) => `${field} | ${operator} | ${value}`
-    );
+    active(address, "Builder").map(({ label, values }) => `${label} | ${values.join(", ")}`);
 
   test("INB-83 a chip shows only for a set filter, and names every value of its field", () => {
     expect(chips({})).toEqual([]);
     expect(chips({ filters: { priority: ["P1", "P2"], type: ["reply"] } })).toEqual([
-      "Type | is | Reply",
-      "Priority | is any of | P1, P2",
+      "Type | Reply",
+      "Priority | P1, P2",
     ]);
-    const [chip] = inboxChips(at({ filters: { priority: ["P1"] } }), reader.login, undefined);
+    const [chip] = active({ filters: { priority: ["P1"] } });
     expect(chip?.without.filters).toBeUndefined();
   });
 
   test("INB-79 the assignee chip names who the list is for, and its × gives the reader's own list back", () => {
-    expect(chips({ assignees: [] })).toEqual(["Assignee | is | Everyone"]);
+    expect(chips({ assignees: [] })).toEqual(["Assignee | Everyone"]);
     expect(chips({ assignees: [reader.login] })).toEqual([]);
     expect(chips({ assignees: ["unassigned", "someone"] })).toEqual([
-      "Assignee | is any of | Unassigned, someone",
+      "Assignee | Unassigned, someone",
     ]);
-    const [chip] = inboxChips(at({ assignees: [] }), reader.login, undefined);
+    const [chip] = active({ assignees: [] });
     expect(chip?.without.assignees).toBeUndefined();
   });
 
   test("INB-84 the agent chip names the agent and the turn, and its × keeps who the list is for and the search", () => {
     const address = at({ agent: "s-1", section: "needs-you", assignees: [], q: "deploy" });
-    expect(chips(address)[0]).toBe("Agent | is | Builder, waiting on you");
-    const [chip] = inboxChips(address, reader.login, "Builder");
+    expect(chips(address)[0]).toBe("Agent | Builder, waiting on you");
+    const [chip] = active(address, "Builder");
     expect(chip?.without).toEqual({ ...address, agent: undefined, section: undefined });
   });
 
   test("INB-85 Clear filters clears the agent, the turn, the four fields and the assignee, and keeps the order, the grouping, the view and the search", () => {
     const kept = { group: "priority", sort: "urgency", show: "dismissed", q: "deploy" } as const;
-    const cleared = withoutFilters({
+    const cleared = withoutFilters(filters(), {
       ...kept,
       agent: "s-1",
       section: "needs-you",
       assignees: [],
       filters: { priority: ["P1"] },
     });
-    expect(inboxChips(cleared, reader.login, undefined)).toEqual([]);
+    expect(activeFilters(filters(), cleared)).toEqual([]);
     expect(cleared).toMatchObject(kept);
   });
 });
