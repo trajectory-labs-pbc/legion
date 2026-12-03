@@ -250,6 +250,8 @@ describe("below 1280 px, upstream's 44 px floor", () => {
   // as a browser does, so the winner is worked out from the selectors.
   const UPSTREAM = parseCss(readFileSync(join(UPSTREAM_WEB, "styles.css"), "utf8")).declarations;
   const FRAME = parseCss(FRAME_CSS).declarations;
+  // Upstream's floor's query, which the fork's answers repeat.
+  const COMPACT = "@media (width < 80rem)";
 
   /** The specificity of the heaviest selector in `media` that sets `element`'s min-height; -1
    *  with none. */
@@ -284,9 +286,9 @@ describe("below 1280 px, upstream's 44 px floor", () => {
   ])("under a mouse, gives way to %s", (_name, attribute, value, tag) => {
     const add = sheetAt(1024, "");
     const element = add(tag, { role: "menuitem" }, add("div", { [attribute]: value }));
-    const floor = heaviest(UPSTREAM, "@media (max-width: 1279px)", element);
+    const floor = heaviest(UPSTREAM, COMPACT, element);
     expect(floor).toBeGreaterThan(-1);
-    const own = heaviest(FRAME, "@media (max-width: 1279px) and (pointer: fine)", element);
+    const own = heaviest(FRAME, `${COMPACT} and (pointer: fine)`, element);
     expect(own).toBeGreaterThanOrEqual(floor);
   });
 
