@@ -20,7 +20,7 @@ const upstream = upstreamKeyRegistrations();
  * new one registers.
  */
 const UPSTREAM_INBOX = "../dispatch/web/src/features/inbox/Inbox.tsx";
-const NEW_INBOX_CONTEXTS = new Set(["inbox", "split-view"]);
+const NEW_INBOX_CONTEXTS = new Set(["inbox", "inbox-bar", "split-view"]);
 
 /**
  * Each catalog key that clashes with a key an upstream page binds: one starts the other, which

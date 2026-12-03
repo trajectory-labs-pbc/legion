@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { appCatalog, type CommandId } from "./app-catalog";
 import { type CommandView, commandStore } from "./command-store";
 import { appStack, keysReach } from "./engine-stack";
-import { chipsOf } from "./key-chips";
+import { ariaKeyShortcuts, chipsOf } from "./key-chips";
 
 /** The mounted command, or undefined until its context mounts. */
 export function useCommand(id: CommandId): CommandView | undefined {
@@ -28,4 +28,14 @@ export function useCommandShortcut(id: CommandId): KeySteps | null {
   if (view === undefined || !reaches || !view.enabled) return null;
   const first = view.command.keys?.[0];
   return first === undefined ? null : chipsOf(first);
+}
+
+/** The command's keys as `aria-keyshortcuts`, on the same terms as its chips: none while they
+ *  would show none. */
+export function useAriaKeyShortcuts(id: CommandId): string | undefined {
+  const view = useCommand(id);
+  const chips = useCommandShortcut(id);
+  return view === undefined || chips === null
+    ? undefined
+    : ariaKeyShortcuts(view.command.keys ?? []);
 }
