@@ -2,6 +2,7 @@
 // parts or the Inbox's data declares one of these names (tests/inbox-copies.test.ts).
 
 export { awaitsDecision } from "@legion/contracts/dispatch-api-constants";
+export { SEARCH_QUERY_MAX } from "@legion/contracts/dispatch-tools-constants";
 export { searchWords } from "@upstream-dispatch/features/agents/agent-search";
 export type { CredentialRequests } from "@upstream-dispatch/features/credentials/pending";
 export { answerAskInput } from "@upstream-dispatch/features/inbox/answer-ask";
