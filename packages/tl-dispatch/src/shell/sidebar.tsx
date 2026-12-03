@@ -2,10 +2,10 @@ import { Count } from "@legion/ui/components/count";
 import { NavRow } from "@legion/ui/components/nav";
 import { textVariants } from "@legion/ui/lib/typography";
 import { cn } from "@legion/ui/lib/utils";
-import { PinIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { navCommandName } from "@/commands/destinations";
 import { HotkeyTooltip, LabelIconButton, LabelTooltip } from "@/commands/hotkey-tooltip";
+import { PinnedIcon } from "@/commands/icons";
 import { useCommand } from "@/commands/use-command";
 import { unreadRepliesLabel, usePinnedAgent } from "@/data/agent-pins";
 import { ReadFailure } from "@/data/read-failure";
@@ -62,7 +62,7 @@ function PinnedAgentRow({
         </span>
       </NavRow>
       <LabelIconButton aria-pressed label={unpinLabel} onClick={unpin} side="right" size="icon-xs">
-        <PinIcon aria-hidden className="fill-current" />
+        <PinnedIcon aria-hidden className="fill-current" />
       </LabelIconButton>
     </li>
   );
