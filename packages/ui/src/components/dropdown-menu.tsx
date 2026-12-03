@@ -1,6 +1,7 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import { highlightClass, popupMotion } from "#registry/legion/lib/overlay-styles";
+import { textVariants } from "#registry/legion/lib/typography";
 import { cn } from "#registry/legion/lib/utils";
 import { KbdSequence, type KeySteps } from "#registry/legion/ui/kbd";
 import { useIsInsideModalSurface } from "#registry/legion/ui/modal-surface-context";
@@ -237,14 +238,54 @@ function DropdownMenuSubContent({
   );
 }
 
+/** Makes the menu or submenu directly inside it filterable: its `DropdownMenuInput` filters the
+ *  items of its `DropdownMenuList`, and a submenu needs a provider of its own. */
+function DropdownMenuFilter(props: MenuPrimitive.FilterProvider.Props) {
+  return <MenuPrimitive.FilterProvider {...props} />;
+}
+
+/** The search field at the top of a filterable menu; the arrows move through the items below. */
+function DropdownMenuInput({ className, ...props }: MenuPrimitive.Input.Props) {
+  return (
+    <MenuPrimitive.Input
+      data-slot="dropdown-menu-input"
+      className={cn(
+        "-mx-1 -mt-1 mb-1 h-control-sm w-[calc(100%+--spacing(2))] border-b border-border bg-transparent px-3 text-sm outline-hidden placeholder:text-muted-foreground",
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
+/** The items a filterable menu's input filters. */
+function DropdownMenuList(props: MenuPrimitive.List.Props) {
+  return <MenuPrimitive.List data-slot="dropdown-menu-list" {...props} />;
+}
+
+/** What a filterable menu says when no item matches its input. */
+function DropdownMenuEmpty({ className, ...props }: MenuPrimitive.Empty.Props) {
+  return (
+    <MenuPrimitive.Empty
+      data-slot="dropdown-menu-empty"
+      className={cn(textVariants({ tone: "muted" }), "px-2 py-1.5 empty:hidden", className)}
+      {...props}
+    />
+  );
+}
+
 export {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuEmpty,
+  DropdownMenuFilter,
   DropdownMenuGroup,
+  DropdownMenuInput,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuLinkItem,
+  DropdownMenuList,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
