@@ -39,6 +39,7 @@ function server(rows: IssueSummary[]) {
 }
 
 const keys = (issues: OpenIssues) => [...issues.byKey.keys()].sort();
+
 describe("readOpenIssues", () => {
   test("reads every open issue in one request on the first read", async () => {
     const s = server([issue("A-1", "11:00:00"), closed("A-2", "11:10:00")]);

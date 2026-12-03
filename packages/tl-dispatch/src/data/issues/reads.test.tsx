@@ -19,8 +19,6 @@ function answerIssues(...answers: (() => Response)[]) {
     .asked;
 }
 
-const query = (url: string | undefined) => new URL(url ?? "", "http://localhost").searchParams;
-
 function mountStore(enabled: boolean) {
   const client = new DispatchQueryClient({
     defaultOptions: { queries: { ...APP_QUERY_DEFAULTS, retry: false } },
@@ -37,6 +35,8 @@ function mountStore(enabled: boolean) {
   );
   return { client, read: () => read };
 }
+
+const query = (url: string | undefined) => new URL(url ?? "", "http://localhost").searchParams;
 
 describe("useOpenIssues", () => {
   test("reads nothing while it is not enabled", async () => {

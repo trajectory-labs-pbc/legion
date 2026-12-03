@@ -6,7 +6,7 @@ export const CHANGED_READ_EVERY_MS = 30_000;
 export const FULL_READ_EVERY_MS = 600_000;
 /** How far before the newest update a changed read starts. A write can commit minutes after the
  *  time it carries: the server's notes record an event 249 s older than one with a lower id. */
-export const CHANGED_OVERLAP_MS = 300_000;
+const CHANGED_OVERLAP_MS = 300_000;
 
 /** One read of the issue list, unpaged so it is one snapshot: every open issue, or every issue
  *  updated at or after a time, open or closed. */
