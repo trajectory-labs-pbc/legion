@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { inboxAddress } from "./routes";
+import { inboxAddress, inboxHref } from "./routes";
 
 describe("the Inbox's address", () => {
   test("with no ?group= is the Needs you grouping, and ?group=priority is upstream's Priority", () => {
@@ -16,5 +16,21 @@ describe("the Inbox's address", () => {
       sort: "urgency",
       section: "needs-you",
     });
+  });
+
+  test("is written so it reads back the same, Priority and Needs you included", () => {
+    for (const search of [
+      "",
+      "?group=priority",
+      "?q=release&group=priority",
+      "?group=urgency",
+      "?q=a+b&assignee=everyone&priority=P1,P2&agent=bot",
+    ]) {
+      const address = inboxAddress(search);
+      const href = inboxHref(address);
+      expect(inboxAddress(href.slice(1))).toEqual(address);
+    }
+    expect(inboxHref(inboxAddress(""))).toBe("/");
+    expect(inboxHref(inboxAddress("?group=priority"))).toBe("/?group=priority");
   });
 });
