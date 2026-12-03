@@ -2,7 +2,7 @@ import { Button, type ButtonProps } from "@legion/ui/components/button";
 import { appCatalog, type CommandId } from "./app-catalog";
 import { type CommandView, commandStore } from "./command-store";
 import { HotkeyTooltip, type HotkeyTooltipProps } from "./hotkey-tooltip";
-import { useCommand } from "./use-command";
+import { useAriaKeyShortcuts, useCommand } from "./use-command";
 
 export interface CommandButtonProps extends Omit<ButtonProps, "onClick" | "children" | "render"> {
   commandId: CommandId;
@@ -58,15 +58,27 @@ export function CommandButton({
   );
 }
 
+export interface CommandMenuTriggerProps extends Omit<ButtonProps, "children"> {
+  commandId: CommandId;
+  /** As for `CommandButton`. */
+  labelClassName?: string;
+}
+
 /**
- * The button that opens a command's menu, such as a header's Filter: its label and icon are the
- * command's, and the menu's trigger renders it, so it runs nothing itself and carries no key
- * tooltip. The command opens the menu by its key. `labelClassName` is as for `CommandButton`.
+ * The button that opens a command's menu, such as a header's Filter: its label, icon and keys are
+ * the command's. The menu's trigger renders it through its render prop, which would clone a
+ * tooltip's wrapper in its place, so it carries its keys as `aria-keyshortcuts` alone. It runs
+ * nothing itself; the command opens the menu by its key.
  */
-export function commandMenuTrigger(commandId: CommandId, labelClassName?: string) {
+export function CommandMenuTrigger({
+  commandId,
+  labelClassName,
+  ...props
+}: CommandMenuTriggerProps) {
   const { label, icon: Icon } = appCatalog.command(commandId);
+  const keys = useAriaKeyShortcuts(commandId);
   return (
-    <Button size="sm" variant="ghost">
+    <Button size="sm" variant="ghost" {...props} aria-keyshortcuts={keys}>
       {Icon === undefined ? null : <Icon aria-hidden data-icon="inline-start" />}
       <span className={labelClassName}>{label}</span>
     </Button>

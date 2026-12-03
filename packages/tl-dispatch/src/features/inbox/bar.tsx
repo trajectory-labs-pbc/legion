@@ -7,7 +7,7 @@ import { type ReactNode, useState } from "react";
 
 import { defineActions } from "@/commands/actions";
 import { appCatalog } from "@/commands/app-catalog";
-import { CommandButton, commandMenuTrigger } from "@/commands/command-button";
+import { CommandButton, CommandMenuTrigger } from "@/commands/command-button";
 import { useRegisterCommands } from "@/commands/use-register-commands";
 import {
   type DisplayChoice,
@@ -150,7 +150,7 @@ export function useInboxBar({
         onOpenChange={filterMenu.onOpenChange}
         open={filterMenu.open}
         returnFocusTo={filterMenu.returnFocusTo}
-        trigger={commandMenuTrigger("inbox-bar.filter", MENU_LABEL)}
+        trigger={<CommandMenuTrigger commandId="inbox-bar.filter" labelClassName={MENU_LABEL} />}
       />
       {/* Between Filter and Display, and only while the list holds a row it would mark (INB-90). */}
       <CommandButton
@@ -169,7 +169,7 @@ export function useInboxBar({
         open={displayMenu.open}
         returnFocusTo={displayMenu.returnFocusTo}
         settings={settings}
-        trigger={commandMenuTrigger("inbox-bar.display", MENU_LABEL)}
+        trigger={<CommandMenuTrigger commandId="inbox-bar.display" labelClassName={MENU_LABEL} />}
       />
     </>
   );

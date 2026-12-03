@@ -100,6 +100,8 @@ const radio = (name: string | RegExp) => screen.findByRole("menuitemradio", { na
 describe("the Filter picker", () => {
   test("INB-74 the Filter button and f open one picker; Escape closes it and gives the focus back to Filter", async () => {
     await draw("/");
+    // A menu's button carries its key, as every command button does.
+    expect(button("Filter").getAttribute("aria-keyshortcuts")).toBe("F");
     await userEvent.click(button("Filter"));
     expect(fieldSearch()).not.toBeNull();
     expect(screen.getAllByRole("menuitem").map((field) => field.textContent)).toEqual([
@@ -282,6 +284,7 @@ describe("Display", () => {
 
   test("INB-86 Shift+V opens Display, whose Group by keeps upstream's groupings after Needs you", async () => {
     await draw("/");
+    expect(button("Display").getAttribute("aria-keyshortcuts")).toBe("Shift+V");
     openDisplay();
     expect(item(/^Group by/).textContent).toContain("Needs you");
     await userEvent.click(item(/^Group by/));

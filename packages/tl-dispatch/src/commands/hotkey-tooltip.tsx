@@ -4,8 +4,7 @@ import { cloneElement, type ReactElement, type Ref, useEffect, useSyncExternalSt
 import { loadNamed } from "@/loading/lazy-named";
 import type { CommandId } from "./app-catalog";
 import type { HotkeyTooltipPopup, TooltipSide } from "./hotkey-tooltip-popup";
-import { ariaKeyShortcuts } from "./key-chips";
-import { useCommand, useCommandShortcut } from "./use-command";
+import { useAriaKeyShortcuts, useCommand, useCommandShortcut } from "./use-command";
 import { useKeptFocus } from "./use-kept-focus";
 
 let popup: typeof HotkeyTooltipPopup | undefined;
@@ -110,8 +109,7 @@ export function HotkeyTooltip({ commandId, children, label, side }: HotkeyToolti
   const chips = useCommandShortcut(commandId);
   const Popup = useTooltipPopup();
   const ref = useKeptFocus(children.props.ref);
-  const keys =
-    view === undefined || chips === null ? undefined : ariaKeyShortcuts(view.command.keys ?? []);
+  const keys = useAriaKeyShortcuts(commandId);
   const trigger = cloneElement(children, { "aria-keyshortcuts": keys, ref });
   if (view === undefined || Popup === undefined) return trigger;
   return <Popup chips={chips} label={label ?? view.label} side={side} trigger={trigger} />;
