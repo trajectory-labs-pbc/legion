@@ -13,6 +13,8 @@ sources are in three tiers:
 
 `src/lib` holds the helpers, `src/styles` the stylesheets and `src/test` the test helpers. A file
 of a folder imports the folder's other files relatively, and never the folder's own `index.ts`.
+`tests/tiers.md` gives each rule of the tiers and the questions that place a new file, and
+`tests/tiers.test.ts` checks every file against them.
 
 ## Use it from a package in this repository
 

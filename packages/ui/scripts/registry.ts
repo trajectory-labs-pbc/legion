@@ -257,7 +257,7 @@ function themeItem(tokens: Root, css: Root): RegistryItem {
 }
 
 /** Every module a source imports: static, side-effect, dynamic and type-only imports. */
-const importsOf = (text: string): string[] =>
+export const importsOf = (text: string): string[] =>
   ts.preProcessFile(text, true, true).importedFiles.map((file) => file.fileName);
 
 const readSource = (path: string): string => readFileSync(path, "utf8");
