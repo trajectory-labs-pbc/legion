@@ -783,9 +783,23 @@ const REFUSED: readonly RefusedControl[] = [
     'const ACCENT = "border-primary";\n<p className={cn("border-l-4 border-border", ACCENT)} />;',
     "coloured left border",
   ],
+  ["tsx", "<p tabIndex={1} />", "Tab order"],
+  ["tsx", '<p tabIndex="2" />', "Tab order"],
+  ["tsx", "<h2>Title</h2>", "a heading's rank"],
+  ["tsx", '<Text className="flex gap-2">x</Text>', "one run of text"],
+  ["tsx", '<Text className={cn("md:grid", "truncate")}>x</Text>', "one run of text"],
+  ["tsx", '<p className="break-all">', "breaks a word"],
+  ["css", ".x { word-break: break-all; }", "breaks a word"],
+  ["tsx", '<p className="mt-[13px]">', "4 px scale"],
+  ["tsx", '<p className="md:-mx-[3px]">', "4 px scale"],
+  ["tsx", 'const GAP = "gap-x-[5px]";', "4 px scale"],
 ];
 
 const ALLOWED: readonly AllowedControl[] = [
+  ["tsx", "<p tabIndex={0} />"],
+  ["tsx", "<p tabIndex={-1} />"],
+  ["tsx", '<Text className="truncate">x</Text>'],
+  ["tsx", '<p className="flex break-words mt-3 gap-x-2 my-(--panel-inset) max-w-[280px]">'],
   ["tsx", '<p className="text-foreground bg-card border-border bg-card/50 hover:bg-muted">'],
   ["tsx", '<p className="rounded-md rounded-t-lg rounded-none">'],
   ["tsx", '<span className="size-2 rounded-full bg-primary">'],
@@ -988,6 +1002,16 @@ const PLACED: readonly [string, string, readonly string[]][] = [
   ["src/data/inbox/taken.ts", "const { whoAmI } = api;\nwhoAmI();", [RULES.session, RULES.session]],
   ["src/data/inbox/keyed.ts", 'api["whoAmI"]();', [RULES.session]],
   ["src/data/session.ts", 'whoAmIQuery();\napi.whoAmI();\nconst key = ["whoami"];', []],
+  ["src/shell/date.tsx", "new Intl.DateTimeFormat().format(at);", [RULES.format]],
+  [
+    "src/shell/locale.tsx",
+    "at.toLocaleDateString();\nwindow.Intl.NumberFormat();",
+    [RULES.format, RULES.format],
+  ],
+  ["src/shell/date-type.ts", "type Options = Intl.DateTimeFormatOptions;", []],
+  ["../ui/src/lib/format.ts", "new Intl.NumberFormat();\nat.toLocaleString();", []],
+  ["src/shell/copy.tsx", 'navigator.clipboard.writeText("x");', [RULES.clipboard]],
+  ["src/browser/clipboard.ts", 'navigator.clipboard.writeText("x");', []],
   ["src/shell/local.tsx", 'localStorage.getItem("k");', [RULES.storage]],
   ["src/stores/x.ts", 'window.localStorage.getItem("k");', []],
   ["src/stores.ts", 'window.localStorage.getItem("k");', [RULES.storage]],
@@ -1093,15 +1117,26 @@ describe("design rules", () => {
   const placed = PLACED.map(([path, text]) => ({ path, text }));
   const { found, rulesOf } = controlTests("x", REFUSED, ALLOWED, [...placed, MAPS_UPSTREAM, LINES]);
 
-  // One compile reads both packages; of the UI package's files, the suite checks the stripe rule,
-  // the row heights and a component's effects.
-  test("the app's own files keep them, the exempt files aside, and the UI draws no stripe, keeps its row tokens and starts nothing in a component's bare effect", async () => {
+  // One compile reads both packages; of the UI package's files, the suite checks the rules in
+  // `uiRules`.
+  test("the app's own files keep them, the exempt files aside, and the UI keeps the rules that hold in both packages", async () => {
     const found = await designViolations([...sourceFiles(), ...uiSourceFiles()]);
     const ui = (violation: DesignViolation) => violation.file.startsWith("../ui/");
     expect(found.filter((violation) => !ui(violation))).toEqual([]);
     // A row block that moves leaves the rule's reach, so the rule must still find both.
     expect(uiSourceFiles().filter((file) => ROW_FILE.test(file.path)).length).toBe(2);
-    const uiRules: readonly string[] = [RULES.stripe, RULES.rowHeight, RULES.effect];
+    const uiRules: readonly string[] = [
+      RULES.stripe,
+      RULES.rowHeight,
+      RULES.effect,
+      RULES.storage,
+      RULES.clipboard,
+      RULES.format,
+      RULES.tabOrder,
+      RULES.heading,
+      RULES.textLeaf,
+      RULES.breakAll,
+    ];
     expect(found.filter((violation) => ui(violation) && uiRules.includes(violation.rule))).toEqual(
       []
     );

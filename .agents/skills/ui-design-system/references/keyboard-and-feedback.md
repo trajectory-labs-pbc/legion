@@ -26,6 +26,10 @@ Keys come from the command catalog (`.agents/skills/commands/SKILL.md`); this fi
 
 **KB11** The command menu's search finds values as well as commands: "done" finds "Status > Done", which sets the subject's status. Linear: the command menu finds a status by its name. Pages: all. Check: (new) the palette tests.
 
+**KB12** A tooltip only names its control: the action and its key (KB6). A fact that the screen shows nowhere else goes on the page, or in a popover that a click opens, because a touch screen and a screen reader do not show a tooltip. A second form of a name the row shows (FR10) and a destination's description (FR1) may stay in a tooltip. Check: reviewer.
+
+**KB13** A key hint (`Kbd`) hides on a device whose main pointer is coarse and cannot hover, where a keyboard is unlikely. Check: (new) a `Kbd` test; reviewer on a phone.
+
 ## Context menus (CX)
 
 **CX1** Right-click on a row, a board card, a link to a record or a record's header opens the record's menu: the same rows, sections and key hints as the record header's `⋯` button. Sections, in order: open, change (the property pickers first, as submenus), create, other, copy (one submenu), destructive. Linear: the issue context menu. Pages: every list, board and record. Check: (new) a test compares the two menus.
@@ -39,6 +43,8 @@ Keys come from the command catalog (`.agents/skills/commands/SKILL.md`); this fi
 **CX5** A separator is a direct child of the menu's content, between two rows or groups, never at a group's edge. It draws only between two rows: never first, never last, and once where two meet; a group counts as a row. The separator does this in CSS, so a row, or a whole group, that a caller leaves out leaves no stray line. A caller leaves out a group it has no rows for, label and all. Linear: menu sections divided by one line. Pages: every dropdown and context menu. Check: `packages/ui/src/components/dropdown-menu.test.tsx`.
 
 **CX6** When one row of a menu leads with a marked element, or is a checkbox, every other row and each group label keeps the icon's room, so the labels line up. The menu does this: a caller never pads a row. A row marks its leading element (an icon, or an avatar, dot or image in its place), and only that, with `data-icon="inline-start"`, as on a Button. An unmarked leading element gives no room, and a mark elsewhere, such as on a trailing badge's icon, drops a plain row's room and gives it to every other row. The room fits a 16 px leading element, the size of an icon, so an avatar left at its default `size`, a dot or an image takes `size-4` or sits in a 16 px box. A checkbox row always keeps its check's room, so an icon it holds sits after the check and its label starts later. Linear: menu labels line up whether a row has an icon or not. Pages: every dropdown and context menu. Check: `packages/ui/src/components/dropdown-menu.test.tsx`; reviewer for a leading element without the mark, for a marked leading element not 16 px wide, and for an `inline-start` mark on anything but a row's leading element.
+
+**CX7** In a record's menu, a frequent action is a row of its section with its key. A submenu holds only a value picker, or three or more forms of one rare action. Linear: the issue context menu. Pages: every dropdown and context menu. Check: reviewer.
 
 ## The pointer (PT)
 
@@ -57,6 +63,8 @@ Keys come from the command catalog (`.agents/skills/commands/SKILL.md`); this fi
 **ES4** While data loads, a list shows still skeleton rows at the row height, with no shimmer, and a record shows its frame; never a spinner in the middle of the panel. A skeleton shows only after about 200 ms. A wait inside a page uses `useSkeleton` (`src/loading/page-skeleton.tsx`): once shown, its skeleton stays until the wait ends, and about 300 ms in all when the wait ends sooner, and one skeleton covers every wait before the page draws, so no blank comes between two skeletons. A read that fails waits out the hold as an answer does; a page whose code fails to load shows its error at once (MLR-07). A page's code wait shows the outlet's `PageFallback`. React's own Suspense throttle holds the outlet's fallback (`PageFallback`'s doc comment says for how long), so its skeleton, shown at 200 ms, may stand only about 100 ms. An issue page's code wait shows `IssuePageFallback` or `IssueFrameFallback` at once, as upstream does. Linear: views load in place, with no spinner in the panel. Pages: every page and list. Check: `page-skeleton.test.tsx` holds the 200 ms delay and the hold on a fake clock, and outside `act` a page after about 300 ms (at least 290 ms in the test) with no skeleton before 200 ms; MLR-03 holds the route's skeleton and its hold through the answer, on a fake clock and outside `act`, and one skeleton across the answer and the page's code outside `act`; MLS-14 holds the list's skeleton rows, their cells and their hold; INB-28 holds the Inbox list's skeleton and its hold on a fake clock, after an answer and after a failed read; MLR-07 holds that a failed code load shows its error with no hold; a reviewer holds that a list's own skeleton row (the Inbox list's, the machine logins table's) is as tall as that list's shortest loaded row; `PageSkeleton`'s rows stand for a page not yet drawn and match no one list.
 
 **ES5** On a filter, sort or search change, the rows stay until the new rows come; no skeleton shows. Put `placeholderData: keepPreviousData` only on query keys the fork owns, never on upstream's query options. Search waits about 250 ms after typing stops before it asks again. Linear: a filtered list keeps its rows while it loads. Pages: every list with a filter, a sort or a search. Check: on the Inbox list, the ES5 test in `src/features/inbox/list.test.tsx` changes the sort, then a field filter, then the assignee filter, and finds the rows there and the list ready after each move, inside `act`; a reviewer holds that its search narrows the same held reads, and that setting `?agent=` or `?section=needs-you` turns the threads read off and starts no new read (`useInboxList` in `src/data/inbox/list.ts`). (new) Clearing its agent filter or leaving `?section=needs-you` turns its threads read on, and until that read first answers the list goes back to loading and draws its skeleton; the fix and its test are owed: with the server's answer held, a test makes that change and finds the old rows and no skeleton.
+
+**ES6** An empty section of a page is one line: its heading, and its add action in `muted-foreground` ("Add link"). Empty sections come after the sections that hold something. Pages: every record and settings page. Check: reviewer.
 
 ## Error states (ER)
 
@@ -92,6 +100,8 @@ A failed read draws through `ReadFailure`; a failed list through its own state w
 
 **MO4** Every animation is `motion-safe:`, so the system's reduced-motion setting stops it. Linear: reduced motion follows the system. Check: the design-rule tests.
 
+**MO5** A part that is in its first state when the page draws does not fade in: a fade runs only on a change the reader makes or sees happen. A peek or a dialog that the URL opens on load shows at once. Check: reviewer.
+
 ## Focus (FO)
 
 **FO1** Focus shows as a 2 px `outline-focus` outline, only for keyboard focus (`focus-visible`), on every control, a dialog's first field included. A menu's rows, and a Select's or a Combobox's options, are the exception: the arrow keys move a highlight over them, and they draw no outline (`ITEM_CLASS` in `packages/ui/src/components/dropdown-menu.tsx`, `listItemClass` in `packages/ui/src/lib/overlay-styles.ts`). Linear removes the outline on its quick-create dialog; this theme does not. Check: the design-rule tests; the Tab walk in `packages/tl-dispatch/e2e/accessibility.e2e.ts`, which finds this outline, on the control or on its `::before`, at each of the fork's Tab stops in each region the run opens, in light and dark (a stop whose nearest mark is a `data-upstream-view` one is upstream's and is left out, as the axe scan leaves it, and so is a stop in what the region leaves out; a menu is not walked).
@@ -103,3 +113,7 @@ A failed read draws through `ReadFailure`; a failed list through its own state w
 **FO4** After an archive or a delete from a list, the highlight moves to the next row, else the previous one. Check: (new) a test.
 
 **FO5** Back from a record to its list restores the highlight and the scroll position. Check: (new) a browser test.
+
+**FO6** The Tab order is the order of the page: no `tabIndex` above 0. Check: the design-rule tests refuse a positive `tabIndex` in the app and in `packages/ui`.
+
+**FO7** After a create, the focus goes to the new record: its row on a list, or its title on its page. Check: (new) a test per create form.
