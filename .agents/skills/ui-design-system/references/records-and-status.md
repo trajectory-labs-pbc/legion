@@ -10,8 +10,6 @@ A record is an issue, a document, an agent, a priority, a machine or a broadcast
 
 **IV4** The record's header is one row: the breadcrumb (`Project › KEY`), then at the right the position in the list it came from (`3 / 84`), previous and next buttons, ordered as `k` and `j`, and the `⋯` menu. Facts go to the properties panel, not more header rows. Linear: the issue header. Pages: issue, document. Check: `packages/ui/src/blocks/record-header/record-header.test.tsx`; reviewer.
 
-**IV10** The top of the properties panel holds the record's key with copy link, copy key and copy branch buttons. Linear: the details pane. Pages: issue, document. Check: reviewer.
-
 **IV5** The title is the page's `h1`, a `SurfaceTitle size="page"` (20 px, semibold). Pages: issue, document, priority. Check: `packages/ui/src/blocks/record-header/record-header.test.tsx`.
 
 **IV6** Each property in the panel (`PropertiesPanel`) is one `h-row` row: its label at the left (`Heading size="label"`, muted) and its value at the right (icon and text). An empty value reads `Add <property>` in `muted-foreground` (VA2). Linear: the details pane's rows. Pages: issue, agent, machine. Check: `packages/ui/src/blocks/properties-panel/properties-panel.test.tsx`; reviewer.
@@ -45,6 +43,10 @@ A record is an issue, a document, an agent, a priority, a machine or a broadcast
 ## Inline editing (IE)
 
 **IE5** Every write of a record goes through `useWrite` in `src/data/write.ts`, which owns the write's optimistic value and its failure. The caller names each query the value stands in and how the value changes it, and writes no `onMutate`, no `onError` and no cache update of its own. Check: `src/data/write.test.tsx`; `tests/layering.test.ts`.
+
+**IE10** A write first cancels the reads already out for its queries, then shows the new value. A read, a poll or a live event that comes while the write is out waits until it ends, so none shows the old value. Check: `src/data/write.test.tsx`.
+
+**IE11** When a write ends, either way, its queries are read again, and after a failure so is one no view reads; one that held nothing before holds nothing again, unless a newer write changed it. So the server's value comes back, not a saved copy, and another write of the record is not undone. Check: `src/data/write.test.tsx`.
 
 **IE6** A write's failure shows one toast saying what failed and why, with Retry only when a second try can work: none for a 403, 404 or conflict only the reader can settle. A write the reader stopped says it may have been made; its Retry makes the same press again. A form shows its own (FM12). Check: `src/data/write.test.tsx`.
 

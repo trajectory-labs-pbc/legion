@@ -28,6 +28,8 @@ Keys come from the command catalog (`.agents/skills/commands/SKILL.md`); this fi
 
 **CX9** The icon's room (CX6) fits a 16 px leading element, the size of an icon, so an avatar left at its default `size`, a dot or an image takes `size-4` or sits in a 16 px box. Check: reviewer for a marked leading element not 16 px wide.
 
+**CX10** An unmarked leading element gives no room (CX6), and a mark elsewhere, such as on a trailing badge's icon, drops a plain row's room and gives it to every other row. Check: `packages/ui/src/ui/dropdown-menu.test.tsx`; reviewer.
+
 ## The pointer (PT)
 
 **PT1** Controls and in-app links keep the default cursor: no `cursor-pointer` on a button, a row, a menu item, a tab or an in-app link. Only a link that leaves the app shows the pointer, which the browser gives it: no class sets it. No preference turns pointers on. Linear: pointer on outside links. Check: the design-rule tests; `packages/ui/src/styles/styles.test.ts`.
@@ -62,6 +64,8 @@ Keys come from the command catalog (`.agents/skills/commands/SKILL.md`); this fi
 
 **ES5** On a filter, sort or search change, the rows stay until the new rows come; no skeleton shows. Put `placeholderData: keepPreviousData` only on query keys the fork owns, never on upstream's query options. Search waits about 250 ms after typing stops before it asks again. Linear: filtered lists keep their rows. Check: `src/features/inbox/list.test.tsx`; reviewer.
 
+**ES10** On the Inbox list, search narrows the rows it already holds, and setting `?agent=` or `?section=needs-you` turns the threads read off and starts no new read (`useInboxList` in `src/data/inbox/list.ts`), so the rows stay (ES5). Check: reviewer.
+
 **ES6** An empty section of a page is one line: its heading, and its add action in `muted-foreground` ("Add link"). Pages: every record and settings page. Check: reviewer.
 
 ## Error states (ER)
@@ -89,6 +93,10 @@ A failed read draws through `ReadFailure`; a failed list through its own state w
 ## Toasts (TO)
 
 **TO1** A toast is one line in the bottom-right corner (the shell's status corner): an icon, the text, and at most one action. A reversible write offers Undo. A toast about a moved or created record links to it. Linear: toasts with Undo and links. Check: `packages/ui/src/components/toast/toast.test.tsx`; reviewer for the corner, Undo and links.
+
+**TO2** Escape does not close a toast: the key belongs to the page under it. Check: `packages/ui/src/components/toast/toast.test.tsx`.
+
+**TO3** A success or an info toast is `role="status"`; a failure is `role="alert"` and says what failed and what to do. Check: `packages/ui/src/components/toast/toast.test.tsx`; reviewer for the words.
 
 ## Motion (MO)
 

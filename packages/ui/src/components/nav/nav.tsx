@@ -20,7 +20,7 @@ function NavSurface({ className, render, ...props }: useRender.ComponentProps<"a
 }
 
 /**
- * One row of a navigation list, `h-sidebar-row` high: a link by default, or what `render` gives. The row
+ * One row of a navigation list, `h-nav-row` high: a link by default, or what `render` gives. The row
  * of the page that is open carries `aria-current="page"`.
  */
 function NavRow({ className, render, ...props }: useRender.ComponentProps<"a">) {
@@ -30,7 +30,7 @@ function NavRow({ className, render, ...props }: useRender.ComponentProps<"a">) 
     props: {
       "data-slot": "nav-row",
       className: cn(
-        "flex h-sidebar-row items-center gap-2 rounded-md px-2 text-sm",
+        "flex h-nav-row items-center gap-2 rounded-md px-2 text-sm",
         // Hover is half the current row's step, and the current label keeps its weight and width.
         "hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",

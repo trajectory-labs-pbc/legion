@@ -55,7 +55,7 @@ describe("AuthGate", () => {
     ];
     expect(rows.length).toBeGreaterThan(0);
     for (const row of rows) {
-      expect(row.className).toContain("h-control-sm");
+      expect(row.className).toContain("h-nav-row");
       expect(row.className).not.toContain("bg-sidebar");
     }
   });

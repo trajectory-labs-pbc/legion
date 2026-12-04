@@ -22,11 +22,11 @@ The view header taking over the row that holds Show sidebar; today that row is t
 
 ## List keys and the shared highlight
 
-One highlight and the keys that move and open it, shared by every list; no fork list uses them, since the Inbox's list drives a reading pane (IV8). A shared list-keys test moves LR3 and LR4 back.
+One highlight and the keys that move and open it, shared by every list; no fork list uses them, since the Inbox's list drives a reading pane (IV8). A shared list-keys test moves LR3 and LR18 back.
 
 **LR3** One highlight per list, shared by the pointer and the keyboard. `j` or `↓` and `k` or `↑` move it; the pointer moves it on hover. The highlighted row is `bg-secondary`. No row is highlighted when the list opens. The highlight follows the record id through a refetch, not the row's position. A list that drives a reading pane, as the Inbox does, has no such highlight, because hover must not change the open row (IV8). Linear: list navigation. Check: (new) the shared list-keys test, with a refetch that adds a row above the highlighted one.
 
-**LR4** Enter or a click opens the highlighted record. `$mod`+click opens it in a new tab. The whole row is the link; a control inside the row (a status glyph, a checkbox) stops the click from reaching the row. Linear: the issue row. Check: (new) the shared list-keys test, for Enter, a click, `$mod`+click and a click on a control in the row.
+**LR18** Enter or a click opens the highlighted record. `$mod`+click opens it in a new tab. Linear: the issue row. Check: (new) the shared list-keys test, for Enter, a click and `$mod`+click.
 
 ## Multi-select and bulk edit
 
@@ -38,7 +38,7 @@ The keys that select rows, the selection bar (`SelectionBar` in `packages/ui`, w
 
 ## Display extras
 
-A group's create button and glyph, empty groups, property chips and the display toggles that add a row's metadata; Display offers group by and order by alone today. Tests for each choice in `src/features/inbox/bar.test.tsx`, or in the first list that offers it, move LR14, LR16 and LR17 back.
+A group's create button, empty groups, property chips and the display toggles that add a row's metadata; Display offers group by and order by alone today. Tests for each choice in `src/features/inbox/bar.test.tsx`, or in the first list that offers it, move LR14, LR16 and LR17 back.
 
 **LR14** A group header (LR7) shows at the right a `+` that creates a record in that group. Empty groups are hidden unless Display shows them (LR16). Linear: grouping. Pages: project issues, Inbox, agents, priorities. Check: (new) a test for the `+` and empty groups; reviewer.
 
@@ -62,11 +62,7 @@ A list drawn as status columns; no page draws a board. A test for `$mod+b` and t
 
 A record's peek over a list; no list opens one. A browser test per list moves IV3 back.
 
-The panel that opens a record over its list (IV3). The peek's tests move SU10 back.
-
 **IV3** On a list, Space opens the highlighted record in a peek: a panel at the right of the content panel, 480 px wide, over the list, with the record's header, properties and body. Holding Space shows the peek only while the key is down. The list keeps the highlight and its keys: `j` and `k` move it, and the peek follows. Enter opens the record's page. Escape or Space closes the peek. The peek is in the URL, so a reload keeps it. Linear: peek. Pages: project issues, agents, priorities. Check: (new) a browser test per list: Space, `j`, Enter, Escape, and a reload that keeps the peek.
-
-**SU10** On a list, a record opens as the peek (IV3). Linear: the peek. Check: the peek's tests; reviewer.
 
 ## The record page's keys
 
@@ -90,7 +86,7 @@ One table of each status's glyph and label; `StateGlyph` takes its shape from th
 
 A property's picker, opened in place by a click or its key; `s`, `p` and `l` are not bound, and no picker shows a glyph. A test per property for pick, Escape and a refused write moves IE1, SP11 and SP12 back.
 
-A property's glyph that opens its picker in place (IE1): no fork list or record draws one yet. The pointer-target probe in `packages/tl-dispatch/e2e/accessibility.e2e.ts`, run on IE1's glyphs, moves this rule back.
+A property's glyph that opens its picker in place (IE1): no fork list or record draws one yet. The pointer-target probe in `packages/tl-dispatch/e2e/accessibility.e2e.ts`, run on IE1's glyphs, moves PT8 back.
 
 **IE1** A property changes where it shows. A click on its glyph or text, or its key (`s` status, `p` priority, `l` labels), opens its picker in place: the search field has focus, typing filters, arrows and Enter pick, Escape closes with no change. The picker closes before the write. The new value shows at once; if the server refuses the write, the old value comes back and a toast says why, as IE5 and IE6 say. Linear: property pickers on rows, cards and the details pane. Pages: lists, boards, peek, records. Check: (new) a test per property for pick, Escape and a refused write.
 
@@ -104,7 +100,7 @@ A property's glyph that opens its picker in place (IE1): no fork list or record 
 
 One inline-edit part of `packages/ui`, built with the first page that needs it. Its tests for Enter, blur and Escape move IE2 and IV11 back.
 
-**IE2** Text edits in place where it shows (a title, a name, a description). A single field saves on Enter or blur and has no Save button. Escape restores the text. One inline-edit part of `packages/ui` does this, built with the first page that needs it; a page never builds its own click-to-edit field. Linear: inline editing. Check: (new) tests for Enter, blur and Escape on the inline-edit part.
+**IE2** Text edits in place where it shows (a title, a name, a description). A single field saves on Enter or blur and has no Save button. Escape restores the text. One inline-edit part of `packages/ui` does this; a page never builds its own click-to-edit field. Linear: inline editing. Check: (new) tests for Enter, blur and Escape on the inline-edit part.
 
 **IV11** The record's title (IV5) edits in place (IE2): a click puts the cursor in it. No Edit button and no dialog. Linear: inline title editing. Pages: issue, document, priority. Check: (new) a test for Enter, blur and Escape.
 
@@ -112,13 +108,13 @@ One inline-edit part of `packages/ui`, built with the first page that needs it. 
 
 One form part and one field part of `packages/ui`, built with the next form the fork rebuilds. Their tests, with `$mod+Enter` and a dirty Escape, move IE4, FM5, FM6 and FM9 back.
 
-A create form of the fork's own: `c` opens upstream's create today. A test per create form moves this rule back.
+A create form of the fork's own: `c` opens upstream's create today. A test per create form moves FO7 back.
 
 **IE4** A form with more than one field keeps an explicit submit: `$mod+Enter` submits it from any field, Escape closes it, and a form with changes asks first. A create form opens from the `?create=` URL key and shows its properties as a row of chips under the text fields, each opening the same picker as IE1. Linear: the create-issue form. Pages: create issue, new priority, settings sections. Check: (new) tests for `$mod+Enter` and a dirty Escape.
 
-**FM5** A rebuilt form is one form part: the page gives its fields and its write, and the part owns the submit through `useWrite` (IE5), the field errors (FM2), the busy button (FM3) and the question before a form with changes closes (IE4). Build it with the next form the fork rebuilds. Pages: every rebuilt form. Check: reviewer.
+**FM5** A rebuilt form is one form part: the page gives its fields and its write, and the part owns the submit through `useWrite` (IE5), the field errors (FM2), the busy button (FM3) and the question before a form with changes closes (IE4). Pages: every rebuilt form. Check: reviewer.
 
-**FM6** A field is one field part of `packages/ui`: its label, its hint, its error, and the `aria-describedby` and `aria-invalid` that link them (FM1, FM2). A page never writes those attributes itself. Build it with the next form the fork rebuilds. Pages: every rebuilt form. Check: reviewer.
+**FM6** A field is one field part of `packages/ui`: its label, its hint, its error, and the `aria-describedby` and `aria-invalid` that link them (FM1, FM2). A page never writes those attributes itself. Pages: every rebuilt form. Check: reviewer.
 
 **FM9** A form shows the fields that most records fill. A rarer field is added from a menu, and stays once it holds a value or an error. Linear: the create-issue form's properties. Pages: every rebuilt form. Check: reviewer.
 
@@ -134,25 +130,17 @@ A `packages/ui` button for the one filled action of a form, a dialog or an ask b
 
 The fork's own command menu: today `$mod+k` opens upstream's search palette (KB1). The palette tests, once written, move these rules back.
 
-The modal list of search and commands that `$mod+k` opens (KB1). The command menu's tests move SU13 back.
-
 **KB9** In the command menu, Right arrow on a record's row opens that record's actions as the menu's next list. Linear: the command menu's nested lists. Pages: all. Check: (new) the palette tests.
 
 **KB10** In a record's actions list (KB9), Backspace in the command menu's empty field goes back to the first list with its search kept. On the first list it widens what the menu acts on, from the block or record in view to its project, as upstream's palette does. With words in the field it erases a letter. Linear: Backspace in an empty command menu steps back out of a nested list. Pages: all. Check: for the first list, upstream's `packages/dispatch/web/src/features/search/bar-scope.test.ts` and `packages/dispatch/e2e/going-bar.e2e.ts`; for the actions list, (new) the palette tests.
 
 **KB11** The command menu's search finds values as well as commands: "done" finds "Status > Done", which sets the subject's status. Linear: the command menu finds a status by its name. Pages: all. Check: (new) the palette tests.
 
-**KB14** The command menu (KB1) is a modal list about 640 px wide, near the top of the window, with a search field, grouped rows, and each row's key at its right. With a highlighted row, a selection or a record in view, the menu names that subject above the field and lists its commands first. Linear: the command menu, scoped to the selection and grouped by what has focus. Pages: all. Check: (new) the palette tests.
-
-**SU13** Search and the app's commands are the command menu (KB1). Linear: the command menu. Check: the command menu's tests; reviewer.
+**KB14** Search and the app's commands are the command menu (KB1): a modal list about 640 px wide, near the top of the window, with a search field, grouped rows, and each row's key at its right. With a highlighted row, a selection or a record in view, the menu names that subject above the field and lists its commands first. Linear: the command menu, scoped to the selection and grouped by what has focus. Pages: all. Check: (new) the palette tests.
 
 ## The record's menu
 
 A record's context menu and its `⋯` menu, with sections and a selection: `packages/ui` has the menu parts, but no fork row, card or record opens a record's menu. A test that compares the two menus (CX1) moves these rules back.
-
-A record's menu, opened by a right-click and by the `⋯` button of the record's header (CX1). The menu's tests move SU12 back.
-
-The bottom sheet that the `⋯` menu opens as on a phone (CX4). A phone-width test of the `⋯` menu moves SU15 back.
 
 **CX1** Right-click on a row, a board card, a link to a record or a record's header opens the record's menu: the same rows, sections and key hints as the record header's `⋯` button. Sections, in order: open, change (the property pickers first, as submenus), create, other, copy (one submenu), destructive. Linear: the issue context menu. Pages: every list, board and record. Check: (new) a test compares the two menus.
 
@@ -164,13 +152,9 @@ The bottom sheet that the `⋯` menu opens as on a phone (CX4). A phone-width te
 
 **CX7** In a record's menu, a frequent action is a row of its section with its key. A submenu holds only a value picker, or three or more forms of one rare action. Linear: the issue context menu. Pages: every dropdown and context menu. Check: reviewer.
 
-**SU12** A record's actions are its context menu and its `⋯` menu (CX1). Check: the menu's tests; reviewer.
-
-**SU15** On a phone the `⋯` menu opens as a bottom sheet (CX4). Check: a phone-width test of the `⋯` menu; reviewer.
-
 ## One-key commands and copy
 
-The one-key commands on a list, a peek or a record, and the copy commands: the catalog binds none of these keys yet. A test per key and subject moves these rules back.
+The one-key commands on a list, a peek or a record, and the copy commands and buttons: the catalog binds none of these keys yet, and no record has copy buttons. A test per key, subject and button moves these rules back.
 
 The one helper in `src/browser` that writes the clipboard, built with the first copy command (KB5); no copy command exists yet. A test beside the helper moves VA6 back.
 
@@ -178,7 +162,9 @@ The one helper in `src/browser` that writes the clipboard, built with the first 
 
 **KB5** Copy commands: `$mod+.` copies the record's key, with upstream's `Shift+Y` as a second key; `$mod+Shift+,` copies its link, with upstream's `y`. One command holds both keys. A toast confirms the copy. Linear: `$mod+.` and `$mod+Shift+,`. Pages: lists, peek, records. Check: (new) a test for each key.
 
-**VA6** A copy goes through one helper in `src/browser`, built with the first copy command, which shows the copy's toast (KB5) and says so when the browser refuses the clipboard. Check: a test beside the helper; reviewer.
+**IV10** The top of the properties panel holds the record's key with copy link, copy key and copy branch buttons. Linear: the details pane. Pages: issue, document. Check: (new) a test for each button; reviewer.
+
+**VA6** A copy goes through one helper in `src/browser`, which shows the copy's toast (KB5) and says so when the browser refuses the clipboard. Check: a test beside the helper; reviewer.
 
 ## Key hints on a touch screen
 
@@ -188,13 +174,9 @@ The one helper in `src/browser` that writes the clipboard, built with the first 
 
 ## Toasts
 
-The toast store in the status corner: `ToastProvider` and `ToastViewport` of `packages/ui`, mounted, with their timing and their limit. No fork file mounts them yet. A test of the status corner with toasts (`src/shell/status-corner.test.tsx`) moves these rules back.
+The toast store in the status corner: `ToastProvider` and `ToastViewport` of `packages/ui`, mounted, with their timing and their limit. No fork file mounts them yet, and no action of the app shows a toast. A test of the status corner with toasts (`src/shell/status-corner.test.tsx`) moves these rules back.
 
-The toast that shows the result of an action (TO1). `packages/ui` has a toast part, and no page of the app shows one yet. The test of the first action that shows one moves SU14 back.
-
-**TO2** A toast closes after 5 s, or 8 s with an action, and stays while the pointer is on it. Escape does not close it. Linear: a hovered toast stays. Check: (new) a test.
-
-**TO3** A success or an info toast is `role="status"`; a failure is `role="alert"` and says what failed and what to do. Check: (new) a test reads the role.
+**TO5** A toast closes after 5 s, or 8 s with an action, and stays while the pointer is on it. Linear: a hovered toast stays. Check: (new) a test.
 
 **TO4** At most three toasts show at once; the oldest goes first. Check: (new) a test.
 
@@ -227,9 +209,9 @@ A part that draws one line of metadata with a middle dot between its values; `pa
 | SP5 | A test per picker: its values in their order, the current value checked, typing filters. | `packages/ui/src/blocks/filter-menu/filter-menu.test.tsx` |
 | PT2 | The pointer-target probe (PT2 to PT6) runs on each other page of the fork that draws a `checkbox`, `radio-group-item`, `slider-thumb` or `truncated-text` slot, not only on the machine login page. | `packages/tl-dispatch/e2e/accessibility.e2e.ts` |
 | ES1 | The Inbox list, drawn with no rows, shows ES1's empty view. | `packages/tl-dispatch/src/features/inbox/list.test.tsx` |
-| ES1 | The machine logins list, drawn with no rows, shows ES1's empty view. Today it draws one muted cell ("No live machine logins."), so the change is owed with its test. | `packages/tl-dispatch/src/features/machine-login/machine-logins.test.tsx` |
+| ES1 | The machine logins list, drawn with no rows, shows ES1's empty view, not today's one muted cell. | `packages/tl-dispatch/src/features/machine-login/machine-logins.test.tsx` |
 | ES2 | The Inbox list, drawn with filters that match nothing, says so and offers Clear filters, and Clear filters clears them. | `packages/tl-dispatch/src/features/inbox/list.test.tsx` |
-| ES5 | An owed fix and its test. Today, when the reader clears the Inbox list's agent filter or leaves `?section=needs-you`, the threads read turns on, and until that read first answers the list goes back to loading and draws its skeleton. After the fix the rows stay. The test holds the server's answer, makes that change, and finds the old rows and no skeleton. | `packages/tl-dispatch/src/features/inbox/list.test.tsx` |
+| ES5 | With the server's answer held, clearing the Inbox list's agent filter or leaving `?section=needs-you` keeps the old rows and draws no skeleton. Today the list goes back to loading, so the fix comes with the test. | `packages/tl-dispatch/src/features/inbox/list.test.tsx` |
 | FO3 | Closing a Select puts the focus back on its trigger. | `packages/ui/src/ui/select.test.tsx` |
 | FO3 | Closing a Combobox's list puts the focus back on its input. | `packages/ui/src/ui/combobox.test.tsx` |
 | FO3 | Closing the Inbox drawer that Peek opened puts the focus back on Peek. | `packages/tl-dispatch/src/shell/app-shell.test.tsx` |

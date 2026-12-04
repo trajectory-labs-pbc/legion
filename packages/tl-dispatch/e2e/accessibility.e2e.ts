@@ -640,8 +640,8 @@ test("content wider than the window fails the width check at each width", async 
   }
 });
 
-// The pointer targets (PT2); `targetFaults` says what breaks one. The four slots are PT2's controls
-// other than IE1's glyphs; the app draws two today: cut text, and a sign-in's consent checkboxes.
+// The pointer targets (PT2); `targetFaults` says what breaks one. The four slots are PT2's controls;
+// the app draws two today: cut text, and a sign-in's consent checkboxes.
 const SMALL_CONTROLS = [
   '[data-slot="checkbox"]',
   '[data-slot="radio-group-item"]',
@@ -719,7 +719,7 @@ async function machineLoginRows(
 const cutRows = (page: Page) =>
   machineLoginRows(page, [cutLogin("cred-cut-1"), cutLogin("cred-cut-2")], 2);
 
-/** What breaks PT2 to PT5 at `control`. `misses`: each probe of its target, a 5 by 5 grid from edge to
+/** What breaks PT2 to PT6 at `control`. `misses`: each probe of its target, a 5 by 5 grid from edge to
  *  edge, that the pointer does not reach it at. `meets`: each control that holds it and is not in
  *  HOLDERS, drawn or not, visible or not, and each other control that does not hold it whose
  *  target meets its target. Left out: what the control holds, an element 1 px or less on a side

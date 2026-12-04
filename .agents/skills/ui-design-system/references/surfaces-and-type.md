@@ -18,7 +18,7 @@ The tokens are in `tokens.md`.
 
 **SU6** Corners are steps of one `--radius` (8 px): `rounded-sm` 4, `rounded-md` 6, `rounded-lg` 8 and `rounded-xl` 12 px, and `rounded-badge` for a badge. One edit of `--radius` changes every corner. Only a dot or an avatar is round (`rounded-full` with a numeric `size-N`); `packages/ui/README.md` lists the round parts in the components. Linear: small radii. Check: the design-rule tests; `packages/ui/src/styles/styles.test.ts`.
 
-**SU7** Each kind of task has one surface. A record opens as its page, drawn with `packages/ui`'s `RecordView`. A create form is a dialog, and IE4 gives its keys. A question before a costly write is an `AlertDialog` (IE8). Settings are a page. Linear: the issue view and create dialog. Check: reviewer.
+**SU7** Each kind of task has one surface. A record opens as its page (IV1). A create form is a dialog, and IE4 gives its keys. A question before a costly write is an `AlertDialog` (IE8). Settings are a page. Linear: the issue view and create dialog. Check: reviewer.
 
 **SU11** Picking or filtering one value is a popover or a menu, which never holds a form of more than one field with a submit button. Check: reviewer.
 
@@ -26,7 +26,7 @@ The tokens are in `tokens.md`.
 
 ## Density (TY1 to TY3, TY16 to TY18)
 
-**TY1** Heights: list row 36 px (`h-list-row-1`), or 56 px with two lines (`h-list-row-2`, LR1), never a third; table or property row 32 px (`h-row`); sidebar row 28 px (`h-sidebar-row`); small control 28 px (`h-control-sm`); bar 44 px (`h-bar`): page or record header, sidebar name row, compact header, filter row, selection bar. Linear: density. Check: `packages/ui/src/styles/styles.test.ts`; the design-rule tests.
+**TY1** Heights: list row 36 px (`h-list-row-1`), or 56 px with two lines (`h-list-row-2`, LR1), never a third; table or property row 32 px (`h-row`); navigation row 28 px (`h-nav-row`, `NavRow`); small control 28 px (`h-control-sm`); bar 44 px (`h-bar`): page or record header, sidebar name row, compact header, filter row, selection bar. Linear: density. Check: `packages/ui/src/styles/styles.test.ts`; the design-rule tests.
 
 **TY16** A header's control is small (`size="sm"`, 28 px) and a form control takes the default size (32 px). The controls of one row have one height, and a control height is one of the steps of `CONTROL_HEIGHTS` in `packages/tl-dispatch/tests/control-scale.ts`. On a coarse pointer every control reaches 44 px (`TOUCH_MIN_HEIGHT`). Check: the design-rule tests; reviewer for one row.
 
@@ -56,7 +56,11 @@ The tokens are in `tokens.md`.
 
 **TY11** Text is antialiased once, on the root (`html` in `packages/ui/src/styles/theme.css`'s base layer). The type recipes set the wrap: `wrap-balance` for a heading, `wrap-pretty` for body text. A page sets no `text-wrap*` property and no font smoothing, in a class, a style or a stylesheet; it sets the wrap mode with `whitespace-*` or `truncate`. Check: the design-rule tests; `packages/ui/src/styles/styles.test.ts`.
 
-**TY12** A heading's rank comes from where it is, never from a prop or a tag. On a page, `SurfaceTitle` is the one `h1` and `Heading` starts at `h2`; inside an overlay, `OverlayOutline` makes the title an `h2` and the first `Heading` an `h3`. A page writes no `h1` to `h6` element. Check: the design-rule tests; reviewer for the ranks.
+**TY21** The root's smoothing (TY11) draws upstream's pages in the shell too. `wrap-balance` and `wrap-pretty` set only `text-wrap-style`, so a `truncate` beside them still holds. Check: `packages/ui/src/styles/styles.test.ts`.
+
+**TY12** A heading's rank comes from where it is, never from a prop or a tag: `Heading` takes it from the `HeadingSection` around it. A page writes no `h1` to `h6` element. Check: the design-rule tests; `packages/ui/src/ui/heading.test.tsx`; reviewer for the ranks.
+
+**TY20** On a page, `SurfaceTitle` is the one `h1` and `Heading` starts at `h2`; inside an overlay, `OverlayOutline` makes the title an `h2` and the first `Heading` an `h3`. Check: `packages/ui/src/ui/heading.test.tsx`; reviewer.
 
 **TY13** A `Text` is one run of text: it never lays out parts (`flex`, `grid`) and never holds a block. A box that lays out parts sets its type as TY4 says. Check: the design-rule tests; reviewer for a block inside one.
 

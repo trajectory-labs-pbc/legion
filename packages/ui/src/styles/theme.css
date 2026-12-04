@@ -35,9 +35,8 @@
   /* A list row of one line, which a group header also takes, and a list row of two lines. */
   --spacing-list-row-1: calc(var(--spacing) * 9);
   --spacing-list-row-2: calc(var(--spacing) * 14);
-  /* A row of the sidebar, and a bar: a page's or a record's header, the sidebar's name row,
-     the compact header, the filter row and the selection bar. */
-  --spacing-sidebar-row: calc(var(--spacing) * 7);
+  /* A navigation row (`NavRow`), and a bar: a header, a filter row or a selection bar. */
+  --spacing-nav-row: calc(var(--spacing) * 7);
   --spacing-bar: calc(var(--spacing) * 11);
   /* Every edge Tailwind draws (`border`, `border-t`, `divide-y`) is the one --border-width. */
   --default-border-width: var(--border-width);
@@ -287,8 +286,7 @@
 @source inline("split-pane-{30..80}");
 
 @layer base {
-  /* Text is smoothed once, from the root: thin, even strokes in light and dark, on upstream's
-     pages in the shell too. */
+  /* Text is smoothed once, from the root: thin, even strokes in light and dark. */
   html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;

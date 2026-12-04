@@ -22,13 +22,15 @@ The theme is a shadcn theme on CSS variables, in `packages/ui/src/styles/theme.c
 
 **TK7** Every part merges classes with the `cn` of `packages/ui/src/lib/utils.ts`, never the `cn` package's own, which keeps both classes or drops the token. After an alias changes, follow `packages/ui/README.md` ("Change it"). Check: `tests/layering.test.ts`; `packages/ui/src/test/cn.test.ts`.
 
+**TK10** The `cn` of TK7 knows the theme's token classes: a caller's class of the same group (`z-*`, `duration-*`, `opacity-*`, `rounded-*`, a shadow's size, a height) replaces the part's token class, and a shadow colour keeps the shadow. Check: `packages/ui/src/test/cn.test.ts`.
+
 ## The fixed choices
 
 - Monochrome, with colour for meaning only (TK3).
 - Corners are steps of one `--radius` (SU6).
 - Geist for text (`font-sans`) and Geist Mono for code values (`font-mono`); TY7 says which values are code.
 - Focus is a 2 px outline in `--focus` (FO1).
-- Text smoothing and wrapping come from the root and the recipes (TY11).
+- Text smoothing and wrapping come from the root and the recipes (TY11, TY21).
 - Dark follows the operating system.
 
 ## Surfaces, from the back

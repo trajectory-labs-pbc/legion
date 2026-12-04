@@ -100,9 +100,8 @@ an app that adds or renames a token alias in its own theme compiles them again f
   the edge width (`--border-width`, which every `border` class draws), the table row (`h-row`,
   which a record's property row also takes), a small control (`h-control-sm`), a list row of one
   line (`h-list-row-1`, 36 px, which a group header also takes) and of two lines (`h-list-row-2`,
-  56 px), a sidebar row (`h-sidebar-row`, 28 px), a bar (`h-bar`, 44 px: a page's or a record's
-  header, the sidebar's name row, the filter row and the selection bar), and the icon stroke
-  (`--icon-stroke`). The style test holds these six heights and no other.
+  56 px), a navigation row (`h-nav-row`, 28 px, `NavRow`), a bar (`h-bar`, 44 px: a header, a filter row or a
+  selection bar), and the icon stroke (`--icon-stroke`). The style test holds these six heights and no other.
   The theme also names the two layers (`z-raised`, `z-overlay`), the two fade lengths
   (`duration-popup`, `duration-modal`) and the disabled look (`opacity-disabled`).
 - `src/styles/styles.test.ts` compiles the stylesheet with Tailwind over the package's sources and

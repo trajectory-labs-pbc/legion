@@ -4,7 +4,7 @@ Linear publishes no pixel sizes for its app; a size here is this app's choice, a
 
 ## The frame (FR)
 
-**FR1** The sidebar is 240 px wide, at the left. Each row is one line, `h-sidebar-row` high: a 16 px icon, the label, and at the right a count. No row carries a sentence; a description goes in the row's tooltip, with the row's key. Linear: the sidebar. Pages: the shell. Check: reviewer.
+**FR1** The sidebar is 240 px wide, at the left. Each row is one line, `h-nav-row` high: a 16 px icon, the label, and at the right a count. No row carries a sentence; a description goes in the row's tooltip, with the row's key. Linear: the sidebar. Pages: the shell. Check: reviewer.
 
 **FR2** The frame is an inverted L: the sidebar and the window behind the content panel share `bg-background`, a step darker than the panel in light. The panel is `bg-card`, inset 8 px from the window's top, right and bottom, with `rounded-lg`, a 1 px `border-border` edge and no shadow. Linear: inverted L. Check: `app-shell.test.tsx`; reviewer, on both themes' screenshots.
 
@@ -24,7 +24,7 @@ Linear publishes no pixel sizes for its app; a size here is this app's choice, a
 
 **FR5** `Shift+S` hides and shows the sidebar, and `[` does the same as a second key on the same command. While the sidebar is hidden, the content panel fills the window, inset 8 px on all four sides, and no rail stays. Linear: `[` collapses the sidebar. Pages: the shell. Check: `app-shell.test.tsx`.
 
-**FR22** While the sidebar is hidden, an `h-bar` row at the panel's top holds only Show sidebar, at the left, with FR3's line under it. A fold from inside the sidebar moves the focus to Show sidebar, and an unfold from Show sidebar moves it to Hide sidebar; a focus in the page stays. Pages: the shell. Check: `app-shell.test.tsx`.
+**FR22** While the sidebar is hidden, a 44 px row at the panel's top holds only Show sidebar, at the left, with FR3's line under it. A fold from inside the sidebar moves the focus to Show sidebar, and an unfold from Show sidebar moves it to Hide sidebar; a focus in the page stays. Pages: the shell. Check: `app-shell.test.tsx`.
 
 **FR24** Below 768 px the sidebar is a drawer that a header button opens. Pages: the shell. Check: `compact-header.test.tsx`.
 
@@ -51,6 +51,8 @@ Linear publishes no pixel sizes for its app; a size here is this app's choice, a
 **LR1** A list row is one line (`h-list-row-1`). The Inbox and Answered by you rows are two lines (`h-list-row-2`). Nothing wraps: the title truncates (TY15), and shows a tooltip only when it is cut. No border, card or gap between rows. Linear: the issue list. Pages: Inbox, agents, project issues, priorities, machines, broadcasts, answers. Check: `packages/ui/src/blocks/list-row/list-row.test.tsx`; reviewer.
 
 **LR2** The row of a record other than an issue (LR13) shows, left to right: its state glyph, its id, its title, then its metadata at the right. Linear: the issue row. Pages: every list. Check: reviewer against the row's screenshot.
+
+**LR4** The whole row is the link; a control inside the row (a status glyph, a checkbox) stops the click from reaching the row. Linear: the issue row. Check: `packages/ui/src/blocks/list-row/list-row.test.tsx`.
 
 **LR6** The selection box shows when the pointer is near the row's left edge and on every row while a selection exists. A row has no other hover buttons: its actions are in its context menu, the command menu and their keys. Linear: the hover checkbox. Check: `packages/ui/src/blocks/list-row/list-row.test.tsx`; reviewer.
 

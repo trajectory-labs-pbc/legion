@@ -150,7 +150,7 @@ describe("the sidebar", () => {
       ["Machines", "/machines"],
       ["Settings", "/settings"],
     ]);
-    for (const { row } of rows) expect(row.className).toContain("h-control-sm");
+    for (const { row } of rows) expect(row.className).toContain("h-nav-row");
   });
 
   test("shows no key at rest: a row's G chord is in its tooltip", async () => {
@@ -334,7 +334,7 @@ describe("the sidebar", () => {
     // The app's tooltip names Unpin, not the browser's.
     expect(unpin?.hasAttribute("title")).toBe(false);
     const link = unpin?.closest("li")?.querySelector("a");
-    expect(link?.className).toContain("h-control-sm");
+    expect(link?.className).toContain("h-nav-row");
     expect(link?.getAttribute("aria-current")).toBe("page");
     expect(unpin?.closest("li")?.hasAttribute("aria-current")).toBe(false);
   });
