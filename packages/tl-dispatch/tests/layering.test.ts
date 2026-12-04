@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-
+import { filesUnder, type SourceFile } from "@legion/ui/test/source";
 import {
   againstBreaks,
   eagerProblems,
@@ -11,7 +11,7 @@ import {
   upstreamAppLoads,
 } from "./layering";
 import { BREAKS, EAGER } from "./layers.table";
-import { filesUnder, layeringFiles, PACKAGE_ROOT, type SourceFile } from "./source";
+import { layeringFiles, PACKAGE_ROOT } from "./source";
 
 /** Each rule the first file breaks, with its detail. */
 const rulesOf = (files: SourceFile[]) =>
@@ -184,6 +184,8 @@ describe("layers", () => {
       "Base UI comes through",
     ],
     ["src/shell/x.tsx", 'import { cn } from "cn";', "cn comes through packages/ui"],
+    ["src/shell/x.tsx", 'import { parseCss } from "@legion/ui/test/css";', "test helpers"],
+    ["src/shell/x.tsx", 'import { parseCss } from "../../../ui/src/test/css";', "test helpers"],
     ["tests/x.ts", 'import { createCn } from "cn/config";', "cn comes through packages/ui"],
     [
       "src/features/inbox/x.tsx",
@@ -607,6 +609,8 @@ describe("layers", () => {
     ["src/shell/x.test.tsx", 'import { QueryClient } from "@tanstack/react-query";', undefined],
     ["src/shell/x.test.tsx", 'import { MemoryRouter } from "react-router-dom";', undefined],
     ["src/shell/x.test.tsx", 'import { renderApp } from "../../tests/react";', undefined],
+    ["src/shell/x.test.tsx", 'import { parseCss } from "@legion/ui/test/css";', undefined],
+    ["tests/x.ts", 'import { designRules } from "@legion/ui/test/design-rules";', undefined],
     ["tests/x.ts", 'import { AppShell } from "@/shell/app-shell";', undefined],
     ["tests/main.test.tsx", 'await import("../src/main");', undefined],
     ["src/main.tsx", 'import { start } from "./app/start";', undefined],

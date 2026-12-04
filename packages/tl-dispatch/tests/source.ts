@@ -2,8 +2,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { filesUnder, type SourceFile, TEST } from "@legion/ui/test/source";
 
-export { filesUnder, type SourceFile, TEST } from "@legion/ui/test/source";
-
 export const PACKAGE_ROOT = join(import.meta.dir, "..");
 export const REPO_ROOT = join(PACKAGE_ROOT, "../..");
 

@@ -1,9 +1,10 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { importedPath, parseCss } from "@legion/ui/test/css";
+import type { SourceFile } from "@legion/ui/test/source";
 import { literal, parseScript } from "@legion/ui/test/typescript";
 import ts from "typescript";
-import { PACKAGE_ROOT, type SourceFile, SRC_DIR, UPSTREAM_WEB } from "./source";
+import { PACKAGE_ROOT, SRC_DIR, UPSTREAM_WEB } from "./source";
 
 export type ImportKind = "static" | "type" | "dynamic" | "require" | "css";
 

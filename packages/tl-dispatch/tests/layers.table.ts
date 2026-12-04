@@ -188,7 +188,7 @@ export const LIBRARIES: readonly {
     owners: [],
     tests: true,
     reason:
-      "the UI package's test helpers are for tests: only a test or a file under tests/ imports one",
+      "the UI package's test helpers read files and run Tailwind's compiler: no file the app ships imports one",
   },
   {
     name: /^@legion\/ui\/components\/bars-glyph(\/|$)/,

@@ -25,20 +25,3 @@ export function filesUnder(root: string, dir: string): SourceFile[] {
   }
   return files.sort((a, b) => a.path.localeCompare(b.path));
 }
-
-/** Where the design rules find this package: they name a file by its path from the app's root,
- *  as one compile of the app reads both packages. */
-export const UI_FROM_APP = "../ui/";
-
-/** This package's scripts and stylesheets, as the design rules name them: tests, test helpers and
- *  cn's generated tables left out. The tables hold class names as data, as Tailwind is told too. */
-export function uiSourceFiles(): SourceFile[] {
-  return filesUnder(join(import.meta.dir, "../.."), "src")
-    .filter(
-      (file) =>
-        !TEST.test(file.path) &&
-        !file.path.startsWith("src/test/") &&
-        file.path !== "src/lib/cn-tables.ts"
-    )
-    .map((file) => ({ ...file, path: `${UI_FROM_APP}${file.path}` }));
-}

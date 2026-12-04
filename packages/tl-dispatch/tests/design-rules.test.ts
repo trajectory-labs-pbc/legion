@@ -1004,14 +1004,8 @@ const PLACED: readonly [string, string, readonly string[]][] = [
     [RULES.format, RULES.format],
   ],
   ["src/shell/date-type.ts", "type Options = Intl.DateTimeFormatOptions;", []],
-  ["../ui/src/lib/format.ts", "new Intl.NumberFormat();\nat.toLocaleString();", []],
   ["src/shell/copy.tsx", 'navigator.clipboard.writeText("x");', [RULES.clipboard]],
   ["src/shell/copy-old.tsx", 'document.execCommand("copy");', [RULES.clipboard]],
-  [
-    "../ui/src/components/when.tsx",
-    'at.toDateString();\nlocalStorage.getItem("k");\n<h2>x</h2>;',
-    [RULES.heading, RULES.format, RULES.storage],
-  ],
   ["src/browser/clipboard.ts", 'navigator.clipboard.writeText("x");', []],
   ["src/shell/local.tsx", 'localStorage.getItem("k");', [RULES.storage]],
   ["src/stores/x.ts", 'window.localStorage.getItem("k");', []],
@@ -1091,14 +1085,11 @@ const PLACED: readonly [string, string, readonly string[]][] = [
     [RULES.rowHeight],
   ],
   ["src/features/x/row.tsx", '<span className="min-h-10" />;', [RULES.rowHeight]],
-  ["../ui/src/blocks/list-row/list-row.tsx", '<div className="h-14" />;', [RULES.rowHeight]],
   [
     "src/shell/row-tokens.tsx",
     '<ListRow className="h-list-row-2" title="t" />;\n<GroupHeader className="h-list-row-1" />;',
     [],
   ],
-  // The stripe rule reads the UI package's files too.
-  ["../ui/src/ui/stripe.tsx", '<p className="border-l border-l-primary" />;', [RULES.stripe]],
 ];
 
 const MAPS_UPSTREAM = {
@@ -1114,7 +1105,6 @@ describe("design rules", () => {
   const placed = PLACED.map(([path, text]) => ({ path, text }));
   const { found, rulesOf } = controlTests("x", REFUSED, ALLOWED, [...placed, MAPS_UPSTREAM, LINES]);
 
-  // The UI package's own test checks its files.
   test("the app's own files keep them, the exempt files aside", async () => {
     expect(await designViolations(sourceFiles())).toEqual([]);
   });

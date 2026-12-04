@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import type { SourceFile } from "@legion/ui/test/source";
 import { parseScript } from "@legion/ui/test/typescript";
 import ts from "typescript";
 import * as seam from "@/upstream/logic/inbox";
-import { type SourceFile, sourceFiles } from "./source";
+import { sourceFiles } from "./source";
 
 // The page imports upstream's Inbox logic and copies none of it (spec R13): a fork function,
 // constant or method that takes the name of one of its exports is read as a copy, and the import

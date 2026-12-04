@@ -22,7 +22,7 @@ import {
   unprefixed,
   varNames,
 } from "./css";
-import { type SourceFile, UI_FROM_APP } from "./source";
+import type { SourceFile } from "./source";
 import {
   collectStripe,
   colouredLeft,
@@ -552,10 +552,7 @@ const inScale = (kind: string, value: string) =>
   (kind !== "min-h" && CONTROL_HEIGHTS.includes(Number(value))) ||
   (kind === "min-h" && Number(value) === TOUCH_MIN_HEIGHT);
 
-// A list row's parts: the row blocks' files, a feature's row files, and what a `ListRow` or a
-// `GroupHeader` element holds.
-export const ROW_FILE =
-  /^(?!.*\.test\.tsx$)(\.\.\/ui\/src\/blocks\/(list-row|group-header)\/[^/]+|src\/features\/[^/]+\/row(-[^/]+)?)\.tsx$/;
+// A list row's parts: the package's row files, and what a `ListRow` or a `GroupHeader` holds.
 const ROW_TAGS = new Set(["ListRow", "GroupHeader"]);
 const ROW_HEIGHT = /^(min-h|max-h|h)-(.+)$/;
 const ROW_TOKENS = new Set(["list-row-1", "list-row-2"]);
@@ -611,7 +608,8 @@ function scriptViolations(
   file: SourceFile,
   source: ts.SourceFile,
   upstreamThemeLines: readonly number[],
-  stripes: StripeParts
+  stripes: StripeParts,
+  { app: inApp = false, rows }: DesignLayout
 ): DesignViolation[] {
   const violations: DesignViolation[] = upstreamThemeLines.map((line) => ({
     file: file.path,
@@ -628,11 +626,9 @@ function scriptViolations(
   // Only a file that names a left-width class can draw a stripe.
   const mayStripe = [...stripes.leftWidths].some((name) => file.text.includes(name));
   let checker: ts.TypeChecker | undefined;
-  // The UI package's parts take the border's colour from `data-slot`; the app's elements do not.
-  const inApp = !file.path.startsWith("../");
   // Inside a class expression, the expression is judged whole; outside, each literal is.
   let inClass = false;
-  let inRow = ROW_FILE.test(file.path);
+  let inRow = rows?.test(file.path) === true;
   const visit = (node: ts.Node) => {
     const opens = mayStripe && !inClass && isClassExpression(node);
     const row = !inRow && isRowElement(node);
@@ -709,11 +705,9 @@ function scriptViolations(
 // ---- The doors: the network, storage, the clipboard, the unload prompt, native dialogs, the session, formatting ----
 const NETWORK = new Set(["fetch", "WebSocket", "EventSource"]);
 const STORAGE = new Set(["localStorage", "sessionStorage", "indexedDB"]);
-const STORAGE_FILE = /^src\/(stores\/|browser\/storage\.ts$)/;
 const DIALOG = new Set(["confirm", "alert", "prompt"]);
 const GLOBAL_OBJECT = new Set(["window", "self", "globalThis"]);
 const SESSION = new Set(["whoAmI", "whoAmIQuery"]);
-const SESSION_FILE = "src/data/session.ts";
 /** The methods that turn a date, a time or a number into text. */
 const TEXT_METHODS = [
   "toLocaleString",
@@ -725,7 +719,6 @@ const TEXT_METHODS = [
 ];
 const FORMAT = new Set(["Intl", ...TEXT_METHODS]);
 const CLIPBOARD = new Set(["clipboard", "execCommand"]);
-const FORMAT_FILE = `${UI_FROM_APP}src/lib/format.ts`;
 /** Names refused wherever they stand, a member's name included. */
 const ANYWHERE = new Set([...SESSION, "onbeforeunload", ...CLIPBOARD, ...TEXT_METHODS]);
 
@@ -734,16 +727,15 @@ const ANYWHERE = new Set([...SESSION, "onbeforeunload", ...CLIPBOARD, ...TEXT_ME
  * name, whatever names it, so a binding of that name outside the door is refused too, and a bare
  * name is always the global.
  */
-function doorRule(path: string, name: string): string | undefined {
-  if (NETWORK.has(name) && !/^src\/(data|upstream)\//.test(path)) return RULES.network;
-  if (STORAGE.has(name) && !STORAGE_FILE.test(path)) return RULES.storage;
+function doorRule(path: string, name: string, doors: Doors): string | undefined {
+  const outside = (door: RegExp | undefined) => door?.test(path) !== true;
+  if (NETWORK.has(name) && outside(doors.network)) return RULES.network;
+  if (STORAGE.has(name) && outside(doors.storage)) return RULES.storage;
   if (DIALOG.has(name)) return RULES.dialog;
-  if (SESSION.has(name) && path !== SESSION_FILE && !path.startsWith("src/upstream/")) {
-    return RULES.session;
-  }
-  if (name === "onbeforeunload" && !path.startsWith("src/browser/")) return RULES.unload;
-  if (CLIPBOARD.has(name) && !path.startsWith("src/browser/")) return RULES.clipboard;
-  if (FORMAT.has(name) && path !== FORMAT_FILE) return RULES.format;
+  if (SESSION.has(name) && outside(doors.session)) return RULES.session;
+  if (name === "onbeforeunload" && outside(doors.browser)) return RULES.unload;
+  if (CLIPBOARD.has(name) && outside(doors.browser)) return RULES.clipboard;
+  if (FORMAT.has(name) && outside(doors.format)) return RULES.format;
   return undefined;
 }
 
@@ -793,9 +785,9 @@ function namesAValue(node: ts.Identifier): boolean {
  * session file names (the seam re-exports it). Forms only a type checker sees pass, such as
  * `frame.contentWindow`, `Reflect.get(window, …)` and a key held in a variable.
  */
-function doorViolations(file: SourceFile, source: ts.SourceFile): DesignViolation[] {
-  const unload = !file.path.startsWith("src/browser/");
-  const session = file.path !== SESSION_FILE && !file.path.startsWith("src/upstream/");
+function doorViolations(file: SourceFile, source: ts.SourceFile, doors: Doors): DesignViolation[] {
+  const unload = doors.browser?.test(file.path) !== true;
+  const session = doors.session?.test(file.path) !== true;
   const violations: DesignViolation[] = [];
   const push = refuserOf(file, source, violations);
   const refuse = (node: ts.Node, rule: string | undefined) => {
@@ -808,16 +800,16 @@ function doorViolations(file: SourceFile, source: ts.SourceFile): DesignViolatio
       : undefined;
     if (ts.isIdentifier(node)) {
       if (ANYWHERE.has(node.text) || namesAValue(node)) {
-        refuse(node, doorRule(file.path, node.text));
+        refuse(node, doorRule(file.path, node.text, doors));
       }
     } else if (
       ts.isPropertyAccessExpression(node) &&
       isGlobalObject(node.expression) &&
       !ANYWHERE.has(node.name.text)
     ) {
-      refuse(node, doorRule(file.path, node.name.text));
+      refuse(node, doorRule(file.path, node.name.text, doors));
     } else if (key !== undefined) {
-      refuse(node, doorRule(file.path, key));
+      refuse(node, doorRule(file.path, key, doors));
     } else if (
       ((ts.isVariableDeclaration(node) || ts.isParameter(node)) &&
         node.initializer !== undefined &&
@@ -896,8 +888,33 @@ function effectViolations(file: SourceFile, source: ts.SourceFile): DesignViolat
   return violations;
 }
 
+/** The files that may do what only one place may, each by a pattern of its path from the
+ *  package's root. A door no pattern names is no file's: every file of the package is refused. */
+export interface Doors {
+  /** Fetch, and open a socket or an event stream. */
+  network?: RegExp;
+  /** Read and write the browser's storage. */
+  storage?: RegExp;
+  /** Read the signed-in person. */
+  session?: RegExp;
+  /** Set the unload prompt, and write the clipboard. */
+  browser?: RegExp;
+  /** Turn a date, a time or a number into text. */
+  format?: RegExp;
+}
+
+/** Where a package keeps what its rules read by place. */
+export interface DesignLayout {
+  doors?: Doors;
+  /** A list row's files: their parts take no height but the row tokens. */
+  rows?: RegExp;
+  /** Whether the files are the app's: its elements take no arbitrary spacing and no native
+   *  button or select, and have no `data-slot` to take a left edge's colour from. */
+  app?: boolean;
+}
+
 /** What a package's run of the rules reads. Each stylesheet is a path. */
-export interface DesignContext {
+export interface DesignContext extends DesignLayout {
   /** The stylesheet the classes compile against, as the build compiles them. */
   stylesheet: string;
   /** The theme: its colours, and the only corners, layers and fade lengths a rule may name. */
@@ -942,8 +959,8 @@ export function designRules(context: DesignContext) {
       ...scripts.flatMap((file) => {
         const source = parseScript(file.path, file.text);
         return [
-          ...scriptViolations(file, source, upstreamLines(file), stripes),
-          ...doorViolations(file, source),
+          ...scriptViolations(file, source, upstreamLines(file), stripes, context),
+          ...doorViolations(file, source, context.doors ?? {}),
           ...effectViolations(file, source),
         ];
       }),

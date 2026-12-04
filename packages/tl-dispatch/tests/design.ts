@@ -20,4 +20,13 @@ export const { compiledDeclarations, designViolations } = designRules({
         .map((entry) => entry.line);
   },
   exempt: EXEMPT,
+  app: true,
+  // Formatting is packages/ui's alone, so no file of the app owns it.
+  doors: {
+    network: /^src\/(data|upstream)\//,
+    storage: /^src\/(stores\/|browser\/storage\.ts$)/,
+    session: /^src\/(data\/session\.ts$|upstream\/)/,
+    browser: /^src\/browser\//,
+  },
+  rows: /^src\/features\/[^/]+\/row(-[^/]+)?(?<!\.test)\.tsx$/,
 });

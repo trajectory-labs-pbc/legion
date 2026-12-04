@@ -1,4 +1,5 @@
 import { join, posix, relative, sep } from "node:path";
+import { type SourceFile, TEST } from "@legion/ui/test/source";
 import { parseScript } from "@legion/ui/test/typescript";
 import ts from "typescript";
 import {
@@ -27,7 +28,7 @@ import {
   UNMARKED,
   UPSTREAM_DOORS,
 } from "./layers.table";
-import { PACKAGE_ROOT, REPO_ROOT, type SourceFile, TEST, UPSTREAM_WEB } from "./source";
+import { PACKAGE_ROOT, REPO_ROOT, UPSTREAM_WEB } from "./source";
 
 export interface LayerViolation {
   file: string;
