@@ -18,7 +18,7 @@ A part that `shadcn add` wrote keeps shadcn's props.
 
 **CP6** Fix a `packages/ui` part in `packages/ui`. Never copy it into tl-dispatch to change it. Check: reviewer.
 
-**CP7** The parts of `packages/ui` follow every rule of this skill. Check: `packages/ui/src/styles/styles.test.ts` holds SU1 and MO2 there; `packages/ui/tests/design-rules.test.ts` applies the design rules that hold in both packages (`BOTH_PACKAGES`); reviewer for the rest.
+**CP7** The parts of `packages/ui` follow every rule of this skill. Check: `packages/ui/src/styles/styles.test.ts` holds SU1 and MO2 there; the design-rule tests apply their rules for `packages/ui` (`uiRules` in `tests/design-rules.test.ts`); reviewer for the rest.
 
 **CP8** A part with regions takes them as sub-parts (`Card`, `CardHeader`, `CardContent`) or as `ReactNode` slots (`action`), never as a bag of strings and flags (`title`, `showAction`). Check: reviewer.
 
