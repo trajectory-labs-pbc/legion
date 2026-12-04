@@ -1,11 +1,20 @@
 import { ListView, type ListViewGroup } from "@legion/ui/blocks/list-view";
 import { Button } from "@legion/ui/ui/button";
-import { type FocusEvent, type ReactNode, type RefObject, useRef, useState } from "react";
+import {
+  type FocusEvent,
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { defineActions } from "@/commands/actions";
 import { appCatalog } from "@/commands/app-catalog";
 import { useRegisterCommands } from "@/commands/use-register-commands";
 import { roveFocus } from "@/upstream/shell";
+import { type Highlight, HighlightContext, ROW_KEY } from "./highlight";
 
 /** A group of a `List`: its header and rows, and its Show more while rows wait behind it. */
 export interface ListGroup extends Omit<ListViewGroup, "end"> {
@@ -122,7 +131,10 @@ function listActions({
 }
 
 /** The catalog contexts that hold the list's commands, by the page whose scope each is in. */
-const LIST_CONTEXTS = { inbox: defineActions(appCatalog, "inbox", listActions) };
+const LIST_CONTEXTS = {
+  inbox: defineActions(appCatalog, "inbox", listActions),
+  issues: defineActions(appCatalog, "issues", listActions),
+};
 
 /** The context a `List` registers its commands in. */
 export type ListContext = keyof typeof LIST_CONTEXTS;
@@ -136,6 +148,38 @@ const groupOf = (element: EventTarget | null) =>
 /** The focusable part of the row that holds `element`. */
 const rowFocusOf = (element: Element | null) =>
   element?.closest(ROW)?.querySelector<HTMLElement>(ROW_FOCUS) ?? null;
+
+/** The focusable part of the row of `key` among `rows`; null while the list draws none. */
+const rowOfKey = (rows: readonly HTMLElement[], key: string | undefined) =>
+  key === undefined
+    ? null
+    : (rows.find((row) => row.closest(`[${ROW_KEY}]`)?.getAttribute(ROW_KEY) === key) ?? null);
+
+/**
+ * LR3's highlight, for a list with no reading pane: hover and the focus move it to a row, and
+ * the keys move it from the row it is on. It follows the row's key, not its place. Hover moves
+ * the focus too while a row of the list has it, so the list never marks two rows.
+ */
+function useHighlight(
+  on: boolean,
+  listRef: RefObject<HTMLUListElement | null>
+): Highlight | undefined {
+  const [highlighted, setHighlighted] = useState<string | undefined>(undefined);
+  const hover = useCallback(
+    (key: string, row: HTMLElement) => {
+      setHighlighted(key);
+      const focused = document.activeElement;
+      if (focused === null || !focused.matches(ROW_FOCUS)) return;
+      if (listRef.current?.contains(focused) !== true || row.contains(focused)) return;
+      row.querySelector<HTMLElement>(ROW_FOCUS)?.focus({ preventScroll: true });
+    },
+    [listRef]
+  );
+  return useMemo(
+    () => (on ? { highlighted, hover, focus: setHighlighted } : undefined),
+    [on, highlighted, hover]
+  );
+}
 
 /** A group's Show more, which draws `more` rows. */
 function ShowMore({
@@ -181,7 +225,8 @@ const viewGroups = (groups: readonly ListGroup[], onShowMore: (key: string) => v
  * to the row from inside it or from the pane, or brings the list back where the pane is in its
  * place, then leaves the row. `Shift+→` draws more rows of the group in hand, the one
  * that holds the focus. A command is off while it has nothing to act on, so its key stays the
- * browser's.
+ * browser's. With `highlight` and no pane, the keys move LR3's highlight with the focus, from
+ * the highlighted row, and each row spreads `useRowHighlight`.
  */
 export function List({
   context,
@@ -189,15 +234,18 @@ export function List({
   groups,
   onShowMore,
   pane,
+  highlight = false,
 }: {
   context: ListContext;
   label: string;
   groups: readonly ListGroup[];
   onShowMore: (key: string) => void;
   pane?: ListPane;
+  highlight?: boolean;
 }): ReactNode {
   const listRef = useRef<HTMLUListElement>(null);
   const [inHand, setInHand] = useState<string | undefined>(undefined);
+  const highlights = useHighlight(highlight && pane === undefined, listRef);
   const place = () => placeOf(listRef.current, pane?.region.current ?? null);
   const leave = (event: FocusEvent<HTMLUListElement>) => {
     if (!event.currentTarget.contains(event.relatedTarget)) setInHand(undefined);
@@ -213,7 +261,9 @@ export function List({
   };
   const move = (delta: 1 | -1) => {
     if (pane === undefined) {
-      roveFocus(rows(), rowFocusOf(document.activeElement), delta);
+      const drawn = rows();
+      const from = rowOfKey(drawn, highlights?.highlighted) ?? rowFocusOf(document.activeElement);
+      roveFocus(drawn, from, delta);
       return;
     }
     if (pane.kind === "beside") leavePane();
@@ -243,7 +293,7 @@ export function List({
       back,
     })
   );
-  return (
+  const view = (
     <ListView
       aria-label={label}
       groups={viewGroups(groups, onShowMore)}
@@ -251,5 +301,10 @@ export function List({
       onFocus={(event) => setInHand(groupOf(event.target))}
       ref={listRef}
     />
+  );
+  return highlights === undefined ? (
+    view
+  ) : (
+    <HighlightContext.Provider value={highlights}>{view}</HighlightContext.Provider>
   );
 }

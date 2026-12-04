@@ -28,7 +28,84 @@ import {
   SnoozeIcon,
   UnsnoozeIcon,
 } from "./icons";
-import { type CommandContext, type CommandIdOf, createCatalog } from "./schema";
+import {
+  type CommandContext,
+  type CommandDefinition,
+  type CommandIdOf,
+  createCatalog,
+} from "./schema";
+
+/** The commands of a `List` (`src/parts/list`): upstream's list keys, at upstream's meanings.
+ *  Moving is what a key is for, so the palette lists none of the moves. */
+const LIST_COMMANDS = [
+  {
+    name: "next-row",
+    label: "Next row",
+    effect: "moves the reader",
+    keys: ["j"],
+    icon: NextRowIcon,
+    hideFrom: ["palette"],
+    group: COMMAND_GROUPS.list,
+  },
+  {
+    name: "previous-row",
+    label: "Previous row",
+    effect: "moves the reader",
+    keys: ["k"],
+    icon: PreviousRowIcon,
+    hideFrom: ["palette"],
+    group: COMMAND_GROUPS.list,
+  },
+  {
+    name: "next-row-arrow",
+    label: "Move down the list",
+    effect: "moves the reader",
+    keys: ["ArrowDown"],
+    hideFrom: ["palette"],
+    group: COMMAND_GROUPS.list,
+  },
+  {
+    name: "previous-row-arrow",
+    label: "Move up the list",
+    effect: "moves the reader",
+    keys: ["ArrowUp"],
+    hideFrom: ["palette"],
+    group: COMMAND_GROUPS.list,
+  },
+  {
+    name: "open-row",
+    label: "Open the row's page",
+    effect: "moves the reader",
+    keys: ["o"],
+    icon: OpenRowIcon,
+    group: COMMAND_GROUPS.list,
+  },
+  {
+    name: "read-pane",
+    label: "Focus the reading pane",
+    effect: "moves the reader",
+    keys: ["l"],
+    hideFrom: ["palette"],
+    group: COMMAND_GROUPS.list,
+  },
+  {
+    name: "back-to-row",
+    label: "Back to the row",
+    effect: "moves the reader",
+    keys: ["Escape"],
+    hideFrom: ["palette"],
+    inEditable: true,
+    group: COMMAND_GROUPS.list,
+  },
+  {
+    name: "show-more",
+    label: "Show more rows",
+    effect: "moves nothing",
+    keys: ["Shift+ArrowRight"],
+    icon: ShowMoreIcon,
+    group: COMMAND_GROUPS.list,
+  },
+] as const satisfies readonly CommandDefinition[];
 
 /**
  * Every command of the app, declared once. The global context holds every key upstream's shell
@@ -192,77 +269,7 @@ export const APP_CONTEXTS = [
     name: "inbox",
     parent: "global",
     scope: "inbox",
-    commands: [
-      // Upstream's list keys, at upstream's meanings. Moving is what a key is for, so the palette
-      // lists none of the moves.
-      {
-        name: "next-row",
-        label: "Next row",
-        effect: "moves the reader",
-        keys: ["j"],
-        icon: NextRowIcon,
-        hideFrom: ["palette"],
-        group: COMMAND_GROUPS.list,
-      },
-      {
-        name: "previous-row",
-        label: "Previous row",
-        effect: "moves the reader",
-        keys: ["k"],
-        icon: PreviousRowIcon,
-        hideFrom: ["palette"],
-        group: COMMAND_GROUPS.list,
-      },
-      {
-        name: "next-row-arrow",
-        label: "Move down the list",
-        effect: "moves the reader",
-        keys: ["ArrowDown"],
-        hideFrom: ["palette"],
-        group: COMMAND_GROUPS.list,
-      },
-      {
-        name: "previous-row-arrow",
-        label: "Move up the list",
-        effect: "moves the reader",
-        keys: ["ArrowUp"],
-        hideFrom: ["palette"],
-        group: COMMAND_GROUPS.list,
-      },
-      {
-        name: "open-row",
-        label: "Open the row's page",
-        effect: "moves the reader",
-        keys: ["o"],
-        icon: OpenRowIcon,
-        group: COMMAND_GROUPS.list,
-      },
-      {
-        name: "read-pane",
-        label: "Focus the reading pane",
-        effect: "moves the reader",
-        keys: ["l"],
-        hideFrom: ["palette"],
-        group: COMMAND_GROUPS.list,
-      },
-      {
-        name: "back-to-row",
-        label: "Back to the row",
-        effect: "moves the reader",
-        keys: ["Escape"],
-        hideFrom: ["palette"],
-        inEditable: true,
-        group: COMMAND_GROUPS.list,
-      },
-      {
-        name: "show-more",
-        label: "Show more rows",
-        effect: "moves nothing",
-        keys: ["Shift+ArrowRight"],
-        icon: ShowMoreIcon,
-        group: COMMAND_GROUPS.list,
-      },
-    ],
+    commands: [...LIST_COMMANDS],
   },
   {
     // The row in hand's keys, which the Inbox registers: the focused row, else the pane's.
@@ -360,6 +367,46 @@ export const APP_CONTEXTS = [
         name: "clear-filters",
         label: "Clear filters",
         // Back on the reader's own list, another person's rows go, and the chips with them.
+        effect: "moves the reader",
+        keys: ["Alt+Shift+F"],
+        icon: ClearFiltersIcon,
+        group: COMMAND_GROUPS.list,
+      },
+    ],
+  },
+  {
+    // The Issues page's list. That page never shows with the document page, whose scope it
+    // borrows, so its keys never meet the Inbox's.
+    name: "issues",
+    parent: "global",
+    scope: "document",
+    commands: [...LIST_COMMANDS],
+  },
+  {
+    // The Issues page header's controls, which work on an empty list too.
+    name: "issues-bar",
+    parent: "global",
+    scope: "document",
+    commands: [
+      {
+        name: "filter",
+        label: "Filter",
+        effect: "moves the reader",
+        keys: ["f"],
+        icon: FilterIcon,
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "display",
+        label: "Display",
+        effect: "moves the reader",
+        keys: ["Shift+V"],
+        icon: DisplayIcon,
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "clear-filters",
+        label: "Clear filters",
         effect: "moves the reader",
         keys: ["Alt+Shift+F"],
         icon: ClearFiltersIcon,
