@@ -7,6 +7,7 @@ import {
   CopyReferenceIcon,
   DismissIcon,
   ErrorIcon,
+  SnoozeIcon,
   UnsnoozeIcon,
 } from "@/commands/icons";
 import { useRegisterCommands } from "@/commands/use-register-commands";
@@ -48,15 +49,23 @@ interface RowKeys {
 
 const DONE = {
   dismiss: { title: "Dismissed", icon: <DismissIcon /> },
+  snooze: { title: "Snoozed", icon: <SnoozeIcon /> },
   unsnooze: { title: "Un-snoozed", icon: <UnsnoozeIcon /> },
 } as const;
 
-/** The toast of a row write's end (R14): Undo after a success, Retry after a refusal, and Try
- *  again after an end that Dispatch may have made. */
+/** The toast of a row write's or a bulk write's end (R14): Undo after a success, with the bulk
+ *  write's count ("Dismissed 12"), Retry after a refusal, and Try again after an end that Dispatch
+ *  may have made. */
 export function rowWriteToast(end: RowWriteEnd): ToastRequest {
   switch (end.kind) {
-    case "done":
-      return { ...DONE[end.write], action: { label: "Undo", run: end.undo } };
+    case "done": {
+      const { title, icon } = DONE[end.write];
+      return {
+        title: end.count === undefined ? title : `${title} ${end.count}`,
+        icon,
+        action: { label: "Undo", run: end.undo },
+      };
+    }
     case "refused":
       return {
         title: end.line,

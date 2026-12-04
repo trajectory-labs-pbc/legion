@@ -663,5 +663,16 @@
     "copy": "src/data/inbox/row-writes.ts",
     "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
     "sha256": "8dac4e2d1e2781f4bb5efed0275709d9ff25b15f8e4470ba355407633a335008"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/inbox/BulkBar.tsx",
+    "part": "*",
+    "copy": "src/features/inbox/selection-bar.tsx",
+    "also": [
+      "src/data/inbox/bulk.ts",
+      "src/data/inbox/bulk-undo.ts"
+    ],
+    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
+    "sha256": "ae368c53be17db0cfa599a32824c976211ad2d8e36f6d43c581dfa5a59d87a8f"
   }
 ]

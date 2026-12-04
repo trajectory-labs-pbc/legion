@@ -659,7 +659,7 @@ test("the row's write keys dismiss a thread with Undo, show a refusal with Retry
   await expect(page.locator("[data-inbox-snooze]")).toBeFocused();
 });
 
-test("INB-97 INB-99 INB-103 INB-114 INB-121 INB-122 marks by pointer and by keys show the selection bar, whose keys act on the marked rows", async ({
+test("INB-99 INB-97 INB-103 INB-114 INB-121 INB-122 marks by pointer and by keys show the selection bar, whose keys act on the marked rows", async ({
   inbox,
   page,
 }, testInfo) => {
@@ -717,6 +717,15 @@ test("INB-97 INB-99 INB-103 INB-114 INB-121 INB-122 marks by pointer and by keys
   await expect(listRow(second.text)).toHaveCount(0);
   await expect(bar).toHaveCount(0);
 
+  // Its one toast counts the threads Dispatch took, and Shift+Z sends them back, unmarked.
+  const toast = page.locator('[data-slot="toast"]');
+  await expect(toast).toContainText("Dismissed 2");
+  await keep(page, testInfo, "selection-undo-1440");
+  await page.keyboard.press("Shift+Z");
+  await expect(listRow(first.text)).toHaveCount(1);
+  await expect(listRow(second.text)).toHaveCount(1);
+  await expect(bar).toHaveCount(0);
+
   // The bar at a phone's width; Escape with no row focused clears the marks.
   await page.setViewportSize({ height: 844, width: 390 });
   await pointAtBox(ask.text);
@@ -726,4 +735,37 @@ test("INB-97 INB-99 INB-103 INB-114 INB-121 INB-122 marks by pointer and by keys
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press("Escape");
   await expect(bar).toHaveCount(0);
+});
+
+test("INB-312 at every width a press 10 px off a row's box marks the row, opens nothing, and a second press unmarks it", async ({
+  inbox,
+  page,
+}) => {
+  const thread = await inbox.unreadThread("Rollout notes for the first wave", [
+    "The canary is green.",
+  ]);
+  await turnOnNewInbox(page);
+  await page.setViewportSize({ height: 900, width: 1440 });
+  await inbox.open();
+  const listRow = main(page).locator('[data-slot="list-row"]').filter({ hasText: thread.text });
+  const checkbox = listRow.getByRole("checkbox");
+  const bar = main(page).locator('[data-slot="selection-bar"]');
+  const inPlace = page.getByRole("region", { name: "Reading pane" });
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ height: 900, width });
+    // The box shows while the pointer is on the row's leading part (LR6).
+    await listRow.locator('[data-slot="list-row-select"]').locator("..").hover();
+    const box = await checkbox.boundingBox();
+    if (box === null) throw new Error(`no box at ${width} px`);
+    // Inside the 24 px square on the box's centre (PT2), outside the 16 px box itself.
+    const x = box.x + box.width / 2 + 10;
+    const y = box.y + box.height / 2 + 10;
+    await page.mouse.click(x, y);
+    await expect(checkbox).toHaveAttribute("aria-checked", "true");
+    await expect(bar).toHaveAttribute("aria-label", "1 selected");
+    if (width < 1024) await expect(inPlace).toHaveCount(0);
+    await page.mouse.click(x, y);
+    await expect(checkbox).toHaveAttribute("aria-checked", "false");
+    await expect(bar).toHaveCount(0);
+  }
 });

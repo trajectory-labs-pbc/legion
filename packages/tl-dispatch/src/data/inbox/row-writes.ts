@@ -27,10 +27,16 @@ import {
 } from "@/upstream/writes";
 import type { InboxListRow } from "./selection";
 
-/** How one press of a row write ended, in the words its toast shows (R14). An Undo's own success
- *  shows nothing, and mark read's neither. */
+/** How one press of a row write or a bulk write ended, in the words its toast shows (R14). A bulk
+ *  write's success counts the rows Dispatch took. An Undo's own success shows nothing, and mark
+ *  read's neither. */
 export type RowWriteEnd =
-  | { readonly kind: "done"; readonly write: "dismiss" | "unsnooze"; readonly undo: () => void }
+  | {
+      readonly kind: "done";
+      readonly write: "dismiss" | "snooze" | "unsnooze";
+      readonly count?: number;
+      readonly undo: () => void;
+    }
   | {
       readonly kind: "refused";
       /** The first line of upstream's refusal note, and the rest of it. */
@@ -100,13 +106,13 @@ function againUnderKey<V>(
   if (!write.again(press)) live(false);
 }
 
-/** One dismiss write's failure. Upstream's stopped note ends on a new write, so under a key
- *  Dispatch still holds it keeps its first sentence. */
-function dismissFailure(
+/** One dismiss write's failure, a restore's included. Upstream's stopped note ends on a new write,
+ *  so under a key Dispatch still holds it keeps its first sentence. */
+export function dismissFailure(
   write: InboxDismiss,
   input: InboxDismissInput,
   error: Error,
-  live: Live
+  live: Live = noLive
 ): RowWriteEnd {
   const count = "rows" in input ? input.rows.length : 0;
   const restore = input.restore === true;
