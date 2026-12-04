@@ -90,8 +90,8 @@ packages/dispatch/web/src/features/credentials/pending.ts
 packages/dispatch/web/src/features/inbox/useAskSnooze.ts
 packages/dispatch/web/src/features/inbox/useInboxDismiss.ts
 # The new Inbox's selection bar hears each bulk dismiss settle from upstream's selection hook,
-# which passes its dismiss hook's settled rows through. The edit adds a result and changes no
-# behaviour.
+# which passes its dismiss hook's settled rows through. The edit adds an optional callback and
+# changes no behaviour.
 packages/dispatch/web/src/features/inbox/useInboxSelection.ts
 
 # The docs build names the repository the fork was forked from.

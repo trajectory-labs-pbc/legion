@@ -155,12 +155,9 @@ export const MARK_READ_METHOD = "PUT";
 export function useMarkReadWrite({
   onSucceeded,
   onFailed,
-  readAgain = true,
 }: {
   onSucceeded?: (pressed: MyReplyRow) => void;
   onFailed: (pressed: MyReplyRow, error: Error) => void;
-  /** Whether each success reads the replies again; a bulk press reads them once at its end. */
-  readAgain?: boolean;
 }) {
   const queryClient = useQueryClient();
   return useKeyedWrite<UserAgentState | undefined, MyReplyRow>({
@@ -181,7 +178,7 @@ export function useMarkReadWrite({
         storeAgentState(queryClient, read.session.id, state);
       }
       onSucceeded?.(pressed);
-      return readAgain ? queryClient.invalidateQueries({ queryKey: myRepliesKey }) : undefined;
+      return queryClient.invalidateQueries({ queryKey: myRepliesKey });
     },
     onError: (error, pressed) => onFailed(pressed, error),
   });

@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
 
 import type { MyReplyRow } from "@/upstream/contract";
@@ -9,7 +8,6 @@ import {
   type SnoozePreset,
   useInboxSelection,
 } from "@/upstream/logic/inbox";
-import { myRepliesKey } from "@/upstream/queries";
 import { SendStoppedError, stoppedWriteNote } from "@/upstream/writes";
 import { MARK_READ_METHOD, type RowWriteEnd, useMarkReadWrite } from "./row-writes";
 
@@ -85,7 +83,6 @@ export function useInboxBulk({
   onLive: (id: string, live: boolean) => void;
   onSnoozeLive: (askId: string, live: boolean) => void;
 }): InboxBulk {
-  const queryClient = useQueryClient();
   const byId = new Map(rows.map((row) => [rowId(row), row]));
   const selection = useInboxSelection({
     // The Dismissed view, the one list that names its narrowing, is not drawn yet.
@@ -120,11 +117,8 @@ export function useInboxBulk({
     if (error instanceof SendStoppedError) press.stopped ??= error;
     else if (error !== undefined) press.refusal ??= error.message;
     if (error !== undefined) press.failed.push(pressed);
-    if (press.left > 0) return;
+    if (press.left > 0 || press.failed.length === 0) return;
     const { failed, of, refusal, stopped } = press;
-    // One read of the replies for the whole press, not one for each thread.
-    if (failed.length < of) void queryClient.invalidateQueries({ queryKey: myRepliesKey });
-    if (failed.length === 0) return;
     // Marking read again is harmless, so each goes again as a new write.
     const again = () => sendRead(failed);
     const threads = `${failed.length} of ${of} ${of === 1 ? "thread" : "threads"}`;
@@ -142,7 +136,6 @@ export function useInboxBulk({
     onEnd({ kind: "refused", line: `Couldn't mark ${threads} read`, rest: refusal, retry: again });
   };
   const readWrite = useMarkReadWrite({
-    readAgain: false,
     onSucceeded: (pressed) => settle(pressed),
     onFailed: (pressed, error) => settle(pressed, error),
   });

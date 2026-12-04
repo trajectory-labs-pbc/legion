@@ -693,7 +693,7 @@ test("INB-97 INB-99 INB-103 INB-114 INB-121 INB-122 marks by pointer and by keys
   await keep(page, testInfo, "selection-1440");
 
   // h focuses the bar's Snooze, whose menu holds the presets; Escape closes the menu only, and
-  // then goes back to the row h was pressed on.
+  // then, past Snooze's tooltip, goes back to the row h was pressed on.
   await rowButton(first.text).click();
   await page.keyboard.press("h");
   await expect(bar.getByRole("button", { name: "Snooze" })).toBeFocused();
@@ -703,6 +703,11 @@ test("INB-97 INB-99 INB-103 INB-114 INB-121 INB-122 marks by pointer and by keys
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
   await expect(bar).toHaveAttribute("aria-label", "3 selected");
+  // Back on Snooze, its key's tooltip opens, and Escape closes it first, as each tooltip's does.
+  const tooltip = page.locator('[data-slot="tooltip-content"]');
+  await expect(tooltip).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(tooltip).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(rowButton(first.text)).toBeFocused();
 

@@ -31,17 +31,9 @@ const threadId = (thread: MyReplyRow) => `reply:${thread.thread_id}`;
 type Answer = (...args: unknown[]) => Promise<unknown>;
 
 /** The Inbox at 900 px, with no pane beside the list, and the status corner's toasts. */
-async function draw({
-  width = 900,
-  asks = [ASK],
-  replies = () => THREADS,
-}: {
-  width?: number;
-  asks?: InboxRow[];
-  replies?: () => MyReplyRow[];
-} = {}) {
+async function draw({ width = 900, asks = [ASK] }: { width?: number; asks?: InboxRow[] } = {}) {
   setWidth(width);
-  answerReads(INBOX_READS, inboxReads({ inbox: () => asks, replies }));
+  answerReads(INBOX_READS, inboxReads({ inbox: () => asks, replies: () => THREADS }));
   answerReads(["/api/v1/credentials/capabilities"], () => json({ machine_code_page: false }));
   answerReads(["/api/v1/issues/:key/subscribers"], () => json([]));
   answerReads(["/api/v1/me/agents/state"], () => json({}));
@@ -330,25 +322,16 @@ describe("the bulk writes", () => {
     await sleep(700);
   });
 
-  test("a bulk Mark read that Dispatch takes whole shows no toast and reads the replies once", async () => {
+  test("a bulk Mark read that Dispatch takes whole shows no toast", async () => {
     const reads = answerRoute<Answer>("PUT", "/api/v1/me/threads/*/read");
     reads.mockResolvedValue(undefined as never);
-    let repliesRead = 0;
-    await draw({
-      replies: () => {
-        repliesRead += 1;
-        return THREADS;
-      },
-    });
+    await draw();
     await click(box(UNREAD_THREAD.subject));
     await click(box(OTHER_THREAD.subject));
     act(() => (document.activeElement as HTMLElement | null)?.blur());
-    const before = repliesRead;
     await pressKey("u");
     await waitFor(() => reads.mock.calls.length === 2);
-    await waitFor(() => repliesRead > before);
-    await settle(() => sleep(100));
-    expect(repliesRead - before).toBe(1);
+    await settle(async () => {});
     expect(toastLines()).toEqual([]);
   });
 
