@@ -52,7 +52,7 @@ Linear publishes no pixel sizes for its app; a size here is this app's choice, a
 
 **LR2** The row of a record other than an issue (LR13) shows, left to right: its state glyph, its id, its title, then its metadata at the right. Linear: the issue row. Pages: every list. Check: reviewer against the row's screenshot.
 
-**LR4** The whole row is the link; a control inside the row (a status glyph, a checkbox) stops the click from reaching the row. Linear: the issue row. Check: `packages/ui/src/blocks/list-row/list-row.test.tsx`.
+**LR18** The whole row is the link; a control inside the row (a status glyph, a checkbox) stops the click from reaching the row. Linear: the issue row. Check: `packages/ui/src/blocks/list-row/list-row.test.tsx`.
 
 **LR6** The selection box shows when the pointer is near the row's left edge and on every row while a selection exists. A row has no other hover buttons: its actions are in its context menu, the command menu and their keys. Linear: the hover checkbox. Check: `packages/ui/src/blocks/list-row/list-row.test.tsx`; reviewer.
 
@@ -60,7 +60,7 @@ Linear publishes no pixel sizes for its app; a size here is this app's choice, a
 
 **LR15** A click on a group header's fold icon or on the header, or Enter or Space on the header, folds its group (LR7); no letter key does, because `t` starts upstream's issue-page chords. Pages: project issues, Inbox, agents, priorities. Check: `packages/ui/src/blocks/group-header/group-header.test.tsx`; reviewer.
 
-**LR8** One Display button, or `Shift+V`, opens a popover with the view's choices: group by and order by. Each page keeps the person's choices in browser storage. Filters live in the URL; display choices do not. Linear: display options. Pages: every list page. Check: INB-86 and INB-87 for the popover; reviewer for where the choices live.
+**LR8** One Display button, or `Shift+V`, opens a popover with the view's choices: group by and order by. The URL holds these choices and the filters. Linear: display options. Pages: every list page. Check: `src/features/inbox/bar.test.tsx` (INB-86, INB-87).
 
 **LR9** Filters show as removable chips in a row under the header, one per filter, each reading field, operator and value (`Status | is | Todo | ×`), with Clear filters at the end. `f` opens the filter picker; `Alt+Shift+F` clears every filter. Linear: filters. Pages: every list page. Check: INB-74, INB-83 and INB-85.
 

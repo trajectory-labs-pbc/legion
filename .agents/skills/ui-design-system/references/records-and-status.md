@@ -26,9 +26,9 @@ A record is an issue, a document, an agent, a priority, a machine or a broadcast
 
 ## Status and priority (SP)
 
-**SP1** A status shows as one 14 px glyph (`StateGlyph`; `size-3.5`, and `size-4` in the properties panel) whose shape follows the lifecycle (SP8). Linear: workflow status icons. Pages: every list, board, peek and record of an issue. Check: `packages/ui/src/components/state-glyph/state-glyph.test.tsx`; reviewer.
+**SP1** A status shows as one 14 px glyph (`StateGlyph`; `size-3.5`, and `size-4` in the properties panel) whose shape follows the lifecycle (SP13). Linear: workflow status icons. Pages: every list, board, peek and record of an issue. Check: `packages/ui/src/components/state-glyph/state-glyph.test.tsx`; reviewer.
 
-**SP8** A status's glyph (SP1): triage a filled disc with two arrows cut out; icebox and backlog a dashed ring, each with its own mark; todo an empty ring; in_progress, testing, needs_review and retro a ring with a pie a quarter, half, three quarters and nearly full; done a filled disc with a check. Check: `packages/ui/src/components/state-glyph/state-glyph.test.tsx`; reviewer.
+**SP13** A status's glyph (SP1): triage a filled disc with two arrows cut out; icebox and backlog a dashed ring, each with its own mark; todo an empty ring; in_progress, testing, needs_review and retro a ring with a pie a quarter, half, three quarters and nearly full; done a filled disc with a check. Check: `packages/ui/src/components/state-glyph/state-glyph.test.tsx`; reviewer.
 
 **SP2** Status and priority glyphs are monochrome: `foreground` for the filled part and an in-progress ring. A priority's unfilled bars are `track`, a faint step 4.5:1 or more from the filled bars, so each level reads apart. Colour appears only as TK3 allows. Linear: coloured icons, not here. Check: the design-rule tests; reviewer.
 

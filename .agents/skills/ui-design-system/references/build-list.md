@@ -22,11 +22,11 @@ The view header taking over the row that holds Show sidebar; today that row is t
 
 ## List keys and the shared highlight
 
-One highlight and the keys that move and open it, shared by every list; no fork list uses them, since the Inbox's list drives a reading pane (IV8), and opens a row by IV12 and IV15. A shared list-keys test moves LR3 and LR18 back.
+One highlight and the keys that move and open it, shared by every list; no fork list uses them, since the Inbox's list drives a reading pane (IV8), and opens a row by IV12 and IV15. A shared list-keys test moves LR3 and LR4 back.
 
 **LR3** One highlight per list, shared by the pointer and the keyboard. `j` or `↓` and `k` or `↑` move it; the pointer moves it on hover. The highlighted row is `bg-secondary`. No row is highlighted when the list opens. The highlight follows the record id through a refetch, not the row's position. A list that drives a reading pane, as the Inbox does, has no such highlight, because hover must not change the open row (IV8). Linear: list navigation. Check: (new) the shared list-keys test, with a refetch that adds a row above the highlighted one.
 
-**LR18** Enter or a click opens the highlighted record. `$mod`+click opens it in a new tab. Linear: the issue row. Check: (new) the shared list-keys test, for Enter, a click and `$mod`+click.
+**LR4** Enter or a click opens the highlighted record. `$mod`+click opens it in a new tab. Linear: the issue row. Check: (new) the shared list-keys test, for Enter, a click and `$mod`+click.
 
 ## Multi-select and bulk edit
 
@@ -189,7 +189,6 @@ A part that draws one line of metadata with a middle dot between its values; `pa
 | FR3 | The Inbox's view header draws its row count after the title, stays one `h-bar` row at every width, and draws Display at its right end. Today it draws no count, its search takes a line of its own below 768 px, and Display follows the view tabs while the search holds the right end, so the fix comes with the test. | `packages/tl-dispatch/src/features/inbox/bar.test.tsx` |
 | LR1 | A browser test that measures the list rows' heights. | `packages/tl-dispatch/e2e/inbox/one-row-every-width.e2e.ts` |
 | LR7 | A browser test that a group header stays under the view header while its group scrolls. | - |
-| LR8 | The Inbox keeps its group and sort in browser storage, and a choice in Display adds no `?group=` or `?sort=` to the URL. Today the Inbox keeps both in the URL, so the fix comes with the test. | `packages/tl-dispatch/src/features/inbox/bar.test.tsx` |
 | LR15 | A test that Enter and Space on a group header fold its group. | `packages/ui/src/blocks/group-header/group-header.test.tsx` |
 | IV6 | A test that renders an empty property value as `Add <property>` in `muted-foreground`. | - |
 | SP3 | A test that renders each priority and each urgency and reads its level. | `packages/tl-dispatch/src/parts/priority/priority-bars.test.tsx` |
