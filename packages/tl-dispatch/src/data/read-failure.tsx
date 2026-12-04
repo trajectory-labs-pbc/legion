@@ -7,7 +7,7 @@ import { type Failure, failureOf, type ReadFault, refusalOf, useKeptFailures } f
 import { useFocusHandOff } from "@/upstream/data-hooks";
 
 /** A failed read as a part shows it; `refresh` when it failed under the rows it still shows. */
-type ShownFault = ReadFault & { readonly refresh?: true };
+export type ShownFault = ReadFault & { readonly refresh?: true };
 
 /**
  * The reads that failed with nothing to show, if any; the failure stays while their Retry runs,

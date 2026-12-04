@@ -4,11 +4,17 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { APP_QUERY_DEFAULTS, DispatchQueryClient } from "@/upstream/api";
 import { issueRow } from "../../../tests/issues";
 import { mount } from "../../../tests/mount";
-import { answerReads, json, readFailed } from "../../../tests/network";
+import { answerReads, json, readFailed, readRefused } from "../../../tests/network";
 import { settle, sleep } from "../../../tests/react";
 import { until } from "../../../tests/wait";
 import type { Read } from "../read";
-import { openIssuesKey, useOpenIssues } from "./reads";
+import type { ShownFault } from "../read-failure";
+import {
+  openIssuesKey,
+  useOpenIssues,
+  useOpenIssuesRefreshFault,
+  usePinnedIssueKeys,
+} from "./reads";
 import type { OpenIssues } from "./store";
 
 /** Answers the issue list with each of `answers` in turn, the last one from then on; returns
@@ -89,5 +95,92 @@ describe("useOpenIssues", () => {
     await settle(() => client.invalidateQueries({ queryKey: ["issues"] }));
     await until(() => asked.length === 2);
     expect(query(asked[1]).has("updated_since")).toBe(true);
+  });
+});
+
+function mountFault() {
+  const client = new DispatchQueryClient({
+    defaultOptions: { queries: { ...APP_QUERY_DEFAULTS, retry: false } },
+  });
+  let fault: ShownFault | undefined;
+  function Probe() {
+    fault = useOpenIssuesRefreshFault(useOpenIssues());
+    return null;
+  }
+  mount(
+    <QueryClientProvider client={client}>
+      <Probe />
+    </QueryClientProvider>
+  );
+  return { client, fault: () => fault };
+}
+
+describe("useOpenIssuesRefreshFault", () => {
+  test("is none while the last read answered", async () => {
+    answerIssues(() => json([issueRow({ key: "A-1" })]));
+    const { fault } = mountFault();
+    await settle(() => sleep(20));
+    expect(fault()).toBeUndefined();
+  });
+
+  test("a failed refresh offers a Retry that reads again", async () => {
+    const asked = answerIssues(() => json([issueRow({ key: "A-1" })]), readFailed);
+    const { client, fault } = mountFault();
+    await until(() => asked.length === 1);
+    await settle(() => client.refetchQueries({ queryKey: openIssuesKey }));
+    await until(() => fault() !== undefined);
+    expect(fault()?.refresh).toBe(true);
+    expect(fault()?.refusal).toBeUndefined();
+    await settle(() => fault()?.retry?.());
+    await until(() => asked.length === 3);
+  });
+
+  test("a refused refresh offers no Retry", async () => {
+    answerIssues(
+      () => json([issueRow({ key: "A-1" })]),
+      () => readRefused(403)
+    );
+    const { client, fault } = mountFault();
+    await settle(() => sleep(20));
+    await settle(() => client.refetchQueries({ queryKey: openIssuesKey }));
+    await until(() => fault() !== undefined);
+    expect(fault()?.refusal).toBe("forbidden");
+    expect(fault()?.retry).toBeUndefined();
+  });
+});
+
+describe("usePinnedIssueKeys", () => {
+  function mountPinned(enabled: boolean) {
+    const client = new DispatchQueryClient({
+      defaultOptions: { queries: { ...APP_QUERY_DEFAULTS, retry: false } },
+    });
+    let read: Read<ReadonlySet<string>> = { state: "loading" };
+    function Probe() {
+      read = usePinnedIssueKeys({ enabled });
+      return null;
+    }
+    mount(
+      <QueryClientProvider client={client}>
+        <Probe />
+      </QueryClientProvider>
+    );
+    return () => read;
+  }
+
+  test("reads the reader's pinned issues, the sidebar's read, as keys", async () => {
+    const asked = answerIssues(() => json([issueRow({ key: "A-1" }), issueRow({ key: "B-4" })]));
+    const read = mountPinned(true);
+    await until(() => read().state === "ready");
+    expect(query(asked[0]).get("pinned")).toBe("true");
+    const state = read();
+    if (state.state !== "ready") throw new Error("not ready");
+    expect([...state.data]).toEqual(["A-1", "B-4"]);
+  });
+
+  test("reads nothing while it is not enabled", async () => {
+    const asked = answerIssues(() => json([]));
+    mountPinned(false);
+    await settle(() => sleep(50));
+    expect(asked).toHaveLength(0);
   });
 });

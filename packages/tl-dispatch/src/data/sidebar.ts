@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { api } from "@/upstream/api";
 import type { UserAgentStates } from "@/upstream/contract";
 import { pinnedAgentSessions } from "@/upstream/data-hooks";
 import { prioritySummaryQuery, projectsQuery, userAgentStateQuery } from "@/upstream/queries";
+import { pinnedIssuesQuery } from "./issues/reads";
 import { type ShellRead, useShellRead } from "./shell-read";
 
 /** Each agent's state for the reader. */
@@ -31,9 +31,7 @@ export function usePrioritySummary() {
 
 /** The issues the reader pinned. */
 export function usePinnedIssues() {
-  return useShellRead(
-    useQuery({ queryKey: ["issues", "pinned"], queryFn: () => api.listIssues({ pinned: true }) })
-  );
+  return useShellRead(useQuery(pinnedIssuesQuery()));
 }
 
 /** The projects the reader sees. */
