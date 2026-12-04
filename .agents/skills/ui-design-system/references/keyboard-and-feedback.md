@@ -42,7 +42,7 @@ Keys come from the command catalog (`.agents/skills/commands/SKILL.md`); this fi
 
 **PT4** A PT2 control is positioned, and neither it nor an ancestor clips its target: no `truncate` or `overflow-hidden` on the control, no `pr-0` on a table cell that holds one. Check: `packages/tl-dispatch/e2e/accessibility.e2e.ts`; reviewer for an ancestor that clips.
 
-**PT5** No two PT2 targets overlap; a control inside another overlaps it, except inside: a link with no `role`; a `role="link"` element or a tree row; a focusable element with no `role` and no `button`, `input`, `select`, `textarea` or `summary` tag; an element with none of those tags and the role `row`, region, group or tab panel. Check: `packages/tl-dispatch/e2e/accessibility.e2e.ts`.
+**PT5** No PT2 target overlaps another control's target; a control inside another overlaps it, except inside: a link with no `role`; a `role="link"` element or a tree row; a focusable element with no `role` and no `button`, `input`, `select`, `textarea` or `summary` tag; an element with none of those tags and role `row`, region, group or tab panel. Check: `packages/tl-dispatch/e2e/accessibility.e2e.ts`.
 
 **PT6** A control stacked above a row's stretched click area that is a pseudo-element (`::before`) does not overlap it (PT5), as ListRow's select box sits above its content's: the control takes the click (LR4, LR6). A range slider's two thumbs may overlap, as the thumbs themselves do: the thumb drawn on top takes the overlap. Check: `packages/tl-dispatch/e2e/accessibility.e2e.ts`; reviewer.
 
