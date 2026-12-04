@@ -2,12 +2,11 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { parseScript } from "@legion/ui/test/typescript";
 import ts from "typescript";
-
 import { replacedViews } from "@/views";
 import { git } from "../git";
 import { PACKAGE_ROOT, REPO_ROOT, UPSTREAM_WEB } from "../source";
-import { parseScript } from "../typescript";
 import { namedImports, routeTargets, topLevelNames, upstreamAppFile } from "./source";
 
 const pinsFile = join(import.meta.dir, "copies.json");
