@@ -53,7 +53,7 @@ Check the change against these rules first; they are the ones a change breaks mo
 - Keys from the catalog, Escape closes, focus shows: KB2, FO1, FO3.
 - No shadow at rest, no coloured stripe: SU1, SU2.
 - Rows, the reading pane and the select box: LR1, IV8, IV12 to IV15, LR6.
-- Long values bound, no sideways scroll and no clip: TY15, FR18, FR19.
+- Long values bound, no sideways scroll and no clip: TY15, FR4, FR19.
 - Each fact once, and the page reads at a glance: FR12, FR13.
 - Writes through `useWrite`, with Undo or a question: IE5 to IE8, IE10, IE11.
 - The part is in the right package and layer: CP4, CP5.

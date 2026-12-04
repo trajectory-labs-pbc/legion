@@ -13,7 +13,7 @@
 // Beside it: a Tab walk over each region but those with `tabStops: "skip"`, with the same scope,
 // in light and in dark, that goes round the page back to its first stop and finds FO1's outline at
 // every stop in the region; and the width check, which reads each page in `forkPages` and in
-// `signedOutRegions` at the widths FR18 names. The walk reads the marks as the scan does: an element
+// `signedOutRegions` at the widths FR4 names. The walk reads the marks as the scan does: an element
 // is upstream's when its nearest mark is a `data-upstream-view` one, and the fork's under a nearer
 // `data-fork-view` mark or under none.
 // It also probes the pointer target of each small control on the machine login page (PT2).
@@ -298,7 +298,7 @@ async function hideLeftOut(page: Page, region: Region): Promise<void> {
 
 /** Each box that scrolls (`overflow-x: auto` or `scroll`) or clips with `overflow-x: clip`
  *  content wider than itself. A box whose `overflow-x` is `hidden`, as cut text (`truncate`) is,
- *  is not read. FR18 and FR19 let a table's, a board's or a code block's own box, and a field, be wider
+ *  is not read. FR4 and FR19 let a table's, a board's or a code block's own box, and a field, be wider
  *  inside; the pages read here draw only a table and fields: packages/ui's Table scrolls a table
  *  wider than its column in its own box, and Chrome clips (`input`) or scrolls (`textarea`) a
  *  field around its own value. */

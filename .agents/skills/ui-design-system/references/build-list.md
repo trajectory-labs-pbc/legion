@@ -38,19 +38,19 @@ The keys that select rows, the selection bar (`SelectionBar` in `packages/ui`, w
 
 ## Display extras
 
-A group's create button, empty groups, property chips and the display toggles that add a row's metadata; Display offers group by and order by alone today. Tests for each choice in `src/features/inbox/bar.test.tsx`, or in the first list that offers it, move LR14, LR16 and LR17 back.
+A group's create button, empty groups, property chips and the display toggles that add a row's metadata; Display offers group by, order by and the Inbox's thread order today. Tests for each choice in `src/features/inbox/bar.test.tsx`, or in the first list that offers it, move LR14, LR16 and LR17 back.
 
 **LR14** A group header (LR7) shows at the right a `+` that creates a record in that group. Empty groups are hidden unless Display shows them (LR16). Linear: grouping. Pages: project issues, Inbox, agents, priorities. Check: (new) a test for the `+` and empty groups; reviewer.
 
-**LR16** Display's popover (LR8) also offers show empty groups, the properties a row shows (as toggle chips), and list or board. Linear: display options. Pages: every list page. Check: (new) a test for each choice; reviewer.
+**LR16** Display's popover (LR8) also offers show empty groups, the properties a row shows (as toggle chips), and list or board, and the URL holds each. Linear: display options. Pages: every list page. Check: (new) a test for each choice; reviewer.
 
 **LR17** The view's display choices (LR8, LR16) add metadata values to a row beyond the four LR12 allows by default. Pages: every list page. Check: (new) a test that a toggle adds a value; reviewer.
 
 ## The issue list
 
-A list of issues; the fork draws none. Review of the first fork issue list's screenshot moves LR13 back.
+A list of issues; the fork draws none. Review of the first fork issue list's screenshot moves LR2 back.
 
-**LR13** An issue row shows, left to right: the selection box, the priority glyph, the key (`muted-foreground`, tabular figures), the status glyph, the title (`foreground`), then at the right labels, the project, the claim or assignee avatar, and the update time (`muted-foreground`). Linear: the issue row. Pages: every list. Check: reviewer against the row's screenshot.
+**LR2** An issue row shows, left to right: the selection box, the priority glyph, the key (`muted-foreground`, tabular figures), the status glyph, the title (`foreground`), then at the right labels, the project, the claim or assignee avatar, and the update time (`muted-foreground`). Linear: the issue row. Pages: every list. Check: reviewer against the row's screenshot.
 
 ## The board
 

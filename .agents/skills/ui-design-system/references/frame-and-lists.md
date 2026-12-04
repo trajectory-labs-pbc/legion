@@ -12,9 +12,9 @@ Linear publishes no pixel sizes for its app; a size here is this app's choice, a
 
 **FR17** A page adds a create button to its view header (FR3) only when the sidebar's create does not make its record. A list page has no second, larger title. Pages: every list page. Check: reviewer.
 
-**FR4** Only the content panel scrolls. The frame, the sidebar and the header stay. Each column has one scroll container, with an unbroken `min-h-0` chain to it. Linear: the app frame. Pages: every rebuilt page. Check: INB-23; reviewer.
+**FR18** Only the content panel scrolls. The frame, the sidebar and the header stay. Each column has one scroll container, with an unbroken `min-h-0` chain to it. Linear: the app frame. Pages: every rebuilt page. Check: INB-23; reviewer.
 
-**FR18** Nothing shown on the page scrolls sideways at 390, 768 or 1440 px, except a table, a board or a code block wider than its column, inside its own box, and a field's own value, inside the field. Pages: every rebuilt page. Check: `packages/tl-dispatch/e2e/accessibility.e2e.ts`; reviewer.
+**FR4** Nothing shown on the page scrolls sideways at 390, 768 or 1440 px, except a table, a board or a code block wider than its column, inside its own box, and a field's own value, inside the field. Pages: every rebuilt page. Check: `packages/tl-dispatch/e2e/accessibility.e2e.ts`; reviewer.
 
 **FR19** No box cuts any part of text or a control at its left or right side, except: cut text ending in an ellipsis; a field's own value or placeholder; what a table's, board's or code block's box scrolls to; `sr-only` text or a control, for screen readers alone or until focused. Pages: every rebuilt page. Check: `packages/tl-dispatch/e2e/accessibility.e2e.ts`; reviewer.
 
@@ -50,17 +50,17 @@ Linear publishes no pixel sizes for its app; a size here is this app's choice, a
 
 **LR1** A list row is one line (`h-list-row-1`). The Inbox and Answered by you rows are two lines (`h-list-row-2`). Nothing wraps: the title truncates (TY15), and shows a tooltip only when it is cut. No border, card or gap between rows. Linear: the issue list. Pages: Inbox, agents, project issues, priorities, machines, broadcasts, answers. Check: `packages/ui/src/blocks/list-row/list-row.test.tsx`; reviewer.
 
-**LR2** The row of a record other than an issue (LR13) shows, left to right: its state glyph, its id, its title, then its metadata at the right. Linear: the issue row. Pages: every list. Check: reviewer against the row's screenshot.
+**LR19** The row of a record other than an issue (LR2) shows, left to right: its state glyph, its id, its title, then its metadata at the right. Linear: the issue row. Pages: every list. Check: reviewer against the row's screenshot.
 
 **LR18** The whole row is the link; a control inside the row (a status glyph, a checkbox) stops the click from reaching the row. Linear: the issue row. Check: `packages/ui/src/blocks/list-row/list-row.test.tsx`.
 
 **LR6** The selection box shows when the pointer is near the row's left edge and on every row while a selection exists. A row has no other hover buttons: its actions are in its context menu, the command menu and their keys. Linear: the hover checkbox. Check: `packages/ui/src/blocks/list-row/list-row.test.tsx`; reviewer.
 
-**LR7** A list groups by one field at a time. A group header row is `h-list-row-1`, `bg-muted`, sticky under the view header, and shows the group's glyph, its name, its count and its fold. The rows in a group hide the field the list groups by. Linear: grouping. Pages: project issues, Inbox, agents, priorities. Check: `packages/ui/src/blocks/group-header/group-header.test.tsx`; reviewer.
+**LR7** A list groups by one field at a time. A group header row is `h-list-row-1`, `bg-muted`, sticky under the view header, and shows the group's glyph, its name, its count and its fold (LR15). The rows in a group hide the field the list groups by. Linear: grouping. Pages: project issues, Inbox, agents, priorities. Check: `packages/ui/src/blocks/group-header/group-header.test.tsx`; reviewer.
 
 **LR15** A click on a group header's fold icon or on the header, or Enter or Space on the header, folds its group (LR7); no letter key does, because `t` starts upstream's issue-page chords. Pages: project issues, Inbox, agents, priorities. Check: `packages/ui/src/blocks/group-header/group-header.test.tsx`; reviewer.
 
-**LR8** One Display button, or `Shift+V`, opens a popover with the view's choices: group by and order by. The URL holds these choices and the filters. Linear: display options. Pages: every list page. Check: `src/features/inbox/bar.test.tsx` (INB-86, INB-87).
+**LR8** One Display button, or `Shift+V`, opens a popover with the view's choices: group by, order by and, on the Inbox, thread order. The URL holds the whole view: the view tab, the filters, the grouping and the order. The browser keeps thread order for the reader. Linear: display options. Pages: every list page. Check: `src/features/inbox/bar.test.tsx`; `src/navigation/inbox-address.test.ts`.
 
 **LR9** Filters show as removable chips in a row under the header, one per filter, each reading field, operator and value (`Status | is | Todo | ×`), with Clear filters at the end. `f` opens the filter picker; `Alt+Shift+F` clears every filter. Linear: filters. Pages: every list page. Check: INB-74, INB-83 and INB-85.
 
