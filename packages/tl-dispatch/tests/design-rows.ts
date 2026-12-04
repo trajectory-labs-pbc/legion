@@ -1,5 +1,6 @@
 import { beforeAll, expect, test } from "bun:test";
-import { type DesignViolation, designViolations } from "./design-rules";
+import type { DesignViolation } from "@legion/ui/test/design-rules";
+import { designViolations } from "./design";
 import type { SourceFile } from "./source";
 
 /** A control a rule refuses: its file's extension, its text and a part of the rule's message. */

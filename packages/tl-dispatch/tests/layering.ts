@@ -1,6 +1,6 @@
 import { join, posix, relative, sep } from "node:path";
+import { parseScript } from "@legion/ui/test/typescript";
 import ts from "typescript";
-
 import {
   type Files,
   filesWith,
@@ -28,7 +28,6 @@ import {
   UPSTREAM_DOORS,
 } from "./layers.table";
 import { PACKAGE_ROOT, REPO_ROOT, type SourceFile, TEST, UPSTREAM_WEB } from "./source";
-import { parseScript } from "./typescript";
 
 export interface LayerViolation {
   file: string;

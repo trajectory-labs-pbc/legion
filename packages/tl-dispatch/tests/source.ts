@@ -1,11 +1,8 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { filesUnder, type SourceFile, TEST } from "@legion/ui/test/source";
 
-/** A file of this package: its path from the package root, with `/`, and its text. */
-export interface SourceFile {
-  path: string;
-  text: string;
-}
+export { filesUnder, type SourceFile, TEST } from "@legion/ui/test/source";
 
 export const PACKAGE_ROOT = join(import.meta.dir, "..");
 export const REPO_ROOT = join(PACKAGE_ROOT, "../..");
@@ -29,36 +26,9 @@ export const PROOF_EDITOR_SRC = join(PACKAGE_ROOT, "../proof-editor/src");
 export const SRC_DIR = join(PACKAGE_ROOT, "src");
 export const APP_STYLESHEET = join(SRC_DIR, "styles.css");
 
-const SOURCE = /\.(tsx?|[cm]?jsx?|css)$/;
-
-/** A test file, by its name or path. */
-export const TEST = /\.test\.[cm]?[jt]sx?$/;
-
-/** Every script and stylesheet under `dir` of `root`, by path from `root`. */
-export function filesUnder(root: string, dir: string): SourceFile[] {
-  const files: SourceFile[] = [];
-  for (const entry of readdirSync(join(root, dir), { recursive: true, withFileTypes: true })) {
-    if (!entry.isFile() || !SOURCE.test(entry.name)) continue;
-    const absolute = join(entry.parentPath, entry.name);
-    files.push({
-      path: relative(root, absolute).split(sep).join("/"),
-      text: readFileSync(absolute, "utf8"),
-    });
-  }
-  return files.sort((a, b) => a.path.localeCompare(b.path));
-}
-
 /** Every script and stylesheet under `src/`, tests left out. */
 export function sourceFiles(root = PACKAGE_ROOT): SourceFile[] {
   return filesUnder(root, "src").filter((file) => !TEST.test(file.path));
-}
-
-/** The UI package's scripts and stylesheets, tests and cn's generated tables left out, by path
- *  from this package's root. The tables hold class names as data, as Tailwind is told too. */
-export function uiSourceFiles(): SourceFile[] {
-  return sourceFiles(join(PACKAGE_ROOT, "../ui"))
-    .filter((file) => !file.path.startsWith("src/test/") && file.path !== "src/lib/cn-tables.ts")
-    .map((file) => ({ ...file, path: `../ui/${file.path}` }));
 }
 
 /** What the layering test reads: every script and stylesheet under `src/` and `tests/`. */

@@ -1,16 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { declarationProblems, RULES, themeTokens } from "@legion/ui/test/design-rules";
+import { compiledDeclarations, designViolations } from "./design";
 import { EXEMPT } from "./design-config";
 import { type AllowedControl, controlTests, type RefusedControl } from "./design-rows";
-import {
-  compiledDeclarations,
-  type DesignViolation,
-  declarationProblems,
-  designViolations,
-  ROW_FILE,
-  RULES,
-  themeTokens,
-} from "./design-rules";
-import { sourceFiles, uiSourceFiles } from "./source";
+import { sourceFiles } from "./source";
 
 const REFUSED: readonly RefusedControl[] = [
   ["tsx", '<p className="bg-[red]">', "raw colour"],
@@ -1121,28 +1114,9 @@ describe("design rules", () => {
   const placed = PLACED.map(([path, text]) => ({ path, text }));
   const { found, rulesOf } = controlTests("x", REFUSED, ALLOWED, [...placed, MAPS_UPSTREAM, LINES]);
 
-  // One compile reads both packages; of the UI package's files, the suite checks the rules in
-  // `uiRules`.
-  test("the app's own files keep them, the exempt files aside, and the UI keeps the rules that hold in both packages", async () => {
-    const found = await designViolations([...sourceFiles(), ...uiSourceFiles()]);
-    const ui = (violation: DesignViolation) => violation.file.startsWith("../ui/");
-    expect(found.filter((violation) => !ui(violation))).toEqual([]);
-    // A row block that moves leaves the rule's reach, so the rule must still find both.
-    expect(uiSourceFiles().filter((file) => ROW_FILE.test(file.path)).length).toBe(2);
-    const uiRules: readonly string[] = [
-      RULES.stripe,
-      RULES.rowHeight,
-      RULES.effect,
-      RULES.storage,
-      RULES.clipboard,
-      RULES.format,
-      RULES.heading,
-      RULES.textLeaf,
-      RULES.breakAll,
-    ];
-    expect(found.filter((violation) => ui(violation) && uiRules.includes(violation.rule))).toEqual(
-      []
-    );
+  // The UI package's own test checks its files.
+  test("the app's own files keep them, the exempt files aside", async () => {
+    expect(await designViolations(sourceFiles())).toEqual([]);
   });
 
   test("each exempt file still breaks a rule, so a rebuilt one leaves the list", async () => {

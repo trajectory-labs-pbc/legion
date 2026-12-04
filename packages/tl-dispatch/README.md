@@ -233,7 +233,8 @@ refuses to start it on a folder with no build.
   engine's behaviour the catalog relies on, and the route map, the view map and the copied code.
   `e2e/route-marks.test.ts` fails on a route of the route map with no mark in `e2e/route-marks.ts`,
   and on a mark with no route.
-  The design rules compile the app's own classes with Tailwind and check the CSS they emit.
+  The design rules (`packages/ui/src/test/design-rules.ts`) compile the app's own classes with
+  Tailwind and check the CSS they emit.
   Among them: nothing scales and no class sets the pointer cursor. The contrast of the tokens is
   checked in `packages/ui`.
   `tests/upstream-classes.test.ts` fails, naming the class and its file, when a class of

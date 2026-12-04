@@ -184,6 +184,13 @@ export const LIBRARIES: readonly {
       "cn comes through packages/ui: merge with @legion/ui/lib/utils's cn, which knows the theme's token classes",
   },
   {
+    name: /^@legion\/ui\/test\//,
+    owners: [],
+    tests: true,
+    reason:
+      "the UI package's test helpers are for tests: only a test or a file under tests/ imports one",
+  },
+  {
     name: /^@legion\/ui\/components\/bars-glyph(\/|$)/,
     owners: ["src/parts/priority"],
     tests: false,

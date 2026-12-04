@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { extname, join, sep } from "node:path";
+import { dirname, extname } from "node:path";
 import { compile } from "@tailwindcss/node";
 import { Scanner } from "@tailwindcss/oxide";
 import ts from "typescript";
@@ -22,16 +22,7 @@ import {
   unprefixed,
   varNames,
 } from "./css";
-import { EXEMPT } from "./design-config";
-import { filesWith, importsOf, ownFiles, resolutionCache } from "./imports";
-import { openingOf } from "./map/source";
-import {
-  APP_STYLESHEET,
-  PACKAGE_ROOT,
-  type SourceFile,
-  UI_STYLESHEET,
-  UPSTREAM_WEB,
-} from "./source";
+import { type SourceFile, UI_FROM_APP } from "./source";
 import {
   collectStripe,
   colouredLeft,
@@ -49,7 +40,7 @@ import {
   unnamedDuration,
   unnamedLayer,
 } from "./theme-tokens";
-import { bare, calleeName, isWrapper, literalText, parseScript } from "./typescript";
+import { bare, calleeName, isWrapper, literalText, openingOf, parseScript } from "./typescript";
 
 export interface DesignViolation {
   file: string;
@@ -353,18 +344,21 @@ export function declarationProblems(
   return problems;
 }
 
-/** The app's entry stylesheet as a reference, so a class compiles to its value in the build; a
- *  plain `@theme` key's `var()` carries that value as a fallback, as a reference emits no theme. */
-const COMPILER_INPUT = `@import ${JSON.stringify(APP_STYLESHEET)} reference;\n@tailwind utilities;`;
+type Compiled = (classes: readonly string[]) => Promise<CssDeclaration[]>;
 
-/** The declarations `classes` compile to, with Tailwind and the app's theme, as the build does. */
-export async function compiledDeclarations(classes: readonly string[]): Promise<CssDeclaration[]> {
-  const compiler = await compile(COMPILER_INPUT, { base: PACKAGE_ROOT, onDependency: () => {} });
-  // Only the asked classes' own: the theme's `@source inline` safelists classes of its own.
-  const asked = new Map(classes.map((name) => [name, true]));
-  return parseCss(compiler.build([...classes])).declarations.filter(
-    (declaration) => sourceClass(declaration.context, asked) !== undefined
-  );
+/** The declarations classes compile to with `stylesheet`, as the build does. The stylesheet comes
+ *  in as a reference, so a class compiles to its value in the build; a plain `@theme` key's
+ *  `var()` carries that value as a fallback, as a reference emits no theme. */
+function compilerOf(stylesheet: string): Compiled {
+  const input = `@import ${JSON.stringify(stylesheet)} reference;\n@tailwind utilities;`;
+  return async (classes) => {
+    const compiler = await compile(input, { base: dirname(stylesheet), onDependency: () => {} });
+    // Only the asked classes' own: the theme's `@source inline` safelists classes of its own.
+    const asked = new Map(classes.map((name) => [name, true]));
+    return parseCss(compiler.build([...classes])).declarations.filter(
+      (declaration) => sourceClass(declaration.context, asked) !== undefined
+    );
+  };
 }
 
 const CLASS_NAME = new RegExp(String.raw`\.((?:${ESCAPE}|[\w-])+)`, "g");
@@ -405,11 +399,12 @@ function lineIndex(text: string): (position: number) => number {
   };
 }
 
-/** Compiles every class the files hold, with Tailwind and the app's theme, and checks the CSS.
+/** Compiles every class the files hold, with Tailwind and the theme, and checks the CSS.
  *  Gives the stripe parts too, which the script rule reads. */
 async function classViolations(
   files: readonly SourceFile[],
-  tokens: ThemeTokens
+  tokens: ThemeTokens,
+  compiledDeclarations: Compiled
 ): Promise<{ violations: DesignViolation[]; stripes: StripeParts }> {
   const stripes = noStripes();
   const scanner = new Scanner({ sources: [] });
@@ -730,7 +725,7 @@ const TEXT_METHODS = [
 ];
 const FORMAT = new Set(["Intl", ...TEXT_METHODS]);
 const CLIPBOARD = new Set(["clipboard", "execCommand"]);
-const FORMAT_FILE = "../ui/src/lib/format.ts";
+const FORMAT_FILE = `${UI_FROM_APP}src/lib/format.ts`;
 /** Names refused wherever they stand, a member's name included. */
 const ANYWHERE = new Set([...SESSION, "onbeforeunload", ...CLIPBOARD, ...TEXT_METHODS]);
 
@@ -901,53 +896,66 @@ function effectViolations(file: SourceFile, source: ts.SourceFile): DesignViolat
   return violations;
 }
 
-const UPSTREAM_THEME = join(UPSTREAM_WEB, "theme") + sep;
-
-export interface DesignOptions {
-  /** The files left out, by path; the config's list unless a test passes another. */
+/** What a package's run of the rules reads. Each stylesheet is a path. */
+export interface DesignContext {
+  /** The stylesheet the classes compile against, as the build compiles them. */
+  stylesheet: string;
+  /** The theme: its colours, and the only corners, layers and fade lengths a rule may name. */
+  theme: string;
+  /** The package's own stylesheets, whose colours a class may name too. */
+  own?: readonly string[];
+  /** For one run's files, the lines of each file that import upstream's theme roles. */
+  upstreamThemeLines?: (files: readonly SourceFile[]) => (file: SourceFile) => readonly number[];
+  /** The files left out, by path, each with its reason. */
   exempt?: Readonly<Record<string, string>>;
 }
 
-/** The theme's tokens, read once per run. */
-let themeOnDisk: ThemeTokens | undefined;
+export interface DesignOptions {
+  /** The files left out, by path; the context's list unless a test passes another. */
+  exempt?: Readonly<Record<string, string>>;
+}
 
-/** Every design rule the files break: classes compiled, stylesheets read, scripts parsed. */
-export async function designViolations(
-  files: readonly SourceFile[],
-  { exempt = EXEMPT }: DesignOptions = {}
-): Promise<DesignViolation[]> {
-  themeOnDisk ??= themeTokens(
-    readFileSync(UI_STYLESHEET, "utf8"),
-    readFileSync(join(PACKAGE_ROOT, "src/tokens.css"), "utf8")
-  );
-  const tokens = themeOnDisk;
-  const checked = files.filter((file) => exempt[file.path] === undefined);
-  const stylesheets = checked.filter((file) => file.path.endsWith(".css"));
-  const scripts = checked.filter((file) => /\.[cm]?[jt]sx?$/.test(file.path));
-  const disk = filesWith(ownFiles(files));
-  const cache = resolutionCache();
-  const classes = await classViolations(scripts, tokens);
-  const { stripes } = classes;
-  const violations = [
-    ...classes.violations,
-    ...stylesheets.flatMap((file) => stylesheetViolations(file, tokens)),
-    ...scripts.flatMap((file) => {
-      const lines = importsOf(join(PACKAGE_ROOT, file.path), disk, cache)
-        .filter((entry) => entry.file?.startsWith(UPSTREAM_THEME) === true)
-        .map((entry) => entry.line);
-      const source = parseScript(file.path, file.text);
-      return [
-        ...scriptViolations(file, source, lines, stripes),
-        ...doorViolations(file, source),
-        ...effectViolations(file, source),
-      ];
-    }),
-  ];
-  const seen = new Set<string>();
-  return violations.filter((violation) => {
-    const key = JSON.stringify(violation);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+/** The design rules of a package: its compile, and every rule its files break. */
+export function designRules(context: DesignContext) {
+  const compiledDeclarations = compilerOf(context.stylesheet);
+  let tokens: ThemeTokens | undefined;
+
+  /** Every design rule the files break: classes compiled, stylesheets read, scripts parsed. */
+  async function designViolations(
+    files: readonly SourceFile[],
+    { exempt = context.exempt ?? {} }: DesignOptions = {}
+  ): Promise<DesignViolation[]> {
+    tokens ??= themeTokens(
+      readFileSync(context.theme, "utf8"),
+      ...(context.own ?? []).map((path) => readFileSync(path, "utf8"))
+    );
+    const theme = tokens;
+    const checked = files.filter((file) => exempt[file.path] === undefined);
+    const stylesheets = checked.filter((file) => file.path.endsWith(".css"));
+    const scripts = checked.filter((file) => /\.[cm]?[jt]sx?$/.test(file.path));
+    const upstreamLines = context.upstreamThemeLines?.(files) ?? (() => []);
+    const classes = await classViolations(scripts, theme, compiledDeclarations);
+    const { stripes } = classes;
+    const violations = [
+      ...classes.violations,
+      ...stylesheets.flatMap((file) => stylesheetViolations(file, theme)),
+      ...scripts.flatMap((file) => {
+        const source = parseScript(file.path, file.text);
+        return [
+          ...scriptViolations(file, source, upstreamLines(file), stripes),
+          ...doorViolations(file, source),
+          ...effectViolations(file, source),
+        ];
+      }),
+    ];
+    const seen = new Set<string>();
+    return violations.filter((violation) => {
+      const key = JSON.stringify(violation);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
+  return { compiledDeclarations, designViolations };
 }

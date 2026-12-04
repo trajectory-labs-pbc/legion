@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { type CssDeclaration, parseCss, specificity, split } from "@legion/ui/test/css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { type CssDeclaration, parseCss, specificity, split } from "../tests/css";
 import { render } from "../tests/react";
 import { PACKAGE_ROOT, UPSTREAM_WEB } from "../tests/source";
 import { DeliverySettingsForm, railBg, railBorder, railText } from "../tests/upstream";
