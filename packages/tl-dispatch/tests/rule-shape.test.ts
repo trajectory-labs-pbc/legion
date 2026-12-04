@@ -21,14 +21,21 @@ function references(): Reference[] {
 }
 
 /** What breaks the shape of the rules: a standing rule over the cap, with no check or an owed one,
- *  and an ID with two homes. A rule is a paragraph. The paths a check names are skill-paths.test.ts's. */
+ *  an ID with two homes, a marker `RULE` cannot read, and a file with no rule. A rule is a paragraph.
+ *  The paths a check names are skill-paths.test.ts's. */
 function shapeFaults(files: Reference[]): string[] {
   const faults: string[] = [];
   const homes = new Map<string, string>();
   for (const { file, text } of files) {
+    let rules = 0;
     for (const rule of text.split(/\n\s*\n/)) {
       const id = RULE.exec(rule)?.[1];
-      if (id === undefined) continue;
+      if (id === undefined) {
+        if (rule.startsWith("**"))
+          faults.push(`${file} has ${rule.split(/\s/, 1)[0]}, not a rule marker`);
+        continue;
+      }
+      rules += 1;
       const home = homes.get(id);
       if (home !== undefined) faults.push(`${id} is a rule in ${home} and in ${file}`);
       homes.set(id, file);
@@ -38,6 +45,7 @@ function shapeFaults(files: Reference[]): string[] {
       if (!rule.includes(" Check: ")) faults.push(`${id} names no check`);
       if (rule.includes("(new)")) faults.push(`${id} names an owed check`);
     }
+    if (rules === 0) faults.push(`${file} holds no rule`);
   }
   return faults;
 }
@@ -51,7 +59,7 @@ describe("the UI rules", () => {
     expect(shapeFaults(files)).toEqual([]);
   });
 
-  test("control: a long rule, a missing or owed check and a second home fail; a long build-list rule does not", () => {
+  test("control: a long rule, a missing or owed check, a second home, a bad marker and a file with no rule fail; a long build-list rule does not", () => {
     const standing = [
       `**XX1** ${words(57)} Check: reviewer.`,
       `**XX2** ${words(58)} Check: reviewer.`,
@@ -59,6 +67,7 @@ describe("the UI rules", () => {
       "**XX4** A part does this. Check: (new) a test.",
       "**XX5** A part does this.",
       "**XX6** Check: reviewer.",
+      "**XX8**: A part does this. Check: reviewer.",
     ].join("\n\n");
     const build = ["**XX6** Check: reviewer.", `**XX7** ${words(90)} Check: (new) a test.`].join(
       "\n\n"
@@ -67,13 +76,16 @@ describe("the UI rules", () => {
       shapeFaults([
         { file: "frame.md", text: standing },
         { file: BUILD_LIST, text: build },
+        { file: "intro.md", text: "Text with no rule." },
       ])
     ).toEqual([
       "XX2 has 61 words",
       "XX3 has 61 words",
       "XX4 names an owed check",
       "XX5 names no check",
+      "frame.md has **XX8**:, not a rule marker",
       "XX6 is a rule in frame.md and in build-list.md",
+      "intro.md holds no rule",
     ]);
   });
 });

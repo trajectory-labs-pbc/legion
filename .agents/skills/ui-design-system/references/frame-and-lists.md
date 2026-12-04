@@ -36,7 +36,7 @@ Linear publishes no pixel sizes for its app; a size here is this app's choice, a
 
 **FR9** The account is a menu on the app's name, at the sidebar's top: it names who is signed in, then the person's page, Flags and Sign out. The sidebar has no footer. A section with no rows is not drawn. Linear: the workspace menu. Pages: the shell. Check: `navigation-panel.test.tsx`; `sidebar.test.tsx`.
 
-**FR10** A sidebar row shows its name once; a second form of it, such as a project's key, goes in its tooltip. But a project row with no name, or a name another row shows, shows its key instead; a project named as its key shows it once, with no tooltip. Linear: a team row. Check: `sidebar.test.tsx`; reviewer.
+**FR10** A sidebar row shows its name once; a second form of it, such as a project's key, goes in its tooltip. But a project row with no name, or a name another project's row shows, shows its key instead; a project named as its key shows it once, with no tooltip. Linear: a team row. Check: `sidebar.test.tsx`; reviewer.
 
 **FR11** Besides the account menu on the app's name (FR9), each button in the sidebar's name row and at the right of the narrow top bar is an icon button with a tooltip that names it. Linear: the sidebar's icon buttons. Pages: the shell. Check: `navigation-panel.test.tsx`; `compact-header.test.tsx`.
 
@@ -60,7 +60,7 @@ Linear publishes no pixel sizes for its app; a size here is this app's choice, a
 
 **LR15** A click on a group header's fold icon or on the header, or Enter or Space on the header, folds its group (LR7); no letter key does, because `t` starts upstream's issue-page chords. Pages: project issues, Inbox, agents, priorities. Check: `packages/ui/src/blocks/group-header/group-header.test.tsx`; reviewer.
 
-**LR8** One Display button, or `Shift+V`, opens a popover with the view's choices: group by and order by. Each page keeps the person's choices in browser storage. Filters live in the URL; display choices do not. Linear: display options. Pages: every list page. Check: INB-86 and INB-87; reviewer.
+**LR8** One Display button, or `Shift+V`, opens a popover with the view's choices: group by and order by. Each page keeps the person's choices in browser storage. Filters live in the URL; display choices do not. Linear: display options. Pages: every list page. Check: INB-86 and INB-87 for the popover; reviewer for where the choices live.
 
 **LR9** Filters show as removable chips in a row under the header, one per filter, each reading field, operator and value (`Status | is | Todo | ×`), with Clear filters at the end. `f` opens the filter picker; `Alt+Shift+F` clears every filter. Linear: filters. Pages: every list page. Check: INB-74, INB-83 and INB-85.
 

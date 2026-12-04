@@ -200,8 +200,10 @@ A part that draws one line of metadata with a middle dot between its values; `pa
 | TY15 | A browser test draws each rebuilt list and record with a 60-character name, a three-line value and twelve items where it lists items, and finds no text outside its box. | `packages/tl-dispatch/e2e/routes.e2e.ts` |
 | FR1 | A shell test that the sidebar is 240 px wide. | `packages/tl-dispatch/src/shell/sidebar.test.tsx` |
 | FR3 | The axe run with its `page-has-heading-one` rule, which the WCAG tags it runs leave out. | `packages/tl-dispatch/e2e/accessibility.e2e.ts` |
+| FR3 | The Inbox's view header draws Display at its right end. Today Display follows the view tabs and the search holds the right end, so the fix comes with the test. | `packages/tl-dispatch/src/features/inbox/bar.test.tsx` |
 | LR1 | A browser test that measures the list rows' heights. | `packages/tl-dispatch/e2e/inbox/one-row-every-width.e2e.ts` |
 | LR7 | A browser test that a group header stays under the view header while its group scrolls. | - |
+| LR8 | The Inbox keeps its group and sort in browser storage, and a choice in Display adds no `?group=` or `?sort=` to the URL. Today the Inbox keeps both in the URL, so the fix comes with the test. | `packages/tl-dispatch/src/features/inbox/bar.test.tsx` |
 | LR15 | A test that Enter and Space on a group header fold its group. | `packages/ui/src/blocks/group-header/group-header.test.tsx` |
 | IV6 | A test that renders an empty property value as `Add <property>` in `muted-foreground`. | - |
 | SP3 | A test that renders each priority and each urgency and reads its level. | `packages/tl-dispatch/src/parts/priority/priority-bars.test.tsx` |

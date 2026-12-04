@@ -66,7 +66,7 @@ Each value is a variable on `:root`; the class names it.
 | --- | --- | --- |
 | `--layer-raised` (10) | `z-raised` | Over the content beside it: a sticky header, a focused segment, a list's scroll arrow, a list row's left edge (its leading part and select box), a list's selection bar. |
 | `--layer-overlay` (50) | `z-overlay` | Over the page: every floating layer, every modal and its scrim, the status corner (where toasts go), the skip link. |
-| `--duration-popup` (150 ms) | `duration-popup` | The fade of every floating layer (SU1) and the toast (`popupMotion`). |
+| `--duration-popup` (150 ms) | `duration-popup` | The fade of every floating layer (SU9) and the toast (`popupMotion`). |
 | `--duration-modal` (200 ms) | `duration-modal` | The fade of every modal (a dialog, an alert dialog, a sheet or a drawer) and its scrim (`modalPopupMotion`), and of the peek (IV3). |
 | `--disabled-opacity` (50%) | `opacity-disabled` | A disabled control, under its disabled variant (`disabled:`, `data-disabled:`, ...). |
 
