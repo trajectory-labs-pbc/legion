@@ -35,6 +35,7 @@ import { emptyList } from "./empty-list";
 import { InPlaceReading } from "./in-place";
 import { InboxGroups, useInboxBands } from "./list";
 import { InboxListBoundary, useHeldInboxList } from "./list-states";
+import { useRowCopy } from "./row-copy";
 import { InboxSearch } from "./search";
 
 /** The reading pane's id, which the line beside it controls. */
@@ -110,6 +111,13 @@ export function InboxView({
       if (list.state === "ready" && !list.data.inInbox(id)) setRowLeft(true);
     },
     openFoldedBand: bands.openFoldedBand,
+  });
+  useRowCopy({
+    listRef,
+    rows: ready?.rows ?? [],
+    subject: pane.subject,
+    beside: paneShown,
+    open: pane.open,
   });
   const viewer = session.state === "ready" ? session.data.login : undefined;
   const reading =

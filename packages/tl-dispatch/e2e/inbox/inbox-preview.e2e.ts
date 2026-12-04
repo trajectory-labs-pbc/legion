@@ -5,7 +5,8 @@
 // new list's and the dialog's screenshots, light and dark, at each width the pull request's design
 // review reads (test-results, which CI uploads). A second test runs the new list's keys at two
 // widths, beside the reading pane and without it, and a third reads a row in the list's place
-// below 1024 px. The last drives the header's Filter, chips and Display.
+// below 1024 px. Another drives the header's Filter, chips and Display, and the last the row's
+// copy keys and their toast.
 import type { Locator, Page, TestInfo } from "@playwright/test";
 
 import { ACCOUNT } from "../flows";
@@ -563,4 +564,40 @@ test("INB-74 INB-83 INB-87 the header's Filter, its chip, Display and Clear filt
   await page.getByRole("button", { name: "Back to the Inbox list" }).click();
   await expect(page.getByRole("button", { exact: true, name: "Filter" })).toBeVisible();
   await expect(menus).toHaveCount(0);
+});
+
+test("the row's copy keys copy its issue key and its reference, each with the copy toast", async ({
+  inbox,
+  page,
+}, testInfo) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await inbox.ask("withOptions", "Which region takes the first wave?");
+  await turnOnNewInbox(page);
+  await page.setViewportSize({ height: 900, width: 1440 });
+  await inbox.open();
+  const first = main(page).locator('[data-slot="list-row-content"]').first();
+  await first.focus();
+  const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+  const toast = page.locator('[data-slot="toast"]');
+
+  await page.keyboard.press("Shift+Y");
+  // A seeded project's key holds digits (`I37F874CAE-1`).
+  await expect.poll(clipboard).toMatch(/^[A-Z][A-Z0-9]*-\d+$/);
+  const key = await clipboard();
+  await expect(toast).toHaveText(`Copied ${key}`);
+  await keep(page, testInfo, "copy-key-1440");
+
+  await page.keyboard.press("Control+Shift+Comma");
+  await expect.poll(clipboard).toMatch(new RegExp(`^dispatch://${key}/ask/[0-9a-f-]+$`));
+  await expect(toast.last()).toHaveText("Copied reference");
+
+  // The copy toast has no action, so it closes after 5 seconds.
+  await expect(toast).toHaveCount(0, { timeout: 7000 });
+  await page.setViewportSize({ height: 844, width: 390 });
+  // With no pane beside the list, y on a focused ask also opens it in the list's place.
+  await first.focus();
+  await page.keyboard.press("y");
+  await expect(toast).toHaveText("Copied reference");
+  await expect(page.getByRole("region", { name: "Reading pane" })).toBeVisible();
+  await keep(page, testInfo, "copy-reference-390");
 });

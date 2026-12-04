@@ -18,14 +18,15 @@ interface ToastData {
 type ToastObject = ToastPrimitive.Root.ToastObject<ToastData>;
 
 /** One toast: an icon, its `title` on one line and at most one action, with no focus
- *  taken (TO1, TO3). Its `description` is its tooltip. `type: "danger"` is a failure, which the
+ *  taken (TO1, TO3). One width for every toast, so a stack lines up, and a floating layer's
+ *  elevation (SU1). Its `description` is its tooltip. `type: "danger"` is a failure, which the
  *  caller adds with `priority: "high"` so that it is announced at once. */
 function Toast({ toast }: { toast: ToastObject }) {
   const { icon, shortcut } = toast.data ?? {};
   return (
     <ToastPrimitive.Root
       className={cn(
-        "group/toast flex min-w-0 max-w-sm items-center gap-2 rounded-lg border border-border bg-popover py-1.5 pr-1.5 pl-3 text-popover-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus data-limited:hidden",
+        "group/toast flex w-80 max-w-full items-center gap-2.5 rounded-lg border border-border bg-popover py-2 pr-2 pl-3 text-popover-foreground shadow-popover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus data-limited:hidden",
         popupMotion
       )}
       data-slot="toast"
@@ -45,7 +46,9 @@ function Toast({ toast }: { toast: ToastObject }) {
           {icon}
         </span>
       ) : null}
-      <ToastPrimitive.Title className={cn(textVariants(), "min-w-0 flex-1 truncate")} />
+      <ToastPrimitive.Title
+        className={cn(textVariants({ weight: "medium" }), "min-w-0 flex-1 truncate")}
+      />
       <ToastPrimitive.Action
         aria-keyshortcuts={shortcut?.keys}
         render={(props) => (
