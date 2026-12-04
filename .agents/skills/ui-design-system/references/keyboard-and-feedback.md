@@ -26,7 +26,7 @@ Keys come from the command catalog (`.agents/skills/commands/SKILL.md`); this fi
 
 **KB11** The command menu's search finds values as well as commands: "done" finds "Status > Done", which sets the subject's status. Linear: the command menu finds a status by its name. Pages: all. Check: (new) the palette tests.
 
-**KB12** A tooltip only names its control: the action and its key (KB6). A fact that the screen shows nowhere else goes on the page, or in a popover that a click opens, because a touch screen and a screen reader do not show a tooltip. A second form of a name the row shows (FR10), a destination's description (FR1) and the whole text of a cut string (LR1) may stay in a tooltip. Check: reviewer.
+**KB12** A tooltip only names its control: the action and its key (KB6). A fact that the screen shows nowhere else goes on the page, or in a popover that a click opens, because a touch screen and a screen reader do not show a tooltip. A second form of a name the row shows (FR10), a destination's description (FR1), the whole text of a cut string (LR1) and the note of a failure's toast past its one line (TO1) may stay in a tooltip. Check: reviewer.
 
 **KB13** A key hint (`Kbd`) hides on a device whose main pointer is coarse and cannot hover, where a keyboard is unlikely. Check: (new) a `Kbd` test; reviewer on a phone.
 
@@ -82,7 +82,7 @@ A failed read draws through `ReadFailure`; a failed list through its own state w
 
 ## Toasts (TO)
 
-**TO1** A toast is one line in the bottom-right corner (the shell's status corner): an icon, the text, and at most one action. A reversible write offers Undo. A toast about a moved or created record links to it. Linear: toasts with Undo and links. Pages: all. Check: the status-corner tests.
+**TO1** A toast is one line in the bottom-right corner (the shell's status corner): an icon, the text, and at most one action. A reversible write offers Undo. A failure's toast shows the first line of its note, and its tooltip the rest; a write that Dispatch may have made shows "It may have been made", and its tooltip the whole note. A toast about a moved or created record links to it. Linear: toasts with Undo and links. Pages: all. Check: the status-corner tests.
 
 **TO2** A toast closes after 5 s, or 8 s with an action, and stays while the pointer is on it. Escape does not close it. Linear: a hovered toast stays. Check: (new) a test.
 

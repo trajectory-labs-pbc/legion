@@ -84,6 +84,12 @@ packages/dispatch/web/src/features/credentials/CredentialRequestsSection.tsx
 packages/dispatch/web/src/features/credentials/pending.test.tsx
 packages/dispatch/web/src/features/credentials/pending.ts
 
+# The new Inbox's row writes read each press's result from upstream's hooks: the dismiss and
+# snooze hooks report each press and hand back a stopped press to make again under its key, and
+# the snooze hook takes the ask per press. Each edit adds a result and changes no behaviour.
+packages/dispatch/web/src/features/inbox/useAskSnooze.ts
+packages/dispatch/web/src/features/inbox/useInboxDismiss.ts
+
 # The docs build names the repository the fork was forked from.
 .github/scripts/ci_filter_coverage.py
 .github/workflows/docs-site.yaml

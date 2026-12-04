@@ -4,18 +4,26 @@ import { isDrawn } from "@legion/ui/lib/utils";
 import { Avatar, AvatarFallback } from "@legion/ui/ui/avatar";
 import { Checkbox } from "@legion/ui/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@legion/ui/ui/tooltip";
-import { Bot, Check, CircleHelp, Diamond, type LucideIcon, Reply, Sparkles } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
+import {
+  AgentIcon,
+  AgentKindIcon,
+  ApprovalKindIcon,
+  DecisionKindIcon,
+  type IconComponent,
+  QuestionKindIcon,
+  ReplyKindIcon,
+} from "@/commands/icons";
 
 import type { InboxRowFacts, RowPriority, RowUrgency } from "@/data/inbox/row";
 import { PriorityBars } from "@/parts/priority";
 
-const KIND_ICONS: Record<InboxRowFacts["type"], LucideIcon> = {
-  agent: Sparkles,
-  approval: Check,
-  decision: Diamond,
-  question: CircleHelp,
-  reply: Reply,
+const KIND_ICONS: Record<InboxRowFacts["type"], IconComponent> = {
+  agent: AgentKindIcon,
+  approval: ApprovalKindIcon,
+  decision: DecisionKindIcon,
+  question: QuestionKindIcon,
+  reply: ReplyKindIcon,
 };
 
 /** The writer's face, or the agent glyph, with the row's kind as a badge on its corner. */
@@ -26,7 +34,11 @@ function RowAvatar({ facts }: { facts: InboxRowFacts }): ReactNode {
     <span className="relative flex">
       <Avatar size="row">
         <AvatarFallback>
-          {actor.agent ? <Bot aria-hidden className="size-4" /> : actor.id.charAt(0).toUpperCase()}
+          {actor.agent ? (
+            <AgentIcon aria-hidden className="size-4" />
+          ) : (
+            actor.id.charAt(0).toUpperCase()
+          )}
         </AvatarFallback>
       </Avatar>
       <span

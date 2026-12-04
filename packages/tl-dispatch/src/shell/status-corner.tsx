@@ -3,6 +3,7 @@ import { Badge } from "@legion/ui/ui/badge";
 import { Button } from "@legion/ui/ui/button";
 import { useRef } from "react";
 import { useLiveSocketPill } from "@/data/live";
+import { ToastHost } from "@/parts/toasts";
 import { useFootInset } from "@/upstream/shell";
 import { DraftsNotKept, PendingWritesIndicator } from "@/upstream/widgets/status";
 import type { SignOut } from "./use-sign-out";
@@ -26,6 +27,7 @@ export function StatusCorner({
       className="pointer-events-none fixed right-4 bottom-[max(var(--foot-floor),calc(var(--foot-banner-inset,0px)_+_1rem))] z-overlay flex w-[min(28rem,calc(100vw-2rem))] flex-col items-end gap-2 [--foot-floor:5rem] xl:[--foot-floor:0px] *:pointer-events-auto"
       ref={corner}
     >
+      <ToastHost />
       <PendingWritesIndicator />
       <DraftsNotKept />
       {signOut?.error === undefined ? null : (

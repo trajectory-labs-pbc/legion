@@ -204,6 +204,13 @@ export const LIBRARIES: readonly {
     reason:
       "only src/parts/needs-you draws AttentionMark, the one mark of what waits on the reader",
   },
+  {
+    name: /^lucide-react$/,
+    owners: ["src/commands/icons.ts"],
+    tests: false,
+    reason:
+      "an icon comes from src/commands/icons.ts, which names it by what it means: add the meaning there",
+  },
 ];
 
 /**

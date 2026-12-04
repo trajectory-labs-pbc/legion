@@ -1,26 +1,33 @@
-import {
-  ArrowRightIcon,
-  CheckCheckIcon,
-  ChevronDownIcon,
-  ChevronsDownIcon,
-  ChevronUpIcon,
-  EyeIcon,
-  FileTextIcon,
-  FlagIcon,
-  FolderIcon,
-  FunnelXIcon,
-  KeyboardIcon,
-  KeyRoundIcon,
-  ListFilterIcon,
-  LogOutIcon,
-  PanelLeftIcon,
-  PanelRightIcon,
-  PlusIcon,
-  SearchIcon,
-  SlidersHorizontalIcon,
-} from "lucide-react";
 import { navCommandDefinitions } from "./destinations";
 import { COMMAND_GROUPS } from "./groups";
+import {
+  AnsweredIcon,
+  ClearFiltersIcon,
+  CopyKeyIcon,
+  CopyReferenceIcon,
+  CreateIcon,
+  DismissIcon,
+  DisplayIcon,
+  DocumentsIcon,
+  FilterIcon,
+  FlagsIcon,
+  MachineLoginsIcon,
+  MarginIcon,
+  MarkAllReadIcon,
+  MarkReadIcon,
+  NextRowIcon,
+  OpenRowIcon,
+  PeekInboxIcon,
+  PreviousRowIcon,
+  ProjectIcon,
+  SearchIcon,
+  ShortcutsIcon,
+  ShowMoreIcon,
+  SidebarIcon,
+  SignOutIcon,
+  SnoozeIcon,
+  UnsnoozeIcon,
+} from "./icons";
 import { type CommandContext, type CommandIdOf, createCatalog } from "./schema";
 
 /**
@@ -60,7 +67,7 @@ export const APP_CONTEXTS = [
         label: "Show keyboard shortcuts",
         effect: "moves the reader",
         keys: ["?"],
-        icon: KeyboardIcon,
+        icon: ShortcutsIcon,
         group: COMMAND_GROUPS.help,
         overlays: "under-all",
       },
@@ -69,7 +76,7 @@ export const APP_CONTEXTS = [
         label: "Create issue",
         effect: "moves the reader",
         keys: ["c"],
-        icon: PlusIcon,
+        icon: CreateIcon,
       },
       ...navCommandDefinitions(),
       {
@@ -77,7 +84,7 @@ export const APP_CONTEXTS = [
         label: "Go to Documents",
         effect: "moves the reader",
         keys: ["g d"],
-        icon: FileTextIcon,
+        icon: DocumentsIcon,
         group: COMMAND_GROUPS.navigation,
       },
       {
@@ -85,7 +92,7 @@ export const APP_CONTEXTS = [
         label: "Go to project…",
         effect: "moves the reader",
         keys: ["g p"],
-        icon: FolderIcon,
+        icon: ProjectIcon,
         group: COMMAND_GROUPS.navigation,
         hideFrom: ["palette"],
       },
@@ -93,7 +100,7 @@ export const APP_CONTEXTS = [
         name: "go-answered",
         label: "Open Answered by you",
         effect: "moves the reader",
-        icon: CheckCheckIcon,
+        icon: AnsweredIcon,
         group: COMMAND_GROUPS.navigation,
       },
       {
@@ -102,7 +109,7 @@ export const APP_CONTEXTS = [
         label: "Go to Machine logins",
         effect: "moves the reader",
         keys: ["g n"],
-        icon: KeyRoundIcon,
+        icon: MachineLoginsIcon,
         group: COMMAND_GROUPS.navigation,
       },
       {
@@ -110,7 +117,7 @@ export const APP_CONTEXTS = [
         label: "Peek inbox",
         effect: "moves the reader",
         keys: ["i"],
-        icon: EyeIcon,
+        icon: PeekInboxIcon,
         group: COMMAND_GROUPS.layout,
       },
       {
@@ -118,7 +125,7 @@ export const APP_CONTEXTS = [
         label: "Toggle sidebar",
         effect: "moves nothing",
         keys: ["Shift+S", "["],
-        icon: PanelLeftIcon,
+        icon: SidebarIcon,
         group: COMMAND_GROUPS.layout,
       },
       {
@@ -126,16 +133,16 @@ export const APP_CONTEXTS = [
         label: "Toggle margin",
         effect: "moves nothing",
         keys: ["Shift+M"],
-        icon: PanelRightIcon,
+        icon: MarginIcon,
         group: COMMAND_GROUPS.layout,
       },
-      { name: "sign-out", label: "Sign out", effect: "moves the reader", icon: LogOutIcon },
+      { name: "sign-out", label: "Sign out", effect: "moves the reader", icon: SignOutIcon },
       // Opens the dialog that lists every flag of the fork's app (R16).
       {
         name: "flags",
         label: "Flags",
         effect: "moves the reader",
-        icon: FlagIcon,
+        icon: FlagsIcon,
         group: COMMAND_GROUPS.layout,
       },
     ],
@@ -164,6 +171,23 @@ export const APP_CONTEXTS = [
     ],
   },
   {
+    // The status corner's toasts, which their host registers on every page.
+    name: "toasts",
+    parent: "global",
+    scope: "global",
+    commands: [
+      // The one action of the newest toast that has one, whatever its label.
+      {
+        name: "press-action",
+        label: "Press toast action",
+        // Retry and Undo redraw in place.
+        effect: "moves nothing",
+        keys: ["Shift+Z"],
+        hideFrom: ["palette"],
+      },
+    ],
+  },
+  {
     // The new Inbox's commands, which its `List` registers; upstream's Inbox keeps its own.
     name: "inbox",
     parent: "global",
@@ -176,7 +200,7 @@ export const APP_CONTEXTS = [
         label: "Next row",
         effect: "moves the reader",
         keys: ["j"],
-        icon: ChevronDownIcon,
+        icon: NextRowIcon,
         hideFrom: ["palette"],
         group: COMMAND_GROUPS.list,
       },
@@ -185,7 +209,7 @@ export const APP_CONTEXTS = [
         label: "Previous row",
         effect: "moves the reader",
         keys: ["k"],
-        icon: ChevronUpIcon,
+        icon: PreviousRowIcon,
         hideFrom: ["palette"],
         group: COMMAND_GROUPS.list,
       },
@@ -210,7 +234,7 @@ export const APP_CONTEXTS = [
         label: "Open the row's page",
         effect: "moves the reader",
         keys: ["o"],
-        icon: ArrowRightIcon,
+        icon: OpenRowIcon,
         group: COMMAND_GROUPS.list,
       },
       {
@@ -235,7 +259,68 @@ export const APP_CONTEXTS = [
         label: "Show more rows",
         effect: "moves nothing",
         keys: ["Shift+ArrowRight"],
-        icon: ChevronsDownIcon,
+        icon: ShowMoreIcon,
+        group: COMMAND_GROUPS.list,
+      },
+    ],
+  },
+  {
+    // The row in hand's keys, which the Inbox registers: the focused row, else the pane's.
+    name: "inbox-row",
+    parent: "global",
+    scope: "inbox",
+    commands: [
+      {
+        name: "copy-ref",
+        label: "Copy reference",
+        // `y` on a focused ask with no pane beside the list also opens it.
+        effect: "moves the reader",
+        // Shift and comma type "<", the character the engine matches (`typed-key.ts`), so the
+        // press of $mod+Shift+, is $mod+<.
+        keys: ["y", "$mod+<"],
+        icon: CopyReferenceIcon,
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "copy-key",
+        label: "Copy issue key",
+        effect: "moves nothing",
+        keys: ["Shift+Y", "$mod+."],
+        icon: CopyKeyIcon,
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "dismiss",
+        label: "Dismiss",
+        // The row leaves the list, and the selection moves on.
+        effect: "moves the reader",
+        keys: ["e", "Backspace"],
+        icon: DismissIcon,
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "mark-read",
+        label: "Mark read",
+        effect: "moves nothing",
+        keys: ["u"],
+        icon: MarkReadIcon,
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "unsnooze",
+        label: "Un-snooze",
+        effect: "moves nothing",
+        keys: ["Shift+H"],
+        icon: UnsnoozeIcon,
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "snooze",
+        label: "Snooze",
+        // The focus moves to the Snooze of the pane's head.
+        effect: "moves the reader",
+        keys: ["h"],
+        icon: SnoozeIcon,
         group: COMMAND_GROUPS.list,
       },
     ],
@@ -252,7 +337,7 @@ export const APP_CONTEXTS = [
         label: "Filter",
         effect: "moves the reader",
         keys: ["f"],
-        icon: ListFilterIcon,
+        icon: FilterIcon,
         group: COMMAND_GROUPS.list,
       },
       {
@@ -260,7 +345,7 @@ export const APP_CONTEXTS = [
         label: "Display",
         effect: "moves the reader",
         keys: ["Shift+V"],
-        icon: SlidersHorizontalIcon,
+        icon: DisplayIcon,
         group: COMMAND_GROUPS.list,
       },
       {
@@ -268,7 +353,7 @@ export const APP_CONTEXTS = [
         label: "Mark all read",
         effect: "moves nothing",
         keys: ["Alt+U"],
-        icon: CheckCheckIcon,
+        icon: MarkAllReadIcon,
         group: COMMAND_GROUPS.list,
       },
       {
@@ -277,7 +362,7 @@ export const APP_CONTEXTS = [
         // Back on the reader's own list, another person's rows go, and the chips with them.
         effect: "moves the reader",
         keys: ["Alt+Shift+F"],
-        icon: FunnelXIcon,
+        icon: ClearFiltersIcon,
         group: COMMAND_GROUPS.list,
       },
     ],

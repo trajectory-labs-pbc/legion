@@ -250,6 +250,9 @@ describe("layers", () => {
       'import { AttentionMark } from "@legion/ui/components/attention-mark";',
       "only src/parts/needs-you draws AttentionMark",
     ],
+    ["src/shell/x.tsx", 'import { XIcon } from "lucide-react";', "src/commands/icons.ts"],
+    ["src/commands/x.ts", 'import { XIcon } from "lucide-react";', "src/commands/icons.ts"],
+    ["src/shell/x.test.tsx", 'import { XIcon } from "lucide-react";', "src/commands/icons.ts"],
     ["src/shell/x.tsx", 'import { create } from "zustand";', "src/stores"],
     ["src/shell/x.test.tsx", 'import { persist } from "zustand/middleware";', "src/stores"],
     ["src/shell/x.tsx", 'import { useNavigate } from "react-router-dom";', "only src/navigation"],
@@ -379,10 +382,10 @@ describe("layers", () => {
     expect(rulesOf([{ path, text }])).toContain(detail);
   });
 
-  test("a type-only import is no load: a route may import its page's and a part's types", () => {
+  test("a type-only import is no load: a route may import its page's and a library's types", () => {
     const route = file(
       "src/features/agents/route.tsx",
-      'import type { AgentsPage } from "./page";\nimport type { BotIcon } from "lucide-react";'
+      'import type { AgentsPage } from "./page";\nimport type { ComponentType } from "react";'
     );
     expect(layerViolations([route, file("src/features/agents/page.tsx")])).toEqual([]);
   });
@@ -627,6 +630,7 @@ describe("layers", () => {
       'import { AttentionMark } from "@legion/ui/components/attention-mark";',
       undefined,
     ],
+    ["src/commands/icons.ts", 'export { XIcon as CloseIcon } from "lucide-react";', undefined],
     [
       "src/features/x/route.tsx",
       'import type { PageLayout } from "@/shell/page-layout";',

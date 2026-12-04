@@ -1,6 +1,10 @@
 // Upstream's writes: the keyed write, the write store and the submit guard.
 export { isConflict } from "@upstream-dispatch/features/writes/conflicts";
-export { SendStoppedError, stoppedWriteNote } from "@upstream-dispatch/features/writes/keyed-write";
+export {
+  retriesUnderItsKey,
+  SendStoppedError,
+  stoppedWriteNote,
+} from "@upstream-dispatch/features/writes/keyed-write";
 export type {
   KeyedWriteOptions,
   KeyedWriteResult,

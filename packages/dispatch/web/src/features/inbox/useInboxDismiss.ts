@@ -45,7 +45,7 @@ import type {
 import { inboxThreadsWritten } from "../../api/write-events";
 import { compareTimestamps } from "../../lib/timestamps";
 import { SendStoppedError, stoppedWriteNote } from "../writes/keyed-write";
-import { useKeyedWrite } from "../writes/useKeyedWrite";
+import { type KeyedPress, useKeyedWrite } from "../writes/useKeyedWrite";
 import type { InboxFilters } from "./InboxBar";
 import { type InboxListRow, rowId } from "./list-row";
 import { inboxWriteScope, inWriteScope } from "./write-scope";
@@ -241,6 +241,12 @@ export interface InboxDismiss {
   readonly refusal: string | undefined;
   /** Dismisses, or restores, the rows one press names. */
   readonly submit: (input: InboxDismissInput) => void;
+  /** The press the reader stopped that `wanted` picks out, which `again` makes again under its
+   *  own key (`KeyedWriteResult`). */
+  readonly stopped: (
+    wanted: (input: InboxDismissInput) => boolean
+  ) => KeyedPress<InboxDismissInput> | undefined;
+  readonly again: (press: KeyedPress<InboxDismissInput>) => boolean;
 }
 
 /**
@@ -255,8 +261,14 @@ export interface InboxDismiss {
  */
 export function useInboxDismiss({
   onSettled,
+  onSucceeded,
+  onFailed,
 }: {
   readonly onSettled?: (ids: readonly string[]) => void;
+  /** Told each press Dispatch took. */
+  readonly onSucceeded?: (input: InboxDismissInput) => void;
+  /** Told each press that ended refused or stopped, with its error. */
+  readonly onFailed?: (input: InboxDismissInput, error: Error) => void;
 } = {}): InboxDismiss {
   const queryClient = useQueryClient();
   const [pending, setPending] = useState<ReadonlySet<string>>(() => new Set());
@@ -284,6 +296,7 @@ export function useInboxDismiss({
     inline: true,
     label: (input) => (input.restore === true ? "Threads moved to the Inbox" : "Threads dismissed"),
     onError: (error, input, rollback) => {
+      onFailed?.(input, error);
       // What the press did not do, which is what the reader is told. A press under the
       // narrowing names no row, and a restore's rows come out of the Dismissed read rather than
       // the Inbox's, so the count is every row the optimistic apply took out, either side.
@@ -354,7 +367,8 @@ export function useInboxDismiss({
       }
       return { count: unread > 0 ? count : undefined, dismissed, inbox };
     },
-    onSuccess: () => {
+    onSuccess: (_answer, input) => {
+      onSucceeded?.(input);
       // What the server changed is read again from the server: both views, the counts, and the
       // per-session agent state the Agents page's **New replies** badge counts, since a dismiss
       // marks its threads read as well.
@@ -377,8 +391,10 @@ export function useInboxDismiss({
   });
 
   return {
+    again: write.again,
     pending,
     refusal,
+    stopped: write.stopped,
     submit: (input) => {
       if ("rows" in input) {
         if (input.rows.length === 0) return;

@@ -1,10 +1,9 @@
 import { EmptyState } from "@legion/ui/blocks/states";
 import { Text } from "@legion/ui/components/text";
 import { cn } from "@legion/ui/lib/utils";
-import { InboxIcon } from "lucide-react";
 import { type ComponentType, type ReactNode, useRef, useState } from "react";
-
 import { CommandButton } from "@/commands/command-button";
+import { InboxIcon } from "@/commands/icons";
 import { useNextPress } from "@/commands/use-next-press";
 import { credentialsHoldEmptyList } from "@/data/inbox/empty-list";
 import { useInboxList } from "@/data/inbox/list";
@@ -36,6 +35,7 @@ import { emptyList } from "./empty-list";
 import { InPlaceReading } from "./in-place";
 import { InboxGroups, useInboxBands } from "./list";
 import { InboxListBoundary, useHeldInboxList } from "./list-states";
+import { InboxRowKeys } from "./row-keys";
 import { InboxSearch } from "./search";
 
 /** The reading pane's id, which the line beside it controls. */
@@ -204,6 +204,16 @@ export function InboxView({
   );
   return (
     <section className="flex min-h-0 flex-1 flex-col">
+      <InboxRowKeys
+        beside={paneShown}
+        listRef={listRef}
+        onSnoozeLive={pane.onSnoozeLive}
+        onWriteLive={pane.onRowWrite}
+        open={pane.open}
+        paneRef={paneRef}
+        rows={ready?.rows ?? []}
+        subject={pane.subject}
+      />
       {layout === "in-place" ? null : (
         <>
           {/* On a phone the tabs fill the header's row, so the box wraps to a line of its own. */}

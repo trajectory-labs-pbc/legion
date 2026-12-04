@@ -77,6 +77,7 @@ No file of the app imports `@base-ui/react`: Base UI comes through `packages/ui`
 No file of the app or its tests imports `cn`: it merges with `@legion/ui/lib/utils`'s `cn`, which knows the theme's token classes.
 Only `src/parts/priority` imports the UI package's `BarsGlyph`, so a priority and an urgency take their bars from its one table of levels.
 Only `src/parts/needs-you` imports the UI package's `AttentionMark`, so what waits on the reader has one mark and one wording.
+Only `src/commands/icons.ts` imports `lucide-react`: it names each icon by what it means, so one line there changes a meaning's glyph across the app.
 A test may import the router and the query library, which a page test needs to draw the page with its own client.
 
 ## No import of the own index (`no-own-index`)

@@ -1,7 +1,7 @@
 import { Button } from "@legion/ui/ui/button";
 import { Heading } from "@legion/ui/ui/heading";
-import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
+import { FoldClosedIcon, FoldOpenIcon } from "@/commands/icons";
 import { useUiPreferences } from "@/stores/ui-preferences";
 
 /** A sidebar section under a heading that folds it; this browser keeps the fold. */
@@ -21,9 +21,9 @@ export function FoldSection({ children, heading }: { children: ReactNode; headin
         >
           {heading}
           {open ? (
-            <ChevronDownIcon aria-hidden data-icon="inline-end" />
+            <FoldOpenIcon aria-hidden data-icon="inline-end" />
           ) : (
-            <ChevronRightIcon aria-hidden data-icon="inline-end" />
+            <FoldClosedIcon aria-hidden data-icon="inline-end" />
           )}
         </Button>
       </Heading>
