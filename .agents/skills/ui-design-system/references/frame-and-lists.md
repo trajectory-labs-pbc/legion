@@ -12,7 +12,7 @@ Linear publishes no pixel sizes for its app; a size here is this app's choice, a
 
 **FR17** A page adds a create button to its view header (FR3) only when the sidebar's create does not make its record. A list page has no second, larger title. Pages: every list page. Check: reviewer.
 
-**FR4** Only the content panel scrolls. The frame, the sidebar and the header stay. Each column has one scroll container, with an unbroken `min-h-0` chain to it. Upstream's views keep their own layout (FR20). Linear: the app frame. Pages: every rebuilt page. Check: INB-23; reviewer.
+**FR4** Only the content panel scrolls. The frame, the sidebar and the header stay. Each column has one scroll container, with an unbroken `min-h-0` chain to it. Linear: the app frame. Pages: every rebuilt page. Check: INB-23; reviewer.
 
 **FR18** Nothing shown on the page scrolls sideways at 390, 768 or 1440 px, except a table, a board or a code block wider than its column, inside its own box, and a field's own value, inside the field. Pages: every rebuilt page. Check: `packages/tl-dispatch/e2e/accessibility.e2e.ts`; reviewer.
 
@@ -36,7 +36,7 @@ Linear publishes no pixel sizes for its app; a size here is this app's choice, a
 
 **FR9** The account is a menu on the app's name, at the sidebar's top: it names who is signed in, then the person's page, Flags and Sign out. The sidebar has no footer. A section with no rows is not drawn. Linear: the workspace menu. Pages: the shell. Check: `navigation-panel.test.tsx`; `sidebar.test.tsx`.
 
-**FR10** A sidebar row shows its name once; a second form of it, such as a project's key, goes in its tooltip. But a project row sharing its name with another, or with none, shows its key instead; a project named as its key shows it once, with no tooltip. Linear: a team row. Pages: the shell. Check: `sidebar.test.tsx`; reviewer.
+**FR10** A sidebar row shows its name once; a second form of it, such as a project's key, goes in its tooltip. But a project row with no name, or a name another row shows, shows its key instead; a project named as its key shows it once, with no tooltip. Linear: a team row. Check: `sidebar.test.tsx`; reviewer.
 
 **FR11** Besides the account menu on the app's name (FR9), each button in the sidebar's name row and at the right of the narrow top bar is an icon button with a tooltip that names it. Linear: the sidebar's icon buttons. Pages: the shell. Check: `navigation-panel.test.tsx`; `compact-header.test.tsx`.
 

@@ -682,7 +682,7 @@ function heightTokens(css: string): Record<string, number | string> {
 }
 
 describe("the theme's heights", () => {
-  it("are a table row, a small control, a list row of 36 px and of 56 px, a navigation row and a bar", async () => {
+  it("are the ones HEIGHTS names, each compiled from its own class", async () => {
     expect(heightTokens(globalsText)).toEqual(HEIGHTS);
     const css = (await tailwind(globalsText)).build(
       Object.keys(HEIGHTS).map((name) => `h-${name}`)

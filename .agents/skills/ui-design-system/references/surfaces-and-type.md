@@ -24,13 +24,11 @@ The tokens are in `tokens.md`.
 
 **SU8** Nested corners are concentric: the inner corner's radius is the outer radius less the padding between the two edges, rounded to the theme's nearest step (SU6). Check: reviewer.
 
-## Density (TY1 to TY3, TY16 to TY18)
+## Density
 
 **TY1** Heights: list row 36 px (`h-list-row-1`), or 56 px with two lines (`h-list-row-2`, LR1), never a third; table or property row 32 px (`h-row`); navigation row 28 px (`h-nav-row`, `NavRow`); small control 28 px (`h-control-sm`); bar 44 px (`h-bar`): page or record header, sidebar name row, compact header, filter row, selection bar. Linear: density. Check: `packages/ui/src/styles/styles.test.ts`; the design-rule tests.
 
 **TY16** A header's control is small (`size="sm"`, 28 px) and a form control takes the default size (32 px). The controls of one row have one height, and a control height is one of the steps of `CONTROL_HEIGHTS` in `packages/tl-dispatch/tests/control-scale.ts`. On a coarse pointer every control reaches 44 px (`TOUCH_MIN_HEIGHT`). Check: the design-rule tests; reviewer for one row.
-
-**TY17** Every control's pointer target is at least 24 by 24 px (PT2), with three exceptions: a cut-text band is only as wide as its text, the search field's 16 px clear button stays 16 px until its own fix, and a link inside a line of text keeps the text's size (WCAG 2.5.8's inline exception). Check: `packages/tl-dispatch/e2e/accessibility.e2e.ts`; reviewer.
 
 **TY2** Each margin, padding, gap and space is a step of the spacing scale, never an arbitrary value (`mt-[13px]`), except a safe-area inset (`pb-[env(safe-area-inset-bottom)]`): a value off the scale changes the design, not the scale. Check: the design-rule tests.
 
@@ -38,7 +36,7 @@ The tokens are in `tokens.md`.
 
 **TY3** Show the most work per screen: a list shows its rows from the top of the panel, with no hero block, summary cards or tall empty bodies above them. Linear: the issue list. Pages: agents, priorities, delivery. Check: reviewer.
 
-## Type (TY4 to TY15, TY19)
+## Type
 
 **TY4** Type comes only from `SurfaceTitle`, `Heading`, `Text` and `textVariants`; `tokens.md` lists the recipes. A part that draws its own element passes `textVariants(...)` to its `className`. A page has no raw `text-*`, `font-*`, `leading-*` or `tracking-*` class, an arbitrary one (`text-[13px]`, `font-[550]`) included. `font-mono` is the code face (TY7), not a size, so it is allowed. Check: the design-rule tests.
 

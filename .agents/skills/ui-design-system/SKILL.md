@@ -11,7 +11,7 @@ tl-dispatch follows Linear's layout and interaction as closely as the theme allo
 
 - Each rule has an ID and one home: the reference that states it. Another file cites the ID and never states the rule again. A reviewer cites the ID of each rule a change breaks.
 - The references hold the standing rules. A standing rule holds on code in the tree, names a check that exists, and has at most 60 words, its check included.
-- `references/build-list.md` holds the rules for parts that are not built yet, by part. When a part and its test land, its rules move to their reference, under the same IDs. `packages/tl-dispatch/tests/rule-shape.test.ts` holds the cap, the checks that exist and the one home.
+- `references/build-list.md` holds the rules for parts that are not built yet, by part. When a part and its test land, its rules move to their reference, under the same IDs. `packages/tl-dispatch/tests/rule-shape.test.ts` holds the cap, a check in each standing rule and none owed, and one home per ID; `packages/tl-dispatch/tests/skill-paths.test.ts` holds each path a rule names.
 - A rule names the Linear surface it comes from where it has one, the pages it applies to when it does not hold on every page the fork draws (an upstream view the app shows is not one), and its check.
 - The check names the cheapest layer that holds the rule first, in this order: the type check (`tsc`), the lint (`bun run lint`), a test, and last a reviewer. When a small test can hold a rule, the test comes with the rule.
 - A test that a standing rule needs and does not have is in the build list's "Owed tests", with each place the tree breaks the rule today. Write it with the first change that needs it; until then a reviewer holds the rule.
@@ -64,4 +64,5 @@ Check the change against these rules first; they are the ones a change breaks mo
 - `bun run test` in `packages/tl-dispatch`: the design-rule tests (`tests/design-rules.ts`), the layering test and the other tests each rule's check names.
 - `bun run lint` in each package: the Biome rules that a rule's check names.
 - `bun run test` in `packages/ui`: `packages/ui/src/styles/styles.test.ts`, whose checks `packages/ui/README.md` lists. Run it after a token change.
-- A reviewer checks each rule that no test holds: `rg 'Check: reviewer' .agents/skills/ui-design-system/references` lists the rules a reviewer alone holds.
+- A check that names a row ID (INB-23, MLP-20) names a row of `packages/tl-dispatch/tests/parity/`, and the test that row cites holds the rule.
+- A reviewer checks each rule that no test holds: `rg 'Check: reviewer' -g '!build-list.md' .agents/skills/ui-design-system/references` lists the rules a reviewer alone holds.

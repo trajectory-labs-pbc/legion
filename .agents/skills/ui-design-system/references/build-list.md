@@ -1,6 +1,6 @@
 # The build list
 
-The rules for parts that are not built yet, one section per part. A rule here keeps its ID and has no word cap. When its part and the test its section names land, the rule moves to its reference under the same ID, and its check names that test.
+The rules for parts that are not built yet, one section per part, with no word cap; the skill says how a rule moves back.
 
 The last section lists the tests that standing rules owe.
 
@@ -124,7 +124,7 @@ A create form of the fork's own: `c` opens upstream's create today. A test per c
 
 A `packages/ui` button for the one filled action of a form, a dialog or an ask body, which shows its key with `Kbd`; no such part exists, and no primary button shows a `Kbd`. A test file beside the part moves CP18 back.
 
-**CP18** The one filled button of CP12 is a `PrimaryAction`, which shows its key with `Kbd`. Check: a test beside `PrimaryAction`; reviewer.
+**CP18** The one filled button of CP12 is a `PrimaryAction`, which shows its key with `Kbd`. Check: (new) a test beside `PrimaryAction`; reviewer.
 
 ## The command menu
 
@@ -164,7 +164,7 @@ The one helper in `src/browser` that writes the clipboard, built with the first 
 
 **IV10** The top of the properties panel holds the record's key with copy link, copy key and copy branch buttons. Linear: the details pane. Pages: issue, document. Check: (new) a test for each button; reviewer.
 
-**VA6** A copy goes through one helper in `src/browser`, which shows the copy's toast (KB5) and says so when the browser refuses the clipboard. Check: a test beside the helper; reviewer.
+**VA6** A copy goes through one helper (VA5), which shows the copy's toast (KB5) and says so when the browser refuses the clipboard. Check: (new) a test beside the helper; reviewer.
 
 ## Key hints on a touch screen
 
@@ -180,13 +180,13 @@ The toast store in the status corner: `ToastProvider` and `ToastViewport` of `pa
 
 **TO4** At most three toasts show at once; the oldest goes first. Check: (new) a test.
 
-**SU14** The result of an action is a toast (TO1). Check: the toast's tests in the app; reviewer.
+**SU14** The result of an action is a toast (TO1). Check: (new) the toast's tests in the app; reviewer.
 
 ## The metadata line
 
 A part that draws one line of metadata with a middle dot between its values; `packages/tl-dispatch/src/features/machine-login/record-facts.tsx` writes `" · "` by hand today. A design-rule case in the design-rule tests that refuses a hand-written `" · "` moves VA3 back.
 
-**VA3** One line of metadata separates its values with a middle dot that one part draws. A page never writes `" · "` by hand. A document's title is not a line of metadata. Check: a design-rule case in the design-rule tests, once the part exists; reviewer.
+**VA3** One line of metadata separates its values with a middle dot that one part draws. A page never writes `" · "` by hand. A document's title is not a line of metadata. Check: (new) a design-rule case in the design-rule tests; reviewer.
 
 ## Owed tests
 

@@ -42,10 +42,10 @@ function shapeFaults(files: Reference[]): string[] {
   return faults;
 }
 
-const words = (count: number) => Array.from({ length: count }, () => "word").join(" ");
+const words = (count: number) => "word ".repeat(count).trim();
 
 describe("the UI rules", () => {
-  test("each standing rule has at most 60 words and a check that exists, and each ID one home", () => {
+  test(`each standing rule has at most ${MAX_WORDS} words and a check, and each ID one home`, () => {
     const files = references();
     expect(files.map(({ file }) => file)).toContain(BUILD_LIST);
     expect(shapeFaults(files)).toEqual([]);

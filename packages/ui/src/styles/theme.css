@@ -35,7 +35,7 @@
   /* A list row of one line, which a group header also takes, and a list row of two lines. */
   --spacing-list-row-1: calc(var(--spacing) * 9);
   --spacing-list-row-2: calc(var(--spacing) * 14);
-  /* A navigation row (`NavRow`), and a bar: a header, a filter row or a selection bar. */
+  /* A navigation row (`NavRow`), and a 44 px bar; the ui-design-system skill's TY1 lists the bars. */
   --spacing-nav-row: calc(var(--spacing) * 7);
   --spacing-bar: calc(var(--spacing) * 11);
   /* Every edge Tailwind draws (`border`, `border-t`, `divide-y`) is the one --border-width. */

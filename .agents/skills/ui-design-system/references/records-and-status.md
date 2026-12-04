@@ -58,7 +58,7 @@ A record is an issue, a document, an agent, a priority, a machine or a broadcast
 
 ## Forms (FM)
 
-Upstream's forms, such as the delivery settings form and the artifacts widget's title form, keep their own labels, placeholders, failure lines and submit states until rebuilt, so FM1 to FM3 name only the machine login page and every rebuilt form.
+Upstream's forms, such as the delivery settings form and the artifacts widget's title form, keep their own labels, placeholders, failure lines and submit states until rebuilt.
 
 **FM1** Every field of a form has a label that names it: a `Label` that wraps its control or names it with `htmlFor`. A lone control outside a form, such as a row's selection checkbox or a list filter, may take `aria-label`. Pages: machine login, every rebuilt form. Check: `machine-login-page.test.tsx`; MLP-11, MLP-15 and MLP-16; `packages/tl-dispatch/e2e/accessibility.e2e.ts`; reviewer.
 

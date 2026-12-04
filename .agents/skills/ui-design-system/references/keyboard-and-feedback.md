@@ -36,13 +36,15 @@ Keys come from the command catalog (`.agents/skills/commands/SKILL.md`); this fi
 
 **PT2** A control under 24 by 24 px grows its pointer target with a pseudo-element, never with a bigger glyph or box, so it looks the same. The controls: a 16 px checkbox, radio item or slider thumb, and cut text that is a button. Linear: none; WCAG 2.2 SC 2.5.8. Check: `packages/tl-dispatch/e2e/accessibility.e2e.ts`; reviewer on other pages.
 
+**PT9** Every control's pointer target is at least 24 by 24 px (PT2), but for two: the search field's 16 px clear button, until its own fix, and a link inside a line of text, which keeps the text's size (WCAG 2.5.8's inline exception). Check: `packages/tl-dispatch/e2e/accessibility.e2e.ts`; reviewer.
+
 **PT3** A PT2 target is a 24 px square on the control's centre (`after:absolute after:top-1/2 after:left-1/2 after:size-6 after:-translate-1/2`). Cut text takes a 24 px band across its line instead, only as wide as the text. Never an inset on a bordered box: `after:-inset-1` on a 16 px box gives 22 px, inside the border. Check: `packages/ui/src/ui/checkbox.test.tsx`; `packages/ui/src/ui/radio-group.test.tsx`; `packages/ui/src/ui/slider.test.tsx`; `packages/ui/src/components/truncated-text/truncated-text.test.tsx`.
 
 **PT4** A PT2 control is positioned, and neither it nor an ancestor clips its target: no `truncate` or `overflow-hidden` on the control, no `pr-0` on a table cell that holds one. Check: `packages/tl-dispatch/e2e/accessibility.e2e.ts`; reviewer for an ancestor that clips.
 
 **PT5** No two PT2 targets overlap; a control inside another overlaps it, except inside: a link with no `role`; a `role="link"` element or a tree row; a focusable element with no `role` and no `button`, `input`, `select`, `textarea` or `summary` tag; an element with none of those tags and the role `row`, region, group or tab panel. Check: `packages/tl-dispatch/e2e/accessibility.e2e.ts`.
 
-**PT6** Not an overlap (PT5): a control stacked above a row's stretched click area that is a pseudo-element (`::before`), as ListRow's select box sits above its content's, since the control takes the click (LR4, LR6). A range slider's two thumbs may overlap, as the thumbs themselves do: the thumb drawn on top takes the overlap. Check: `packages/tl-dispatch/e2e/accessibility.e2e.ts`; reviewer.
+**PT6** A control stacked above a row's stretched click area that is a pseudo-element (`::before`) does not overlap it (PT5), as ListRow's select box sits above its content's: the control takes the click (LR4, LR6). A range slider's two thumbs may overlap, as the thumbs themselves do: the thumb drawn on top takes the overlap. Check: `packages/tl-dispatch/e2e/accessibility.e2e.ts`; reviewer.
 
 **PT7** An option holds no control: its children are presentational (ARIA 1.2), and axe's `nested-interactive` rule fails an option that holds a focusable one. So a row that holds a select box takes another role, and an option that can be selected says so with `aria-selected`, not with a control. Check: `packages/tl-dispatch/e2e/accessibility.e2e.ts`.
 
