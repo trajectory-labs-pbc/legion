@@ -1,7 +1,9 @@
 /* Outside any layer, as upstream's stylesheet is; each rule matches the one it answers, later.
-   "Below 1280 px" is upstream's `(width < 80rem)`, 1280 px at a 16 px default font. */
+   "Below 1280 px" is upstream's `(width < 80rem)`, 1280 px at a 16 px default font. Upstream's
+   44 px floor holds there only where a pointer of the device is coarse, so the `(pointer: fine)`
+   rules act on a mouse beside a touch screen: the fork sizes by the first pointer. */
 
-/* Below 1280 px upstream makes buttons and links inline 44 px boxes; the navigation keeps its own. */
+/* Upstream's floor makes buttons and links inline 44 px boxes; the navigation keeps its own. */
 @media (width < 80rem) {
   [data-slot="nav-surface"] :is(button, a:not(.prose a)) {
     display: revert-layer;
