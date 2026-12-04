@@ -37,15 +37,17 @@ const dataMocks = (files: readonly SourceFile[]) =>
     )
     .map((mock) => mock.path);
 
+const FILES = layeringFiles();
+
 describe("layers", () => {
   test("each import of the app and its tests that breaks a rule is in today's breaks", () => {
-    const { unlisted, stale } = againstBreaks(layerViolations(layeringFiles()), BREAKS);
+    const { unlisted, stale } = againstBreaks(layerViolations(FILES), BREAKS);
     expect(unlisted).toEqual([]);
     expect(stale).toEqual([]);
   });
 
   test("no test of a feature or a part mocks a module of the data layer", () => {
-    expect(dataMocks(layeringFiles())).toEqual([]);
+    expect(dataMocks(FILES)).toEqual([]);
     const mock = (spec: string) => `mock.module("${spec}", () => ({}));`;
     expect(
       dataMocks([
@@ -73,7 +75,7 @@ describe("layers", () => {
   });
 
   test("each page EAGER names exists and its route imports it statically, with a reason", () => {
-    expect(eagerProblems(layeringFiles(), EAGER)).toEqual([]);
+    expect(eagerProblems(FILES, EAGER)).toEqual([]);
   });
 
   test("an EAGER entry fails without a file, a reason or its route's static import", () => {

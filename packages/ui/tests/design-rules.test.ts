@@ -17,13 +17,12 @@ const { designViolations } = designRules({
 
 /** The package's scripts and stylesheets: tests, test helpers and cn's generated tables left out.
  *  The tables hold class names as data, as Tailwind is told too. */
-const sources = () =>
-  filesUnder(ROOT, "src").filter(
-    (file) =>
-      !TEST.test(file.path) &&
-      !file.path.startsWith("src/test/") &&
-      file.path !== "src/lib/cn-tables.ts"
-  );
+const SOURCES = filesUnder(ROOT, "src").filter(
+  (file) =>
+    !TEST.test(file.path) &&
+    !file.path.startsWith("src/test/") &&
+    file.path !== "src/lib/cn-tables.ts"
+);
 
 /** The rules that hold in this package as in the app. Of the others, the type, the height and
  *  the spacing rules read the app's recipes, and the parts draw the native controls. */
@@ -101,6 +100,7 @@ const PLACED: readonly [string, string, readonly string[]][] = [
 const DOMAIN = new Set(["issue", "issues", "ask", "asks", "agent", "agents"]);
 const domainProps = (file: SourceFile) => {
   const names: string[] = [];
+  if (!/issue|ask|agent/i.test(file.text)) return names;
   const visit = (node: ts.Node) => {
     if (ts.isPropertySignature(node)) {
       const name = node.name.getText();
@@ -127,7 +127,7 @@ const marks = (files: readonly SourceFile[]) =>
 
 describe("design rules", () => {
   test("the package's files keep the rules that hold in both packages", async () => {
-    const files = sources();
+    const files = SOURCES;
     // A row block that moves leaves the rule's reach, so the rule must still find both.
     expect(files.filter((file) => ROWS.test(file.path)).length).toBe(2);
     const found = await designViolations(files);
@@ -147,7 +147,7 @@ describe("design rules", () => {
   });
 
   test("no prop is named for the app's domain", () => {
-    const scripts = sources().filter((file) => /\.tsx?$/.test(file.path));
+    const scripts = SOURCES.filter((file) => /\.tsx?$/.test(file.path));
     expect(scripts.flatMap(domainProps)).toEqual([]);
     const control =
       "interface P { issueKey: string; askId: string; agentName: string; task: string; mask: boolean }";
@@ -159,7 +159,7 @@ describe("design rules", () => {
   });
 
   test("only the attention mark draws the warning colour, and no part says needs you", () => {
-    expect(marks(sources())).toEqual([]);
+    expect(marks(SOURCES)).toEqual([]);
     expect(
       marks([
         { path: "src/components/count/count.tsx", text: 'tone="warning"' },

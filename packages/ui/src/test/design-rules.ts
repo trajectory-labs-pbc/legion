@@ -464,9 +464,9 @@ async function classViolations(
           .replace(/:has\([^)]*\)/g, "")
           .includes(">")
     );
-    if (name !== undefined && !onChildren) collectStripe(stripes, name, declaration);
-    if (!onChildren && wideLeft(unprefixed(declaration.property), declaration.value)) {
-      problems.push(RULES.edge);
+    if (!onChildren) {
+      if (name !== undefined) collectStripe(stripes, name, declaration);
+      if (wideLeft(unprefixed(declaration.property), declaration.value)) problems.push(RULES.edge);
     }
     if (problems.length === 0) continue;
     const where =
