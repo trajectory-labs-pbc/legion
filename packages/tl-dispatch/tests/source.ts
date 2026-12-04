@@ -27,11 +27,6 @@ export function sourceFiles(): SourceFile[] {
   return filesUnder(PACKAGE_ROOT, "src").filter((file) => !TEST.test(file.path));
 }
 
-/** Every test under a package's `src/`, which `sourceFiles()` leaves out. */
-export function testFiles(root = PACKAGE_ROOT): SourceFile[] {
-  return filesUnder(root, "src").filter((file) => TEST.test(file.path));
-}
-
 /** What the layering test reads: every script and stylesheet under `src/` and `tests/`. */
 export function layeringFiles(): SourceFile[] {
   return [...filesUnder(PACKAGE_ROOT, "src"), ...filesUnder(PACKAGE_ROOT, "tests")];

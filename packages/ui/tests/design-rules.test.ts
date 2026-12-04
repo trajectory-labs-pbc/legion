@@ -52,8 +52,26 @@ const PLACED: readonly [string, string, readonly string[]][] = [
   ["src/lib/format.ts", "new Intl.NumberFormat();\nat.toLocaleString();", []],
   [
     "src/components/when/when.tsx",
-    'at.toDateString();\nlocalStorage.getItem("k");\nconfirm("k");\n<h2>x</h2>;',
-    [RULES.heading, RULES.format, RULES.storage, RULES.dialog],
+    [
+      "at.toDateString();",
+      'localStorage.getItem("k");',
+      'confirm("k");',
+      'fetch("x");',
+      "onbeforeunload = f;",
+      'get("whoami");',
+      "const w = window;",
+      "<h2>x</h2>;",
+    ].join("\n"),
+    [
+      RULES.heading,
+      RULES.format,
+      RULES.storage,
+      RULES.dialog,
+      RULES.network,
+      RULES.unload,
+      RULES.session,
+      RULES.globalAlias,
+    ],
   ],
   ["src/blocks/list-row/list-row.tsx", '<div className="h-14" />;', [RULES.rowHeight]],
   ["src/ui/stripe.tsx", '<p className="border-l border-l-primary" />;', [RULES.stripe]],
@@ -63,14 +81,19 @@ const PLACED: readonly [string, string, readonly string[]][] = [
   ["src/ui/field.tsx", '<b className="focus:border-primary" />;', [RULES.focus]],
   [
     "src/ui/menu.tsx",
-    '<b className="data-highlighted:inset-ring-muted-foreground" />;\n<i className="focus-visible:inset-ring-muted-foreground" />;',
-    [RULES.focus],
+    '<b className="data-highlighted:inset-ring-muted-foreground" />;\n<i className="focus-visible:inset-ring-muted-foreground" />;\n<u className="inset-ring-muted-foreground" />;',
+    [RULES.focus, RULES.focus],
+  ],
+  [
+    "src/ui/item.tsx",
+    '<b className="not-data-highlighted:inset-ring-primary" />;\n<i className="group-data-active:inset-ring-primary" />;',
+    [RULES.focus, RULES.focus],
   ],
   ["src/components/toast/toast.tsx", "<b onKeyDown={close} />;", []],
   [
     "src/blocks/list-row/keys.tsx",
-    '<b onKeyDown={close} />;\non("keydown", close);',
-    [RULES.keys, RULES.keys],
+    '<b onKeyDown={close} />;\n<i onKeyDownCapture={close} />;\non("keydown", close);',
+    [RULES.keys, RULES.keys, RULES.keys],
   ],
 ];
 
@@ -126,10 +149,12 @@ describe("design rules", () => {
   test("no prop is named for the app's domain", () => {
     const scripts = sources().filter((file) => /\.tsx?$/.test(file.path));
     expect(scripts.flatMap(domainProps)).toEqual([]);
-    const control = "interface P { issueKey: string; askId: string; task: string; mask: boolean }";
+    const control =
+      "interface P { issueKey: string; askId: string; agentName: string; task: string; mask: boolean }";
     expect(domainProps({ path: "src/ui/p.tsx", text: control })).toEqual([
       "src/ui/p.tsx: issueKey",
       "src/ui/p.tsx: askId",
+      "src/ui/p.tsx: agentName",
     ]);
   });
 

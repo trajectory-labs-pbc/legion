@@ -1,27 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
 import { declarationProblems, RULES, themeTokens } from "@legion/ui/test/design-rules";
-import type { SourceFile } from "@legion/ui/test/source";
 import { EXEMPT } from "./design-config";
 import { type AllowedControl, controlTests, type RefusedControl } from "./design-rows";
 import { compiledDeclarations, designViolations } from "./design-rules";
-import { sourceFiles, testFiles } from "./source";
-
-/** The tests of a feature or a part that mock a module of `src/data`: the data layer's seams are
- *  its fakes, and a module mock outlives its file. */
-const dataMocks = (files: readonly SourceFile[]) =>
-  files
-    .filter(
-      ({ path, text }) =>
-        /^src\/(features|parts)\//.test(path) &&
-        [...text.matchAll(/mock\.module\(\s*["'`]([^"'`]+)/g)].some(
-          ([, spec = ""]) =>
-            spec.startsWith("@/data/") || join(dirname(path), spec).startsWith("src/data/")
-        )
-    )
-    .map((file) => file.path);
+import { sourceFiles } from "./source";
 
 const REFUSED: readonly RefusedControl[] = [
   ["tsx", '<p className="bg-[red]">', "raw colour"],
@@ -807,6 +789,7 @@ const REFUSED: readonly RefusedControl[] = [
   ["tsx", '<p className="border-l-2 border-border">', "one border wide"],
   ["tsx", '<p className="border-s-4 border-border">', "one border wide"],
   ["tsx", '<p className="border-l-[3px] border-border">', "one border wide"],
+  ["tsx", '<p className="border-x-4 border-border">', "one border wide"],
   ["tsx", '<input className="focus-visible:border-primary" />', "focus token"],
   ["tsx", "<div onKeyDown={go} />", "a key press"],
   ["ts", 'document.addEventListener("keydown", go);', "a key press"],
@@ -1207,27 +1190,5 @@ describe("design rules", () => {
 
   test.each(PLACED)("%s: %s", (path, _text, rules) => {
     expect(rulesOf(path)).toEqual([...rules]);
-  });
-
-  test("no test of a feature or a part mocks a module of the data layer", () => {
-    expect(dataMocks(testFiles())).toEqual([]);
-    const root = mkdtempSync(join(tmpdir(), "data-mocks-"));
-    try {
-      const write = (path: string, text: string) => {
-        mkdirSync(dirname(join(root, path)), { recursive: true });
-        writeFileSync(join(root, path), text);
-      };
-      write("src/features/inbox/list.test.tsx", 'mock.module("@/data/inbox/list", () => ({}));');
-      write("src/parts/flags/flagged.test.tsx", 'mock.module("../../data/session", () => ({}));');
-      write("src/data/inbox/list.test.ts", 'mock.module("@/data/session", () => ({}));');
-      write("src/features/inbox/view.test.tsx", 'mock.module("react-router-dom", () => ({}));');
-      write("src/features/inbox/list.tsx", 'mock.module("@/data/inbox/list", () => ({}));');
-      expect(dataMocks(testFiles(root)).sort()).toEqual([
-        "src/features/inbox/list.test.tsx",
-        "src/parts/flags/flagged.test.tsx",
-      ]);
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
   });
 });

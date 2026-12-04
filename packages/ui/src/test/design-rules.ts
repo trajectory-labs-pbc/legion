@@ -30,6 +30,7 @@ import {
   noStripes,
   type StripeParts,
   stylesheetStripes,
+  wideLeft,
 } from "./stripes";
 import { type Hidden, type StyleWrite, styleWrites } from "./style-writes";
 import {
@@ -189,8 +190,30 @@ const FOCUSED = /:focus(-visible)?(?![-\w])/;
 /** The states the 1 px inset edge marks: a highlighted item, an open submenu, an active tab and a
  *  pressed toggle. */
 const EDGE_STATE = /\[data-(highlighted|popup-open|active|pressed)\]/;
-const LEFT_WIDTH = new Set(["border-left-width", "border-inline-start-width"]);
 const RADIUS_PROPERTY = /radius$/;
+
+/** Whether a colour breaks the focus rule: a focus colour other than `--focus`, save the inset
+ *  edge of a marked state; an outline shorthand with another colour; or a class's border colour
+ *  under focus. `where` is the declaration's selectors and at-rules, outside any parentheses. */
+function focusBreaks(
+  property: string,
+  value: string,
+  names: readonly string[],
+  where: string,
+  fromClass: boolean
+): boolean {
+  const focused = FOCUSED.test(where);
+  if (FOCUS_PROPERTY.has(property) && value !== "var(--focus)") {
+    return property !== "--tw-inset-ring-color" || focused || !EDGE_STATE.test(where);
+  }
+  if (property === "outline") {
+    return (
+      value.includes("color-mix(") ||
+      names.some((name) => name !== "--focus" && !name.startsWith("--tw-"))
+    );
+  }
+  return fromClass && focused && BORDER_COLOUR.test(property);
+}
 const MOTION_PROPERTY = /^(transition|animation)(-|$)|^(transform|translate|scale|rotate)$/;
 const HEIGHT_PROPERTY =
   /^(min-|max-)?(height|block-size|logical-height|size)$|^(zoom|aspect-ratio)$|^contain-intrinsic-(height|block-size|size)$/;
@@ -314,18 +337,8 @@ export function declarationProblems(
     if (names.some((name) => !name.startsWith("--tw-") && !tokens.colours.has(name))) {
       problems.push(RULES.outside);
     }
-    const focusShorthand =
-      property === "outline" &&
-      (value.includes("color-mix(") ||
-        names.some((name) => name !== "--focus" && !name.startsWith("--tw-")));
-    const where = context.join(" ");
-    const insetEdge =
-      property === "--tw-inset-ring-color" && EDGE_STATE.test(where) && !FOCUSED.test(where);
-    if (
-      (FOCUS_PROPERTY.has(property) && value !== "var(--focus)" && !insetEdge) ||
-      focusShorthand ||
-      (fromClass && BORDER_COLOUR.test(property) && FOCUSED.test(where))
-    ) {
+    // A state inside `:not()`, `:is()` or `:where()` is not the element's own: `group-data-active:`.
+    if (focusBreaks(property, value, names, outsideParentheses(context.join(" ")), fromClass)) {
       problems.push(RULES.focus);
     }
     if (
@@ -452,12 +465,7 @@ async function classViolations(
           .includes(">")
     );
     if (name !== undefined && !onChildren) collectStripe(stripes, name, declaration);
-    // A left edge wider than one border, as `border-l-2` draws, whatever its colour.
-    if (
-      !onChildren &&
-      LEFT_WIDTH.has(unprefixed(declaration.property)) &&
-      !/^(var\(--border-width\)|1px|0(px)?)$/.test(declaration.value)
-    ) {
+    if (!onChildren && wideLeft(unprefixed(declaration.property), declaration.value)) {
       problems.push(RULES.edge);
     }
     if (problems.length === 0) continue;
