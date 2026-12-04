@@ -84,7 +84,7 @@ One table of each status's glyph and label; `StateGlyph` takes its shape from th
 
 ## In-place property edits
 
-A property's picker, opened in place by a click or its key; `s`, `p` and `l` are not bound, and no picker shows a glyph. A test per property for pick, Escape and a refused write moves IE1, SP11 and SP12 back.
+A property's picker, opened in place by a click or its key; `s` and `p` are not bound, `l` moves into the Inbox's pane (KB3), and no picker shows a glyph. A test per property for pick, Escape and a refused write moves IE1, SP11 and SP12 back.
 
 A property's glyph that opens its picker in place (IE1): no fork list or record draws one yet. The pointer-target probe in `packages/tl-dispatch/e2e/accessibility.e2e.ts`, run on IE1's glyphs, moves PT8 back.
 
@@ -154,9 +154,9 @@ A record's context menu and its `⋯` menu, with sections and a selection: `pack
 
 ## One-key commands and copy
 
-The one-key commands on a list, a peek or a record, and the copy commands and buttons: the catalog binds none of KB3's keys, binds the copy keys only on the Inbox's rows (`src/features/inbox/row-keys.test.tsx`), and no record has copy buttons. A test per key, subject and button moves these rules back.
+The one-key commands on a list, a peek or a record, and the copy commands and buttons: the catalog binds none of KB3's keys (the Inbox's `l` is upstream's key into the pane), binds the copy keys only on the Inbox's rows (`src/features/inbox/row-keys.test.tsx`), and no record has copy buttons. A test per key, subject and button moves these rules back.
 
-**KB3** On a list, a peek or a record, one-key commands act on the selection, else the highlighted row, else the record in view: `s` status, `p` priority, `l` labels, `x` select, `$mod+Backspace` archive or delete (with a confirm when it cannot be undone). Upstream's keys stay where it has them: `a` approves on the issue page, and on the board `h` and `l` move between columns, so there labels open from the menu or the palette. Linear: issue keys (Linear's `a` assigns). Pages: project issues, Inbox, agents, priorities, the issue page. Check: (new) a test per key and subject.
+**KB3** On a list, a peek or a record, one-key commands act on the selection, else the highlighted row, else the record in view: `s` status, `p` priority, `l` labels, `x` select, `$mod+Backspace` archive or delete (with a confirm when it cannot be undone). Upstream's keys stay where it has them: `a` approves on the issue page, `l` moves into the Inbox's pane (KC12), and on the board `h` and `l` move between columns, so on the Inbox and the board labels open from the menu or the palette. Linear: issue keys (Linear's `a` assigns). Pages: project issues, Inbox, agents, priorities, the issue page. Check: (new) a test per key and subject.
 
 **KB5** Copy commands: `$mod+.` copies the record's key, with upstream's `Shift+Y` as a second key; `$mod+Shift+,` copies its link, with upstream's `y`. One command holds both keys. A toast confirms the copy. Linear: `$mod+.` and `$mod+Shift+,`. Pages: lists, peek, records. Check: (new) a test for each key.
 
