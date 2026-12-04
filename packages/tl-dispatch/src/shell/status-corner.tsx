@@ -1,6 +1,6 @@
-import { Alert, AlertAction, AlertTitle } from "@legion/ui/components/alert";
-import { Badge } from "@legion/ui/components/badge";
-import { Button } from "@legion/ui/components/button";
+import { Alert, AlertAction, AlertTitle } from "@legion/ui/ui/alert";
+import { Badge } from "@legion/ui/ui/badge";
+import { Button } from "@legion/ui/ui/button";
 import { useRef } from "react";
 import { useLiveSocketPill } from "@/data/live";
 import { useFootInset } from "@/upstream/shell";

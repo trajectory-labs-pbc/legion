@@ -36,6 +36,7 @@ If an item that a region needs is missing, do not build it inside the page: wait
 
 1. Read the page's spec: the document of the page's issue in the tracker. It names the regions, the upstream view files of each region, the parity list draft, the parts that each region needs, and the pull requests.
 2. Read upstream's view files of the page and their tests. A behaviour that upstream's tests name is a parity item.
+3. Check that the spec names the page's jobs: three to five tasks a reader does on the page, each one a reviewer can run on fixtures, such as "from the Inbox, answer the oldest blocking ask in two actions", and the default order of each of its lists, which serves those jobs. If it names none, ask the person who approves the spec for them.
 
 ## The sequence
 
@@ -49,7 +50,7 @@ One pull request is about 400 changed lines, tests not counted.
    - **Tests.** Each row of the region has a test whose name starts with its ID.
    - **Accessibility.** The region is in `regions` in `packages/tl-dispatch/e2e/accessibility-regions.ts`, which the axe run and the Tab walk read in light and dark, and the page is in `forkPages` there, which the width check reads; a page only a signed-out reader sees goes in `signedOutRegions` there, which all three read.
    - **Screenshots.** A light and a dark screenshot of each region that the pull request changes.
-3. **The deployed run.** Run the browser tests against a deployment of the branch's image, as `packages/tl-dispatch/README.md` says in "The deployed mode". There, click each control of each rebuilt region: a screenshot does not show that a control works.
+3. **The deployed run.** Run the browser tests against a deployment of the branch's image, as `packages/tl-dispatch/README.md` says in "The deployed mode". There, click each control of each rebuilt region: a screenshot does not show that a control works. Run each job of the spec there too, and note in the pull request how many actions each took.
 4. **The review.** See "The review pass".
 
 ## The files of a page
@@ -81,16 +82,13 @@ The pull request that rebuilds a region adds each upstream view file of the regi
 
 ## One primary action
 
-Each form that submits, each dialog with an action, and each ask body has exactly one filled button, of variant `default` or `destructive`, and that button shows its key with `Kbd`. Use `PrimaryAction`. Every other button uses another variant. A dialog with no action passes. The test setup calls `expectOnePrimary` before it removes each rendered tree, and the helper fails when one of those surfaces has not exactly one such button.
+CP12 in `.agents/skills/ui-design-system/references/components-and-values.md` holds the one filled button of each form, dialog and ask body.
 
 "Needs you" has one mark and one wording: use `NeedsYouMark` from `src/parts/needs-you`.
 
 ## Shared parts
 
-`.agents/skills/ui-design-system/SKILL.md` ("Components: use, change or add") says what a part needs. A connected part that two or more features use goes in `src/parts/<name>/`, and one that only one feature uses stays in that feature's folder. For a page rebuild, two more rules hold:
-
-1. Build a shared part in the pull request of the first page that uses it, so a reviewer sees it on a real page. Add no option, prop or abstraction that no caller uses.
-2. A prop name of `packages/ui` holds no domain word: a part takes a kind or a level, not an issue status. The table from the domain value to the props is in one folder, `src/parts/<name>/`.
+CP1 to CP13 in `.agents/skills/ui-design-system/references/components-and-values.md` say where a part goes and what it needs. For a page rebuild, one more rule holds: build a shared part in the pull request of the first page that uses it, so a reviewer sees it on a real page.
 
 ## The review pass
 

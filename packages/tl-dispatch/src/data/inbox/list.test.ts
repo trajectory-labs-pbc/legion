@@ -2,15 +2,9 @@ import { describe, expect, test } from "bun:test";
 
 import type { InboxRow } from "@/upstream/contract";
 import { INBOX_ASKS, UNREAD_THREAD } from "../../../tests/inbox";
+import { agentRow, replyRow } from "../../../tests/upstream";
 import { reader } from "../../../tests/writes";
-import {
-  groupShowsUrgency,
-  type InboxListAddress,
-  inboxList,
-  NEEDS_YOU_GROUP_KEY,
-  nextPageSize,
-  pageOfRows,
-} from "./list";
+import { groupShowsUrgency, type InboxListAddress, inboxList, NEEDS_YOU_GROUP_KEY } from "./list";
 
 const NOW = Date.parse("2026-11-25T12:00:00Z");
 const ask = (id: string, overrides: Partial<InboxRow>): InboxRow => ({
@@ -92,23 +86,86 @@ describe("the Inbox's list", () => {
     expect(named("agent-2")).toBe(JSON.stringify({ sessionId: "agent-2" }));
     expect(list({}).agentName).toBeUndefined();
   });
-
-  test("narrows by the search text", () => {
-    expect(shape({ q: "no row holds this" })).toEqual([]);
-  });
 });
 
-describe("pageOfRows", () => {
-  const rows = Array.from({ length: 121 }, (_, at) => at);
+describe("the Inbox's search", () => {
+  const SEARCHED = {
+    asks: [
+      ask("on-issue", {
+        author: { id: "planner-7", kind: "session" },
+        document: { name: "Rollout spec", project: "CORE", slug: "rollout" },
+        question: "Which canary region?",
+      }),
+      ask("approval", {
+        ...INBOX_ASKS.approval,
+        id: "approval",
+        issue: undefined,
+        issue_key: null,
+        question: `${INBOX_ASKS.approval.question} Ship it today.`,
+      }),
+      ask("on-document", {
+        document: { name: "Pricing notes", project: "CORE", slug: "pricing" },
+        issue: undefined,
+        issue_key: null,
+        question: "Is the tier right?",
+      }),
+    ],
+    threads: [
+      replyRow("reply", {
+        issue: { key: "OPS-4", title: "Pager rota" },
+        reply: { ...UNREAD_THREAD.reply, author: { id: "oncall-bot", kind: "session" } },
+        subject: "Swap the weekend",
+      }),
+      replyRow("reply-on-document", {
+        document: { name: "Runbook", project: "CORE", slug: "runbook" },
+        issue: undefined,
+        subject: "Pager notes",
+      }),
+      agentRow("agent", { session: { id: "sess-42", name: "Builder" }, subject: "Status" }),
+    ],
+  };
+  const found = (q: string) =>
+    inboxList({
+      ...SEARCHED,
+      // Everyone's list, so the assignee filter keeps every row.
+      address: { assignees: [], group: "none", q },
+      viewer: reader.login,
+      now: NOW,
+      nameAgent: () => "the agent",
+    }).groups.flatMap((group) =>
+      group.rows.map((row) => (row.kind === "ask" ? row.ask.id : row.thread.thread_id))
+    );
 
-  test("draws 50 rows a page, and holds the rest behind Show more", () => {
-    expect(pageOfRows(rows, 1)).toEqual({ drawn: rows.slice(0, 50), held: 71 });
-    expect(pageOfRows(rows, 2).held).toBe(21);
-    expect(pageOfRows(rows, 3)).toEqual({ drawn: rows, held: 0 });
+  test("INB-68 every typed word must match, in any order and any case; no text keeps every row", () => {
+    expect(found("REGION canary")).toEqual(["on-issue"]);
+    expect(found("canary tier")).toEqual([]);
+    expect(found("").sort()).toEqual([
+      "agent",
+      "approval",
+      "on-document",
+      "on-issue",
+      "reply",
+      "reply-on-document",
+    ]);
   });
 
-  test("Show more draws a page, or the rest when fewer wait", () => {
-    expect(nextPageSize(71)).toBe(50);
-    expect(nextPageSize(21)).toBe(21);
+  test("INB-69 an ask matches on its issue, the document only where it has no issue, the question and its author", () => {
+    expect(found("core-1")).toEqual(["on-issue"]);
+    expect(found("release train")).toEqual(["on-issue"]);
+    expect(found("pricing")).toEqual(["on-document"]);
+    expect(found("rollout")).toEqual([]);
+    expect(found("tier")).toEqual(["on-document"]);
+    expect(found("planner-7")).toEqual(["on-issue"]);
+    // An approval's generated words are in its question.
+    expect(found("spec.md version 12")).toEqual(["approval"]);
+  });
+
+  test("INB-70 a Reply row matches on its issue, subject and last writer; an Agent row on its session", () => {
+    expect(found("ops-4 pager")).toEqual(["reply"]);
+    expect(found("weekend")).toEqual(["reply"]);
+    expect(found("oncall-bot")).toEqual(["reply"]);
+    expect(found("runbook")).toEqual(["reply-on-document"]);
+    expect(found("sess-42")).toEqual(["agent"]);
+    expect(found("builder")).toEqual(["agent"]);
   });
 });

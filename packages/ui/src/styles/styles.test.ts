@@ -6,8 +6,6 @@ import { Scanner } from "@tailwindcss/oxide";
 import { Glob } from "bun";
 import postcss, { AtRule, type Node, type Root, Rule } from "postcss";
 import ts from "typescript";
-import { buttonVariants } from "../components/button";
-
 import {
   type HeadingSize,
   headingVariants,
@@ -15,6 +13,7 @@ import {
   textVariants,
 } from "../lib/typography";
 import { cn } from "../lib/utils";
+import { buttonVariants } from "../ui/button";
 
 // The design rules, checked on the CSS Tailwind generates from the stylesheet and the sources.
 
@@ -241,10 +240,9 @@ function styleProps(path: string, text: string): string[] {
 }
 
 const SOURCES = [
-  ...["blocks", "components"].flatMap((dir) =>
-    readdirSync(join(src, dir))
-      .filter((file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"))
-      .map((file) => `${dir}/${file}`)
+  // Every tier's parts; the test helpers draw nothing the package ships.
+  ...[...new Glob("**/*.tsx").scanSync(src)].filter(
+    (file) => !file.endsWith(".test.tsx") && !file.startsWith("test/")
   ),
   // cn's generated tables hold class names as data, and Tailwind does not scan them either.
   ...readdirSync(join(src, "lib"))
@@ -447,13 +445,13 @@ describe("the design-rule check fails", () => {
 // tab and a pressed toggle.
 const MARKED: readonly (readonly [string, string])[] = [
   ["lib/overlay-styles.ts", "data-highlighted:"],
-  ["components/dropdown-menu.tsx", "data-popup-open:"],
-  ["components/tabs.tsx", "group-data-[variant=default]/tabs-list:data-active:"],
-  ["components/toggle.tsx", "data-pressed:"],
+  ["ui/dropdown-menu.tsx", "data-popup-open:"],
+  ["ui/tabs.tsx", "group-data-[variant=default]/tabs-list:data-active:"],
+  ["ui/toggle.tsx", "data-pressed:"],
 ];
 
 // A list row draws its focus outline inside itself, so its list does not clip it (FO2).
-const INSET_FOCUS_PATHS = ["blocks/list-row.tsx"];
+const INSET_FOCUS_PATHS = ["blocks/list-row/list-row.tsx"];
 
 // What a disabled variant may set besides the disabled opacity. The primary button also takes
 // the muted pair: at half opacity alone its fill reads brighter than the button beside it in dark.
@@ -461,11 +459,7 @@ const DISABLED_LOOK = ["opacity-disabled", "pointer-events-none", "cursor-not-al
 const PRIMARY_DISABLED = ["disabled:bg-muted", "disabled:text-muted-foreground"];
 
 // The list parts that take the highlight from the shared class strings.
-const HIGHLIGHTED = [
-  "components/combobox.tsx",
-  "components/dropdown-menu.tsx",
-  "components/select.tsx",
-];
+const HIGHLIGHTED = ["ui/combobox.tsx", "ui/dropdown-menu.tsx", "ui/select.tsx"];
 
 describe("the components", () => {
   it("draw focus as one solid outline in the focus colour, offset from the element, or inside a list row", () => {
@@ -506,11 +500,11 @@ describe("the components", () => {
       disabled.filter(
         ({ path, token }) =>
           !DISABLED_LOOK.includes(bare(token)) &&
-          !(path === "components/button.tsx" && PRIMARY_DISABLED.includes(token))
+          !(path === "ui/button.tsx" && PRIMARY_DISABLED.includes(token))
       )
     ).toEqual([]);
     const primary = buttonVariants({ variant: "default" }).split(" ");
-    const button = tokensOf("components/button.tsx");
+    const button = tokensOf("ui/button.tsx");
     // The base and the size classes, which every variant takes, hold neither.
     const shared = buttonVariants({ variant: null }).split(" ");
     for (const each of PRIMARY_DISABLED) {
@@ -696,6 +690,25 @@ describe("the theme's heights", () => {
       "--spacing-list-row-3: calc(var(--spacing) * 18);\n  --spacing-list-row-2:"
     );
     expect(heightTokens(third)).not.toEqual(HEIGHTS);
+  });
+});
+
+describe("the split view's columns", () => {
+  it("are a class for each whole percent of the pane from 30 to 80, and none past them", async () => {
+    const columns = new Map<string, string>();
+    (await generate()).walkRules(/^\.split-pane-/, (rule) => {
+      rule.walkDecls("grid-template-columns", (decl) => {
+        columns.set(rule.selector, decl.value.replace(/\s+/g, " "));
+      });
+    });
+    expect(columns.size).toBe(51);
+    expect(columns.get(".split-pane-60")).toBe(
+      "max(var(--split-list), calc((100 - 60) * 1%)) auto minmax(0, 1fr)"
+    );
+    expect(columns.has(".split-pane-30")).toBe(true);
+    expect(columns.has(".split-pane-80")).toBe(true);
+    expect(columns.has(".split-pane-29")).toBe(false);
+    expect(columns.has(".split-pane-81")).toBe(false);
   });
 });
 

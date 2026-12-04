@@ -21,21 +21,28 @@ function problemsOf(contexts: CommandContext[]): readonly string[] {
   return [];
 }
 
-const go = (name: string, keys: string[]): CommandDefinition => ({ name, label: name, keys });
+const go = (name: string, keys: string[]): CommandDefinition => ({
+  name,
+  label: name,
+  effect: "moves nothing",
+  keys,
+});
 
 const clash = (a: string, aKeys: string, b: string, bKeys: string) =>
   `"${a}" (${aKeys}) and "${b}" (${bKeys}) are live together and one press sequence matches both, or one starts the other`;
 
 /**
- * Upstream's Shift+M binding takes its id and label from the frame it is in, so the scan reads
- * neither; the catalog's command is the plain shell's.
+ * Upstream's Shift+M is `toggle-margin` in the plain shell and `toggle-details` in the new issue
+ * page's frame. The catalog's command is the first, whose state takes the second's label and
+ * effect in that frame (`use-shell-overlays.ts`), which `app-shell.test.tsx` compares.
  */
-const FRAMED = { keys: "Shift+M", name: "toggle-margin", label: "Toggle margin" } as const;
+const FRAMED = "global.toggle-details";
 
 interface ShellBinding {
   id: string;
   keys: string[];
   label: string | undefined;
+  effect: string | undefined;
   inEditable: boolean;
   palette: boolean;
 }
@@ -50,18 +57,15 @@ function shellBindings(): ShellBinding[] {
   return [...byLine.values()].map((registrations) => {
     const [first] = registrations;
     if (first === undefined) throw new Error("a binding with no key");
-    const framed =
-      first.id === undefined &&
-      first.keys === FRAMED.keys &&
-      first.label?.includes(`"${FRAMED.label}"`) === true;
-    if (first.id === undefined && !framed) {
+    if (first.id === undefined) {
       throw new Error(`app.tsx:${first.line} binds ${first.keys} under an id no scan reads`);
     }
     const inEditable = first.inEditable === true;
     return {
-      id: `global.${framed ? FRAMED.name : first.id}`,
+      id: `global.${first.id}`,
       keys: registrations.map((registration) => registration.keys),
-      label: framed ? FRAMED.label : first.label,
+      label: first.label,
+      effect: first.effect,
       inEditable,
       // The engine's own default, which the palette reads.
       palette: first.palette ?? (registrations.length <= 1 && !inEditable),
@@ -71,33 +75,31 @@ function shellBindings(): ShellBinding[] {
 
 /**
  * The fork's deliberate differences from upstream's global bindings, by upstream's binding id:
- * `/` joins Ctrl K as one search command, `[` also folds the sidebar, and two labels change.
+ * `/` is a command of its own, which the page's search box takes where it has one (R9), `[`
+ * also folds the sidebar, and two labels change.
  */
 const OURS: Readonly<Record<string, Partial<ShellBinding>>> = {
-  "global.search": { keys: ["$mod+k", "/"], label: "Search or run commands" },
-  "global.search-only": {
-    id: "global.search",
-    keys: ["$mod+k", "/"],
-    label: "Search or run commands",
-    inEditable: true,
-    palette: false,
-  },
+  "global.search": { label: "Search or run commands" },
+  "global.search-only": { id: "global.search-list" },
   "global.help": { label: "Show keyboard shortcuts" },
   "global.inbox-drawer": { label: "Peek inbox" },
   "global.toggle-sidebar": { keys: ["Shift+S", "["] },
 };
 
 describe("the app's catalog", () => {
-  test("holds every key the shell binds today, with the same label, typing and palette row", () => {
-    const shell = shellBindings();
+  test("holds every key the shell binds today, with the same label, effect, typing and palette row", () => {
+    const shell = shellBindings().filter((binding) => binding.id !== FRAMED);
     expect(shell.length).toBeGreaterThan(5);
     for (const binding of shell) {
       const expected = { ...binding, ...OURS[binding.id] };
       const command = appCatalog.find(expected.id);
+      // Widened to the scan's string.
+      const effect: string | undefined = command?.effect;
       expect({
         id: command?.id,
         keys: command?.keys,
         label: command?.label,
+        effect,
         inEditable: command?.inEditable === true,
         palette: command?.hideFrom?.includes("palette") !== true,
       }).toEqual(expected);
@@ -105,7 +107,7 @@ describe("the app's catalog", () => {
   });
 
   test("adds only the frame's own: a G chord for each page upstream gives none, and palette rows", () => {
-    const live = new Set(shellBindings().map((binding) => binding.id));
+    const live = new Set(shellBindings().map((binding) => OURS[binding.id]?.id ?? binding.id));
     const added = appCatalog.commandsOf("global").filter((command) => !live.has(command.id));
     expect(added.map((command) => `${command.id} ${command.keys?.join() ?? ""}`)).toEqual([
       "global.go-priorities g o",

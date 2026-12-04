@@ -45,7 +45,7 @@ describe("an engine stack", () => {
         name: "global",
         parent: null,
         scope: "global",
-        commands: [{ name: "create", label: "Create", keys: ["c"] }],
+        commands: [{ name: "create", label: "Create", effect: "moves nothing", keys: ["c"] }],
       },
     ]);
     const asked = (question: () => unknown) => {
@@ -71,7 +71,9 @@ describe("a scope's cleanup", () => {
     const keymap = testKeymap();
     const stack = trackEngineStack(keymap, { get: () => [], subscribe: () => () => {} });
     const fired: string[] = [];
-    keymap.register("issue", [{ id: "x", keys: "x", label: "X", run: () => fired.push("x") }]);
+    keymap.register("issue", [
+      { id: "x", keys: "x", label: "X", effect: "moves nothing", run: () => fired.push("x") },
+    ]);
     keymap.pushScope("issue");
     const pop = keymap.pushScope("issue");
     pop();

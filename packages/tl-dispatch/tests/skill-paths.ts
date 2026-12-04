@@ -1,22 +1,18 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 
-import { PACKAGE_ROOT, REPO_ROOT } from "./source";
+import { allowlistEntries, PACKAGE_ROOT, REPO_ROOT } from "./source";
 
 const SKILLS = join(REPO_ROOT, ".agents/skills");
-/** The skill folders an allowlist names, each line read as `check-fork-allowlist.sh` reads it. */
-export function ownedSkills(allowlist: string): string[] {
-  return allowlist
-    .split("\n")
-    .flatMap(
-      (line) => /^\.agents\/skills\/([\w-]+)\/$/.exec(line.replace(/#.*/, "").trim())?.[1] ?? []
-    );
+/** The skill folders an allowlist names. */
+export function ownedSkills(allowlist?: string): string[] {
+  return allowlistEntries(allowlist).flatMap(
+    (entry) => /^\.agents\/skills\/([\w-]+)\/$/.exec(entry)?.[1] ?? []
+  );
 }
 
 /** The skill folders this repository adds; any other is upstream's. */
-const OWNED_SKILLS = ownedSkills(
-  readFileSync(join(REPO_ROOT, ".github/fork-allowlist.txt"), "utf8")
-);
+const OWNED_SKILLS = ownedSkills();
 /** The first segment of a path the documents write, when its last segment is not a file name. */
 const FIRST_SEGMENTS = new Set([
   ".agents",

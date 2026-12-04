@@ -1,18 +1,21 @@
 import { describe, expect, test } from "bun:test";
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogTitle,
-} from "@legion/ui/components/alert-dialog";
-import { Dialog, DialogContent, DialogTitle } from "@legion/ui/components/dialog";
+import { AlertDialog, AlertDialogContent, AlertDialogTitle } from "@legion/ui/ui/alert-dialog";
+import { Dialog, DialogContent, DialogTitle } from "@legion/ui/ui/dialog";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@legion/ui/components/select";
-import { appKeymap, DIALOG_SCOPE, type Keymap, useKeymap, useKeymapScope } from "@/upstream/keys";
+} from "@legion/ui/ui/select";
+import {
+  appKeymap,
+  DIALOG_SCOPE,
+  type Keymap,
+  type ShortcutEffect,
+  useKeymap,
+  useKeymapScope,
+} from "@/upstream/keys";
 
 import { press, registerContext } from "../../tests/keymap";
 import { openAppLayer } from "../../tests/layers";
@@ -35,13 +38,20 @@ const catalog = createCatalog([
       {
         name: "search",
         label: "Search",
+        effect: "moves nothing",
         keys: ["$mod+k", "/"],
         inEditable: true,
         hideFrom: ["palette"],
       },
-      { name: "create", label: "Create issue", keys: ["c", "n i"] },
-      { name: "go-inbox", label: "Go to Inbox", keys: ["g i"] },
-      { name: "help", label: "Keyboard shortcuts", keys: ["?"], overlays: "under-all" },
+      { name: "create", label: "Create issue", effect: "moves nothing", keys: ["c", "n i"] },
+      { name: "go-inbox", label: "Go to Inbox", effect: "moves nothing", keys: ["g i"] },
+      {
+        name: "help",
+        label: "Keyboard shortcuts",
+        effect: "moves nothing",
+        keys: ["?"],
+        overlays: "under-all",
+      },
     ],
   },
 ]);
@@ -64,6 +74,7 @@ function openUpstreamPalette(keymap: Keymap, fired: string[]): () => void {
       id: "search-close",
       keys: "$mod+k",
       label: "Close",
+      effect: "moves the reader",
       inEditable: true,
       run: () => fired.push("palette.close"),
     },
@@ -188,7 +199,9 @@ describe("global commands under overlays", () => {
           name: "page",
           parent: "global",
           scope: "inbox",
-          commands: [{ name: "x", label: "X", keys: ["x"], overlays: "under-all" }],
+          commands: [
+            { name: "x", label: "X", effect: "moves nothing", keys: ["x"], overlays: "under-all" },
+          ],
         },
       ])
     ).toThrow('"page.x": only a global command reaches under overlays');
@@ -240,6 +253,7 @@ describe("useRegisterCommands on the app's engine", () => {
         inEditable: true,
         keys: "$mod+k",
         label: "Close",
+        effect: "moves the reader",
         run: () => fired.push("palette.close"),
       },
     ]);
@@ -359,6 +373,27 @@ describe("useRegisterCommands on the app's engine", () => {
     expect(createLabel()).toBe("Create issue");
     view.rerender(<Labelled label="Create a sub-issue" />);
     expect(createLabel()).toBe("Create a sub-issue");
+  });
+
+  test("a state's effect reaches the engine at each press, and the catalog's is the default", () => {
+    const effected = (effect: ShortcutEffect | undefined) => {
+      return specsFor(appCatalog, "global", (command) => ({
+        run: () => {},
+        effect: command.name === "toggle-sidebar" ? effect : undefined,
+      }));
+    };
+    function Effected({ effect }: { effect: ShortcutEffect | undefined }) {
+      useRegisterCommands(appCatalog, "global", effected(effect));
+      return null;
+    }
+    // Shift+S is the sidebar's toggle, which the catalog says moves nothing.
+    const shiftS = () =>
+      appKeymap.effectOf(new KeyboardEvent("keydown", { key: "S", shiftKey: true }));
+    const view = mount(<Effected effect={undefined} />);
+    expect(shiftS()).toBe("moves nothing");
+    // The same label, so nothing registers again: the engine reads the effect at the press.
+    view.rerender(<Effected effect="moves the reader" />);
+    expect(shiftS()).toBe("moves the reader");
   });
 
   test("registers the under-overlay copies only while they can fire, so no chord waits under upstream's dialogs", () => {

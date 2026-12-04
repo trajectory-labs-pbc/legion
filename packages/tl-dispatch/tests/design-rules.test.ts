@@ -783,9 +783,25 @@ const REFUSED: readonly RefusedControl[] = [
     'const ACCENT = "border-primary";\n<p className={cn("border-l-4 border-border", ACCENT)} />;',
     "coloured left border",
   ],
+  ["tsx", "<h2>Title</h2>", "a heading's rank"],
+  ["tsx", '<Text className="flex gap-2">x</Text>', "one run of text"],
+  ["tsx", '<Text className={cn("md:grid", "truncate")}>x</Text>', "one run of text"],
+  ["tsx", '<p className="break-all">', "no `break-all`"],
+  ["css", ".x { word-break: break-all; }", "no `break-all`"],
+  ["tsx", '<p className="mt-[13px]">', "spacing scale"],
+  ["tsx", 'const GAP = "gap-x-[5px]";', "spacing scale"],
+  ["tsx", '<p className="md:-mx-[3px]">', "spacing scale"],
+  ["tsx", "<button>x</button>", "no `<button>`"],
+  ["tsx", "<select />", "no `<button>`"],
 ];
 
 const ALLOWED: readonly AllowedControl[] = [
+  ["tsx", '<Text className="truncate">x</Text>'],
+  ["tsx", '<p className="flex break-words mt-3 gap-x-2 my-(--panel-inset) max-w-[280px]">'],
+  ["tsx", '<p className="pb-[env(safe-area-inset-bottom)]">'],
+  ["tsx", "<Heading>x</Heading>"],
+  ["tsx", "<Button>x</Button>"],
+  ["tsx", '<Row render={<button type="button" />} />'],
   ["tsx", '<p className="text-foreground bg-card border-border bg-card/50 hover:bg-muted">'],
   ["tsx", '<p className="rounded-md rounded-t-lg rounded-none">'],
   ["tsx", '<span className="size-2 rounded-full bg-primary">'],
@@ -794,8 +810,8 @@ const ALLOWED: readonly AllowedControl[] = [
   ["tsx", '<span className="rounded-badge">'],
   ["css", ".x { border-radius: var(--radius-badge); }"],
   ["css", ".x { --tw-shadow: var(--shadow-popover); }"],
-  ["tsx", '<button className="h-8 px-3">'],
-  ["tsx", '<button className="min-h-11">'],
+  ["tsx", '<input className="h-8 px-3" />'],
+  ["tsx", '<input className="min-h-11" />'],
   ["tsx", '<input type="checkbox" className="size-4" />'],
   ["tsx", '<p className="text-danger text-right truncate font-mono tabular-nums capitalize">'],
   [
@@ -988,6 +1004,22 @@ const PLACED: readonly [string, string, readonly string[]][] = [
   ["src/data/inbox/taken.ts", "const { whoAmI } = api;\nwhoAmI();", [RULES.session, RULES.session]],
   ["src/data/inbox/keyed.ts", 'api["whoAmI"]();', [RULES.session]],
   ["src/data/session.ts", 'whoAmIQuery();\napi.whoAmI();\nconst key = ["whoami"];', []],
+  ["src/shell/date.tsx", "new Intl.DateTimeFormat().format(at);", [RULES.format]],
+  [
+    "src/shell/locale.tsx",
+    "at.toLocaleDateString();\nwindow.Intl.NumberFormat();",
+    [RULES.format, RULES.format],
+  ],
+  ["src/shell/date-type.ts", "type Options = Intl.DateTimeFormatOptions;", []],
+  ["../ui/src/lib/format.ts", "new Intl.NumberFormat();\nat.toLocaleString();", []],
+  ["src/shell/copy.tsx", 'navigator.clipboard.writeText("x");', [RULES.clipboard]],
+  ["src/shell/copy-old.tsx", 'document.execCommand("copy");', [RULES.clipboard]],
+  [
+    "../ui/src/components/when.tsx",
+    'at.toDateString();\nlocalStorage.getItem("k");\n<h2>x</h2>;',
+    [RULES.heading, RULES.format, RULES.storage],
+  ],
+  ["src/browser/clipboard.ts", 'navigator.clipboard.writeText("x");', []],
   ["src/shell/local.tsx", 'localStorage.getItem("k");', [RULES.storage]],
   ["src/stores/x.ts", 'window.localStorage.getItem("k");', []],
   ["src/stores.ts", 'window.localStorage.getItem("k");', [RULES.storage]],
@@ -1066,18 +1098,14 @@ const PLACED: readonly [string, string, readonly string[]][] = [
     [RULES.rowHeight],
   ],
   ["src/features/x/row.tsx", '<span className="min-h-10" />;', [RULES.rowHeight]],
-  ["../ui/src/blocks/list-row.tsx", '<div className="h-14" />;', [RULES.rowHeight]],
+  ["../ui/src/blocks/list-row/list-row.tsx", '<div className="h-14" />;', [RULES.rowHeight]],
   [
     "src/shell/row-tokens.tsx",
     '<ListRow className="h-list-row-2" title="t" />;\n<GroupHeader className="h-list-row-1" />;',
     [],
   ],
   // The stripe rule reads the UI package's files too.
-  [
-    "../ui/src/components/stripe.tsx",
-    '<p className="border-l border-l-primary" />;',
-    [RULES.stripe],
-  ],
+  ["../ui/src/ui/stripe.tsx", '<p className="border-l border-l-primary" />;', [RULES.stripe]],
 ];
 
 const MAPS_UPSTREAM = {
@@ -1093,15 +1121,25 @@ describe("design rules", () => {
   const placed = PLACED.map(([path, text]) => ({ path, text }));
   const { found, rulesOf } = controlTests("x", REFUSED, ALLOWED, [...placed, MAPS_UPSTREAM, LINES]);
 
-  // One compile reads both packages; of the UI package's files, the suite checks the stripe rule,
-  // the row heights and a component's effects.
-  test("the app's own files keep them, the exempt files aside, and the UI draws no stripe, keeps its row tokens and starts nothing in a component's bare effect", async () => {
+  // One compile reads both packages; of the UI package's files, the suite checks the rules in
+  // `uiRules`.
+  test("the app's own files keep them, the exempt files aside, and the UI keeps the rules that hold in both packages", async () => {
     const found = await designViolations([...sourceFiles(), ...uiSourceFiles()]);
     const ui = (violation: DesignViolation) => violation.file.startsWith("../ui/");
     expect(found.filter((violation) => !ui(violation))).toEqual([]);
     // A row block that moves leaves the rule's reach, so the rule must still find both.
     expect(uiSourceFiles().filter((file) => ROW_FILE.test(file.path)).length).toBe(2);
-    const uiRules: readonly string[] = [RULES.stripe, RULES.rowHeight, RULES.effect];
+    const uiRules: readonly string[] = [
+      RULES.stripe,
+      RULES.rowHeight,
+      RULES.effect,
+      RULES.storage,
+      RULES.clipboard,
+      RULES.format,
+      RULES.heading,
+      RULES.textLeaf,
+      RULES.breakAll,
+    ];
     expect(found.filter((violation) => ui(violation) && uiRules.includes(violation.rule))).toEqual(
       []
     );

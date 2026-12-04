@@ -8,7 +8,7 @@ const catalog = createCatalog([
     name: "global",
     parent: null,
     scope: "global",
-    commands: [{ name: "create", label: "Create issue", keys: ["c"] }],
+    commands: [{ name: "create", label: "Create issue", effect: "moves nothing", keys: ["c"] }],
   },
 ]);
 
@@ -16,6 +16,7 @@ function spec(fired: string[], enabled = true, label = "Create issue"): CommandS
   return {
     command: catalog.command("global.create"),
     label,
+    effect: "moves nothing",
     enabled,
     run: () => fired.push(label),
   };

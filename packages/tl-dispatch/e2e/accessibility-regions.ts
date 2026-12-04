@@ -70,6 +70,7 @@ export async function seedMachineLogin(dispatchScopes: string[] | null): Promise
     identifiers: ["worker-7.example.com"],
     kind: "launcher_credential",
     lifetime_seconds: 900,
+    machine_account: null,
     reason: "",
     record_id: "record-machine-login",
     requested_at: "2026-09-27T00:00:00Z",
@@ -77,6 +78,7 @@ export async function seedMachineLogin(dispatchScopes: string[] | null): Promise
     session: { enrollment: null, request: null },
     service: null,
     state: "pending",
+    thumbprint: null,
   };
   await setMachineLogins([{ code: MACHINE_CODE, record }]);
 }

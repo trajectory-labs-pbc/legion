@@ -1,6 +1,7 @@
 import { type CommandState, defineActions } from "@/commands/actions";
 import { appCatalog } from "@/commands/app-catalog";
 import type { NavName } from "@/commands/destinations";
+import { focusSearchBox } from "@/commands/search-box";
 import { useRegisterCommands } from "@/commands/use-register-commands";
 
 /** What the shell's global commands do here; an absent action shuts its command's gate. */
@@ -19,8 +20,9 @@ export interface GlobalActions {
   toggleInboxDrawer: (() => void) | undefined;
   /** Absent where the layout has no sidebar to fold. */
   toggleSidebar: (() => void) | undefined;
-  /** The margin, or an issue's Details drawer with a label that says so; absent with neither. */
-  toggleMargin: { label?: string; run: () => void } | undefined;
+  /** The margin, or an issue's Details drawer with a label and an effect that say so; absent
+   *  with neither. */
+  toggleMargin: Pick<CommandState, "effect" | "label" | "run"> | undefined;
   openFlags: () => void;
 }
 
@@ -31,6 +33,11 @@ const off = (run: (() => void) | undefined): CommandState => ({
 
 const useGlobalActions = defineActions(appCatalog, "global", (actions: GlobalActions) => ({
   search: { run: actions.openSearch },
+  "search-list": {
+    run: () => {
+      if (!focusSearchBox()) actions.openSearch();
+    },
+  },
   help: { run: actions.toggleShortcuts },
   create: { run: actions.createIssue },
   "go-inbox": { run: () => actions.goTo("inbox") },
@@ -46,7 +53,7 @@ const useGlobalActions = defineActions(appCatalog, "global", (actions: GlobalAct
   "go-machine-logins": { run: actions.openMachineLogins },
   "inbox-drawer": off(actions.toggleInboxDrawer),
   "toggle-sidebar": off(actions.toggleSidebar),
-  "toggle-margin": { ...off(actions.toggleMargin?.run), label: actions.toggleMargin?.label },
+  "toggle-margin": { ...off(actions.toggleMargin?.run), ...actions.toggleMargin },
   "sign-out": off(actions.signOut),
   flags: { run: actions.openFlags },
 }));

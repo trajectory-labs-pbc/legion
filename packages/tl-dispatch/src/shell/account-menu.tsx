@@ -1,4 +1,4 @@
-import { Button } from "@legion/ui/components/button";
+import { Button } from "@legion/ui/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -6,7 +6,7 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
-} from "@legion/ui/components/dropdown-menu";
+} from "@legion/ui/ui/dropdown-menu";
 import { ChevronsUpDownIcon, UserIcon } from "lucide-react";
 import { CommandMenuItem } from "@/commands/command-menu-item";
 import { useCommand } from "@/commands/use-command";

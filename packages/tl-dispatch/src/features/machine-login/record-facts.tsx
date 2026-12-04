@@ -1,9 +1,10 @@
-import { Heading, HeadingSection } from "@legion/ui/components/heading";
 import { textVariants } from "@legion/ui/lib/typography";
+import { Heading, HeadingSection } from "@legion/ui/ui/heading";
 import type { ReactNode } from "react";
 
 import type { RecordResponse } from "@/upstream/contract";
 import { Timestamp } from "@/upstream/widgets/timestamp";
+import { isBoxApprove } from "./use-machine-login";
 
 const LIFETIME_UNITS: ReadonlyArray<{ seconds: number; unit: string }> = [
   { seconds: 86400, unit: "day" },
@@ -25,29 +26,49 @@ function formatLifetime(seconds: number | null): string {
 // The approver a record names when any signed-in person may decide it.
 const ANYONE_APPROVER = "anyone";
 
-/** A looked-up machine login or Dispatch sign-in (`signIn`): what it asks, its durations, its
- *  approver and its reason. */
+/** A looked-up machine login, Dispatch sign-in (`signIn`) or box-approve request: what it asks,
+ *  its durations, its approver and its reason. A box-approve request mints no credential, so it
+ *  has no lifetime or policy: it names its machine and its box key, shortened as the box shows it
+ *  (`boxKey`), for its person to compare. */
 export function RecordFacts({
+  boxKey,
   record,
   signIn,
 }: {
+  boxKey: string | null;
   record: RecordResponse;
   signIn: boolean;
 }): ReactNode {
   const pending = record.state === "pending";
+  const boxApprove = isBoxApprove(record);
   return (
     <div className="space-y-3">
       <Heading size="section">
-        <span className="wrap-anywhere">{(record.identifiers ?? []).join(", ")}</span>{" "}
+        <span className="wrap-anywhere">
+          {boxApprove ? record.machine_account : (record.identifiers ?? []).join(", ")}
+        </span>{" "}
         {pending ? "asks" : "asked"} to{" "}
-        {signIn
-          ? "sign in to Dispatch"
-          : `start ${record.service ? `worker pods as ${record.service}` : "agent sessions as you"}`}
+        {boxApprove
+          ? "approve as you"
+          : signIn
+            ? "sign in to Dispatch"
+            : `start ${record.service ? `worker pods as ${record.service}` : "agent sessions as you"}`}
       </Heading>
       <div className={textVariants()}>
-        <p className="flex h-8 items-center">
-          {signIn ? "Sign-in" : "Login"} lasts {formatLifetime(record.lifetime_seconds)}
-        </p>
+        {boxApprove ? (
+          boxKey === null ? null : (
+            <p className="flex h-8 items-center gap-1">
+              Box sign-in{" "}
+              <span className="font-mono" title={record.thumbprint ?? undefined}>
+                key {boxKey}
+              </span>
+            </p>
+          )
+        ) : (
+          <p className="flex h-8 items-center">
+            {signIn ? "Sign-in" : "Login"} lasts {formatLifetime(record.lifetime_seconds)}
+          </p>
+        )}
         {pending || record.state === "expired" ? (
           <p className="flex h-8 items-center gap-1">
             Request {pending ? "expires" : "expired"}
@@ -59,8 +80,13 @@ export function RecordFacts({
           {record.approver === ANYONE_APPROVER ? "Anyone signed in to Dispatch" : record.approver}
         </p>
         <p className={textVariants({ size: "caption", tone: "muted" })}>
-          Requested <Timestamp at={record.requested_at} className="tabular-nums" /> · Policy{" "}
-          <span className="font-mono">{record.rules_version}</span>
+          Requested <Timestamp at={record.requested_at} className="tabular-nums" />
+          {boxApprove ? null : (
+            <>
+              {" "}
+              · Policy <span className="font-mono">{record.rules_version}</span>
+            </>
+          )}
         </p>
       </div>
       {record.reason === "" ? null : (

@@ -1,5 +1,5 @@
-import { Button } from "@legion/ui/components/button";
-import { SurfaceTitle } from "@legion/ui/components/heading";
+import { Button } from "@legion/ui/ui/button";
+import { SurfaceTitle } from "@legion/ui/ui/heading";
 import type { ReactNode } from "react";
 import { lazyNamed } from "@/loading/lazy-named";
 import { KeepInboxGroup } from "@/navigation/keep-inbox-group";

@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
+import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
 
+import { focusSearchBox } from "@/commands/search-box";
 import { ROW_FOCUS } from "@/parts/list";
 import { useFlags } from "@/stores/flags";
 import type { CredentialPendingRow, InboxRow, MyReplyRow } from "@/upstream/contract";
@@ -52,7 +55,18 @@ const ASKS = [
 const mounted: { unmount(): void }[] = [];
 afterEach(() => {
   for (const view of mounted.splice(0)) view.unmount();
+  addresses.splice(0);
 });
+
+/** Each address the page was at, one entry for each move, a move in place included. */
+const addresses: string[] = [];
+function Where() {
+  const { key, search } = useLocation();
+  useEffect(() => {
+    addresses.push(new URLSearchParams(search).get("q") ?? "");
+  }, [key, search]);
+  return null;
+}
 
 async function draw(
   path: string,
@@ -77,7 +91,15 @@ async function drawAnswered(path: string, answers: Parameters<typeof inboxReads>
   const client = signedInClient();
   const move: Move = {};
   useFlags.getState().turn("new-inbox", true);
-  mounted.push(renderApp(<InboxPage />, { path, client, move }));
+  mounted.push(
+    renderApp(
+      <>
+        <InboxPage />
+        <Where />
+      </>,
+      { path, client, move }
+    )
+  );
   await screen.findByRole("heading", { name: "Inbox" });
   // Every read lands inside `act`.
   await waitFor(() => client.isFetching() === 0);
@@ -383,7 +405,17 @@ describe("the reading pane", () => {
         return json(ASKS);
       })
     );
-    const scroll = spyOn(Element.prototype, "scrollIntoView");
+    // happy-dom lays nothing out, so the ?item= row is stood below the window, where the page
+    // must scroll to it: upstream's `placeInView` measures it and scrolls by `window.scrollBy`.
+    const measure = Element.prototype.getBoundingClientRect;
+    const rect = spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element
+    ) {
+      return this.getAttribute(ROW_ATTRIBUTE) === "agents"
+        ? new DOMRect(0, 2000, 800, 40)
+        : measure.call(this);
+    });
+    const scrollBy = spyOn(window, "scrollBy").mockImplementation(() => {});
     try {
       useFlags.getState().turn("new-inbox", true);
       mounted.push(renderApp(<InboxPage />, { path: "/?item=agents", client: signedInClient() }));
@@ -392,11 +424,12 @@ describe("the reading pane", () => {
       await waitFor(
         () => rowButton("Is the retry fixed?")?.getAttribute("aria-current") === "true"
       );
-      const row = document.querySelector(`[${ROW_ATTRIBUTE}="agents"]`);
-      expect(row).not.toBeNull();
-      await waitFor(() => scroll.mock.contexts.includes(row));
+      await waitFor(() =>
+        scrollBy.mock.calls.some(([, down]) => typeof down === "number" && down > 0)
+      );
     } finally {
-      scroll.mockRestore();
+      rect.mockRestore();
+      scrollBy.mockRestore();
     }
   });
 
@@ -633,5 +666,255 @@ describe("the reading pane", () => {
       () => within(inPlace() as HTMLElement).queryAllByText("Which release path?").length === 0
     );
     expect(within(inPlace() as HTMLElement).getAllByText("Root").length).toBeGreaterThan(0);
+  });
+
+  /** The reader's Inbox read again, as an event from the server has it read. */
+  const readAgain = (client: Awaited<ReturnType<typeof drawAnswered>>["client"]) =>
+    act(async () => {
+      await client.invalidateQueries();
+    });
+  const rowLeftLine = () => document.querySelector("[data-inbox-row-left]")?.textContent;
+  const share = () =>
+    screen
+      .getByRole("separator", { name: "Resize the reading pane" })
+      .getAttribute("aria-valuenow");
+
+  test("INB-135 from 1024 px the line between the list and the pane moves with the arrows while it has the focus, Enter puts it back, and the browser keeps the share", async () => {
+    at(1440);
+    await draw("/");
+    await screen.findAllByText("Which release path?");
+    expect(share()).toBe("60");
+    // Away from the line, the arrows are the page's.
+    key("ArrowLeft");
+    expect(share()).toBe("60");
+    settle(() => screen.getByRole("separator").focus());
+    key("ArrowLeft");
+    await waitFor(() => share() === "62");
+    key("ArrowRight");
+    key("ArrowRight");
+    await waitFor(() => share() === "58");
+    key("Enter");
+    await waitFor(() => share() === "60");
+    for (let press = 0; press < 15; press += 1) key("ArrowLeft");
+    await waitFor(() => share() === "80");
+    for (const view of mounted.splice(0)) view.unmount();
+    await draw("/");
+    await screen.findAllByText("Which release path?");
+    expect(share()).toBe("80");
+  });
+
+  test("INB-117 l moves the focus into the pane beside the list", async () => {
+    wideStepping();
+    await draw("/");
+    const scroller = await within(
+      (await screen.findByRole("complementary", { name: "Reading pane" })) as HTMLElement
+    ).findByTestId("inbox-pane-scroller");
+    key("l");
+    expect(document.activeElement).toBe(scroller);
+  });
+
+  test("INB-117 under 1024 px l does nothing on the list, and moves the focus into the row read in its place", async () => {
+    at(900);
+    holdReads("/api/v1/issues/:key", "/api/v1/issues/:key/comments");
+    await draw("/");
+    await screen.findByText("Which release path?");
+    expect(key("l")).toBe(false);
+    await userEvent.click(rowButton("Which release path?") as HTMLElement);
+    const opened = await screen.findByRole("region", { name: "Reading pane" });
+    settle(() => within(opened).getByRole("button", { name: "Back to the Inbox list" }).focus());
+    key("l");
+    expect(document.activeElement).toBe(within(opened).getByTestId("inbox-pane-scroller"));
+  });
+
+  test("INB-318 in the list's place a snooze from the head opens the next row, and says nothing", async () => {
+    at(900);
+    holdReads("/api/v1/issues/:key", "/api/v1/issues/:key/comments");
+    const served = [...ASKS];
+    answerRequests(
+      http.put("/api/v1/me/asks/:id/snooze", async ({ params, request }) => {
+        const { snoozed_until } = (await request.json()) as { snoozed_until: string };
+        const at = served.findIndex((row) => row.id === params.id);
+        served[at] = { ...(served[at] as InboxRow), snoozed_until };
+        return json({ snoozed_until });
+      })
+    );
+    await draw("/", served);
+    await screen.findByText("Which release path?");
+    await userEvent.click(rowButton("Which release path?") as HTMLElement);
+    const opened = await screen.findByRole("region", { name: "Reading pane" });
+    const snooze = within(opened).getByRole("combobox", { name: /^Snooze/ });
+    await userEvent.selectOptions(snooze, "tomorrow");
+    // The next row is the thread, whose view shows its head while its issue's read is held.
+    await waitFor(() => within(inPlace() as HTMLElement).queryAllByText("Root").length > 0);
+    expect(within(inPlace() as HTMLElement).queryAllByText("Which release path?")).toHaveLength(0);
+    expect(rowLeftLine()).toBe("");
+  });
+
+  test("INB-318 INB-175 in the list's place under Unassigned, Assign to me opens the next row at the press", async () => {
+    at(900);
+    holdReads("/api/v1/issues/:key", "/api/v1/issues/:key/comments");
+    // The write stays out for the rest of the test.
+    answerRequests(http.patch("/api/v1/issues/:key", () => new Promise<Response>(() => {})));
+    // Nobody holds them, so the server names nobody they wait on.
+    const free = (id: string, question: string, key: string) =>
+      ask(id, question, {
+        issue: { assignee: null, key, title: `Work on ${key}` },
+        issue_key: key,
+        waiting_on_person: undefined,
+      });
+    await draw(
+      "/?assignee=unassigned",
+      [
+        free("free-a", "Who takes the build?", "CORE-5"),
+        free("free-b", "Who takes the docs?", "CORE-6"),
+      ],
+      []
+    );
+    await screen.findByText("Who takes the build?");
+    await userEvent.click(rowButton("Who takes the build?") as HTMLElement);
+    const opened = await screen.findByRole("region", { name: "Reading pane" });
+    await userEvent.click(
+      await within(opened).findByRole("button", { name: "Assign CORE-5 to me" })
+    );
+    await waitFor(
+      () => within(inPlace() as HTMLElement).queryAllByText("Who takes the docs?").length > 0
+    );
+    expect(within(inPlace() as HTMLElement).queryAllByText("Who takes the build?")).toHaveLength(0);
+    expect(rowLeftLine()).toBe("");
+  });
+
+  test("INB-319 INB-321 a row read in the list's place that the server drops brings the list back with the line, until the next key", async () => {
+    at(900);
+    // Read again, the open row's own read is out too, and held.
+    holdReads("/api/v1/issues/:key", "/api/v1/issues/:key/comments", "/api/v1/asks/:id");
+    const served = [...ASKS];
+    const { client } = await drawAnswered("/", {
+      inbox: () => served,
+      replies: () => [UNREAD_THREAD],
+      credentialRequests: () => [],
+    });
+    await screen.findByText("Is the retry fixed?");
+    await userEvent.click(rowButton("Is the retry fixed?") as HTMLElement);
+    await screen.findByRole("region", { name: "Reading pane" });
+    served.splice(
+      served.findIndex((row) => row.id === "agents"),
+      1
+    );
+    await readAgain(client);
+    await waitFor(() => inPlace() === null);
+    expect(screen.getByRole("heading", { name: "Inbox" })).toBeTruthy();
+    expect(screen.queryByText("Is the retry fixed?")).toBeNull();
+    expect(rowLeftLine()).toBe("This item left your Inbox.");
+    expect(document.querySelector("[data-inbox-row-left]")?.getAttribute("role")).toBe("status");
+    // A modifier alone, as at the start of a shortcut, keeps it.
+    await userEvent.keyboard("{Shift}");
+    expect(rowLeftLine()).toBe("This item left your Inbox.");
+    await userEvent.keyboard("j");
+    await waitFor(() => rowLeftLine() === "");
+  });
+
+  test("INB-319 a row read in the list's place that leaves only the filter brings the list back with no line", async () => {
+    at(900);
+    // Read again, the open row's own read is out too, and held.
+    holdReads("/api/v1/issues/:key", "/api/v1/issues/:key/comments", "/api/v1/asks/:id");
+    const served = [...ASKS];
+    const { client } = await drawAnswered("/?urgency=high", {
+      inbox: () => served,
+      replies: () => [UNREAD_THREAD],
+      credentialRequests: () => [],
+    });
+    await screen.findByText("Which release path?");
+    await userEvent.click(rowButton("Which release path?") as HTMLElement);
+    await screen.findByRole("region", { name: "Reading pane" });
+    served[0] = { ...(served[0] as InboxRow), urgency: "low" };
+    await readAgain(client);
+    await waitFor(() => inPlace() === null);
+    expect(rowLeftLine()).toBe("");
+  });
+});
+
+describe("the search box", () => {
+  const box = () => screen.getByRole("searchbox", { name: "Search asks" });
+  /** `key` pressed in the search box, which takes it from the browser. */
+  const pressInBox = (key: string) => {
+    expect(press(appKeymap, key, {}, box())).toBe(true);
+  };
+  // The pane beside the list reads its issue's subscribers, and there are none.
+  beforeEach(() => answerReads(["/api/v1/issues/:key/subscribers"], () => json([])));
+
+  test("INB-67 the search box sits in the header, says its cap, and narrows the list as the reader types", async () => {
+    await draw("/");
+    expect(box().getAttribute("placeholder")).toBe("Issue, title, question or author");
+    expect(box().getAttribute("title")).toBe("At most 1000 characters");
+    expect(box().closest('[data-slot="view-header"]')).not.toBeNull();
+    // `/` finds this box.
+    settle(() => {
+      expect(focusSearchBox()).toBe(true);
+    });
+    expect(document.activeElement).toBe(box());
+    await userEvent.click(box());
+    await userEvent.keyboard("retry");
+    await waitFor(() => document.querySelector('[data-inbox-row="mine"]') === null);
+    expect(document.querySelector('[data-inbox-row="agents"]')).not.toBeNull();
+    expect(addresses.at(-1)).toBe("retry");
+  });
+
+  test("INB-67 the search box keeps the focus while the window crosses 768 px", async () => {
+    setWidth(900);
+    await draw("/");
+    const typing = box();
+    await userEvent.click(typing);
+    for (const width of [390, 900]) {
+      // The header moves the box with CSS alone, so the same box keeps the focus.
+      act(() => setWidth(width));
+      await act(() => new Promise((done) => setTimeout(done, 0)));
+      expect(box()).toBe(typing);
+      expect(document.activeElement).toBe(typing);
+    }
+  });
+
+  test("INB-71 a key that leaves the capped text as it was writes nothing to the address", async () => {
+    await draw("/");
+    await userEvent.click(box());
+    await userEvent.paste("a".repeat(1001));
+    await waitFor(() => addresses.at(-1)?.length === 1000);
+    const moves = addresses.length;
+    await userEvent.keyboard("b");
+    expect(addresses.length).toBe(moves);
+    expect(box()).toHaveProperty("value", "a".repeat(1000));
+  });
+
+  test("INB-124 Escape in the box first clears its text, then moves the focus back to the row the pane reads", async () => {
+    await draw("/");
+    await userEvent.click(box());
+    await userEvent.keyboard("retry");
+    await waitFor(() => addresses.at(-1) === "retry");
+    pressInBox("Escape");
+    await waitFor(() => addresses.at(-1) === "");
+    expect(document.activeElement).toBe(box());
+    pressInBox("Escape");
+    // The search left one row, which the pane then read; it reads it still.
+    expect(document.activeElement).toBe(document.querySelector('[data-inbox-row="agents"]'));
+    expect(document.activeElement?.getAttribute("aria-current")).toBe("true");
+  });
+
+  test("INB-124 under 1024 px, where no row is read, Escape in an empty box moves the focus to the first row", async () => {
+    setWidth(900);
+    await draw("/");
+    await userEvent.click(box());
+    pressInBox("Escape");
+    expect(document.activeElement).toBe(document.querySelector(ROW_FOCUS));
+    expect(document.activeElement).not.toBeNull();
+  });
+
+  test("INB-338 the search narrows only the rows: the credential requests and Blocked on you stay", async () => {
+    await draw("/", ASKS, [], [PENDING_CREDENTIAL_REQUEST]);
+    await screen.findByRole("heading", { name: "Credential requests" });
+    await screen.findByText(/^Blocked on you: 2 items/);
+    await userEvent.click(box());
+    await userEvent.keyboard("matches no row");
+    await waitFor(() => document.querySelector("[data-inbox-row]") === null);
+    expect(screen.getByRole("heading", { name: "Credential requests" })).toBeTruthy();
+    expect(screen.getByText(/^Blocked on you: 2 items/)).toBeTruthy();
   });
 });

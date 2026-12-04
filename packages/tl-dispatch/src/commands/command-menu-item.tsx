@@ -1,4 +1,4 @@
-import { DropdownMenuItem } from "@legion/ui/components/dropdown-menu";
+import { DropdownMenuItem } from "@legion/ui/ui/dropdown-menu";
 
 import type { CommandId } from "./app-catalog";
 import { commandStore } from "./command-store";

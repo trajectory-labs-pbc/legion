@@ -132,20 +132,19 @@ describe("HotkeyTooltip", () => {
     const on = mount(
       <>
         <Shell fired={[]} />
-        <HotkeyTooltip commandId="global.search">
-          <button type="button">Search</button>
+        <HotkeyTooltip commandId="global.toggle-sidebar">
+          <button type="button">Sidebar</button>
         </HotkeyTooltip>
       </>
     );
-    expect(button(on.container)?.getAttribute("aria-keyshortcuts")).toMatch(
-      /^(Meta|Control)\+K \/$/
-    );
+    // Two single-press keys, each named once.
+    expect(button(on.container)?.getAttribute("aria-keyshortcuts")).toBe("Shift+S [");
     on.unmount();
     const off = mount(
       <>
         <Shell enabled={false} fired={[]} />
-        <HotkeyTooltip commandId="global.search">
-          <button type="button">Search</button>
+        <HotkeyTooltip commandId="global.toggle-sidebar">
+          <button type="button">Sidebar</button>
         </HotkeyTooltip>
       </>
     );

@@ -1,5 +1,5 @@
-import { Alert, AlertAction, AlertTitle } from "@legion/ui/components/alert";
-import { Button } from "@legion/ui/components/button";
+import { Alert, AlertAction, AlertTitle } from "@legion/ui/ui/alert";
+import { Button } from "@legion/ui/ui/button";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useRef } from "react";
 

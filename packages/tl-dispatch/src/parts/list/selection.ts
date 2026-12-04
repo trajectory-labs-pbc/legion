@@ -1,0 +1,80 @@
+import type { RefObject } from "react";
+
+import type { ListPane, ListPaneKeys } from "./list";
+
+/** The moves on the selection a page keeps by its own rules. */
+export interface SelectionCore {
+  /** Brings the list back from the row read in its place. */
+  close: () => void;
+  /** Selects the row `delta` rows from the selected one. */
+  step: (delta: 1 | -1) => void;
+  /** Whether a row is `delta` rows from the selected one. */
+  canStep: (delta: 1 | -1) => boolean;
+  /** The list's element of the selected row; null while the list draws none. */
+  selectedRow: () => HTMLElement | null;
+}
+
+/** Where the page draws the selected row, and how the pane's parts are found. */
+export interface PaneParts {
+  /** The pane, beside the list or in its place. */
+  paneRef: RefObject<HTMLElement | null>;
+  /** Whether the pane fits beside the list (from 1024 px). */
+  paneShown: boolean;
+  /** Whether a row is read in the pane. */
+  reading: boolean;
+  /** The pane's scroller. */
+  scrollerSelector: string;
+  /** The link `o` follows, the page of the row the pane shows. */
+  openLinkSelector: string;
+}
+
+/** Where the list's page draws the row read: no row, beside the list, or in its place. */
+export type ListLayout = "list" | "beside" | "in-place";
+
+/** What the list adds to a page's selection. */
+export interface ListSelection {
+  layout: ListLayout;
+  /** What the list's keys move and open, while a pane shows beside it or in its place. */
+  listPane: ListPane | undefined;
+}
+
+/**
+ * The list's side of a page's selection: the pane's layout and the keys the list gives it. In the
+ * list's place, as upstream's view does, a step starts the next row at its top, since its scroller
+ * outlives the row, and Escape from a text box or a control of the row moves the focus to its
+ * scroller; from there, or from its head, the list comes back.
+ */
+export function listSelection(core: SelectionCore, parts: PaneParts): ListSelection {
+  const { paneRef, paneShown, reading, scrollerSelector, openLinkSelector } = parts;
+  const find = (selector: string) => () =>
+    paneRef.current?.querySelector<HTMLElement>(selector) ?? null;
+  const scroller = find(scrollerSelector);
+  const step = (delta: 1 | -1) => {
+    const box = paneShown ? null : scroller();
+    if (box !== null) box.scrollTop = 0;
+    core.step(delta);
+  };
+  const leave = () => {
+    const box = scroller();
+    const active = document.activeElement;
+    if (box !== null && active !== null && active !== box && box.contains(active)) box.focus();
+    else core.close();
+  };
+  const layout: ListLayout = !reading ? "list" : paneShown ? "beside" : "in-place";
+  const keys: ListPaneKeys = {
+    step,
+    canStep: core.canStep,
+    selectedRow: core.selectedRow,
+    region: paneRef,
+    openLink: find(openLinkSelector),
+    scroller,
+  };
+  // Beside the list, the list drives the pane even before it shows a row.
+  const listPane: ListPane | undefined =
+    layout === "in-place"
+      ? { ...keys, kind: "in-place", close: leave }
+      : paneShown
+        ? { ...keys, kind: "beside" }
+        : undefined;
+  return { layout, listPane };
+}

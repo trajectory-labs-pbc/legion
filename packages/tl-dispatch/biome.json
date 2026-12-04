@@ -9,7 +9,11 @@
   ],
   "linter": {
     "rules": {
+      "correctness": {
+        "noNestedComponentDefinitions": "error"
+      },
       "suspicious": {
+        "noLeakedRender": "error",
         "noTsIgnore": "error"
       },
       "style": {

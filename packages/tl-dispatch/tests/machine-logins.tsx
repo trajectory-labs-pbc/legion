@@ -28,6 +28,7 @@ export const pendingRecord = (overrides: Partial<RecordResponse> = {}): RecordRe
   identifiers: ["worker-7.example.com"],
   kind: "launcher_credential",
   lifetime_seconds: 900,
+  machine_account: null,
   reason: "",
   record_id: "req-2",
   requested_at: "2026-09-27T00:00:00Z",
@@ -35,6 +36,7 @@ export const pendingRecord = (overrides: Partial<RecordResponse> = {}): RecordRe
   service: null,
   session: { enrollment: null, request: null },
   state: "pending",
+  thumbprint: null,
   ...overrides,
 });
 

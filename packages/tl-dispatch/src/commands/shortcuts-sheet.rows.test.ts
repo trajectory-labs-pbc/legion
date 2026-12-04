@@ -14,11 +14,23 @@ const catalog = createCatalog([
     parent: null,
     scope: "global",
     commands: [
-      { name: "create", label: "Create issue", keys: ["c"] },
-      { name: "inbox-drawer", label: "Open the inbox", keys: ["i"], group: COMMAND_GROUPS.layout },
-      { name: "next", label: "Next", keys: ["j", "ArrowDown"] },
-      { name: "secret", label: "Secret", keys: ["Shift+X"], hideFrom: ["sheet"] },
-      { name: "off", label: "Off", keys: ["x"] },
+      { name: "create", label: "Create issue", effect: "moves nothing", keys: ["c"] },
+      {
+        name: "inbox-drawer",
+        label: "Open the inbox",
+        effect: "moves nothing",
+        keys: ["i"],
+        group: COMMAND_GROUPS.layout,
+      },
+      { name: "next", label: "Next", effect: "moves nothing", keys: ["j", "ArrowDown"] },
+      {
+        name: "secret",
+        label: "Secret",
+        effect: "moves nothing",
+        keys: ["Shift+X"],
+        hideFrom: ["sheet"],
+      },
+      { name: "off", label: "Off", effect: "moves nothing", keys: ["x"] },
     ],
   },
 ]);
@@ -32,7 +44,7 @@ const globalActions = defineActions(catalog, "global", (_r: null) => ({
 }));
 
 function page(id: string, keys: KeyBinding["keys"], label = id): KeyBinding {
-  return { id, keys, label, run: () => {} };
+  return { id, keys, label, effect: "moves nothing", run: () => {} };
 }
 
 function setup() {

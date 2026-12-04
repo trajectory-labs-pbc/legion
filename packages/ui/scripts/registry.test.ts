@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { temporaryDirectories } from "@legion/test-fixtures/temporary-directories";
 import { spawnSync } from "bun";
 import postcss from "postcss";
+import manifest from "../package.json";
 import {
   buildRegistry,
   componentItem,
@@ -55,10 +56,45 @@ describe("registry.json", () => {
   });
 
   it("lists a package a component imports for its side effect or loads on demand", () => {
-    const item = componentItem("badge", (path) =>
-      path.endsWith("badge.tsx") ? 'import "lucide-react";\nconst load = () => import("cn");\n' : ""
-    );
+    const item = componentItem("badge", [
+      { path: "ui/badge.tsx", text: 'import "lucide-react";\nconst load = () => import("cn");\n' },
+    ]);
     expect(item.dependencies).toEqual(["cn@0.2.6", "lucide-react@1.70.0"]);
+  });
+
+  it("exports each name the package's files import each other by, at the same file", () => {
+    const exported = new Map(
+      Object.entries(manifest.exports).map(([name, file]) => [
+        name.replace(/^\.\//, "#registry/legion/"),
+        file,
+      ])
+    );
+    for (const [name, file] of Object.entries(manifest.imports))
+      expect([name, exported.get(name)]).toEqual([name, file]);
+  });
+
+  it("refuses a tree that breaks a tier rule (tests/tiers.md)", () => {
+    expect(() => buildRegistry([{ path: "hooks/use-thing.ts", text: "" }])).toThrow(
+      "placement: hooks: no tier holds it"
+    );
+  });
+
+  it("carries the folder of a part a block imports, its index.ts first in its own item", () => {
+    const files = [
+      { path: "blocks/list-view/index.ts", text: 'export * from "./list-view";\n' },
+      {
+        path: "blocks/list-view/list-view.tsx",
+        text: 'import "#registry/legion/components/nav";\n',
+      },
+      { path: "components/nav/index.ts", text: 'export * from "./nav";\n' },
+      { path: "components/nav/nav.tsx", text: "" },
+    ];
+    expect(componentItem("list-view", files, "blocks").files.map((file) => file.target)).toEqual([
+      "@components/blocks/list-view/index.ts",
+      "@components/blocks/list-view/list-view.tsx",
+      "@components/nav/index.ts",
+      "@components/nav/nav.tsx",
+    ]);
   });
 
   it("refuses a peer dependency at another version than the one the package is tested against", () => {
