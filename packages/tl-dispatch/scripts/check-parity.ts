@@ -3,11 +3,10 @@
 // the package's README, "Checks".
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { literal, parseScript } from "@legion/ui/test/typescript";
 import ts from "typescript";
-
 import { git } from "../tests/git";
 import { PACKAGE_ROOT, UPSTREAM_WEB } from "../tests/source";
-import { literal, parseScript } from "../tests/typescript";
 
 const PARITY_DIR = join(PACKAGE_ROOT, "tests/parity");
 /** Upstream's browser tests, whose names an "inside" row may also give. */

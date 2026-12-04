@@ -1,10 +1,10 @@
 // Fails when a page loads before first paint: each page's route file loads it with import().
 import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-
+import { filesUnder, TEST } from "@legion/ui/test/source";
 import { filesWith, importsOf, resolutionCache } from "../tests/imports";
 import { EAGER } from "../tests/layers.table";
-import { filesUnder, PACKAGE_ROOT, REPO_ROOT, TEST, UPSTREAM_WEB } from "../tests/source";
+import { PACKAGE_ROOT, REPO_ROOT, UPSTREAM_WEB } from "../tests/source";
 import type { entryModules } from "./entry-modules";
 
 type EntryModules = ReturnType<typeof entryModules>;
