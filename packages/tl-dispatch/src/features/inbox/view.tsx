@@ -95,7 +95,7 @@ export function InboxView({
   // or a window wide enough for the pane.
   const [rowLeft, setRowLeft] = useState(false);
   useNextPress(rowLeft, () => setRowLeft(false));
-  const selection = useReadingPaneSelection({
+  const pane = useReadingPaneSelection({
     address,
     candidates: ready?.candidates ?? [],
     groups: bands.bands,
@@ -112,15 +112,6 @@ export function InboxView({
     },
     openFoldedBand: bands.openFoldedBand,
   });
-  const pane = {
-    ...selection,
-    ...listSelection(selection, {
-      paneRef,
-      paneShown,
-      reading: selection.subject !== undefined,
-      ...INBOX_PANE_PARTS,
-    }),
-  };
   const viewer = session.state === "ready" ? session.data.login : undefined;
   const reading =
     pane.subject === undefined ? null : (
@@ -133,7 +124,12 @@ export function InboxView({
       />
     );
   // Below 1024 px the open row takes the place of the list and its header.
-  const { layout } = pane;
+  const { layout, listPane } = listSelection(pane, {
+    paneRef,
+    paneShown,
+    reading: pane.subject !== undefined,
+    ...INBOX_PANE_PARTS,
+  });
   if (rowLeft && (paneShown || layout === "in-place")) setRowLeft(false);
   const bar = useInboxBar({
     address,
@@ -198,7 +194,7 @@ export function InboxView({
               bands={bands}
               grouping={address.group}
               list={list.data}
-              pane={pane.listPane}
+              pane={listPane}
               selection={pane}
             />
           ) : null}

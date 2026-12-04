@@ -1,6 +1,19 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { listSelection, type SelectionCore } from "./selection";
+import { type ListSelection, listSelection, type SelectionCore } from "./selection";
+
+/** The pane's keys of a selection, beside the list or in its place. */
+function paneKeys(selection: ListSelection) {
+  if (selection.listPane === undefined) throw new Error("no pane");
+  return selection.listPane;
+}
+
+/** Escape in the list's place, which only a pane in the list's place has. */
+function escapeInPlace(selection: ListSelection) {
+  const pane = paneKeys(selection);
+  if (pane.kind !== "in-place") throw new Error("not in place");
+  pane.close();
+}
 
 /** A pane with a scroller and an open link, and a core that records its moves. */
 function setup() {
@@ -9,8 +22,6 @@ function setup() {
   document.body.append(pane);
   const moves: string[] = [];
   const core: SelectionCore = {
-    selectedId: "a",
-    open: (id) => moves.push(`open ${id}`),
     close: () => moves.push("close"),
     step: (delta) => moves.push(`step ${delta}`),
     canStep: () => true,
@@ -44,15 +55,14 @@ describe("listSelection", () => {
     const { core, parts, moves } = setup();
     const selection = listSelection(core, { ...parts, paneShown: false, reading: true });
     expect(selection.layout).toBe("in-place");
-    if (selection.listPane?.kind !== "in-place") throw new Error("not in place");
-    selection.listPane.close();
+    escapeInPlace(selection);
     expect(moves).toEqual(["close"]);
   });
 
   test("Escape from a control of the row read in place moves the focus to its scroller", () => {
     const { core, parts, moves, scroller } = setup();
     scroller.querySelector("input")?.focus();
-    listSelection(core, { ...parts, paneShown: false, reading: true }).leave();
+    escapeInPlace(listSelection(core, { ...parts, paneShown: false, reading: true }));
     expect(document.activeElement).toBe(scroller);
     expect(moves).toEqual([]);
   });
@@ -60,18 +70,18 @@ describe("listSelection", () => {
   test("a step in the list's place starts the next row at its top; beside the list it does not", () => {
     const { core, parts, moves, scroller } = setup();
     scroller.scrollTop = 40;
-    listSelection(core, { ...parts, paneShown: true, reading: true }).step(1);
+    paneKeys(listSelection(core, { ...parts, paneShown: true, reading: true })).step(1);
     expect(scroller.scrollTop).toBe(40);
-    listSelection(core, { ...parts, paneShown: false, reading: true }).step(-1);
+    paneKeys(listSelection(core, { ...parts, paneShown: false, reading: true })).step(-1);
     expect(scroller.scrollTop).toBe(0);
     expect(moves).toEqual(["step 1", "step -1"]);
   });
 
   test("the pane's keys find its scroller and its open link", () => {
     const { core, parts, pane, scroller } = setup();
-    const keys = listSelection(core, { ...parts, paneShown: true, reading: true }).listPane;
-    expect(keys?.scroller()).toBe(scroller);
-    expect(keys?.openLink()).toBe(pane.querySelector<HTMLElement>("[data-open]"));
-    expect(keys?.region.current).toBe(pane);
+    const keys = paneKeys(listSelection(core, { ...parts, paneShown: true, reading: true }));
+    expect(keys.scroller()).toBe(scroller);
+    expect(keys.openLink()).toBe(pane.querySelector<HTMLElement>("[data-open]"));
+    expect(keys.region.current).toBe(pane);
   });
 });
