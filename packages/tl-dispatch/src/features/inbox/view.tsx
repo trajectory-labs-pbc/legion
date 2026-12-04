@@ -16,12 +16,17 @@ import {
   useCredentialRequests,
   useInboxAsks,
 } from "@/data/inbox/reads";
-import { type InboxListRow, useReadingPaneSelection, useSnoozing } from "@/data/inbox/selection";
+import {
+  INBOX_PANE_PARTS,
+  type InboxListRow,
+  useReadingPaneSelection,
+  useSnoozing,
+} from "@/data/inbox/selection";
 import { useSession } from "@/data/session";
 import { useInboxAddress } from "@/navigation/hooks";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
-import { type ListPane, ROW_FOCUS } from "@/parts/list";
+import { listSelection, ROW_FOCUS } from "@/parts/list";
 import { ReadingSplit } from "@/parts/reading-split";
 import { SPLIT_VIEW_QUERY, useInboxFillsWindow } from "@/parts/split-view";
 import { ViewHeader } from "@/parts/view-header";
@@ -119,8 +124,12 @@ export function InboxView({
       />
     );
   // Below 1024 px the open row takes the place of the list and its header.
-  const layout: "list" | "beside" | "in-place" =
-    pane.subject === undefined ? "list" : paneShown ? "beside" : "in-place";
+  const { layout, listPane } = listSelection(pane, {
+    paneRef,
+    paneShown,
+    reading: pane.subject !== undefined,
+    ...INBOX_PANE_PARTS,
+  });
   if (rowLeft && (paneShown || layout === "in-place")) setRowLeft(false);
   const bar = useInboxBar({
     address,
@@ -132,22 +141,6 @@ export function InboxView({
   // Back to the row: the one the pane reads, else the list's first.
   const leaveSearch = () =>
     (pane.selectedRow() ?? listRef.current?.querySelector<HTMLElement>(ROW_FOCUS))?.focus();
-  const paneKeys = {
-    step: pane.step,
-    canStep: pane.canStep,
-    selectedRow: pane.selectedRow,
-    region: paneRef,
-    // The pane head's Open page, which upstream's `o` follows.
-    openLink: () => paneRef.current?.querySelector<HTMLElement>("[data-inbox-owner]") ?? null,
-    scroller: pane.scroller,
-  };
-  // From 1024 px the list drives the pane even before it shows a row.
-  const listPane: ListPane | undefined =
-    layout === "in-place"
-      ? { ...paneKeys, kind: "in-place", close: pane.leave }
-      : paneShown
-        ? { ...paneKeys, kind: "beside" }
-        : undefined;
   const empty =
     list.state === "ready" && list.data.groups.length === 0
       ? emptyList({

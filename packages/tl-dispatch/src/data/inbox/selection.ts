@@ -82,6 +82,13 @@ function useOwnWrites(): {
   };
 }
 
+/** How the list's keys find the parts of the Inbox's pane. */
+export const INBOX_PANE_PARTS = {
+  scrollerSelector: PANE_SCROLLER_SELECTOR,
+  // The pane head's Open page, which upstream's `o` follows.
+  openLinkSelector: "[data-inbox-owner]",
+};
+
 /** What the reading pane shows and how the list selects it. */
 export interface ReadingPaneSelection {
   /** The selected row's id, or undefined while none is. */
@@ -92,18 +99,12 @@ export interface ReadingPaneSelection {
   open: (id: string) => void;
   /** Brings the list back: through the entry `open` pushed, else to the address with no `?item=`. */
   close: () => void;
-  /** Selects the row `delta` rows from the selected one, as upstream's `j` and `k` do; in the
-   *  list's place the next row starts at its top. */
+  /** Selects the row `delta` rows from the selected one, as upstream's `j` and `k` do. */
   step: (delta: 1 | -1) => void;
   /** Whether a row is `delta` rows from the selected one. */
   canStep: (delta: 1 | -1) => boolean;
-  /** Escape in the list's place: from a text box or a control of the row, the focus goes to
-   *  its scroller, as upstream's view does; from there, or from its head, the list comes back. */
-  leave: () => void;
   /** The list's element of the selected row; null while the list draws none. */
   selectedRow: () => HTMLElement | null;
-  /** The pane's scroller; null while the pane draws no row. */
-  scroller: () => HTMLElement | null;
   /** The row the pane shows, which can outlive its row in the list (an unsent answer). */
   subject: InboxListRow | undefined;
   /** For the pane: the reader's answer was recorded, so the selection moves on. */
@@ -204,27 +205,13 @@ export function useReadingPaneSelection({
     reach: (element, act) => act(element),
     viewRef: paneRef,
   });
-  const scroller = () =>
-    paneRef.current?.querySelector<HTMLElement>(PANE_SCROLLER_SELECTOR) ?? null;
   return {
     selectedId: selection.id,
     open,
     close: selection.close,
-    // As upstream's view: its scroller outlives the row, so it goes to the top before the step.
-    step: (delta) => {
-      const box = paneShown ? null : scroller();
-      if (box !== null) box.scrollTop = 0;
-      selection.step(delta);
-    },
+    step: selection.step,
     canStep: (delta) => selection.neighbour(delta) !== undefined,
-    leave: () => {
-      const box = scroller();
-      const active = document.activeElement;
-      if (box !== null && active !== null && active !== box && box.contains(active)) box.focus();
-      else selection.close();
-    },
     selectedRow: selection.selectedRow,
-    scroller,
     subject: selection.showing(listed),
     onAnswered: (askId) => {
       answered.current = askId;
