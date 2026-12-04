@@ -11,6 +11,7 @@ export type {
   DisplayTree,
   InboxRow,
   IssuePriority,
+  IssueSummary,
   LauncherCredentialResp,
   MyAnswerRow,
   MyRepliesResponse,
