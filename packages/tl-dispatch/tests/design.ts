@@ -19,7 +19,6 @@ export const { compiledDeclarations, designViolations } = designRules({
         .map((entry) => entry.line);
   },
   exempt: EXEMPT,
-  app: true,
   // Formatting is packages/ui's alone, so no file of the app owns it.
   doors: {
     network: /^src\/(data|upstream)\//,

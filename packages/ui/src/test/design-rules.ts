@@ -82,11 +82,12 @@ export const RULES = {
   wrap: "the recipes set the wrap and the root the smoothing: no `text-wrap*` property or font smoothing in a class, a style or a stylesheet; set the wrap mode with `whitespace-*` or `truncate`",
   upstreamTheme: "raw colour: upstream's theme roles are Tailwind palette classes; use the tokens",
   network:
-    "the network is the data layer's: only `src/data` and the seam call `fetch` or open a `WebSocket` or an `EventSource`",
-  storage: "only `src/stores` and `src/browser/storage.ts` read or write the browser's storage",
-  unload: "only `src/browser` sets the unload prompt",
+    "the network is the data layer's: only its door (the app's `src/data` and the seam) calls `fetch` or opens a `WebSocket` or an `EventSource`",
+  storage:
+    "only the storage door (the app's `src/stores` and `src/browser/storage.ts`) reads or writes the browser's storage",
+  unload: "only the browser door (the app's `src/browser`) sets the unload prompt",
   dialog: "no native dialog: ask the reader with an `AlertDialog`",
-  session: "only `src/data/session.ts` reads the signed-in person",
+  session: "only the session door (the app's `src/data/session.ts`) reads the signed-in person",
   globalAlias:
     "name the browser's globals through `window`, `self` or `globalThis`, so the door rules see them",
   stripe: "no coloured left border: a left edge takes the neutral border colour (rule SU2)",
@@ -102,7 +103,8 @@ export const RULES = {
     "spacing is a step of the spacing scale: no arbitrary margin, padding, gap or space (rule TY2)",
   format:
     "only `packages/ui/src/lib/format.ts` calls `Intl` or a locale or date-to-text method such as `toLocaleString` (rule VA1)",
-  clipboard: "only `src/browser` writes the clipboard, through one helper (rule VA5)",
+  clipboard:
+    "only the browser door (the app's `src/browser`) writes the clipboard, through one helper (rule VA5)",
   nativeControl:
     "no `<button>` or `<select>` in the app, except as the element that a `render` prop draws: use `Button` or `Select` of `packages/ui` (rule CP3)",
 } as const;
@@ -609,7 +611,7 @@ function scriptViolations(
   source: ts.SourceFile,
   upstreamThemeLines: readonly number[],
   stripes: StripeParts,
-  { app: inApp = false, rows }: DesignContext
+  { slotEdges = false, rows }: DesignContext
 ): DesignViolation[] {
   const violations: DesignViolation[] = upstreamThemeLines.map((line) => ({
     file: file.path,
@@ -635,7 +637,7 @@ function scriptViolations(
     if (row) inRow = true;
     if (opens) {
       checker ??= checkerOf(source);
-      if (drawsStripe(expressionWords(node, checker), stripes, inApp)) {
+      if (drawsStripe(expressionWords(node, checker), stripes, !slotEdges)) {
         refuse(node, node.getText(), RULES.stripe);
       }
     }
@@ -653,7 +655,7 @@ function scriptViolations(
       for (const utility of utilities) {
         const height = inRow ? ROW_HEIGHT.exec(utility)?.[2] : undefined;
         if (height !== undefined && !ROW_TOKENS.has(height)) refuse(node, utility, RULES.rowHeight);
-        if (inApp && ARBITRARY_SPACING.test(utility)) refuse(node, utility, RULES.spacing);
+        if (ARBITRARY_SPACING.test(utility)) refuse(node, utility, RULES.spacing);
       }
     }
     styleWrites(node, write);
@@ -661,7 +663,7 @@ function scriptViolations(
       const tag = node.tagName.getText();
       if (tag === "style") refuse(node, "<style>", RULES.styleTag);
       if (/^h[1-6]$/.test(tag)) refuse(node, `<${tag}>`, RULES.heading);
-      if (inApp && (tag === "button" || tag === "select") && !renderTarget(node)) {
+      if ((tag === "button" || tag === "select") && !renderTarget(node)) {
         refuse(node, `<${tag}>`, RULES.nativeControl);
       }
       const className = attributeOf(node, "className");
@@ -910,9 +912,9 @@ interface DesignContext {
   doors?: Doors;
   /** A list row's files: their parts take no height but the row tokens. */
   rows?: RegExp;
-  /** Whether the files are the app's: its elements take no arbitrary spacing and no native
-   *  button or select, and have no `data-slot` to take a left edge's colour from. */
-  app?: boolean;
+  /** Whether the package's parts take a left edge's colour from `data-slot`. Where they do not,
+   *  a left edge with no colour of its own takes the text's, so it is a stripe too. */
+  slotEdges?: boolean;
   /** The stylesheet the classes compile against, as the build compiles them. */
   stylesheet: string;
   /** The package's own stylesheets, whose colours a class may name too. */

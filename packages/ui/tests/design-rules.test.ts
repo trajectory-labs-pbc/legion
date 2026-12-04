@@ -9,6 +9,7 @@ const { designViolations } = designRules({
   stylesheet: join(ROOT, "src/styles/globals.css"),
   doors: { format: /^src\/lib\/format\.ts$/ },
   rows: ROWS,
+  slotEdges: true,
 });
 
 /** The package's scripts and stylesheets: tests, test helpers and cn's generated tables left out.
@@ -21,8 +22,9 @@ const sources = () =>
       file.path !== "src/lib/cn-tables.ts"
   );
 
-/** The rules that hold in this package as in the app. Of the others, the type and the height
- *  rules read the app's recipes, and the focus rule waits for the inset edge's exemption. */
+/** The rules that hold in this package as in the app. Of the others, the type, the height and
+ *  the spacing rules read the app's recipes, the parts draw the native controls, and the focus
+ *  rule waits for the inset edge's exemption. */
 const BOTH_PACKAGES: readonly string[] = [
   RULES.stripe,
   RULES.rowHeight,
