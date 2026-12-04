@@ -1,3 +1,5 @@
+import type { ShortcutEffect } from "@/upstream/keys";
+
 import type { Catalog, CommandSpec, CommandSpecs } from "./schema";
 
 /** What a feature gives for one command, read afresh on every render. */
@@ -11,6 +13,8 @@ export interface CommandState {
   when?: () => boolean;
   /** A label that follows the state, such as a toggle naming what it opens; default the catalog's. */
   label?: string;
+  /** An effect that follows the state, as the label does; default the catalog's. */
+  effect?: ShortcutEffect;
   run: () => void;
 }
 
@@ -51,6 +55,7 @@ export function defineActions<Id extends string, const Context extends string, R
       return {
         command,
         label: state.label ?? command.label,
+        effect: state.effect ?? command.effect,
         enabled: state.enabled ?? true,
         ...(state.when === undefined ? {} : { when: state.when }),
         run: state.run,

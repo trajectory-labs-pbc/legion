@@ -10,9 +10,9 @@ const catalog = createCatalog([
     parent: "global",
     scope: "issue",
     commands: [
-      { name: "open", label: "Open", keys: ["Enter"] },
-      { name: "pin", label: "Pin issue", keys: ["Shift+P"] },
-      { name: "copy-ref", label: "Copy reference" },
+      { name: "open", label: "Open", effect: "moves nothing", keys: ["Enter"] },
+      { name: "pin", label: "Pin issue", effect: "moves nothing", keys: ["Shift+P"] },
+      { name: "copy-ref", label: "Copy reference", effect: "moves nothing" },
     ],
   },
 ]);

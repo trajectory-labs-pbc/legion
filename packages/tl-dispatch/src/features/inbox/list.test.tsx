@@ -405,7 +405,17 @@ describe("the reading pane", () => {
         return json(ASKS);
       })
     );
-    const scroll = spyOn(Element.prototype, "scrollIntoView");
+    // happy-dom lays nothing out, so the ?item= row is stood below the window, where the page
+    // must scroll to it: upstream's `placeInView` measures it and scrolls by `window.scrollBy`.
+    const measure = Element.prototype.getBoundingClientRect;
+    const rect = spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element
+    ) {
+      return this.getAttribute(ROW_ATTRIBUTE) === "agents"
+        ? new DOMRect(0, 2000, 800, 40)
+        : measure.call(this);
+    });
+    const scrollBy = spyOn(window, "scrollBy").mockImplementation(() => {});
     try {
       useFlags.getState().turn("new-inbox", true);
       mounted.push(renderApp(<InboxPage />, { path: "/?item=agents", client: signedInClient() }));
@@ -414,11 +424,12 @@ describe("the reading pane", () => {
       await waitFor(
         () => rowButton("Is the retry fixed?")?.getAttribute("aria-current") === "true"
       );
-      const row = document.querySelector(`[${ROW_ATTRIBUTE}="agents"]`);
-      expect(row).not.toBeNull();
-      await waitFor(() => scroll.mock.contexts.includes(row));
+      await waitFor(() =>
+        scrollBy.mock.calls.some(([, down]) => typeof down === "number" && down > 0)
+      );
     } finally {
-      scroll.mockRestore();
+      rect.mockRestore();
+      scrollBy.mockRestore();
     }
   });
 

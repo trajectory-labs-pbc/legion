@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { DIALOG_SCOPE, type KeymapScope } from "@/upstream/keys";
+import { DIALOG_SCOPE, type KeymapScope, type ShortcutEffect } from "@/upstream/keys";
 
 import { browserKeeps, clashChecker, malformed, wrongChordStart } from "./keys";
 
@@ -22,6 +22,10 @@ export interface CommandDefinition {
   /** Unique in its context; the id is `<context>.<name>`. */
   name: string;
   label: string;
+  /** What running it does to the reader's place, which upstream's page reads at a key press
+   *  (`KeyBinding.effect`): a focus, a dialog or another page moves them; a toggle that only
+   *  redraws around what they read moves nothing. */
+  effect: ShortcutEffect;
   /** The key engine's syntax; the first is the one a tooltip shows. None: palette only. */
   keys?: readonly string[];
   icon?: CommandIcon;
@@ -221,6 +225,7 @@ export function createCatalog<const Contexts extends readonly CommandContext[]>(
 export interface CommandSpec {
   command: CatalogCommand;
   label: string;
+  effect: ShortcutEffect;
   enabled: boolean;
   /** The gate read at the press (`CommandState.when`). */
   when?: () => boolean;

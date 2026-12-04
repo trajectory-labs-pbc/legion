@@ -14,6 +14,7 @@ export {
   setAnswerDraft,
   useAnswerDraft,
 } from "@upstream-dispatch/features/inbox/answer-drafts";
+export { askArtifactId } from "@upstream-dispatch/features/inbox/ask-comment";
 export { askIssueKey } from "@upstream-dispatch/features/inbox/ask-name";
 export {
   beginInboxFetch,
@@ -92,10 +93,7 @@ export {
   markAnswerOutstanding,
   useOutstandingAnswerWrite,
 } from "@upstream-dispatch/features/inbox/outstanding-answers";
-export {
-  askArtifactId,
-  invalidateOwnerReads,
-} from "@upstream-dispatch/features/inbox/owner-reads";
+export { invalidateOwnerReads } from "@upstream-dispatch/features/inbox/owner-reads";
 export {
   clampPaneWidth,
   DEFAULT_PANE_WIDTH,

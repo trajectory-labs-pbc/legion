@@ -77,6 +77,7 @@ export function navCommandDefinitions(): readonly (CommandDefinition & {
     return {
       name: navCommandName(name),
       label: `Go to ${destination.label}`,
+      effect: "moves the reader",
       icon: destination.icon,
       group: COMMAND_GROUPS.navigation,
       keys: [`g ${destination.key}`],

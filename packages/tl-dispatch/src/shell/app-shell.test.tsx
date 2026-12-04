@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { join } from "node:path";
 import type { QueryClient } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
@@ -6,13 +7,16 @@ import { type ReactNode, useState } from "react";
 import { commandStore } from "@/commands/command-store";
 import { useFlags } from "@/stores/flags";
 import { liveViewsOf, readRecents, userPreferenceStorageKey } from "@/upstream/data-hooks";
+import { appKeymap } from "@/upstream/keys";
 import { userAgentStateQuery } from "@/upstream/queries";
 import { DOCUMENT_SCROLL_ATTRIBUTE, ShellNavigationButton } from "@/upstream/shell";
 import { renderApp } from "../../tests/app";
+import { keyRegistrations } from "../../tests/key-registrations";
 import type { Move } from "../../tests/navigation";
 import { holdReads, holdShellReads, waitFor } from "../../tests/network";
 import { settle, sleep } from "../../tests/react";
 import { chunksArrive, shellChunksArrive } from "../../tests/shell-chunks";
+import { UPSTREAM_WEB } from "../../tests/source";
 import { answerRequests, quietConsoleError } from "../../tests/upstream";
 import { setWidth } from "../../tests/viewport";
 import { reader, signedInClient } from "../../tests/writes";
@@ -380,6 +384,28 @@ describe("AppShell", () => {
     // The drawer's code loads when it first opens, and it takes the focus a moment after.
     await waitFor(() => drawer()?.contains(document.activeElement) === true);
     expect(drawer()?.querySelector('[aria-label="Dispatch, signed in as reader"]')).not.toBeNull();
+  });
+
+  test("in the outline frame Shift+M opens Details, with upstream's label and effect", async () => {
+    holdIssueReads();
+    window.localStorage.setItem(userPreferenceStorageKey(reader.login, "issue.page"), "outline");
+    setWidth(1440);
+    await mount("/issues/AB-1");
+    await issuePageArrives();
+    const upstream = keyRegistrations(join(UPSTREAM_WEB, "app.tsx")).find(
+      (registration) => registration.id === "toggle-details"
+    );
+    const shiftM = appKeymap
+      .describe()
+      .find((binding) => binding.scope === "global" && binding.keys.includes("Shift+M"));
+    // Widened to the scan's string.
+    const effect: string | undefined = appKeymap.effectOf(
+      new KeyboardEvent("keydown", { key: "M", shiftKey: true })
+    );
+    expect({ label: shiftM?.label, effect }).toEqual({
+      label: upstream?.label,
+      effect: upstream?.effect,
+    });
   });
 
   test("SHL-46 at an address only the new issue page knows, a reader who draws the new page has a new issue's project preselected", async () => {
