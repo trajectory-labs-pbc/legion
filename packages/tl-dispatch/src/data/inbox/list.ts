@@ -33,7 +33,7 @@ export type InboxGrouping = InboxGroupBy | "needs-you";
 export type InboxListAddress = Omit<InboxRoute, "group"> & { group: InboxGrouping };
 
 /** The rows a page of a group holds, as in upstream's Inbox. */
-export const INBOX_PAGE = GROUP_PAGE;
+export const INBOX_PAGE_SIZE = GROUP_PAGE;
 
 /** The key of the "Needs you" group, which its fold is kept under. */
 export const NEEDS_YOU_GROUP_KEY = "needs-you";

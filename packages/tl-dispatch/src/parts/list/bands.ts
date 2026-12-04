@@ -1,7 +1,10 @@
 import { useState } from "react";
 
-/** The rows a page of a group holds, unless the page says otherwise. */
-const DEFAULT_PAGE = 50;
+/** The rows a page of a group holds, unless the list's owner gives another size. */
+const DEFAULT_PAGE_SIZE = 50;
+
+/** The rows a folded group draws when the page names none. */
+const KEEP_NONE = () => false;
 
 /** A group of rows; one with no label has no header and never folds. */
 export interface BandGroup<Row> {
@@ -32,28 +35,28 @@ export interface ListBands<Row> {
 /** The folded groups' keys and the toggle of one, from wherever the page keeps them. */
 export type Folds = readonly [ReadonlySet<string>, (key: string) => void];
 
-/** The rows a group draws on its first `pages` pages of `page` rows, and how many the next
+/** The rows a group draws on its first `pages` pages of `pageSize` rows, and how many the next
  *  Show more draws. */
 export function pageOfRows<Row>(
   rows: readonly Row[],
   pages: number,
-  page = DEFAULT_PAGE
+  pageSize = DEFAULT_PAGE_SIZE
 ): { drawn: readonly Row[]; more: number } {
-  const drawn = rows.slice(0, pages * page);
-  return { drawn, more: Math.min(rows.length - drawn.length, page) };
+  const drawn = rows.slice(0, pages * pageSize);
+  return { drawn, more: Math.min(rows.length - drawn.length, pageSize) };
 }
 
 /**
- * The groups as drawn: each open group shows its pages of `page` rows, and a folded group shows
+ * The groups as drawn: each open group shows its pages of `pageSize` rows, and a folded group shows
  * only the rows `keepWhenFolded` keeps.
  */
 export function useListBands<Row>(
   groups: readonly BandGroup<Row>[],
   {
     folds: [folded, toggleFold],
-    keepWhenFolded = () => false,
-    page = DEFAULT_PAGE,
-  }: { folds: Folds; keepWhenFolded?: (row: Row) => boolean; page?: number }
+    keepWhenFolded = KEEP_NONE,
+    pageSize = DEFAULT_PAGE_SIZE,
+  }: { folds: Folds; keepWhenFolded?: (row: Row) => boolean; pageSize?: number }
 ): ListBands<Row> {
   // How many pages each group draws; a group starts on its first.
   const [pages, setPages] = useState<ReadonlyMap<string, number>>(() => new Map());
@@ -62,7 +65,7 @@ export function useListBands<Row>(
   const bands = groups.map((group): ListBand<Row> => {
     const open = !folded.has(group.key) || group.label === undefined;
     const { drawn, more } = open
-      ? pageOfRows(group.rows, pages.get(group.key) ?? 1, page)
+      ? pageOfRows(group.rows, pages.get(group.key) ?? 1, pageSize)
       : { drawn: group.rows.filter(keepWhenFolded), more: 0 };
     return { group, open, drawn, more };
   });

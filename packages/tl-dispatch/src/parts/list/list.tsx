@@ -1,4 +1,5 @@
 import { ListView, type ListViewGroup } from "@legion/ui/blocks/list-view";
+import { Button } from "@legion/ui/ui/button";
 import { type FocusEvent, type ReactNode, type RefObject, useRef, useState } from "react";
 
 import { defineActions } from "@/commands/actions";
@@ -6,8 +7,13 @@ import { appCatalog } from "@/commands/app-catalog";
 import { useRegisterCommands } from "@/commands/use-register-commands";
 import { roveFocus } from "@/upstream/shell";
 
-/** A group of a `List`: its `end` is its Show more, there while rows wait behind it. */
-export type ListGroup = ListViewGroup;
+/** A group of a `List`: its header and rows, and its Show more while rows wait behind it. */
+export interface ListGroup extends Omit<ListViewGroup, "end"> {
+  /** The rows the group's Show more draws; 0 while none wait, and the group draws none. */
+  more: number;
+  /** The group's name in its Show more's text; none says no group. */
+  name: string | undefined;
+}
 
 /** With a reading pane, the keys move the row the pane shows, and the focus stays put. The
  *  pane shows beside the list, or in its place, where Escape from the pane or from the page's
@@ -16,6 +22,7 @@ export type ListGroup = ListViewGroup;
 export type ListPane = ListPaneKeys &
   ({ kind: "beside" } | { kind: "in-place"; close: () => void });
 
+/** The keys the list gives a pane: its moves and how its parts are found. */
 export interface ListPaneKeys {
   /** Selects the row `delta` rows from the selected one. */
   step: (delta: 1 | -1) => void;
@@ -62,7 +69,7 @@ interface ListActions {
   back: () => void;
 }
 
-/** The list's commands at upstream's meanings, by name: the same in each context. */
+/** The list's commands at upstream's meanings, by name. */
 function listActions({
   more,
   onShowMore,
@@ -130,6 +137,41 @@ const groupOf = (element: EventTarget | null) =>
 const rowFocusOf = (element: Element | null) =>
   element?.closest(ROW)?.querySelector<HTMLElement>(ROW_FOCUS) ?? null;
 
+/** A group's Show more, which draws `more` rows. */
+function ShowMore({
+  more,
+  name,
+  onClick,
+}: {
+  more: number;
+  name: string | undefined;
+  onClick: () => void;
+}): ReactNode {
+  return (
+    <Button
+      className="w-full justify-start rounded-none px-3 text-muted-foreground"
+      onClick={onClick}
+      size="lg"
+      variant="ghost"
+    >
+      Show {more} more
+      {name === undefined ? "" : ` in ${name}`}
+    </Button>
+  );
+}
+
+/** The list view's groups: each group with rows waiting ends in its Show more. */
+const viewGroups = (groups: readonly ListGroup[], onShowMore: (key: string) => void) =>
+  groups.map(
+    ({ more, name, ...group }): ListViewGroup => ({
+      ...group,
+      end:
+        more === 0 ? undefined : (
+          <ShowMore more={more} name={name} onClick={() => onShowMore(group.key)} />
+        ),
+    })
+  );
+
 /**
  * A page's list over `list-view`, with the list's commands, at upstream's meanings. `j` and `k`
  * move to the next and previous row, and so do the arrows while the focus is in the list. Beside
@@ -160,7 +202,7 @@ export function List({
   const leave = (event: FocusEvent<HTMLUListElement>) => {
     if (!event.currentTarget.contains(event.relatedTarget)) setInHand(undefined);
   };
-  const more = groups.find((group) => group.key === inHand && group.end !== undefined)?.key;
+  const more = groups.find((group) => group.key === inHand && group.more > 0)?.key;
   const rows = () => [...(listRef.current?.querySelectorAll<HTMLElement>(ROW_FOCUS) ?? [])];
   const selectedRow = () => pane?.selectedRow() ?? null;
   /** From the pane, brings the focus back to the selected row; says whether it did. */
@@ -204,7 +246,7 @@ export function List({
   return (
     <ListView
       aria-label={label}
-      groups={groups}
+      groups={viewGroups(groups, onShowMore)}
       onBlur={leave}
       onFocus={(event) => setInHand(groupOf(event.target))}
       ref={listRef}

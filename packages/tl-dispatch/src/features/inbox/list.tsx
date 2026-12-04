@@ -4,7 +4,7 @@ import type { MouseEvent, ReactNode } from "react";
 import { useInboxFolds } from "@/data/inbox/folds";
 import {
   groupShowsUrgency,
-  INBOX_PAGE,
+  INBOX_PAGE_SIZE,
   type InboxGroup,
   type InboxGrouping,
   type InboxList,
@@ -19,7 +19,6 @@ import {
   type ListGroup,
   type ListPane,
   ROW_FOCUS,
-  ShowMore,
   useListBands,
 } from "@/parts/list";
 import { NEEDS_YOU, NeedsYouMark } from "@/parts/needs-you";
@@ -131,7 +130,7 @@ export function useInboxBands(
   return useListBands(list?.groups ?? [], {
     folds,
     keepWhenFolded: (row) => row.kind === "ask" && snoozing.has(row.ask.id),
-    page: INBOX_PAGE,
+    pageSize: INBOX_PAGE_SIZE,
   });
 }
 
@@ -179,14 +178,8 @@ export function InboxGroups({
           ),
         };
       }),
-      end:
-        more === 0 ? undefined : (
-          <ShowMore
-            groupName={group.label === undefined ? undefined : groupName(group, list.own)}
-            more={more}
-            onShowMore={() => showMore(group.key)}
-          />
-        ),
+      more,
+      name: group.label === undefined ? undefined : groupName(group, list.own),
     };
   });
   return <List context="inbox" groups={groups} label="Inbox" onShowMore={showMore} pane={pane} />;

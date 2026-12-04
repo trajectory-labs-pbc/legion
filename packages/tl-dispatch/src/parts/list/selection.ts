@@ -38,18 +38,6 @@ export interface ListSelection {
   listPane: ListPane | undefined;
 }
 
-/** A pane beside the list or in its place, and the list's keys over it. */
-function listPaneOf(
-  layout: ListLayout,
-  paneShown: boolean,
-  keys: ListPaneKeys,
-  leave: () => void
-): ListPane | undefined {
-  if (layout === "in-place") return { ...keys, kind: "in-place", close: leave };
-  // Beside the list, the list drives the pane even before it shows a row.
-  return paneShown ? { ...keys, kind: "beside" } : undefined;
-}
-
 /**
  * The list's side of a page's selection: the pane's layout and the keys the list gives it. In the
  * list's place a step starts the next row at its top, as upstream's view does, since its scroller
@@ -81,5 +69,12 @@ export function listSelection(core: SelectionCore, parts: PaneParts): ListSelect
     openLink: find(parts.openLinkSelector),
     scroller,
   };
-  return { layout, listPane: listPaneOf(layout, paneShown, keys, leave) };
+  // Beside the list, the list drives the pane even before it shows a row.
+  const listPane: ListPane | undefined =
+    layout === "in-place"
+      ? { ...keys, kind: "in-place", close: leave }
+      : paneShown
+        ? { ...keys, kind: "beside" }
+        : undefined;
+  return { layout, listPane };
 }
