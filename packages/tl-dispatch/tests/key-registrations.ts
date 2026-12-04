@@ -20,6 +20,8 @@ export interface KeyRegistration {
   /** `inEditable` and `palette`, when written: the scan refuses any value but `true` or `false`. */
   inEditable?: boolean | undefined;
   palette?: boolean | undefined;
+  /** The binding's `effect`, when it is a literal. */
+  effect?: string | undefined;
 }
 
 function property(node: ts.ObjectLiteralExpression, name: string): ts.Expression | undefined {
@@ -143,6 +145,7 @@ export function keyRegistrations(
             keys: text,
             inEditable,
             palette,
+            effect: literal(property(node, "effect")),
           });
         }
       }

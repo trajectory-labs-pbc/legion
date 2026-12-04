@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { COMPACT_VIEWPORT_QUERY } from "@/upstream/shell";
 import { type CssDeclaration, parseCss, specificity, split } from "../tests/css";
 import { render } from "../tests/react";
 import { PACKAGE_ROOT, UPSTREAM_WEB } from "../tests/source";
@@ -250,6 +251,7 @@ describe("below 1280 px, upstream's 44 px floor", () => {
   // as a browser does, so the winner is worked out from the selectors.
   const UPSTREAM = parseCss(readFileSync(join(UPSTREAM_WEB, "styles.css"), "utf8")).declarations;
   const FRAME = parseCss(FRAME_CSS).declarations;
+  const COMPACT = `@media ${COMPACT_VIEWPORT_QUERY}`;
 
   /** The specificity of the heaviest selector in `media` that sets `element`'s min-height; -1
    *  with none. */
@@ -284,9 +286,9 @@ describe("below 1280 px, upstream's 44 px floor", () => {
   ])("under a mouse, gives way to %s", (_name, attribute, value, tag) => {
     const add = sheetAt(1024, "");
     const element = add(tag, { role: "menuitem" }, add("div", { [attribute]: value }));
-    const floor = heaviest(UPSTREAM, "@media (max-width: 1279px)", element);
+    const floor = heaviest(UPSTREAM, COMPACT, element);
     expect(floor).toBeGreaterThan(-1);
-    const own = heaviest(FRAME, "@media (max-width: 1279px) and (pointer: fine)", element);
+    const own = heaviest(FRAME, `${COMPACT} and (pointer: fine)`, element);
     expect(own).toBeGreaterThanOrEqual(floor);
   });
 

@@ -76,7 +76,7 @@ Upstream's forms, such as the delivery settings form and the artifacts widget's 
 
 **FM4** A `packages/ui` field's text is 14 px, and 16 px on a coarse pointer (`pointer-coarse:text-base`), so a phone does not zoom in on it; the class is the component's own, since a registry consumer has no app stylesheet. Pages: every page with a field. Check: `packages/ui/src/ui/input.test.tsx`, `packages/ui/src/ui/textarea.test.tsx` and `packages/ui/src/ui/combobox.test.tsx`.
 
-**FM14** Upstream's unlayered rule sets every `input`, `select` and `textarea` a reader types or picks in to 16 px below 1280 px at any pointer, except each `select` and `textarea` in the new issue page's header (`[data-issue-page] [data-issue-header]`) outside a menu or dialog. Pages: every page with a field. Check: reviewer, on upstream's first `@media (max-width: 1279px)` rule in `packages/dispatch/web/src/styles.css`.
+**FM14** Upstream's unlayered rule sets every `input`, `select` and `textarea` a reader types or picks in to 16 px below 1280 px, except each `select` and `textarea` in the issue header (`[data-issue-page] [data-issue-header]`, a reader's opt-in) outside a menu or dialog. Pages: every page with a field. Check: reviewer, on upstream's first `@media (width < 80rem)` rule in `packages/dispatch/web/src/styles.css`.
 
 **FM15** The document editor's comment and reply boxes keep 12 px: their library's class rule outranks the 16 px floor of FM14. Pages: every page with a field. Check: reviewer, on the `.mark-popover-textarea` rule in `packages/proof-editor/src/lib.css`.
 

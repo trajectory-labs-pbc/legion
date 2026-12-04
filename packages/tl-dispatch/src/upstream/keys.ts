@@ -6,6 +6,7 @@ export type {
   Keymap,
   KeymapOptions,
   KeymapScope,
+  ShortcutEffect,
 } from "@upstream-dispatch/features/shell/keymap";
 export {
   appKeymap,

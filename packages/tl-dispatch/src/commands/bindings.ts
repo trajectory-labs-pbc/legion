@@ -31,6 +31,7 @@ function bindingsOf(spec: CommandSpec, gate: () => boolean = () => true): KeyBin
     id,
     keys: own,
     label: spec.label,
+    effect: spec.effect,
     // The engine runs a binding only once its `when` holds, which is `canRun`.
     run: () => spec.run(),
     when: () => canRun(spec) && gate(),

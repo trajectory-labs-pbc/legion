@@ -5,12 +5,14 @@ import { Checkbox } from "@legion/ui/ui/checkbox";
 import { Heading, HeadingSection, SurfaceTitle } from "@legion/ui/ui/heading";
 import { Input } from "@legion/ui/ui/input";
 import { Label } from "@legion/ui/ui/label";
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type ReactNode, type Ref, useEffect, useId, useRef } from "react";
 import { WriteFailure } from "@/data/write-failure";
 import { apiErrorMessage } from "@/upstream/api";
 import {
   ACT_AS_YOU,
+  BOX_SIGN_IN_APPROVE,
   machineName,
+  shortThumbprint,
   signInScopeChoice,
   signInScopeStartsTicked,
   signInScopes,
@@ -20,13 +22,42 @@ import { useDocumentTitle } from "@/upstream/shell";
 import { type ApprovalButton, DecisionButtons } from "./decision-buttons";
 import { MachineLogins } from "./machine-logins";
 import { RecordFacts } from "./record-facts";
-import { useMachineLogin } from "./use-machine-login";
+import { isBoxApprove, useMachineLogin } from "./use-machine-login";
 
 /** A Dispatch sign-in's scopes: those it asked for, and those this page approved, null where it
  *  approved none here. */
 interface SignIn {
   readonly asked: readonly string[];
   readonly approved: readonly string[] | null;
+}
+
+/** A scope's box, described by what the scope allows. */
+function ScopeCheckbox({
+  allows,
+  checked,
+  label,
+  onCheckedChange,
+}: {
+  allows: string;
+  checked: boolean;
+  label: string;
+  onCheckedChange: (checked: boolean) => void;
+}): ReactNode {
+  const id = useId();
+  return (
+    <div>
+      <Label>
+        <Checkbox aria-describedby={id} checked={checked} onCheckedChange={onCheckedChange} />
+        {label}
+      </Label>
+      <p
+        className={textVariants({ className: "mt-1 ml-6", size: "caption", tone: "muted" })}
+        id={id}
+      >
+        {allows}
+      </p>
+    </div>
+  );
 }
 
 /** What a pending Dispatch sign-in asks its person to decide: a box for each scope it asked for,
@@ -40,7 +71,6 @@ function SignInConsent({
   onTickedChange: (scopes: readonly string[]) => void;
   ticked: readonly string[];
 }): ReactNode {
-  const id = useId();
   return (
     <div className="space-y-3">
       {asked.length === 0 ? (
@@ -50,34 +80,23 @@ function SignInConsent({
           <legend className={textVariants({ weight: "medium" })}>
             What this session or tool may do
           </legend>
-          {asked.map((scope, index) => {
+          {asked.map((scope) => {
             const choice = signInScopeChoice(scope);
             return (
-              <div key={scope}>
-                <Label>
-                  <Checkbox
-                    aria-describedby={`${id}-${index}`}
-                    checked={ticked.includes(scope)}
-                    onCheckedChange={(checked) =>
-                      onTickedChange(
-                        checked ? [...ticked, scope] : ticked.filter((held) => held !== scope)
-                      )
-                    }
-                  />
-                  {choice?.label ?? scope}
-                </Label>
-                <p
-                  className={textVariants({
-                    className: "mt-1 ml-6",
-                    size: "caption",
-                    tone: "muted",
-                  })}
-                  id={`${id}-${index}`}
-                >
-                  {choice?.allows ??
-                    "This page does not know what this scope allows: tick it only if you do."}
-                </p>
-              </div>
+              <ScopeCheckbox
+                allows={
+                  choice?.allows ??
+                  "This page does not know what this scope allows: tick it only if you do."
+                }
+                checked={ticked.includes(scope)}
+                key={scope}
+                label={choice?.label ?? scope}
+                onCheckedChange={(checked) =>
+                  onTickedChange(
+                    checked ? [...ticked, scope] : ticked.filter((held) => held !== scope)
+                  )
+                }
+              />
             );
           })}
         </fieldset>
@@ -153,12 +172,36 @@ function Decision(facts: DecisionFacts): ReactNode {
   );
 }
 
+/** How a box-approve request ended, by its state. The box is signed in already: the decision
+ *  says only whether its sign-in holds approve. */
+const BOX_APPROVE_ENDS: Readonly<Record<string, string>> = {
+  approved:
+    "Approved. This box sign-in was given approve, which it keeps until the sign-in is revoked in Settings.",
+  denied: "Denied. This request granted no approve scope.",
+  expired: "This request expired before anyone decided it.",
+  revoked: "This box sign-in was revoked.",
+};
+
+/** A decision in place of the buttons; it takes the focus from the button that made it. */
+function Outcome({ children, ref }: { children: ReactNode; ref: Ref<HTMLDivElement> }): ReactNode {
+  return (
+    <div
+      className="rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      ref={ref}
+      tabIndex={-1}
+    >
+      {children}
+    </div>
+  );
+}
+
 /** The code form's failure line, which the code field names as its description. */
 const CODE_ERROR = "machine-code-error";
 
 /** The person types the code a machine printed, then approves or denies that machine's login.
  *  A Dispatch sign-in is decided here too: its boxes start ticked for the asked scopes the page
- *  knows but `p0`, and Approve sends only ticked scopes the record asked for. */
+ *  knows but `p0`, and Approve sends only ticked scopes the record asked for. So is a box-approve
+ *  request, whose one box, approve, starts unticked. */
 export function MachineLoginPage(): ReactNode {
   const {
     code,
@@ -176,13 +219,20 @@ export function MachineLoginPage(): ReactNode {
   } = useMachineLogin();
   useDocumentTitle("Machine logins · Dispatch");
   const asked = view === undefined ? null : signInScopes(view.record);
+  const boxApprove = view !== undefined && isBoxApprove(view.record);
   const ticked = tickedByPerson ?? asked?.filter(signInScopeStartsTicked) ?? [];
   const approval: ApprovalButton = {
     error: approve.error,
     isError: approve.isError,
     isPending: approve.isPending,
     mutate: () =>
-      approveWith(asked === null ? null : ticked.filter((scope) => asked.includes(scope))),
+      approveWith(
+        boxApprove
+          ? ticked.filter((scope) => scope === BOX_SIGN_IN_APPROVE.id)
+          : asked === null
+            ? null
+            : ticked.filter((scope) => asked.includes(scope))
+      ),
   };
   const codeField = useRef<HTMLInputElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -254,21 +304,39 @@ export function MachineLoginPage(): ReactNode {
           <Card className="px-4" ref={card}>
             {/* The login's own heading ranks under the section's. */}
             <HeadingSection>
-              <RecordFacts record={view.record} signIn={asked !== null} />
+              <RecordFacts
+                boxKey={
+                  boxApprove && typeof view.record.thumbprint === "string"
+                    ? shortThumbprint(view.record.thumbprint)
+                    : null
+                }
+                record={view.record}
+                signIn={asked !== null}
+              />
             </HeadingSection>
             {asked !== null && view.record.state === "pending" ? (
               <SignInConsent asked={asked} onTickedChange={tick} ticked={ticked} />
             ) : null}
-            {view.record.state === "expired" ? (
+            {boxApprove && view.record.state === "pending" ? (
+              <ScopeCheckbox
+                allows={BOX_SIGN_IN_APPROVE.allows}
+                checked={ticked.includes(BOX_SIGN_IN_APPROVE.id)}
+                label={BOX_SIGN_IN_APPROVE.label}
+                onCheckedChange={(checked) => tick(checked ? [BOX_SIGN_IN_APPROVE.id] : [])}
+              />
+            ) : null}
+            {boxApprove && view.record.state !== "pending" ? (
+              <Outcome ref={result}>
+                <p className={textVariants({ weight: "medium" })}>
+                  {BOX_APPROVE_ENDS[view.record.state]}
+                </p>
+              </Outcome>
+            ) : view.record.state === "expired" ? (
               <p className={textVariants({ weight: "medium" })}>
                 This login expired before anyone decided it.
               </p>
             ) : view.decided !== null ? (
-              <div
-                className="rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-                ref={result}
-                tabIndex={-1}
-              >
+              <Outcome ref={result}>
                 <Decision
                   credentialId={view.decided.credential_id}
                   event={view.decided.event}
@@ -285,7 +353,7 @@ export function MachineLoginPage(): ReactNode {
                         }
                   }
                 />
-              </div>
+              </Outcome>
             ) : view.record.state === "pending" ? (
               <DecisionButtons
                 approve={approvable ? approval : undefined}

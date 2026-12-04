@@ -54,7 +54,13 @@ export function keyChecker(held: readonly string[] = []): Keymap {
   });
   for (const [index, keys] of held.entries()) {
     keymap.register("global", [
-      { id: `held-${index}`, keys: asMatched(keys), label: keys, run: NOTHING },
+      {
+        id: `held-${index}`,
+        keys: asMatched(keys),
+        label: keys,
+        effect: "moves nothing",
+        run: NOTHING,
+      },
     ]);
   }
   return keymap;
@@ -74,7 +80,7 @@ export function malformed(keys: string): string | undefined {
 export function refuses(checker: Keymap, keys: string): boolean {
   try {
     checker.register("global", [
-      { id: "probe", keys: asMatched(keys), label: keys, run: NOTHING },
+      { id: "probe", keys: asMatched(keys), label: keys, effect: "moves nothing", run: NOTHING },
     ])();
     return false;
   } catch {
