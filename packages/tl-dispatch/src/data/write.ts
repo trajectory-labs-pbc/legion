@@ -83,9 +83,10 @@ function curable(error: Error): boolean {
 
 /**
  * One write through upstream's keyed write. Its patches cancel their keys' reads in flight and
- * stand in while it is out; reads asked meanwhile wait (upstream's `holdBackReads`). Once it ends
- * either way its keys are read again, which puts the server's state back after a failure without
- * undoing another write of the same key; a key that held nothing before a failed press holds
+ * stand in while it is out; a read asked meanwhile, a poll's or a live event's included, waits
+ * (upstream's `holdBackReads`). Once it ends either way its keys are read again, and after a
+ * failure so is a key no view reads; this puts the server's state back without undoing another
+ * write of the same key. A key that held nothing before a failed press holds
  * nothing again, unless a newer press wrote it since.
  */
 export function useWrite<TData, TVariables = void>(

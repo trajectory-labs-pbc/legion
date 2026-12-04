@@ -315,7 +315,7 @@ test("below 1024 px a row is read in the list's place, under a way back to it, a
 
   // Enter opens the focused row, and the focus rests on its scroller; under a mouse the way back
   // keeps its own 28 px. j moves to the next row there, and Escape brings the list back on it
-  // (LR3); the bar's Next and Previous move by pointer.
+  // (IV13, IV14); the bar's Next and Previous move by pointer.
   await page.setViewportSize({ height: 900, width: 900 });
   await runner().focus();
   await page.keyboard.press("Enter");

@@ -172,7 +172,9 @@ export function inboxList({
 
 /**
  * The Inbox's list for its address: the asks, and the reader's threads where the list holds
- * them. The Dismissed view, which is paged, comes with the list's paging.
+ * them. The Dismissed view, which is paged, comes with the list's paging. Its search narrows the
+ * rows the list already holds and starts no read; setting `?agent=` or `?section=needs-you` turns
+ * the threads read off and starts no new read, so the rows stay (ES5).
  */
 export function useInboxList(address: InboxListAddress): Read<InboxList> {
   const session = useSession();

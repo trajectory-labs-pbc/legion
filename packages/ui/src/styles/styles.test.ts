@@ -684,9 +684,15 @@ function heightTokens(css: string): Record<string, number | string> {
 describe("the theme's heights", () => {
   it("are a table row, a small control, a list row of 36 px and of 56 px, a sidebar row and a bar", async () => {
     expect(heightTokens(globalsText)).toEqual(HEIGHTS);
-    const css = (await tailwind(globalsText)).build(["h-list-row-1", "h-list-row-2"]);
-    expect(css).toContain("height: calc(var(--spacing) * 9)");
-    expect(css).toContain("height: calc(var(--spacing) * 14)");
+    const css = (await tailwind(globalsText)).build([
+      "h-list-row-1",
+      "h-list-row-2",
+      "h-sidebar-row",
+      "h-bar",
+    ]);
+    for (const steps of [9, 14, 7, 11]) {
+      expect(css).toContain(`height: calc(var(--spacing) * ${steps})`);
+    }
   });
 
   it("fail the check without the two-line row, or with a third list row", () => {

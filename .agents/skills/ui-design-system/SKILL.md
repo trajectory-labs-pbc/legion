@@ -10,9 +10,11 @@ tl-dispatch follows Linear's layout and interaction as closely as the theme allo
 ## How the rules are written
 
 - Each rule has an ID and one home: the reference that states it. Another file cites the ID and never states the rule again. A reviewer cites the ID of each rule a change breaks.
-- A rule names the Linear surface it comes from where it has one, the pages it applies to when it does not hold on every page, and its check.
+- The references hold the standing rules. A standing rule holds on code in the tree, names a check that exists, and has at most 60 words, its check included.
+- `references/build-list.md` holds the rules for parts that are not built yet, by part. When a part and its test land, its rules move to their reference, under the same IDs. `packages/tl-dispatch/tests/rule-shape.test.ts` holds the cap, the checks that exist and the one home.
+- A rule names the Linear surface it comes from where it has one, the pages it applies to when it does not hold on every page the fork draws, and its check.
 - The check names the cheapest layer that holds the rule first, in this order: the type check (`tsc`), the lint (`bun run lint`), a test, and last a reviewer. When a small test can hold a rule, the test comes with the rule.
-- A check marked (new) is a test that does not exist yet: write it with the first change that needs it, and until then a reviewer holds the rule. `rg -F '(new)' .agents/skills` lists every test owed.
+- A test that a standing rule needs and does not have is in the build list's "Owed tests". Write it with the first change that needs it; until then a reviewer holds the rule.
 - A retired ID is never used again.
 
 ## Read first
@@ -23,6 +25,7 @@ tl-dispatch follows Linear's layout and interaction as closely as the theme allo
 - `references/surfaces-and-type.md` when you choose a surface, a border, a height, a spacing or a type style (SU, TY).
 - `references/records-and-status.md` when you build a record's page, a peek, a property, a status, a priority or a form (IV, SP, IE, FM).
 - `references/keyboard-and-feedback.md` when you add a key, a menu, a cursor, a pointer target, an empty state, an error state, a toast, motion or focus (KB, CX, PT, ES, ER, TO, MO, FO).
+- `references/build-list.md` when you build a part that is not built yet: it holds that part's rules and the tests owed.
 - `.agents/skills/commands/SKILL.md` for how keys, buttons and menu rows read the command catalog.
 - `.agents/skills/react-quality/SKILL.md` for the code bar of each component.
 
@@ -45,16 +48,17 @@ Check the change against these rules first; they are the ones a change breaks mo
 - Type from the recipes, heading levels from nesting, and `Text` as one run: TY4, TY12, TY13.
 - Values through value parts, and missing values as the part draws them: VA1, VA2.
 - One filled button, and a tooltip on each icon-only button: CP12, KB6.
-- Loading, empty and error states: ES1, ES4, ER1.
+- Loading, empty and error states: ES1, ES4, ES7, ER1.
 - The right surface for the task: SU7.
 - Keys from the catalog, Escape closes, focus shows: KB2, FO1, FO3.
 - No shadow at rest, no coloured stripe: SU1, SU2.
-- Rows, the highlight and the selection: LR1, LR3, LR5.
-- Long values bound, no sideways scroll: TY15, FR4.
+- Rows, the reading pane and the select box: LR1, IV8, IV12 to IV14, LR6.
+- Long values bound, no sideways scroll and no clip: TY15, FR18, FR19.
 - Each fact once, and the page reads at a glance: FR12, FR13.
-- Writes through `useWrite`, with Undo or a question: IE5.
+- Writes through `useWrite`, with Undo or a question: IE5 to IE8.
 - The part is in the right package and layer: CP4, CP5.
 - A light and a dark screenshot of each page the change draws.
+- Each rule a reviewer alone holds: `rg 'Check: reviewer' .agents/skills/ui-design-system/references`.
 
 ## Checks
 

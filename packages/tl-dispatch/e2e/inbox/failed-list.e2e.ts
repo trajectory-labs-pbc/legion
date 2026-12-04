@@ -1,5 +1,5 @@
 // Check the new Inbox's failed list in a real layout: a refusal that answers its Retry hands the
-// focus to the failure's title (ER4), and the title's focus ring stays inside the heading, whose
+// focus to the failure's title (ER9), and the title's focus ring stays inside the heading, whose
 // `truncate` hides what overflows it (FO1). The test DOM does no layout, so only a browser shows
 // the ring. It keeps the focused title's screenshots, light and dark (test-results, which CI
 // uploads).

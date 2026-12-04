@@ -61,7 +61,8 @@ function DropdownMenuGroup(props: MenuPrimitive.Group.Props) {
 
 // Only a row's leading element (an icon, or an avatar, dot or image in its place) is marked
 // inline-start. A marked row or a checkbox row gives every unmarked row and label in its menu the
-// icon's room; a mark elsewhere drops a plain row's room.
+// icon's room; an unmarked leading element gives none, and a mark elsewhere drops a plain row's
+// room.
 const ICON_ROOM_CLASS =
   "in-[[role=menu]:has([data-icon=inline-start],[role=menuitemcheckbox])]:not-has-[[data-icon=inline-start]]:ps-8";
 

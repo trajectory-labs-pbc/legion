@@ -103,7 +103,7 @@ async function drawAnswered(path: string, answers: Parameters<typeof inboxReads>
   await screen.findByRole("heading", { name: "Inbox" });
   // Every read lands inside `act`.
   await waitFor(() => client.isFetching() === 0);
-  // A skeleton that showed holds the rows a while after the reads (ES4).
+  // A skeleton that showed holds the rows a while after the reads (ES7).
   await waitFor(() => screen.queryByRole("status", { name: "Loading your inbox" }) === null);
   return { asked, client, move };
 }
