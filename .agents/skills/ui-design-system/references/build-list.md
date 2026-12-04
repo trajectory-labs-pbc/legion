@@ -22,7 +22,7 @@ The view header taking over the row that holds Show sidebar; today that row is t
 
 ## List keys and the shared highlight
 
-One highlight and the keys that move and open it, shared by every list; no fork list uses them, since the Inbox's list drives a reading pane (IV8). A shared list-keys test moves LR3 and LR18 back.
+One highlight and the keys that move and open it, shared by every list; no fork list uses them, since the Inbox's list drives a reading pane (IV8), and opens a row by IV12 and IV15. A shared list-keys test moves LR3 and LR18 back.
 
 **LR3** One highlight per list, shared by the pointer and the keyboard. `j` or `↓` and `k` or `↑` move it; the pointer moves it on hover. The highlighted row is `bg-secondary`. No row is highlighted when the list opens. The highlight follows the record id through a refetch, not the row's position. A list that drives a reading pane, as the Inbox does, has no such highlight, because hover must not change the open row (IV8). Linear: list navigation. Check: (new) the shared list-keys test, with a refetch that adds a row above the highlighted one.
 

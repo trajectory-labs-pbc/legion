@@ -22,6 +22,8 @@ A record is an issue, a document, an agent, a priority, a machine or a broadcast
 
 **IV14** In the list's place, Escape, the way back or the browser's Back brings the list back with the focus on the row last read; Escape in a text box or on a control in the row first takes the focus out of it. Pages: Inbox. Check: `inbox-preview.e2e.ts`; `src/features/inbox/list.test.tsx`.
 
+**IV15** From 1024 px, a click on an Inbox row, or Enter on a row other than an open ask, shows that row in the pane (IV8). Pages: Inbox. Check: INB-6 and INB-48 for a click; reviewer for Enter, which the row's button turns into a click.
+
 ## Status and priority (SP)
 
 **SP1** A status shows as one 14 px glyph (`StateGlyph`; `size-3.5`, and `size-4` in the properties panel) whose shape follows the lifecycle (SP8). Linear: workflow status icons. Pages: every list, board, peek and record of an issue. Check: `packages/ui/src/components/state-glyph/state-glyph.test.tsx`; reviewer.
