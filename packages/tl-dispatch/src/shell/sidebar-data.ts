@@ -19,6 +19,7 @@ import {
 import { useAddress } from "@/navigation/hooks";
 import { pathUnder } from "@/navigation/path";
 import type { RoutePath } from "@/navigation/routes";
+import { useFlag } from "@/stores/flags";
 import { useInboxRowCount } from "./inbox-count";
 import { type PageLayout, useCurrentRoute } from "./page-layout";
 import type { RowCount } from "./row-count";
@@ -118,14 +119,15 @@ export function useSidebarData(user: Pick<AuthenticatedUser, "kind">): SidebarDa
   const pinnedAgents = usePinnedAgentRows();
   const pinnedIssues = usePinnedIssues();
   const projects = useProjects();
+  const issuesShown = useFlag("new-issues");
+  const listed = (name: NavName) =>
+    (name !== "settings" || user.kind === "user") && (name !== "issues" || issuesShown);
   return {
-    destinations: NAV_NAMES.filter((name) => name !== "settings" || user.kind === "user").map(
-      (name) => {
-        const { label, icon, route, members = [] }: NavDestination = NAV_DESTINATIONS[name];
-        const current = [route, ...members].some((page) => pathUnder(page.path, pathname));
-        return { name, label, icon, page: route, current, count: counts[name] };
-      }
-    ),
+    destinations: NAV_NAMES.filter(listed).map((name) => {
+      const { label, icon, route, members = [] }: NavDestination = NAV_DESTINATIONS[name];
+      const current = [route, ...members].some((page) => pathUnder(page.path, pathname));
+      return { name, label, icon, page: route, current, count: counts[name] };
+    }),
     pinnedAgents: {
       rows: pinnedAgents?.map((agent) => ({
         ...agent,

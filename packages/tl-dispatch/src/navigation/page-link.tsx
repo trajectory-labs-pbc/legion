@@ -10,7 +10,7 @@ import {
 import { Link, Navigate } from "react-router-dom";
 import { usePrefetchClient } from "@/data/prefetch";
 
-import { type PageSearch, type Prefetch, pageHref, type RoutePath } from "./page-route";
+import { type PageSearchInput, type Prefetch, pageHref, type RoutePath } from "./page-route";
 import { fillPath, isParamsOf, type ParamsProp } from "./path";
 import { useRouteTree } from "./route-tree";
 
@@ -59,7 +59,7 @@ function usePrefetchIntent(reads: (() => readonly Prefetch[]) | undefined): Pref
 type PageLinkProps<Path extends string, Search extends string> = Omit<ComponentProps<"a">, "href"> &
   ParamsProp<Path> & {
     page: RoutePath<Path, Search>;
-    search?: PageSearch<Search>;
+    search?: PageSearchInput<Search>;
     replace?: boolean;
   };
 
@@ -118,6 +118,6 @@ export function Redirect<Path extends string, Search extends string>({
   page,
   params,
   search,
-}: ParamsProp<Path> & { page: RoutePath<Path, Search>; search?: PageSearch<Search> }) {
+}: ParamsProp<Path> & { page: RoutePath<Path, Search>; search?: PageSearchInput<Search> }) {
   return <Navigate replace to={pageHref(page, params, search)} />;
 }

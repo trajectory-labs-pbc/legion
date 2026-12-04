@@ -133,7 +133,7 @@ describe("upstream's shell keys", () => {
       .filter((registration) => registration.scope === "global")
       .map((registration) => registration.keys);
     // The frame's own: `[` folds the sidebar beside Shift+S, and the G chords upstream has not.
-    const own = ["[", "g o", "g e", "g l", "g m", "g n"];
+    const own = ["[", "g o", "g e", "g l", "g m", "g n", "g u"];
     const catalog = appCatalog
       .commandsOf("global")
       .flatMap((command) => command.keys ?? [])

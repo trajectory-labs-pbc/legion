@@ -4,6 +4,7 @@ import { screen } from "@testing-library/react";
 import { useState } from "react";
 import { NAV_DESTINATIONS, type NavName } from "@/commands/destinations";
 import { ErrorIcon } from "@/commands/icons";
+import { FLAG_IDS, useFlags } from "@/stores/flags";
 import type { AuthenticatedUser, InboxRow } from "@/upstream/contract";
 import { inboxQuery } from "@/upstream/queries";
 import { pages, renderApp } from "../../tests/app";
@@ -154,6 +155,14 @@ describe("the sidebar", () => {
     for (const { row } of rows) expect(row.className).toContain("h-control-sm");
   });
 
+  test("lists Issues after the Inbox only while the New Issues flag is on", () => {
+    const labels = () => rowsOf(mount("/")).map((row) => row.label);
+    expect(labels()).not.toContain("Issues");
+    for (const view of mounted.splice(0)) view.unmount();
+    useFlags.getState().turn("new-issues", true);
+    expect(labels().slice(0, 2)).toEqual(["Inbox", "Issues"]);
+  });
+
   test("shows no key at rest: a row's G chord is in its tooltip", async () => {
     const container = mount("/");
     expect(container.querySelectorAll("kbd")).toHaveLength(0);
@@ -214,6 +223,8 @@ describe("the sidebar", () => {
   });
 
   test("each page the fork draws but not-found marks one destination row; one with none of its own marks its owner's", () => {
+    // Every flag on, so each flagged page's row is drawn.
+    for (const id of FLAG_IDS) useFlags.getState().turn(id, true);
     const drawn = pages.filter((page) => page.server === "fork" && page.id !== "not-found");
     const lit: Record<string, (string | undefined)[]> = {};
     for (const page of drawn) {

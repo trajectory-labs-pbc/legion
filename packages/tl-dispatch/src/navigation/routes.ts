@@ -57,6 +57,23 @@ export const routes = {
     list: routePath({ path: "/machines" }),
     machine: routePath({ path: "/machines/:machine" }),
   },
+  issues: {
+    // The fork's own page: the view, each filter (a key per value) and the display choices.
+    list: routePath({
+      path: "/issues",
+      search: [
+        "view",
+        "project",
+        "status",
+        "priority",
+        "label",
+        "assignee",
+        "pinned",
+        "group",
+        "order",
+      ],
+    }),
+  },
   issue: {
     issue: routePath({ path: "/issues/:key/*" }),
   },

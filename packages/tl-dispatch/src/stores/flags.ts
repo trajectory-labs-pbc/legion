@@ -15,6 +15,10 @@ export const FLAGS = {
     label: "New Inbox",
     description: "The rebuilt Inbox in place of upstream's.",
   },
+  "new-issues": {
+    label: "New Issues",
+    description: "An Issues page that lists the open issues of every project.",
+  },
 } as const satisfies Record<string, { label: string; description: string }>;
 
 export type FlagId = keyof typeof FLAGS;

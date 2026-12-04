@@ -4,6 +4,7 @@ import {
   AgentIcon,
   DeliveryIcon,
   InboxIcon,
+  IssuesIcon,
   MachinesIcon,
   PipelineIcon,
   PrioritiesIcon,
@@ -29,6 +30,8 @@ export interface NavDestination {
 /** The sidebar's destinations by name, in the sidebar's order. */
 export const NAV_DESTINATIONS = {
   inbox: { route: routes.inbox.home, label: "Inbox", icon: InboxIcon, key: "i" },
+  // Listed only while the New Issues flag is on.
+  issues: { route: routes.issues.list, label: "Issues", icon: IssuesIcon, key: "u" },
   agents: { route: routes.agents.list, label: "Agents", icon: AgentIcon, key: "a" },
   priorities: {
     route: routes.priorities.list,

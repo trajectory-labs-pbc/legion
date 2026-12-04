@@ -18,6 +18,14 @@ describe("the flags", () => {
     expect(stored()).toEqual({ state: { set: { "new-inbox": false } }, version: 1 });
   });
 
+  test("the New Issues flag is off until this browser turns it on, apart from the Inbox's", () => {
+    const { result } = renderHook(() => useFlag("new-issues"));
+    expect(result.current).toBe(false);
+    act(() => useFlags.getState().turn("new-issues", true));
+    expect(result.current).toBe(true);
+    expect(useFlags.getState().set["new-inbox"]).toBeUndefined();
+  });
+
   test("a choice another tab makes shows in this one", () => {
     window.localStorage.setItem(
       KEY,
