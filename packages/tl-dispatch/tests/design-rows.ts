@@ -1,7 +1,7 @@
 import { beforeAll, expect, test } from "bun:test";
 import type { DesignViolation } from "@legion/ui/test/design-rules";
 import type { SourceFile } from "@legion/ui/test/source";
-import { designViolations } from "./design";
+import { designViolations } from "./design-rules";
 
 /** A control a rule refuses: its file's extension, its text and a part of the rule's message. */
 export type RefusedControl = readonly [string, string, string];

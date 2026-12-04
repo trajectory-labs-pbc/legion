@@ -6,7 +6,7 @@ import { NAV_DESTINATIONS, type NavName } from "@/commands/destinations";
 import type { AuthenticatedUser, InboxRow } from "@/upstream/contract";
 import { inboxQuery } from "@/upstream/queries";
 import { pages, renderApp } from "../../tests/app";
-import { compiledDeclarations } from "../../tests/design";
+import { compiledDeclarations } from "../../tests/design-rules";
 import { INBOX_TWO_FOR_READER, inboxReads, type ReadAnswer, unasked } from "../../tests/inbox";
 import {
   answerShellReads,

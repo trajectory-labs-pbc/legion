@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { declarationProblems, RULES, themeTokens } from "@legion/ui/test/design-rules";
-import { compiledDeclarations, designViolations } from "./design";
 import { EXEMPT } from "./design-config";
 import { type AllowedControl, controlTests, type RefusedControl } from "./design-rows";
+import { compiledDeclarations, designViolations } from "./design-rules";
 import { sourceFiles } from "./source";
 
 const REFUSED: readonly RefusedControl[] = [
@@ -1115,8 +1115,7 @@ describe("design rules", () => {
     const clean: string[] = [];
     for (const path of Object.keys(EXEMPT)) {
       const file = files.get(path);
-      if (file === undefined || (await designViolations([file], { exempt: {} })).length === 0)
-        clean.push(path);
+      if (file === undefined || (await designViolations([file], {})).length === 0) clean.push(path);
     }
     expect(clean).toEqual([]);
   });

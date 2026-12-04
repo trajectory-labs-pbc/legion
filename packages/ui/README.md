@@ -119,5 +119,3 @@ an app that adds or renames a token alias in its own theme compiles them again f
   each row fill, and of a neutral bar against its track, on the card and beside the status
   colours, which it stays quieter than. Last, it checks that each heading and text recipe sets its
   wrap class and no `whitespace-*` class, and keeps every class beside `truncate`.
-- `src/test/design-rules.ts` holds the design rules that both this package and the app run.
-  `tests/design-rules.test.ts` runs, over this package's sources, the rules that hold in both.

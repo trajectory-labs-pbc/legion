@@ -80,14 +80,12 @@ export const RULES = {
     "a part of a list row takes no height class but the row tokens: `h-list-row-1` or `h-list-row-2` (a glyph or an avatar keeps its `size-N`)",
   type: "type comes from `Heading` and `textVariants`: no raw size, weight, leading, tracking, uppercase or lowercase class",
   wrap: "the recipes set the wrap and the root the smoothing: no `text-wrap*` property or font smoothing in a class, a style or a stylesheet; set the wrap mode with `whitespace-*` or `truncate`",
-  upstreamTheme: "raw colour: upstream's theme roles are Tailwind palette classes; use the tokens",
   network:
-    "the network is the data layer's: only its door (the app's `src/data` and the seam) calls `fetch` or opens a `WebSocket` or an `EventSource`",
-  storage:
-    "only the storage door (the app's `src/stores` and `src/browser/storage.ts`) reads or writes the browser's storage",
-  unload: "only the browser door (the app's `src/browser`) sets the unload prompt",
+    "the network is the data layer's: only `src/data` and the seam call `fetch` or open a `WebSocket` or an `EventSource`",
+  storage: "only `src/stores` and `src/browser/storage.ts` read or write the browser's storage",
+  unload: "only `src/browser` sets the unload prompt",
   dialog: "no native dialog: ask the reader with an `AlertDialog`",
-  session: "only the session door (the app's `src/data/session.ts`) reads the signed-in person",
+  session: "only `src/data/session.ts` reads the signed-in person",
   globalAlias:
     "name the browser's globals through `window`, `self` or `globalThis`, so the door rules see them",
   stripe: "no coloured left border: a left edge takes the neutral border colour (rule SU2)",
@@ -103,8 +101,7 @@ export const RULES = {
     "spacing is a step of the spacing scale: no arbitrary margin, padding, gap or space (rule TY2)",
   format:
     "only `packages/ui/src/lib/format.ts` calls `Intl` or a locale or date-to-text method such as `toLocaleString` (rule VA1)",
-  clipboard:
-    "only the browser door (the app's `src/browser`) writes the clipboard, through one helper (rule VA5)",
+  clipboard: "only `src/browser` writes the clipboard, through one helper (rule VA5)",
   nativeControl:
     "no `<button>` or `<select>` in the app, except as the element that a `render` prop draws: use `Button` or `Select` of `packages/ui` (rule CP3)",
 } as const;
@@ -609,16 +606,10 @@ const HIDDEN: Record<Hidden, string> = {
 function scriptViolations(
   file: SourceFile,
   source: ts.SourceFile,
-  upstreamThemeLines: readonly number[],
   stripes: StripeParts,
   { slotEdges = false, rows }: DesignContext
 ): DesignViolation[] {
-  const violations: DesignViolation[] = upstreamThemeLines.map((line) => ({
-    file: file.path,
-    line,
-    text: "import from upstream's theme",
-    rule: RULES.upstreamTheme,
-  }));
+  const violations: DesignViolation[] = [];
   const refuse = refuserOf(file, source, violations);
   const write: StyleWrite = (node, text, sets) => {
     const rule = typeof sets === "string" ? HIDDEN[sets] : styleRule(text, sets);
@@ -917,17 +908,6 @@ interface DesignContext {
   slotEdges?: boolean;
   /** The stylesheet the classes compile against, as the build compiles them. */
   stylesheet: string;
-  /** The package's own stylesheets, whose colours a class may name too. */
-  own?: readonly string[];
-  /** For one run's files, the lines of each file that import upstream's theme roles. */
-  upstreamThemeLines?: (files: readonly SourceFile[]) => (file: SourceFile) => readonly number[];
-  /** The files left out, by path, each with its reason. */
-  exempt?: Readonly<Record<string, string>>;
-}
-
-export interface DesignOptions {
-  /** The files left out, by path; the context's list unless a test passes another. */
-  exempt?: Readonly<Record<string, string>>;
 }
 
 /** The theme: its colours, and the only corners, layers and fade lengths a rule may name. */
@@ -936,20 +916,12 @@ const THEME = join(import.meta.dir, "../styles/theme.css");
 /** The design rules of a package: its compile, and every rule its files break. */
 export function designRules(context: DesignContext) {
   const compiledDeclarations = compilerOf(context.stylesheet);
-  const theme = themeTokens(
-    readFileSync(THEME, "utf8"),
-    ...(context.own ?? []).map((path) => readFileSync(path, "utf8"))
-  );
+  const theme = themeTokens(readFileSync(THEME, "utf8"));
 
   /** Every design rule the files break: classes compiled, stylesheets read, scripts parsed. */
-  async function designViolations(
-    files: readonly SourceFile[],
-    { exempt = context.exempt ?? {} }: DesignOptions = {}
-  ): Promise<DesignViolation[]> {
-    const checked = files.filter((file) => exempt[file.path] === undefined);
-    const stylesheets = checked.filter((file) => file.path.endsWith(".css"));
-    const scripts = checked.filter((file) => /\.[cm]?[jt]sx?$/.test(file.path));
-    const upstreamLines = context.upstreamThemeLines?.(files) ?? (() => []);
+  async function designViolations(files: readonly SourceFile[]): Promise<DesignViolation[]> {
+    const stylesheets = files.filter((file) => file.path.endsWith(".css"));
+    const scripts = files.filter((file) => /\.[cm]?[jt]sx?$/.test(file.path));
     const classes = await classViolations(scripts, theme, compiledDeclarations);
     const { stripes } = classes;
     const violations = [
@@ -958,7 +930,7 @@ export function designRules(context: DesignContext) {
       ...scripts.flatMap((file) => {
         const source = parseScript(file.path, file.text);
         return [
-          ...scriptViolations(file, source, upstreamLines(file), stripes, context),
+          ...scriptViolations(file, source, stripes, context),
           ...doorViolations(file, source, context.doors ?? {}),
           ...effectViolations(file, source),
         ];

@@ -58,7 +58,7 @@ Check the change against these rules first; they are the ones a change breaks mo
 
 ## Checks
 
-- `bun run test` in `packages/tl-dispatch`: the design-rule tests (the rules are in `packages/ui/src/test/design-rules.ts`), the layering test and the other tests each rule's check names.
+- `bun run test` in `packages/tl-dispatch`: the design-rule tests (`tests/design-rules.ts`), the layering test and the other tests each rule's check names.
 - `bun run lint` in each package: the Biome rules that a rule's check names.
-- `bun run test` in `packages/ui`: `packages/ui/src/styles/styles.test.ts`, whose checks `packages/ui/README.md` lists, and the design rules over the package's own files (`packages/ui/tests/design-rules.test.ts`). Run it after any change to `packages/ui`.
+- `bun run test` in `packages/ui`: `packages/ui/src/styles/styles.test.ts`, whose checks `packages/ui/README.md` lists. Run it after a token change.
 - A reviewer checks each rule that no test holds.
