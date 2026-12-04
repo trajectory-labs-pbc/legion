@@ -18,7 +18,7 @@ const paragraph = (text: string | RegExp) => (_: string, element: Element | null
   element?.tagName === "P" &&
   (typeof text === "string" ? element.textContent === text : text.test(element.textContent ?? ""));
 
-async function lookUp() {
+async function lookUp(recordFact = "worker-7.example.com") {
   const user = userEvent.setup();
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -31,7 +31,7 @@ async function lookUp() {
   await user.click(screen.getByLabelText("Code shown on the machine"));
   await user.paste("abcd1234");
   await user.click(screen.getByRole("button", { name: "Look up" }));
-  expect(await screen.findByText("worker-7.example.com")).toBeDefined();
+  expect(await screen.findByText(recordFact)).toBeDefined();
 }
 
 for (const [id, button, word] of [
@@ -150,3 +150,46 @@ test("MLD-07 a looked-up approved service's login says it starts worker pods as 
     getMachineLogins.mockRestore();
   }
 });
+
+for (const [id, state, message] of [
+  [
+    "MLD-08",
+    "approved",
+    "Approved. This box sign-in was given approve, which it keeps until the sign-in is revoked in Settings.",
+  ],
+  ["MLD-08", "denied", "Denied. This request granted no approve scope."],
+  ["MLD-08", "expired", "This request expired before anyone decided it."],
+  ["MLD-08", "revoked", "This box sign-in was revoked."],
+] as const) {
+  test(`${id} a box-approve request decided ${state} shows that and no decision buttons`, async () => {
+    const machine = "workstations@example-project.iam.gserviceaccount.com";
+    const lookup = spyOn(api, "lookupMachineCredential").mockResolvedValue(
+      pendingRecord({
+        decided:
+          state === "approved" || state === "denied"
+            ? { at: "2026-09-27T00:05:00Z", credential_id: null, event: state }
+            : null,
+        identifiers: [],
+        kind: "person_signin_approve",
+        lifetime_seconds: null,
+        machine_account: machine,
+        rules_version: "",
+        state,
+        thumbprint: "NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs",
+      })
+    );
+    const getMachineLogins = spyOn(api, "getMachineLogins").mockResolvedValue({ credentials: [] });
+    try {
+      await lookUp(machine);
+      expect(screen.getByText(message)).toBeInTheDocument();
+      expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Deny" })).not.toBeInTheDocument();
+      expect(screen.queryByText(paragraph(/^Credential /))).not.toBeInTheDocument();
+    } finally {
+      cleanup();
+      lookup.mockRestore();
+      getMachineLogins.mockRestore();
+    }
+  });
+}

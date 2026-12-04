@@ -1,7 +1,8 @@
-/* Outside any layer, as upstream's stylesheet is; each rule matches the one it answers, later. */
+/* Outside any layer, as upstream's stylesheet is; each rule matches the one it answers, later.
+   "Below 1280 px" is upstream's `(width < 80rem)`, 1280 px at a 16 px default font. */
 
 /* Below 1280 px upstream makes buttons and links inline 44 px boxes; the navigation keeps its own. */
-@media (max-width: 1279px) {
+@media (width < 80rem) {
   [data-slot="nav-surface"] :is(button, a:not(.prose a)) {
     display: revert-layer;
   }
@@ -9,7 +10,7 @@
 
 /* A list row's button keeps its own box below 1280 px: upstream's inline box would centre its
    lines and keep its end part off the row's right edge. Its 44 px floor stays for a finger. */
-@media (max-width: 1279px) {
+@media (width < 80rem) {
   [data-slot="list-row-content"] {
     display: revert-layer;
     align-items: revert-layer;
@@ -18,7 +19,7 @@
 
 /* Under a mouse the navigation, the panel's top row and the Inbox's reading pane, beside the list
    or in its place, keep their own size too. */
-@media (max-width: 1279px) and (pointer: fine) {
+@media (width < 80rem) and (pointer: fine) {
   [data-slot="list-row-content"],
   :is([data-slot="nav-surface"], [data-testid="panel-header"], [data-inbox-pane])
     :is(button, a:not(.prose a)) {
@@ -30,14 +31,14 @@
 /* A menu's entries share one height below 1280 px, where upstream floors a link at 44 px and
    leaves every other entry as it is: under a mouse the link keeps the entry's own height, and
    under a finger every entry takes the floor. */
-@media (max-width: 1279px) and (pointer: fine) {
+@media (width < 80rem) and (pointer: fine) {
   [data-slot="dropdown-menu-content"] a[role="menuitem"]:not(.prose a) {
     min-width: revert-layer;
     min-height: revert-layer;
   }
 }
 
-@media (max-width: 1279px) and (pointer: coarse) {
+@media (width < 80rem) and (pointer: coarse) {
   [data-slot="dropdown-menu-content"] [role="menuitem"] {
     min-height: calc(var(--spacing) * 11);
   }
@@ -50,7 +51,7 @@
 
 /* Beside the sidebar, upstream's folded margin sheet starts at the sidebar's edge, so its 64 px bar
    does not cover the sidebar's last rows. Open, it is a dialog over the whole page. */
-@media (min-width: 768px) and (max-width: 1279px) {
+@media (min-width: 48rem) and (width < 80rem) {
   :root:has([data-testid="sidebar"]) [data-testid="margin-sheet"][data-expanded="false"] {
     left: var(--sidebar-width);
   }

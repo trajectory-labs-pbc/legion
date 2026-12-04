@@ -77,7 +77,7 @@ describe("upstream's key registrations", () => {
         name: "global",
         parent: null,
         scope: "global",
-        commands: [{ name: "pick", label: "Pick", keys: ["o p"] }],
+        commands: [{ name: "pick", label: "Pick", effect: "moves nothing", keys: ["o p"] }],
       },
     ];
     const files = clashesWithUpstream(withOChord).map(
@@ -100,7 +100,7 @@ describe("upstream's key registrations", () => {
         name: "page",
         parent: "global",
         scope,
-        commands: [{ name: "act", label: "Act", keys: ["X"] }],
+        commands: [{ name: "act", label: "Act", effect: "moves nothing", keys: ["X"] }],
       },
     ];
     expect(clashesWithUpstream(ours("issue"), theirs)).toEqual(["page.act (X) and page.tsx:1 (x)"]);
@@ -116,7 +116,7 @@ describe("upstream's key registrations", () => {
         name: "inbox",
         parent: "global",
         scope: "inbox",
-        commands: [{ name: "next-row", label: "Next row", keys: ["j"] }],
+        commands: [{ name: "next-row", label: "Next row", effect: "moves nothing", keys: ["j"] }],
       },
     ];
     const readingPane = "../dispatch/web/src/features/inbox/ReadingPane.tsx";

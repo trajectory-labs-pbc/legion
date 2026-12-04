@@ -14,8 +14,8 @@ import type { Catalog, CommandSpecs } from "./schema";
 
 /**
  * Registers bindings with the app's key engine while mounted. The engine copies a binding's
- * label when it registers, so a new label registers the bindings again; runs and gates are read
- * live, as upstream's `useKeymap` reads them.
+ * label when it registers, so a new label registers the bindings again; runs, gates and effects
+ * are read live, as upstream's `useKeymap` reads them.
  */
 function useEngineBindings(scope: KeymapScope, bindings: readonly KeyBinding[]): void {
   const latest = useRef(bindings);
@@ -30,6 +30,9 @@ function useEngineBindings(scope: KeymapScope, bindings: readonly KeyBinding[]):
   useLayoutEffect(() => {
     const proxies = latest.current.map((binding, index) => ({
       ...binding,
+      get effect() {
+        return latest.current[index]?.effect ?? binding.effect;
+      },
       run: (event: KeyboardEvent) => latest.current[index]?.run(event),
       when: () => latest.current[index]?.when?.() !== false,
     }));
