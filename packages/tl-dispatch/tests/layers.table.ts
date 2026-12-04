@@ -184,6 +184,13 @@ export const LIBRARIES: readonly {
       "cn comes through packages/ui: merge with @legion/ui/lib/utils's cn, which knows the theme's token classes",
   },
   {
+    name: /^@legion\/ui\/test\//,
+    owners: [],
+    tests: true,
+    reason:
+      "the UI package's test helpers read files and run Tailwind's compiler: no file the app ships imports one",
+  },
+  {
     name: /^@legion\/ui\/components\/bars-glyph(\/|$)/,
     owners: ["src/parts/priority"],
     tests: false,
@@ -196,6 +203,13 @@ export const LIBRARIES: readonly {
     tests: false,
     reason:
       "only src/parts/needs-you draws AttentionMark, the one mark of what waits on the reader",
+  },
+  {
+    name: /^lucide-react$/,
+    owners: ["src/commands/icons.ts"],
+    tests: false,
+    reason:
+      "an icon comes from src/commands/icons.ts, which names it by what it means: add the meaning there",
   },
 ];
 

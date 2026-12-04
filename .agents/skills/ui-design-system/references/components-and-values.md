@@ -40,6 +40,10 @@ A part that `shadcn add` wrote keeps shadcn's props.
 
 **CP13** Icons come from `lucide-react` alone. A glyph it lacks is a part of `packages/ui` with the same stroke (`--icon-stroke`), as `StateGlyph` and `BarsGlyph` are. In a control an icon is `size-3`, `size-3.5` or `size-4`; SP1 sizes the status and priority glyphs and ES1 the icon of an empty view. One row holds one icon size. Check: reviewer.
 
+**CP19** An icon is named by what it means (`FilterIcon`, `RemoveIcon`), never by what it draws. A missing meaning goes in the icon module of the code that draws it (CP20); shadcn's files in `packages/ui/src/ui/` keep shadcn's glyphs. Check: reviewer.
+
+**CP20** A part or a block of `packages/ui` takes its icons from `packages/ui/src/lib/icons.ts`, and tl-dispatch from `src/commands/icons.ts`, the one file of the app that imports `lucide-react`. Check: Biome refuses a `lucide-react` import, or one of its subpaths, elsewhere in `packages/ui/src`, and the layering test's `library-owners` row elsewhere in tl-dispatch.
+
 ## Values (VA)
 
 A value is a part that shows one datum as text: a time, a count, a duration, an id.
@@ -50,4 +54,4 @@ A value is a part that shows one datum as text: a time, a count, a duration, an 
 
 **VA4** In a table, a number aligns right and text aligns left. TY7 gives the number its tabular figures, and its label keeps the text's figures. Check: reviewer.
 
-**VA5** A copy to the clipboard goes only through `src/browser`. Check: the design-rule tests.
+**VA5** A copy to the clipboard goes through one helper in `src/browser`, which shows the copy's toast (KB5) and says so when the browser refuses the clipboard. Check: the design-rule tests refuse the clipboard outside `src/browser`; `src/features/inbox/row-keys.test.tsx` for the refusal.

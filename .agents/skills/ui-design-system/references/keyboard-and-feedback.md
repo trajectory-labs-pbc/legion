@@ -16,7 +16,9 @@ Keys come from the command catalog (`.agents/skills/commands/SKILL.md`); this fi
 
 **KB8** A toast's Undo is the only undo. `$mod+z` stays the browser's in a field and has no app command; a global undo is later work. Linear: a global `$mod+z` undo. Check: reviewer.
 
-**KB12** A tooltip holds only what KB6 names, and may add a second form of a name the row shows (FR10), a destination's description (FR1) or a cut string's whole text (LR1). A fact the screen shows nowhere else goes on the page, or in a popover a click opens: touch screens and screen readers show no tooltip. Check: reviewer.
+**KB12** A tooltip holds only what KB6 names, and may add a second form of a name the row shows (FR10), a destination's description (FR1), a cut string's whole text (LR1) or the rest of a failure toast's note (TO1). Check: reviewer.
+
+**KB15** A fact the screen shows nowhere else goes on the page, or in a popover a click opens, never only in a tooltip (KB12): touch screens and screen readers show no tooltip. Check: reviewer.
 
 ## Context menus (CX)
 
@@ -94,11 +96,17 @@ A failed read draws through `ReadFailure`; a failed list through its own state w
 
 ## Toasts (TO)
 
-**TO1** A toast is one line in the bottom-right corner (the shell's status corner): an icon, the text, and at most one action. A reversible write offers Undo. A toast about a moved or created record links to it. Linear: toasts with Undo and links. Check: `packages/ui/src/components/toast/toast.test.tsx`; reviewer for the corner, Undo and links.
+**TO1** A toast is one line in the bottom-right status corner: an icon, the text, and at most one action. A failure's toast shows the first line of its note, and its tooltip the rest; a write that Dispatch may have made shows "It may have been made", and its tooltip the whole note. Check: `packages/ui/src/components/toast/toast.test.tsx`; `src/features/inbox/row-writes.test.tsx`; reviewer.
+
+**TO6** A reversible write's toast offers Undo, and a toast about a moved or created record links to it. Linear: toasts with Undo and links. Check: `src/features/inbox/row-writes.test.tsx` for Undo; reviewer for links.
 
 **TO2** Escape does not close a toast: the key belongs to the page under it. Check: `packages/ui/src/components/toast/toast.test.tsx`.
 
 **TO3** A success or an info toast is `role="status"`; a failure is `role="alert"` and says what failed and what to do. Check: `packages/ui/src/components/toast/toast.test.tsx`; reviewer for the words.
+
+**TO4** At most three toasts show at once; the oldest goes first. Check: `src/parts/toasts/toasts.test.tsx`.
+
+**TO5** A toast closes after 5 s, or 8 s with an action, and stays while the pointer is on it. Linear: a hovered toast stays. Check: `src/parts/toasts/toasts.test.tsx`.
 
 ## Motion (MO)
 

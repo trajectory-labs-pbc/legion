@@ -1,16 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { declarationProblems, RULES, themeTokens } from "@legion/ui/test/design-rules";
 import { EXEMPT } from "./design-config";
 import { type AllowedControl, controlTests, type RefusedControl } from "./design-rows";
-import {
-  compiledDeclarations,
-  type DesignViolation,
-  declarationProblems,
-  designViolations,
-  ROW_FILE,
-  RULES,
-  themeTokens,
-} from "./design-rules";
-import { sourceFiles, uiSourceFiles } from "./source";
+import { compiledDeclarations, designViolations } from "./design-rules";
+import { sourceFiles } from "./source";
 
 const REFUSED: readonly RefusedControl[] = [
   ["tsx", '<p className="bg-[red]">', "raw colour"],
@@ -1011,14 +1004,8 @@ const PLACED: readonly [string, string, readonly string[]][] = [
     [RULES.format, RULES.format],
   ],
   ["src/shell/date-type.ts", "type Options = Intl.DateTimeFormatOptions;", []],
-  ["../ui/src/lib/format.ts", "new Intl.NumberFormat();\nat.toLocaleString();", []],
   ["src/shell/copy.tsx", 'navigator.clipboard.writeText("x");', [RULES.clipboard]],
   ["src/shell/copy-old.tsx", 'document.execCommand("copy");', [RULES.clipboard]],
-  [
-    "../ui/src/components/when.tsx",
-    'at.toDateString();\nlocalStorage.getItem("k");\n<h2>x</h2>;',
-    [RULES.heading, RULES.format, RULES.storage],
-  ],
   ["src/browser/clipboard.ts", 'navigator.clipboard.writeText("x");', []],
   ["src/shell/local.tsx", 'localStorage.getItem("k");', [RULES.storage]],
   ["src/stores/x.ts", 'window.localStorage.getItem("k");', []],
@@ -1098,14 +1085,11 @@ const PLACED: readonly [string, string, readonly string[]][] = [
     [RULES.rowHeight],
   ],
   ["src/features/x/row.tsx", '<span className="min-h-10" />;', [RULES.rowHeight]],
-  ["../ui/src/blocks/list-row/list-row.tsx", '<div className="h-14" />;', [RULES.rowHeight]],
   [
     "src/shell/row-tokens.tsx",
     '<ListRow className="h-list-row-2" title="t" />;\n<GroupHeader className="h-list-row-1" />;',
     [],
   ],
-  // The stripe rule reads the UI package's files too.
-  ["../ui/src/ui/stripe.tsx", '<p className="border-l border-l-primary" />;', [RULES.stripe]],
 ];
 
 const MAPS_UPSTREAM = {
@@ -1121,28 +1105,8 @@ describe("design rules", () => {
   const placed = PLACED.map(([path, text]) => ({ path, text }));
   const { found, rulesOf } = controlTests("x", REFUSED, ALLOWED, [...placed, MAPS_UPSTREAM, LINES]);
 
-  // One compile reads both packages; of the UI package's files, the suite checks the rules in
-  // `uiRules`.
-  test("the app's own files keep them, the exempt files aside, and the UI keeps the rules that hold in both packages", async () => {
-    const found = await designViolations([...sourceFiles(), ...uiSourceFiles()]);
-    const ui = (violation: DesignViolation) => violation.file.startsWith("../ui/");
-    expect(found.filter((violation) => !ui(violation))).toEqual([]);
-    // A row block that moves leaves the rule's reach, so the rule must still find both.
-    expect(uiSourceFiles().filter((file) => ROW_FILE.test(file.path)).length).toBe(2);
-    const uiRules: readonly string[] = [
-      RULES.stripe,
-      RULES.rowHeight,
-      RULES.effect,
-      RULES.storage,
-      RULES.clipboard,
-      RULES.format,
-      RULES.heading,
-      RULES.textLeaf,
-      RULES.breakAll,
-    ];
-    expect(found.filter((violation) => ui(violation) && uiRules.includes(violation.rule))).toEqual(
-      []
-    );
+  test("the app's own files keep them, the exempt files aside", async () => {
+    expect(await designViolations(sourceFiles())).toEqual([]);
   });
 
   test("each exempt file still breaks a rule, so a rebuilt one leaves the list", async () => {
@@ -1151,8 +1115,7 @@ describe("design rules", () => {
     const clean: string[] = [];
     for (const path of Object.keys(EXEMPT)) {
       const file = files.get(path);
-      if (file === undefined || (await designViolations([file], { exempt: {} })).length === 0)
-        clean.push(path);
+      if (file === undefined || (await designViolations([file], {})).length === 0) clean.push(path);
     }
     expect(clean).toEqual([]);
   });

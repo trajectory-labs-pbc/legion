@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { importedPath, parseCss } from "./css";
+import { importedPath, parseCss } from "@legion/ui/test/css";
 import { PACKAGE_ROOT } from "./source";
 
 const read = (path: string) => readFileSync(join(PACKAGE_ROOT, path), "utf8");

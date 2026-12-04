@@ -1952,6 +1952,11 @@
           "target": "@lib/filters.ts"
         },
         {
+          "path": "packages/ui/src/lib/icons.ts",
+          "type": "registry:lib",
+          "target": "@lib/icons.ts"
+        },
+        {
           "path": "packages/ui/src/lib/modal-surface-context.ts",
           "type": "registry:lib",
           "target": "@lib/modal-surface-context.ts"
@@ -2017,6 +2022,11 @@
           "path": "packages/ui/src/lib/cn-tables.ts",
           "type": "registry:lib",
           "target": "@lib/cn-tables.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/icons.ts",
+          "type": "registry:lib",
+          "target": "@lib/icons.ts"
         },
         {
           "path": "packages/ui/src/lib/typography.ts",
@@ -2151,6 +2161,11 @@
           "path": "packages/ui/src/lib/cn-tables.ts",
           "type": "registry:lib",
           "target": "@lib/cn-tables.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/icons.ts",
+          "type": "registry:lib",
+          "target": "@lib/icons.ts"
         },
         {
           "path": "packages/ui/src/lib/typography.ts",

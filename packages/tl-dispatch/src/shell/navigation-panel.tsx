@@ -1,7 +1,7 @@
-import { CircleAlertIcon, XIcon } from "lucide-react";
 import type { RefObject } from "react";
 import { CommandButton } from "@/commands/command-button";
 import { LabelIconButton } from "@/commands/hotkey-tooltip";
+import { CloseIcon, ErrorIcon } from "@/commands/icons";
 import type { AuthenticatedUser } from "@/data/session";
 import { lazyRegion } from "@/loading/lazy-region";
 import { AppNameText } from "./app-name";
@@ -45,7 +45,7 @@ export function NavigationPanel({
             ref={closeButtonRef}
             side="bottom"
           >
-            <XIcon aria-hidden />
+            <CloseIcon aria-hidden />
           </LabelIconButton>
         ) : (
           <CommandButton
@@ -73,7 +73,7 @@ export function AccountMenuFailed() {
         side="bottom"
         variant="quiet-danger"
       >
-        <CircleAlertIcon aria-hidden />
+        <ErrorIcon aria-hidden />
       </LabelIconButton>
     </>
   );

@@ -1,5 +1,5 @@
 /** SU2's stripe: a left edge that a colour sets apart from the others. */
-import { cn } from "@legion/ui/lib/utils";
+import { cn } from "#registry/legion/lib/utils";
 import { allSure, type ClassWord, type ElementWords } from "./class-expressions";
 import { variantOf } from "./class-words";
 import { type CssDeclaration, specificity, split, unprefixed, varNames } from "./css";

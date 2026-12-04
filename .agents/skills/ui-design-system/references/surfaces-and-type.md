@@ -4,9 +4,9 @@ The tokens are in `tokens.md`.
 
 ## Surfaces (SU)
 
-**SU1** A surface at rest has no shadow: a control, a row, a card, a panel, a toast. Surfaces at rest separate by a background step or a 1 px border; a 1 px inset edge (`inset-ring`) counts as a border. Linear: surfaces stepped in lightness. Check: the design-rule tests; `packages/ui/src/styles/styles.test.ts`; reviewer for a shadow at rest.
+**SU1** A surface at rest has no shadow: a control, a row, a card, a panel. Surfaces at rest separate by a background step or a 1 px border; a 1 px inset edge (`inset-ring`) counts as a border. Linear: surfaces stepped in lightness. Check: the design-rule tests; `packages/ui/src/styles/styles.test.ts`; reviewer for a shadow at rest.
 
-**SU9** A floating layer (menu, popover, select, combobox, tooltip, hover card) takes `shadow-popover`, and a dialog, an alert dialog or a drawer takes `shadow-dialog`: the two shadow tokens of `packages/ui/src/styles/theme.css`, in the scheme's `--shadow-tint`. SU5 gives a modal its scrim. Linear: soft shadows under floating layers. Check: the design-rule tests; `packages/ui/src/styles/styles.test.ts`.
+**SU9** A floating layer (menu, popover, select, combobox, tooltip, hover card, toast) takes `shadow-popover`, and a dialog, an alert dialog or a drawer takes `shadow-dialog`: the two shadow tokens of `packages/ui/src/styles/theme.css`, in the scheme's `--shadow-tint`. SU5 gives a modal its scrim. Linear: soft shadows under floating layers. Check: the design-rule tests; `packages/ui/src/styles/styles.test.ts`.
 
 **SU2** No coloured stripe on the left of a card, a row or a block (`border-l-*` with a colour). In the app, a left border with no colour is a stripe too, as its edge takes the text's colour. A state shows by its glyph and word. Upstream draws such stripes; a rebuilt page draws none. Check: the design-rule tests.
 
@@ -20,6 +20,8 @@ The tokens are in `tokens.md`.
 
 **SU7** Each kind of task has one surface. A record opens as its page (IV1). A create form is a dialog, and IE4 gives its keys. A question before a costly write is an `AlertDialog` (IE8). Settings are a page. Linear: the issue view and create dialog. Check: reviewer.
 
+**SU14** The result of an action is a toast (TO1). Check: reviewer.
+
 **SU11** Picking or filtering one value is a popover or a menu, which never holds a form of more than one field with a submit button. Check: reviewer.
 
 **SU8** Nested corners are concentric: the inner corner's radius is the outer radius less the padding between the two edges, rounded to the theme's nearest step (SU6). Check: reviewer.
@@ -28,7 +30,7 @@ The tokens are in `tokens.md`.
 
 **TY1** Heights: list row 36 px (`h-list-row-1`), or 56 px with two lines (`h-list-row-2`, LR1), never a third; table or property row 32 px (`h-row`); navigation row 28 px (`h-nav-row`, `NavRow`); small control 28 px (`h-control-sm`); bar 44 px (`h-bar`): page or record header, sidebar name row, compact header, filter row, selection bar. Linear: density. Check: `packages/ui/src/styles/styles.test.ts`; the design-rule tests.
 
-**TY16** A header's control is small (`size="sm"`, 28 px) and a form control takes the default size (32 px). The controls of one row have one height, and a control height is one of the steps of `CONTROL_HEIGHTS` in `packages/tl-dispatch/tests/control-scale.ts`. On a coarse pointer every control reaches 44 px (`TOUCH_MIN_HEIGHT`). Check: the design-rule tests; reviewer for one row.
+**TY16** A header's control is small (`size="sm"`, 28 px) and a form control takes the default size (32 px). The controls of one row have one height, and a control height is one of the steps of `CONTROL_HEIGHTS` in `packages/ui/src/test/control-scale.ts`. On a coarse pointer every control reaches 44 px (`TOUCH_MIN_HEIGHT`). Check: the design-rule tests; reviewer for one row.
 
 **TY2** Each margin, padding, gap and space is a step of the spacing scale, never an arbitrary value (`mt-[13px]`), except a safe-area inset (`pb-[env(safe-area-inset-bottom)]`): a value off the scale changes the design, not the scale. Check: the design-rule tests.
 

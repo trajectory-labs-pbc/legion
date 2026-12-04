@@ -7,5 +7,30 @@
         "noNestedComponentDefinitions": "error"
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["src/**", "!src/lib/icons.ts", "!src/ui/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "lucide-react": "A part or a block takes its icon from lib/icons.ts (#registry/legion/lib/icons), which names it by what it means. Add the meaning there if it is missing."
+                },
+                "patterns": [
+                  {
+                    "group": ["lucide-react/**"],
+                    "message": "A part or a block takes its icon from lib/icons.ts (#registry/legion/lib/icons), which names it by what it means. Add the meaning there if it is missing."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

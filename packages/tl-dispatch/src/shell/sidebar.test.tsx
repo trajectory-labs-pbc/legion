@@ -3,6 +3,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { screen } from "@testing-library/react";
 import { useState } from "react";
 import { NAV_DESTINATIONS, type NavName } from "@/commands/destinations";
+import { ErrorIcon } from "@/commands/icons";
 import type { AuthenticatedUser, InboxRow } from "@/upstream/contract";
 import { inboxQuery } from "@/upstream/queries";
 import { pages, renderApp } from "../../tests/app";
@@ -18,7 +19,7 @@ import {
   type ShellAnswer,
   waitFor,
 } from "../../tests/network";
-import { settle, sleep, tooltipOf } from "../../tests/react";
+import { settle, shapesOf, sleep, tooltipOf } from "../../tests/react";
 import { useGlobalCommands } from "./global-commands";
 import { Sidebar, SidebarView } from "./sidebar";
 import type { SectionRead, SidebarData } from "./sidebar-data";
@@ -384,7 +385,7 @@ describe("the sidebar", () => {
     ]);
     for (const count of counts) {
       expect(count.getAttribute("data-variant")).toBe("quiet-danger");
-      expect(count.querySelector("svg.lucide-circle-alert")).not.toBeNull();
+      expect(count.querySelector("svg")?.innerHTML).toBe(shapesOf(ErrorIcon));
       // In the count's box at the row's edge, over the link, not inside it.
       expect(count.className).toContain("absolute top-0 right-0");
       expect(count.closest("a")).toBeNull();

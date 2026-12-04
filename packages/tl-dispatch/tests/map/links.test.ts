@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { parseScript } from "@legion/ui/test/typescript";
 import ts from "typescript";
 import { pages } from "@/app/routes";
-import { parseScript } from "../typescript";
 import { DISPATCH_HREF_REFERENCES } from "../upstream";
 import {
   forkRoutes,

@@ -154,9 +154,7 @@ A record's context menu and its `⋯` menu, with sections and a selection: `pack
 
 ## One-key commands and copy
 
-The one-key commands on a list, a peek or a record, and the copy commands and buttons: the catalog binds none of these keys yet, and no record has copy buttons. A test per key, subject and button moves these rules back.
-
-The one helper in `src/browser` that writes the clipboard, built with the first copy command (KB5); no copy command exists yet. A test beside the helper moves VA6 back.
+The one-key commands on a list, a peek or a record, and the copy commands and buttons: the catalog binds none of KB3's keys, binds the copy keys only on the Inbox's rows (`src/features/inbox/row-keys.test.tsx`), and no record has copy buttons. A test per key, subject and button moves these rules back.
 
 **KB3** On a list, a peek or a record, one-key commands act on the selection, else the highlighted row, else the record in view: `s` status, `p` priority, `l` labels, `x` select, `$mod+Backspace` archive or delete (with a confirm when it cannot be undone). Upstream's keys stay where it has them: `a` approves on the issue page, and on the board `h` and `l` move between columns, so there labels open from the menu or the palette. Linear: issue keys (Linear's `a` assigns). Pages: project issues, Inbox, agents, priorities, the issue page. Check: (new) a test per key and subject.
 
@@ -164,23 +162,11 @@ The one helper in `src/browser` that writes the clipboard, built with the first 
 
 **IV10** The top of the properties panel holds the record's key with copy link, copy key and copy branch buttons. Linear: the details pane. Pages: issue, document. Check: (new) a test for each button; reviewer.
 
-**VA6** A copy goes through one helper (VA5), which shows the copy's toast (KB5) and says so when the browser refuses the clipboard. Check: (new) a test beside the helper; reviewer.
-
 ## Key hints on a touch screen
 
 `Kbd` in `packages/ui` does not hide yet on a device whose main pointer is coarse. A `Kbd` test moves this rule back.
 
 **KB13** A key hint (`Kbd`) hides on a device whose main pointer is coarse and cannot hover, where a keyboard is unlikely. Check: (new) a `Kbd` test; reviewer on a phone.
-
-## Toasts
-
-The toast store in the status corner: `ToastProvider` and `ToastViewport` of `packages/ui`, mounted, with their timing and their limit. No fork file mounts them yet, and no action of the app shows a toast. A test of the status corner with toasts (`src/shell/status-corner.test.tsx`) moves these rules back.
-
-**TO5** A toast closes after 5 s, or 8 s with an action, and stays while the pointer is on it. Linear: a hovered toast stays. Check: (new) a test.
-
-**TO4** At most three toasts show at once; the oldest goes first. Check: (new) a test.
-
-**SU14** The result of an action is a toast (TO1). Check: (new) the toast's tests in the app; reviewer.
 
 ## The metadata line
 

@@ -19,8 +19,8 @@ import { Heading } from "@legion/ui/ui/heading";
 import { Skeleton } from "@legion/ui/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@legion/ui/ui/table";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { Fragment, memo, type ReactNode, useRef, useState } from "react";
+import { FoldClosedIcon, FoldOpenIcon } from "@/commands/icons";
 import { ReadFailure, refreshFailureOf, useReadFailure } from "@/data/read-failure";
 import { WriteFailure } from "@/data/write-failure";
 import { useSkeleton } from "@/loading/page-skeleton";
@@ -343,9 +343,9 @@ export const MachineLogins = memo(function MachineLogins({
           <CollapsibleTrigger ref={howTrigger} render={<Button size="sm" variant="link" />}>
             How machine logins work
             {howOpen ? (
-              <ChevronDownIcon aria-hidden data-icon="inline-end" />
+              <FoldOpenIcon aria-hidden data-icon="inline-end" />
             ) : (
-              <ChevronRightIcon aria-hidden data-icon="inline-end" />
+              <FoldClosedIcon aria-hidden data-icon="inline-end" />
             )}
           </CollapsibleTrigger>
           <CollapsibleContent>

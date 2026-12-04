@@ -1,9 +1,8 @@
 import { headerBarClass, headerEndClass } from "@legion/ui/lib/header-styles";
 import { Button } from "@legion/ui/ui/button";
-import { ChevronLeftIcon } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
-
 import { CommandButton } from "@/commands/command-button";
+import { BackIcon } from "@/commands/icons";
 
 /** The row read in the list's place below 1024 px: under the page header's 44 px bar, with the
  *  way back to the list and the previous and next rows. Upstream's pane scrolls under the bar. */
@@ -31,7 +30,7 @@ export function InPlaceReading({
           size="sm"
           variant="ghost"
         >
-          <ChevronLeftIcon aria-hidden="true" data-icon="inline-start" />
+          <BackIcon aria-hidden="true" data-icon="inline-start" />
           Inbox
         </Button>
         <div className={headerEndClass}>

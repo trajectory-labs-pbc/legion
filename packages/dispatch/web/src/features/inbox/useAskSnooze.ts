@@ -7,7 +7,7 @@ import { holdBackReads } from "../../api/query-client";
 import type { InboxRow } from "../../api/types";
 import { snoozeWritten } from "../../api/write-events";
 import { refusedByDispatch, SendStoppedError } from "../writes/keyed-write";
-import { livePress, stoppedNote, useKeyedWrite } from "../writes/useKeyedWrite";
+import { type KeyedPress, livePress, stoppedNote, useKeyedWrite } from "../writes/useKeyedWrite";
 import { plainWrite, useWrites } from "../writes/write-store";
 
 export interface AskSnoozeWrite {
@@ -27,12 +27,17 @@ export interface AskSnoozeWrite {
   pendingUntil: string | null | undefined;
   /** Repeats the failed save. */
   retry: () => void;
-  /** Snoozes the row until `until` (RFC3339), or brings it back with null. */
-  submit: (until: string | null) => void;
+  /** The press the reader stopped that `wanted` picks out, which `again` makes again under its
+   *  own key (`KeyedWriteResult`). */
+  stopped: (wanted: (press: AskSnoozePress) => boolean) => KeyedPress<AskSnoozePress> | undefined;
+  again: (press: KeyedPress<AskSnoozePress>) => boolean;
+  /** Snoozes the row until `until` (RFC3339), or brings it back with null; `id` names another
+   *  ask than the hook's own, for a host whose row changes between presses. */
+  submit: (until: string | null, id?: string) => void;
 }
 
 /** One press of a row's snooze: the ask it is of, and the moment, or `null` to bring it back. */
-interface AskSnoozePress {
+export interface AskSnoozePress {
   readonly askId: string;
   readonly until: string | null;
 }
@@ -49,7 +54,18 @@ interface AskSnoozePress {
  * stopped is of that press's ask, and so is the ask the save holds in the list while it is live
  * (`liveAskId`), whichever ask the hook is rendered for by then.
  */
-export function useAskSnooze(askId: string): AskSnoozeWrite {
+export function useAskSnooze(
+  askId: string,
+  {
+    onSucceeded,
+    onFailed,
+  }: {
+    /** Told each press Dispatch took. */
+    readonly onSucceeded?: (press: AskSnoozePress) => void;
+    /** Told each press that ended refused or stopped, with its error. */
+    readonly onFailed?: (press: AskSnoozePress, error: Error) => void;
+  } = {}
+): AskSnoozeWrite {
   const queryClient = useQueryClient();
   const inboxKey = inboxQuery().queryKey;
   // The row says why its snooze was refused, where the reader pressed it. A read of the Inbox
@@ -75,16 +91,19 @@ export function useAskSnooze(askId: string): AskSnoozeWrite {
       );
       return previous;
     },
-    onError: (_error, _press, previous) => {
+    onError: (error, press, previous) => {
+      onFailed?.(press, error);
       for (const [key, data] of previous ?? []) {
         queryClient.setQueryData(key, data);
       }
     },
+    onSuccess: (_answer, press) => onSucceeded?.(press),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: inboxKey });
     },
   });
   return {
+    again: mutation.again,
     // A save the reader stopped may have been made, and Retry makes it again (`retry`): the
     // error's own words are a composer's, of a message.
     error:
@@ -98,7 +117,8 @@ export function useAskSnooze(askId: string): AskSnoozeWrite {
     pending: mutation.isPending,
     pendingUntil: mutation.isPending ? mutation.variables?.until : undefined,
     retry: mutation.retry,
-    submit: (until) => mutation.mutate({ askId, until }),
+    stopped: mutation.stopped,
+    submit: (until, id = askId) => mutation.mutate({ askId: id, until }),
   };
 }
 

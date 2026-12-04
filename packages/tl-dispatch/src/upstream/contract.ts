@@ -11,11 +11,13 @@ export type {
   DisplayTree,
   InboxRow,
   IssuePriority,
+  IssueSummary,
   LauncherCredentialResp,
   MyAnswerRow,
   MyRepliesResponse,
   MyReplyRow,
   RecordResponse,
   StateResponse,
+  UserAgentState,
   UserAgentStates,
 } from "@upstream-dispatch/api/types";

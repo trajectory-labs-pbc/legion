@@ -1,6 +1,6 @@
-import { ChevronRightIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { Count } from "#registry/legion/components/count";
+import { FoldClosedIcon, FoldOpenIcon } from "#registry/legion/lib/icons";
 import { textVariants } from "#registry/legion/lib/typography";
 import { cn, isDrawn } from "#registry/legion/lib/utils";
 
@@ -25,6 +25,7 @@ function GroupHeader({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const Fold = open ? FoldOpenIcon : FoldClosedIcon;
   return (
     <div
       className={cn("flex h-list-row-1 shrink-0 items-center bg-muted", className)}
@@ -33,14 +34,11 @@ function GroupHeader({
     >
       <button
         aria-expanded={open}
-        className="group/fold flex min-w-0 flex-1 items-center gap-2 self-stretch px-3 hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+        className="flex min-w-0 flex-1 items-center gap-2 self-stretch px-3 hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
         onClick={() => onOpenChange(!open)}
         type="button"
       >
-        <ChevronRightIcon
-          aria-hidden
-          className="size-3.5 shrink-0 text-muted-foreground group-aria-expanded/fold:rotate-90"
-        />
+        <Fold aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
         {isDrawn(glyph) ? <span className="flex shrink-0">{glyph}</span> : null}
         <span className={cn(textVariants({ weight: "medium" }), "min-w-0 truncate")}>{title}</span>
         {count === undefined ? null : <Count value={count} />}
