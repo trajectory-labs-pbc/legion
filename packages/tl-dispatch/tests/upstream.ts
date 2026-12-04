@@ -8,6 +8,7 @@ export { keyedAttempt } from "@upstream-dispatch/__tests__/keyed-attempt";
 export { installFakeLiveSockets } from "@upstream-dispatch/__tests__/live-socket-harness";
 export { answerRequests } from "@upstream-dispatch/__tests__/network";
 export { renderWithQueries } from "@upstream-dispatch/__tests__/query-provider";
+export { answerRoute } from "@upstream-dispatch/__tests__/send-answers";
 export { stopTheLateWrite } from "@upstream-dispatch/__tests__/stop-late-write";
 export { userOnFakeClock } from "@upstream-dispatch/__tests__/user";
 export { LabelPill, StatusPill } from "@upstream-dispatch/components/Pill";

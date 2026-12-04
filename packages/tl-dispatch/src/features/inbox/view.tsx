@@ -35,7 +35,7 @@ import { emptyList } from "./empty-list";
 import { InPlaceReading } from "./in-place";
 import { InboxGroups, useInboxBands } from "./list";
 import { InboxListBoundary, useHeldInboxList } from "./list-states";
-import { useRowCopy } from "./row-copy";
+import { InboxRowKeys } from "./row-keys";
 import { InboxSearch } from "./search";
 
 /** The reading pane's id, which the line beside it controls. */
@@ -111,13 +111,6 @@ export function InboxView({
       if (list.state === "ready" && !list.data.inInbox(id)) setRowLeft(true);
     },
     openFoldedBand: bands.openFoldedBand,
-  });
-  useRowCopy({
-    listRef,
-    rows: ready?.rows ?? [],
-    subject: pane.subject,
-    beside: paneShown,
-    open: pane.open,
   });
   const viewer = session.state === "ready" ? session.data.login : undefined;
   const reading =
@@ -211,6 +204,16 @@ export function InboxView({
   );
   return (
     <section className="flex min-h-0 flex-1 flex-col">
+      <InboxRowKeys
+        beside={paneShown}
+        listRef={listRef}
+        onSnoozeLive={pane.onSnoozeLive}
+        onWriteLive={pane.onRowWrite}
+        open={pane.open}
+        paneRef={paneRef}
+        rows={ready?.rows ?? []}
+        subject={pane.subject}
+      />
       {layout === "in-place" ? null : (
         <>
           {/* On a phone the tabs fill the header's row, so the box wraps to a line of its own. */}

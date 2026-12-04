@@ -44,11 +44,11 @@ export function useSnoozing(): [ReadonlySet<string>, (askId: string, live: boole
 }
 
 /**
- * The asks the reader wrote to from this Inbox, a snooze or an Assign to me, as upstream's Inbox
- * keeps them: by the render their write ended after, `null` while it is out. A row such a write
- * takes out of the list is the reader's own move. `drop`, run after the selection has settled on
- * a render, lets go of each write that ended before it, so a row the write left in the list that
- * later leaves by itself is said to have left.
+ * The rows the reader wrote to from this Inbox, a snooze, an Assign to me or a dismiss, as
+ * upstream's Inbox keeps them: by the render their write ended after, `null` while it is out. A
+ * row such a write takes out of the list is the reader's own move. `drop`, run after the selection
+ * has settled on a render, lets go of each write that ended before it, so a row the write left in
+ * the list that later leaves by itself is said to have left.
  */
 function useOwnWrites(): {
   has: (askId: string) => boolean;
@@ -113,6 +113,8 @@ export interface ReadingPaneSelection {
   onAssignWrite: (askId: string, live: boolean) => void;
   /** For the pane head: the reader's own snooze started or ended. */
   onSnoozeLive: (askId: string, live: boolean) => void;
+  /** For the row keys: the reader's own write of a row started or ended. */
+  onRowWrite: (id: string, live: boolean) => void;
 }
 
 /**
@@ -222,5 +224,6 @@ export function useReadingPaneSelection({
     },
     onAssignWrite: mark,
     onSnoozeLive: markSnooze,
+    onRowWrite: mark,
   };
 }

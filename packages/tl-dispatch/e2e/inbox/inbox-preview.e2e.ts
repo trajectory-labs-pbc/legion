@@ -5,8 +5,8 @@
 // new list's and the dialog's screenshots, light and dark, at each width the pull request's design
 // review reads (test-results, which CI uploads). A second test runs the new list's keys at two
 // widths, beside the reading pane and without it, and a third reads a row in the list's place
-// below 1024 px. Another drives the header's Filter, chips and Display, and the last the row's
-// copy keys and their toast.
+// below 1024 px. Others drive the header's Filter, chips and Display, the row's copy keys and
+// their toast, and the row's write keys and their toasts.
 import type { Locator, Page, TestInfo } from "@playwright/test";
 
 import { ACCOUNT } from "../flows";
@@ -600,4 +600,61 @@ test("the row's copy keys copy its issue key and its reference, each with the co
   await expect(toast).toHaveText("Copied reference");
   await expect(page.getByRole("region", { name: "Reading pane" })).toBeVisible();
   await keep(page, testInfo, "copy-reference-390");
+});
+
+test("the row's write keys dismiss a thread with Undo, show a refusal with Retry, and bring a snoozed ask back", async ({
+  inbox,
+  page,
+}, testInfo) => {
+  const thread = await inbox.unreadThread("Rollout notes for the first wave", [
+    "The canary is green.",
+    "The second region is next.",
+  ]);
+  // An open ask keeps a row in the list and in the pane once the thread leaves.
+  await inbox.ask("withOptions", "Which region takes the first wave?");
+  const later = await inbox.ask("oneChoice", "Where does the second wave run?");
+  await inbox.snooze(later.id);
+  await turnOnNewInbox(page);
+  await page.setViewportSize({ height: 900, width: 1440 });
+  await inbox.open();
+  const listRow = (text: string) =>
+    main(page).locator('[data-slot="list-row"]').filter({ hasText: text });
+  const fold = main(page).getByRole("button", { name: /^Later/ });
+  const toast = page.locator('[data-slot="toast"]');
+  const dismissPath = "**/api/v1/me/inbox/dismiss";
+
+  // From 1024 px the keys act on the row the pane shows.
+  await listRow(thread.text).click();
+  await page.keyboard.press("e");
+  await expect(toast).toContainText("Dismissed");
+  await expect(listRow(thread.text)).toHaveCount(0);
+  await keep(page, testInfo, "dismissed-1440");
+  await page.keyboard.press("Shift+Z");
+  await expect(listRow(thread.text)).toHaveCount(1);
+  await expect(toast).toHaveCount(0, { timeout: 10_000 });
+
+  // A refusal shows its note's first line with Retry, and the row stays.
+  await page.route(dismissPath, (route) =>
+    route.fulfill({ json: { code: "FORBIDDEN", error: "not yours" }, status: 403 })
+  );
+  await listRow(thread.text).click();
+  await page.keyboard.press("Backspace");
+  await expect(toast).toContainText("Could not dismiss 1 thread");
+  // Base UI hides a failure's toast from the accessibility tree until it has the focus, so the
+  // button is found by its text.
+  await expect(toast.locator("button", { hasText: "Retry" })).toBeVisible();
+  await expect(listRow(thread.text)).toHaveCount(1);
+  await keep(page, testInfo, "dismiss-refused-1440");
+  await page.unroute(dismissPath);
+  await expect(toast).toHaveCount(0, { timeout: 10_000 });
+
+  // Shift+H brings a snoozed ask back, and h then moves the focus to the Snooze of its head.
+  await fold.click();
+  await listRow(later.text).click();
+  await page.keyboard.press("Shift+H");
+  await expect(toast).toContainText("Un-snoozed");
+  await keep(page, testInfo, "unsnoozed-1440");
+  await listRow(later.text).click();
+  await page.keyboard.press("h");
+  await expect(page.locator("[data-inbox-snooze]")).toBeFocused();
 });

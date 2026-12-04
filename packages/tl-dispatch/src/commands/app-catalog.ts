@@ -6,6 +6,7 @@ import {
   CopyKeyIcon,
   CopyReferenceIcon,
   CreateIcon,
+  DismissIcon,
   DisplayIcon,
   DocumentsIcon,
   FilterIcon,
@@ -13,6 +14,7 @@ import {
   MachineLoginsIcon,
   MarginIcon,
   MarkAllReadIcon,
+  MarkReadIcon,
   NextRowIcon,
   OpenRowIcon,
   PeekInboxIcon,
@@ -23,6 +25,8 @@ import {
   ShowMoreIcon,
   SidebarIcon,
   SignOutIcon,
+  SnoozeIcon,
+  UnsnoozeIcon,
 } from "./icons";
 import { type CommandContext, type CommandIdOf, createCatalog } from "./schema";
 
@@ -261,7 +265,7 @@ export const APP_CONTEXTS = [
     ],
   },
   {
-    // The row in hand's copy keys, which the Inbox registers: the focused row, else the pane's.
+    // The row in hand's keys, which the Inbox registers: the focused row, else the pane's.
     name: "inbox-row",
     parent: "global",
     scope: "inbox",
@@ -283,6 +287,40 @@ export const APP_CONTEXTS = [
         effect: "moves nothing",
         keys: ["Shift+Y", "$mod+."],
         icon: CopyKeyIcon,
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "dismiss",
+        label: "Dismiss",
+        // The row leaves the list, and the selection moves on.
+        effect: "moves the reader",
+        keys: ["e", "Backspace"],
+        icon: DismissIcon,
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "mark-read",
+        label: "Mark read",
+        effect: "moves nothing",
+        keys: ["u"],
+        icon: MarkReadIcon,
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "unsnooze",
+        label: "Un-snooze",
+        effect: "moves nothing",
+        keys: ["Shift+H"],
+        icon: UnsnoozeIcon,
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "snooze",
+        label: "Snooze",
+        // The focus moves to the Snooze of the pane's head.
+        effect: "moves the reader",
+        keys: ["h"],
+        icon: SnoozeIcon,
         group: COMMAND_GROUPS.list,
       },
     ],

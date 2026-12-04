@@ -3,9 +3,11 @@ import {
   buildDispatchReference,
   type InboxListRow,
   itemRoute,
+  outsideAskCard,
   ROW_ATTRIBUTE,
   ROW_SELECTOR,
   rowId,
+  SNOOZE_SELECTOR,
   threadReferenceRoute,
 } from "@/upstream/logic/inbox";
 
@@ -39,3 +41,11 @@ export function markedRow(
   const id = element?.closest(ROW_SELECTOR)?.getAttribute(ROW_ATTRIBUTE);
   return id === null || id === undefined ? undefined : rows.find((row) => rowId(row) === id);
 }
+
+/** Whether a key the Inbox gives a row is the Inbox's: not while the focus is in an ask the reader
+ *  is answering, whose own controls hold the keys. */
+export const rowKeysReach: () => boolean = outsideAskCard;
+
+/** The Snooze of the pane's head, which `h` moves the focus to. */
+export const paneSnooze = (pane: HTMLElement | null): HTMLElement | null =>
+  pane?.querySelector<HTMLElement>(SNOOZE_SELECTOR) ?? null;
