@@ -108,6 +108,8 @@ export function useShellOverlays(
       detailsDrawer !== undefined
         ? {
             label: "Open or close Details",
+            // Upstream's Details (`Margin.tsx`) takes the focus to its Close and gives it back.
+            effect: "moves the reader",
             run: closing(() => detailsDrawer.setOpen(!detailsDrawer.open)),
           }
         : shell.marginBeside && shell.hasMargin

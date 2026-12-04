@@ -28,11 +28,13 @@ One catalog declares every action of the app once. Keys, buttons, tooltips, menu
 | `name` | Kebab-case. The command id is `<context>.<name>`. |
 | `parent` | The context it extends. Every chain ends at `global`. |
 | `scope` | The key engine's scope it registers in: `global`, or a page's. The catalog refuses `dialog`: an overlay has no commands of its own yet. |
-| `commands` | Each `CommandDefinition`: `name`, `label`, `keys`, `icon`, `group`, `destructive`, `hideFrom`, `inEditable`, `overlays`. |
+| `commands` | Each `CommandDefinition`: `name`, `label`, `effect`, `keys`, `icon`, `group`, `destructive`, `hideFrom`, `inEditable`, `overlays`. |
 
 `CommandId` is typed from the catalog, so a wrong id fails `tsc`. `createCatalog` checks the whole catalog when the module loads, and throws one `CatalogError` that lists every problem: a name that is not kebab-case, two commands with one id, a broken or cyclic chain, two keys live together that one press sequence matches or where one starts the other, a bad chord prefix, a browser key, a key the engine cannot read, and `overlays` on a command outside `global`. Every test that imports the catalog fails on a clash.
 
 `hideFrom` lists the catalogs that do not list the command (`"palette"`, `"sheet"`). Its keys still run. A button that names the command ignores `hideFrom`.
+
+`effect` says what the command does to the reader's place, which upstream's page reads at each key press. Write `"moves the reader"` when it moves the focus, opens a dialog or goes to another page, and `"moves nothing"` when it only redraws around what the reader reads. A `CommandState` gives its own when the command does another thing in a frame.
 
 `COMMAND_GROUPS` in `groups.ts` holds the sheet's sections. Declare a group once there.
 
@@ -41,7 +43,7 @@ One catalog declares every action of the app once. Keys, buttons, tooltips, menu
 ## Add a command
 
 1. Add the definition to its context in `app-catalog.ts`. Add a context with a `parent` if no context fits.
-2. In the feature, declare its actions hook with `defineActions(appCatalog, "<context>", build)`. `build` returns a `CommandState` (`run`, and optional `enabled` and `label`) for each command of the context. The type check refuses a missing or an unknown name.
+2. In the feature, declare its actions hook with `defineActions(appCatalog, "<context>", build)`. `build` returns a `CommandState` (`run`, and optional `enabled`, `label` and `effect`) for each command of the context. The type check refuses a missing or an unknown name.
 3. Call the hook once where the record is in view, and pass its result to `useRegisterCommands(appCatalog, "<context>", specs)`. 
 4. Show it with `CommandButton`, or wrap a control in `HotkeyTooltip`. Read its key with `useCommandShortcut`.
 5. Run `bun run test src/commands` and `bun run typecheck` in `packages/tl-dispatch`.

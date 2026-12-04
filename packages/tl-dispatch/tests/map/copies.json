@@ -129,10 +129,10 @@
     "also": [
       "src/shell/shell-background.tsx"
     ],
-    "commit": "5631a6d7cd8a57d038a5eb2c7ddd641a8ebb3af3",
-    "sha256": "7a038b37b50c0f6cca788b312aac9b47117adfca6a67b75576e2eb9abea795e3",
+    "commit": "4a894450bea1c87991b3c8abd3b04977e1c0778e",
+    "sha256": "2cd89c234602d7b260030d779ed914e84fefd1bc6266d3ebc6ddbff5fbece423",
     "outcome": "ported",
-    "reason": "d4b159627 Inbox fill rule below 1280 px (SHL-48), 91e57a488 no issue and no project at an address only the new issue page knows (SHL-46), 5631a6d7c the Inbox phone bar in the top bar place through ShellNavigation hold (SHL-45); 488bc6457 only rewraps the counts of upstream own top bar, which the fork draws as CompactHeader, its Menu kept at the right"
+    "reason": "4a894450b: each global binding says what it does to the reader; the catalog declares each command's effect, schema.test compares each with upstream's shell binding, and the Details toggle's state gives upstream's toggle-details effect beside its label, which app-shell.test compares. a7aebde29 is not ported: upstream places its top bar, sidebar and rail by xl: classes so a 1280 px crossing draws no frame of the other layout; the fork's frame turns by md: classes while its top bar and sidebar follow the md media query's state, so it keeps that lag of a frame or two at 768 px, left to the shell's own work"
   },
   {
     "file": "packages/dispatch/web/src/main.tsx",
@@ -217,10 +217,10 @@
     "file": "packages/dispatch/web/vite.config.ts",
     "part": "default.resolve",
     "copy": "vite.config.ts",
-    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
-    "sha256": "c9d6ec8aa73d14adc0c3efaaa5cf253951c231da56452fe0a12381cd50f7385d",
+    "commit": "a7aebde29477d3396e875298eb6d9c6b9174717b",
+    "sha256": "ee154590470f9608cf30ef2205f406baa8a6b24afade06f260d1d3c49e901f33",
     "outcome": "ported",
-    "reason": "95a0c9cc0 adds an alias for each @legion/contracts subpath ahead of the plain package; they reach the fork build through mergeConfig of upstream config, after the fork's own aliases, which name no contracts path; no fork change"
+    "reason": "a7aebde29 adds the @legion/proof-editor/raw-html alias ahead of the plain package; it reaches the fork build through mergeConfig of upstream config, after the fork's own aliases, which name no proof-editor path; no fork change"
   },
   {
     "file": "packages/dispatch/web/vite.config.ts",
@@ -478,19 +478,19 @@
     "file": "packages/dispatch/web/src/features/credentials/CredentialRecordFacts.tsx",
     "part": "*",
     "copy": "src/features/machine-login/record-facts.tsx",
-    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
-    "sha256": "1b2922276f895711036c4714cebef273ee4cbf3dec82310dedf06eeb512ac5b0",
-    "outcome": "closed",
-    "reason": "95a0c9cc0 moves only imports: theme names to theme/shell-classes and signInScopes to @legion/contracts/dispatch-api-constants; the fork copy draws with packages/ui and reads the logic through the seam"
+    "commit": "e03b44b994a69e7c550179c0ec635a6e31fe5b71",
+    "sha256": "22d223568546ca29f065c36cccba5131109ebb8f4aa35a8089b0984aff840dfd",
+    "outcome": "ported",
+    "reason": "e03b44b99 a box-approve request (kind person_signin_approve): the heading names its machine account and asks to approve as you, a Box sign-in key line shows the short thumbprint with the whole one as its title, and the lifetime and the policy are left out; its one approve box, unticked, is a ScopeCheckbox of the page (MLP-22 to MLP-24)"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/MachineLoginPage.tsx",
     "part": "*",
     "copy": "src/features/machine-login/machine-login-page.tsx",
-    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
-    "sha256": "a30571698e0a1c47ad6bf3e1c76ae9cc3d56033d99fa0cd4844491b0f2fe08fd",
-    "outcome": "closed",
-    "reason": "95a0c9cc0 moves only imports: theme names to theme/shell-classes and signInScopes to @legion/contracts/dispatch-api-constants; the fork copy draws with packages/ui and reads the logic through the seam"
+    "commit": "e03b44b994a69e7c550179c0ec635a6e31fe5b71",
+    "sha256": "407de1fa39e5667a1e8681c472c6b44f431deb05dde7d8560cd657eb7daa6a09",
+    "outcome": "ported",
+    "reason": "e03b44b99 a box-approve request sends approve alone when ticked, else no scope; its approval refreshes the sign-ins and its denial no list; its decision says what it did to the box sign-in (BoxApproveDecision, MLD-08, MLP-25, MLP-26)"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/MachineLoginRoute.tsx",
