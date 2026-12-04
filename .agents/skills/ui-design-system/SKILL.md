@@ -11,7 +11,7 @@ tl-dispatch follows Linear's layout and interaction as closely as the theme allo
 
 - Each rule has an ID and one home: the reference that states it. Another file cites the ID and never states the rule again. A reviewer cites the ID of each rule a change breaks.
 - The references hold the standing rules. A standing rule holds on code in the tree, names a check that exists, and has at most 60 words, its check included.
-- `references/build-list.md` holds the rules for parts that are not built yet, by part. When a part and its test land, its rules move to their reference, under the same IDs. `packages/tl-dispatch/tests/rule-shape.test.ts` holds the cap, a check in each standing rule and none owed, and one home per ID; `packages/tl-dispatch/tests/skill-paths.test.ts` holds each path a rule names.
+- `references/build-list.md` holds the rules for parts that are not built yet, by part. When a part and its test land, its rules move to their reference, under the same IDs. `packages/tl-dispatch/tests/rule-shape.test.ts` holds the cap, a check in each standing rule and none owed, one home per ID, a marker it can read, and a rule in each file; `packages/tl-dispatch/tests/skill-paths.test.ts` holds each path a rule names.
 - A rule names the Linear surface it comes from where it has one, the pages it applies to when it does not hold on every page the fork draws (an upstream view the app shows is not one), and its check.
 - The check names the cheapest layer that holds the rule first, in this order: the type check (`tsc`), the lint (`bun run lint`), a test, and last a reviewer. When a small test can hold a rule, the test comes with the rule.
 - A test that a standing rule needs and does not have is in the build list's "Owed tests", with each place the tree breaks the rule today. Write it with the first change that needs it; until then a reviewer holds the rule.
@@ -52,7 +52,7 @@ Check the change against these rules first; they are the ones a change breaks mo
 - The right surface for the task: SU7.
 - Keys from the catalog, Escape closes, focus shows: KB2, FO1, FO3.
 - No shadow at rest, no coloured stripe: SU1, SU2.
-- Rows, the reading pane and the select box: LR1, IV8, IV12 to IV14, LR6.
+- Rows, the reading pane and the select box: LR1, IV8, IV12 to IV15, LR6.
 - Long values bound, no sideways scroll and no clip: TY15, FR18, FR19.
 - Each fact once, and the page reads at a glance: FR12, FR13.
 - Writes through `useWrite`, with Undo or a question: IE5 to IE8, IE10, IE11.

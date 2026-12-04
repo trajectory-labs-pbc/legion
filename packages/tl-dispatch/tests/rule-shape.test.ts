@@ -21,8 +21,8 @@ function references(): Reference[] {
 }
 
 /** What breaks the shape of the rules: a standing rule over the cap, with no check or an owed one,
- *  an ID with two homes, a marker `RULE` cannot read, and a file with no rule. A rule is a paragraph.
- *  The paths a check names are skill-paths.test.ts's. */
+ *  an ID with two homes, a paragraph that opens with `**` but has no marker `RULE` reads, and a file
+ *  with no rule. A rule is a paragraph. The paths a check names are skill-paths.test.ts's. */
 function shapeFaults(files: Reference[]): string[] {
   const faults: string[] = [];
   const homes = new Map<string, string>();

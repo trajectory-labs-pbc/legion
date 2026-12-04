@@ -22,7 +22,7 @@ A record is an issue, a document, an agent, a priority, a machine or a broadcast
 
 **IV14** In the list's place, Escape, the way back or the browser's Back brings the list back with the focus on the row last read; Escape in a text box or on a control in the row first takes the focus out of it. Pages: Inbox. Check: `inbox-preview.e2e.ts`; `src/features/inbox/list.test.tsx`.
 
-**IV15** From 1024 px, a click on an Inbox row, or Enter on a row other than an open ask, shows that row in the pane (IV8). Pages: Inbox. Check: INB-6 and INB-48 for a click; reviewer for Enter, which the row's button turns into a click.
+**IV15** From 1024 px, a click on an Inbox row, or Enter on a row other than an open ask, shows that row in the pane (IV8). Pages: Inbox. Check: `src/features/inbox/list.test.tsx` for a click; reviewer for Enter, which the row's button turns into a click.
 
 ## Status and priority (SP)
 
@@ -78,7 +78,7 @@ Upstream's forms, such as the delivery settings form and the artifacts widget's 
 
 **FM4** A `packages/ui` field's text is 14 px, and 16 px on a coarse pointer (`pointer-coarse:text-base`), so a phone does not zoom in on it; the class is the component's own, since a registry consumer has no app stylesheet. Pages: every page with a field. Check: `packages/ui/src/ui/input.test.tsx`, `packages/ui/src/ui/textarea.test.tsx` and `packages/ui/src/ui/combobox.test.tsx`.
 
-**FM14** Upstream's unlayered rule sets every `input`, `select` and `textarea` a reader types or picks in to 16 px below 1280 px, except each `select` and `textarea` in the issue header (`[data-issue-page] [data-issue-header]`, a reader's opt-in) outside a menu or dialog. Pages: every page with a field. Check: reviewer, on upstream's first `@media (width < 80rem)` rule in `packages/dispatch/web/src/styles.css`.
+**FM14** Upstream's unlayered rule sets every `input`, `select` and `textarea` a reader types or picks in to 16 px below 1280 px, except each `select` and `textarea` in the new issue page's header (`[data-issue-page] [data-issue-header]`) outside a menu or dialog. Pages: every page with a field. Check: reviewer, on upstream's first `@media (width < 80rem)` rule in `packages/dispatch/web/src/styles.css`.
 
 **FM15** The document editor's comment and reply boxes keep 12 px: their library's class rule outranks the 16 px floor of FM14. Pages: every page with a field. Check: reviewer, on the `.mark-popover-textarea` rule in `packages/proof-editor/src/lib.css`.
 
