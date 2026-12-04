@@ -677,9 +677,12 @@ test("INB-97 INB-99 INB-103 INB-114 INB-121 INB-122 marks by pointer and by keys
     main(page).locator('[data-slot="list-row"]').filter({ hasText: text });
   const rowButton = (text: string) => listRow(text).locator('[data-slot="list-row-content"]');
   const bar = main(page).locator('[data-slot="selection-bar"]');
+  // A row's box takes the place of its leading icon while the pointer is on that part (LR6).
+  const pointAtBox = (text: string) =>
+    listRow(text).locator('[data-slot="list-row-select"]').locator("..").hover();
 
   // A row's box marks it by pointer, and x marks the row the pane shows.
-  await listRow(ask.text).hover();
+  await pointAtBox(ask.text);
   await listRow(ask.text).getByRole("checkbox").click();
   await expect(bar).toHaveAttribute("aria-label", "1 selected");
   await rowButton(first.text).click();
@@ -711,7 +714,7 @@ test("INB-97 INB-99 INB-103 INB-114 INB-121 INB-122 marks by pointer and by keys
 
   // The bar at a phone's width; Escape with no row focused clears the marks.
   await page.setViewportSize({ height: 844, width: 390 });
-  await listRow(ask.text).hover();
+  await pointAtBox(ask.text);
   await listRow(ask.text).getByRole("checkbox").click();
   await expect(bar).toHaveAttribute("aria-label", "1 selected");
   await keep(page, testInfo, "selection-390");
