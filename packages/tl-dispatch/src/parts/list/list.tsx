@@ -1,4 +1,5 @@
 import { ListView, type ListViewGroup } from "@legion/ui/blocks/list-view";
+import { Button } from "@legion/ui/ui/button";
 import { type FocusEvent, type ReactNode, type RefObject, useRef, useState } from "react";
 
 import { defineActions } from "@/commands/actions";
@@ -6,8 +7,13 @@ import { appCatalog } from "@/commands/app-catalog";
 import { useRegisterCommands } from "@/commands/use-register-commands";
 import { roveFocus } from "@/upstream/shell";
 
-/** A group of a `List`: its `end` is its Show more, there while rows wait behind it. */
-export type ListGroup = ListViewGroup;
+/** A group of a `List`: its header and rows, and its Show more while rows wait behind it. */
+export interface ListGroup extends Omit<ListViewGroup, "end"> {
+  /** The rows the group's Show more draws; 0 while none wait, and then it has no Show more. */
+  more: number;
+  /** The group's name in its Show more's text; undefined leaves the name out. */
+  name: string | undefined;
+}
 
 /** With a reading pane, the keys move the row the pane shows, and the focus stays put. The
  *  pane shows beside the list, or in its place, where Escape from the pane or from the page's
@@ -16,7 +22,8 @@ export type ListGroup = ListViewGroup;
 export type ListPane = ListPaneKeys &
   ({ kind: "beside" } | { kind: "in-place"; close: () => void });
 
-interface ListPaneKeys {
+/** The keys the list gives a pane: its moves and how its parts are found. */
+export interface ListPaneKeys {
   /** Selects the row `delta` rows from the selected one. */
   step: (delta: 1 | -1) => void;
   /** Whether a row is `delta` rows from the selected one. */
@@ -49,7 +56,7 @@ function placeOf(list: HTMLElement | null, pane: HTMLElement | null): FocusPlace
 
 interface ListActions {
   /** The group in hand, which holds the focus, while rows wait behind its Show more. */
-  more: string | undefined;
+  moreGroup: string | undefined;
   onShowMore: (key: string) => void;
   hasRows: boolean;
   /** Where the focus is now, read at the press. */
@@ -62,52 +69,63 @@ interface ListActions {
   back: () => void;
 }
 
-const useListActions = defineActions(
-  appCatalog,
-  "inbox",
-  ({ more, onShowMore, hasRows, place, pane, selectedRow, move, back }: ListActions) => {
-    // Beside the pane the arrows move while the focus is anywhere in the list; without it, while
-    // a row has the focus, so a control inside the row keeps its arrows.
-    const arrows = () => {
-      const at = place();
-      return pane === undefined ? at === "row" : at !== "pane" && at !== "outside";
-    };
-    // From the pane, only while a drawn row is selected to come back to; in the list's place,
-    // from the pane or the page's body.
-    const backFrom = () => {
-      const at = place();
-      if (pane?.kind === "in-place")
-        return at === "pane" || document.activeElement === document.body;
-      return at === "pane" ? selectedRow() !== null : at === "row" || at === "in-row";
-    };
-    // In the list's place the steps are off at the list's ends, so the bar's buttons grey out.
-    const canStep = (delta: 1 | -1) => pane?.kind !== "in-place" || pane.canStep(delta);
-    return {
-      "show-more": {
-        enabled: more !== undefined,
-        run: () => {
-          if (more !== undefined) onShowMore(more);
-        },
+/** The list's commands at upstream's meanings, by name. */
+function listActions({
+  moreGroup,
+  onShowMore,
+  hasRows,
+  place,
+  pane,
+  selectedRow,
+  move,
+  back,
+}: ListActions) {
+  // Beside the pane the arrows move while the focus is anywhere in the list; without it, while
+  // a row has the focus, so a control inside the row keeps its arrows.
+  const arrows = () => {
+    const at = place();
+    return pane === undefined ? at === "row" : at !== "pane" && at !== "outside";
+  };
+  // From the pane, only while a drawn row is selected to come back to; in the list's place,
+  // from the pane or the page's body.
+  const backFrom = () => {
+    const at = place();
+    if (pane?.kind === "in-place") return at === "pane" || document.activeElement === document.body;
+    return at === "pane" ? selectedRow() !== null : at === "row" || at === "in-row";
+  };
+  // In the list's place the steps are off at the list's ends, so the bar's buttons grey out.
+  const canStep = (delta: 1 | -1) => pane?.kind !== "in-place" || pane.canStep(delta);
+  return {
+    "show-more": {
+      enabled: moreGroup !== undefined,
+      run: () => {
+        if (moreGroup !== undefined) onShowMore(moreGroup);
       },
-      "next-row": { enabled: hasRows && canStep(1), run: () => move(1) },
-      "previous-row": { enabled: hasRows && canStep(-1), run: () => move(-1) },
-      "next-row-arrow": { enabled: hasRows, when: arrows, run: () => move(1) },
-      "previous-row-arrow": { enabled: hasRows, when: arrows, run: () => move(-1) },
-      // Only beside the pane until a row draws its own page's link.
-      "open-row": {
-        enabled: pane !== undefined,
-        when: () => (pane?.openLink() ?? null) !== null,
-        run: () => pane?.openLink()?.click(),
-      },
-      "read-pane": {
-        enabled: pane !== undefined,
-        when: () => (pane?.scroller() ?? null) !== null,
-        run: () => pane?.scroller()?.focus(),
-      },
-      "back-to-row": { enabled: hasRows, when: backFrom, run: back },
-    };
-  }
-);
+    },
+    "next-row": { enabled: hasRows && canStep(1), run: () => move(1) },
+    "previous-row": { enabled: hasRows && canStep(-1), run: () => move(-1) },
+    "next-row-arrow": { enabled: hasRows, when: arrows, run: () => move(1) },
+    "previous-row-arrow": { enabled: hasRows, when: arrows, run: () => move(-1) },
+    // Only beside the pane until a row draws its own page's link.
+    "open-row": {
+      enabled: pane !== undefined,
+      when: () => (pane?.openLink() ?? null) !== null,
+      run: () => pane?.openLink()?.click(),
+    },
+    "read-pane": {
+      enabled: pane !== undefined,
+      when: () => (pane?.scroller() ?? null) !== null,
+      run: () => pane?.scroller()?.focus(),
+    },
+    "back-to-row": { enabled: hasRows, when: backFrom, run: back },
+  };
+}
+
+/** The catalog contexts that hold the list's commands, by the page whose scope each is in. */
+const LIST_CONTEXTS = { inbox: defineActions(appCatalog, "inbox", listActions) };
+
+/** The context a `List` registers its commands in. */
+export type ListContext = keyof typeof LIST_CONTEXTS;
 
 /** The group of the list item that holds `element`. */
 const groupOf = (element: EventTarget | null) =>
@@ -118,6 +136,41 @@ const groupOf = (element: EventTarget | null) =>
 /** The focusable part of the row that holds `element`. */
 const rowFocusOf = (element: Element | null) =>
   element?.closest(ROW)?.querySelector<HTMLElement>(ROW_FOCUS) ?? null;
+
+/** A group's Show more, which draws `more` rows. */
+function ShowMore({
+  more,
+  name,
+  onClick,
+}: {
+  more: number;
+  name: string | undefined;
+  onClick: () => void;
+}): ReactNode {
+  return (
+    <Button
+      className="w-full justify-start rounded-none px-3 text-muted-foreground"
+      onClick={onClick}
+      size="lg"
+      variant="ghost"
+    >
+      Show {more} more
+      {name === undefined ? "" : ` in ${name}`}
+    </Button>
+  );
+}
+
+/** The list view's groups: each group with rows waiting ends in its Show more. */
+const viewGroups = (groups: readonly ListGroup[], onShowMore: (key: string) => void) =>
+  groups.map(
+    ({ more, name, ...group }): ListViewGroup => ({
+      ...group,
+      end:
+        more === 0 ? undefined : (
+          <ShowMore more={more} name={name} onClick={() => onShowMore(group.key)} />
+        ),
+    })
+  );
 
 /**
  * A page's list over `list-view`, with the list's commands, at upstream's meanings. `j` and `k`
@@ -131,11 +184,13 @@ const rowFocusOf = (element: Element | null) =>
  * browser's.
  */
 export function List({
+  context,
   label,
   groups,
   onShowMore,
   pane,
 }: {
+  context: ListContext;
   label: string;
   groups: readonly ListGroup[];
   onShowMore: (key: string) => void;
@@ -147,7 +202,7 @@ export function List({
   const leave = (event: FocusEvent<HTMLUListElement>) => {
     if (!event.currentTarget.contains(event.relatedTarget)) setInHand(undefined);
   };
-  const more = groups.find((group) => group.key === inHand && group.end !== undefined)?.key;
+  const moreGroup = groups.find((group) => group.key === inHand && group.more > 0)?.key;
   const rows = () => [...(listRef.current?.querySelectorAll<HTMLElement>(ROW_FOCUS) ?? [])];
   const selectedRow = () => pane?.selectedRow() ?? null;
   /** From the pane, brings the focus back to the selected row; says whether it did. */
@@ -176,9 +231,9 @@ export function List({
   };
   useRegisterCommands(
     appCatalog,
-    "inbox",
-    useListActions({
-      more,
+    context,
+    LIST_CONTEXTS[context]({
+      moreGroup,
       onShowMore,
       hasRows: groups.some((group) => group.rows.length > 0),
       place,
@@ -191,7 +246,7 @@ export function List({
   return (
     <ListView
       aria-label={label}
-      groups={groups}
+      groups={viewGroups(groups, onShowMore)}
       onBlur={leave}
       onFocus={(event) => setInHand(groupOf(event.target))}
       ref={listRef}

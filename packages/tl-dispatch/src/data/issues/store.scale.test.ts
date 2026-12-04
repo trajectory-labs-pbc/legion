@@ -1,0 +1,28 @@
+import { expect, test } from "bun:test";
+
+import type { IssueSummary } from "@/upstream/contract";
+import { closedRow, issueRow } from "../../../tests/issues";
+import { type IssueListQuery, readOpenIssues } from "./store";
+
+const T0 = Date.parse("2026-12-02T12:00:00Z");
+
+function rows(count: number, updated: string, closedEvery: number): IssueSummary[] {
+  return Array.from({ length: count }, (_, n) => {
+    const row = { key: `A-${n}`, updated_at: updated };
+    return closedEvery > 0 && n % closedEvery === 0 ? closedRow(row) : issueRow(row);
+  });
+}
+
+// A wide bound: it catches a read that turns quadratic, not a slow runner.
+test("reads 50,000 open issues, then applies 5,000 changes, in under a second", async () => {
+  const open = rows(50_000, "2026-12-02T11:00:00Z", 0);
+  const changed = rows(5_000, "2026-12-02T12:00:10Z", 2);
+  const list = (query: IssueListQuery) => Promise.resolve("open" in query ? open : changed);
+  const started = performance.now();
+  const first = await readOpenIssues(list, undefined, T0);
+  const after = await readOpenIssues(list, first, T0 + 30_000);
+  const took = performance.now() - started;
+  expect(first.byKey.size).toBe(50_000);
+  expect(after.byKey.size).toBe(47_500);
+  expect(took).toBeLessThan(1_000);
+});

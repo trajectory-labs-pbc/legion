@@ -32,6 +32,9 @@ export type InboxGrouping = InboxGroupBy | "needs-you";
 /** The fields of the Inbox's address that decide which rows the list holds, and how. */
 export type InboxListAddress = Omit<InboxRoute, "group"> & { group: InboxGrouping };
 
+/** The rows a page of a group holds, as in upstream's Inbox. */
+export const INBOX_PAGE_SIZE = GROUP_PAGE;
+
 /** The key of the "Needs you" group, which its fold is kept under. */
 export const NEEDS_YOU_GROUP_KEY = "needs-you";
 
@@ -60,19 +63,6 @@ export interface InboxList {
 
 /** Names an agent, as upstream's agent names do (`useAgentText().part`). */
 type NameAgent = ReturnType<typeof useAgentText>["part"];
-
-/** The rows a group draws on its first `pages` pages of upstream's 50, and how many of the rest
- *  wait behind Show more. */
-export function pageOfRows<Row>(
-  rows: readonly Row[],
-  pages: number
-): { drawn: readonly Row[]; held: number } {
-  const drawn = rows.slice(0, pages * GROUP_PAGE);
-  return { drawn, held: rows.length - drawn.length };
-}
-
-/** How many rows the next Show more draws: a page, or the rest. */
-export const nextPageSize = (held: number) => Math.min(held, GROUP_PAGE);
 
 /** Whether a group's rows are all of one urgency, which its header then shows (LR7). */
 export const groupShowsUrgency = (grouping: InboxGrouping, key: string) =>
