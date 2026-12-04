@@ -29,6 +29,7 @@ export function issueRow(fields: Partial<IssueSummary> & Pick<IssueSummary, "key
     title: `Title of ${fields.key}`,
     updated_at: "2026-12-02T11:00:00Z",
     closed_at: null,
+    due_date: null,
     created_by: null,
     created_at: "2026-12-01T00:00:00Z",
     ...fields,
