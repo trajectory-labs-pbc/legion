@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join, posix } from "node:path";
 import { filesUnder, type SourceFile, TEST } from "@legion/ui/test/source";
 import {
   againstBreaks,
@@ -32,7 +32,7 @@ const dataMocks = (files: readonly SourceFile[]) =>
         /^src\/(features|parts)\//.test(path) &&
         [...text.matchAll(/mock\.module\(\s*["'`]([^"'`]+)/g)].some(
           ([, spec = ""]) =>
-            /^@\/data(\/|$)/.test(spec) || /^src\/data(\/|$)/.test(join(dirname(path), spec))
+            /^@\/data(\/|$)/.test(spec) || /^src\/data(\/|$)/.test(posix.join(posix.dirname(path), spec))
         )
     )
     .map((mock) => mock.path);

@@ -100,7 +100,6 @@ const PLACED: readonly [string, string, readonly string[]][] = [
 const DOMAIN = new Set(["issue", "issues", "ask", "asks", "agent", "agents"]);
 const domainProps = (file: SourceFile) => {
   const names: string[] = [];
-  if (!/issue|ask|agent/i.test(file.text)) return names;
   const visit = (node: ts.Node) => {
     if (ts.isPropertySignature(node)) {
       const name = node.name.getText();
@@ -127,10 +126,9 @@ const marks = (files: readonly SourceFile[]) =>
 
 describe("design rules", () => {
   test("the package's files keep the rules that hold in both packages", async () => {
-    const files = SOURCES;
     // A row block that moves leaves the rule's reach, so the rule must still find both.
-    expect(files.filter((file) => ROWS.test(file.path)).length).toBe(2);
-    const found = await designViolations(files);
+    expect(SOURCES.filter((file) => ROWS.test(file.path)).length).toBe(2);
+    const found = await designViolations(SOURCES);
     expect(found.filter((violation) => BOTH_PACKAGES.includes(violation.rule))).toEqual([]);
   }, 60_000);
 
