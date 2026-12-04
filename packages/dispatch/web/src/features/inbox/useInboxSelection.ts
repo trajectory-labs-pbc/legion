@@ -17,6 +17,7 @@ import { type AskSnoozeFailure, useAskSnoozeMany } from "./useAskSnooze";
 import {
   dismissRow,
   type InboxDismiss,
+  type InboxDismissInput,
   type InboxDismissRow,
   useInboxDismiss,
 } from "./useInboxDismiss";
@@ -120,6 +121,8 @@ export function useInboxSelection({
   filters,
   rows,
   showDismissed,
+  onSucceeded,
+  onFailed,
 }: {
   /** The read mark a press that names the list's own narrowing carries, or undefined where no
    *  press may name it: the server's narrowing holds the five filter fields and knows nothing of
@@ -137,6 +140,10 @@ export function useInboxSelection({
   readonly rows: ReadonlyMap<string, InboxListRow>;
   /** Whether the list is showing what the reader dismissed, where a press puts rows back. */
   readonly showDismissed: boolean;
+  /** Told each dismiss press Dispatch took. */
+  readonly onSucceeded?: (input: InboxDismissInput) => void;
+  /** Told each dismiss press that ended refused or stopped, with its error. */
+  readonly onFailed?: (input: InboxDismissInput, error: Error) => void;
 }): InboxSelection {
   // A mark whose row the list no longer holds at all - dismissed, answered, resolved elsewhere -
   // drops out, so a row that comes back is unmarked. Read against every row the two reads
@@ -165,9 +172,11 @@ export function useInboxSelection({
   // write takes the row - and every control drawn on it - off the page, so its refusal is the
   // page's to show rather than the row's (`useInboxDismiss`).
   const dismissWrite = useInboxDismiss({
+    onFailed,
     onSettled: (ids) => {
       for (const id of ids) pressedHere.current.delete(id);
     },
+    onSucceeded,
   });
   const clearSelection = useCallback(() => {
     setMarked(new Set());
