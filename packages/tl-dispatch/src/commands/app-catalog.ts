@@ -3,6 +3,8 @@ import { COMMAND_GROUPS } from "./groups";
 import {
   AnsweredIcon,
   ClearFiltersIcon,
+  CopyKeyIcon,
+  CopyReferenceIcon,
   CreateIcon,
   DisplayIcon,
   DocumentsIcon,
@@ -165,6 +167,23 @@ export const APP_CONTEXTS = [
     ],
   },
   {
+    // The status corner's toasts, which their host registers on every page.
+    name: "toasts",
+    parent: "global",
+    scope: "global",
+    commands: [
+      // The one action of the newest toast that has one, whatever its label.
+      {
+        name: "press-action",
+        label: "Press toast action",
+        // Retry and Undo redraw in place.
+        effect: "moves nothing",
+        keys: ["Shift+Z"],
+        hideFrom: ["palette"],
+      },
+    ],
+  },
+  {
     // The new Inbox's commands, which its `List` registers; upstream's Inbox keeps its own.
     name: "inbox",
     parent: "global",
@@ -237,6 +256,33 @@ export const APP_CONTEXTS = [
         effect: "moves nothing",
         keys: ["Shift+ArrowRight"],
         icon: ShowMoreIcon,
+        group: COMMAND_GROUPS.list,
+      },
+    ],
+  },
+  {
+    // The row in hand's copy keys, which the Inbox registers: the focused row, else the pane's.
+    name: "inbox-row",
+    parent: "global",
+    scope: "inbox",
+    commands: [
+      {
+        name: "copy-ref",
+        label: "Copy reference",
+        // `y` on a focused ask with no pane beside the list also opens it.
+        effect: "moves the reader",
+        // Shift and comma type "<", the character the engine matches (`typed-key.ts`), so the
+        // press of $mod+Shift+, is $mod+<.
+        keys: ["y", "$mod+<"],
+        icon: CopyReferenceIcon,
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "copy-key",
+        label: "Copy issue key",
+        effect: "moves nothing",
+        keys: ["Shift+Y", "$mod+."],
+        icon: CopyKeyIcon,
         group: COMMAND_GROUPS.list,
       },
     ],

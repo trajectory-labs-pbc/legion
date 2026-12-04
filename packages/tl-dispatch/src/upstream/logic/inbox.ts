@@ -53,7 +53,7 @@ export {
   TYPE_LABELS,
 } from "@upstream-dispatch/features/inbox/grouping";
 export { GROUP_PAGE } from "@upstream-dispatch/features/inbox/InboxGroups";
-export { ROW_ATTRIBUTE } from "@upstream-dispatch/features/inbox/inbox-row";
+export { ROW_ATTRIBUTE, ROW_SELECTOR } from "@upstream-dispatch/features/inbox/inbox-row";
 export { matchesInboxSearch } from "@upstream-dispatch/features/inbox/inbox-search";
 export type {
   InboxListRow,
@@ -185,12 +185,14 @@ export type { InboxFilterField, InboxRoute } from "@upstream-dispatch/features/r
 export { INBOX_FILTER_FIELDS } from "@upstream-dispatch/features/refs/page-routes";
 export type { InboxGroupBy, InboxShow, InboxSort } from "@upstream-dispatch/features/refs/routes";
 export {
+  buildDispatchReference,
   INBOX_GROUP_BYS,
   INBOX_PRIORITY_VALUES,
   INBOX_SHOWS,
   INBOX_SORTS,
   INBOX_TYPE_VALUES,
   INBOX_URGENCY_VALUES,
+  itemRoute,
   NO_FILTER_VALUE,
 } from "@upstream-dispatch/features/refs/routes";
 export type { TextSource } from "@upstream-dispatch/features/refs/text-references";
