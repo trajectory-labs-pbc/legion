@@ -5,6 +5,7 @@ import { type ComponentType, type ReactNode, useRef, useState } from "react";
 import { CommandButton } from "@/commands/command-button";
 import { InboxIcon } from "@/commands/icons";
 import { useNextPress } from "@/commands/use-next-press";
+import { useInboxBulk } from "@/data/inbox/bulk";
 import { credentialsHoldEmptyList } from "@/data/inbox/empty-list";
 import { useInboxList } from "@/data/inbox/list";
 import {
@@ -18,6 +19,7 @@ import {
 import {
   INBOX_PANE_PARTS,
   type InboxListRow,
+  rowId,
   useReadingPaneSelection,
   useSnoozing,
 } from "@/data/inbox/selection";
@@ -28,6 +30,7 @@ import { routes } from "@/navigation/routes";
 import { listSelection, ROW_FOCUS } from "@/parts/list";
 import { ReadingSplit } from "@/parts/reading-split";
 import { SPLIT_VIEW_QUERY, useInboxFillsWindow } from "@/parts/split-view";
+import { usePageToasts } from "@/parts/toasts";
 import { ViewHeader } from "@/parts/view-header";
 import { useMediaQuery } from "@/upstream/shell";
 import { useInboxBar } from "./bar";
@@ -35,8 +38,9 @@ import { emptyList } from "./empty-list";
 import { InPlaceReading } from "./in-place";
 import { InboxGroups, useInboxBands } from "./list";
 import { InboxListBoundary, useHeldInboxList } from "./list-states";
-import { InboxRowKeys } from "./row-keys";
+import { InboxRowKeys, rowWriteToast } from "./row-keys";
 import { InboxSearch } from "./search";
+import { InboxSelectionBar } from "./selection-bar";
 
 /** The reading pane's id, which the line beside it controls. */
 const PANE_ID = "inbox-pane";
@@ -86,6 +90,8 @@ export function InboxView({
   const session = useSession();
   const ready = list.state === "ready" && address.show !== "dismissed" ? list.data : undefined;
   const [snoozing, onSnoozeLive] = useSnoozing();
+  // The asks the bulk snooze has out, which the pane waits for, as upstream's does.
+  const [bulkSnoozing, onBulkSnoozeLive] = useSnoozing();
   const bands = useInboxBands(ready, address.group, snoozing);
   const listRef = useRef<HTMLDivElement>(null);
   const paneRef = useRef<HTMLElement>(null);
@@ -105,6 +111,7 @@ export function InboxView({
     paneShown,
     rowsReady: ready !== undefined,
     snoozing,
+    bulkSnoozing: bulkSnoozing.size,
     onSnoozeLive,
     // Not for a row that only left this list's filter, which is still in the Inbox.
     onOpenRowLeft: (id) => {
@@ -112,6 +119,45 @@ export function InboxView({
     },
     openFoldedBand: bands.openFoldedBand,
   });
+  const raise = usePageToasts();
+  const drawnOrder = bands.bands.flatMap((band) => band.drawn.map(rowId));
+  const bulk = useInboxBulk({
+    rows: ready?.rows ?? [],
+    candidates: ready?.candidates ?? [],
+    drawnIds: new Set(drawnOrder),
+    onEnd: (end) => raise(rowWriteToast(end)),
+    onLive: pane.onRowWrite,
+    onSnoozeLive: (askId, live) => {
+      onBulkSnoozeLive(askId, live);
+      pane.onSnoozeLive(askId, live);
+    },
+  });
+  const pickerRef = useRef<HTMLButtonElement>(null);
+  // The row the bulk picker took the focus from, so Escape goes back to it (INB-121); null when
+  // it came from elsewhere.
+  const pickerOrigin = useRef<HTMLElement | null>(null);
+  const fromRow = (from: Element | null) =>
+    from instanceof HTMLElement && listRef.current?.contains(from) === true ? from : null;
+  const openPicker = () => {
+    pickerOrigin.current = fromRow(document.activeElement);
+    pickerRef.current?.focus();
+  };
+  // From the picker back to the row `h` came from, else the list's first row; with no row
+  // focused, the selection clears (INB-122).
+  const levelOut = bulk.barShown
+    ? () => {
+        if (document.activeElement !== pickerRef.current) {
+          bulk.clear();
+          return;
+        }
+        const origin = pickerOrigin.current;
+        const back =
+          origin !== null && listRef.current?.contains(origin) === true
+            ? origin
+            : listRef.current?.querySelector<HTMLElement>(ROW_FOCUS);
+        back?.focus();
+      }
+    : undefined;
   const viewer = session.state === "ready" ? session.data.login : undefined;
   const reading =
     pane.subject === undefined ? null : (
@@ -154,52 +200,76 @@ export function InboxView({
   const listColumn = (
     // In a filled window (route.tsx) the list scrolls in itself and the header stays. The list
     // stays drawn while a row is read in its place, so Back finds it as it was.
-    <div
-      className={cn("min-h-0", fills && "scroll-pt-list-row-1 overflow-y-auto")}
-      hidden={layout === "in-place"}
-      ref={listRef}
-    >
-      {/* Hidden while neither part draws anything, so no empty gutter sits above the list. The
+    <div className={cn("flex min-h-0 flex-col", fills && "h-full")} hidden={layout === "in-place"}>
+      <div
+        className={cn(
+          "min-h-0",
+          fills && "flex-1 scroll-pt-list-row-1 overflow-y-auto",
+          // The last row scrolls above the selection bar (R6).
+          bulk.barShown && "pb-11"
+        )}
+        ref={listRef}
+      >
+        {/* Hidden while neither part draws anything, so no empty gutter sits above the list. The
             gap spaces them, not their own margins: their marks are `display: contents`. */}
-      <div className="flex flex-col gap-3 p-3 [&:not(:has(>[data-upstream-view]>*))]:hidden [&>[data-upstream-view]>*]:m-0">
-        <CredentialRequestsSection credentials={requests} />
-        {address.agent === undefined && address.show !== "dismissed" ? (
-          <BlockedOnYou
-            asks={asks.state === "ready" ? asks.data : []}
-            credentialRequests={requests.requests}
-            viewer={viewer}
-          />
-        ) : null}
-      </div>
-      {address.show === "dismissed" ? null : (
-        <InboxListBoundary
-          empty={
-            empty === undefined ? null : (
-              <EmptyState
-                action={
-                  empty.clearsFilters ? (
-                    <CommandButton commandId="inbox-bar.clear-filters" size="sm" />
-                  ) : undefined
-                }
-                description={empty.sentence}
-                icon={<InboxIcon />}
-                title={empty.title}
-              />
-            )
-          }
-          read={list}
-        >
-          {list.state === "ready" ? (
-            <InboxGroups
-              bands={bands}
-              grouping={address.group}
-              list={list.data}
-              pane={listPane}
-              selection={pane}
+        <div className="flex flex-col gap-3 p-3 [&:not(:has(>[data-upstream-view]>*))]:hidden [&>[data-upstream-view]>*]:m-0">
+          <CredentialRequestsSection credentials={requests} />
+          {address.agent === undefined && address.show !== "dismissed" ? (
+            <BlockedOnYou
+              asks={asks.state === "ready" ? asks.data : []}
+              credentialRequests={requests.requests}
+              viewer={viewer}
             />
           ) : null}
-        </InboxListBoundary>
-      )}
+        </div>
+        {address.show === "dismissed" ? null : (
+          <InboxListBoundary
+            empty={
+              empty === undefined ? null : (
+                <EmptyState
+                  action={
+                    empty.clearsFilters ? (
+                      <CommandButton commandId="inbox-bar.clear-filters" size="sm" />
+                    ) : undefined
+                  }
+                  description={empty.sentence}
+                  icon={<InboxIcon />}
+                  title={empty.title}
+                />
+              )
+            }
+            read={list}
+          >
+            {list.state === "ready" ? (
+              <InboxGroups
+                bands={bands}
+                grouping={address.group}
+                levelOut={levelOut}
+                list={list.data}
+                marks={bulk}
+                pane={listPane}
+                selection={pane}
+              />
+            ) : null}
+          </InboxListBoundary>
+        )}
+      </div>
+      {/* Over the list's bottom padding, and at the window's foot where the page scrolls. */}
+      {bulk.barShown ? (
+        <div className="sticky bottom-0 -mt-11 h-11">
+          <InboxSelectionBar
+            bulk={bulk}
+            // From a row by Tab; a press comes from no row, and the picker's own menu keeps it.
+            onPickerFocus={(from) => {
+              pickerOrigin.current = fromRow(from) ?? pickerOrigin.current;
+            }}
+            onPickerPress={() => {
+              pickerOrigin.current = null;
+            }}
+            pickerRef={pickerRef}
+          />
+        </div>
+      ) : null}
     </div>
   );
   return (
@@ -207,11 +277,15 @@ export function InboxView({
       <InboxRowKeys
         beside={paneShown}
         listRef={listRef}
+        bulk={bulk}
+        drawnOrder={drawnOrder}
         onSnoozeLive={pane.onSnoozeLive}
         onWriteLive={pane.onRowWrite}
         open={pane.open}
+        openPicker={openPicker}
         paneRef={paneRef}
         rows={ready?.rows ?? []}
+        step={pane.step}
         subject={pane.subject}
       />
       {layout === "in-place" ? null : (
@@ -238,6 +312,17 @@ export function InboxView({
       >
         {rowLeft ? "This item left your Inbox." : null}
       </Text>
+      {/* A bulk dismiss's refusal, upstream's line above the list (R14); a row's goes to a toast. */}
+      {bulk.dismissRefusal === undefined ? null : (
+        <Text
+          className="px-3 pt-3 text-danger"
+          data-inbox-dismiss-refused=""
+          render={<p />}
+          role="alert"
+        >
+          {bulk.dismissRefusal}
+        </Text>
+      )}
       {/* One grid whether the pane shows or not, so the list column is never drawn anew. */}
       <ReadingSplit
         className={cn("min-h-0 flex-1", fills && "grid-rows-[minmax(0,1fr)]")}

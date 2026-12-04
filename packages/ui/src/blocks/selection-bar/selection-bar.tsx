@@ -6,7 +6,8 @@ import { cn } from "#registry/legion/lib/utils";
 /** The bar over the bottom of a list column while rows are selected (LR5, R6): the count, a
  *  message such as a refusal in an always-present status region, then the actions at the right.
  *  Its column is `relative`, and its scroller keeps a bottom padding of the bar's 44 px, so the
- *  bar moves no row. */
+ *  bar moves no row. It is a size container, so its actions can drop their labels in a narrow
+ *  column. */
 function SelectionBar({
   count,
   message,
@@ -21,7 +22,7 @@ function SelectionBar({
     // biome-ignore lint/a11y/useSemanticElements: a fieldset's legend cannot sit in a flex row
     <div
       aria-label={`${count} selected`}
-      className="absolute inset-x-0 bottom-0 z-raised flex h-11 items-center gap-3 border-t border-border bg-card px-3"
+      className="@container absolute inset-x-0 bottom-0 z-raised flex h-11 items-center gap-3 border-t border-border bg-card px-3"
       data-slot="selection-bar"
       role="group"
     >

@@ -21,6 +21,7 @@ import {
   PreviousRowIcon,
   ProjectIcon,
   SearchIcon,
+  SelectAllIcon,
   ShortcutsIcon,
   ShowMoreIcon,
   SidebarIcon,
@@ -317,10 +318,43 @@ export const APP_CONTEXTS = [
       {
         name: "snooze",
         label: "Snooze",
-        // The focus moves to the Snooze of the pane's head.
+        // The focus moves to the Snooze of the pane's head, or to the selection bar's.
         effect: "moves the reader",
         keys: ["h"],
         icon: SnoozeIcon,
+        group: COMMAND_GROUPS.list,
+      },
+      // Marking walks the list with the row in hand, as `j` and `k` do, so it is no palette row.
+      {
+        name: "toggle-mark",
+        label: "Select or deselect row",
+        effect: "moves nothing",
+        keys: ["x"],
+        hideFrom: ["palette"],
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "extend-down",
+        label: "Extend selection down",
+        effect: "moves the reader",
+        keys: ["Shift+ArrowDown"],
+        hideFrom: ["palette"],
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "extend-up",
+        label: "Extend selection up",
+        effect: "moves the reader",
+        keys: ["Shift+ArrowUp"],
+        hideFrom: ["palette"],
+        group: COMMAND_GROUPS.list,
+      },
+      {
+        name: "select-all",
+        label: "Select all",
+        effect: "moves nothing",
+        keys: ["$mod+a"],
+        icon: SelectAllIcon,
         group: COMMAND_GROUPS.list,
       },
     ],

@@ -6,7 +6,7 @@
 // review reads (test-results, which CI uploads). A second test runs the new list's keys at two
 // widths, beside the reading pane and without it, and a third reads a row in the list's place
 // below 1024 px. Others drive the header's Filter, chips and Display, the row's copy keys and
-// their toast, and the row's write keys and their toasts.
+// their toast, the row's write keys and their toasts, and the selection bar.
 import type { Locator, Page, TestInfo } from "@playwright/test";
 
 import { ACCOUNT } from "../flows";
@@ -657,4 +657,73 @@ test("the row's write keys dismiss a thread with Undo, show a refusal with Retry
   await listRow(later.text).click();
   await page.keyboard.press("h");
   await expect(page.locator("[data-inbox-snooze]")).toBeFocused();
+});
+
+test("INB-97 INB-99 INB-103 INB-114 INB-121 INB-122 marks by pointer and by keys show the selection bar, whose keys act on the marked rows", async ({
+  inbox,
+  page,
+}, testInfo) => {
+  const first = await inbox.unreadThread("Rollout notes for the first wave", [
+    "The canary is green.",
+  ]);
+  const second = await inbox.unreadThread("Rollback plan for the second region", [
+    "The plan is in the doc.",
+  ]);
+  const ask = await inbox.ask("withOptions", "Which region takes the first wave?");
+  await turnOnNewInbox(page);
+  await page.setViewportSize({ height: 900, width: 1440 });
+  await inbox.open();
+  const listRow = (text: string) =>
+    main(page).locator('[data-slot="list-row"]').filter({ hasText: text });
+  const rowButton = (text: string) => listRow(text).locator('[data-slot="list-row-content"]');
+  const bar = main(page).locator('[data-slot="selection-bar"]');
+  // A row's box takes the place of its leading icon while the pointer is on that part (LR6).
+  const pointAtBox = (text: string) =>
+    listRow(text).locator('[data-slot="list-row-select"]').locator("..").hover();
+
+  // A row's box marks it by pointer, and x marks the row the pane shows.
+  await pointAtBox(ask.text);
+  await listRow(ask.text).getByRole("checkbox").click();
+  await expect(bar).toHaveAttribute("aria-label", "1 selected");
+  await rowButton(first.text).click();
+  await page.keyboard.press("x");
+  await expect(bar).toHaveAttribute("aria-label", "2 selected");
+  await listRow(second.text).getByRole("checkbox").click();
+  await expect(bar).toHaveAttribute("aria-label", "3 selected");
+  await keep(page, testInfo, "selection-1440");
+
+  // h focuses the bar's Snooze, whose menu holds the presets; Escape closes the menu only, and
+  // then, past Snooze's tooltip, goes back to the row h was pressed on.
+  await rowButton(first.text).click();
+  await page.keyboard.press("h");
+  await expect(bar.getByRole("button", { name: "Snooze" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu")).toBeVisible();
+  await keep(page, testInfo, "selection-snooze-1440");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(bar).toHaveAttribute("aria-label", "3 selected");
+  // Back on Snooze, its key's tooltip opens, and Escape closes it first, as each tooltip's does.
+  const tooltip = page.locator('[data-slot="tooltip-content"]');
+  await expect(tooltip).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(tooltip).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(rowButton(first.text)).toBeFocused();
+
+  // e dismisses the marked threads in one press, and the marks clear.
+  await page.keyboard.press("e");
+  await expect(listRow(first.text)).toHaveCount(0);
+  await expect(listRow(second.text)).toHaveCount(0);
+  await expect(bar).toHaveCount(0);
+
+  // The bar at a phone's width; Escape with no row focused clears the marks.
+  await page.setViewportSize({ height: 844, width: 390 });
+  await pointAtBox(ask.text);
+  await listRow(ask.text).getByRole("checkbox").click();
+  await expect(bar).toHaveAttribute("aria-label", "1 selected");
+  await keep(page, testInfo, "selection-390");
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("Escape");
+  await expect(bar).toHaveCount(0);
 });

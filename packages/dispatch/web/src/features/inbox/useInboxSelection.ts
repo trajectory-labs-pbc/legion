@@ -120,6 +120,7 @@ export function useInboxSelection({
   filters,
   rows,
   showDismissed,
+  onSettled,
 }: {
   /** The read mark a press that names the list's own narrowing carries, or undefined where no
    *  press may name it: the server's narrowing holds the five filter fields and knows nothing of
@@ -137,6 +138,8 @@ export function useInboxSelection({
   readonly rows: ReadonlyMap<string, InboxListRow>;
   /** Whether the list is showing what the reader dismissed, where a press puts rows back. */
   readonly showDismissed: boolean;
+  /** Told the rows each dismiss press named, by `rowId`, once Dispatch has decided it. */
+  readonly onSettled?: (ids: readonly string[]) => void;
 }): InboxSelection {
   // A mark whose row the list no longer holds at all - dismissed, answered, resolved elsewhere -
   // drops out, so a row that comes back is unmarked. Read against every row the two reads
@@ -167,6 +170,7 @@ export function useInboxSelection({
   const dismissWrite = useInboxDismiss({
     onSettled: (ids) => {
       for (const id of ids) pressedHere.current.delete(id);
+      onSettled?.(ids);
     },
   });
   const clearSelection = useCallback(() => {
