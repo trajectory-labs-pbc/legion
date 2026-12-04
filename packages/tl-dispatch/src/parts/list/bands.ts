@@ -18,6 +18,7 @@ export interface ListBand<Row> {
   group: BandGroup<Row>;
   /** Whether the group's rows show; a folded group still draws the rows `keepWhenFolded` keeps. */
   open: boolean;
+  /** The rows the group draws: its pages, or what its fold keeps. */
   drawn: readonly Row[];
   /** The rows the group's next Show more draws: a page, or the rest; 0 while none wait. */
   more: number;

@@ -51,6 +51,13 @@ describe("listSelection", () => {
     expect(narrow.listPane).toBeUndefined();
   });
 
+  test("a row read from 1024 px is beside the list", () => {
+    const { core, parts } = setup();
+    const selection = listSelection(core, { ...parts, paneShown: true, reading: true });
+    expect(selection.layout).toBe("beside");
+    expect(selection.listPane?.kind).toBe("beside");
+  });
+
   test("a row read below 1024 px is in the list's place, and Escape there brings the list back", () => {
     const { core, parts, moves } = setup();
     const selection = listSelection(core, { ...parts, paneShown: false, reading: true });

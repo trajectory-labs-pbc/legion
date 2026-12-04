@@ -40,15 +40,15 @@ export interface ListSelection {
 
 /**
  * The list's side of a page's selection: the pane's layout and the keys the list gives it. In the
- * list's place a step starts the next row at its top, as upstream's view does, since its scroller
- * outlives the row. There Escape from a text box or a control of the row moves the focus to its
- * scroller, as upstream's view does; from there, or from its head, the list comes back.
+ * list's place, as upstream's view does, a step starts the next row at its top, since its scroller
+ * outlives the row, and Escape from a text box or a control of the row moves the focus to its
+ * scroller; from there, or from its head, the list comes back.
  */
 export function listSelection(core: SelectionCore, parts: PaneParts): ListSelection {
-  const { paneRef, paneShown, reading } = parts;
+  const { paneRef, paneShown, reading, scrollerSelector, openLinkSelector } = parts;
   const find = (selector: string) => () =>
     paneRef.current?.querySelector<HTMLElement>(selector) ?? null;
-  const scroller = find(parts.scrollerSelector);
+  const scroller = find(scrollerSelector);
   const step = (delta: 1 | -1) => {
     const box = paneShown ? null : scroller();
     if (box !== null) box.scrollTop = 0;
@@ -66,7 +66,7 @@ export function listSelection(core: SelectionCore, parts: PaneParts): ListSelect
     canStep: core.canStep,
     selectedRow: core.selectedRow,
     region: paneRef,
-    openLink: find(parts.openLinkSelector),
+    openLink: find(openLinkSelector),
     scroller,
   };
   // Beside the list, the list drives the pane even before it shows a row.

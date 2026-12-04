@@ -9,9 +9,9 @@ import { roveFocus } from "@/upstream/shell";
 
 /** A group of a `List`: its header and rows, and its Show more while rows wait behind it. */
 export interface ListGroup extends Omit<ListViewGroup, "end"> {
-  /** The rows the group's Show more draws; 0 while none wait, and the group draws none. */
+  /** The rows the group's Show more draws; 0 while none wait, and then it has no Show more. */
   more: number;
-  /** The group's name in its Show more's text; none says no group. */
+  /** The group's name in its Show more's text; undefined leaves the name out. */
   name: string | undefined;
 }
 
@@ -56,7 +56,7 @@ function placeOf(list: HTMLElement | null, pane: HTMLElement | null): FocusPlace
 
 interface ListActions {
   /** The group in hand, which holds the focus, while rows wait behind its Show more. */
-  more: string | undefined;
+  moreGroup: string | undefined;
   onShowMore: (key: string) => void;
   hasRows: boolean;
   /** Where the focus is now, read at the press. */
@@ -71,7 +71,7 @@ interface ListActions {
 
 /** The list's commands at upstream's meanings, by name. */
 function listActions({
-  more,
+  moreGroup,
   onShowMore,
   hasRows,
   place,
@@ -97,9 +97,9 @@ function listActions({
   const canStep = (delta: 1 | -1) => pane?.kind !== "in-place" || pane.canStep(delta);
   return {
     "show-more": {
-      enabled: more !== undefined,
+      enabled: moreGroup !== undefined,
       run: () => {
-        if (more !== undefined) onShowMore(more);
+        if (moreGroup !== undefined) onShowMore(moreGroup);
       },
     },
     "next-row": { enabled: hasRows && canStep(1), run: () => move(1) },
@@ -202,7 +202,7 @@ export function List({
   const leave = (event: FocusEvent<HTMLUListElement>) => {
     if (!event.currentTarget.contains(event.relatedTarget)) setInHand(undefined);
   };
-  const more = groups.find((group) => group.key === inHand && group.more > 0)?.key;
+  const moreGroup = groups.find((group) => group.key === inHand && group.more > 0)?.key;
   const rows = () => [...(listRef.current?.querySelectorAll<HTMLElement>(ROW_FOCUS) ?? [])];
   const selectedRow = () => pane?.selectedRow() ?? null;
   /** From the pane, brings the focus back to the selected row; says whether it did. */
@@ -233,7 +233,7 @@ export function List({
     appCatalog,
     context,
     LIST_CONTEXTS[context]({
-      more,
+      moreGroup,
       onShowMore,
       hasRows: groups.some((group) => group.rows.length > 0),
       place,

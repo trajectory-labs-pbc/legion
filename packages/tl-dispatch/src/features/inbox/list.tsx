@@ -118,7 +118,7 @@ function PlainInboxRow({
 
 /**
  * The list's groups as drawn: the kept folds, where Later starts folded, and the pages each group
- * shows, 50 rows a page, as upstream's do. A folded group draws only its asks whose snooze write
+ * shows, a page of upstream's size at a time. A folded group draws only its asks whose snooze write
  * is out (INB-62).
  */
 export function useInboxBands(
@@ -134,7 +134,8 @@ export function useInboxBands(
   });
 }
 
-/** The list's groups, each under its 36 px sticky header, which folds it, and its Show more. */
+/** The list's groups, each under its 36 px sticky header, which folds it, with the rows its
+ *  Show more draws and its name. */
 export function InboxGroups({
   list,
   grouping,
