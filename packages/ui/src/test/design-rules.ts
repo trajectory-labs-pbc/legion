@@ -30,6 +30,7 @@ import {
   noStripes,
   type StripeParts,
   stylesheetStripes,
+  wideLeft,
 } from "./stripes";
 import { type Hidden, type StyleWrite, styleWrites } from "./style-writes";
 import {
@@ -89,6 +90,7 @@ export const RULES = {
   globalAlias:
     "name the browser's globals through `window`, `self` or `globalThis`, so the door rules see them",
   stripe: "no coloured left border: a left edge takes the neutral border colour (rule SU2)",
+  edge: "a left edge is one border wide: no `border-l-2`, `border-l-4` or `border-l-[3px]` (rule SU2)",
   effect:
     "a component starts no timer and adds no listener, observer or subscription in a bare effect: call a named hook that cleans up (react-quality rule 8)",
   heading:
@@ -102,6 +104,7 @@ export const RULES = {
   format:
     "only `packages/ui/src/lib/format.ts` calls `Intl` or a locale or date-to-text method such as `toLocaleString` (rule VA1)",
   clipboard: "only `src/browser` writes the clipboard, through one helper (rule VA5)",
+  keys: "a key press is the commands' (`src/commands`): no `onKeyDown` handler or `keydown` listener elsewhere, nor in a block of `packages/ui`",
   nativeControl:
     "no `<button>` or `<select>` in the app, except as the element that a `render` prop draws: use `Button` or `Select` of `packages/ui` (rule CP3)",
 } as const;
@@ -182,7 +185,35 @@ const FOCUS_PROPERTY = new Set([
   "--tw-inset-ring-color",
 ]);
 const TEXT_PROPERTY = new Set(["color", "text-fill-color"]);
+const BORDER_COLOUR = /^border(-(top|right|bottom|left|inline|block)(-(start|end))?)?-color$/;
+const FOCUSED = /:focus(-visible)?(?![-\w])/;
+/** The states the 1 px inset edge marks: a highlighted item, an open submenu, an active tab and a
+ *  pressed toggle. */
+const EDGE_STATE = /\[data-(highlighted|popup-open|active|pressed)\]/;
 const RADIUS_PROPERTY = /radius$/;
+
+/** Whether a colour breaks the focus rule: a focus colour other than `--focus`, save the inset
+ *  edge of a marked state; an outline shorthand with another colour; or a class's border colour
+ *  under focus. `where` is the declaration's selectors and at-rules, outside any parentheses. */
+function focusBreaks(
+  property: string,
+  value: string,
+  names: readonly string[],
+  where: string,
+  fromClass: boolean
+): boolean {
+  const focused = FOCUSED.test(where);
+  if (FOCUS_PROPERTY.has(property) && value !== "var(--focus)") {
+    return property !== "--tw-inset-ring-color" || focused || !EDGE_STATE.test(where);
+  }
+  if (property === "outline") {
+    return (
+      value.includes("color-mix(") ||
+      names.some((name) => name !== "--focus" && !name.startsWith("--tw-"))
+    );
+  }
+  return fromClass && focused && BORDER_COLOUR.test(property);
+}
 const MOTION_PROPERTY = /^(transition|animation)(-|$)|^(transform|translate|scale|rotate)$/;
 const HEIGHT_PROPERTY =
   /^(min-|max-)?(height|block-size|logical-height|size)$|^(zoom|aspect-ratio)$|^contain-intrinsic-(height|block-size|size)$/;
@@ -306,11 +337,8 @@ export function declarationProblems(
     if (names.some((name) => !name.startsWith("--tw-") && !tokens.colours.has(name))) {
       problems.push(RULES.outside);
     }
-    const focusShorthand =
-      property === "outline" &&
-      (value.includes("color-mix(") ||
-        names.some((name) => name !== "--focus" && !name.startsWith("--tw-")));
-    if ((FOCUS_PROPERTY.has(property) && value !== "var(--focus)") || focusShorthand) {
+    // A state inside `:not()`, `:is()` or `:where()` is not the element's own: `group-data-active:`.
+    if (focusBreaks(property, value, names, outsideParentheses(context.join(" ")), fromClass)) {
       problems.push(RULES.focus);
     }
     if (
@@ -436,7 +464,10 @@ async function classViolations(
           .replace(/:has\([^)]*\)/g, "")
           .includes(">")
     );
-    if (name !== undefined && !onChildren) collectStripe(stripes, name, declaration);
+    if (!onChildren) {
+      if (name !== undefined) collectStripe(stripes, name, declaration);
+      if (wideLeft(unprefixed(declaration.property), declaration.value)) problems.push(RULES.edge);
+    }
     if (problems.length === 0) continue;
     const where =
       name === undefined ? [{ file: "(compiled CSS)", line: 0 }] : (classes.get(name) ?? []);
@@ -782,6 +813,7 @@ function namesAValue(node: ts.Identifier): boolean {
 function doorViolations(file: SourceFile, source: ts.SourceFile, doors: Doors): DesignViolation[] {
   const unload = outside(doors.browser, file.path);
   const session = outside(doors.session, file.path);
+  const keys = outside(doors.keys, file.path);
   const violations: DesignViolation[] = [];
   const push = refuserOf(file, source, violations);
   const refuse = (node: ts.Node, rule: string | undefined) => {
@@ -816,6 +848,10 @@ function doorViolations(file: SourceFile, source: ts.SourceFile, doors: Doors): 
     } else if (ts.isStringLiteralLike(node)) {
       if (unload && node.text === "beforeunload") refuse(node, RULES.unload);
       if (session && node.text === "whoami") refuse(node, RULES.session);
+      if (keys && node.text === "keydown") refuse(node, RULES.keys);
+    }
+    if (keys && ts.isJsxAttribute(node) && /^onKeyDown(Capture)?$/.test(node.name.getText())) {
+      refuse(node.name, RULES.keys);
     }
     ts.forEachChild(node, visit);
   };
@@ -895,6 +931,8 @@ interface Doors {
   browser?: RegExp;
   /** Turn a date, a time or a number into text. */
   format?: RegExp;
+  /** Handle a key press. */
+  keys?: RegExp;
 }
 
 /** What a package's run of the rules reads. Each stylesheet is a path. */
