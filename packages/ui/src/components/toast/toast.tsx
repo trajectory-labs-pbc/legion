@@ -18,7 +18,9 @@ interface ToastData {
 type ToastObject = ToastPrimitive.Root.ToastObject<ToastData>;
 
 /** One toast: an icon, its `title` on one line and at most one action, with no focus
- *  taken (TO1, TO3). One width for every toast, so a stack lines up, and a floating layer's
+ *  taken (TO1, TO3). It takes its content's width, from 256 px to 384 px, so a short toast
+ *  leaves no gap before its action; the stack lines up on its right edge. The same 12 px space
+ *  sits inside its left edge and inside its action's right edge, and a floating layer's
  *  elevation (SU1). Its `description` is its tooltip. `type: "danger"` is a failure, which the
  *  caller adds with `priority: "high"` so that it is announced at once. */
 function Toast({ toast }: { toast: ToastObject }) {
@@ -26,7 +28,7 @@ function Toast({ toast }: { toast: ToastObject }) {
   return (
     <ToastPrimitive.Root
       className={cn(
-        "group/toast flex w-80 max-w-full items-center gap-2.5 rounded-lg border border-border bg-popover py-2 pr-2 pl-3 text-popover-foreground shadow-popover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus data-limited:hidden",
+        "group/toast flex w-fit min-w-64 max-w-[min(100%,--spacing(96))] items-center gap-3 rounded-lg border border-border bg-popover py-2 pr-3 pl-3 has-[button]:pr-1 text-popover-foreground shadow-popover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus data-limited:hidden",
         popupMotion
       )}
       data-slot="toast"
