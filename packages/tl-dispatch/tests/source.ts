@@ -14,8 +14,6 @@ export function allowlistEntries(
     .map((line) => line.replace(/#.*/, "").trim())
     .filter(Boolean);
 }
-/** The UI package's theme, which holds every token the app's classes may name. */
-export const UI_STYLESHEET = join(PACKAGE_ROOT, "../ui/src/styles/theme.css");
 /** Upstream's web app, whose pages this app shows and whose code the checks read. */
 export const UPSTREAM_WEB = join(PACKAGE_ROOT, "../dispatch/web/src");
 /** Upstream's document editor, whose classes upstream's pages draw. */
@@ -25,11 +23,11 @@ export const SRC_DIR = join(PACKAGE_ROOT, "src");
 export const APP_STYLESHEET = join(SRC_DIR, "styles.css");
 
 /** Every script and stylesheet under `src/`, tests left out. */
-export function sourceFiles(root = PACKAGE_ROOT): SourceFile[] {
-  return filesUnder(root, "src").filter((file) => !TEST.test(file.path));
+export function sourceFiles(): SourceFile[] {
+  return filesUnder(PACKAGE_ROOT, "src").filter((file) => !TEST.test(file.path));
 }
 
 /** What the layering test reads: every script and stylesheet under `src/` and `tests/`. */
-export function layeringFiles(root = PACKAGE_ROOT): SourceFile[] {
-  return [...filesUnder(root, "src"), ...filesUnder(root, "tests")];
+export function layeringFiles(): SourceFile[] {
+  return [...filesUnder(PACKAGE_ROOT, "src"), ...filesUnder(PACKAGE_ROOT, "tests")];
 }

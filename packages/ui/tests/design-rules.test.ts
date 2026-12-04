@@ -1,13 +1,12 @@
-import { describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { type DesignViolation, designRules, RULES } from "../src/test/design-rules";
 import { filesUnder, TEST } from "../src/test/source";
 
 const ROOT = join(import.meta.dir, "..");
-const ROWS = /^src\/blocks\/(list-row|group-header)\/[^/]+(?<!\.test)\.tsx$/;
+const ROWS = /^src\/blocks\/(list-row|group-header)\/[^/]+\.tsx$/;
 const { designViolations } = designRules({
   stylesheet: join(ROOT, "src/styles/globals.css"),
-  theme: join(ROOT, "src/styles/theme.css"),
   doors: { format: /^src\/lib\/format\.ts$/ },
   rows: ROWS,
 });
@@ -57,14 +56,13 @@ describe("design rules", () => {
     expect(found.filter((violation) => BOTH_PACKAGES.includes(violation.rule))).toEqual([]);
   }, 60_000);
 
-  let found: DesignViolation[] | undefined;
-  test.each(PLACED)(
-    "%s: %s",
-    async (path, _text, rules) => {
-      found ??= await designViolations(PLACED.map(([file, text]) => ({ path: file, text })));
-      const broken = found.filter((violation) => violation.file === path);
-      expect(broken.map((violation) => violation.rule)).toEqual([...rules]);
-    },
-    60_000
-  );
+  let found: DesignViolation[] = [];
+  beforeAll(async () => {
+    found = await designViolations(PLACED.map(([path, text]) => ({ path, text })));
+  }, 60_000);
+
+  test.each(PLACED)("%s: %s", (path, _text, rules) => {
+    const broken = found.filter((violation) => violation.file === path);
+    expect(broken.map((violation) => violation.rule)).toEqual([...rules]);
+  });
 });

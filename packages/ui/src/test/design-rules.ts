@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { dirname, extname } from "node:path";
+import { dirname, extname, join } from "node:path";
 import { compile } from "@tailwindcss/node";
 import { Scanner } from "@tailwindcss/oxide";
 import ts from "typescript";
@@ -609,7 +609,7 @@ function scriptViolations(
   source: ts.SourceFile,
   upstreamThemeLines: readonly number[],
   stripes: StripeParts,
-  { app: inApp = false, rows }: DesignLayout
+  { app: inApp = false, rows }: DesignContext
 ): DesignViolation[] {
   const violations: DesignViolation[] = upstreamThemeLines.map((line) => ({
     file: file.path,
@@ -722,20 +722,21 @@ const CLIPBOARD = new Set(["clipboard", "execCommand"]);
 /** Names refused wherever they stand, a member's name included. */
 const ANYWHERE = new Set([...SESSION, "onbeforeunload", ...CLIPBOARD, ...TEXT_METHODS]);
 
+const outside = (door: RegExp | undefined, path: string) => door?.test(path) !== true;
+
 /**
  * The rule that a file at `path` breaks when it names `name`. A door's global is refused by its
  * name, whatever names it, so a binding of that name outside the door is refused too, and a bare
  * name is always the global.
  */
 function doorRule(path: string, name: string, doors: Doors): string | undefined {
-  const outside = (door: RegExp | undefined) => door?.test(path) !== true;
-  if (NETWORK.has(name) && outside(doors.network)) return RULES.network;
-  if (STORAGE.has(name) && outside(doors.storage)) return RULES.storage;
+  if (NETWORK.has(name) && outside(doors.network, path)) return RULES.network;
+  if (STORAGE.has(name) && outside(doors.storage, path)) return RULES.storage;
   if (DIALOG.has(name)) return RULES.dialog;
-  if (SESSION.has(name) && outside(doors.session)) return RULES.session;
-  if (name === "onbeforeunload" && outside(doors.browser)) return RULES.unload;
-  if (CLIPBOARD.has(name) && outside(doors.browser)) return RULES.clipboard;
-  if (FORMAT.has(name) && outside(doors.format)) return RULES.format;
+  if (SESSION.has(name) && outside(doors.session, path)) return RULES.session;
+  if (name === "onbeforeunload" && outside(doors.browser, path)) return RULES.unload;
+  if (CLIPBOARD.has(name) && outside(doors.browser, path)) return RULES.clipboard;
+  if (FORMAT.has(name) && outside(doors.format, path)) return RULES.format;
   return undefined;
 }
 
@@ -786,8 +787,8 @@ function namesAValue(node: ts.Identifier): boolean {
  * `frame.contentWindow`, `Reflect.get(window, …)` and a key held in a variable.
  */
 function doorViolations(file: SourceFile, source: ts.SourceFile, doors: Doors): DesignViolation[] {
-  const unload = doors.browser?.test(file.path) !== true;
-  const session = doors.session?.test(file.path) !== true;
+  const unload = outside(doors.browser, file.path);
+  const session = outside(doors.session, file.path);
   const violations: DesignViolation[] = [];
   const push = refuserOf(file, source, violations);
   const refuse = (node: ts.Node, rule: string | undefined) => {
@@ -890,7 +891,7 @@ function effectViolations(file: SourceFile, source: ts.SourceFile): DesignViolat
 
 /** The files that may do what only one place may, each by a pattern of its path from the
  *  package's root. A door no pattern names is no file's: every file of the package is refused. */
-export interface Doors {
+interface Doors {
   /** Fetch, and open a socket or an event stream. */
   network?: RegExp;
   /** Read and write the browser's storage. */
@@ -903,22 +904,17 @@ export interface Doors {
   format?: RegExp;
 }
 
-/** Where a package keeps what its rules read by place. */
-export interface DesignLayout {
+/** What a package's run of the rules reads. Each stylesheet is a path. */
+interface DesignContext {
+  /** Where the package keeps what only one place may do. */
   doors?: Doors;
   /** A list row's files: their parts take no height but the row tokens. */
   rows?: RegExp;
   /** Whether the files are the app's: its elements take no arbitrary spacing and no native
    *  button or select, and have no `data-slot` to take a left edge's colour from. */
   app?: boolean;
-}
-
-/** What a package's run of the rules reads. Each stylesheet is a path. */
-export interface DesignContext extends DesignLayout {
   /** The stylesheet the classes compile against, as the build compiles them. */
   stylesheet: string;
-  /** The theme: its colours, and the only corners, layers and fade lengths a rule may name. */
-  theme: string;
   /** The package's own stylesheets, whose colours a class may name too. */
   own?: readonly string[];
   /** For one run's files, the lines of each file that import upstream's theme roles. */
@@ -932,21 +928,22 @@ export interface DesignOptions {
   exempt?: Readonly<Record<string, string>>;
 }
 
+/** The theme: its colours, and the only corners, layers and fade lengths a rule may name. */
+const THEME = join(import.meta.dir, "../styles/theme.css");
+
 /** The design rules of a package: its compile, and every rule its files break. */
 export function designRules(context: DesignContext) {
   const compiledDeclarations = compilerOf(context.stylesheet);
-  let tokens: ThemeTokens | undefined;
+  const theme = themeTokens(
+    readFileSync(THEME, "utf8"),
+    ...(context.own ?? []).map((path) => readFileSync(path, "utf8"))
+  );
 
   /** Every design rule the files break: classes compiled, stylesheets read, scripts parsed. */
   async function designViolations(
     files: readonly SourceFile[],
     { exempt = context.exempt ?? {} }: DesignOptions = {}
   ): Promise<DesignViolation[]> {
-    tokens ??= themeTokens(
-      readFileSync(context.theme, "utf8"),
-      ...(context.own ?? []).map((path) => readFileSync(path, "utf8"))
-    );
-    const theme = tokens;
     const checked = files.filter((file) => exempt[file.path] === undefined);
     const stylesheets = checked.filter((file) => file.path.endsWith(".css"));
     const scripts = checked.filter((file) => /\.[cm]?[jt]sx?$/.test(file.path));
