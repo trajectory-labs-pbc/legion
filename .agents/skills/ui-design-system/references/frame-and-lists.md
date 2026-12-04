@@ -12,7 +12,7 @@ Linear publishes no pixel sizes for its app; a size here is this app's choice, a
 
 **FR17** A page adds a create button to its view header (FR3) only when the sidebar's create does not make its record. A list page has no second, larger title. Pages: every list page. Check: reviewer.
 
-**FR18** Only the content panel scrolls. The frame, the sidebar and the header stay. Each column has one scroll container, with an unbroken `min-h-0` chain to it. Linear: the app frame. Pages: every rebuilt page. Check: INB-23; reviewer.
+**FR18** Only the content panel scrolls. The frame, the sidebar and the header stay. Each column has one scroll container, with an unbroken `min-h-0` chain to it. Linear: the app frame. Pages: every rebuilt page. Check: INB-23, around upstream's Inbox at 1280 px; reviewer.
 
 **FR4** Nothing shown on the page scrolls sideways at 390, 768 or 1440 px, except a table, a board or a code block wider than its column, inside its own box, and a field's own value, inside the field. Pages: every rebuilt page. Check: `packages/tl-dispatch/e2e/accessibility.e2e.ts`; reviewer.
 
@@ -60,7 +60,7 @@ Linear publishes no pixel sizes for its app; a size here is this app's choice, a
 
 **LR15** A click on a group header's fold icon or on the header, or Enter or Space on the header, folds its group (LR7); no letter key does, because `t` starts upstream's issue-page chords. Pages: project issues, Inbox, agents, priorities. Check: `packages/ui/src/blocks/group-header/group-header.test.tsx`; reviewer.
 
-**LR8** One Display button, or `Shift+V`, opens a popover with the view's choices: group by, order by and, on the Inbox, thread order. The URL holds the whole view: the view tab, the filters, the grouping and the order. The browser keeps thread order for the reader. Linear: display options. Pages: every list page. Check: `src/features/inbox/bar.test.tsx`; `src/navigation/inbox-address.test.ts`.
+**LR8** One Display button, or `Shift+V`, opens a popover with the view's choices: group by, order by and, on the Inbox, thread order. The URL holds the view tab, the filters, the grouping and the sort order; the browser keeps thread order for the reader. Linear: display options. Pages: every list page. Check: `src/features/inbox/bar.test.tsx`; `src/navigation/inbox-address.test.ts`; reviewer for the tab.
 
 **LR9** Filters show as removable chips in a row under the header, one per filter, each reading field, operator and value (`Status | is | Todo | ×`), with Clear filters at the end. `f` opens the filter picker; `Alt+Shift+F` clears every filter. Linear: filters. Pages: every list page. Check: INB-74, INB-83 and INB-85.
 
