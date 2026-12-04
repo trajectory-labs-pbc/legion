@@ -1,11 +1,11 @@
 ---
 name: react-quality
-description: "Use when you write or review TypeScript or React code in packages/tl-dispatch or packages/ui: the code bar for casts, refs, context values, typed maps, comments, parity tests, and timers and listeners, each rule with a bad and a good example."
+description: "Use when you write or review TypeScript or React code in packages/tl-dispatch or packages/ui: the code bar for casts, refs, context values, typed maps, comments, parity tests, timers and listeners, nested components, branches in JSX, constants, reads and file names, each rule with a bad and a good example."
 ---
 
 # The code bar
 
-Each rule below holds for every file this repository adds under `packages/tl-dispatch` and `packages/ui`. A reviewer blocks a change that breaks one. Upstream's own files keep upstream's rules.
+Each rule below holds for every file this repository adds under `packages/tl-dispatch` and `packages/ui` (rule 13 also in the fork's other folders). A reviewer blocks a change that breaks one. Upstream's own files keep upstream's rules.
 
 ## 1. No casts
 
@@ -156,6 +156,90 @@ function PageFallback() {
 ```
 
 The whole hook, with the hold that keeps a shown skeleton up for a moment, is in `packages/tl-dispatch/src/loading/page-skeleton.tsx`.
+
+## 9. No component defined inside another
+
+A component defined in another's body is a new type on each render: React drops its state and its DOM each time. Define every component at the top level of its module. `bun run lint` fails on one (Biome's `noNestedComponentDefinitions`, an error in `packages/tl-dispatch/biome.json` and `packages/ui/biome.json`).
+
+```tsx
+// Bad
+function List({ rows }: { rows: Row[] }) {
+  function Item({ row }: { row: Row }) {
+    return <li>{row.title}</li>;
+  }
+  return <ul>{rows.map((row) => <Item key={row.id} row={row} />)}</ul>;
+}
+
+// Good
+function Item({ row }: { row: Row }) {
+  return <li>{row.title}</li>;
+}
+
+function List({ rows }: { rows: Row[] }) {
+  return <ul>{rows.map((row) => <Item key={row.id} row={row} />)}</ul>;
+}
+```
+
+## 10. A branch in JSX is a ternary or a named component
+
+Write `cond ? <A /> : null`, never `cond && <A />`: a `0` or an empty string on the left renders as text. A branch of more than one element becomes a named component with an early return. In tl-dispatch, `bun run lint` fails on `&&` unless its left side is a comparison or a `!!` cast (Biome's `noLeakedRender`), and a reviewer refuses those too; in `packages/ui`, whose generated parts still write `&&`, a reviewer refuses a new one.
+
+```tsx
+// Bad
+{count && <Count value={count} />}
+const footer = open ? (<><Separator /><Actions /></>) : null;
+
+// Good
+{count > 0 ? <Count value={count} /> : null}
+function Footer({ open }: { open: boolean }) {
+  if (!open) return null;
+  return (<><Separator /><Actions /></>);
+}
+```
+
+## 11. What does not change is outside the component
+
+A value that does not depend on props or state lives at the module's top level: static JSX, a constant table, and an object or array default. A default written in the parameter list (`rows = []`) is a new value on each render, which breaks a memo and a dependency list. Check: (new) a design-rule test refuses an `[]` or `{}` default in a component's parameters; until then a reviewer holds this rule.
+
+```tsx
+// Bad
+function Picker({ options = [] }: { options?: Option[] }) {
+  const empty = <p>No options</p>;
+  // ...
+}
+
+// Good
+const NO_OPTIONS: readonly Option[] = [];
+const EMPTY = <p>No options</p>;
+function Picker({ options = NO_OPTIONS }: { options?: readonly Option[] }) {
+  // ...
+}
+```
+
+## 12. Reads start together
+
+A page starts its independent reads at the same time: the route's `prefetch` starts every first read of the page (`.agents/skills/navigation/SKILL.md`), and a part never waits for one read to start a read that does not need its answer.
+
+```tsx
+// Bad: the labels wait for the issue for no reason
+const issue = useRead(issueQuery(key));
+const labels = useRead({ ...labelsQuery(project), enabled: issue.state === "ready" });
+
+// Good
+const issue = useRead(issueQuery(key));
+const labels = useRead(labelsQuery(project));
+```
+
+## 13. File and folder names are kebab-case
+
+Each file and folder in a folder the fork owns (a line of `.github/fork-allowlist.txt` that ends in `/`, such as `packages/tl-dispatch/` and `packages/ui/`) has a kebab-case name: lowercase words and digits with dashes. The names in the code keep their usual case. A disk that ignores case (macOS, Windows) cannot see a rename that changes only the case, so git and the imports break; a lowercase name cannot hit that. Four names keep the case that a tool or a convention reads: `README.md`, `AGENTS.md`, `SKILL.md` and `Dockerfile`; a name that starts with a dot keeps its own. Upstream's files keep upstream's names, so the daily sync stays cheap; upstream code copied into a fork folder takes a kebab-case name (`packages/tl-dispatch/tests/map/copies.json` pairs each copy with its upstream file). `packages/tl-dispatch/tests/file-names.test.ts` fails on any other name in those folders that is not kebab-case.
+
+```text
+Bad:  src/features/inbox/AskCard.tsx           export function AskCard
+      src/data/useAnswerFormFocus.ts           export function useAnswerFormFocus
+Good: src/features/inbox/ask-card.tsx          export function AskCard
+      src/data/use-answer-form-focus.ts        export function useAnswerFormFocus
+```
 
 ## Checks
 

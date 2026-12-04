@@ -101,6 +101,19 @@ export const RULES = {
   stripe: "no coloured left border: a left edge takes the neutral border colour (rule SU2)",
   effect:
     "a component starts no timer and adds no listener, observer or subscription in a bare effect: call a named hook that cleans up (react-quality rule 8)",
+  heading:
+    "a heading's rank comes from `SurfaceTitle`, `Heading` and `HeadingSection`: no `h1` to `h6` element (rule TY12)",
+  textLeaf:
+    "a `Text` is one run of text: lay out parts in an element that passes `textVariants(...)` to its `className` (rule TY13)",
+  breakAll:
+    "no `break-all`: bound a string with `truncate` or `line-clamp-*`, and wrap a long word with `wrap-anywhere` (rule TY15)",
+  spacing:
+    "spacing is a step of the spacing scale: no arbitrary margin, padding, gap or space (rule TY2)",
+  format:
+    "only `packages/ui/src/lib/format.ts` calls `Intl` or a locale or date-to-text method such as `toLocaleString` (rule VA1)",
+  clipboard: "only `src/browser` writes the clipboard, through one helper (rule VA5)",
+  nativeControl:
+    "no `<button>` or `<select>` in the app, except as the element that a `render` prop draws: use `Button` or `Select` of `packages/ui` (rule CP3)",
 } as const;
 
 // ---- Declarations, from the compiled classes and from the app's own stylesheets ----
@@ -331,6 +344,7 @@ export function declarationProblems(
   }
   if (!fades(property, value)) problems.push(RULES.fade);
   if (property === "cursor" && /\bpointer\b/.test(value)) problems.push(RULES.cursor);
+  if (property === "word-break" && value === "break-all") problems.push(RULES.breakAll);
   if (unnamedLayer(property, value, tokens.layers)) problems.push(RULES.layer);
   if (unnamedDuration(property, value, tokens.durations)) problems.push(RULES.duration);
   if (fromClass && typeSet(property, value)) problems.push(RULES.type);
@@ -550,6 +564,32 @@ export const ROW_FILE =
 const ROW_TAGS = new Set(["ListRow", "GroupHeader"]);
 const ROW_HEIGHT = /^(min-h|max-h|h)-(.+)$/;
 const ROW_TOKENS = new Set(["list-row-1", "list-row-2"]);
+/** A margin, a padding, a gap or a space with an arbitrary value (`mt-[13px]`). A theme length
+ *  names its variable (`my-(--panel-inset)`), and a safe-area inset is `env()`. */
+const ARBITRARY_SPACING = /^-?(?:[mp][trblxyse]?|gap(?:-[xy])?|space-[xy])-\[(?!env\()/;
+/** The display classes that lay out parts, which a `Text` never takes. */
+const LAYOUT_DISPLAY = new Set(["flex", "inline-flex", "grid", "inline-grid"]);
+
+/** The attribute of a JSX element under `name`, if the element writes it. */
+function attributeOf(
+  node: ts.JsxOpeningElement | ts.JsxSelfClosingElement,
+  name: string
+): ts.JsxAttribute | undefined {
+  return node.attributes.properties.find(
+    (attribute): attribute is ts.JsxAttribute =>
+      ts.isJsxAttribute(attribute) && attribute.name.getText() === name
+  );
+}
+
+/** Whether a tag is the element a `render` prop draws (`render={<button />}`): the part styles it. */
+function renderTarget(node: ts.JsxOpeningElement | ts.JsxSelfClosingElement): boolean {
+  const holder = (ts.isJsxOpeningElement(node) ? node.parent : node).parent;
+  return (
+    ts.isJsxExpression(holder) &&
+    ts.isJsxAttribute(holder.parent) &&
+    holder.parent.name.getText() === "render"
+  );
+}
 const isRowElement = (node: ts.Node) => ROW_TAGS.has(openingOf(node)?.tagName.getText() ?? "");
 
 type Refuse = (node: ts.Node, text: string, rule: string) => void;
@@ -619,32 +659,32 @@ function scriptViolations(
       if (mayStripe && !inClass && drawsStripe(allSure(node.text.split(/\s+/)), stripes, false)) {
         refuse(node, node.text, RULES.stripe);
       }
-      if (inRow) {
-        for (const utility of utilities) {
-          const height = ROW_HEIGHT.exec(utility)?.[2];
-          if (height !== undefined && !ROW_TOKENS.has(height)) {
-            refuse(node, utility, RULES.rowHeight);
-          }
-        }
+      for (const utility of utilities) {
+        const height = inRow ? ROW_HEIGHT.exec(utility)?.[2] : undefined;
+        if (height !== undefined && !ROW_TOKENS.has(height)) refuse(node, utility, RULES.rowHeight);
+        if (inApp && ARBITRARY_SPACING.test(utility)) refuse(node, utility, RULES.spacing);
       }
     }
     styleWrites(node, write);
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const tag = node.tagName.getText();
       if (tag === "style") refuse(node, "<style>", RULES.styleTag);
-      const className = node.attributes.properties.find(
-        (attribute): attribute is ts.JsxAttribute =>
-          ts.isJsxAttribute(attribute) && attribute.name.getText() === "className"
-      );
+      if (/^h[1-6]$/.test(tag)) refuse(node, `<${tag}>`, RULES.heading);
+      if (inApp && (tag === "button" || tag === "select") && !renderTarget(node)) {
+        refuse(node, `<${tag}>`, RULES.nativeControl);
+      }
+      const className = attributeOf(node, "className");
+      if (tag === "Text" && className?.initializer !== undefined) {
+        for (const { word, at } of classWords(className.initializer)) {
+          if (LAYOUT_DISPLAY.has(utilityOf(word))) refuse(at, word, RULES.textLeaf);
+        }
+      }
       if (
         className?.initializer !== undefined &&
         (NATIVE_CONTROL.has(tag) || UI_CONTROL.has(tag))
       ) {
         const words = classWords(className.initializer);
-        const type = node.attributes.properties.find(
-          (attribute): attribute is ts.JsxAttribute =>
-            ts.isJsxAttribute(attribute) && attribute.name.getText() === "type"
-        );
+        const type = attributeOf(node, "type");
         const check =
           type?.initializer !== undefined &&
           ts.isStringLiteral(type.initializer) &&
@@ -671,7 +711,7 @@ function scriptViolations(
   return violations;
 }
 
-// ---- The browser's doors: the network, storage, the unload prompt, native dialogs, the session ----
+// ---- The doors: the network, storage, the clipboard, the unload prompt, native dialogs, the session, formatting ----
 const NETWORK = new Set(["fetch", "WebSocket", "EventSource"]);
 const STORAGE = new Set(["localStorage", "sessionStorage", "indexedDB"]);
 const STORAGE_FILE = /^src\/(stores\/|browser\/storage\.ts$)/;
@@ -679,8 +719,20 @@ const DIALOG = new Set(["confirm", "alert", "prompt"]);
 const GLOBAL_OBJECT = new Set(["window", "self", "globalThis"]);
 const SESSION = new Set(["whoAmI", "whoAmIQuery"]);
 const SESSION_FILE = "src/data/session.ts";
+/** The methods that turn a date, a time or a number into text. */
+const TEXT_METHODS = [
+  "toLocaleString",
+  "toLocaleDateString",
+  "toLocaleTimeString",
+  "toDateString",
+  "toTimeString",
+  "toUTCString",
+];
+const FORMAT = new Set(["Intl", ...TEXT_METHODS]);
+const CLIPBOARD = new Set(["clipboard", "execCommand"]);
+const FORMAT_FILE = "../ui/src/lib/format.ts";
 /** Names refused wherever they stand, a member's name included. */
-const ANYWHERE = new Set([...SESSION, "onbeforeunload"]);
+const ANYWHERE = new Set([...SESSION, "onbeforeunload", ...CLIPBOARD, ...TEXT_METHODS]);
 
 /**
  * The rule that a file at `path` breaks when it names `name`. A door's global is refused by its
@@ -695,6 +747,8 @@ function doorRule(path: string, name: string): string | undefined {
     return RULES.session;
   }
   if (name === "onbeforeunload" && !path.startsWith("src/browser/")) return RULES.unload;
+  if (CLIPBOARD.has(name) && !path.startsWith("src/browser/")) return RULES.clipboard;
+  if (FORMAT.has(name) && path !== FORMAT_FILE) return RULES.format;
   return undefined;
 }
 

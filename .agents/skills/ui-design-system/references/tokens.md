@@ -1,16 +1,30 @@
 # Theme tokens
 
-The theme is a shadcn theme on CSS variables. Change a token only in `packages/ui/src/styles/theme.css`, in the light block and in both dark blocks, and run `packages/ui`'s tests. Never write a raw colour (`#hex`, `rgb()`, a named colour, a Tailwind palette class such as `bg-slate-100`). The design-rule tests refuse each one. Use the Tailwind utility of a token: `bg-card`, `text-muted-foreground`, `border-border`, `outline-focus`.
+The theme is a shadcn theme on CSS variables, in `packages/ui/src/styles/theme.css`. This file holds the rules for tokens (TK) and the table of each token's use.
+
+## Rules (TK)
+
+**TK1** Every colour, corner, shadow, row height, stroke, layer, fade length and the disabled look is a token of `packages/ui/src/styles/theme.css`. A page or a stylesheet names the token's utility (`bg-card`, `text-muted-foreground`, `border-border`, `outline-focus`) or its variable, never a literal: no `#hex`, `rgb()`, named colour or Tailwind palette class such as `bg-slate-100`. Check: the design-rule tests refuse a raw colour and a colour outside the tokens; `packages/ui`'s style test refuses them in the components.
+
+**TK2** A token changes only in `packages/ui/src/styles/theme.css`, in the light block and in both dark blocks, with a value chosen for each scheme: never a dark value made from the light one by inversion or opacity. The same pull request updates this file and runs `packages/ui`'s tests. Check: `packages/ui`'s style test finds the two dark blocks equal and checks the contrast of each pair; (new) a style test that the dark blocks set each colour the light block sets; reviewer for a derived value and for this file.
+
+**TK3** The theme is monochrome. Colour shows meaning only: the states and the destructive action of the Meaning table, the focus outline (FO1) and a chart's series. A meaning never shows by colour alone: an icon or a word goes with it. Check: the design-rule tests refuse a colour outside the tokens; reviewer for a colour with no meaning and for a colour alone.
+
+**TK4** Never lower a text token's opacity: the contrast tests read the token, not the mix. Check: the design-rule tests refuse text at a reduced opacity.
+
+**TK5** A layer or a fade's length names its token (`z-raised`, `z-overlay`, `duration-popup`, `duration-modal`, or `var()` of the theme's variable in a stylesheet), never a number (`z-50`, `duration-150`) and never the `transition` shorthand. Only `packages/ui/src/styles/theme.css` declares these variables, and only these names exist. Nothing else sets `--default-transition-duration`, so a `transition-*` class with no `duration-*` keeps Tailwind's 150 ms. The one exception is the drawer: while a finger drags it, `data-swiping:duration-0` stops its fade. The fade's curve is Tailwind's default. Check: `packages/ui`'s style test and the design-rule tests refuse a number, the shorthand, a name the theme does not declare, and a declaration of one of these variables outside the theme; the design-rule tests also refuse a reset of one; `tests/design-rules.ts` lists each form its rule reads.
+
+**TK6** A disabled control dims to `opacity-disabled`, under its disabled variant (`disabled:`, `data-disabled:`, ...). Its variant may also set `pointer-events-none` or `cursor-not-allowed`, and nothing else. The primary button also takes `bg-muted` and `text-muted-foreground` when disabled: at half opacity alone its fill reads brighter than the button beside it in dark. tl-dispatch's `repaint.css` gives upstream's disabled primary button the same muted pair, and keeps upstream's disabled pager button at full opacity with the faint text, so that its edge stays. Check: `packages/ui`'s style test.
+
+**TK7** Every part merges classes with the `cn` of `packages/ui/src/lib/utils.ts`, never the `cn` package's own, which keeps both classes or drops the token. It knows the theme's token classes: a caller's class of the same group (`z-*`, `duration-*`, `opacity-*`, `rounded-*`, a shadow's size, a height) replaces the part's token class, and a shadow colour keeps the shadow. `packages/ui/README.md` ("Change it") has the steps after an alias changes. Check: `tests/layering.test.ts` refuses the `cn` package in the app; `packages/ui/src/test/cn.test.ts`.
 
 ## The fixed choices
 
-- Monochrome. Colour shows meaning only: a failed state, a state that waits on a person, a passed state, and a destructive action.
-- Corners are steps of one `--radius` (8 px): sm 4, md 6, lg 8 and xl 12 px; `--radius-badge` names sm. In tl-dispatch only a dot or an avatar is round (`rounded-full` with a `size-*`); see SU6.
-- Every colour, corner, shadow, row height, stroke, layer, fade length and the disabled look is a token in `packages/ui/src/styles/theme.css`. A page or a stylesheet names the token and never writes a literal.
-- Geist for text (`font-sans`), Geist Mono for code values (`font-mono`).
-- Text is antialiased once, on the root (`html` in the base layer of `packages/ui/src/styles/theme.css`). This also draws upstream's pages in the shell that way. No element sets its own smoothing.
-- The type recipes set the wrap with `wrap-balance` (a heading) and `wrap-pretty` (body text), which set only `text-wrap-style`, so a `truncate` beside them still holds. A page sets no `text-wrap*` property and no font smoothing, in a class, a style or a stylesheet (the design-rule tests refuse each), and sets the wrap mode with `whitespace-*` or `truncate`.
-- Focus is a 2 px outline, offset 2 px, or inside a row or scroll box (FO2), in `--focus` (`outline-focus`). Nothing else draws focus, except the highlight on a menu's rows and on a Select's or a Combobox's options (FO1).
+- Monochrome, with colour for meaning only (TK3).
+- Corners are steps of one `--radius` (SU6).
+- Geist for text (`font-sans`) and Geist Mono for code values (`font-mono`); TY7 says which values are code.
+- Focus is a 2 px outline in `--focus` (FO1).
+- Text smoothing and wrapping come from the root and the recipes (TY11).
 - Dark follows the operating system.
 
 ## Surfaces, from the back
@@ -50,12 +64,6 @@ Each value is a variable on `:root`; the class names it.
 | `--duration-modal` (200 ms) | `duration-modal` | The fade of every modal (a dialog, an alert dialog, a sheet or a drawer) and its scrim (`modalPopupMotion`), and of the peek (IV3). |
 | `--disabled-opacity` (50%) | `opacity-disabled` | A disabled control, under its disabled variant (`disabled:`, `data-disabled:`, ...). |
 
-- A layer or a fade's length is never a number (`z-50`, `duration-150`) and never the `transition` shorthand. A stylesheet names the variable: `z-index: var(--layer-overlay)`. Only `packages/ui/src/styles/theme.css` declares these variables, and only these names exist. Nothing else sets `--default-transition-duration` either, so a `transition-*` class with no `duration-*` keeps Tailwind's 150 ms. `packages/ui`'s style test and tl-dispatch's design-rule test both refuse a number, the shorthand, a name the theme does not declare, and a declaration of one of these variables outside the theme. tl-dispatch's test also refuses, outside the theme, any key in the namespaces these classes resolve through (`--z-index-*`, `--transition-duration-*`, `--opacity-disabled`), new or not, and a declaration of any of these names in any block, `@theme`, `@property`, `@keyframes` and `@layer properties` included. It refuses a reset that clears one of them too (`--opacity-*`, `--z-*`, `--*`, or `--z-index-overlay-*` inside a namespace), since Tailwind clears every key that starts with the reset's stem, and it reads an `@property` rule whatever the case of its at-rule name (`@PROPERTY`), with the variable's name unescaped and lower-cased as a declaration's name is. A stylesheet's `@layer properties` block is checked like any other, and so is a class under `[@layer_properties]:`; only Tailwind's own block in the compiled CSS, the `--tw-*` initial values on `*, ::before, ::after, ::backdrop`, is skipped.
-- The one exception is the drawer: while a finger drags it, `data-swiping:duration-0` stops its fade.
-- The fade's curve is Tailwind's default.
-- A disabled control dims to `opacity-disabled`. Its variant may also set `pointer-events-none` or `cursor-not-allowed`, and nothing else. The primary button also takes `bg-muted` and `text-muted-foreground` when disabled: at half opacity alone its fill reads brighter than the button beside it in dark. Only `packages/ui`'s style test checks the disabled look. tl-dispatch's `repaint.css` gives upstream's disabled primary button the same muted pair, and keeps upstream's disabled pager button at full opacity with the faint text, so that its edge stays.
-- `packages/ui/src/lib/utils.ts`'s `cn` knows these classes and the theme's other token classes, and every part merges with it: a caller's class of the same group (`z-*`, `duration-*`, `opacity-*`, `rounded-*`, a shadow's size, a height) replaces the part's token class, and a shadow colour keeps the shadow. Merge with that `cn`, not the `cn` package's own, which keeps both classes or drops the token. `packages/ui/README.md` ("Change it") has the steps to take after an alias changes.
-
 ## Text
 
 | Token | Use |
@@ -64,8 +72,6 @@ Each value is a variable on `:root`; the class names it.
 | `muted-foreground` | Metadata: ids, dates, counts, descriptions, placeholder text, a property's label. |
 | `track` | Never text: a glyph's unfilled part, a priority's unfilled bars, a neutral bar's faint second value. It stays 4.5:1 or more from `foreground` and 1.8:1 or more on the page, a card, a popover and each row fill (`secondary`, `muted`, `accent`). |
 | `primary-foreground`, `destructive-foreground` | Text on a primary or destructive fill. |
-
-Never lower a text token's opacity: the contrast tests read the token, not the mix.
 
 ## Meaning
 
@@ -78,15 +84,11 @@ Never lower a text token's opacity: the contrast tests read the token, not the m
 | `success`, `success-tint`, `success-border`, `success-faint` | A passed state: a passed check, a merged or deployed change. |
 | `chart-1` to `chart-5` | Chart series, in this order. A chart of one series with no verdict draws its bars in `faint-foreground` instead: `chart-1` is the foreground, louder than the status colours in both themes, and `chart-2` is louder than them in light. |
 
-Use the `*-tint` fill and the `*-border` line together for a whole block of a state, such as an error banner. Use the plain token for an icon or a short label. A state never shows by colour alone: an icon or a word goes with it. A chart's second value behind its bar takes `*-faint`, which reaches 1.8:1 on each row fill and from the plain token; a neutral second value takes `track`.
+Use the `*-tint` fill and the `*-border` line together for a whole block of a state, such as an error banner. Use the plain token for an icon or a short label. A chart's second value behind its bar takes `*-faint`, which reaches 1.8:1 on each row fill and from the plain token; a neutral second value takes `track`.
 
-## Size scales
+## Type recipes
 
-- Control heights: the steps of `CONTROL_HEIGHTS` in `packages/tl-dispatch/tests/control-scale.ts`, with `h-8` (32 px) the default; on a coarse pointer every control reaches `TOUCH_MIN_HEIGHT`. The design-rule tests read that file and refuse any other control height.
-- List rows: `h-list-row-1` (36 px, one line, and a group header) and `h-list-row-2` (56 px, two lines). There is no third row height.
-- Icons in a control: `size-3`, `size-3.5` or `size-4`. Status and priority icons: `size-3.5` in rows, `size-4` in the properties panel.
-- Spacing is on the 4 px scale. No arbitrary values (`mt-[13px]`).
-- Type comes from `SurfaceTitle`, `Heading` and `textVariants`, never from raw `text-*` or `font-*` classes. On a page, `SurfaceTitle` is the `h1` and `Heading` starts at `h2`; inside an overlay, `OverlayOutline` makes the title an `h2` and the first `Heading` an `h3`. `Heading` takes its rank from the `HeadingSection` around it. Both take a `size` of `headingVariants`. Running text is `Text`, which takes the same `size`, `tone` and `weight` as `textVariants`; a part that draws its own element passes `textVariants(...)` to `className`. Each recipe's classes are in `packages/ui/src/lib/typography.ts`.
+TY4 sets type from these recipes. Each recipe's classes are in `packages/ui/src/lib/typography.ts`.
 
 | Recipe | Use |
 | --- | --- |
