@@ -42,6 +42,10 @@ export function markedRow(
   return id === null || id === undefined ? undefined : rows.find((row) => rowId(row) === id);
 }
 
+/** The marked row button of the row with this id inside `list`, if it draws one. */
+export const markedButton = (list: HTMLElement | null, id: string): HTMLElement | null =>
+  list?.querySelector<HTMLElement>(`[${ROW_ATTRIBUTE}="${CSS.escape(id)}"]`) ?? null;
+
 /** Whether a key the Inbox gives a row is the Inbox's: not while the focus is in an ask the reader
  *  is answering, whose own controls hold the keys. */
 export const rowKeysReach: () => boolean = outsideAskCard;

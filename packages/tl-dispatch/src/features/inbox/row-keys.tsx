@@ -10,9 +10,16 @@ import {
   UnsnoozeIcon,
 } from "@/commands/icons";
 import { useRegisterCommands } from "@/commands/use-register-commands";
-import { markedRow, paneSnooze, rowKeysReach, rowReferences } from "@/data/inbox/references";
+import type { InboxBulk } from "@/data/inbox/bulk";
+import {
+  markedButton,
+  markedRow,
+  paneSnooze,
+  rowKeysReach,
+  rowReferences,
+} from "@/data/inbox/references";
 import { type RowWriteEnd, type RowWrites, useRowWrites } from "@/data/inbox/row-writes";
-import type { InboxListRow } from "@/data/inbox/selection";
+import { type InboxListRow, rowId } from "@/data/inbox/selection";
 import { copyWithToast, type ToastRequest, usePageToasts } from "@/parts/toasts";
 
 /** The row the row keys act on, and whether it is the list's focused row. */
@@ -28,6 +35,15 @@ interface RowKeys {
   writes: RowWrites;
   /** The Snooze of the pane's head while the pane shows beside the list, else null. */
   headSnooze: () => HTMLElement | null;
+  bulk: InboxBulk;
+  /** Moves the focus to the bar's Snooze, which Escape leaves for the row in hand. */
+  openPicker: () => void;
+  /** Whether the focus is in the reading pane, where `$mod+a` is the browser's. */
+  inPane: () => boolean;
+  /** The row `delta` rows from the row in hand, in the order the list draws them. */
+  rowBeside: (delta: 1 | -1) => string | undefined;
+  /** Moves the row in hand to the row with this id, as `j` and `k` do. */
+  moveTo: (id: string, delta: 1 | -1) => void;
 }
 
 const DONE = {
@@ -63,7 +79,7 @@ export function rowWriteToast(end: RowWriteEnd): ToastRequest {
 const useRowActions = defineActions(
   appCatalog,
   "inbox-row",
-  ({ inHand, open, writes, headSnooze }: RowKeys) => {
+  ({ inHand, open, writes, headSnooze, bulk, openPicker, inPane, rowBeside, moveTo }: RowKeys) => {
     const references = () => {
       const hand = inHand();
       return hand === undefined ? undefined : rowReferences(hand.row);
@@ -78,6 +94,23 @@ const useRowActions = defineActions(
       run: () => {
         const hand = inHand();
         if (hand !== undefined) writes[which].run(hand.row);
+      },
+    });
+    // While drawn rows are selected, the bar's key acts on the selected rows it applies to, and
+    // is off where none does (R6, R8).
+    const selected = bulk.selecting;
+    const bulkWrite = (applies: number, run: () => void, row: ReturnType<typeof write>) =>
+      selected ? { enabled: applies > 0, when: rowKeysReach, run } : row;
+    // Marks the row in hand and the next one, and moves to it.
+    const extend = (delta: 1 | -1) => ({
+      when: () => rowKeysReach() && inHand() !== undefined && rowBeside(delta) !== undefined,
+      run: () => {
+        const hand = inHand();
+        const next = rowBeside(delta);
+        if (hand === undefined || next === undefined) return;
+        bulk.toggle(rowId(hand.row), true);
+        bulk.toggle(next, true);
+        moveTo(next, delta);
       },
     });
     return {
@@ -102,14 +135,32 @@ const useRowActions = defineActions(
           }
         },
       },
-      dismiss: write("dismiss"),
-      "mark-read": write("markRead"),
+      dismiss: bulkWrite(bulk.threads, bulk.dismiss, write("dismiss")),
+      "mark-read": bulkWrite(bulk.unread, bulk.markRead, write("markRead")),
       unsnooze: write("unsnooze"),
-      // Upstream's `h` with no row marked, beside the list only: the pane's head holds the row's
-      // Snooze, and the list's rows draw none.
-      snooze: {
-        when: () => rowKeysReach() && headSnooze() !== null,
-        run: () => headSnooze()?.focus(),
+      // With asks selected, the bar's picker (INB-116); else upstream's `h` beside the list only:
+      // the pane's head holds the row's Snooze, and the list's rows draw none.
+      snooze: selected
+        ? {
+            enabled: bulk.asks > 0 || bulk.snoozing,
+            when: rowKeysReach,
+            run: openPicker,
+          }
+        : { when: () => rowKeysReach() && headSnooze() !== null, run: () => headSnooze()?.focus() },
+      "toggle-mark": {
+        when: () => rowKeysReach() && inHand() !== undefined,
+        run: () => {
+          const hand = inHand();
+          if (hand !== undefined) bulk.toggle(rowId(hand.row));
+        },
+      },
+      "extend-down": extend(1),
+      "extend-up": extend(-1),
+      // Upstream's Select all hides once every row is selected. In the pane, the browser's.
+      "select-all": {
+        enabled: bulk.canSelectAll,
+        when: () => rowKeysReach() && !inPane(),
+        run: bulk.selectAll,
       },
     };
   }
@@ -121,8 +172,10 @@ const useRowActions = defineActions(
  * it read and `Shift+H` brings a snoozed ask back, each with its toast (R14), and `h` moves the
  * focus to the Snooze of the pane's head while the pane shows beside the list. As upstream's do,
  * they act on the row the pane shows beside the list, which `j` and `k` move; with no pane beside
- * it, on the list's focused row, else on the row read in the list's place. An element of its own,
- * so a write's state draws only it again, not the page.
+ * it, on the list's focused row, else on the row read in the list's place. `x` marks or unmarks
+ * that row, `Shift+↓` and `Shift+↑` mark it and the next one, and `$mod+a` marks every row; while
+ * drawn rows are marked, `e`, `u` and `h` act on them, through the selection bar (R6). An element
+ * of its own, so a write's state draws only it again, not the page.
  */
 export function InboxRowKeys({
   listRef,
@@ -131,8 +184,12 @@ export function InboxRowKeys({
   subject,
   beside,
   open,
+  step,
   onWriteLive,
   onSnoozeLive,
+  bulk,
+  drawnOrder,
+  openPicker,
 }: {
   listRef: RefObject<HTMLElement | null>;
   paneRef: RefObject<HTMLElement | null>;
@@ -140,10 +197,17 @@ export function InboxRowKeys({
   subject: InboxListRow | undefined;
   beside: boolean;
   open: (id: string) => void;
+  /** Moves the pane's row one step, as `j` and `k` do beside the list. */
+  step: (delta: 1 | -1) => void;
   /** Hears a row's dismiss go out and end, so its leaving is the reader's own move. */
   onWriteLive: (id: string, live: boolean) => void;
   /** Hears a row's un-snooze go out and end, as the pane head's Snooze tells the list. */
   onSnoozeLive: (askId: string, live: boolean) => void;
+  bulk: InboxBulk;
+  /** The ids of the rows the list draws, in its order. */
+  drawnOrder: readonly string[];
+  /** Moves the focus to the bar's Snooze, as `h` does while rows are selected. */
+  openPicker: () => void;
 }): null {
   const raise = usePageToasts();
   const writes = useRowWrites({
@@ -159,6 +223,30 @@ export function InboxRowKeys({
     return subject === undefined ? undefined : { row: subject, focused: false };
   };
   const headSnooze = () => (beside ? paneSnooze(paneRef.current) : null);
-  useRegisterCommands(appCatalog, "inbox-row", useRowActions({ inHand, open, writes, headSnooze }));
+  const rowBeside = (delta: 1 | -1) => {
+    const hand = inHand();
+    const at = hand === undefined ? -1 : drawnOrder.indexOf(rowId(hand.row));
+    return at === -1 ? undefined : drawnOrder[at + delta];
+  };
+  // Beside the pane the pane's row moves; else the focus, to the row's own button.
+  const moveTo = (id: string, delta: 1 | -1) => {
+    if (inHand()?.focused === false) step(delta);
+    else markedButton(listRef.current, id)?.focus();
+  };
+  useRegisterCommands(
+    appCatalog,
+    "inbox-row",
+    useRowActions({
+      inHand,
+      open,
+      writes,
+      headSnooze,
+      bulk,
+      openPicker,
+      inPane: () => paneRef.current?.contains(document.activeElement) === true,
+      rowBeside,
+      moveTo,
+    })
+  );
   return null;
 }

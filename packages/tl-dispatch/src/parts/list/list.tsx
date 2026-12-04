@@ -5,7 +5,7 @@ import { type FocusEvent, type ReactNode, type RefObject, useRef, useState } fro
 import { defineActions } from "@/commands/actions";
 import { appCatalog } from "@/commands/app-catalog";
 import { useRegisterCommands } from "@/commands/use-register-commands";
-import { roveFocus } from "@/upstream/shell";
+import { isEditableTarget, roveFocus } from "@/upstream/shell";
 
 /** A group of a `List`: its header and rows, and its Show more while rows wait behind it. */
 export interface ListGroup extends Omit<ListViewGroup, "end"> {
@@ -38,6 +38,13 @@ export interface ListPaneKeys {
   scroller: () => HTMLElement | null;
 }
 
+/** What Escape does past the list's own steps back, such as clearing a selection: while it
+ *  applies, and what it does. It never runs from a text box, whose Escape is the box's own. */
+export interface ListLevelOut {
+  when: () => boolean;
+  run: () => void;
+}
+
 /** A row of `list-row`, and the part of it that takes the focus and the click. */
 const ROW = '[data-slot="list-row"]';
 export const ROW_FOCUS = '[data-slot="list-row-content"]';
@@ -67,6 +74,7 @@ interface ListActions {
   /** Moves the row in hand one step: the pane's row, else the focus. */
   move: (delta: 1 | -1) => void;
   back: () => void;
+  levelOut: ListLevelOut | undefined;
 }
 
 /** The list's commands at upstream's meanings, by name. */
@@ -79,6 +87,7 @@ function listActions({
   selectedRow,
   move,
   back,
+  levelOut,
 }: ListActions) {
   // Beside the pane the arrows move while the focus is anywhere in the list; without it, while
   // a row has the focus, so a control inside the row keeps its arrows.
@@ -117,7 +126,16 @@ function listActions({
       when: () => (pane?.scroller() ?? null) !== null,
       run: () => pane?.scroller()?.focus(),
     },
-    "back-to-row": { enabled: hasRows, when: backFrom, run: back },
+    // The list's steps back first, then the page's level out, never from a text box.
+    "back-to-row": {
+      enabled: hasRows || levelOut !== undefined,
+      when: () =>
+        backFrom() || (!isEditableTarget(document.activeElement) && (levelOut?.when() ?? false)),
+      run: () => {
+        if (backFrom()) back();
+        else levelOut?.run();
+      },
+    },
   };
 }
 
@@ -179,7 +197,7 @@ const viewGroups = (groups: readonly ListGroup[], onShowMore: (key: string) => v
  * focus. `o` opens the pane's row's page, with a pane only for now, and `l` moves the focus into
  * the pane's scroller, where the browser's own keys scroll it. Escape brings the focus back
  * to the row from inside it or from the pane, or brings the list back where the pane is in its
- * place, then leaves the row. `Shift+→` draws more rows of the group in hand, the one
+ * place, then leaves the row, then does the page's `levelOut`. `Shift+→` draws more rows of the group in hand, the one
  * that holds the focus. A command is off while it has nothing to act on, so its key stays the
  * browser's.
  */
@@ -189,12 +207,15 @@ export function List({
   groups,
   onShowMore,
   pane,
+  levelOut,
 }: {
   context: ListContext;
   label: string;
   groups: readonly ListGroup[];
   onShowMore: (key: string) => void;
   pane?: ListPane;
+  /** What Escape does once the list has no step back left. */
+  levelOut?: ListLevelOut;
 }): ReactNode {
   const listRef = useRef<HTMLUListElement>(null);
   const [inHand, setInHand] = useState<string | undefined>(undefined);
@@ -241,6 +262,7 @@ export function List({
       selectedRow,
       move,
       back,
+      levelOut,
     })
   );
   return (

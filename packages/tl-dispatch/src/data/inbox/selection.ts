@@ -13,6 +13,8 @@ import {
 import type { InboxListAddress } from "./list";
 
 export type { InboxListRow } from "@/upstream/logic/inbox";
+/** A row's id, by which the pane and the marks name it. */
+export { rowId } from "@/upstream/logic/inbox";
 
 /** The attribute a row's button carries, by which the selection finds it to keep it in view, and
  *  to give it the focus back when the row's view closes. */
@@ -136,6 +138,7 @@ export function useReadingPaneSelection({
   paneShown,
   rowsReady,
   snoozing,
+  bulkSnoozing,
   onSnoozeLive,
   onOpenRowLeft,
   openFoldedBand,
@@ -153,6 +156,9 @@ export function useReadingPaneSelection({
   /** The list holds every row it will draw: the asks' read and the threads' read have landed. */
   rowsReady: boolean;
   snoozing: ReadonlySet<string>;
+  /** How many asks the bulk snooze now out covers, 0 while none is, as upstream's Inbox passes
+   *  it: the selection waits for it before it reads the selected row's neighbours again. */
+  bulkSnoozing: number;
   /** Counts an ask's snooze write as out or ended (`useSnoozing`). */
   onSnoozeLive: (askId: string, live: boolean) => void;
   /** Below 1024 px, the row read in the list's place left the list by itself. */
@@ -184,7 +190,7 @@ export function useReadingPaneSelection({
   );
   const answered = useRef<string | null>(null);
   const selection = usePaneSelection({
-    bulkSnoozing: 0,
+    bulkSnoozing,
     candidates,
     columns: paneShown,
     filter: { ...address, group: address.group === "needs-you" ? undefined : address.group },

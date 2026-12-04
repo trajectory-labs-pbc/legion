@@ -147,7 +147,42 @@ function snoozeFailure(
   });
 }
 
-const MARK_READ_METHOD = "PUT";
+export const MARK_READ_METHOD = "PUT";
+
+/** Upstream's mark read, local to `ThreadRowCard`, as one keyed write per thread: the press
+ *  carries the row as it stood, and an Agent row is read by its session's mark, any other row by
+ *  its thread's (copies.json). `onFailed` hears each press that ended refused or stopped. */
+export function useMarkReadWrite({
+  onSucceeded,
+  onFailed,
+}: {
+  onSucceeded?: (pressed: MyReplyRow) => void;
+  onFailed: (pressed: MyReplyRow, error: Error) => void;
+}) {
+  const queryClient = useQueryClient();
+  return useKeyedWrite<UserAgentState | undefined, MyReplyRow>({
+    inline: true,
+    label: () => "Thread marked read",
+    method: MARK_READ_METHOD,
+    write: async (pressed, bounds) => {
+      const read = inboxThreadRow(pressed);
+      if (read.kind === "agent") {
+        return api.putAgentState(read.session.id, { read_replies: read.unread_reply_ids }, bounds);
+      }
+      await api.markThreadRead(pressed.thread_id, pressed.reply.created_at, bounds);
+      return undefined;
+    },
+    onSuccess: (state, pressed) => {
+      const read = inboxThreadRow(pressed);
+      if (state !== null && state !== undefined && read.kind === "agent") {
+        storeAgentState(queryClient, read.session.id, state);
+      }
+      onSucceeded?.(pressed);
+      return queryClient.invalidateQueries({ queryKey: myRepliesKey });
+    },
+    onError: (error, pressed) => onFailed(pressed, error),
+  });
+}
 
 /** One row write: whether it applies to a row, and its press. */
 export interface RowWrite {
@@ -179,7 +214,6 @@ export function useRowWrites({
   onLive: (id: string, live: boolean) => void;
   onSnoozeLive: (askId: string, live: boolean) => void;
 }): RowWrites {
-  const queryClient = useQueryClient();
   // A restore takes no row out, so only a dismiss's rows are the reader's own move.
   const dismissLive =
     (input: InboxDismissInput): Live =>
@@ -231,28 +265,8 @@ export function useRowWrites({
     onSnoozeLive(askId, true);
     snoozeWrite.submit(until, askId);
   };
-  // Upstream's mark read, local to `ThreadRowCard`: the press carries the row as it stood, and
-  // an Agent row is read by its session's mark, any other row by its thread's (copies.json).
-  const markReadWrite = useKeyedWrite<UserAgentState | undefined, MyReplyRow>({
-    inline: true,
-    label: () => "Thread marked read",
-    method: MARK_READ_METHOD,
-    write: async (pressed, bounds) => {
-      const read = inboxThreadRow(pressed);
-      if (read.kind === "agent") {
-        return api.putAgentState(read.session.id, { read_replies: read.unread_reply_ids }, bounds);
-      }
-      await api.markThreadRead(pressed.thread_id, pressed.reply.created_at, bounds);
-      return undefined;
-    },
-    onSuccess: (state, pressed) => {
-      const read = inboxThreadRow(pressed);
-      if (state !== null && state !== undefined && read.kind === "agent") {
-        storeAgentState(queryClient, read.session.id, state);
-      }
-      return queryClient.invalidateQueries({ queryKey: myRepliesKey });
-    },
-    onError: (error, pressed) =>
+  const markReadWrite = useMarkReadWrite({
+    onFailed: (pressed, error) =>
       onEnd(
         failedEnd(error, {
           refused: refusedNote("mark this thread read", error),

@@ -33,6 +33,7 @@ export {
   KeyboardIcon as ShortcutsIcon,
   KeyRoundIcon as MachineLoginsIcon,
   LinkIcon as CopyReferenceIcon,
+  ListChecksIcon as SelectAllIcon,
   ListFilterIcon as FilterIcon,
   ListOrderedIcon as PrioritiesIcon,
   LogOutIcon as SignOutIcon,
@@ -51,5 +52,6 @@ export {
   SparklesIcon as AgentKindIcon,
   UserIcon as PersonIcon,
   WorkflowIcon as PipelineIcon,
+  XIcon as ClearSelectionIcon,
   XIcon as CloseIcon,
 } from "lucide-react";
