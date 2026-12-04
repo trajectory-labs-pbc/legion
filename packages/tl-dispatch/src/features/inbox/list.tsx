@@ -17,7 +17,6 @@ import {
   List,
   type ListBands,
   type ListGroup,
-  type ListLevelOut,
   type ListPane,
   ROW_FOCUS,
   useListBands,
@@ -68,7 +67,7 @@ function InboxGroupHeader({
 type RowSelection = Pick<ReadingPaneSelection, "selectedId" | "open">;
 
 /** The rows' marks, which the selection bar acts on. */
-type RowMarks = Pick<InboxBulk, "isMarked" | "toggle" | "selecting">;
+type RowMarks = Pick<InboxBulk, "isMarked" | "toggle" | "count">;
 
 /** What inside a row is a control of its own, and the row's content, which selects it. */
 const ROW_CONTROLS = 'a, button, input, label, select, textarea, [role="checkbox"]';
@@ -107,7 +106,7 @@ function PlainInboxRow({
             rowTitle={title}
           />
         }
-        selecting={marks.selecting}
+        selecting={marks.count > 0}
         // The whole row selects, its avatar and bars too; a control inside it keeps its click
         // (INB-47). The row's own button is how the keyboard reaches it.
         onClick={(event: MouseEvent) => {
@@ -170,7 +169,7 @@ export function InboxGroups({
   /** Beside the reading pane, what the list's keys move and open. */
   pane?: ListPane;
   /** What Escape does past the list's steps back: the selection's Clear. */
-  levelOut?: ListLevelOut;
+  levelOut?: () => void;
 }): ReactNode {
   const now = new Date(list.now);
   const groups = bands.map(({ group, open, drawn, more }): ListGroup => {

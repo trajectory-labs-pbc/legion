@@ -59,7 +59,7 @@ export function InboxSelectionBar({
             <DropdownMenuItem
               disabled={bulk.snoozing || bulk.asks === 0}
               key={choice.id}
-              onClick={() => bulk.snooze(choice.id)}
+              onClick={() => bulk.snooze(choice)}
             >
               {choice.label}
             </DropdownMenuItem>

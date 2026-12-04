@@ -98,7 +98,7 @@ const useRowActions = defineActions(
     });
     // While drawn rows are selected, the bar's key acts on the selected rows it applies to, and
     // is off where none does (R6, R8).
-    const selected = bulk.selecting;
+    const selected = bulk.count > 0;
     const bulkWrite = (applies: number, run: () => void, row: ReturnType<typeof write>) =>
       selected ? { enabled: applies > 0, when: rowKeysReach, run } : row;
     // Marks the row in hand and the next one, and moves to it.

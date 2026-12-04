@@ -1,20 +1,20 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
 
 import type { MyReplyRow } from "@/upstream/contract";
 import {
-  type InboxDismissInput,
   type InboxListRow,
   rowId,
   SNOOZE_PRESETS,
+  type SnoozePreset,
   useInboxSelection,
 } from "@/upstream/logic/inbox";
+import { myRepliesKey } from "@/upstream/queries";
 import { SendStoppedError, stoppedWriteNote } from "@/upstream/writes";
 import { MARK_READ_METHOD, type RowWriteEnd, useMarkReadWrite } from "./row-writes";
 
 /** The bulk Snooze picker's choices: upstream's presets, in upstream's order (INB-100). */
-export const BULK_SNOOZE_CHOICES: readonly { id: string; label: string }[] = SNOOZE_PRESETS.map(
-  ({ id, label }) => ({ id, label })
-);
+export const BULK_SNOOZE_CHOICES: readonly SnoozePreset[] = SNOOZE_PRESETS;
 
 /** One bulk Mark read: the threads still out, the ones that failed, the first refusal's reason,
  *  and the first write the reader stopped. */
@@ -29,13 +29,12 @@ interface ReadPress {
 /** The selection of the Inbox's list and the bar's actions on it (R6). */
 export interface InboxBulk {
   isMarked: (id: string) => boolean;
-  /** Whether a drawn row is selected, so each row shows its selection box (LR6), and the row
-   *  keys act on the selected rows (R6). */
-  selecting: boolean;
   /** Whether the bar shows: a mark on a drawn row, a bulk snooze out, or its refusal standing
    *  (INB-99, INB-106). */
   barShown: boolean;
-  /** The selected rows the view draws, or every row the narrowing matches after Select all. */
+  /** The selected rows the view draws, or every row the narrowing matches after Select all.
+   *  While it is above 0, each row shows its selection box (LR6), and the row keys act on the
+   *  selected rows (R6). */
   count: number;
   /** What the bar says beside the count: the bulk snooze's refusal, or that one is out. */
   message: string | undefined;
@@ -51,8 +50,8 @@ export interface InboxBulk {
   clear: () => void;
   /** Whether a bulk snooze is out; the picker's presets are then off (INB-100). */
   snoozing: boolean;
-  /** Snoozes the selected asks until the choice's moment, by its id in `BULK_SNOOZE_CHOICES`. */
-  snooze: (choice: string) => void;
+  /** Snoozes the selected asks until the choice's moment. */
+  snooze: (choice: SnoozePreset) => void;
   dismiss: () => void;
   markRead: () => void;
   /** The line above the list: the last bulk dismiss's refusal, until the next press (R14). */
@@ -86,10 +85,8 @@ export function useInboxBulk({
   onLive: (id: string, live: boolean) => void;
   onSnoozeLive: (askId: string, live: boolean) => void;
 }): InboxBulk {
+  const queryClient = useQueryClient();
   const byId = new Map(rows.map((row) => [rowId(row), row]));
-  const ended = (input: InboxDismissInput) => {
-    if ("rows" in input) for (const named of input.rows) onLive(named.id, false);
-  };
   const selection = useInboxSelection({
     // The Dismissed view, the one list that names its narrowing, is not drawn yet.
     asOf: undefined,
@@ -98,8 +95,9 @@ export function useInboxBulk({
     filters: {},
     rows: byId,
     showDismissed: false,
-    onSucceeded: ended,
-    onFailed: ended,
+    onSettled: (ids) => {
+      for (const id of ids) onLive(id, false);
+    },
   });
   const selected = selection.allRows
     ? rows
@@ -122,8 +120,11 @@ export function useInboxBulk({
     if (error instanceof SendStoppedError) press.stopped ??= error;
     else if (error !== undefined) press.refusal ??= error.message;
     if (error !== undefined) press.failed.push(pressed);
-    if (press.left > 0 || press.failed.length === 0) return;
+    if (press.left > 0) return;
     const { failed, of, refusal, stopped } = press;
+    // One read of the replies for the whole press, not one for each thread.
+    if (failed.length < of) void queryClient.invalidateQueries({ queryKey: myRepliesKey });
+    if (failed.length === 0) return;
     // Marking read again is harmless, so each goes again as a new write.
     const again = () => sendRead(failed);
     const threads = `${failed.length} of ${of} ${of === 1 ? "thread" : "threads"}`;
@@ -141,6 +142,7 @@ export function useInboxBulk({
     onEnd({ kind: "refused", line: `Couldn't mark ${threads} read`, rest: refusal, retry: again });
   };
   const readWrite = useMarkReadWrite({
+    readAgain: false,
     onSucceeded: (pressed) => settle(pressed),
     onFailed: (pressed, error) => settle(pressed, error),
   });
@@ -162,7 +164,6 @@ export function useInboxBulk({
   const snoozing = selection.snoozing !== 0;
   return {
     isMarked: (id) => selection.marked.has(id),
-    selecting: selected.length > 0,
     barShown: selection.barShown,
     count: selected.length,
     message: selection.snoozeRefusal ?? (snoozing ? `Snoozing ${selection.snoozing}…` : undefined),
@@ -177,8 +178,7 @@ export function useInboxBulk({
     clear: selection.clearSelection,
     snoozing,
     snooze: (choice) => {
-      const until = SNOOZE_PRESETS.find((preset) => preset.id === choice)?.until(new Date());
-      if (until === undefined) return;
+      const until = choice.until(new Date());
       const asks = selection.selectedAsks;
       for (const id of asks) onSnoozeLive(id, true);
       void selection.snoozePick(until).finally(() => {

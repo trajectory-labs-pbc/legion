@@ -38,13 +38,6 @@ export interface ListPaneKeys {
   scroller: () => HTMLElement | null;
 }
 
-/** What Escape does past the list's own steps back, such as clearing a selection: while it
- *  applies, and what it does. It never runs from a text box, whose Escape is the box's own. */
-export interface ListLevelOut {
-  when: () => boolean;
-  run: () => void;
-}
-
 /** A row of `list-row`, and the part of it that takes the focus and the click. */
 const ROW = '[data-slot="list-row"]';
 export const ROW_FOCUS = '[data-slot="list-row-content"]';
@@ -74,7 +67,7 @@ interface ListActions {
   /** Moves the row in hand one step: the pane's row, else the focus. */
   move: (delta: 1 | -1) => void;
   back: () => void;
-  levelOut: ListLevelOut | undefined;
+  levelOut: (() => void) | undefined;
 }
 
 /** The list's commands at upstream's meanings, by name. */
@@ -130,10 +123,10 @@ function listActions({
     "back-to-row": {
       enabled: hasRows || levelOut !== undefined,
       when: () =>
-        backFrom() || (!isEditableTarget(document.activeElement) && (levelOut?.when() ?? false)),
+        backFrom() || (levelOut !== undefined && !isEditableTarget(document.activeElement)),
       run: () => {
         if (backFrom()) back();
-        else levelOut?.run();
+        else levelOut?.();
       },
     },
   };
@@ -214,8 +207,9 @@ export function List({
   groups: readonly ListGroup[];
   onShowMore: (key: string) => void;
   pane?: ListPane;
-  /** What Escape does once the list has no step back left. */
-  levelOut?: ListLevelOut;
+  /** What Escape does once the list has no step back left, such as clearing a selection. It
+   *  never runs from a text box, whose Escape is the box's own. */
+  levelOut?: () => void;
 }): ReactNode {
   const listRef = useRef<HTMLUListElement>(null);
   const [inHand, setInHand] = useState<string | undefined>(undefined);

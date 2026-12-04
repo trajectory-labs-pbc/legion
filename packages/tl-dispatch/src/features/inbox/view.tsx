@@ -135,30 +135,27 @@ export function InboxView({
   const pickerRef = useRef<HTMLButtonElement>(null);
   // The row the bulk picker took the focus from, so Escape goes back to it (INB-121); null when
   // it came from elsewhere.
-  const pickerOrigin = useRef<Element | null>(null);
+  const pickerOrigin = useRef<HTMLElement | null>(null);
   const fromRow = (from: Element | null) =>
-    listRef.current?.contains(from) === true ? from : null;
+    from instanceof HTMLElement && listRef.current?.contains(from) === true ? from : null;
   const openPicker = () => {
     pickerOrigin.current = fromRow(document.activeElement);
     pickerRef.current?.focus();
   };
+  // From the picker back to the row `h` came from, else the list's first row; with no row
+  // focused, the selection clears (INB-122).
   const levelOut = bulk.barShown
-    ? {
-        // From the picker back to the row `h` came from, else the list's first row; with no row
-        // focused, the selection clears (INB-122).
-        when: () => !document.activeElement?.matches(ROW_FOCUS),
-        run: () => {
-          if (document.activeElement !== pickerRef.current) {
-            bulk.clear();
-            return;
-          }
-          const origin = pickerOrigin.current;
-          const back =
-            origin instanceof HTMLElement && listRef.current?.contains(origin) === true
-              ? origin
-              : listRef.current?.querySelector<HTMLElement>(ROW_FOCUS);
-          back?.focus();
-        },
+    ? () => {
+        if (document.activeElement !== pickerRef.current) {
+          bulk.clear();
+          return;
+        }
+        const origin = pickerOrigin.current;
+        const back =
+          origin !== null && listRef.current?.contains(origin) === true
+            ? origin
+            : listRef.current?.querySelector<HTMLElement>(ROW_FOCUS);
+        back?.focus();
       }
     : undefined;
   const viewer = session.state === "ready" ? session.data.login : undefined;
@@ -262,7 +259,6 @@ export function InboxView({
         <div className="sticky bottom-0 -mt-11 h-11">
           <InboxSelectionBar
             bulk={bulk}
-            // Only a row's: the picker's own menu gives the focus back as it closes.
             // From a row by Tab; a press comes from no row, and the picker's own menu keeps it.
             onPickerFocus={(from) => {
               pickerOrigin.current = fromRow(from) ?? pickerOrigin.current;

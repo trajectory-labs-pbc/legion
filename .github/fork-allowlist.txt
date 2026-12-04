@@ -89,8 +89,8 @@ packages/dispatch/web/src/features/credentials/pending.ts
 # the snooze hook takes the ask per press. Each edit adds a result and changes no behaviour.
 packages/dispatch/web/src/features/inbox/useAskSnooze.ts
 packages/dispatch/web/src/features/inbox/useInboxDismiss.ts
-# The new Inbox's selection bar hears each bulk dismiss end from upstream's selection hook, which
-# passes its dismiss hook's press reports through. The edit adds a result and changes no
+# The new Inbox's selection bar hears each bulk dismiss settle from upstream's selection hook,
+# which passes its dismiss hook's settled rows through. The edit adds a result and changes no
 # behaviour.
 packages/dispatch/web/src/features/inbox/useInboxSelection.ts
 
