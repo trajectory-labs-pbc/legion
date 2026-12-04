@@ -16,7 +16,7 @@ export type ListGroup = ListViewGroup;
 export type ListPane = ListPaneKeys &
   ({ kind: "beside" } | { kind: "in-place"; close: () => void });
 
-interface ListPaneKeys {
+export interface ListPaneKeys {
   /** Selects the row `delta` rows from the selected one. */
   step: (delta: 1 | -1) => void;
   /** Whether a row is `delta` rows from the selected one. */
@@ -62,52 +62,63 @@ interface ListActions {
   back: () => void;
 }
 
-const useListActions = defineActions(
-  appCatalog,
-  "inbox",
-  ({ more, onShowMore, hasRows, place, pane, selectedRow, move, back }: ListActions) => {
-    // Beside the pane the arrows move while the focus is anywhere in the list; without it, while
-    // a row has the focus, so a control inside the row keeps its arrows.
-    const arrows = () => {
-      const at = place();
-      return pane === undefined ? at === "row" : at !== "pane" && at !== "outside";
-    };
-    // From the pane, only while a drawn row is selected to come back to; in the list's place,
-    // from the pane or the page's body.
-    const backFrom = () => {
-      const at = place();
-      if (pane?.kind === "in-place")
-        return at === "pane" || document.activeElement === document.body;
-      return at === "pane" ? selectedRow() !== null : at === "row" || at === "in-row";
-    };
-    // In the list's place the steps are off at the list's ends, so the bar's buttons grey out.
-    const canStep = (delta: 1 | -1) => pane?.kind !== "in-place" || pane.canStep(delta);
-    return {
-      "show-more": {
-        enabled: more !== undefined,
-        run: () => {
-          if (more !== undefined) onShowMore(more);
-        },
+/** The list's commands at upstream's meanings, by name: the same in each context. */
+function listActions({
+  more,
+  onShowMore,
+  hasRows,
+  place,
+  pane,
+  selectedRow,
+  move,
+  back,
+}: ListActions) {
+  // Beside the pane the arrows move while the focus is anywhere in the list; without it, while
+  // a row has the focus, so a control inside the row keeps its arrows.
+  const arrows = () => {
+    const at = place();
+    return pane === undefined ? at === "row" : at !== "pane" && at !== "outside";
+  };
+  // From the pane, only while a drawn row is selected to come back to; in the list's place,
+  // from the pane or the page's body.
+  const backFrom = () => {
+    const at = place();
+    if (pane?.kind === "in-place") return at === "pane" || document.activeElement === document.body;
+    return at === "pane" ? selectedRow() !== null : at === "row" || at === "in-row";
+  };
+  // In the list's place the steps are off at the list's ends, so the bar's buttons grey out.
+  const canStep = (delta: 1 | -1) => pane?.kind !== "in-place" || pane.canStep(delta);
+  return {
+    "show-more": {
+      enabled: more !== undefined,
+      run: () => {
+        if (more !== undefined) onShowMore(more);
       },
-      "next-row": { enabled: hasRows && canStep(1), run: () => move(1) },
-      "previous-row": { enabled: hasRows && canStep(-1), run: () => move(-1) },
-      "next-row-arrow": { enabled: hasRows, when: arrows, run: () => move(1) },
-      "previous-row-arrow": { enabled: hasRows, when: arrows, run: () => move(-1) },
-      // Only beside the pane until a row draws its own page's link.
-      "open-row": {
-        enabled: pane !== undefined,
-        when: () => (pane?.openLink() ?? null) !== null,
-        run: () => pane?.openLink()?.click(),
-      },
-      "read-pane": {
-        enabled: pane !== undefined,
-        when: () => (pane?.scroller() ?? null) !== null,
-        run: () => pane?.scroller()?.focus(),
-      },
-      "back-to-row": { enabled: hasRows, when: backFrom, run: back },
-    };
-  }
-);
+    },
+    "next-row": { enabled: hasRows && canStep(1), run: () => move(1) },
+    "previous-row": { enabled: hasRows && canStep(-1), run: () => move(-1) },
+    "next-row-arrow": { enabled: hasRows, when: arrows, run: () => move(1) },
+    "previous-row-arrow": { enabled: hasRows, when: arrows, run: () => move(-1) },
+    // Only beside the pane until a row draws its own page's link.
+    "open-row": {
+      enabled: pane !== undefined,
+      when: () => (pane?.openLink() ?? null) !== null,
+      run: () => pane?.openLink()?.click(),
+    },
+    "read-pane": {
+      enabled: pane !== undefined,
+      when: () => (pane?.scroller() ?? null) !== null,
+      run: () => pane?.scroller()?.focus(),
+    },
+    "back-to-row": { enabled: hasRows, when: backFrom, run: back },
+  };
+}
+
+/** The catalog contexts that hold the list's commands, by the page whose scope each is in. */
+const LIST_CONTEXTS = { inbox: defineActions(appCatalog, "inbox", listActions) };
+
+/** The context a `List` registers its commands in. */
+export type ListContext = keyof typeof LIST_CONTEXTS;
 
 /** The group of the list item that holds `element`. */
 const groupOf = (element: EventTarget | null) =>
@@ -131,11 +142,13 @@ const rowFocusOf = (element: Element | null) =>
  * browser's.
  */
 export function List({
+  context,
   label,
   groups,
   onShowMore,
   pane,
 }: {
+  context: ListContext;
   label: string;
   groups: readonly ListGroup[];
   onShowMore: (key: string) => void;
@@ -176,8 +189,8 @@ export function List({
   };
   useRegisterCommands(
     appCatalog,
-    "inbox",
-    useListActions({
+    context,
+    LIST_CONTEXTS[context]({
       more,
       onShowMore,
       hasRows: groups.some((group) => group.rows.length > 0),

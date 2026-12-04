@@ -2,7 +2,6 @@ import { keepsRow } from "@legion/ui/lib/filters";
 import type { InboxRow, MyReplyRow } from "@/upstream/contract";
 import { useAgentText } from "@/upstream/data-hooks";
 import {
-  GROUP_PAGE,
   type GroupingContext,
   group,
   type InboxGroup,
@@ -60,19 +59,6 @@ export interface InboxList {
 
 /** Names an agent, as upstream's agent names do (`useAgentText().part`). */
 type NameAgent = ReturnType<typeof useAgentText>["part"];
-
-/** The rows a group draws on its first `pages` pages of upstream's 50, and how many of the rest
- *  wait behind Show more. */
-export function pageOfRows<Row>(
-  rows: readonly Row[],
-  pages: number
-): { drawn: readonly Row[]; held: number } {
-  const drawn = rows.slice(0, pages * GROUP_PAGE);
-  return { drawn, held: rows.length - drawn.length };
-}
-
-/** How many rows the next Show more draws: a page, or the rest. */
-export const nextPageSize = (held: number) => Math.min(held, GROUP_PAGE);
 
 /** Whether a group's rows are all of one urgency, which its header then shows (LR7). */
 export const groupShowsUrgency = (grouping: InboxGrouping, key: string) =>

@@ -1,6 +1,5 @@
 import { GroupHeader } from "@legion/ui/blocks/group-header";
-import { Button } from "@legion/ui/ui/button";
-import { type MouseEvent, type ReactNode, useState } from "react";
+import type { MouseEvent, ReactNode } from "react";
 
 import { useInboxFolds } from "@/data/inbox/folds";
 import {
@@ -9,13 +8,19 @@ import {
   type InboxGrouping,
   type InboxList,
   NEEDS_YOU_GROUP_KEY,
-  nextPageSize,
-  pageOfRows,
 } from "@/data/inbox/list";
 import { type InboxRowFacts, rowFacts } from "@/data/inbox/row";
 import { usePlainRowText } from "@/data/inbox/row-words";
-import { type DrawnGroup, type ReadingPaneSelection, rowMark } from "@/data/inbox/selection";
-import { List, type ListGroup, type ListPane, ROW_FOCUS } from "@/parts/list";
+import { type InboxListRow, type ReadingPaneSelection, rowMark } from "@/data/inbox/selection";
+import {
+  List,
+  type ListBands,
+  type ListGroup,
+  type ListPane,
+  ROW_FOCUS,
+  ShowMore,
+  useListBands,
+} from "@/parts/list";
 import { NEEDS_YOU, NeedsYouMark } from "@/parts/needs-you";
 import { InboxRowView } from "./row";
 
@@ -111,15 +116,6 @@ function PlainInboxRow({
   );
 }
 
-/** A group as the list draws it, past its fold and its paging. */
-interface InboxBand extends DrawnGroup {
-  group: InboxGroup;
-  /** Whether the group's rows show; a folded group still draws a row whose snooze is out. */
-  open: boolean;
-  /** The rows Show more holds back. */
-  held: number;
-}
-
 /**
  * The list's groups as drawn: the kept folds, where Later starts folded, and the pages each group
  * shows, 50 rows a page, as upstream's do. A folded group draws only its asks whose snooze write
@@ -129,27 +125,12 @@ export function useInboxBands(
   list: InboxList | undefined,
   grouping: InboxGrouping,
   snoozing: ReadonlySet<string>
-) {
-  const [folded, toggleFold] = useInboxFolds(grouping);
-  // How many pages each group draws; a group starts on its first.
-  const [pages, setPages] = useState<ReadonlyMap<string, number>>(() => new Map());
-  const showMore = (key: string) =>
-    setPages((current) => new Map(current).set(key, (current.get(key) ?? 1) + 1));
-  const bands = (list?.groups ?? []).map((group): InboxBand => {
-    const open = !folded.has(group.key) || group.label === undefined;
-    const { drawn, held } = open
-      ? pageOfRows(group.rows, pages.get(group.key) ?? 1)
-      : {
-          drawn: group.rows.filter((row) => row.kind === "ask" && snoozing.has(row.ask.id)),
-          held: 0,
-        };
-    return { group, open, drawn, held };
+): ListBands<InboxListRow> {
+  const folds = useInboxFolds(grouping);
+  return useListBands(list?.groups ?? [], {
+    folds,
+    keepWhenFolded: (row) => row.kind === "ask" && snoozing.has(row.ask.id),
   });
-  /** Opens a group the reader folded, for a link into it. */
-  const openFoldedBand = (key: string) => {
-    if (folded.has(key)) toggleFold(key);
-  };
-  return { bands, toggleFold, showMore, openFoldedBand };
 }
 
 /** The list's groups, each under its 36 px sticky header, which folds it, and its Show more. */
@@ -162,7 +143,7 @@ export function InboxGroups({
 }: {
   list: InboxList;
   grouping: InboxGrouping;
-  bands: ReturnType<typeof useInboxBands>;
+  bands: ListBands<InboxListRow>;
   selection: RowSelection;
   /** Beside the reading pane, what the list's keys move and open. */
   pane?: ListPane;
@@ -198,17 +179,13 @@ export function InboxGroups({
       }),
       end:
         held === 0 ? undefined : (
-          <Button
-            className="w-full justify-start rounded-none px-3 text-muted-foreground"
-            onClick={() => showMore(group.key)}
-            size="lg"
-            variant="ghost"
-          >
-            Show {nextPageSize(held)} more
-            {group.label === undefined ? "" : ` in ${groupName(group, list.own)}`}
-          </Button>
+          <ShowMore
+            groupName={group.label === undefined ? undefined : groupName(group, list.own)}
+            held={held}
+            onShowMore={() => showMore(group.key)}
+          />
         ),
     };
   });
-  return <List groups={groups} label="Inbox" onShowMore={showMore} pane={pane} />;
+  return <List context="inbox" groups={groups} label="Inbox" onShowMore={showMore} pane={pane} />;
 }
