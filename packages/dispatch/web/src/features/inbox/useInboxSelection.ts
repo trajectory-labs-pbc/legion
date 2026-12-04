@@ -8,6 +8,7 @@
  */
 
 import { type RefObject, useCallback, useRef, useState } from "react";
+import type { InboxDismissResponse } from "../../api/types";
 
 import { useMarkedKeys } from "../../hooks/useMarkedKeys";
 import { stoppedWriteNote } from "../writes/keyed-write";
@@ -17,9 +18,16 @@ import { type AskSnoozeFailure, useAskSnoozeMany } from "./useAskSnooze";
 import {
   dismissRow,
   type InboxDismiss,
+  type InboxDismissInput,
   type InboxDismissRow,
   useInboxDismiss,
 } from "./useInboxDismiss";
+
+/** What one bulk snooze sent, and the asks the server did not take. */
+export interface InboxSnoozePicked {
+  readonly ids: readonly string[];
+  readonly failed: readonly AskSnoozeFailure[];
+}
 
 /**
  * What the bar says after a pick the server refused in part. The count alone cannot tell a
@@ -91,8 +99,8 @@ export interface InboxSelection {
    *  what the bar counts for that press. */
   readonly selectedThreads: readonly InboxDismissRow[];
   /** Snoozes the marked asks the view is drawing until `until`; settles once the server has
-   *  answered for every one of them. */
-  readonly snoozePick: (until: string) => Promise<void>;
+   *  answered for every one of them, with the asks it sent and those it did not take. */
+  readonly snoozePick: (until: string) => Promise<InboxSnoozePicked>;
   /** What the reader is told about the last bulk snooze the server refused in part. */
   readonly snoozeRefusal: string | undefined;
   /** How many asks the snooze now in flight covers, 0 when none is: the optimistic fold empties
@@ -121,6 +129,7 @@ export function useInboxSelection({
   rows,
   showDismissed,
   onSettled,
+  onSucceeded,
 }: {
   /** The read mark a press that names the list's own narrowing carries, or undefined where no
    *  press may name it: the server's narrowing holds the five filter fields and knows nothing of
@@ -140,6 +149,8 @@ export function useInboxSelection({
   readonly showDismissed: boolean;
   /** Told the rows each dismiss press named, by `rowId`, once Dispatch has decided it. */
   readonly onSettled?: (ids: readonly string[]) => void;
+  /** Told each dismiss press Dispatch took, with its answer. */
+  readonly onSucceeded?: (input: InboxDismissInput, answer: InboxDismissResponse | null) => void;
 }): InboxSelection {
   // A mark whose row the list no longer holds at all - dismissed, answered, resolved elsewhere -
   // drops out, so a row that comes back is unmarked. Read against every row the two reads
@@ -172,6 +183,7 @@ export function useInboxSelection({
       for (const id of ids) pressedHere.current.delete(id);
       onSettled?.(ids);
     },
+    onSucceeded,
   });
   const clearSelection = useCallback(() => {
     setMarked(new Set());
@@ -201,7 +213,7 @@ export function useInboxSelection({
   // control makes, once per ask. The ids the server took leave the selection; the ones it refused
   // are marked again under its own reason, even if Clear ran while the write was in flight, so a
   // second pick retries exactly those.
-  const snoozePick = (until: string): Promise<void> => {
+  const snoozePick = (until: string): Promise<InboxSnoozePicked> => {
     const ids = [...selectedAsks];
     setSnoozeRefusal(undefined);
     setSnoozing(ids.length);
@@ -215,6 +227,7 @@ export function useInboxSelection({
         for (const id of refused) next.add(id);
         return next;
       });
+      return { ids, failed };
     });
   };
   /** One press of the reader's, from a row's own control, from `e`, or from the bar: the ids go
