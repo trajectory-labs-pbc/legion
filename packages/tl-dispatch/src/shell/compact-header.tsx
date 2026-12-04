@@ -29,7 +29,7 @@ export function CompactHeader({
   const inboxFault = retryableFaultOf(inboxCount);
   return (
     <>
-      <NavSurface className="flex h-11 shrink-0 items-center gap-1 px-2" render={<header />}>
+      <NavSurface className="flex h-bar shrink-0 items-center gap-1 px-2" render={<header />}>
         {/* On a phone the Inbox link, which goes to the same page, leaves room for the row. */}
         <AppName className="max-sm:hidden" />
         <NavRow

@@ -22,7 +22,7 @@ export function NavigationPanel({
 }) {
   return (
     <>
-      <div className="flex h-11 shrink-0 items-center gap-1">
+      <div className="flex h-bar shrink-0 items-center gap-1">
         <div className="mr-auto flex min-w-0">
           <AccountMenu login={user.login} onNavigate={compact ? onClose : undefined} />
         </div>

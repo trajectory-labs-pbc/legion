@@ -11,16 +11,16 @@ const ROWS = [0, 1, 2, 3];
 export function ShellSkeleton(): ReactNode {
   return (
     <div aria-busy="true" className="text-foreground md:flex">
-      <NavSurface className="flex h-11 items-center px-2 md:hidden" render={<header />}>
+      <NavSurface className="flex h-bar items-center px-2 md:hidden" render={<header />}>
         <AppNameText />
       </NavSurface>
       <NavSurface className="hidden p-2 md:block md:min-h-dvh md:w-(--sidebar-width) md:shrink-0">
-        <div className="flex h-11 items-center">
+        <div className="flex h-bar items-center">
           <AppNameText />
         </div>
         <div aria-label="Loading navigation" className="mt-2 space-y-0.5" role="status">
           {ROWS.map((row) => (
-            <Skeleton className="h-control-sm w-full" key={row} />
+            <Skeleton className="h-sidebar-row w-full" key={row} />
           ))}
         </div>
       </NavSurface>

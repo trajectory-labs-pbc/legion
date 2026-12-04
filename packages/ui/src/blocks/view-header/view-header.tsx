@@ -45,7 +45,7 @@ function ViewHeader({
         <div
           className={cn(
             "-mx-1 flex min-w-0 items-center gap-1 overflow-x-clip px-1",
-            endWraps && "max-md:min-h-11"
+            endWraps && "max-md:min-h-bar"
           )}
         >
           {tabs}

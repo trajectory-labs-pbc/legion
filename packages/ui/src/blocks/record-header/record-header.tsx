@@ -42,7 +42,7 @@ function RecordHeader({
     return (
       // The bar grows with a title that wraps; its controls stay on the first line.
       <header
-        className={cn(headerBarClass, "h-auto min-h-11 items-start py-2")}
+        className={cn(headerBarClass, "h-auto min-h-bar items-start py-2")}
         data-slot="record-header"
       >
         {heading}
