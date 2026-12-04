@@ -1,9 +1,10 @@
 // Upstream's Inbox logic, unchanged. Only src/data/inbox reads it, and no file of the Inbox, the
 // parts or the Inbox's data declares one of these names (tests/inbox-copies.test.ts).
 
-export { awaitsDecision } from "@legion/contracts/dispatch-api-constants";
+export { awaitsDecision, inboxThreadRow } from "@legion/contracts/dispatch-api-constants";
 export { SEARCH_QUERY_MAX } from "@legion/contracts/dispatch-tools-constants";
 export { searchWords } from "@upstream-dispatch/features/agents/agent-search";
+export { storeAgentState } from "@upstream-dispatch/features/agents/unread";
 export type { CredentialRequests } from "@upstream-dispatch/features/credentials/pending";
 export { answerAskInput } from "@upstream-dispatch/features/inbox/answer-ask";
 export {
@@ -14,6 +15,7 @@ export {
   setAnswerDraft,
   useAnswerDraft,
 } from "@upstream-dispatch/features/inbox/answer-drafts";
+export { outsideAskCard } from "@upstream-dispatch/features/inbox/ask-card";
 export { askArtifactId } from "@upstream-dispatch/features/inbox/ask-comment";
 export { askIssueKey } from "@upstream-dispatch/features/inbox/ask-name";
 export {
@@ -53,7 +55,7 @@ export {
   TYPE_LABELS,
 } from "@upstream-dispatch/features/inbox/grouping";
 export { GROUP_PAGE } from "@upstream-dispatch/features/inbox/InboxGroups";
-export { ROW_ATTRIBUTE } from "@upstream-dispatch/features/inbox/inbox-row";
+export { ROW_ATTRIBUTE, ROW_SELECTOR } from "@upstream-dispatch/features/inbox/inbox-row";
 export { matchesInboxSearch } from "@upstream-dispatch/features/inbox/inbox-search";
 export type {
   InboxListRow,
@@ -110,6 +112,7 @@ export { usePaneSelection } from "@upstream-dispatch/features/inbox/pane-selecti
 export { useFoldedGroups } from "@upstream-dispatch/features/inbox/preferences";
 export {
   PANE_SCROLLER_SELECTOR,
+  SNOOZE_SELECTOR,
   useReadingViewLanding,
 } from "@upstream-dispatch/features/inbox/ReadingView";
 export {
@@ -145,6 +148,7 @@ export { useAskHandOn } from "@upstream-dispatch/features/inbox/useAskHandOn";
 export type {
   AskSnoozeFailure,
   AskSnoozeManyWrite,
+  AskSnoozePress,
   AskSnoozeWrite,
 } from "@upstream-dispatch/features/inbox/useAskSnooze";
 export {
@@ -185,12 +189,14 @@ export type { InboxFilterField, InboxRoute } from "@upstream-dispatch/features/r
 export { INBOX_FILTER_FIELDS } from "@upstream-dispatch/features/refs/page-routes";
 export type { InboxGroupBy, InboxShow, InboxSort } from "@upstream-dispatch/features/refs/routes";
 export {
+  buildDispatchReference,
   INBOX_GROUP_BYS,
   INBOX_PRIORITY_VALUES,
   INBOX_SHOWS,
   INBOX_SORTS,
   INBOX_TYPE_VALUES,
   INBOX_URGENCY_VALUES,
+  itemRoute,
   NO_FILTER_VALUE,
 } from "@upstream-dispatch/features/refs/routes";
 export type { TextSource } from "@upstream-dispatch/features/refs/text-references";

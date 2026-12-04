@@ -10,6 +10,7 @@ import { MemoryNavigationProvider, type Move } from "./navigation";
 
 // A feature's test draws the shell from here: the features are above the shell.
 export { AppShell } from "@/shell/app-shell";
+export { StatusCorner } from "@/shell/status-corner";
 // A shell test reads the route map from here: the app is above the shell.
 export { pages };
 

@@ -4,6 +4,7 @@ export {
   inboxThreadsQuery,
   issueQuery,
   myRepliesCountQuery,
+  myRepliesKey,
   prioritiesQuery,
   prioritySummaryQuery,
   projectsQuery,

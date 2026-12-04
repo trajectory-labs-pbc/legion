@@ -7,8 +7,8 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@legion/ui/ui/dropdown-menu";
-import { ChevronsUpDownIcon, UserIcon } from "lucide-react";
 import { CommandMenuItem } from "@/commands/command-menu-item";
+import { PersonIcon, SwitcherIcon } from "@/commands/icons";
 import { useCommand } from "@/commands/use-command";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
@@ -43,7 +43,7 @@ export function AccountMenu({
         }
       >
         <AppNameLabel />
-        <ChevronsUpDownIcon aria-hidden data-icon="inline-end" />
+        <SwitcherIcon aria-hidden data-icon="inline-end" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-w-(--available-width) min-w-56">
         <DropdownMenuGroup>
@@ -53,7 +53,7 @@ export function AccountMenu({
               <PageLink onClick={onNavigate} page={routes.people.person} params={{ login }} />
             }
           >
-            <UserIcon aria-hidden data-icon="inline-start" />
+            <PersonIcon aria-hidden data-icon="inline-start" />
             Your page
           </DropdownMenuItem>
           <CommandMenuItem commandId="global.flags" />

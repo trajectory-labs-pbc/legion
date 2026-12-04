@@ -2,6 +2,7 @@ import { appKeymap, DIALOG_SCOPE, type Keymap, type KeymapScope } from "@/upstre
 
 import { focusedOverlays, type LayerSource, type OverlayLayer } from "./focused-overlay";
 import type { Catalog, CatalogCommand, OverlayReach } from "./schema";
+import { asTyped } from "./typed-key";
 
 /** What is open over the page, as last read. */
 export interface StackState {
@@ -87,11 +88,12 @@ export function trackEngineStack(keymap: Keymap, layers: LayerSource): EngineSta
     notify();
   };
   layers.subscribe(sync);
-  // Before the engine picks the scopes a key press consults.
+  // Before the engine picks the scopes a key press consults, and with the character the press
+  // types on every system.
   const handleKeyDown = keymap.handleKeyDown;
   keymap.handleKeyDown = (event) => {
     sync();
-    return handleKeyDown(event);
+    return handleKeyDown(asTyped(event));
   };
 
   const upstreamDialog = () => upstream.includes(DIALOG_SCOPE);

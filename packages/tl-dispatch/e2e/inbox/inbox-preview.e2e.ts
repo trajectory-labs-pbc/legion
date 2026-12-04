@@ -5,7 +5,8 @@
 // new list's and the dialog's screenshots, light and dark, at each width the pull request's design
 // review reads (test-results, which CI uploads). A second test runs the new list's keys at two
 // widths, beside the reading pane and without it, and a third reads a row in the list's place
-// below 1024 px. The last drives the header's Filter, chips and Display.
+// below 1024 px. Others drive the header's Filter, chips and Display, the row's copy keys and
+// their toast, and the row's write keys and their toasts.
 import type { Locator, Page, TestInfo } from "@playwright/test";
 
 import { ACCOUNT } from "../flows";
@@ -563,4 +564,97 @@ test("INB-74 INB-83 INB-87 the header's Filter, its chip, Display and Clear filt
   await page.getByRole("button", { name: "Back to the Inbox list" }).click();
   await expect(page.getByRole("button", { exact: true, name: "Filter" })).toBeVisible();
   await expect(menus).toHaveCount(0);
+});
+
+test("the row's copy keys copy its issue key and its reference, each with the copy toast", async ({
+  inbox,
+  page,
+}, testInfo) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await inbox.ask("withOptions", "Which region takes the first wave?");
+  await turnOnNewInbox(page);
+  await page.setViewportSize({ height: 900, width: 1440 });
+  await inbox.open();
+  const first = main(page).locator('[data-slot="list-row-content"]').first();
+  await first.focus();
+  const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+  const toast = page.locator('[data-slot="toast"]');
+
+  await page.keyboard.press("Shift+Y");
+  // A seeded project's key holds digits (`I37F874CAE-1`).
+  await expect.poll(clipboard).toMatch(/^[A-Z][A-Z0-9]*-\d+$/);
+  const key = await clipboard();
+  await expect(toast).toHaveText(`Copied ${key}`);
+  await keep(page, testInfo, "copy-key-1440");
+
+  await page.keyboard.press("Control+Shift+Comma");
+  await expect.poll(clipboard).toMatch(new RegExp(`^dispatch://${key}/ask/[0-9a-f-]+$`));
+  await expect(toast.last()).toHaveText("Copied reference");
+
+  // The copy toast has no action, so it closes after 5 seconds.
+  await expect(toast).toHaveCount(0, { timeout: 7000 });
+  await page.setViewportSize({ height: 844, width: 390 });
+  // With no pane beside the list, y on a focused ask also opens it in the list's place.
+  await first.focus();
+  await page.keyboard.press("y");
+  await expect(toast).toHaveText("Copied reference");
+  await expect(page.getByRole("region", { name: "Reading pane" })).toBeVisible();
+  await keep(page, testInfo, "copy-reference-390");
+});
+
+test("the row's write keys dismiss a thread with Undo, show a refusal with Retry, and bring a snoozed ask back", async ({
+  inbox,
+  page,
+}, testInfo) => {
+  const thread = await inbox.unreadThread("Rollout notes for the first wave", [
+    "The canary is green.",
+    "The second region is next.",
+  ]);
+  // An open ask keeps a row in the list and in the pane once the thread leaves.
+  await inbox.ask("withOptions", "Which region takes the first wave?");
+  const later = await inbox.ask("oneChoice", "Where does the second wave run?");
+  await inbox.snooze(later.id);
+  await turnOnNewInbox(page);
+  await page.setViewportSize({ height: 900, width: 1440 });
+  await inbox.open();
+  const listRow = (text: string) =>
+    main(page).locator('[data-slot="list-row"]').filter({ hasText: text });
+  const fold = main(page).getByRole("button", { name: /^Later/ });
+  const toast = page.locator('[data-slot="toast"]');
+  const dismissPath = "**/api/v1/me/inbox/dismiss";
+
+  // From 1024 px the keys act on the row the pane shows.
+  await listRow(thread.text).click();
+  await page.keyboard.press("e");
+  await expect(toast).toContainText("Dismissed");
+  await expect(listRow(thread.text)).toHaveCount(0);
+  await keep(page, testInfo, "dismissed-1440");
+  await page.keyboard.press("Shift+Z");
+  await expect(listRow(thread.text)).toHaveCount(1);
+  await expect(toast).toHaveCount(0, { timeout: 10_000 });
+
+  // A refusal shows its note's first line with Retry, and the row stays.
+  await page.route(dismissPath, (route) =>
+    route.fulfill({ json: { code: "FORBIDDEN", error: "not yours" }, status: 403 })
+  );
+  await listRow(thread.text).click();
+  await page.keyboard.press("Backspace");
+  await expect(toast).toContainText("Could not dismiss 1 thread");
+  // Base UI hides a failure's toast from the accessibility tree until it has the focus, so the
+  // button is found by its text.
+  await expect(toast.locator("button", { hasText: "Retry" })).toBeVisible();
+  await expect(listRow(thread.text)).toHaveCount(1);
+  await keep(page, testInfo, "dismiss-refused-1440");
+  await page.unroute(dismissPath);
+  await expect(toast).toHaveCount(0, { timeout: 10_000 });
+
+  // Shift+H brings a snoozed ask back, and h then moves the focus to the Snooze of its head.
+  await fold.click();
+  await listRow(later.text).click();
+  await page.keyboard.press("Shift+H");
+  await expect(toast).toContainText("Un-snoozed");
+  await keep(page, testInfo, "unsnoozed-1440");
+  await listRow(later.text).click();
+  await page.keyboard.press("h");
+  await expect(page.locator("[data-inbox-snooze]")).toBeFocused();
 });

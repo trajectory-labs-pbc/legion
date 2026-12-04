@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { QueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import { PeekInboxIcon } from "@/commands/icons";
 import { inboxQuery } from "@/upstream/queries";
 import { renderApp } from "../../tests/app";
 import { GlobalCommands } from "../../tests/global-shell";
@@ -14,7 +15,7 @@ import {
   type ShellAnswer,
   waitFor,
 } from "../../tests/network";
-import { iconButtonNames, settle, sleep, tooltipOf } from "../../tests/react";
+import { iconButtonNames, settle, shapesOf, sleep, tooltipOf } from "../../tests/react";
 import { CompactHeader } from "./compact-header";
 
 /** The key of the Inbox read the refusals answer. */
@@ -86,7 +87,7 @@ describe("CompactHeader", () => {
     const peek = away.querySelector<HTMLButtonElement>(`[aria-label="${PEEK}"]`);
     if (peek === null) throw new Error("no Peek");
     expect(peek.textContent).toBe("");
-    expect(peek.querySelector("svg")?.getAttribute("class")).toContain("lucide-eye");
+    expect(peek.querySelector("svg")?.innerHTML).toBe(shapesOf(PeekInboxIcon));
     const tooltip = await tooltipOf(peek);
     expect(tooltip.text).toStartWith(PEEK);
     expect(tooltip.keys).toEqual(["I"]);
