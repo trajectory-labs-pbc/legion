@@ -1,16 +1,14 @@
-import {
-  BotIcon,
-  InboxIcon,
-  ListOrderedIcon,
-  PackageCheckIcon,
-  ServerIcon,
-  SettingsIcon,
-  WorkflowIcon,
-} from "lucide-react";
-
 import { type RoutePath, routes } from "@/navigation/routes";
-
 import { COMMAND_GROUPS } from "./groups";
+import {
+  AgentIcon,
+  DeliveryIcon,
+  InboxIcon,
+  MachinesIcon,
+  PipelineIcon,
+  PrioritiesIcon,
+  SettingsIcon,
+} from "./icons";
 import type { CommandDefinition, CommandIcon } from "./schema";
 
 /**
@@ -31,26 +29,26 @@ export interface NavDestination {
 /** The sidebar's destinations by name, in the sidebar's order. */
 export const NAV_DESTINATIONS = {
   inbox: { route: routes.inbox.home, label: "Inbox", icon: InboxIcon, key: "i" },
-  agents: { route: routes.agents.list, label: "Agents", icon: BotIcon, key: "a" },
+  agents: { route: routes.agents.list, label: "Agents", icon: AgentIcon, key: "a" },
   priorities: {
     route: routes.priorities.list,
     label: "Priorities",
-    icon: ListOrderedIcon,
+    icon: PrioritiesIcon,
     key: "o",
   },
   delivery: {
     route: routes.delivery.delivery,
     label: "Delivery",
-    icon: PackageCheckIcon,
+    icon: DeliveryIcon,
     key: "e",
   },
-  pipeline: { route: routes.delivery.pipeline, label: "Pipeline", icon: WorkflowIcon, key: "l" },
+  pipeline: { route: routes.delivery.pipeline, label: "Pipeline", icon: PipelineIcon, key: "l" },
   machines: {
     route: routes.machines.list,
     // A machine's login is approved and revoked on this page.
     members: [routes["machine-login"].machine],
     label: "Machines",
-    icon: ServerIcon,
+    icon: MachinesIcon,
     key: "m",
   },
   settings: { route: routes.settings.settings, label: "Settings", icon: SettingsIcon, key: "s" },

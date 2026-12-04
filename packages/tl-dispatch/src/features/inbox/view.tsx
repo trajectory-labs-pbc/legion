@@ -1,10 +1,9 @@
 import { EmptyState } from "@legion/ui/blocks/states";
 import { Text } from "@legion/ui/components/text";
 import { cn } from "@legion/ui/lib/utils";
-import { InboxIcon } from "lucide-react";
 import { type ComponentType, type ReactNode, useRef, useState } from "react";
-
 import { CommandButton } from "@/commands/command-button";
+import { InboxIcon } from "@/commands/icons";
 import { useNextPress } from "@/commands/use-next-press";
 import { credentialsHoldEmptyList } from "@/data/inbox/empty-list";
 import { useInboxList } from "@/data/inbox/list";

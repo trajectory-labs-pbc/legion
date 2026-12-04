@@ -1,6 +1,6 @@
 import { NavRow, NavSurface } from "@legion/ui/components/nav";
-import { MenuIcon } from "lucide-react";
 import { LabelIconButton } from "@/commands/hotkey-tooltip";
+import { NavigationPanelIcon } from "@/commands/icons";
 import { ReadFailure } from "@/data/read-failure";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
@@ -59,7 +59,7 @@ export function CompactHeader({
             onClick={onOpenNavigation}
             side="bottom"
           >
-            <MenuIcon aria-hidden />
+            <NavigationPanelIcon aria-hidden />
           </LabelIconButton>
         </div>
       </NavSurface>

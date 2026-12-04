@@ -1,6 +1,6 @@
 import { Count } from "@legion/ui/components/count";
-import { CircleAlertIcon } from "lucide-react";
 import { LabelIconButton } from "@/commands/hotkey-tooltip";
+import { ErrorIcon } from "@/commands/icons";
 import type { ReadFault, RetryableFault } from "@/data/read";
 import { lineOf } from "@/data/read-failure";
 import { NeedsYouMark } from "@/parts/needs-you";
@@ -61,7 +61,7 @@ export function CountRetry({
       side="right"
       variant="quiet-danger"
     >
-      <CircleAlertIcon aria-hidden />
+      <ErrorIcon aria-hidden />
     </LabelIconButton>
   );
 }

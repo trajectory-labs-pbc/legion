@@ -1,5 +1,7 @@
 import { expect } from "bun:test";
 import { act } from "@testing-library/react";
+import { type ComponentType, createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 // Testing Library is the one render harness, cleaned up after each test; `settle` runs a change
 // inside React's `act`, so the renders it causes land before the next line.
@@ -8,6 +10,13 @@ export { act as settle, render } from "@testing-library/react";
 /** Waits `ms` inside React's `act`, so timers and the renders they cause land first. */
 export const sleep = (ms: number) =>
   act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+
+/** The shapes `Icon` draws, to compare with an `svg`'s `innerHTML`: a test names the meaning, not a glyph. */
+export function shapesOf(Icon: ComponentType): string {
+  const host = document.createElement("div");
+  host.innerHTML = renderToStaticMarkup(createElement(Icon));
+  return host.querySelector("svg")?.innerHTML ?? "";
+}
 
 /** Moves a mouse onto `element`, or off it with `leave`. */
 export function hover(element: Element, leave = false): void {

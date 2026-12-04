@@ -1,5 +1,5 @@
-import { XIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { RemoveIcon } from "#registry/legion/lib/icons";
 
 import { textVariants } from "#registry/legion/lib/typography";
 import { cn, isDrawn } from "#registry/legion/lib/utils";
@@ -41,7 +41,7 @@ function FilterChip({
         type="button"
         variant="ghost"
       >
-        <XIcon aria-hidden />
+        <RemoveIcon aria-hidden />
       </Button>
     </span>
   );
