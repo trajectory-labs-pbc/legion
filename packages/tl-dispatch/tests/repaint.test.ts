@@ -1,15 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
+import { type CssDeclaration, parseCss, specificity, split } from "@legion/ui/test/css";
+import { parseScript } from "@legion/ui/test/typescript";
 import { compile } from "@tailwindcss/node";
 import { Scanner } from "@tailwindcss/oxide";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
-import { type CssDeclaration, parseCss, specificity, split } from "./css";
 import { upstreamScripts } from "./map/source";
 import { APP_STYLESHEET, PACKAGE_ROOT, PROOF_EDITOR_SRC, SRC_DIR, UPSTREAM_WEB } from "./source";
-import { parseScript } from "./typescript";
 import {
   ASK_BLOCK_PILL_BLOCKING_BG,
   ASK_BLOCK_PILL_HIGH_BG,

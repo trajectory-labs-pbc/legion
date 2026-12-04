@@ -1,9 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
+import { calleeName, literal, parseScript } from "@legion/ui/test/typescript";
 import ts from "typescript";
-
 import { PACKAGE_ROOT, UPSTREAM_WEB } from "./source";
-import { calleeName, literal, parseScript } from "./typescript";
 
 /** A key binding written in source: an object literal with `keys` beside a `label` or a `run`. */
 export interface KeyRegistration {

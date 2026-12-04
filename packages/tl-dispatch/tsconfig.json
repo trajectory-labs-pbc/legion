@@ -15,6 +15,7 @@
       "@legion/ui/components/*": ["../ui/src/components/*/index.ts"],
       "@legion/ui/blocks/*": ["../ui/src/blocks/*/index.ts"],
       "@legion/ui/lib/*": ["../ui/src/lib/*.ts"],
+      "@legion/ui/test/*": ["../ui/src/test/*.ts"],
       "@upstream-dispatch/*": ["../dispatch/web/src/*"],
       "@legion/contracts": ["../contracts/src/index.ts"],
       "@legion/contracts/*": ["../contracts/src/*.ts"],
