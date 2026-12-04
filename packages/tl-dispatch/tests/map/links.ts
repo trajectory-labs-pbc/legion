@@ -1,17 +1,16 @@
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
+import { openingOf, parseScript } from "@legion/ui/test/typescript";
 import ts from "typescript";
 import { pages } from "@/app/routes";
 import type { Page } from "@/navigation/page";
 import { firstMatch, routerPath } from "@/navigation/router-path";
 import { filesWith, importsOf, resolutionCache } from "../imports";
 import { UPSTREAM_WEB } from "../source";
-import { parseScript } from "../typescript";
 import { canonical } from "./copies";
 import {
   constantOf,
   namedImports,
-  openingOf,
   routeFile,
   tagName,
   upstreamAppFile,
