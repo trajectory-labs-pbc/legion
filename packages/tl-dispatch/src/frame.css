@@ -1,9 +1,9 @@
 /* Outside any layer, as upstream's stylesheet is; each rule matches the one it answers, later.
    "Below 1280 px" is upstream's `(width < 80rem)`, 1280 px at a 16 px default font. Upstream's
-   44 px floor holds there only where a pointer of the device is coarse, a touch screen beside a
-   mouse too; with a mouse alone it sets nothing, and the rules that answer it change nothing. */
+   44 px floor holds there only where a pointer of the device is coarse, so the `(pointer: fine)`
+   rules act on a mouse beside a touch screen: the fork sizes by the first pointer. */
 
-/* At its floor upstream makes buttons and links inline 44 px boxes; the navigation keeps its own. */
+/* Upstream's floor makes buttons and links inline 44 px boxes; the navigation keeps its own. */
 @media (width < 80rem) {
   [data-slot="nav-surface"] :is(button, a:not(.prose a)) {
     display: revert-layer;
@@ -19,8 +19,8 @@
   }
 }
 
-/* Where the first pointer is a mouse, the navigation, the panel's top row and the Inbox's reading
-   pane, beside the list or in its place, keep their own size too. */
+/* Under a mouse the navigation, the panel's top row and the Inbox's reading pane, beside the list
+   or in its place, keep their own size too. */
 @media (width < 80rem) and (pointer: fine) {
   [data-slot="list-row-content"],
   :is([data-slot="nav-surface"], [data-testid="panel-header"], [data-inbox-pane])
@@ -30,9 +30,9 @@
   }
 }
 
-/* A menu's entries share one height at upstream's floor, which makes a link 44 px tall and
-   leaves every other entry as it is: where the first pointer is a mouse the link keeps the
-   entry's own height, and where it is a finger every entry takes the floor. */
+/* A menu's entries share one height below 1280 px, where upstream floors a link at 44 px and
+   leaves every other entry as it is: under a mouse the link keeps the entry's own height, and
+   under a finger every entry takes the floor. */
 @media (width < 80rem) and (pointer: fine) {
   [data-slot="dropdown-menu-content"] a[role="menuitem"]:not(.prose a) {
     min-width: revert-layer;

@@ -285,9 +285,19 @@ describe("below 1280 px, upstream's 44 px floor", () => {
     ["a button in the navigation", "data-slot", "nav-surface", "button"],
     ["a link in the panel's top row", "data-testid", "panel-header", "a"],
     ["a button in the panel's top row", "data-testid", "panel-header", "button"],
+    ["a link in the Inbox's reading pane", "data-inbox-pane", "", "a"],
+    ["a button in the Inbox's reading pane", "data-inbox-pane", "", "button"],
   ])("under a mouse beside a touch screen, gives way to %s", (_name, attribute, value, tag) => {
     const add = sheetAt(1024, "");
     const element = add(tag, { role: "menuitem" }, add("div", { [attribute]: value }));
+    const floor = heaviest(UPSTREAM, FLOOR, element);
+    expect(floor).toBeGreaterThan(-1);
+    const own = heaviest(FRAME, `${COMPACT} and (pointer: fine)`, element);
+    expect(own).toBeGreaterThanOrEqual(floor);
+  });
+
+  test("under a mouse beside a touch screen, gives way to a list row's button", () => {
+    const element = sheetAt(1024, "")("button", { "data-slot": "list-row-content" });
     const floor = heaviest(UPSTREAM, FLOOR, element);
     expect(floor).toBeGreaterThan(-1);
     const own = heaviest(FRAME, `${COMPACT} and (pointer: fine)`, element);

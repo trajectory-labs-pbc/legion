@@ -150,7 +150,7 @@ function RevokeQuestionDialog({
 }
 
 /** A line of the Machine cell. While its text is cut it is at least 26 px tall with the text on its
- *  middle (at upstream's 44 px floor, the floor sets the button's height), so each 24 px band
+ *  middle (where upstream's touch floor holds, it sets the button's height), so each 24 px band
  *  keeps 1 px clear above and below (PT2). Where two bands touch, Chromium's hit test gives the
  *  upper band's lowest 0.5 to 0.75 px to the lower band; 26 px is the smallest height that leaves
  *  1 px on each side. The selector matches the button TruncatedText draws while its text is cut. */
