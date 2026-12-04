@@ -32,7 +32,8 @@ const dataMocks = (files: readonly SourceFile[]) =>
         /^src\/(features|parts)\//.test(path) &&
         [...text.matchAll(/mock\.module\(\s*["'`]([^"'`]+)/g)].some(
           ([, spec = ""]) =>
-            /^@\/data(\/|$)/.test(spec) || /^src\/data(\/|$)/.test(posix.join(posix.dirname(path), spec))
+            /^@\/data(\/|$)/.test(spec) ||
+            /^src\/data(\/|$)/.test(posix.join(posix.dirname(path), spec))
         )
     )
     .map((mock) => mock.path);
