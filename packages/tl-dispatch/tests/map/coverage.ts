@@ -1,12 +1,11 @@
 import { join, relative, sep } from "node:path";
+import { literal, parseScript } from "@legion/ui/test/typescript";
 import ts from "typescript";
-
 import { pages } from "@/app/routes";
 import type { Page } from "@/navigation/page";
 import { sharedViews, shellViews, widgetViews } from "@/views";
 import { type Files, filesWith, importsOf, resolutionCache } from "../imports";
 import { PACKAGE_ROOT, SRC_DIR, sourceFiles, UPSTREAM_WEB } from "../source";
-import { literal, parseScript } from "../typescript";
 import { pageRoots, upstreamScripts } from "./source";
 
 export interface Owner {

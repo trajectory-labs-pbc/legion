@@ -16,7 +16,8 @@
     "./ui/*": "./src/ui/*.tsx",
     "./components/*": "./src/components/*/index.ts",
     "./blocks/*": "./src/blocks/*/index.ts",
-    "./lib/*": "./src/lib/*.ts"
+    "./lib/*": "./src/lib/*.ts",
+    "./test/*": "./src/test/*.ts"
   },
   "scripts": {
     "test": "bun test",

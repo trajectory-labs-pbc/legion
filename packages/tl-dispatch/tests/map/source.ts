@@ -1,10 +1,9 @@
 // Reads upstream's sources and this app's route files where the checks need code as written.
 import { readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
+import { openingOf, parseScript } from "@legion/ui/test/typescript";
 import ts from "typescript";
-
 import { SRC_DIR, UPSTREAM_WEB } from "../source";
-import { parseScript } from "../typescript";
 
 export const upstreamAppFile = join(UPSTREAM_WEB, "app.tsx");
 
@@ -41,14 +40,6 @@ export function featureViews(): string[] {
 
 export const tagName = (source: ts.SourceFile, node: ts.Node): string | undefined =>
   openingOf(node)?.tagName.getText(source);
-
-/** A JSX element's opening tag, or the element itself when it closes itself. */
-export function openingOf(
-  node: ts.Node
-): ts.JsxOpeningElement | ts.JsxSelfClosingElement | undefined {
-  if (ts.isJsxElement(node)) return node.openingElement;
-  return ts.isJsxSelfClosingElement(node) ? node : undefined;
-}
 
 /** A name that is the identifier itself, not a property or attribute name beside it. */
 function isReference(node: ts.Identifier): boolean {

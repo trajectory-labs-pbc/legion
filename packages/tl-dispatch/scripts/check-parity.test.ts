@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { parseScript } from "@legion/ui/test/typescript";
 import { git } from "../tests/git";
-import { parseScript } from "../tests/typescript";
 import {
   type Facts,
   inBranch,

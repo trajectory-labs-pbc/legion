@@ -51,3 +51,11 @@ export function calleeName(node: ts.Expression): string | undefined {
 /** A literal's text through its wrappers, as `('color')` and `'style' as string` give theirs. */
 export const literalText = (node: ts.Expression | undefined) =>
   node === undefined ? undefined : literal(bare(node));
+
+/** A JSX element's opening tag, or the element itself when it closes itself. */
+export function openingOf(
+  node: ts.Node
+): ts.JsxOpeningElement | ts.JsxSelfClosingElement | undefined {
+  if (ts.isJsxElement(node)) return node.openingElement;
+  return ts.isJsxSelfClosingElement(node) ? node : undefined;
+}
