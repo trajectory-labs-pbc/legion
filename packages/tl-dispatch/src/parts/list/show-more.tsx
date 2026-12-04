@@ -1,16 +1,14 @@
 import { Button } from "@legion/ui/ui/button";
 import type { ReactNode } from "react";
 
-import { nextPageSize } from "./bands";
-
-/** A group's Show more, which draws the next page of the `held` rows; `groupName` names the group
- *  in its text, when it has a name. */
+/** A group's Show more, which draws `more` rows; `groupName` names the group in its text, when it
+ *  has a name. */
 export function ShowMore({
-  held,
+  more,
   groupName,
   onShowMore,
 }: {
-  held: number;
+  more: number;
   groupName: string | undefined;
   onShowMore: () => void;
 }): ReactNode {
@@ -21,7 +19,7 @@ export function ShowMore({
       size="lg"
       variant="ghost"
     >
-      Show {nextPageSize(held)} more
+      Show {more} more
       {groupName === undefined ? "" : ` in ${groupName}`}
     </Button>
   );

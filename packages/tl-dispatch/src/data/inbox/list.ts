@@ -2,6 +2,7 @@ import { keepsRow } from "@legion/ui/lib/filters";
 import type { InboxRow, MyReplyRow } from "@/upstream/contract";
 import { useAgentText } from "@/upstream/data-hooks";
 import {
+  GROUP_PAGE,
   type GroupingContext,
   group,
   type InboxGroup,
@@ -30,6 +31,9 @@ export type InboxGrouping = InboxGroupBy | "needs-you";
 
 /** The fields of the Inbox's address that decide which rows the list holds, and how. */
 export type InboxListAddress = Omit<InboxRoute, "group"> & { group: InboxGrouping };
+
+/** The rows a page of a group holds, as in upstream's Inbox. */
+export const INBOX_PAGE = GROUP_PAGE;
 
 /** The key of the "Needs you" group, which its fold is kept under. */
 export const NEEDS_YOU_GROUP_KEY = "needs-you";

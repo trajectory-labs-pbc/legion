@@ -4,6 +4,7 @@ import type { MouseEvent, ReactNode } from "react";
 import { useInboxFolds } from "@/data/inbox/folds";
 import {
   groupShowsUrgency,
+  INBOX_PAGE,
   type InboxGroup,
   type InboxGrouping,
   type InboxList,
@@ -130,6 +131,7 @@ export function useInboxBands(
   return useListBands(list?.groups ?? [], {
     folds,
     keepWhenFolded: (row) => row.kind === "ask" && snoozing.has(row.ask.id),
+    page: INBOX_PAGE,
   });
 }
 
@@ -149,7 +151,7 @@ export function InboxGroups({
   pane?: ListPane;
 }): ReactNode {
   const now = new Date(list.now);
-  const groups = bands.map(({ group, open, drawn, held }): ListGroup => {
+  const groups = bands.map(({ group, open, drawn, more }): ListGroup => {
     const urgencyShown = !groupShowsUrgency(grouping, group.key);
     return {
       key: group.key,
@@ -178,10 +180,10 @@ export function InboxGroups({
         };
       }),
       end:
-        held === 0 ? undefined : (
+        more === 0 ? undefined : (
           <ShowMore
             groupName={group.label === undefined ? undefined : groupName(group, list.own)}
-            held={held}
+            more={more}
             onShowMore={() => showMore(group.key)}
           />
         ),
