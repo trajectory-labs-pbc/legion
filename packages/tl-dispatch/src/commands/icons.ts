@@ -7,6 +7,9 @@ export type { LucideIcon as IconComponent } from "lucide-react";
 
 // By the glyph, so the meanings that share one sit together.
 export {
+  AlarmClockIcon as SnoozeIcon,
+  AlarmClockOffIcon as UnsnoozeIcon,
+  ArchiveIcon as DismissIcon,
   ArrowRightIcon as OpenRowIcon,
   BotIcon as AgentIcon,
   CheckCheckIcon as AnsweredIcon,
@@ -33,6 +36,7 @@ export {
   ListFilterIcon as FilterIcon,
   ListOrderedIcon as PrioritiesIcon,
   LogOutIcon as SignOutIcon,
+  MailOpenIcon as MarkReadIcon,
   MenuIcon as NavigationPanelIcon,
   PackageCheckIcon as DeliveryIcon,
   PanelLeftIcon as SidebarIcon,

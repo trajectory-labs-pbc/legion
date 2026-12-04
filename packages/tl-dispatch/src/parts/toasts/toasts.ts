@@ -19,6 +19,8 @@ export interface ToastAction {
 /** A toast as the app raises it: one line, its icon, and at most one action. */
 export interface ToastRequest {
   readonly title: string;
+  /** The rest of a failure's note, which its one line cuts (TO1). */
+  readonly tooltip?: string;
   /** A failed write: drawn in the danger tone and announced at once. */
   readonly failure?: boolean;
   readonly icon?: ReactNode;
@@ -60,10 +62,18 @@ function once(action: ToastAction): ToastAction {
   };
 }
 
-export function raiseToast({ title, failure = false, icon, action }: ToastRequest): void {
+/** Raises a toast, and gives its id. */
+export function raiseToast({
+  title,
+  tooltip,
+  failure = false,
+  icon,
+  action,
+}: ToastRequest): string {
   const press = action === undefined ? undefined : once(action);
   const id = toastManager.add({
     title,
+    description: tooltip,
     type: failure ? "danger" : undefined,
     priority: failure ? "high" : "low",
     timeout: press === undefined ? TOAST_MS : ACTION_TOAST_MS,
@@ -73,4 +83,5 @@ export function raiseToast({ title, failure = false, icon, action }: ToastReques
         ? undefined
         : { children: press.label, onClick: () => pressToast(id, press) },
   });
+  return id;
 }

@@ -656,5 +656,12 @@
     ],
     "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
     "sha256": "2a4369f3fa8003f3a2e8d0fdc886765662ec89163a30ef2db0c07d7f9173fd74"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/inbox/ThreadRowCard.tsx",
+    "part": "*",
+    "copy": "src/data/inbox/row-writes.ts",
+    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
+    "sha256": "8dac4e2d1e2781f4bb5efed0275709d9ff25b15f8e4470ba355407633a335008"
   }
 ]
