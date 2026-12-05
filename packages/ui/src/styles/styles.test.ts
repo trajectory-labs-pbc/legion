@@ -657,9 +657,16 @@ const CONTRASTS: readonly (readonly [string, string, number])[] = [
 ];
 
 // The theme's heights, in steps of --spacing (4 px): a table row (a property row too), a small
-// control, and a list row of one line (a group header too) and of two lines. A list row takes one of
-// the two, never a third.
-const HEIGHTS = { row: 8, "control-sm": 7, "list-row-1": 9, "list-row-2": 14 };
+// control, a list row of one line (a group header too) and of two lines, a navigation row and a bar. A
+// list row takes one of the two, never a third.
+const HEIGHTS = {
+  row: 8,
+  "control-sm": 7,
+  "list-row-1": 9,
+  "list-row-2": 14,
+  "nav-row": 7,
+  bar: 11,
+};
 
 /** Each `--spacing-*` token of the stylesheet's theme, as its steps of --spacing. */
 function heightTokens(css: string): Record<string, number | string> {
@@ -675,11 +682,16 @@ function heightTokens(css: string): Record<string, number | string> {
 }
 
 describe("the theme's heights", () => {
-  it("are a table row, a small control, and a list row of 36 px and of 56 px", async () => {
+  it("are the ones HEIGHTS names, each compiled from its own class", async () => {
     expect(heightTokens(globalsText)).toEqual(HEIGHTS);
-    const css = (await tailwind(globalsText)).build(["h-list-row-1", "h-list-row-2"]);
-    expect(css).toContain("height: calc(var(--spacing) * 9)");
-    expect(css).toContain("height: calc(var(--spacing) * 14)");
+    const css = (await tailwind(globalsText)).build(
+      Object.keys(HEIGHTS).map((name) => `h-${name}`)
+    );
+    for (const [name, steps] of Object.entries(HEIGHTS)) {
+      expect(css).toMatch(
+        new RegExp(`\\.h-${name} \\{\\s*height: calc\\(var\\(--spacing\\) \\* ${steps}\\);`)
+      );
+    }
   });
 
   it("fail the check without the two-line row, or with a third list row", () => {

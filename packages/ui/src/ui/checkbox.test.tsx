@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 
 import { Checkbox } from "#registry/legion/ui/checkbox";
 
-// The 24 px square on the control's centre that takes the pointer (PT2).
+// The 24 px square on the control's centre that takes the pointer (PT3).
 const SQUARE = "after:absolute after:top-1/2 after:left-1/2 after:size-6 after:-translate-1/2";
 
 describe("Checkbox", () => {

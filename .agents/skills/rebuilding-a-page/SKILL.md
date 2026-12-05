@@ -88,7 +88,7 @@ CP12 in `.agents/skills/ui-design-system/references/components-and-values.md` ho
 
 ## Shared parts
 
-CP1 to CP13 in `.agents/skills/ui-design-system/references/components-and-values.md` say where a part goes and what it needs. For a page rebuild, one more rule holds: build a shared part in the pull request of the first page that uses it, so a reviewer sees it on a real page.
+The CP rules in `.agents/skills/ui-design-system/references/components-and-values.md` say where a part goes and what it needs. For a page rebuild, one more rule holds: build a shared part in the pull request of the first page that uses it, so a reviewer sees it on a real page.
 
 ## The review pass
 

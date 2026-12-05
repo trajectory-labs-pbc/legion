@@ -16,7 +16,7 @@ describe("ViewHeader", () => {
       />
     );
     const header = container.querySelector("header");
-    expect(header?.className).toContain("h-11");
+    expect(header?.className).toContain("h-bar");
     expect(header?.className).toContain("border-b");
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Inbox");
     expect(header?.textContent).toBe("Show sidebarInbox12Answered by youFilterDisplay");

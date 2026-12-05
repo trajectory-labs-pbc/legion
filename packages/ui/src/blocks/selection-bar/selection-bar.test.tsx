@@ -12,7 +12,7 @@ describe("SelectionBar", () => {
       </SelectionBar>
     );
     const bar = screen.getByRole("group", { name: "3 selected" });
-    for (const name of ["absolute", "bottom-0", "inset-x-0", "h-11"]) {
+    for (const name of ["absolute", "bottom-0", "inset-x-0", "h-bar"]) {
       expect(bar.className).toContain(name);
     }
     expect(screen.getByRole("button", { name: "Snooze" }).parentElement?.className).toContain(

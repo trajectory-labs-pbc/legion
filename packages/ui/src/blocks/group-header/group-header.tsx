@@ -4,7 +4,7 @@ import { FoldClosedIcon, FoldOpenIcon } from "#registry/legion/lib/icons";
 import { textVariants } from "#registry/legion/lib/typography";
 import { cn, isDrawn } from "#registry/legion/lib/utils";
 
-/** A group's header in a list: one 36 px line that folds its group (LR7). It shows the fold
+/** A group's header in a list: one 36 px line that folds its group (LR7, LR15). It shows the fold
  *  mark, the group's glyph, its name and its count, and `end` at the right. The whole band but
  *  `end` folds it. `ListView` keeps it at the list's top while its group scrolls under it. */
 function GroupHeader({
