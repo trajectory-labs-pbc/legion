@@ -324,6 +324,17 @@ describe("Display", () => {
     expect(params().get("sort")).toBe("urgency");
   });
 
+  test("INB-86 on Priority, Display's Needs you groups the list by Needs you", async () => {
+    await draw("/?group=priority");
+    openDisplay();
+    await userEvent.click(item(/^Group by/));
+    await userEvent.click(await radio("Needs you"));
+    expect(params().get("group")).toBeNull();
+    openDisplay();
+    await userEvent.click(item(/^Group by/));
+    expect((await radio("Needs you")).getAttribute("aria-checked")).toBe("true");
+  });
+
   test("INB-87 Display closes on Escape, with the focus back on its button, on a press outside it, and on its button", async () => {
     await draw("/");
     const closed = () => screen.queryByRole("menuitem", { name: /^Sort by/ }) === null;

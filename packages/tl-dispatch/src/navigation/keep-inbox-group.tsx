@@ -7,26 +7,24 @@ import {
   useLocation,
 } from "react-router-dom";
 
+import { buildInboxPath, parseInboxSearch } from "@/upstream/routes";
 import { routes } from "./routes";
 
-/** An address's keys, but for the row it selects and its grouping. */
-function sameView(query: URLSearchParams): string {
-  const rest = new URLSearchParams(query);
-  rest.delete("item");
-  rest.delete("group");
-  rest.sort();
-  return rest.toString();
+/** The Inbox's address in upstream's form, but for the row it selects and its grouping. */
+function sameView(search: string): string {
+  return buildInboxPath({ ...parseInboxSearch(search), group: undefined, item: undefined });
 }
 
-/** `to` with `?group=priority` added, where it is `search`'s Inbox address apart from `?item=`. */
+/** `to` with `?group=priority` added, where it is `search`'s Inbox address but for `?item=`. */
 function keepPriority(to: To, search: string): To {
   const path: Partial<Path> = typeof to === "string" ? parsePath(to) : to;
   const query = new URLSearchParams(path.search);
-  const current = new URLSearchParams(search);
+  const written = path.search ?? "";
   if (
     path.pathname !== routes.inbox.home.path ||
     query.has("group") ||
-    sameView(query) !== sameView(current)
+    parseInboxSearch(written).item === parseInboxSearch(search).item ||
+    sameView(written) !== sameView(search)
   ) {
     return to;
   }
@@ -37,8 +35,9 @@ function keepPriority(to: To, search: string): To {
 /**
  * Keeps `?group=priority` when upstream's code moves the Inbox's selection. Upstream writes the
  * address with its own builder, which leaves out `group=priority`, its default; the new Inbox's
- * default is Needs you, so writing `?item=` would otherwise regroup the list. Only a replace that
- * changes nothing but `?item=` is kept; every other write goes where it says.
+ * default is Needs you, so writing `?item=` would otherwise regroup the list. A write, a replace
+ * or the push that opens a row below 1024 px, is kept when it moves `?item=` and changes nothing
+ * else upstream reads; every other write goes where it says, as Display's Needs you.
  */
 export function KeepInboxGroup({ children }: { children: ReactNode }): ReactNode {
   const context = useContext(UNSAFE_NavigationContext);
@@ -49,7 +48,9 @@ export function KeepInboxGroup({ children }: { children: ReactNode }): ReactNode
     const { navigator } = context;
     const replace: typeof navigator.replace = (to, state, options) =>
       navigator.replace(keepPriority(to, search), state, options);
-    return { ...context, navigator: { ...navigator, replace } };
+    const push: typeof navigator.push = (to, state, options) =>
+      navigator.push(keepPriority(to, search), state, options);
+    return { ...context, navigator: { ...navigator, push, replace } };
   }, [context, priority, search]);
   return (
     <UNSAFE_NavigationContext.Provider value={value}>{children}</UNSAFE_NavigationContext.Provider>

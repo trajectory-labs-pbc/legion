@@ -52,9 +52,33 @@ describe("KeepInboxGroup", () => {
     expect(searchParams.get("group")).toBe("urgency");
   });
 
-  test("a push goes where it says", async () => {
-    const { searchParams } = await write("/?group=priority", "/?item=ask-1", false);
+  test("a push that moves only ?item= keeps ?group=priority, as a row opens below 1024 px", async () => {
+    const { searchParams } = await write(
+      "/?group=priority&q=ledger",
+      "/?q=ledger&item=ask-1",
+      false
+    );
+    expect(searchParams.get("group")).toBe("priority");
+    expect(searchParams.get("item")).toBe("ask-1");
+  });
+
+  test("a push that changes another key goes where it says", async () => {
+    const { searchParams } = await write("/?group=priority", "/?q=shard&item=ask-1", false);
     expect(searchParams.get("group")).toBeNull();
+  });
+
+  test("a write that leaves out only ?group= is the Needs you grouping, and stands", async () => {
+    const { searchParams } = await write("/?group=priority&item=ask-1", "/?item=ask-1");
+    expect(searchParams.get("group")).toBeNull();
+    expect(searchParams.get("item")).toBe("ask-1");
+  });
+
+  test("from an address upstream writes in another form, a move of ?item= keeps ?group=priority", async () => {
+    const { searchParams } = await write(
+      "/?group=priority&sort=newest&assignee=Ada@Example.com",
+      "/?item=ask-1&assignee=ada%40example.com"
+    );
+    expect(searchParams.get("group")).toBe("priority");
   });
 
   test("off ?group=priority the write is unchanged", async () => {

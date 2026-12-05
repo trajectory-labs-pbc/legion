@@ -56,14 +56,18 @@ const mounted: { unmount(): void }[] = [];
 afterEach(() => {
   for (const view of mounted.splice(0)) view.unmount();
   addresses.splice(0);
+  searches.splice(0);
 });
 
 /** Each address the page was at, one entry for each move, a move in place included. */
 const addresses: string[] = [];
+/** The same moves, each its whole query. */
+const searches: URLSearchParams[] = [];
 function Where() {
   const { key, search } = useLocation();
   useEffect(() => {
     addresses.push(new URLSearchParams(search).get("q") ?? "");
+    searches.push(new URLSearchParams(search));
   }, [key, search]);
   return null;
 }
@@ -593,6 +597,16 @@ describe("the reading pane", () => {
     await waitFor(() => inPlace() === null);
     expect(document.activeElement).toBe(rowButton("Is the retry fixed?"));
     expect(document.querySelectorAll('[aria-current="true"]')).toHaveLength(0);
+  });
+
+  test("INB-16 on ?group=priority, a row read in the list's place under 1024 px keeps ?group=priority", async () => {
+    at(900);
+    await draw("/?group=priority");
+    await screen.findByText("Which release path?");
+    await userEvent.click(rowButton("Is the retry fixed?") as HTMLElement);
+    await screen.findByRole("region", { name: "Reading pane" });
+    expect(searches.at(-1)?.get("item")).toBeTruthy();
+    expect(searches.at(-1)?.get("group")).toBe("priority");
   });
 
   test("INB-304 INB-313 in the list's place Escape in a text box first takes the focus out of it, and the next brings the list back", async () => {
