@@ -97,11 +97,6 @@ function IssueRows({
   );
 }
 
-/**
- * A project's row shows its name; its key, a second form of the name, is in the tooltip. A row whose
- * name another project's row also shows, or that has no name, shows the key in the row instead. A
- * row whose name is its key shows it once, with no tooltip.
- */
 function ProjectRows({
   items,
   onNavigate,
@@ -149,8 +144,8 @@ function ProjectRows({
 }
 
 /**
- * A folded section of rows, drawn only once it has some: a section that shows and then leaves
- * would move every row under it. A failed read still says so, and keeps saying so while Retry runs.
+ * Drawn only once it has rows: a section that shows and then leaves would move every row under
+ * it. A failed read still says so, and keeps saying so while Retry runs.
  */
 function SidebarSection<T>({
   children,
@@ -185,7 +180,6 @@ const PEEK_SHOWN =
 const COUNT_UNDER_PEEK =
   "not-pointer-coarse:group-hover/peek:opacity-0 not-pointer-coarse:group-focus-within/peek:opacity-0";
 
-/** The sidebar's rows as `data` holds them; with `peek`, the Inbox row carries Peek. */
 export function SidebarView({
   data,
   onNavigate,
@@ -258,14 +252,12 @@ export function SidebarView({
   );
 }
 
-/** The sidebar: the nav table's destinations with their counts, then the pins. */
 export function Sidebar({
   onNavigate,
   peek = false,
   user,
 }: {
   onNavigate?: () => void;
-  /** Draws Peek on the Inbox row; the narrow screen's header has its own. */
   peek?: boolean;
   user: AuthenticatedUser;
 }) {

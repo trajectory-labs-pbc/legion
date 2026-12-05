@@ -12,7 +12,6 @@ import {
   SheetTitle,
 } from "#registry/legion/ui/sheet";
 
-/** One action and each key that runs it, a key as its steps: `[["Ctrl", "K"]]`, or `[["G"], ["I"]]`. */
 interface ShortcutRow {
   id: string;
   label: string;
@@ -25,7 +24,6 @@ interface ShortcutSection {
   rows: readonly ShortcutRow[];
 }
 
-/** The rows whose label holds the query, any case; a section left empty goes. */
 function filterShortcuts(sections: readonly ShortcutSection[], query: string): ShortcutSection[] {
   const needle = query.trim().toLowerCase();
   if (needle === "") return [...sections];
@@ -41,11 +39,9 @@ interface ShortcutsSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   sections: readonly ShortcutSection[];
-  /** A line under the title, only when it says what the title does not. */
   description?: string;
 }
 
-/** A sheet that lists keys by section, with a filter. Its list scrolls inside the sheet. */
 function ShortcutsSheet({ open, onOpenChange, sections, description }: ShortcutsSheetProps) {
   // Focus starts on the sheet itself, where its own keys still reach; the filter is a Tab away.
   const popup = useRef<HTMLDivElement>(null);

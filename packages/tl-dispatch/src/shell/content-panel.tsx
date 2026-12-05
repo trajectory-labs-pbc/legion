@@ -2,8 +2,8 @@ import { cn } from "@legion/ui/lib/utils";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { CommandButton } from "@/commands/command-button";
 
-/** Whether the sticky row has left its place at the panel's top: the page scrolled under it. The
- *  mark before the row stays where the row would be, and rises above the row's line with the page. */
+/** The mark before the row stays where the row would be, and rises above the row's line with the
+ *  page. */
 function useStuck(
   mark: RefObject<HTMLElement | null>,
   row: RefObject<HTMLElement | null>,
@@ -30,10 +30,6 @@ function useStuck(
   return on && stuck;
 }
 
-/** The inverted L's content panel: a card with the theme's large corner, inset 8 px from the window.
- *  Its content is clipped to the corner; the sticky row above it is not. At rest the row has the
- *  panel's top corners; stuck, it is square, and its strip hides the page in the inset and draws
- *  the panel's top edge across the side edges. The outline issue page frames itself. */
 export function ContentPanel({
   children,
   fillsViewport,
@@ -45,10 +41,8 @@ export function ContentPanel({
   children: ReactNode;
   fillsViewport: boolean;
   issueFrame: boolean;
-  /** The margin is folded to its rail at the right edge. */
   marginRail: boolean;
   openerRef?: RefObject<HTMLButtonElement | null>;
-  /** The sidebar is folded away, so the panel fills the window and its top row shows the sidebar again. */
   sidebarFolded: boolean;
 }) {
   const mark = useRef<HTMLDivElement>(null);

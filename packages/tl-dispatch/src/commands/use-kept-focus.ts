@@ -1,10 +1,5 @@
 import { type Ref, type RefCallback, useCallback, useRef } from "react";
 
-/**
- * A ref for a control that is drawn again as another element, such as one a tooltip wraps once
- * the tooltip's code arrives: the new element takes the focus if the old one held it. `own` is
- * the control's own ref, which follows it.
- */
 export function useKeptFocus<Element extends HTMLElement>(
   own?: Ref<Element>
 ): RefCallback<Element> {

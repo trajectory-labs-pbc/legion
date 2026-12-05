@@ -4,7 +4,6 @@ import { type ReactNode, useId } from "react";
 import { FoldClosedIcon, FoldOpenIcon } from "@/commands/icons";
 import { useUiPreferences } from "@/stores/ui-preferences";
 
-/** A sidebar section under a heading that folds it; this browser keeps the fold. */
 export function FoldSection({ children, heading }: { children: ReactNode; heading: string }) {
   const open = !useUiPreferences((s) => s.sidebarFolds[heading]);
   const toggleSidebarFold = useUiPreferences((s) => s.toggleSidebarFold);

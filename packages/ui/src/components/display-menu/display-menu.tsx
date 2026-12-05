@@ -11,7 +11,6 @@ import {
   DropdownMenuTrigger,
 } from "#registry/legion/ui/dropdown-menu";
 
-/** One setting of a view, such as its grouping, and the choices it offers. */
 interface DisplaySetting {
   id: string;
   label: string;
@@ -20,10 +19,6 @@ interface DisplaySetting {
   onChange: (value: string) => void;
 }
 
-/**
- * A view's Display menu: one row for each setting, which names the setting and its choice, and
- * opens the choices in a second menu. A choice closes the menu. The open state is the caller's.
- */
 function DisplayMenu({
   settings,
   open,
@@ -34,9 +29,7 @@ function DisplayMenu({
   settings: readonly DisplaySetting[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The button that opens the menu. */
   trigger: ReactElement;
-  /** Where Escape puts the focus back; none gives it back to `trigger`. */
   returnFocusTo?: () => HTMLElement | null;
 }): ReactNode {
   return (

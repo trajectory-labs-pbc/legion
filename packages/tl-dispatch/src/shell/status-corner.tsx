@@ -9,10 +9,8 @@ import { DraftsNotKept, PendingWritesIndicator } from "@/upstream/widgets/status
 import type { SignOut } from "./use-sign-out";
 
 /**
- * The corner that reports writes on their way, a sign-out under way or refused, and a live feed
- * that stopped: the one float of the foot's status layer, 1rem above the banner layer and never
- * under its floor. A sign-out runs from the account menu or the palette, so it shows here, whether
- * the sidebar is drawn, folded or a closed drawer.
+ * A sign-out runs from the account menu or the palette, so it shows here, whether the sidebar is
+ * drawn, folded or a closed drawer.
  */
 export function StatusCorner({
   signOut,

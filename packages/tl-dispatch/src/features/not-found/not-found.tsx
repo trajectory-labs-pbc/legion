@@ -6,7 +6,6 @@ import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
 import { useDocumentTitle } from "@/upstream/shell";
 
-/** Shown at an address that opens no page, and at a page this Dispatch does not serve. */
 export function NotFound(): ReactNode {
   useDocumentTitle("Not found · Dispatch");
   return (

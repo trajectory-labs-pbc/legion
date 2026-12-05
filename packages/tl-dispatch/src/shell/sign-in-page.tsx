@@ -5,7 +5,6 @@ import type { ReactNode } from "react";
 import { useLeaveToSignIn } from "@/data/sign-ins";
 import { KeptWrites } from "@/upstream/widgets/kept-writes";
 
-/** The sign-in page; a lapsed session shows the writes it keeps. */
 export function SignInPage(): ReactNode {
   const leaveToSignIn = useLeaveToSignIn();
   return (

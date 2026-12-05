@@ -6,7 +6,6 @@ import { clashChecker, keySteps } from "./keys";
 import type { Catalog, CommandGroup } from "./schema";
 import type { UpstreamLabels } from "./upstream-labels";
 
-/** One command as the sheet lists it: each key that runs it, in the engine's syntax. */
 interface ShortcutRow {
   id: string;
   label: string;
@@ -27,9 +26,7 @@ function scopeGroup(scope: KeymapScope): CommandGroup {
 
 /**
  * The keys that run now, as the engine resolves them: the enabled bindings of the live scopes,
- * innermost first, less any key an inner scope or an earlier binding already takes. Our commands
- * come from the catalog, grouped as it says and listed once with all their keys; upstream's
- * bindings are grouped by their scope.
+ * innermost first, less any key an inner scope or an earlier binding already takes.
  */
 export function liveShortcuts(
   described: readonly KeyBindingDescription[],

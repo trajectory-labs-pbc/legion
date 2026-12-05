@@ -4,7 +4,6 @@ import type { ReactNode, RefObject } from "react";
 
 import { GLOBAL_KEYS_ATTRIBUTE } from "@/commands/focused-overlay";
 
-/** The navigation as a drawer from the left, over a scrim. The global keys still run in it. Loaded when it first opens. */
 export function NavigationDrawerView({
   children,
   initialFocus,
@@ -12,7 +11,6 @@ export function NavigationDrawerView({
   open,
 }: {
   children: ReactNode;
-  /** The control that takes the focus when the drawer opens. */
   initialFocus: RefObject<HTMLElement | null>;
   onClose: () => void;
   open: boolean;

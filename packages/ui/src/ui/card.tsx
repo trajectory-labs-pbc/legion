@@ -53,7 +53,6 @@ function CardAction({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-/** The content's headings rank one level under `CardTitle`. */
 function CardContent({ className, children, ...props }: ComponentProps<"div">) {
   return (
     <div data-slot="card-content" className={cn("px-4", className)} {...props}>

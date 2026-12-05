@@ -5,14 +5,12 @@ import { cn } from "#registry/legion/lib/utils";
 const MIN = 30;
 const MAX = 80;
 
-/** The pane's whole percent of a split view's width that the theme's `split-pane-*` draws. */
 const panePercent = (share: number) => Math.min(MAX, Math.max(MIN, Math.round(share * 100)));
 
 /**
- * A list and a pane side by side. With `split`, the first child is the list, then a
- * `SplitViewDivider`, then the pane, which takes `share` of the width, held to 30 % to 80 %; the
- * list keeps at least the `--split-list` width. Without it, one column. The children keep their
- * places either way, so the list is never drawn anew.
+ * With `split`, the first child is the list, then a `SplitViewDivider`, then the pane; the list
+ * keeps at least the `--split-list` width. The children keep their places either way, so the list
+ * is never drawn anew.
  */
 function SplitView({
   split,
@@ -21,13 +19,11 @@ function SplitView({
   ...props
 }: ComponentProps<"div"> & {
   split: boolean;
-  /** The pane's share of the width, from 0 to 1. */
   share: number;
 }) {
   return (
     <div
       className={cn(
-        // While a drag is out, the pointer keeps the resize cursor and selects no text anywhere.
         "grid min-w-0 has-data-dragging:cursor-col-resize has-data-dragging:select-none",
         split ? `split-pane-${panePercent(share)}` : "grid-cols-[minmax(0,1fr)]",
         className
@@ -39,9 +35,8 @@ function SplitView({
 }
 
 /**
- * The largest share the divider's split view can draw now, the one that leaves the list its
- * `--split-list`; 1 when the view cannot be measured. A share held to it keeps the share kept and
- * the line in agreement, so a key or a drag back moves the line at once.
+ * A share held to this keeps the share kept and the line in agreement, so a key or a drag back
+ * moves the line at once.
  */
 function drawableMax(divider: HTMLElement): number {
   const grid = divider.parentElement;
@@ -51,11 +46,7 @@ function drawableMax(divider: HTMLElement): number {
   return Number.isFinite(floor) ? 1 - floor / span : 1;
 }
 
-/**
- * The 1 px line between the list and the pane, a window splitter for a share from 30 % to
- * 80 %: a drag moves it, and a double-click calls `onReset`. It takes the focus, and registers no key: the page's commands
- * move it while it has the focus.
- */
+/** Takes the focus, and registers no key: the page's commands move it while it has the focus. */
 function SplitViewDivider({
   share,
   onShare,
@@ -88,7 +79,7 @@ function SplitViewDivider({
       aria-valuenow={Math.round(share * 100)}
       className={cn(
         // A 9 px press target from the line into the pane, off the list's scrollbar, with the
-        // package's focus outline drawn on it. A hover darkens the line; a drag colours it.
+        // package's focus outline drawn on it.
         "relative m-0 h-full w-px overflow-visible cursor-col-resize touch-none border-0 bg-border outline-none before:absolute before:inset-y-0 before:left-0 before:-right-2 before:z-raised hover:bg-input focus-visible:before:outline-2 focus-visible:before:-outline-offset-2 focus-visible:before:outline-focus data-dragging:bg-focus",
         className
       )}

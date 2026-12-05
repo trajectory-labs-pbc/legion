@@ -3,15 +3,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "#registry/legion/ui/too
 
 const TEXT = "block w-full truncate text-left";
 
-/** Text cut to its box, shown in full in a tooltip. While the text is cut it is a button, so the
- *  keyboard reaches it and opens the tooltip too; text that fits is plain text, with no tooltip.
- *  The button draws a 24 px band across its middle, so its pointer target is at least 24 px tall.
+/** While the text is cut it is a button, so the keyboard reaches it and opens the tooltip too.
  *  A span inside it cuts the text, so the button clips nothing, not its pseudo-element either.
  *  In a table cell, give the cell `max-w-0` and a share of the width, so the text takes what the
  *  other columns leave. */
 function TruncatedText({ text }: { text: string }) {
   const [cut, setCut] = useState(false);
-  // Each element drawn is measured, and again whenever its width changes.
   const measure = useCallback((element: HTMLElement | null) => {
     if (element === null) return;
     const check = () => setCut(element.scrollWidth > element.clientWidth);

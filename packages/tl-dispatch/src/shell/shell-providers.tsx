@@ -9,7 +9,6 @@ import {
   ShortcutHelpOpener,
 } from "@/upstream/shell";
 
-/** The contexts upstream's pages read from the shell. */
 export function ShellProviders({
   children,
   drawer,

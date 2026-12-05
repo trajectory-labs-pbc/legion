@@ -11,7 +11,6 @@ const buttonVariants = cva(
     "disabled:pointer-events-none disabled:opacity-disabled data-disabled:pointer-events-none data-disabled:opacity-disabled",
     "aria-invalid:border-danger",
     "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-    // Loading: the spinner takes the start icon's place, or an icon button's only icon.
     "data-loading:[&>[data-icon=inline-start]]:hidden",
     "data-loading:data-[size^=icon]:[&>svg:not([data-slot=spinner])]:hidden",
     // A text button with no start icon keeps its width: the spinner sits over its transparent label.
@@ -33,7 +32,6 @@ const buttonVariants = cva(
         ghost:
           "hover:bg-secondary hover:text-secondary-foreground [&>[data-slot=spinner]]:text-foreground",
         link: "text-foreground underline-offset-4 hover:underline [&>[data-slot=spinner]]:text-foreground",
-        // A destructive action beside others: danger text, the danger tint on hover.
         "quiet-danger": "text-danger hover:bg-danger-tint [&>[data-slot=spinner]]:text-danger",
       },
       // One height scale for every control: xs 24px, sm 28px, default 32px, lg 36px. An icon
