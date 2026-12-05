@@ -67,6 +67,7 @@ import { NO_HOVER_PREVIEW_ATTRIBUTE } from "./features/refs/ref-preview-card";
 import { ReferenceNamesProvider } from "./features/refs/reference-names";
 import { useRecordRecents } from "./features/search/recents";
 import { SearchPalette } from "./features/search/SearchPalette";
+import { buildCommit } from "./features/shell/build-commit";
 import { ErrorBoundary } from "./features/shell/ErrorBoundary";
 import { KeymapProvider } from "./features/shell/KeymapProvider";
 import {
@@ -515,8 +516,19 @@ function NavigationContents({
             </button>
           </p>
         )}
+        <BuildCommit />
       </div>
     </>
+  );
+}
+
+function BuildCommit(): ReactNode {
+  const commit = buildCommit();
+  if (commit === undefined) return null;
+  return (
+    <p className={`mt-3 px-2 font-mono text-xs ${railMutedText}`} title={commit}>
+      Build {commit.slice(0, 7)}
+    </p>
   );
 }
 
