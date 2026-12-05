@@ -23,12 +23,6 @@ import {
   useInboxDismiss,
 } from "./useInboxDismiss";
 
-/** What one bulk snooze sent, and the asks the server did not take. */
-export interface InboxSnoozePicked {
-  readonly ids: readonly string[];
-  readonly failed: readonly AskSnoozeFailure[];
-}
-
 /**
  * What the bar says after a pick the server refused in part. The count alone cannot tell a
  * sign-out from `snoozed_until must be in the future`, so the reason travels with it: one reason
@@ -99,8 +93,8 @@ export interface InboxSelection {
    *  what the bar counts for that press. */
   readonly selectedThreads: readonly InboxDismissRow[];
   /** Snoozes the marked asks the view is drawing until `until`; settles once the server has
-   *  answered for every one of them, with the asks it sent and those it did not take. */
-  readonly snoozePick: (until: string) => Promise<InboxSnoozePicked>;
+   *  answered for every one of them, with the asks it took. */
+  readonly snoozePick: (until: string) => Promise<readonly string[]>;
   /** What the reader is told about the last bulk snooze the server refused in part. */
   readonly snoozeRefusal: string | undefined;
   /** How many asks the snooze now in flight covers, 0 when none is: the optimistic fold empties
@@ -213,7 +207,7 @@ export function useInboxSelection({
   // control makes, once per ask. The ids the server took leave the selection; the ones it refused
   // are marked again under its own reason, even if Clear ran while the write was in flight, so a
   // second pick retries exactly those.
-  const snoozePick = (until: string): Promise<InboxSnoozePicked> => {
+  const snoozePick = (until: string): Promise<readonly string[]> => {
     const ids = [...selectedAsks];
     setSnoozeRefusal(undefined);
     setSnoozing(ids.length);
@@ -227,7 +221,7 @@ export function useInboxSelection({
         for (const id of refused) next.add(id);
         return next;
       });
-      return { ids, failed };
+      return [...taken];
     });
   };
   /** One press of the reader's, from a row's own control, from `e`, or from the bar: the ids go

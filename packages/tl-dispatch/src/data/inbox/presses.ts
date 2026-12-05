@@ -3,6 +3,9 @@ import { useRef } from "react";
 import { SendStoppedError, stoppedWriteNote } from "@/upstream/writes";
 import type { RowWriteEnd } from "./row-writes";
 
+/** The HTTP method a stopped write's note names. */
+type WriteMethod = Extract<Parameters<typeof stoppedWriteNote>[2], { method: unknown }>["method"];
+
 /** How a press of several writes ended once its last write ended with failures: what the failed
  *  writes sent, of how many, the first refusal's reason, and the first write the reader stopped. */
 export interface PressFailures<T> {
@@ -63,7 +66,7 @@ export function ofCount(failed: number, of: number, noun: string): string {
  *  stopped. Either sends the failed writes again as new writes, which are harmless to repeat. */
 export function pressEnd<T>(
   { refusal, stopped }: PressFailures<T>,
-  words: { refused: string; unconfirmed: string; method: (sent: T) => string },
+  words: { refused: string; unconfirmed: string; method: (sent: T) => WriteMethod },
   again: () => void
 ): RowWriteEnd {
   if (refusal === undefined && stopped !== undefined) {

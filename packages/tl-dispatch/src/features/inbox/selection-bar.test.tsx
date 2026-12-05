@@ -25,15 +25,27 @@ const OTHER_THREAD = replyRow("0b7d5a52-6f10-4c39-9d7e-3a2f1c0000c2", {
   unread_count: 1,
 });
 const ASK = INBOX_ASKS.withOptions;
+const OTHER: InboxRow = { ...INBOX_ASKS.oneChoice };
+const refusal = () => new ApiError(403, { code: "FORBIDDEN", error: "not yours" });
 const THREADS: MyReplyRow[] = [UNREAD_THREAD, OTHER_THREAD];
 const threadId = (thread: MyReplyRow) => `reply:${thread.thread_id}`;
 /** A route's answer, called with the request's `*` segments, its body and its bounds. */
 type Answer = (...args: unknown[]) => Promise<unknown>;
 
 /** The Inbox at 900 px, with no pane beside the list, and the status corner's toasts. */
-async function draw({ width = 900, asks = [ASK] }: { width?: number; asks?: InboxRow[] } = {}) {
+async function draw({
+  width = 900,
+  asks = [ASK],
+  threads = THREADS,
+  path = "/",
+}: {
+  width?: number;
+  asks?: InboxRow[];
+  threads?: MyReplyRow[];
+  path?: string;
+} = {}) {
   setWidth(width);
-  answerReads(INBOX_READS, inboxReads({ inbox: () => asks, replies: () => THREADS }));
+  answerReads(INBOX_READS, inboxReads({ inbox: () => asks, replies: () => threads }));
   answerReads(["/api/v1/credentials/capabilities"], () => json({ machine_code_page: false }));
   answerReads(["/api/v1/issues/:key/subscribers"], () => json([]));
   answerReads(["/api/v1/me/agents/state"], () => json({}));
@@ -45,7 +57,7 @@ async function draw({ width = 900, asks = [ASK] }: { width?: number; asks?: Inbo
         <InboxPage />
         <StatusCorner />
       </>,
-      { path: "/", client }
+      { path, client }
     )
   );
   await screen.findByRole("heading", { name: "Inbox" });
@@ -77,6 +89,13 @@ async function pressKey(key: string, init: KeyboardEventInit = {}): Promise<bool
 
 async function click(element: HTMLElement | null | undefined) {
   await settle(async () => element?.click());
+}
+
+/** Marks the rows whose lines read `lines` and picks the bar's first Snooze choice. */
+async function pick(...lines: string[]) {
+  for (const line of lines) await click(box(line));
+  await userEvent.click(picker() as HTMLElement);
+  await userEvent.click(screen.getAllByRole("menuitem")[0] as HTMLElement);
 }
 
 describe("marks", () => {
@@ -214,7 +233,7 @@ describe("the bulk writes", () => {
     const reads = answerRoute<Answer>("PUT", "/api/v1/me/threads/*/read");
     reads.mockImplementation(async (thread: unknown) => {
       if (thread === OTHER_THREAD.thread_id) {
-        throw new ApiError(403, { code: "FORBIDDEN", error: "not yours" });
+        throw refusal();
       }
       return undefined;
     });
@@ -239,10 +258,7 @@ describe("the bulk writes", () => {
     const reads = answerRoute<Answer>("PUT", "/api/v1/me/threads/*/read");
     const refuse: (() => void)[] = [];
     reads.mockImplementation(
-      () =>
-        new Promise((_, reject) =>
-          refuse.push(() => reject(new ApiError(403, { code: "FORBIDDEN", error: "not yours" })))
-        )
+      () => new Promise((_, reject) => refuse.push(() => reject(refusal())))
     );
     await draw();
     await click(box(UNREAD_THREAD.subject));
@@ -277,17 +293,16 @@ describe("the bulk writes", () => {
   test("INB-100 a pick snoozes every marked ask until the choice's moment", async () => {
     const snoozed = answerRoute<Answer>("PUT", "/api/v1/me/asks/*/snooze");
     snoozed.mockResolvedValue({} as never);
-    const other: InboxRow = { ...INBOX_ASKS.oneChoice };
-    await draw({ asks: [ASK, other] });
+    await draw({ asks: [ASK, OTHER] });
     await click(box(ASK.question));
-    await click(box(other.question));
+    await click(box(OTHER.question));
     await userEvent.click(picker() as HTMLElement);
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(
       BULK_SNOOZE_CHOICES.map((choice) => choice.label)
     );
     await userEvent.click(screen.getAllByRole("menuitem")[0] as HTMLElement);
     await waitFor(() => snoozed.mock.calls.length === 2);
-    expect(snoozed.mock.calls.map((call) => call[0]).sort()).toEqual([ASK.id, other.id].sort());
+    expect(snoozed.mock.calls.map((call) => call[0]).sort()).toEqual([ASK.id, OTHER.id].sort());
     await waitFor(() => bar() === null);
   });
 
@@ -357,18 +372,11 @@ describe("the bulk writes", () => {
 });
 
 describe("the bulk Undo", () => {
-  const SNOOZED: InboxRow = { ...INBOX_ASKS.oneChoice, snoozed_until: "2030-01-07T09:00:00Z" };
-  const refusal = () => new ApiError(403, { code: "FORBIDDEN", error: "not yours" });
   /** Marks both threads with no row focused. */
   async function markThreads() {
     await click(box(UNREAD_THREAD.subject));
     await click(box(OTHER_THREAD.subject));
     act(() => (document.activeElement as HTMLElement | null)?.blur());
-  }
-  async function pick(...lines: string[]) {
-    for (const line of lines) await click(box(line));
-    await userEvent.click(picker() as HTMLElement);
-    await userEvent.click(screen.getAllByRole("menuitem")[0] as HTMLElement);
   }
 
   test("INB-331 a bulk dismiss's toast counts the threads Dispatch took, and Shift+Z sends them back without marking them", async () => {
@@ -388,6 +396,42 @@ describe("the bulk Undo", () => {
     );
     await settle(async () => {});
     expect(bar()).toBe(null);
+  });
+
+  test("INB-331 a bulk dismiss Dispatch made with no answer counts the threads the press sent", async () => {
+    const dismissed = answerRoute<Answer>("POST", "/api/v1/me/inbox/dismiss");
+    dismissed.mockResolvedValue(undefined as never);
+    await draw();
+    await markThreads();
+    await pressKey("e");
+    await waitFor(() => toastLines().length === 1);
+    expect(toastLines()).toEqual(["Dismissed 2"]);
+  });
+
+  test("INB-332 an Undo's writes go out one at a time, so a refused one puts back only its own ask", async () => {
+    const snoozed = answerRoute<Answer>("PUT", "/api/v1/me/asks/*/snooze");
+    snoozed.mockResolvedValue({} as never);
+    let answerFirst: () => void = () => {};
+    const unsnoozed = answerRoute<Answer>("DELETE", "/api/v1/me/asks/*/snooze");
+    unsnoozed.mockImplementation((id: unknown) =>
+      id === ASK.id
+        ? new Promise((resolve) => {
+            answerFirst = () => resolve(undefined);
+          })
+        : Promise.resolve(undefined)
+    );
+    await draw({ asks: [ASK, OTHER] });
+    await pick(ASK.question, OTHER.question);
+    await waitFor(() => toastLines().includes("Snoozed 2"));
+    await pressKey("Z", { shiftKey: true });
+    await waitFor(() => unsnoozed.mock.calls.length === 1);
+    await settle(async () => {});
+    expect(unsnoozed.mock.calls.length).toBe(1);
+    await settle(async () => answerFirst());
+    await waitFor(() => unsnoozed.mock.calls.length === 2);
+    expect(unsnoozed.mock.calls.map((call) => call[0])).toEqual([ASK.id, OTHER.id]);
+    await userEvent.keyboard("{Escape}");
+    await sleep(700);
   });
 
   test("INB-333 a bulk dismiss that Dispatch took for no row shows no toast", async () => {
@@ -418,20 +462,20 @@ describe("the bulk Undo", () => {
 
   test("INB-332 a pick's toast counts the asks Dispatch took, and Undo brings back only those", async () => {
     const snoozed = answerRoute<Answer>("PUT", "/api/v1/me/asks/*/snooze");
-    const other: InboxRow = { ...INBOX_ASKS.oneChoice };
     snoozed.mockImplementation(async (id: unknown) => {
-      if (id === other.id) throw refusal();
+      if (id === OTHER.id) throw refusal();
       return {};
     });
     const unsnoozed = answerRoute<Answer>("DELETE", "/api/v1/me/asks/*/snooze");
     unsnoozed.mockResolvedValue(undefined as never);
-    await draw({ asks: [ASK, other] });
-    await pick(ASK.question, other.question);
+    await draw({ asks: [ASK, OTHER] });
+    await pick(ASK.question, OTHER.question);
     await waitFor(() => toastLines().includes("Snoozed 1"));
     await pressKey("Z", { shiftKey: true });
     await waitFor(() => unsnoozed.mock.calls.length === 1);
     expect(unsnoozed.mock.calls[0]?.[0]).toBe(ASK.id);
     await settle(async () => {});
+    expect(unsnoozed.mock.calls.length).toBe(1);
     expect(snoozed.mock.calls.length).toBe(2);
     await userEvent.keyboard("{Escape}");
     await sleep(700);
@@ -443,6 +487,7 @@ describe("the bulk Undo", () => {
     snoozed.mockResolvedValue({} as never);
     const unsnoozed = answerRoute<Answer>("DELETE", "/api/v1/me/asks/*/snooze");
     unsnoozed.mockResolvedValue(undefined as never);
+    const SNOOZED: InboxRow = { ...OTHER, snoozed_until: "2030-01-07T09:00:00Z" };
     await draw({ asks: [ASK, SNOOZED, past] });
     // Later, which holds the snoozed ask, starts folded.
     await userEvent.click(screen.getByRole("button", { name: /^Later/ }));
@@ -460,16 +505,15 @@ describe("the bulk Undo", () => {
   });
 
   test("INB-333 a failed Undo of a pick shows one toast, whose Retry sends only the writes that failed", async () => {
-    const other: InboxRow = { ...INBOX_ASKS.oneChoice };
     const snoozed = answerRoute<Answer>("PUT", "/api/v1/me/asks/*/snooze");
     snoozed.mockResolvedValue({} as never);
     const unsnoozed = answerRoute<Answer>("DELETE", "/api/v1/me/asks/*/snooze");
     unsnoozed.mockImplementation(async (id: unknown) => {
-      if (id === other.id) throw refusal();
+      if (id === OTHER.id) throw refusal();
       return undefined;
     });
-    await draw({ asks: [ASK, other] });
-    await pick(ASK.question, other.question);
+    await draw({ asks: [ASK, OTHER] });
+    await pick(ASK.question, OTHER.question);
     await waitFor(() => toastLines().includes("Snoozed 2"));
     await pressKey("Z", { shiftKey: true });
     await waitFor(() => toastLines().includes("Couldn't undo the snooze of 1 of 2 asks"));
@@ -478,22 +522,13 @@ describe("the bulk Undo", () => {
     await waitFor(() => unsnoozed.mock.calls.length === 3);
     await settle(async () => {});
     expect(unsnoozed.mock.calls.length).toBe(3);
-    expect(unsnoozed.mock.calls[2]?.[0]).toBe(other.id);
+    expect(unsnoozed.mock.calls[2]?.[0]).toBe(OTHER.id);
     await userEvent.keyboard("{Escape}");
     await sleep(700);
   });
 });
 
 describe("what the marks follow", () => {
-  const refusal = () => new ApiError(403, { code: "FORBIDDEN", error: "not yours" });
-  const OTHER: InboxRow = { ...INBOX_ASKS.oneChoice };
-  async function pickBoth() {
-    await click(box(ASK.question));
-    await click(box(OTHER.question));
-    await userEvent.click(picker() as HTMLElement);
-    await userEvent.click(screen.getAllByRole("menuitem")[0] as HTMLElement);
-  }
-
   test("INB-98 a mark on a row in a folded band stays, is not counted, and counts again when the band opens", async () => {
     const snoozed: InboxRow = { ...OTHER, snoozed_until: "2030-01-07T09:00:00Z" };
     await draw({ asks: [ASK, snoozed] });
@@ -516,7 +551,7 @@ describe("what the marks follow", () => {
       return {};
     });
     await draw({ asks: [ASK, OTHER] });
-    await pickBoth();
+    await pick(ASK.question, OTHER.question);
     await waitFor(
       () => bar()?.textContent?.includes("Could not snooze 1 of 2: not yours") === true
     );
@@ -542,6 +577,39 @@ describe("what the marks follow", () => {
     expect(marked(ASK.question)).toBe(true);
   });
 
+  test("INB-106 the bar stays while its snooze is out, after the snooze emptied the view, and shows that snooze's refusal", async () => {
+    let refuse: (error: Error) => void = () => {};
+    const snoozed = answerRoute<Answer>("PUT", "/api/v1/me/asks/*/snooze");
+    snoozed.mockImplementation((id: unknown) =>
+      id === OTHER.id
+        ? new Promise((_, reject) => {
+            refuse = reject;
+          })
+        : Promise.resolve({})
+    );
+    // Needs you lists no snoozed ask, so the pick takes every row out of it.
+    await draw({ asks: [ASK, OTHER], threads: [], path: "/?section=needs-you" });
+    await pick(ASK.question, OTHER.question);
+    await waitFor(() => listRow(OTHER.question) === undefined);
+    expect(listRow(ASK.question)).toBe(undefined);
+    expect(bar()?.textContent).toContain("Snoozing 2…");
+    await settle(async () => refuse(refusal()));
+    await waitFor(() => bar()?.textContent?.includes("Could not snooze 1 of 2") === true);
+    await userEvent.keyboard("{Escape}");
+    await sleep(700);
+  });
+
+  test("INB-312 below 1024 px x, Shift+ArrowDown and $mod+a do nothing while a row is read in the list's place", async () => {
+    await draw();
+    await click(row(ASK.question));
+    await waitFor(() => screen.queryByRole("button", { name: "Back to the Inbox list" }) !== null);
+    expect(await pressKey("x")).toBe(false);
+    expect(await pressKey("ArrowDown", { shiftKey: true })).toBe(false);
+    expect(await pressKey("a", { ctrlKey: true })).toBe(false);
+    expect(await pressKey("a", { metaKey: true })).toBe(false);
+    expect(bar()).toBe(null);
+  });
+
   test("INB-343 a late bulk-snooze refusal marks again only the ask it refused, also after Clear", async () => {
     let refuse: (error: Error) => void = () => {};
     const snoozed = answerRoute<Answer>("PUT", "/api/v1/me/asks/*/snooze");
@@ -553,7 +621,7 @@ describe("what the marks follow", () => {
         : Promise.resolve({})
     );
     await draw({ asks: [ASK, OTHER] });
-    await pickBoth();
+    await pick(ASK.question, OTHER.question);
     await waitFor(() => snoozed.mock.calls.length === 2);
     await settle(async () => {});
     await click(barButton("Clear"));

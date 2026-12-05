@@ -11,6 +11,7 @@ import {
   dismissStoppedText,
   type InboxDismiss,
   type InboxDismissInput,
+  type InboxDismissRow,
   inboxThreadRow,
   isSnoozed,
   storeAgentState,
@@ -26,6 +27,11 @@ import {
   useKeyedWrite,
 } from "@/upstream/writes";
 import type { InboxListRow } from "./selection";
+
+/** The rows a dismiss took out: none for a restore or a press over the list's narrowing. */
+export function dismissedRows(input: InboxDismissInput): readonly InboxDismissRow[] | undefined {
+  return input.restore !== true && "rows" in input ? input.rows : undefined;
+}
 
 /** How one press of a row write or a bulk write ended, in the words its toast shows (R14). A bulk
  *  write's success counts the rows Dispatch took. An Undo's own success shows nothing, and mark
@@ -224,9 +230,7 @@ export function useRowWrites({
   const dismissLive =
     (input: InboxDismissInput): Live =>
     (on) => {
-      if (input.restore !== true && "rows" in input) {
-        for (const named of input.rows) onLive(named.id, on);
-      }
+      for (const named of dismissedRows(input) ?? []) onLive(named.id, on);
     };
   const snoozeLive =
     (askId: string): Live =>
@@ -238,8 +242,9 @@ export function useRowWrites({
       for (const id of ids) onLive(id, false);
     },
     onSucceeded: (input) => {
-      if (input.restore === true || !("rows" in input)) return;
-      const back = { restore: true, rows: input.rows };
+      const rows = dismissedRows(input);
+      if (rows === undefined) return;
+      const back = { restore: true, rows: [...rows] };
       onEnd({ kind: "done", write: "dismiss", undo: () => sendDismiss(back) });
     },
     onFailed: (input, error) =>

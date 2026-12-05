@@ -737,7 +737,7 @@ test("INB-99 INB-97 INB-103 INB-114 INB-121 INB-122 marks by pointer and by keys
   await expect(bar).toHaveCount(0);
 });
 
-test("INB-312 at every width a press 10 px off a row's box marks the row, opens nothing, and a second press unmarks it", async ({
+test("INB-312 at every width a press 10 px off a row's box marks the row and a second press unmarks it; below 1024 px it opens nothing", async ({
   inbox,
   page,
 }) => {

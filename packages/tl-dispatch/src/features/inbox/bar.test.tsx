@@ -380,6 +380,23 @@ describe("Display", () => {
     await waitFor(() => screen.queryByRole("img", { name: "Unread" }) === null);
   });
 
+  test("INB-104 Mark all read carries the list's narrowing and never its assignee; a Type filter of ask types offers none", async () => {
+    const bodies: unknown[] = [];
+    answerRequests(
+      http.post("/api/v1/me/inbox/read", async ({ request }) => {
+        bodies.push(await request.json());
+        return new Promise<Response>(() => {});
+      })
+    );
+    await draw("/?assignee=everyone&urgency=none&type=reply");
+    await userEvent.click(button("Mark all read"));
+    await waitFor(() => bodies.length === 1);
+    expect(bodies[0]).toMatchObject({ kind: ["reply"], urgency: ["none"] });
+    expect(Object.keys(bodies[0] as object)).not.toContain("assignee");
+    await redraw("/?type=question&type=approval");
+    expect(screen.queryByRole("button", { name: "Mark all read" })).toBeNull();
+  });
+
   test("INB-92 a refused press brings the rows back and says Nothing was marked read.", async () => {
     answerRequests(
       http.post("/api/v1/me/inbox/read", () => json({ code: "FORBIDDEN", error: "no" }, 403))

@@ -1,6 +1,8 @@
+import { useRef } from "react";
+
 import {
-  type AskSnoozePress,
   type InboxDismissRow,
+  isSnoozed,
   useAskSnooze,
   useInboxDismiss,
 } from "@/upstream/logic/inbox";
@@ -10,7 +12,7 @@ import { dismissFailure, type RowWriteEnd } from "./row-writes";
 /** An ask a bulk snooze took, and the moment it was snoozed until before that snooze. */
 export interface SnoozedBefore {
   readonly askId: string;
-  readonly until: string | null | undefined;
+  readonly until: string | null;
 }
 
 /** The Undo of a bulk write: the rows a bulk dismiss took back to the Inbox, or each ask a bulk
@@ -20,13 +22,20 @@ export interface BulkUndo {
   restoreSnoozes: (asks: readonly SnoozedBefore[]) => void;
 }
 
+/** One write of a snooze's Undo: its ask, and what it sent once it went out. */
+interface SnoozeBack {
+  readonly ask: SnoozedBefore;
+  sent?: string | null;
+}
+
 /**
  * The writes of a bulk write's Undo, which upstream has none of. The rows a bulk dismiss took come
  * back in one restore, the write of upstream's Move to Inbox. Each ask a bulk snooze took is
- * snoozed again until its earlier moment while that is still to come, else un-snoozed, each a
- * write of its own. A success shows nothing; a failure shows one toast for the press through
- * `onEnd`, whose Retry sends only the writes that failed. `onSnoozeLive` hears each ask's write
- * go out and end, as the bulk snooze's.
+ * snoozed again until its earlier moment while that is still to come when its write goes out,
+ * else un-snoozed. Those writes go out one at a time, because upstream's one-ask snooze puts the
+ * whole Inbox back as it found it when Dispatch refuses it. A success shows nothing; a failure
+ * shows one toast for the press through `onEnd`, whose Retry sends only the writes that failed.
+ * `onSnoozeLive` hears each ask's write go out and end, as the bulk snooze's.
  */
 export function useBulkUndo({
   onEnd,
@@ -38,7 +47,7 @@ export function useBulkUndo({
   const restoreWrite = useInboxDismiss({
     onFailed: (input, error) => onEnd(dismissFailure(restoreWrite, input, error)),
   });
-  const snoozes = usePresses<string, AskSnoozePress>((ended) => {
+  const snoozes = usePresses<SnoozeBack, SnoozeBack>((ended) => {
     const asks = ofCount(ended.failed.length, ended.of, "ask");
     onEnd(
       pressEnd(
@@ -46,39 +55,42 @@ export function useBulkUndo({
         {
           refused: `Couldn't undo the snooze of ${asks}`,
           unconfirmed: `the Undo of the snooze of ${asks}`,
-          method: ({ until }) => (until === null ? "DELETE" : "PUT"),
+          method: ({ sent }) => (sent === null ? "DELETE" : "PUT"),
         },
-        () => send(ended.failed)
+        () => send(ended.failed.map(({ ask }) => ask))
       )
     );
   });
+  // The writes still to end, in order; the first is out.
+  const queue = useRef<SnoozeBack[]>([]);
+  const next = () => {
+    const write = queue.current[0];
+    if (write === undefined) return;
+    const { askId, until } = write.ask;
+    write.sent = until !== null && isSnoozed({ snoozed_until: until }) ? until : null;
+    onSnoozeLive(askId, true);
+    snoozeWrite.submit(write.sent, askId);
+  };
+  const ended = (error?: Error) => {
+    const write = queue.current.shift();
+    if (write === undefined) return;
+    onSnoozeLive(write.ask.askId, false);
+    snoozes.end(write, error);
+    next();
+  };
   const snoozeWrite = useAskSnooze("", {
-    onSucceeded: ({ askId }) => {
-      onSnoozeLive(askId, false);
-      snoozes.end(askId);
-    },
-    onFailed: ({ askId }, error) => {
-      onSnoozeLive(askId, false);
-      snoozes.end(askId, error);
-    },
+    onSucceeded: () => ended(),
+    onFailed: (_, error) => ended(error),
   });
-  const send = (presses: readonly AskSnoozePress[]) => {
-    snoozes.start(presses.map((press) => [press.askId, press]));
-    for (const { askId, until } of presses) {
-      onSnoozeLive(askId, true);
-      snoozeWrite.submit(until, askId);
-    }
+  const send = (asks: readonly SnoozedBefore[]) => {
+    const writes = asks.map((ask): SnoozeBack => ({ ask }));
+    snoozes.start(writes.map((write) => [write, write]));
+    const idle = queue.current.length === 0;
+    queue.current.push(...writes);
+    if (idle) next();
   };
   return {
     restoreRows: (rows) => restoreWrite.submit({ restore: true, rows: [...rows] }),
-    restoreSnoozes: (asks) => {
-      const now = Date.now();
-      send(
-        asks.map(({ askId, until }) => ({
-          askId,
-          until: typeof until === "string" && Date.parse(until) > now ? until : null,
-        }))
-      );
-    },
+    restoreSnoozes: send,
   };
 }

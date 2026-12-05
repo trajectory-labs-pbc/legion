@@ -8,7 +8,7 @@ import {
 } from "@/upstream/logic/inbox";
 import { useBulkUndo } from "./bulk-undo";
 import { ofCount, pressEnd, usePresses } from "./presses";
-import { MARK_READ_METHOD, type RowWriteEnd, useMarkReadWrite } from "./row-writes";
+import { dismissedRows, MARK_READ_METHOD, type RowWriteEnd, useMarkReadWrite } from "./row-writes";
 
 /** The bulk Snooze picker's choices: upstream's presets, in upstream's order (INB-100). */
 export const BULK_SNOOZE_CHOICES: readonly SnoozePreset[] = SNOOZE_PRESETS;
@@ -89,10 +89,11 @@ export function useInboxBulk({
     },
     // The rows that Dispatch took, by its answer, else the rows the press named.
     onSucceeded: (input, answer) => {
-      if (input.restore === true || !("rows" in input)) return;
-      const count = answer?.dismissed ?? input.rows.length;
+      const rows = dismissedRows(input);
+      if (rows === undefined) return;
+      const count = answer?.dismissed ?? rows.length;
       if (count === 0) return;
-      onEnd({ kind: "done", write: "dismiss", count, undo: () => undo.restoreRows(input.rows) });
+      onEnd({ kind: "done", write: "dismiss", count, undo: () => undo.restoreRows(rows) });
     },
   });
   const selected = selection.allRows
@@ -151,20 +152,18 @@ export function useInboxBulk({
       const until = choice.until(new Date());
       const asks = selection.selectedAsks;
       // The moment each ask was snoozed until, read before the press moves it.
-      const before = new Map(asks.map((id) => [id, snoozedUntil(byId.get(id))]));
+      const before = new Map(asks.map((id) => [id, earlierMoment(byId.get(id))]));
       for (const id of asks) onSnoozeLive(id, true);
       void selection
         .snoozePick(until)
-        .then(({ ids, failed }) => {
-          const refused = new Set(failed.map(({ askId }) => askId));
-          const taken = ids.filter((id) => !refused.has(id));
+        .then((taken) => {
           if (taken.length === 0) return;
+          const earlier = taken.map((askId) => ({ askId, until: before.get(askId) ?? null }));
           onEnd({
             kind: "done",
             write: "snooze",
             count: taken.length,
-            undo: () =>
-              undo.restoreSnoozes(taken.map((askId) => ({ askId, until: before.get(askId) }))),
+            undo: () => undo.restoreSnoozes(earlier),
           });
         })
         .finally(() => {
@@ -180,7 +179,7 @@ export function useInboxBulk({
   };
 }
 
-/** The moment an ask row is snoozed until, if any. */
-function snoozedUntil(row: InboxListRow | undefined): string | null | undefined {
-  return row?.kind === "ask" ? row.ask.snoozed_until : undefined;
+/** The moment an ask row is snoozed until, null when it is not snoozed. */
+function earlierMoment(row: InboxListRow | undefined): string | null {
+  return row?.kind === "ask" ? row.ask.snoozed_until : null;
 }
