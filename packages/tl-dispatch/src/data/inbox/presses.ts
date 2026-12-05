@@ -25,11 +25,11 @@ interface Press<T> {
 
 /**
  * Counts the ends of each press of several writes, such as a bulk Mark read, so one toast reports
- * the press. Each write is known by its key, and `onFailures` hears a press once, when its last
- * write ends and any of them failed.
+ * the press. Each write is known by its key; writes out under one key at once end in the order
+ * they started. `onFailures` hears a press once, when its last write ends and any of them failed.
  */
 export function usePresses<K, T>(onFailures: (ended: PressFailures<T>) => void) {
-  const writes = useRef(new Map<K, { press: Press<T>; sent: T }>());
+  const writes = useRef(new Map<K, { press: Press<T>; sent: T }[]>());
   return {
     /** Starts a press over these writes, each by its key and what it sends. */
     start: (sends: readonly (readonly [K, T])[]) => {
@@ -40,13 +40,16 @@ export function usePresses<K, T>(onFailures: (ended: PressFailures<T>) => void) 
         refusal: undefined,
         stopped: undefined,
       };
-      for (const [key, sent] of sends) writes.current.set(key, { press, sent });
+      for (const [key, sent] of sends) {
+        writes.current.set(key, [...(writes.current.get(key) ?? []), { press, sent }]);
+      }
     },
     /** One write's end, with its error when it failed. */
     end: (key: K, error?: Error) => {
-      const write = writes.current.get(key);
+      const [write, ...rest] = writes.current.get(key) ?? [];
       if (write === undefined) return;
-      writes.current.delete(key);
+      if (rest.length === 0) writes.current.delete(key);
+      else writes.current.set(key, rest);
       const { press, sent } = write;
       press.left -= 1;
       if (error instanceof SendStoppedError) press.stopped ??= { error, sent };

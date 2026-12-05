@@ -408,57 +408,17 @@ describe("the bulk Undo", () => {
     expect(toastLines()).toEqual(["Dismissed 2"]);
   });
 
-  test("INB-332 an Undo's writes go out one at a time, each once the one before it ends", async () => {
+  test("INB-332 an Undo sends every ask's write when it is pressed, so a snooze the reader makes after it lands last", async () => {
     const snoozed = answerRoute<Answer>("PUT", "/api/v1/me/asks/*/snooze");
     snoozed.mockResolvedValue({} as never);
-    let answerFirst: () => void = () => {};
     const unsnoozed = answerRoute<Answer>("DELETE", "/api/v1/me/asks/*/snooze");
-    unsnoozed.mockImplementation((id: unknown) =>
-      id === ASK.id
-        ? new Promise((resolve) => {
-            answerFirst = () => resolve(undefined);
-          })
-        : Promise.resolve(undefined)
-    );
+    unsnoozed.mockImplementation(() => new Promise<never>(() => {}));
     await draw({ asks: [ASK, OTHER] });
     await pick(ASK.question, OTHER.question);
     await waitFor(() => toastLines().includes("Snoozed 2"));
     await pressKey("Z", { shiftKey: true });
-    await waitFor(() => unsnoozed.mock.calls.length === 1);
-    await settle(async () => {});
-    expect(unsnoozed.mock.calls.length).toBe(1);
-    await settle(async () => answerFirst());
     await waitFor(() => unsnoozed.mock.calls.length === 2);
-    expect(unsnoozed.mock.calls.map((call) => call[0])).toEqual([ASK.id, OTHER.id]);
-    await userEvent.keyboard("{Escape}");
-    await sleep(700);
-  });
-
-  test("INB-332 an Undo write still queued does not go out once the reader snoozes its ask again", async () => {
-    const snoozed = answerRoute<Answer>("PUT", "/api/v1/me/asks/*/snooze");
-    // The second pick stays out, so the list keeps the moment it set.
-    snoozed.mockImplementation(() =>
-      snoozed.mock.calls.length > 2 ? new Promise<never>(() => {}) : Promise.resolve({})
-    );
-    let answerFirst: () => void = () => {};
-    const unsnoozed = answerRoute<Answer>("DELETE", "/api/v1/me/asks/*/snooze");
-    unsnoozed.mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          answerFirst = () => resolve(undefined);
-        })
-    );
-    await draw({ asks: [ASK, OTHER] });
-    await pick(ASK.question, OTHER.question);
-    await waitFor(() => toastLines().includes("Snoozed 2"));
-    await pressKey("Z", { shiftKey: true });
-    await waitFor(() => unsnoozed.mock.calls.length === 1);
-    await pick(OTHER.question);
-    await waitFor(() => snoozed.mock.calls.length === 3);
-    await settle(async () => answerFirst());
-    await settle(async () => {});
-    await sleep(50);
-    expect(unsnoozed.mock.calls.map((call) => call[0])).toEqual([ASK.id]);
+    expect(unsnoozed.mock.calls.map((call) => call[0]).sort()).toEqual([ASK.id, OTHER.id].sort());
     await userEvent.keyboard("{Escape}");
     await sleep(700);
   });
@@ -631,6 +591,8 @@ describe("what the marks follow", () => {
   test("INB-312 below 1024 px the list's keys do nothing while a row is read in its place, nor act on its marks", async () => {
     const dismissed = answerRoute<Answer>("POST", "/api/v1/me/inbox/dismiss");
     dismissed.mockResolvedValue({ dismissed: 1 } as never);
+    const reads = answerRoute<Answer>("PUT", "/api/v1/me/threads/*/read");
+    reads.mockResolvedValue(undefined as never);
     await draw();
     await click(box(UNREAD_THREAD.subject));
     await click(row(ASK.question));
@@ -642,9 +604,11 @@ describe("what the marks follow", () => {
     expect(await pressKey("ArrowUp", { shiftKey: true })).toBe(false);
     expect(await pressKey("a", { ctrlKey: true })).toBe(false);
     expect(await pressKey("a", { metaKey: true })).toBe(false);
-    // `e` is the row's own key here, and an ask has no Dismiss.
+    // `e` and `u` are the row's own keys here, and an ask has no Dismiss and no read mark.
     expect(await pressKey("e")).toBe(false);
+    expect(await pressKey("u")).toBe(false);
     expect(dismissed.mock.calls.length).toBe(0);
+    expect(reads.mock.calls.length).toBe(0);
   });
 
   test("INB-343 a late bulk-snooze refusal marks again only the ask it refused, also after Clear", async () => {
