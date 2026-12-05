@@ -8,7 +8,7 @@ import { randomBytes } from "node:crypto";
 import type { UserIssueStateInput } from "@legion/contracts";
 import { claimIssue, createIssue, createProject, patchIssue } from "../../../dispatch/e2e/api";
 import { asPerson } from "../person";
-import { test as base, expect, type Page, runName } from "../test";
+import { test as base, deployed, expect, type Page, runName } from "../test";
 
 const AGENT = { as: "agent" } as const;
 
@@ -48,11 +48,14 @@ export class IssuesSeed {
     return this.login;
   }
 
-  /** This test's project, with no default assignee. */
+  /** This test's project. Locally its unowned work lands on bob, whom the reset signs in, so an
+   *  issue the reader is not given stays off their Assigned to me. A deployed run's agent token
+   *  acts for the reader, and the server makes them the default itself. */
   project(): Promise<string> {
     this.key ??= (async () => {
       const key = projectKey();
-      await createProject({ key, name: `${runName} issues ${key}` }, AGENT);
+      const name = `${runName} issues ${key}`;
+      await createProject(deployed ? { key, name } : { key, name, default_assignee: "bob" }, AGENT);
       return key;
     })();
     return this.key;
