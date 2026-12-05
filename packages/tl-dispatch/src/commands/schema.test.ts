@@ -110,6 +110,7 @@ describe("the app's catalog", () => {
     const live = new Set(shellBindings().map((binding) => OURS[binding.id]?.id ?? binding.id));
     const added = appCatalog.commandsOf("global").filter((command) => !live.has(command.id));
     expect(added.map((command) => `${command.id} ${command.keys?.join() ?? ""}`)).toEqual([
+      "global.go-issues g u",
       "global.go-priorities g o",
       "global.go-delivery g e",
       "global.go-pipeline g l",

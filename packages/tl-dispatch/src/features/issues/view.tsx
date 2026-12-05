@@ -69,7 +69,8 @@ function UnknownValues({
 }): ReactNode {
   return (
     <div className="px-3 pt-3">
-      <Alert size="compact" variant="warning">
+      {/* A neutral notice: the attention colour is the needs-you mark's alone. */}
+      <Alert size="compact">
         <AlertTitle>{`This address names ${values.join(", ")}, which Dispatch does not know.`}</AlertTitle>
         <AlertAction>
           <Button
