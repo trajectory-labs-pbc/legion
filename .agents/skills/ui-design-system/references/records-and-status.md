@@ -34,6 +34,8 @@ A record is an issue, a document, an agent, a priority, a machine or a broadcast
 
 **SP7** A badge says what kind of fact it shows. A neutral fact (a role, a kind) is an `outline` badge, and a flag that lowers attention (archived, revoked) is a `muted` badge. A state is its glyph (SP1), or a `danger`, `warning` or `success` badge. Pages: all. Check: reviewer.
 
+**SP8** A list grouped by status shows four status groups in this order: Not started (triage, icebox, backlog), Ready (todo), In flight (in_progress, testing, needs_review, retro) and Done (done). One table, `STATUS_GROUPS`, holds each group's name and statuses, and a status it does not hold goes to a last group, Other statuses. A list of open issues shows no Done group. Linear: workflow categories (Triage, Backlog, Unstarted, Started, Completed). Pages: the Issues page. Check: (new) a test groups one issue of each status.
+
 ## Inline editing (IE)
 
 **IE1** A property changes where it shows. A click on its glyph or text, or its key (`s` status, `p` priority, `l` labels), opens its picker in place: the search field has focus, typing filters, arrows and Enter pick, Escape closes with no change. The picker closes before the write. The new value shows at once; if the server refuses the write, the old value comes back and a toast says why, as IE5 says. Linear: property pickers on rows, cards and the details pane. Pages: lists, boards, peek, records. Check: (new) a test per property for pick, Escape and a refused write.
