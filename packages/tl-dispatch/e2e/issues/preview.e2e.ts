@@ -38,7 +38,7 @@ test("c-states the Issues page's screenshots for the design review", async ({
     issues.issue({
       title: "Fix the sign-in",
       status: "in_progress",
-      priority: 0,
+      priority: 1,
       assignee: reader,
     }),
     issues.issue({ title: "Write the notes", status: "todo", priority: 2, labels: ["docs"] }),
