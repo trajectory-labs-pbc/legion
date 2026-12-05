@@ -253,13 +253,18 @@ describe("below 1280 px, upstream's 44 px floor", () => {
   const FRAME = parseCss(FRAME_CSS).declarations;
   const COMPACT = `@media ${COMPACT_VIEWPORT_QUERY}`;
 
-  /** The specificity of the heaviest selector in `media` that sets `element`'s min-height; -1
-   *  with none. */
-  const heaviest = (declarations: readonly CssDeclaration[], media: string, element: Element) =>
+  /** The specificity of the heaviest selector in `media` that sets `element`'s `set`; -1 with
+   *  none. */
+  const heaviest = (
+    declarations: readonly CssDeclaration[],
+    media: string,
+    element: Element,
+    set = "min-height"
+  ) =>
     Math.max(
       -1,
       ...declarations
-        .filter(({ property, context }) => property === "min-height" && context[0] === media)
+        .filter(({ property, context }) => property === set && context[0] === media)
         .flatMap(({ context }) => split(context[1] ?? "", ","))
         .filter((selector) => {
           try {
@@ -291,6 +296,23 @@ describe("below 1280 px, upstream's 44 px floor", () => {
     const own = heaviest(FRAME, `${COMPACT} and (pointer: fine)`, element);
     expect(own).toBeGreaterThanOrEqual(floor);
   });
+
+  test.each(["a", "button"])(
+    "a list row's %s keeps its own box, and under a mouse its own size",
+    (tag) => {
+      const element = sheetAt(1024, "")(tag, { "data-slot": "list-row-content" });
+      for (const set of ["display", "align-items"]) {
+        const inline = heaviest(UPSTREAM, COMPACT, element, set);
+        expect(inline).toBeGreaterThan(-1);
+        expect(heaviest(FRAME, COMPACT, element, set)).toBeGreaterThanOrEqual(inline);
+      }
+      const floor = heaviest(UPSTREAM, COMPACT, element);
+      expect(floor).toBeGreaterThan(-1);
+      expect(heaviest(FRAME, `${COMPACT} and (pointer: fine)`, element)).toBeGreaterThanOrEqual(
+        floor
+      );
+    }
+  );
 
   test("under a finger every entry takes the 44 px floor", () => {
     // happy-dom has a mouse alone, so the finger's rule is read rather than drawn.
