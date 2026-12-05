@@ -7,6 +7,8 @@ import { expect, test } from "./seed";
 
 /** The first read of the open issues, which only the Issues page asks. */
 const OPEN_ISSUES = /\/api\/v1\/issues\?(.*&)?open=true(&|$)/u;
+/** The later reads of what changed since the newest row the page holds. */
+const CHANGED_ISSUES = /\/api\/v1\/issues\?(.*&)?updated_since=/u;
 
 test.beforeEach(async ({ page }) => {
   await turnOnNewIssues(page);
@@ -49,8 +51,10 @@ test("c-states ER1 a failed first read draws the failure, and Retry reads again"
 });
 
 test("c-states ES1 a view with no open issue says so, with nothing to clear", async ({ page }) => {
-  // The view's own address, with no project beside it, so the server's open issues answer none.
+  // The view's own address, with no project beside it; both reads answer none, so a later
+  // refresh brings back no seeded issue.
   await page.route(OPEN_ISSUES, (route) => route.fulfill({ json: [] }));
+  await page.route(CHANGED_ISSUES, (route) => route.fulfill({ json: [] }));
   await page.goto("/issues?view=triage&status=triage");
   await expect(viewHeading(page, "Triage")).toBeVisible();
   const empty = page.locator('[data-slot="empty-state"]');

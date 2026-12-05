@@ -116,7 +116,7 @@ describe("the Issues page's groups", () => {
     ]);
   });
 
-  test("LR7 a header's glyph: the status group's first status, the bars, the avatar", () => {
+  test("LR7 a header's glyph: the first status, the bars but for No priority, the avatar", () => {
     const glyphs = (grouping: Parameters<typeof groupIssues>[1]) =>
       groupIssues(ROWS, grouping, "priority", context).map((each) => {
         if (each.glyph === undefined) return [each.label, null];
@@ -132,7 +132,7 @@ describe("the Issues page's groups", () => {
     expect(glyphs("priority")).toEqual([
       ["P0", "P0"],
       ["P1", "P1"],
-      ["No priority", "No priority"],
+      ["No priority", null],
     ]);
     expect(glyphs("assignee")).toEqual([
       ["ada", "A"],

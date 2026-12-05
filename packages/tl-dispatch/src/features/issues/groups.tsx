@@ -80,9 +80,12 @@ function priorityGroups(rows: readonly IssueSummary[]): BandGroup<IssueSummary>[
   return PRIORITY_VALUES.flatMap((value): BandGroup<IssueSummary>[] => {
     const held = buckets.get(value);
     if (held === undefined) return [];
-    // Every row of a bucket works at its priority.
+    // Every row of a bucket works at its priority; No priority draws no bars.
     const rank = { priority: priorityOf(held[0]) };
-    const glyph = decor(<PriorityBars label={priorityName(value)} rank={rank} />);
+    const glyph =
+      value === "none"
+        ? undefined
+        : decor(<PriorityBars label={priorityName(value)} rank={rank} />);
     return [{ key: `priority:${value}`, label: priorityName(value), glyph, rows: held }];
   });
 }

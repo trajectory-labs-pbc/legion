@@ -54,6 +54,7 @@ describe("an issue's row", () => {
       "Fix the sign-in",
       "bug",
       "+1",
+      "1 more label",
       "Core",
       "Assigned to ada",
       "2026-12-02T11:00:00.000Z",
@@ -85,7 +86,15 @@ describe("an issue's row", () => {
     const link = mountRow(issueRow({ key: "CORE-8", labels: ["bug", "ui", "auth"] }), "status");
     expect(within(link).getByText("bug")).toBeDefined();
     expect(within(link).queryByText("ui")).toBeNull();
-    expect(within(link).getByText("+2").getAttribute("title")).toBe("ui, auth");
+    const count = within(link).getByText("+2");
+    // The count is heard by its number, and names no hidden label.
+    expect(count.getAttribute("aria-hidden")).toBe("true");
+    expect(count.parentElement?.textContent).toBe("+22 more labels");
+    expect([count, count.parentElement].map((part) => part?.hasAttribute("title"))).toEqual([
+      false,
+      false,
+    ]);
+    expect(link.textContent).not.toContain("auth");
     mounted.splice(0)[0]?.unmount();
     const one = mountRow(issueRow({ key: "CORE-9", labels: ["bug"] }), "status");
     expect(within(one).queryByText(/^\+/)).toBeNull();

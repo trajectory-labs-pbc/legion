@@ -82,7 +82,7 @@ function HolderAvatar({ holder }: { holder: IssueHolder | undefined }): ReactNod
   );
 }
 
-/** The first label, then how many more the row does not draw. */
+/** The first label, then how many more the row does not draw, named by their count. */
 function Labels({ labels }: { labels: readonly string[] }): ReactNode {
   const [first] = labels;
   if (first === undefined) return null;
@@ -93,11 +93,9 @@ function Labels({ labels }: { labels: readonly string[] }): ReactNode {
         {first}
       </Badge>
       {more === 0 ? null : (
-        <span
-          className={textVariants({ size: "caption", tone: "muted" })}
-          title={labels.slice(1).join(", ")}
-        >
-          {`+${more}`}
+        <span className={textVariants({ size: "caption", tone: "muted" })}>
+          <span aria-hidden="true">{`+${more}`}</span>
+          <span className="sr-only">{more === 1 ? "1 more label" : `${more} more labels`}</span>
         </span>
       )}
     </span>
