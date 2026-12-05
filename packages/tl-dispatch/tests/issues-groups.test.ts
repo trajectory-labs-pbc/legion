@@ -1,18 +1,38 @@
 import { describe, expect, test } from "bun:test";
-import { pickerValues } from "@legion/ui/lib/filters";
+import { keepsRow, type PickerFilter, pickerValues } from "@legion/ui/lib/filters";
 
-import { issueRow } from "../../../tests/issues";
-import { mount } from "../../../tests/mount";
-import { type IssuesAddress, viewAddress } from "./address";
-import { filteredIssues, issuesFilters } from "./filters";
-import { groupIssues, orderIssues } from "./groups";
+import type { IssueSummary } from "@/data/issues/fields";
+import type { IssuesContext } from "@/data/issues/list";
+import type { IssuesGrouping } from "@/features/issues/groups";
+import { ISSUES } from "@/features/issues/list";
+import { viewAddress as viewAddressOf } from "@/parts/list-page/address";
+import type { ListAddress } from "@/parts/list-page/definition";
+import { pickerFilters } from "@/parts/list-page/filters";
+import { groupsOf, orderedRows } from "@/parts/list-page/groups";
+import { issueRow } from "./issues";
+import { mount } from "./mount";
 
 const ME_LOGIN = "reader";
-const context = {
+const context: IssuesContext = {
   me: ME_LOGIN,
   pinned: new Set(["WEB-2"]),
+  projects: undefined,
   projectName: (key: string) => ({ CORE: "Core", WEB: "Web" })[key] ?? key,
 };
+type Filter = keyof typeof ISSUES.filters;
+type Order = keyof typeof ISSUES.orders;
+type IssuesAddress = ListAddress<Filter>;
+const issuesFilters = (context: IssuesContext) => pickerFilters(ISSUES, context);
+const filteredIssues = (
+  rows: readonly IssueSummary[],
+  address: IssuesAddress,
+  filters: readonly PickerFilter<IssuesAddress, IssueSummary, Filter>[]
+) => rows.filter((row) => keepsRow(filters, row, address));
+const viewAddress = (view: keyof typeof ISSUES.views) => viewAddressOf(ISSUES, view);
+const groupIssues = (rows: readonly IssueSummary[], grouping: IssuesGrouping, order: Order) =>
+  groupsOf(ISSUES, rows, { grouping, order, context });
+const orderIssues = (rows: readonly IssueSummary[], order: Order) =>
+  orderedRows(ISSUES, rows, order);
 const filters = issuesFilters(context);
 
 const ROWS = [
@@ -25,10 +45,14 @@ const ROWS = [
 
 const keys = (rows: readonly { key: string }[]) => rows.map((row) => row.key);
 const shown = (address: IssuesAddress) => keys(filteredIssues(ROWS, address, filters));
-const withFilters = (filters: Partial<IssuesAddress["filters"]>, view = viewAddress("all")) => ({
-  ...view,
-  filters: { ...view.filters, ...filters },
-});
+const withFilters = (
+  chosen: Partial<Record<Filter, readonly string[]>>,
+  view = viewAddress("all")
+) =>
+  filters.reduce((address, filter) => {
+    const values = chosen[filter.key];
+    return values === undefined ? address : filter.withChosen(address, values);
+  }, view);
 
 describe("the Issues page's filters", () => {
   test("R4 a filter's values are alternatives, and a row matches every filter", () => {
@@ -82,7 +106,7 @@ describe("the Issues page's filters", () => {
 
 describe("the Issues page's groups", () => {
   const group = (grouping: Parameters<typeof groupIssues>[1], rows = ROWS) =>
-    groupIssues(rows, grouping, "priority", context).map((each) => [each.label, keys(each.rows)]);
+    groupIssues(rows, grouping, "priority").map((each) => [each.label, keys(each.rows)]);
 
   test("SP8 groups by status group in its order, with no Done group", () => {
     expect(group("status")).toEqual([
@@ -118,7 +142,7 @@ describe("the Issues page's groups", () => {
 
   test("LR7 a header's glyph: the first status, the bars but for No priority, the avatar", () => {
     const glyphs = (grouping: Parameters<typeof groupIssues>[1]) =>
-      groupIssues(ROWS, grouping, "priority", context).map((each) => {
+      groupIssues(ROWS, grouping, "priority").map((each) => {
         if (each.glyph === undefined) return [each.label, null];
         const drawn = mount(each.glyph).container;
         const name = drawn.querySelector('[role="img"]')?.getAttribute("aria-label");

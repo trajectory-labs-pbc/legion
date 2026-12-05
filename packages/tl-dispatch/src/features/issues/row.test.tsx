@@ -3,7 +3,8 @@ import { screen, within } from "@testing-library/react";
 
 import { renderApp } from "../../../tests/app";
 import { issueRow } from "../../../tests/issues";
-import { hiddenBy, IssueRow } from "./row";
+import type { IssuesGrouping } from "./groups";
+import { ISSUES } from "./list";
 
 const mounted: { unmount(): void }[] = [];
 afterEach(() => {
@@ -14,10 +15,10 @@ const NOW = Date.parse("2026-12-02T12:00:00Z");
 const at = "2026-12-02T11:00:00Z";
 const projectName = (key: string) => (key === "CORE" ? "Core" : key);
 
-function mountRow(issue: ReturnType<typeof issueRow>, grouping: Parameters<typeof hiddenBy>[0]) {
-  const view = renderApp(
-    <IssueRow hidden={hiddenBy(grouping)} issue={issue} now={NOW} projectName={projectName} />
-  );
+const context = { me: "", pinned: undefined, projects: undefined, projectName };
+
+function mountRow(issue: ReturnType<typeof issueRow>, grouping: IssuesGrouping) {
+  const view = renderApp(<ISSUES.RowView row={issue} scope={{ context, grouping, now: NOW }} />);
   mounted.push(view);
   return screen.getByRole("link");
 }

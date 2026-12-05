@@ -18,6 +18,7 @@ packages/ui/
 registry.json
 
 # The skills any coding agent reads for the fork's web app; packages/tl-dispatch/AGENTS.md names them.
+.agents/skills/adding-a-list-page/
 .agents/skills/commands/
 .agents/skills/navigation/
 .agents/skills/porting-upstream/

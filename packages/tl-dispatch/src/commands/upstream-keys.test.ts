@@ -128,7 +128,7 @@ describe("upstream's key registrations", () => {
 });
 
 /** The Issues page's contexts, which borrow the document page's scope. */
-const ISSUES_CONTEXTS = new Set(["issues", "issues-bar"]);
+const ISSUES_CONTEXTS = new Set(["list", "list-bar"]);
 
 /** Each key of the Issues contexts that another catalog context of their scope also binds. */
 function borrowedScopeClashes(contexts: readonly CommandContext[]): string[] {
@@ -170,7 +170,7 @@ describe("the Issues page's borrowed scope", () => {
       commands: [{ name: "find", label: "Find", effect: "moves nothing", keys: ["f"] }],
     };
     expect(borrowedScopeClashes([...APP_CONTEXTS, page])).toEqual([
-      "issues-bar.filter (f) and document-page.find (f)",
+      "list-bar.filter (f) and document-page.find (f)",
     ]);
   });
 });

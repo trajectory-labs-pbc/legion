@@ -7,59 +7,55 @@ import { useSession } from "../session";
 import type { IssueSummary } from "./fields";
 import { issueProjectsQuery, useOpenIssues, usePinnedIssueKeys } from "./reads";
 
-/** What the Issues page lists from. */
-export interface IssuesSource {
-  readonly issues: readonly IssueSummary[];
-  /** The reader's login, which `assignee=me` names. */
-  readonly me: string;
-  /** The keys of the reader's pinned issues; none until read. */
+export interface IssuesContext {
+  /** None until the session is read. */
+  readonly me: string | undefined;
   readonly pinned: ReadonlySet<string> | undefined;
-  /** The instant the rows' ages count to: when the open issues last answered, so it holds
-   *  between answers. */
-  readonly now: number;
+  readonly projects: ReadonlyMap<string, string> | undefined;
+  readonly projectName: (key: string) => string;
+}
+
+export interface IssuesSource {
+  /** `now` is when the open issues last answered, so the rows' ages hold between answers. */
+  readonly read: Read<{ rows: readonly IssueSummary[]; now: number }>;
+  readonly context: IssuesContext;
+  readonly refreshFault: ShownFault | undefined;
 }
 
 const NO_ISSUES: readonly IssueSummary[] = [];
 
-/**
- * The open issues, the reader and their pinned keys. The pins are the sidebar's read, so they are
- * read whatever the view, and count only when it filters by them (`pinned`), so a move to Pinned
- * keeps the rows. A failure of a read that counts is the list's; a failed refresh of the store
- * keeps the issues and comes back as `refreshFault`.
- */
-export function useIssuesSource({ pinned }: { pinned: boolean }): {
-  source: Read<IssuesSource>;
-  refreshFault: ShownFault | undefined;
-} {
-  const store = useOpenIssues();
-  const session = useSession();
-  const pins = usePinnedIssueKeys({ enabled: true });
-  const byKey = store.state === "ready" ? store.data.byKey : undefined;
-  const issues = useMemo(() => (byKey === undefined ? NO_ISSUES : [...byKey.values()]), [byKey]);
-  const refreshFault = store.state === "ready" ? store.refreshFault : undefined;
-  const reads: readonly Read<unknown>[] = pinned ? [store, session, pins] : [store, session];
-  const failed = failedTogether(reads);
-  if (failed !== undefined) return { source: failed, refreshFault };
-  if (store.state !== "ready" || session.state !== "ready" || (pinned && pins.state !== "ready")) {
-    return { source: { state: "loading" }, refreshFault };
-  }
-  const source: Read<IssuesSource> = {
-    state: "ready",
-    data: {
-      issues,
-      me: session.data.login,
-      pinned: pins.state === "ready" ? pins.data : undefined,
-      now: store.updatedAt ?? store.data.fullAt,
-    },
-    refreshError: store.refreshError,
-  };
-  return { source, refreshFault };
-}
-
 const namesOf = (projects: readonly { key: string; name: string }[]) =>
   new Map(projects.map((project) => [project.key, project.name]));
 
-/** Each project's name by its key, once the projects are read: the sidebar's read. */
-export function useProjectNames(): ReadonlyMap<string, string> | undefined {
-  return useQuery({ ...issueProjectsQuery(), select: namesOf }).data;
+export function useIssuesSource({ byPins }: { byPins: boolean }): IssuesSource {
+  const store = useOpenIssues();
+  const session = useSession();
+  // The sidebar reads the pins whatever the view. They count here only under `byPins`, the
+  // pinned filter, so a move to Pinned waits for them and a view without it never fails on them.
+  const pins = usePinnedIssueKeys({ enabled: true });
+  const projects = useQuery({ ...issueProjectsQuery(), select: namesOf }).data;
+  const byKey = store.state === "ready" ? store.data.byKey : undefined;
+  const rows = useMemo(() => (byKey === undefined ? NO_ISSUES : [...byKey.values()]), [byKey]);
+  const me = session.state === "ready" ? session.data.login : undefined;
+  const pinned = pins.state === "ready" ? pins.data : undefined;
+  const context = useMemo(
+    () => ({ me, pinned, projects, projectName: (key: string) => projects?.get(key) ?? key }),
+    [me, pinned, projects]
+  );
+  const refreshFault = store.state === "ready" ? store.refreshFault : undefined;
+  const reads: readonly Read<unknown>[] = byPins ? [store, session, pins] : [store, session];
+  const failed = failedTogether(reads);
+  if (failed !== undefined) return { read: failed, context, refreshFault };
+  if (store.state !== "ready" || session.state !== "ready" || (byPins && pins.state !== "ready")) {
+    return { read: { state: "loading" }, context, refreshFault };
+  }
+  return {
+    read: {
+      state: "ready",
+      data: { rows, now: store.updatedAt ?? store.data.fullAt },
+      refreshError: store.refreshError,
+    },
+    context,
+    refreshFault,
+  };
 }
