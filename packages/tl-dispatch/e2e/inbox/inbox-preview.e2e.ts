@@ -10,7 +10,7 @@
 import type { Locator, Page, TestInfo } from "@playwright/test";
 
 import { ACCOUNT } from "../flows";
-import { focusPage, main, row, turnOnNewInbox } from "./page";
+import { focusPage, main, row, search, turnOnNewInbox } from "./page";
 import { expect, test } from "./seed";
 
 const WIDTHS = [1440, 1024, 900, 390] as const;
@@ -362,7 +362,7 @@ test("INB-16 INB-86 on ?group=priority a row opened below 1024 px keeps the grou
   await inbox.ask("withOptions", "Which region takes the first wave?");
   await turnOnNewInbox(page);
   const inPlace = page.getByRole("region", { name: "Reading pane" });
-  const group = () => new URL(page.url()).searchParams.get("group");
+  const group = () => search(page).get("group");
 
   await page.setViewportSize({ height: 900, width: 900 });
   await inbox.open({ group: "priority" });

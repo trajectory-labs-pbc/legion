@@ -3,17 +3,26 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 
-import { KeepInboxGroup } from "./keep-inbox-group";
+import { KeepInboxGroup, useOwnInboxWrite } from "./keep-inbox-group";
 
 afterEach(cleanup);
 
-/** Writes `to` on a click, as upstream's code writes the Inbox's address, and shows the address. */
-function Writer({ to, replace }: { to: string; replace: boolean }) {
+interface Write {
+  /** A push, else a replace. */
+  push?: boolean;
+  /** A write of the new Inbox's own, else upstream's. */
+  own?: boolean;
+}
+
+/** Writes `to` on a click, as `how` says, and shows the address. */
+function Writer({ to, how }: { to: string; how: Write }) {
   const navigate = useNavigate();
+  const ownWrite = useOwnInboxWrite();
   const { pathname, search } = useLocation();
+  const go = () => navigate(to, { replace: how.push !== true });
   return (
     <>
-      <button onClick={() => navigate(to, { replace })} type="button">
+      <button onClick={() => (how.own ? ownWrite(go) : go())} type="button">
         Write
       </button>
       <output>{`${pathname}${search}`}</output>
@@ -22,11 +31,11 @@ function Writer({ to, replace }: { to: string; replace: boolean }) {
 }
 
 /** The address after `to` is written from `from` under the provider. */
-async function write(from: string, to: string, replace = true): Promise<URL> {
+async function write(from: string, to: string, how: Write = {}): Promise<URL> {
   render(
     <MemoryRouter initialEntries={[from]}>
       <KeepInboxGroup>
-        <Writer replace={replace} to={to} />
+        <Writer how={how} to={to} />
       </KeepInboxGroup>
     </MemoryRouter>
   );
@@ -53,22 +62,35 @@ describe("KeepInboxGroup", () => {
   });
 
   test("a push that moves only ?item= keeps ?group=priority, as a row opens below 1024 px", async () => {
-    const { searchParams } = await write(
-      "/?group=priority&q=ledger",
-      "/?q=ledger&item=ask-1",
-      false
-    );
+    const { searchParams } = await write("/?group=priority&q=ledger", "/?q=ledger&item=ask-1", {
+      push: true,
+    });
     expect(searchParams.get("group")).toBe("priority");
     expect(searchParams.get("item")).toBe("ask-1");
   });
 
   test("a push that changes another key goes where it says", async () => {
-    const { searchParams } = await write("/?group=priority", "/?q=shard&item=ask-1", false);
+    const { searchParams } = await write("/?group=priority", "/?q=shard&item=ask-1", {
+      push: true,
+    });
     expect(searchParams.get("group")).toBeNull();
   });
 
-  test("a write that leaves out only ?group= is the Needs you grouping, and stands", async () => {
+  test("a push that names no row goes where it says, as the Inbox tab's link", async () => {
+    const { searchParams } = await write("/?group=priority&item=ask-1", "/", { push: true });
+    expect(searchParams.get("group")).toBeNull();
+  });
+
+  test("upstream's write of the same ?item=, which changes only the entry's state, keeps ?group=priority", async () => {
     const { searchParams } = await write("/?group=priority&item=ask-1", "/?item=ask-1");
+    expect(searchParams.get("group")).toBe("priority");
+    expect(searchParams.get("item")).toBe("ask-1");
+  });
+
+  test("the new Inbox's own write goes where it says, as Display's Needs you", async () => {
+    const { searchParams } = await write("/?group=priority&item=ask-1", "/?item=ask-1", {
+      own: true,
+    });
     expect(searchParams.get("group")).toBeNull();
     expect(searchParams.get("item")).toBe("ask-1");
   });

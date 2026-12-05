@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useLocation, useMatch, useNavigate } from "react-router-dom";
 
 import type { InboxListAddress } from "@/data/inbox/list";
+import { useOwnInboxWrite } from "./keep-inbox-group";
 import { type PageAddress, type PageSearch, pageHref, type RoutePath } from "./page-route";
 import { isParamsOf, type ParamsProp, type PathParamName, type PathParams } from "./path";
 import { routerPath } from "./router-path";
@@ -73,12 +74,15 @@ export function useInboxAddress(): InboxListAddress {
  */
 export function useInboxFilter(): (next: InboxListAddress) => void {
   const navigate = useNavigate();
+  const own = useOwnInboxWrite();
   const { search, state } = useLocation();
   return (next) =>
-    navigate(inboxHref(next), {
-      replace: true,
-      state: next.item === inboxAddress(search).item ? (state as unknown) : undefined,
-    });
+    own(() =>
+      navigate(inboxHref(next), {
+        replace: true,
+        state: next.item === inboxAddress(search).item ? (state as unknown) : undefined,
+      })
+    );
 }
 
 /** The address as text, for upstream's helpers that read it. */

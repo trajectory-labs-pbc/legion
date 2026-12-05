@@ -56,18 +56,16 @@ const mounted: { unmount(): void }[] = [];
 afterEach(() => {
   for (const view of mounted.splice(0)) view.unmount();
   addresses.splice(0);
-  searches.splice(0);
 });
 
 /** Each address the page was at, one entry for each move, a move in place included. */
-const addresses: string[] = [];
-/** The same moves, each its whole query. */
-const searches: URLSearchParams[] = [];
+const addresses: URLSearchParams[] = [];
+/** The search text of the last address. */
+const typed = () => addresses.at(-1)?.get("q") ?? "";
 function Where() {
   const { key, search } = useLocation();
   useEffect(() => {
-    addresses.push(new URLSearchParams(search).get("q") ?? "");
-    searches.push(new URLSearchParams(search));
+    addresses.push(new URLSearchParams(search));
   }, [key, search]);
   return null;
 }
@@ -471,6 +469,16 @@ describe("the reading pane", () => {
     expect(screen.queryByLabelText(/^Needs you/)).toBeNull();
   });
 
+  test("INB-16 on ?group=priority a click on the row the pane picked by itself keeps the Priority bands", async () => {
+    at(1440);
+    await draw("/?group=priority");
+    await waitFor(() => document.querySelectorAll('[aria-current="true"]').length === 1);
+    const picked = document.querySelector<HTMLElement>('[aria-current="true"]');
+    await userEvent.click(picked as HTMLElement);
+    expect(addresses.at(-1)?.get("group")).toBe("priority");
+    expect(screen.queryByLabelText(/^Needs you/)).toBeNull();
+  });
+
   /** The part of each row that takes the focus, in the list's order, and the index of the one the
    *  pane shows. */
   const rowFocus = () => [...document.querySelectorAll<HTMLElement>(ROW_FOCUS)];
@@ -605,8 +613,8 @@ describe("the reading pane", () => {
     await screen.findByText("Which release path?");
     await userEvent.click(rowButton("Is the retry fixed?") as HTMLElement);
     await screen.findByRole("region", { name: "Reading pane" });
-    expect(searches.at(-1)?.get("item")).toBeTruthy();
-    expect(searches.at(-1)?.get("group")).toBe("priority");
+    expect(addresses.at(-1)?.get("item")).toBeTruthy();
+    expect(addresses.at(-1)?.get("group")).toBe("priority");
   });
 
   test("INB-304 INB-313 in the list's place Escape in a text box first takes the focus out of it, and the next brings the list back", async () => {
@@ -870,7 +878,7 @@ describe("the search box", () => {
     await userEvent.keyboard("retry");
     await waitFor(() => document.querySelector('[data-inbox-row="mine"]') === null);
     expect(document.querySelector('[data-inbox-row="agents"]')).not.toBeNull();
-    expect(addresses.at(-1)).toBe("retry");
+    expect(typed()).toBe("retry");
   });
 
   test("INB-67 the search box keeps the focus while the window crosses 768 px", async () => {
@@ -891,7 +899,7 @@ describe("the search box", () => {
     await draw("/");
     await userEvent.click(box());
     await userEvent.paste("a".repeat(1001));
-    await waitFor(() => addresses.at(-1)?.length === 1000);
+    await waitFor(() => typed().length === 1000);
     const moves = addresses.length;
     await userEvent.keyboard("b");
     expect(addresses.length).toBe(moves);
@@ -902,9 +910,9 @@ describe("the search box", () => {
     await draw("/");
     await userEvent.click(box());
     await userEvent.keyboard("retry");
-    await waitFor(() => addresses.at(-1) === "retry");
+    await waitFor(() => typed() === "retry");
     pressInBox("Escape");
-    await waitFor(() => addresses.at(-1) === "");
+    await waitFor(() => typed() === "");
     expect(document.activeElement).toBe(box());
     pressInBox("Escape");
     // The search left one row, which the pane then read; it reads it still.
