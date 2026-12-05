@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { api } from "@/upstream/api";
 import type { IssueSummary } from "@/upstream/contract";
+import { projectsQuery } from "@/upstream/queries";
 import { type Read, useRead } from "../read";
 import { CHANGED_READ_EVERY_MS, type OpenIssues, readOpenIssues } from "./store";
 
@@ -37,6 +38,9 @@ export const pinnedIssuesQuery = () => ({
   queryKey: ["issues", "pinned"],
   queryFn: () => api.listIssues({ pinned: true }),
 });
+
+/** The projects, whose names the list shows: the sidebar's read, under its key. */
+export const issueProjectsQuery = projectsQuery;
 
 const keysOf = (rows: readonly IssueSummary[]): ReadonlySet<string> =>
   new Set(rows.map((row) => row.key));

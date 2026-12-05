@@ -1,12 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
-import { projectsQuery } from "@/upstream/queries";
 import type { Read, ShownFault } from "../read";
 import { failedTogether } from "../read-join";
 import { useSession } from "../session";
 import type { IssueSummary } from "./fields";
-import { useOpenIssues, usePinnedIssueKeys } from "./reads";
+import { issueProjectsQuery, useOpenIssues, usePinnedIssueKeys } from "./reads";
 
 /** What the Issues page lists from. */
 export interface IssuesSource {
@@ -61,5 +60,5 @@ const namesOf = (projects: readonly { key: string; name: string }[]) =>
 
 /** Each project's name by its key, once the projects are read: the sidebar's read. */
 export function useProjectNames(): ReadonlyMap<string, string> | undefined {
-  return useQuery({ ...projectsQuery(), select: namesOf }).data;
+  return useQuery({ ...issueProjectsQuery(), select: namesOf }).data;
 }

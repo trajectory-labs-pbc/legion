@@ -1,9 +1,15 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { QueryClient } from "@tanstack/react-query";
+import { http } from "msw";
 import { isValidElement } from "react";
 import { Route, Routes } from "react-router-dom";
+import { issueProjectsQuery, openIssuesKey, pinnedIssuesQuery } from "@/data/issues/reads";
+import type { OpenIssues } from "@/data/issues/store";
+import { sessionKey } from "@/data/session";
 import { inbox } from "@/features/inbox/route";
+import { issues } from "@/features/issues/route";
 import { useAddress } from "@/navigation/hooks";
 import { pageHref, pageRoute } from "@/navigation/page-route";
 import { PageRoutes } from "@/navigation/route-tree";
@@ -21,9 +27,13 @@ import {
 } from "@/upstream/routes";
 
 import { pageAt, renderApp } from "../../tests/app";
+import { issueRow } from "../../tests/issues";
 import { MemoryNavigationProvider } from "../../tests/navigation";
+import { json } from "../../tests/network";
 import { render } from "../../tests/react";
 import { SRC_DIR } from "../../tests/source";
+import { answerRequests } from "../../tests/upstream";
+import { reader } from "../../tests/writes";
 import { pages } from "./routes";
 
 /** The features that have a route file: one for each page. */
@@ -208,6 +218,28 @@ const ADDRESSES = [
   "/pipeline",
   "/nowhere/at/all",
 ];
+
+describe("the Issues page's prefetches", () => {
+  test("read the store, the reader, the pins and the projects under the page's own keys", async () => {
+    answerRequests(
+      http.get("/api/v1/projects", () => json([{ key: "CORE", name: "Core" }])),
+      http.get("/auth/whoami", () => json(reader)),
+      http.get("/api/v1/issues", ({ request }) =>
+        new URL(request.url).searchParams.get("pinned") === "true"
+          ? json([issueRow({ key: "CORE-2" })])
+          : json([issueRow({ key: "CORE-1" }), issueRow({ key: "CORE-2" })])
+      )
+    );
+    const client = new QueryClient();
+    const prefetches = issues.routes.list.prefetch?.({}) ?? [];
+    await Promise.all(prefetches.map((prefetch) => prefetch.start(client)));
+    const store = client.getQueryData<OpenIssues>(openIssuesKey);
+    expect([...(store?.byKey.keys() ?? [])]).toEqual(["CORE-1", "CORE-2"]);
+    expect(client.getQueryData(sessionKey)).toMatchObject({ login: reader.login });
+    expect(client.getQueryData(pinnedIssuesQuery().queryKey)).toHaveLength(1);
+    expect(client.getQueryData(issueProjectsQuery().queryKey)).toHaveLength(1);
+  });
+});
 
 describe("each page's layout", () => {
   test.each(ADDRESSES)("SHL-30 at %s, follows upstream's rules for the frame", (address) => {

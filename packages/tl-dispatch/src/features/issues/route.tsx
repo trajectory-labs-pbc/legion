@@ -1,4 +1,6 @@
-import { issuesPrefetches } from "@/data/prefetch";
+import { issueProjectsQuery, openIssuesQuery, pinnedIssuesQuery } from "@/data/issues/reads";
+import { prefetchOf } from "@/data/prefetch";
+import { sessionQuery } from "@/data/session";
 import { lazyNamed } from "@/loading/lazy-named";
 import { pageRoute } from "@/navigation/page-route";
 import { routes } from "@/navigation/routes";
@@ -15,7 +17,13 @@ export const issues = {
       ...routes.issues.list,
       element: <IssuesPage />,
       layout: { flush: true, fillsViewport: true },
-      prefetch: issuesPrefetches,
+      // The open issues' store, the reader, their pins and the projects' names.
+      prefetch: () => [
+        prefetchOf(openIssuesQuery()),
+        prefetchOf(sessionQuery()),
+        prefetchOf(pinnedIssuesQuery()),
+        prefetchOf(issueProjectsQuery()),
+      ],
     }),
   },
   // Upstream has no such page.

@@ -5,10 +5,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
-import { projectsQuery } from "@/upstream/queries";
-import { openIssuesQuery, pinnedIssuesQuery } from "./issues/reads";
-import { sessionQuery } from "./session";
-
 /** The client a prefetch starts its read on. */
 export type PrefetchClient = Pick<QueryClient, "prefetchQuery">;
 
@@ -18,15 +14,6 @@ export function prefetchOf<TQueryFnData, TError, TData, TQueryKey extends QueryK
 ): { start(client: PrefetchClient): Promise<void> } {
   return { start: (client) => client.prefetchQuery(options) };
 }
-
-/** The Issues page's first reads: the open issues' store, the reader, their pins and the
- *  projects' names. */
-export const issuesPrefetches = () => [
-  prefetchOf(openIssuesQuery()),
-  prefetchOf(sessionQuery()),
-  prefetchOf(pinnedIssuesQuery()),
-  prefetchOf(projectsQuery()),
-];
 
 /** The app's client, on which a link starts its page's prefetches. */
 export function usePrefetchClient(): PrefetchClient {

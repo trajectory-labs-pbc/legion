@@ -126,6 +126,8 @@ export const EAGER: Readonly<Record<string, string>> = {
 export const ROUTE_IMPORTS: Readonly<Record<string, string>> = {
   "src/navigation": "the route's addresses, pageRoute and Redirect",
   "src/data/prefetch.ts": "prefetchOf, which starts the page's first reads",
+  "src/data/issues/reads.ts": "the Issues page's first reads: the open issues, the pins, projects",
+  "src/data/session.ts": "sessionQuery, the reader's first read, which only that file names",
   "src/loading/lazy-named.ts": "the lazy element of the page",
   "src/upstream/queries.ts": "the page's first reads",
   "src/upstream/widgets/live-views.tsx": "LiveViewRoute draws nothing: the shell mounts live views",
