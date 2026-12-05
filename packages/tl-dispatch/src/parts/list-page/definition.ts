@@ -5,14 +5,30 @@ import type { Read, ShownFault } from "@/data/read";
 import type { RoutePath } from "@/navigation/page-route";
 import type { BandGroup } from "@/parts/list";
 
+export interface ListKeys {
+  filter: string;
+  view: string;
+  grouping: string;
+  order: string;
+}
+
+export type ListSearchKey = "view" | "group" | "order";
+
 /** As the address writes it: a view, a group or an order the list does not know is kept, so the
  *  page can name it. */
-export interface ListAddress<FilterKey extends string = string> {
+export interface ListAddress<Filter extends string> {
   readonly view: string;
-  readonly filters: Readonly<Record<FilterKey, readonly string[]>>;
+  readonly filters: ReadonlyMap<Filter, readonly string[]>;
   /** None takes the view's grouping, and the first order. */
   readonly group: string | undefined;
   readonly order: string | undefined;
+}
+
+/** What the list draws for an address, each a key of the list. */
+export interface Resolved<Keys extends ListKeys> {
+  view: Keys["view"];
+  grouping: Keys["grouping"];
+  order: Keys["order"];
 }
 
 export interface ListSource<Row, Context> {
@@ -43,13 +59,13 @@ export interface ListOrder<Row> {
   compare: (a: Row, b: Row) => number;
 }
 
-export interface ViewDefaults<FilterKey extends string, Grouping extends string> {
+export interface ViewDefaults<Filter extends string, Grouping extends string> {
   label: string;
-  filters: Partial<Record<FilterKey, readonly string[]>>;
+  filters: Partial<Record<Filter, readonly string[]>>;
   group: Grouping;
 }
 
-export interface RowScope<Context, Grouping extends string = string> {
+export interface RowScope<Context, Grouping extends string> {
   context: Context;
   grouping: Grouping;
   now: number;
@@ -67,42 +83,26 @@ export interface ListWords {
   noMatch: { title: string; description: string };
 }
 
-type ListKey = "view" | "group" | "order";
-
-export interface ListDefinition<
-  Row,
-  Context,
-  Search extends string,
-  View extends string,
-  Grouping extends string,
-> {
-  route: RoutePath<string, Search> & ([ListKey] extends [Search] ? unknown : never);
-  useSource: (address: ListAddress<Exclude<Search, ListKey>>) => ListSource<Row, Context>;
+/** `NoInfer` marks where a key is used, not declared: the keys come from the route, `views`,
+ *  `groupings` and `orders` alone, so a wrong use fails where it is written. */
+export interface ListDefinition<Row, Context, Keys extends ListKeys> {
+  route: RoutePath<string, ListSearchKey | Keys["filter"]>;
   rowKey: (row: Row) => string;
   rowLink: (row: Row) => ReactElement;
   /** The first is the view of an address that names none, or one the list does not know. */
-  views: Record<View, ViewDefaults<Exclude<Search, ListKey>, NoInfer<Grouping>>>;
+  views: Record<Keys["view"], ViewDefaults<NoInfer<Keys["filter"]>, NoInfer<Keys["grouping"]>>>;
   /** The view a bare address opens. */
-  home: NoInfer<View>;
+  home: NoInfer<Keys["view"]>;
   /** In the picker's order. */
-  filters: Record<Exclude<Search, ListKey>, ListFilter<Row, Context>>;
-  groupings: Record<Grouping, ListGrouping<Row, Context>>;
+  filters: Record<NoInfer<Keys["filter"]>, ListFilter<Row, Context>>;
+  groupings: Record<Keys["grouping"], ListGrouping<Row, Context>>;
   /** The first is the default. */
-  orders: Record<string, ListOrder<Row>>;
-  row: (row: Row, scope: RowScope<Context, NoInfer<Grouping>>) => RowParts;
+  orders: Record<Keys["order"], ListOrder<Row>>;
+  row: (row: Row, scope: RowScope<Context, NoInfer<Keys["grouping"]>>) => RowParts;
   words: ListWords;
 }
 
-// Methods, not properties: a method's parameter takes a definition's narrower keys, where a
-// property's would refuse them.
-export type WideDefinition<Row, Context> = Omit<
-  ListDefinition<Row, Context, string, string, string>,
-  "useSource" | "row"
-> & {
-  useSource(address: ListAddress): ListSource<Row, Context>;
-  row(row: Row, scope: RowScope<Context>): RowParts;
-};
-
-export type List<Row, Context> = WideDefinition<Row, Context> & {
-  RowView: ComponentType<{ row: Row; scope: RowScope<Context> }>;
-};
+export interface List<Row, Context, Keys extends ListKeys>
+  extends ListDefinition<Row, Context, Keys> {
+  RowView: ComponentType<{ row: Row; scope: RowScope<Context, Keys["grouping"]> }>;
+}

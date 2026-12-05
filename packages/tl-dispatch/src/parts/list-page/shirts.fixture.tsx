@@ -16,7 +16,7 @@ export const SHIRT_ROWS: readonly Shirt[] = [
 
 export const drawnShirts: string[] = [];
 
-const READY = {
+export const SHIRTS_SOURCE = {
   read: { state: "ready", data: { rows: SHIRT_ROWS, now: 0 }, refreshError: undefined },
   context: undefined,
   refreshFault: undefined,
@@ -26,7 +26,6 @@ const route = routePath({ path: "/shirts", search: ["view", "size", "group", "or
 
 export const SHIRTS = defineList<Shirt, undefined>()({
   route,
-  useSource: () => READY,
   rowKey: (shirt) => shirt.id,
   rowLink: () => <PageLink page={route} />,
   views: {

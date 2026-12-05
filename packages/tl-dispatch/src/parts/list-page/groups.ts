@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { BandGroup } from "@/parts/list";
-import { entryOf } from "./address";
-import type { List, ListGrouping } from "./definition";
+import type { ListGrouping, ListOrder } from "./definition";
 
 export const byName = (keys: readonly string[]) => [...keys].sort((a, b) => a.localeCompare(b));
 
@@ -45,18 +44,21 @@ export const flat = <Row>(): ListGrouping<Row, unknown> => ({
   groups: (rows) => (rows.length === 0 ? [] : [{ key: "all", label: undefined, rows }]),
 });
 
-export const orderedRows = <Row, Context>(
-  list: List<Row, Context>,
+export const orderedRows = <Row, Order extends string>(
+  list: { orders: Record<Order, ListOrder<Row>> },
   rows: readonly Row[],
-  order: string
-): readonly Row[] => [...rows].sort(entryOf(list.orders, order, "order").compare);
+  order: Order
+): readonly Row[] => [...rows].sort(list.orders[order].compare);
 
 /** A group's key leads with its grouping, so a fold never meets a group of another grouping. */
-export const groupsOf = <Row, Context>(
-  list: List<Row, Context>,
+export const groupsOf = <Row, Context, Grouping extends string, Order extends string>(
+  list: {
+    groupings: Record<Grouping, ListGrouping<Row, Context>>;
+    orders: Record<Order, ListOrder<Row>>;
+  },
   rows: readonly Row[],
-  { grouping, order, context }: { grouping: string; order: string; context: Context }
+  { grouping, order, context }: { grouping: Grouping; order: Order; context: Context }
 ): readonly BandGroup<Row>[] =>
-  entryOf(list.groupings, grouping, "grouping")
+  list.groupings[grouping]
     .groups(orderedRows(list, rows, order), context)
     .map((group) => ({ ...group, key: `${grouping}:${group.key}` }));

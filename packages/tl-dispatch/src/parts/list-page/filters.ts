@@ -1,6 +1,8 @@
 import { type PickerFilter, pickerFilter } from "@legion/ui/lib/filters";
 
-import type { List, ListAddress } from "./definition";
+import { chosenOf } from "./address";
+import type { ListAddress, ListFilter } from "./definition";
+import { keysOf } from "./keys";
 
 export const sortedValues = (values: Iterable<string>): string[] =>
   [...new Set(values)].sort((a, b) => a.localeCompare(b));
@@ -18,22 +20,25 @@ function countValues<Row>(
   return counts;
 }
 
-export function pickerFilters<Row, Context>(
-  list: List<Row, Context>,
+export type ListPicker<Row, Filter extends string> = PickerFilter<ListAddress<Filter>, Row, Filter>;
+
+export function pickerFilters<Row, Context, Filter extends string>(
+  list: { filters: Record<Filter, ListFilter<Row, Context>> },
   context: Context
-): PickerFilter<ListAddress, Row>[] {
-  return Object.entries(list.filters).map(([key, filter]) => {
+): ListPicker<Row, Filter>[] {
+  return keysOf(list.filters).map((key) => {
+    const filter = list.filters[key];
     const valuesOf = (row: Row) => filter.valuesOf(row, context);
-    return pickerFilter<ListAddress, Row>({
+    return pickerFilter<ListAddress<Filter>, Row, Filter>({
       key,
       label: filter.label,
-      chosen: (address) => address.filters[key],
+      chosen: (address) => chosenOf(address, key),
       withChosen: (address, chosen) => ({
         ...address,
-        filters: { ...address.filters, [key]: chosen },
+        filters: new Map(address.filters).set(key, chosen),
       }),
       keeps: (row, address) => {
-        const chosen = address.filters[key];
+        const chosen = chosenOf(address, key);
         return chosen.length === 0 || valuesOf(row).some((value) => chosen.includes(value));
       },
       counts: (rows, counted) => countValues(rows, counted, valuesOf),

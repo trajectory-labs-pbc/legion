@@ -12,7 +12,7 @@ import {
   priorityValue,
   statusText,
 } from "@/data/issues/fields";
-import { type IssuesContext, useIssuesSource } from "@/data/issues/list";
+import type { IssuesContext } from "@/data/issues/list";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
 import { defineList, sortedValues } from "@/parts/list-page";
@@ -26,7 +26,6 @@ const rank = (issue: IssueSummary) => priorityOf(issue) ?? Number.POSITIVE_INFIN
 
 export const ISSUES = defineList<IssueSummary, IssuesContext>()({
   route: routes.issues.list,
-  useSource: useIssuesSource,
   rowKey: (issue) => issue.key,
   rowLink: (issue) => <PageLink page={routes.issue.issue} params={{ key: issue.key }} />,
   views: {

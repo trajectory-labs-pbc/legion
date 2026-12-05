@@ -27,15 +27,11 @@ const NO_ISSUES: readonly IssueSummary[] = [];
 const namesOf = (projects: readonly { key: string; name: string }[]) =>
   new Map(projects.map((project) => [project.key, project.name]));
 
-export function useIssuesSource({
-  filters,
-}: {
-  filters: { readonly pinned: readonly string[] };
-}): IssuesSource {
+export function useIssuesSource({ byPins }: { byPins: boolean }): IssuesSource {
   const store = useOpenIssues();
   const session = useSession();
-  // The sidebar reads the pins whatever the view. They count here only under the pinned filter,
-  // so a move to Pinned waits for them and a view without it never fails on them.
+  // The sidebar reads the pins whatever the view. They count here only under `byPins`, the
+  // pinned filter, so a move to Pinned waits for them and a view without it never fails on them.
   const pins = usePinnedIssueKeys({ enabled: true });
   const projects = useQuery({ ...issueProjectsQuery(), select: namesOf }).data;
   const byKey = store.state === "ready" ? store.data.byKey : undefined;
@@ -47,7 +43,6 @@ export function useIssuesSource({
     [me, pinned, projects]
   );
   const refreshFault = store.state === "ready" ? store.refreshFault : undefined;
-  const byPins = filters.pinned.length > 0;
   const reads: readonly Read<unknown>[] = byPins ? [store, session, pins] : [store, session];
   const failed = failedTogether(reads);
   if (failed !== undefined) return { read: failed, context, refreshFault };

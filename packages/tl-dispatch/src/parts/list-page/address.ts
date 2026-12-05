@@ -1,96 +1,117 @@
 import type { PageSearchInput } from "@/navigation/page-route";
-import type { List, ListAddress } from "./definition";
+import type { ListAddress, ListSearchKey } from "./definition";
+import { firstKey, isKey, keysOf } from "./keys";
 
-const isKey = (record: object, key: string | undefined): key is string =>
-  key !== undefined && Object.hasOwn(record, key);
+type Values = readonly string[];
 
-export function entryOf<T>(record: Readonly<Record<string, T>>, key: string, what: string): T {
-  if (!Object.hasOwn(record, key)) throw new Error(`the list has no ${what} "${key}"`);
-  return record[key];
+export interface ViewFilters<View extends string, Filter extends string> {
+  views: Record<View, { filters: Partial<Record<Filter, Values>> }>;
+  filters: Record<Filter, unknown>;
 }
 
-function firstKey(record: object, what: string): string {
-  const [first] = Object.keys(record);
-  if (first === undefined) throw new Error(`a list with no ${what}`);
-  return first;
+// The map's type cannot say that it holds every key of the list.
+export function chosenOf<Filter extends string>(
+  address: Pick<ListAddress<Filter>, "filters">,
+  filter: Filter
+): Values {
+  const chosen = address.filters.get(filter);
+  if (chosen === undefined) throw new Error(`the address has no filter "${filter}"`);
+  return chosen;
 }
 
-export function viewAddress<Row, Context>(list: List<Row, Context>, view: string): ListAddress {
-  const own = entryOf(list.views, view, "view").filters;
-  const filters: Record<string, readonly string[]> = {};
-  for (const key of Object.keys(list.filters)) filters[key] = own[key] ?? [];
+export function viewAddress<View extends string, Filter extends string>(
+  list: ViewFilters<View, Filter>,
+  view: View
+): ListAddress<Filter> {
+  const own = list.views[view].filters;
+  // A view names only the filters it sets.
+  const filters = new Map(keysOf(list.filters).map((key) => [key, own[key] ?? []] as const));
   return { view, filters, group: undefined, order: undefined };
 }
 
 /** None for a bare address, which opens the home view. */
-export function readAddress<Row, Context>(
-  list: List<Row, Context>,
-  all: (key: string) => readonly string[]
-): ListAddress | undefined {
-  const keys = ["view", "group", "order", ...Object.keys(list.filters)];
+export function readAddress<Filter extends string>(
+  list: { views: Record<string, unknown>; filters: Record<Filter, unknown> },
+  all: (key: ListSearchKey | Filter) => Values
+): ListAddress<Filter> | undefined {
+  const filters = keysOf(list.filters);
+  const keys: readonly (ListSearchKey | Filter)[] = ["view", "group", "order", ...filters];
   if (keys.every((key) => all(key).length === 0)) return undefined;
   const [view] = all("view");
-  const filters: Record<string, readonly string[]> = {};
-  for (const key of Object.keys(list.filters)) filters[key] = all(key);
   return {
     view: view ?? firstKey(list.views, "view"),
-    filters,
+    filters: new Map(filters.map((key) => [key, all(key)] as const)),
     group: all("group")[0],
     order: all("order")[0],
   };
 }
 
-export const addressSearch = (address: ListAddress): PageSearchInput<string> => ({
+export const addressSearch = <Filter extends string>(
+  address: ListAddress<Filter>
+): PageSearchInput<ListSearchKey | Filter> => ({
   view: address.view,
-  ...address.filters,
+  ...Object.fromEntries(address.filters),
   group: address.group,
   order: address.order,
 });
 
-export const shownView = <Row, Context>(list: List<Row, Context>, address: ListAddress): string =>
-  isKey(list.views, address.view) ? address.view : firstKey(list.views, "view");
-
-export const shownGrouping = <Row, Context>(
-  list: List<Row, Context>,
-  address: ListAddress
-): string =>
-  isKey(list.groupings, address.group)
-    ? address.group
-    : entryOf(list.views, shownView(list, address), "view").group;
-
-export const shownOrder = <Row, Context>(list: List<Row, Context>, address: ListAddress): string =>
-  isKey(list.orders, address.order) ? address.order : firstKey(list.orders, "order");
-
-const sameValues = (a: readonly string[], b: readonly string[]) =>
-  a.length === b.length && a.every((value) => b.includes(value));
-
-export function viewFiltersShown<Row, Context>(
-  list: List<Row, Context>,
-  address: ListAddress
-): boolean {
-  const own = viewAddress(list, shownView(list, address)).filters;
-  return Object.keys(list.filters).every((key) => sameValues(address.filters[key], own[key]));
+/** What the list draws for an address: the first view for one it does not know, the view's
+ *  grouping and the first order for none or an unknown one. */
+export function resolve<View extends string, Grouping extends string, Order extends string>(
+  list: {
+    views: Record<View, { group: Grouping }>;
+    groupings: Record<Grouping, unknown>;
+    orders: Record<Order, unknown>;
+  },
+  { view: written, group, order }: Pick<ListAddress<never>, "view" | "group" | "order">
+): { view: View; grouping: Grouping; order: Order } {
+  const view = isKey(list.views, written) ? written : firstKey(list.views, "view");
+  return {
+    view,
+    grouping: group !== undefined && isKey(list.groupings, group) ? group : list.views[view].group,
+    order:
+      order !== undefined && isKey(list.orders, order) ? order : firstKey(list.orders, "order"),
+  };
 }
 
-export const withViewFilters = <Row, Context>(
-  list: List<Row, Context>,
-  address: ListAddress
-): ListAddress => ({ ...address, filters: viewAddress(list, shownView(list, address)).filters });
+const sameValues = (a: Values, b: Values) =>
+  a.length === b.length && a.every((value) => b.includes(value));
 
-export function unknownValues<Row, Context>(
-  list: List<Row, Context>,
-  address: ListAddress,
+export function viewFiltersShown<View extends string, Filter extends string>(
+  list: ViewFilters<View, Filter>,
+  view: View,
+  address: ListAddress<Filter>
+): boolean {
+  const own = viewAddress(list, view);
+  return keysOf(list.filters).every((key) =>
+    sameValues(chosenOf(address, key), chosenOf(own, key))
+  );
+}
+
+export const withViewFilters = <View extends string, Filter extends string>(
+  list: ViewFilters<View, Filter>,
+  view: View,
+  address: ListAddress<Filter>
+): ListAddress<Filter> => ({ ...address, filters: viewAddress(list, view).filters });
+
+export function unknownValues<Context, Filter extends string>(
+  list: {
+    views: Record<string, unknown>;
+    filters: Record<Filter, { known: (value: string, context: Context) => boolean }>;
+    groupings: Record<string, unknown>;
+    orders: Record<string, unknown>;
+  },
+  address: ListAddress<Filter>,
   context: Context
-): readonly string[] {
-  const named = (field: string, values: readonly string[]) =>
-    values.map((value) => `${field} "${value}"`);
+): Values {
+  const named = (field: string, values: Values) => values.map((value) => `${field} "${value}"`);
   const { view, group, order } = address;
   return [
     ...named("view", isKey(list.views, view) ? [] : [view]),
-    ...Object.entries(list.filters).flatMap(([key, filter]) =>
+    ...keysOf(list.filters).flatMap((key) =>
       named(
         key,
-        address.filters[key].filter((value) => !filter.known(value, context))
+        chosenOf(address, key).filter((value) => !list.filters[key].known(value, context))
       )
     ),
     ...named("group", group === undefined || isKey(list.groupings, group) ? [] : [group]),

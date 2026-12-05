@@ -1,46 +1,30 @@
 import { keepsRow } from "@legion/ui/lib/filters";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo } from "react";
 
 import type { ShownFault } from "@/data/read";
-import { usePageNavigate, usePageSearchAll } from "@/navigation/hooks";
 import type { PageSearchInput } from "@/navigation/page-route";
-import {
-  type BandGroup,
-  type Folds,
-  type HeldRead,
-  type ListBands,
-  useHeldRead,
-  useListBands,
-} from "@/parts/list";
+import { type BandGroup, type HeldRead, type ListBands, useListBands } from "@/parts/list";
 import { useDocumentTitle } from "@/upstream/shell";
-import {
-  addressSearch,
-  entryOf,
-  readAddress,
-  shownGrouping,
-  shownOrder,
-  shownView,
-  unknownValues,
-  viewAddress,
-  viewFiltersShown,
-} from "./address";
-import type { List, ListAddress, RowScope } from "./definition";
+import { addressSearch, unknownValues, viewAddress, viewFiltersShown } from "./address";
+import type { List, ListKeys, ListSearchKey, ListSource, RowScope } from "./definition";
 import { pickerFilters } from "./filters";
 import { groupsOf } from "./groups";
+import { useFolds } from "./use-folds";
+import { useKeptRows } from "./use-kept-rows";
 import { type ListBar, useListBar } from "./use-list-bar";
+import type { ListRoute } from "./use-list-route";
 
-export interface ListPage<Row, Context> {
-  list: List<Row, Context>;
-  /** On a bare address, the home view's search, which the page moves to. */
-  redirect: PageSearchInput<string> | undefined;
+export interface ListPage<Row, Context, Keys extends ListKeys> {
+  list: List<Row, Context, Keys>;
+  redirect: ListRoute<Keys>["redirect"];
   title: string;
   bar: ListBar;
   unknown: readonly string[];
-  viewSearch: PageSearchInput<string>;
+  viewSearch: PageSearchInput<ListSearchKey | Keys["filter"]>;
   read: HeldRead<unknown>;
   refreshFault: ShownFault | undefined;
   /** None before the first answer and for a failure; while a read is out, what was last drawn. */
-  shown: { rows: readonly Row[]; scope: RowScope<Context> } | undefined;
+  shown: { rows: readonly Row[]; scope: RowScope<Context, Keys["grouping"]> } | undefined;
   bands: ListBands<Row>;
   /** Filters beyond the view's own are on, so an empty list offers Clear filters. */
   filtered: boolean;
@@ -49,40 +33,14 @@ export interface ListPage<Row, Context> {
 const NO_ROWS: readonly never[] = [];
 const NO_GROUPS: readonly BandGroup<never>[] = [];
 
-// `drawn` is undefined for what is not kept, a failure or an empty list, so a later load shows
-// its skeleton.
-function useLastDrawn<T>(loading: boolean, drawn: T | undefined): T | undefined {
-  const [last, setLast] = useState<T | undefined>(undefined);
-  const next = loading ? last : drawn;
-  if (next !== last) setLast(next);
-  return next;
-}
-
-function useFolds(): Folds {
-  const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
-  const toggle = useCallback(
-    (key: string) =>
-      setFolded((current) => {
-        const next = new Set(current);
-        if (!next.delete(key)) next.add(key);
-        return next;
-      }),
-    []
-  );
-  return [folded, toggle];
-}
-
-export function useListPage<Row, Context>(list: List<Row, Context>): ListPage<Row, Context> {
+export function useListPage<Row, Context, Keys extends ListKeys>(
+  list: List<Row, Context, Keys>,
+  route: ListRoute<Keys>,
+  { read, context, refreshFault }: ListSource<Row, Context>
+): ListPage<Row, Context, Keys> {
   useDocumentTitle(`${list.words.title} · Dispatch`);
-  const all = usePageSearchAll(list.route);
-  const written = useMemo(() => readAddress(list, all), [list, all]);
-  const address = useMemo(() => written ?? viewAddress(list, list.home), [written, list]);
-  const navigate = usePageNavigate();
-  const write = useCallback(
-    (next: ListAddress) => navigate(list.route, { search: addressSearch(next), replace: true }),
-    [navigate, list]
-  );
-  const { read, context, refreshFault } = list.useSource(address);
+  const { address } = route;
+  const { view, grouping, order } = route.resolved;
   const ready = read.state === "ready" ? read.data : undefined;
   const candidates = ready?.rows ?? NO_ROWS;
   const now = ready?.now;
@@ -91,9 +49,6 @@ export function useListPage<Row, Context>(list: List<Row, Context>): ListPage<Ro
     () => candidates.filter((row) => keepsRow(filters, row, address)),
     [candidates, filters, address]
   );
-  const view = shownView(list, address);
-  const grouping = shownGrouping(list, address);
-  const order = shownOrder(list, address);
   const groups = useMemo(
     () => groupsOf(list, rows, { grouping, order, context }),
     [list, rows, grouping, order, context]
@@ -107,24 +62,19 @@ export function useListPage<Row, Context>(list: List<Row, Context>): ListPage<Ro
     () => (scope === undefined ? undefined : { rows, groups, scope }),
     [scope, rows, groups]
   );
-  const loading = read.state === "loading";
-  // While a read the new address needs is out, the list keeps the rows it drew: it shows no
-  // failure and no empty state for an answer it does not have yet.
-  const kept = useLastDrawn(loading, live !== undefined && live.rows.length > 0 ? live : undefined);
-  const shown = loading ? kept : live;
+  const kept = useKeptRows(read, live);
+  const filtered = !viewFiltersShown(list, view, address);
   return {
     list,
-    redirect: written === undefined ? addressSearch(address) : undefined,
-    title: entryOf(list.views, view, "view").label,
-    bar: useListBar({ list, address, filters, rows: candidates, write }),
+    redirect: route.redirect,
+    title: list.views[view].label,
+    bar: useListBar({ list, route, filters, rows: candidates, filtered }),
     unknown: unknownValues(list, address, context),
     viewSearch: addressSearch(viewAddress(list, view)),
-    read: useHeldRead<unknown>(
-      loading && kept !== undefined ? { state: "ready", data: kept, refreshError: undefined } : read
-    ),
+    read: kept.read,
     refreshFault,
-    shown,
-    bands: useListBands(shown?.groups ?? NO_GROUPS, { folds: useFolds() }),
-    filtered: !viewFiltersShown(list, address),
+    shown: kept.shown,
+    bands: useListBands(kept.shown?.groups ?? NO_GROUPS, { folds: useFolds() }),
+    filtered,
   };
 }

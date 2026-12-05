@@ -3,17 +3,14 @@ import { keepsRow, type PickerFilter, pickerValues } from "@legion/ui/lib/filter
 
 import type { IssueSummary } from "@/data/issues/fields";
 import type { IssuesContext } from "@/data/issues/list";
-import {
-  groupsOf,
-  type ListAddress,
-  orderedRows,
-  pickerFilters,
-  viewAddress as viewAddressOf,
-} from "@/parts/list-page";
-import { issueRow } from "../../../tests/issues";
-import { mount } from "../../../tests/mount";
-import type { IssuesGrouping } from "./groups";
-import { ISSUES } from "./list";
+import type { IssuesGrouping } from "@/features/issues/groups";
+import { ISSUES } from "@/features/issues/list";
+import { viewAddress as viewAddressOf } from "@/parts/list-page/address";
+import type { ListAddress } from "@/parts/list-page/definition";
+import { pickerFilters } from "@/parts/list-page/filters";
+import { groupsOf, orderedRows } from "@/parts/list-page/groups";
+import { issueRow } from "./issues";
+import { mount } from "./mount";
 
 const ME_LOGIN = "reader";
 const context: IssuesContext = {
@@ -22,17 +19,19 @@ const context: IssuesContext = {
   projects: undefined,
   projectName: (key: string) => ({ CORE: "Core", WEB: "Web" })[key] ?? key,
 };
-type IssuesAddress = ListAddress;
+type Filter = keyof typeof ISSUES.filters;
+type Order = keyof typeof ISSUES.orders;
+type IssuesAddress = ListAddress<Filter>;
 const issuesFilters = (context: IssuesContext) => pickerFilters(ISSUES, context);
 const filteredIssues = (
   rows: readonly IssueSummary[],
   address: IssuesAddress,
-  filters: readonly PickerFilter<IssuesAddress, IssueSummary>[]
+  filters: readonly PickerFilter<IssuesAddress, IssueSummary, Filter>[]
 ) => rows.filter((row) => keepsRow(filters, row, address));
-const viewAddress = (view: string) => viewAddressOf(ISSUES, view);
-const groupIssues = (rows: readonly IssueSummary[], grouping: IssuesGrouping, order: string) =>
+const viewAddress = (view: keyof typeof ISSUES.views) => viewAddressOf(ISSUES, view);
+const groupIssues = (rows: readonly IssueSummary[], grouping: IssuesGrouping, order: Order) =>
   groupsOf(ISSUES, rows, { grouping, order, context });
-const orderIssues = (rows: readonly IssueSummary[], order: string) =>
+const orderIssues = (rows: readonly IssueSummary[], order: Order) =>
   orderedRows(ISSUES, rows, order);
 const filters = issuesFilters(context);
 
@@ -46,10 +45,14 @@ const ROWS = [
 
 const keys = (rows: readonly { key: string }[]) => rows.map((row) => row.key);
 const shown = (address: IssuesAddress) => keys(filteredIssues(ROWS, address, filters));
-const withFilters = (filters: IssuesAddress["filters"], view = viewAddress("all")) => ({
-  ...view,
-  filters: { ...view.filters, ...filters },
-});
+const withFilters = (
+  chosen: Partial<Record<Filter, readonly string[]>>,
+  view = viewAddress("all")
+) =>
+  filters.reduce((address, filter) => {
+    const values = chosen[filter.key];
+    return values === undefined ? address : filter.withChosen(address, values);
+  }, view);
 
 describe("the Issues page's filters", () => {
   test("R4 a filter's values are alternatives, and a row matches every filter", () => {

@@ -2,22 +2,23 @@ import { GroupHeader } from "@legion/ui/blocks/group-header";
 import { EmptyState } from "@legion/ui/blocks/states";
 import { Alert, AlertAction, AlertTitle } from "@legion/ui/ui/alert";
 import { Button } from "@legion/ui/ui/button";
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 
 import { CommandButton } from "@/commands/command-button";
 import { ReadFailure } from "@/data/read-failure";
 import { PageLink, Redirect } from "@/navigation/page-link";
-import { List, ListBoundary, type ListGroup } from "@/parts/list";
+import type { PageSearchInput, RoutePath } from "@/navigation/page-route";
+import { List, type ListBands, ListBoundary, type ListGroup } from "@/parts/list";
 import { ViewHeader } from "@/parts/view-header";
-import type { RowScope } from "./definition";
+import type { ListKeys, ListWords } from "./definition";
 import { ListSkeleton } from "./list-skeleton";
 import type { ListPage } from "./use-list-page";
 
-function ListEmpty<Row, Context>({
+function ListEmpty({
   page: { list, title, filtered },
   icon,
 }: {
-  page: ListPage<Row, Context>;
+  page: { list: { words: ListWords }; title: string; filtered: boolean };
   icon: ReactNode;
 }): ReactNode {
   const { empty, noMatch } = list.words;
@@ -33,10 +34,14 @@ function ListEmpty<Row, Context>({
   );
 }
 
-function UnknownValues<Row, Context>({
+function UnknownValues<Search extends string>({
   page: { list, unknown, viewSearch },
 }: {
-  page: ListPage<Row, Context>;
+  page: {
+    list: { route: RoutePath<string, Search> };
+    unknown: readonly string[];
+    viewSearch: PageSearchInput<Search>;
+  };
 }): ReactNode {
   return (
     <div className="px-3 pt-3">
@@ -57,15 +62,22 @@ function UnknownValues<Row, Context>({
   );
 }
 
-function ListGroups<Row, Context>({
+function ListGroups<Row, Scope>({
   page: {
     list,
     bands: { bands, toggleFold, showMore },
   },
   scope,
 }: {
-  page: ListPage<Row, Context>;
-  scope: RowScope<Context>;
+  page: {
+    list: {
+      rowKey: (row: Row) => string;
+      RowView: ComponentType<{ row: Row; scope: Scope }>;
+      words: ListWords;
+    };
+    bands: ListBands<Row>;
+  };
+  scope: Scope;
 }): ReactNode {
   const groups = bands.map(
     ({ group, open, drawn, more }): ListGroup => ({
@@ -93,11 +105,11 @@ function ListGroups<Row, Context>({
   );
 }
 
-export function ListPageView<Row, Context>({
+export function ListPageView<Row, Context, Keys extends ListKeys>({
   page,
   icon,
 }: {
-  page: ListPage<Row, Context>;
+  page: ListPage<Row, Context, Keys>;
   icon: ReactNode;
 }): ReactNode {
   const { list, shown } = page;
