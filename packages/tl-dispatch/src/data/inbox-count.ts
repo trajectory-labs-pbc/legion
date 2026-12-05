@@ -5,16 +5,14 @@ import { useReadFailure } from "./read-failure";
 import { isPerson, useAskSessionAgain, useSession } from "./session";
 import type { ShellRead } from "./shell-read";
 
-/** What the Inbox's number is made of. */
 export interface InboxCount {
   readonly waiting: number;
   readonly unread: number;
 }
 
 /**
- * What waits on the reader, and for a person the unread threads. It reads the inbox, the
- * session, the credential requests and, for a person, the unread threads, and gives no count until
- * all of them have answered, so a failed read never leaves another count in its place.
+ * Gives no count until every read it needs has answered, so a failed read never leaves another
+ * count in its place.
  */
 export function useInboxCount(): ShellRead<InboxCount> {
   const inbox = useQuery(inboxQuery());

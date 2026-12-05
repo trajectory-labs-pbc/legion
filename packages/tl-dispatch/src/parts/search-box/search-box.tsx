@@ -20,7 +20,6 @@ const useSearchBoxActions = defineActions(
     onLeave: () => void;
   }) => ({
     "focus-search": { run: () => box.current?.focus() },
-    // Escape first clears the text, then leaves the box (R9).
     "leave-search": {
       when: () => box.current !== null && document.activeElement === box.current,
       run: () => (text === "" ? onLeave() : onType("")),
@@ -28,10 +27,6 @@ const useSearchBoxActions = defineActions(
   })
 );
 
-/**
- * A list's search box: `/` moves the focus to it, and Escape in it clears the text, then calls
- * `onLeave`. `text` is what the list is searched by; `onType` gets each change as typed.
- */
 export function SearchBox({
   text,
   onType,

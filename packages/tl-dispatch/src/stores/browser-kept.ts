@@ -16,7 +16,6 @@ export const browserStorage = <S>() =>
     removeItem: (key) => window.localStorage.removeItem(key),
   }));
 
-/** The part of a `persist` store that another tab's change reaches. */
 interface KeptStore {
   persist: { getOptions: () => { name?: string }; rehydrate: () => Promise<void> | void };
 }

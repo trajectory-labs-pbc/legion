@@ -1,13 +1,10 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 
-/** A modifier pressed alone, as at the start of a shortcut. */
 const MODIFIERS = new Set(["Alt", "Control", "Meta", "Shift"]);
 
 /**
- * While `active`, the reader's next key or click anywhere on the page calls `onPress`, before
- * the key or the click does its own work, which it still does: what a line said for the moment
- * the reader came back to ends there. A click, not a press, so the line goes after the click
- * has found its row; a modifier alone is no key. The last render's `onPress` runs.
+ * `onPress` ends what a line said for the moment the reader came back to. A click, not a press,
+ * so the line goes after the click has found its row; a modifier alone is no key.
  */
 export function useNextPress(active: boolean, onPress: () => void): void {
   const latest = useRef(onPress);

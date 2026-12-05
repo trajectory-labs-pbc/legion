@@ -1,6 +1,6 @@
 import { type CatalogCommand, type CommandSpec, runCommand } from "./schema";
 
-/** A mounted command as a surface shows it. A new object only when the label or the gate moves. */
+/** A new object only when the label or the gate moves. */
 export interface CommandView {
   readonly command: CatalogCommand;
   readonly label: string;
@@ -8,12 +8,9 @@ export interface CommandView {
 }
 
 export interface CommandStore {
-  /** Holds the command while its context is mounted; a second holder of one id throws. */
   register(spec: CommandSpec): () => void;
-  /** Takes the spec of the last commit, so a run sees the state it was drawn with. */
   update(spec: CommandSpec): void;
   view(id: string): CommandView | undefined;
-  /** Runs a mounted command through its gate, as its key does. */
   run(id: string): boolean;
   subscribe(listener: () => void): () => void;
 }
@@ -65,5 +62,4 @@ export function createCommandStore(): CommandStore {
   };
 }
 
-/** The app's mounted commands. */
 export const commandStore = createCommandStore();

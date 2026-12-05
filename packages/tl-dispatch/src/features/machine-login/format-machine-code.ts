@@ -1,4 +1,3 @@
-/** A machine login code as the field shows it: up to eight letters and digits, upper-cased, as `XXXX-XXXX`. */
 export function formatMachineCode(typed: string): string {
   const cleaned = typed
     .toUpperCase()

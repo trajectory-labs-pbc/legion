@@ -5,26 +5,19 @@ import type { ReadFault, RetryableFault } from "@/data/read";
 import { lineOf } from "@/data/read-failure";
 import { NeedsYouMark } from "@/parts/needs-you";
 
-/** A count beside a row; none at zero. */
 export interface RowCount {
-  /** None until every read it needs has answered. */
   count: number | undefined;
-  /** What it counts waits on the reader, so it takes the "needs you" mark. */
   needsYou?: boolean;
-  /** Names the count on hover where no key tooltip names its row. */
   label?: string;
-  /** A read it needs failed with nothing to show. */
   fault?: ReadFault;
 }
 
-/** The fault of a count worth a Retry; a refused count draws no Retry, as asking again cannot change it. */
 export function retryableFaultOf(count: RowCount | undefined): RetryableFault | undefined {
   const fault = count?.fault;
   if (fault === undefined || fault.refusal !== undefined) return undefined;
   return fault;
 }
 
-/** A row's count: what waits on the reader in the mark, else a muted number; none if it failed. */
 export function RowCountMark({
   className,
   count,
@@ -41,7 +34,6 @@ export function RowCountMark({
   );
 }
 
-/** A failed count in its own box: a danger icon whose tooltip says so, and whose click retries. */
 export function CountRetry({
   className,
   fault,

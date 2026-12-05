@@ -2,8 +2,6 @@ import ts from "typescript";
 
 import { bare, isWrapper, literal, literalText } from "./typescript";
 
-/** How a style write hides what it sets: as text, under a name an expression gives, or in a
- *  value that is not an object literal. */
 export type Hidden = "text" | "name" | "object";
 
 /** Takes one style write: for a key or a name, `text` is that key or name and `sets` the CSS
@@ -11,10 +9,7 @@ export type Hidden = "text" | "name" | "object";
  *  write hides them. */
 export type StyleWrite = (node: ts.Node, text: string, sets: readonly string[] | Hidden) => void;
 
-/**
- * The CSS property an object or assignment key sets: camelCase dashed, a dashed key as written.
- * A leading `webkit-` (or `ms-`, which sets nothing) is then read as its prefix, as Chromium does.
- */
+/** A leading `webkit-` (or `ms-`, which sets nothing) is read as its prefix, as Chromium does. */
 function propertyOfKey(key: string): string {
   const dashed = key.includes("-")
     ? key
@@ -26,8 +21,7 @@ function propertyOfKey(key: string): string {
  *  `rowStyle`, `ROW_STYLE`, `BOXSX` and `lifestyle` too. */
 const STYLE_NAME = /(^|[a-z_])(style|styles|css|sx)$/i;
 
-/** Whether a value written to a `style` member can hold a declaration: a string or template part
- *  in it holds a `:` that does not start `://`. An object literal and a type are no text; the
+/** A `:` that starts `://` is no declaration. An object literal and a type are no text; the
  *  expression of an instantiation expression or a class's `extends` clause is read. */
 function declares(node: ts.Node): boolean {
   if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
@@ -38,8 +32,6 @@ function declares(node: ts.Node): boolean {
   return ts.forEachChild(node, declares) ?? false;
 }
 
-/** A member access through its wrappers, `a.b` or `a['b']`: the object and the member's name,
- *  which is undefined when an expression gives it. */
 function member(
   node: ts.Expression | undefined
 ): { on: ts.Expression; name: string | undefined } | undefined {
@@ -53,20 +45,11 @@ function member(
   return undefined;
 }
 
-/** `el[name]` as `el.style` or `el['style']`, however it is wrapped, or text that ends in
- *  `.${name}` as written or past its wrappers, as `a || el.style` or `x as typeof el.style`;
- *  `name` is `style` or `attributeStyleMap`. */
 const isStyle = (node: ts.Expression | undefined, name: string) =>
   node !== undefined &&
   (member(node)?.name === name || [node, bare(node)].some((n) => n.getText().endsWith(`.${name}`)));
 
-/**
- * Whether an object is a style: the `style` prop's, one whose type holds `CSSProperties` in its
- * text, one under a variable or a key named as a style, or a value of another style, as
- * `Record<string, CSSProperties>` holds.
- */
 function isStyleObject(node: ts.ObjectLiteralExpression): boolean {
-  // The node it stands in past its wrappers, and the types those and a declaration give it.
   const types: ts.TypeNode[] = [];
   let parent = node.parent;
   while (isWrapper(parent)) {
@@ -85,9 +68,6 @@ function isStyleObject(node: ts.ObjectLiteralExpression): boolean {
   );
 }
 
-/** Gives `write` each style write `node` makes, if it makes any: a style prop or object, an
- *  assignment to `el.style`, a `setProperty`, a style-map write, `setAttribute('style')` or an
- *  `Object.assign` to `el.style`. */
 export function styleWrites(node: ts.Node, write: StyleWrite): void {
   // An object or assignment key: there `cssText` sets the whole style as text.
   const styleKey = (at: ts.Node, key: string, sets: readonly string[]) =>

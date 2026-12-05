@@ -2,11 +2,8 @@ import { type ComponentProps, type ReactNode, useId } from "react";
 import { Glyph } from "#registry/legion/components/glyph";
 import { cn } from "#registry/legion/lib/utils";
 
-/** The share of the circle a pie fills: a quarter, a half, three quarters, nearly whole. */
 type PieLevel = 1 | 2 | 3 | 4;
 
-/** The glyph's shape: a disc with two arrows cut out; a dashed circle, plain or with a dot; an
- *  empty circle; a circle with a pie in it; a disc with a check or a cross cut out. */
 type StateShape =
   | { kind: "arrows" | "dashed" | "dashed-dot" | "empty" | "check" | "cross" }
   | { kind: "pie"; level: PieLevel };
@@ -19,7 +16,6 @@ const PIE: Record<PieLevel, string> = {
   4: "M8 8V4.5A3.5 3.5 0 1 1 5.943 5.168Z",
 };
 
-// What each disc has cut out of it, drawn as strokes in the mask.
 const CUTS: Record<"arrows" | "check" | "cross", string> = {
   arrows: "M4.5 6h6.5M9 4l2 2-2 2M11.5 10H5M7 8l-2 2 2 2",
   check: "M5 8.25 7 10.25 11 6.25",
@@ -77,8 +73,6 @@ function shapeOf(shape: StateShape): ReactNode {
   }
 }
 
-/** A state as one monochrome glyph whose shape follows a lifecycle. The caller gives the shape and
- *  the name a reader hears. */
 function StateGlyph({
   shape,
   ...props

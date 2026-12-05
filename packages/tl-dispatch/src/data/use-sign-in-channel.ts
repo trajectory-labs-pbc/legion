@@ -6,7 +6,6 @@ import { writesOf } from "@/upstream/writes";
 
 import { heldWritesOfGoneHolder, signIns, unsentChanges } from "./sign-ins";
 
-/** Answers the other tabs' sign-ins and sign-outs with this tab's writes, while mounted. */
 export function useSignInChannel(channel: Pick<SignInChannel, "listen"> = signIns): void {
   const queryClient = useQueryClient();
   useEffect(() => {

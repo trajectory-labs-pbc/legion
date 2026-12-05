@@ -39,7 +39,6 @@ const inputGroupAddonVariants = cva(
   }
 );
 
-// A press on the addon's text focuses the group's field; a press on a button there stays the button's.
 function focusControl(event: MouseEvent<HTMLDivElement>) {
   if (event.target instanceof Element && event.target.closest("button") !== null) return;
   event.currentTarget.parentElement

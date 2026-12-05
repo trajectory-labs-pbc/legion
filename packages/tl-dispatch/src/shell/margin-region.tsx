@@ -2,7 +2,6 @@ import { ErrorBoundary } from "@/upstream/shell";
 import { MarginColumn } from "@/upstream/widgets/margin-column";
 import type { ShellPreferences } from "./use-shell-preferences";
 
-/** The margin column, which an upstream page fills. */
 export function MarginRegion({
   pathname,
   preferences,

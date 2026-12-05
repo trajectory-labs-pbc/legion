@@ -1,5 +1,3 @@
-// What a class expression gives an element: its class words, and of them, those it adds for sure.
-
 import ts from "typescript";
 import { calleeName, isWrapper, literalText } from "./typescript";
 
@@ -8,14 +6,11 @@ import { calleeName, isWrapper, literalText } from "./typescript";
  *  outermost `cn` or `twMerge` call that holds it, if any, which `keeps` in stripes.ts reads. */
 export type ClassWord = { word: string; sure: boolean; merge: number | undefined };
 
-/** The classes of one element, in order. */
 export type ElementWords = readonly ClassWord[];
 
-/** The words of an element that has each of them for sure, as a plain class list does. */
 export const allSure = (words: readonly string[]): ElementWords =>
   words.map((word) => ({ word, sure: true, merge: undefined }));
 
-/** The words of every string literal under `node`, with the node that holds each. */
 export function classWords(node: ts.Node): { word: string; at: ts.Node }[] {
   const words: { word: string; at: ts.Node }[] = [];
   const visit = (child: ts.Node) => {
@@ -28,17 +23,12 @@ export function classWords(node: ts.Node): { word: string; at: ts.Node }[] {
   return words;
 }
 
-/** The calls that join class lists: their arguments are the classes of one element. */
 const CLASS_CALLS = new Set(["cn", "clsx", "cva", "cx", "twMerge"]);
-/** Of them, those that merge the classes with tailwind-merge. */
 const MERGING_CALLS = new Set(["cn", "twMerge"]);
 
-/** The name a call is made by, as `cn` is in `cn(...)` and `ui.cn(...)`; "" for another node or
- *  a callee with no name, such as `fns[0](...)`. */
 const callName = (node: ts.Node) =>
   (ts.isCallExpression(node) && calleeName(node.expression)) || "";
 
-/** A `className` attribute or a class call: the classes of one element. */
 export function isClassExpression(node: ts.Node): boolean {
   if (ts.isJsxAttribute(node) || ts.isPropertyAssignment(node)) {
     return node.name.getText() === "className";
@@ -55,11 +45,9 @@ export function checkerOf(source: ts.SourceFile): ts.TypeChecker {
   return ts.createProgram({ rootNames: [source.fileName], options, host }).getTypeChecker();
 }
 
-/** What a name adds: the strings of the variable it resolves to, as `const ACCENT =
- *  "border-primary"` gives one. An object or an array gives the strings it holds, as
- *  `const TONE = { danger: "border-danger" }` does, none of them sure: a lookup gives one of them,
- *  and an object adds a key only on its condition.
- *  A string's words are sure only for a `const`: a `let` may change. */
+/** An object or an array gives the strings it holds, none of them sure: a lookup gives one of
+ *  them, and an object adds a key only on its condition. A string's words are sure only for a
+ *  `const`: a `let` may change. */
 function constantWords(
   name: ts.Identifier,
   checker: ts.TypeChecker
@@ -83,17 +71,12 @@ function constantWords(
   return words.length === 0 ? undefined : { words, sure: fixed };
 }
 
-/** Whether a part of a class expression adds all that it holds: the expression itself, its `{}`,
- *  a wrapper and an array. Any other part is a condition: a branch, an object, a lookup, another
- *  call, a function, a template with a substitution or a `+`. */
 const passes = (node: ts.Node) =>
   isClassExpression(node) ||
   ts.isJsxExpression(node) ||
   isWrapper(node) ||
   ts.isArrayLiteralExpression(node);
 
-/** The words of a class expression: its literals, and the variables that it names; each sure when
- *  it is added outside any condition, and merged by the outermost merging call that holds it. */
 export function expressionWords(node: ts.Node, checker: ts.TypeChecker): ElementWords {
   const element: ClassWord[] = [];
   let calls = 0;

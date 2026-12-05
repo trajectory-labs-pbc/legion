@@ -14,7 +14,6 @@ function Rows(): ReactNode {
   );
 }
 
-/** What main shows while an issue page's code loads: the tabbed page's outline. */
 export function IssuePageFallback(): ReactNode {
   return (
     <div aria-busy="true">
@@ -32,7 +31,6 @@ export function IssuePageFallback(): ReactNode {
   );
 }
 
-/** The outline issue page's loading frame: boxes with no words in them. */
 export function IssueFrameFallback(): ReactNode {
   return (
     <div aria-busy="true" className="px-3.5 pt-2 md:px-7">
