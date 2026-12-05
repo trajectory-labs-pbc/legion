@@ -127,6 +127,54 @@ describe("upstream's key registrations", () => {
   });
 });
 
+/** The Issues page's contexts, which borrow the document page's scope. */
+const ISSUES_CONTEXTS = new Set(["issues", "issues-bar"]);
+
+/** Each key of the Issues contexts that another catalog context of their scope also binds. */
+function borrowedScopeClashes(contexts: readonly CommandContext[]): string[] {
+  const ours = contexts.filter((context) => ISSUES_CONTEXTS.has(context.name));
+  return ours.flatMap((context) => {
+    const others = contexts.filter(
+      (other) => other.scope === context.scope && !ISSUES_CONTEXTS.has(other.name)
+    );
+    return context.commands.flatMap((command) =>
+      (command.keys ?? []).flatMap((keys) => {
+        const checker = keyChecker([keys]);
+        return others.flatMap((other) =>
+          other.commands.flatMap((theirs) =>
+            (theirs.keys ?? [])
+              .filter((their) => clashes(checker, their))
+              .map(
+                (their) =>
+                  `${context.name}.${command.name} (${keys}) and ${other.name}.${theirs.name} (${their})`
+              )
+          )
+        );
+      })
+    );
+  });
+}
+
+describe("the Issues page's borrowed scope", () => {
+  test("is the document page's, where no other context of the catalog binds its keys", () => {
+    const borrowed = APP_CONTEXTS.filter((context) => ISSUES_CONTEXTS.has(context.name));
+    expect(borrowed.map((context) => context.scope)).toEqual(["document", "document"]);
+    expect(borrowedScopeClashes(APP_CONTEXTS)).toEqual([]);
+  });
+
+  test("control: a document context that binds one of its keys clashes", () => {
+    const page: CommandContext = {
+      name: "document-page",
+      parent: "global",
+      scope: "document",
+      commands: [{ name: "find", label: "Find", effect: "moves nothing", keys: ["f"] }],
+    };
+    expect(borrowedScopeClashes([...APP_CONTEXTS, page])).toEqual([
+      "issues-bar.filter (f) and document-page.find (f)",
+    ]);
+  });
+});
+
 describe("upstream's shell keys", () => {
   test("are the catalog's global keys, with only the frame's own besides", () => {
     const live = keyRegistrations(join(UPSTREAM_WEB, "app.tsx"))

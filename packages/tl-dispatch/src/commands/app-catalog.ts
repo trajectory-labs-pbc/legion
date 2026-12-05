@@ -375,15 +375,28 @@ export const APP_CONTEXTS = [
     ],
   },
   {
-    // The Issues page's list. That page never shows with the document page, whose scope it
-    // borrows, so its keys never meet the Inbox's.
+    // The Issues page's list. Upstream's scopes are a closed list, so the page borrows the
+    // document page's, which never shows with it; no key of that scope meets these
+    // (upstream-keys.test.ts).
     name: "issues",
     parent: "global",
     scope: "document",
-    commands: [...LIST_COMMANDS],
+    commands: [
+      ...LIST_COMMANDS,
+      {
+        // A focused control keeps its own Enter.
+        name: "open-highlighted",
+        label: "Open the highlighted row",
+        effect: "moves the reader",
+        keys: ["Enter"],
+        hideFrom: ["palette"],
+        group: COMMAND_GROUPS.list,
+      },
+    ],
   },
   {
-    // The Issues page header's controls, which work on an empty list too.
+    // The Issues page header's controls, which work on an empty list too. In the document
+    // scope, as the list is.
     name: "issues-bar",
     parent: "global",
     scope: "document",

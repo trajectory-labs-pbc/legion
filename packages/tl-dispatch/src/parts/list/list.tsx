@@ -1,20 +1,12 @@
 import { ListView, type ListViewGroup } from "@legion/ui/blocks/list-view";
 import { Button } from "@legion/ui/ui/button";
-import {
-  type FocusEvent,
-  type ReactNode,
-  type RefObject,
-  useCallback,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type FocusEvent, type ReactNode, type RefObject, useRef, useState } from "react";
 
 import { defineActions } from "@/commands/actions";
 import { appCatalog } from "@/commands/app-catalog";
 import { useRegisterCommands } from "@/commands/use-register-commands";
 import { roveFocus } from "@/upstream/shell";
-import { type Highlight, HighlightContext, ROW_KEY } from "./highlight";
+import { type Highlight, HighlightContext, highlightStore, ROW_KEY } from "./highlight";
 
 /** A group of a `List`: its header and rows, and its Show more while rows wait behind it. */
 export interface ListGroup extends Omit<ListViewGroup, "end"> {
@@ -76,6 +68,8 @@ interface ListActions {
   /** Moves the row in hand one step: the pane's row, else the focus. */
   move: (delta: 1 | -1) => void;
   back: () => void;
+  /** The focusable part of the highlighted row; null while none is highlighted or drawn. */
+  highlightedRow: () => HTMLElement | null;
 }
 
 /** The list's commands at upstream's meanings, by name. */
@@ -130,10 +124,26 @@ function listActions({
   };
 }
 
+/** The list's commands with Enter on the highlighted row (LR3, LR4): from the page's body or the
+ *  list, so a focused control keeps its own Enter. */
+function highlightActions(actions: ListActions) {
+  const from = () => {
+    const at = actions.place();
+    return at === "list" || at === "row" || document.activeElement === document.body;
+  };
+  return {
+    ...listActions(actions),
+    "open-highlighted": {
+      when: () => from() && actions.highlightedRow() !== null,
+      run: () => actions.highlightedRow()?.click(),
+    },
+  };
+}
+
 /** The catalog contexts that hold the list's commands, by the page whose scope each is in. */
 const LIST_CONTEXTS = {
   inbox: defineActions(appCatalog, "inbox", listActions),
-  issues: defineActions(appCatalog, "issues", listActions),
+  issues: defineActions(appCatalog, "issues", highlightActions),
 };
 
 /** The context a `List` registers its commands in. */
@@ -164,21 +174,15 @@ function useHighlight(
   on: boolean,
   listRef: RefObject<HTMLUListElement | null>
 ): Highlight | undefined {
-  const [highlighted, setHighlighted] = useState<string | undefined>(undefined);
-  const hover = useCallback(
-    (key: string, row: HTMLElement) => {
-      setHighlighted(key);
+  const [store] = useState(() =>
+    highlightStore((row) => {
       const focused = document.activeElement;
       if (focused === null || !focused.matches(ROW_FOCUS)) return;
       if (listRef.current?.contains(focused) !== true || row.contains(focused)) return;
       row.querySelector<HTMLElement>(ROW_FOCUS)?.focus({ preventScroll: true });
-    },
-    [listRef]
+    })
   );
-  return useMemo(
-    () => (on ? { highlighted, hover, focus: setHighlighted } : undefined),
-    [on, highlighted, hover]
-  );
+  return on ? store : undefined;
 }
 
 /** A group's Show more, which draws `more` rows. */
@@ -262,7 +266,7 @@ export function List({
   const move = (delta: 1 | -1) => {
     if (pane === undefined) {
       const drawn = rows();
-      const from = rowOfKey(drawn, highlights?.highlighted) ?? rowFocusOf(document.activeElement);
+      const from = rowOfKey(drawn, highlights?.key()) ?? rowFocusOf(document.activeElement);
       roveFocus(drawn, from, delta);
       return;
     }
@@ -291,6 +295,7 @@ export function List({
       selectedRow,
       move,
       back,
+      highlightedRow: () => rowOfKey(rows(), highlights?.key()),
     })
   );
   const view = (

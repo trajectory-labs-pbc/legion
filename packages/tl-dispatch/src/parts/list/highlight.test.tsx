@@ -114,6 +114,44 @@ describe("LR3 the highlight of a list with no reading pane", () => {
     expect(document.activeElement?.matches(ROW_FOCUS)).toBe(true);
   });
 
+  test("LR4 Enter after a hover opens the hovered row from the page's body, and a focused control keeps its Enter", () => {
+    const opened: string[] = [];
+    const record = (event: MouseEvent) => {
+      const link = event.target instanceof Element ? event.target.closest("a") : null;
+      if (link === null) return;
+      event.preventDefault();
+      opened.push(link.getAttribute("href") ?? "");
+    };
+    document.addEventListener("click", record);
+    try {
+      mount(["CORE-1", "CORE-2", "CORE-3"]);
+      settle(() => fireEvent.pointerMove(rowOf("CORE-3")));
+      press(appKeymap, "Enter");
+      expect(opened).toEqual(["/x/CORE-3"]);
+      const control = document.createElement("button");
+      document.body.append(control);
+      settle(() => control.focus());
+      press(appKeymap, "Enter");
+      expect(opened).toEqual(["/x/CORE-3"]);
+      control.remove();
+    } finally {
+      document.removeEventListener("click", record);
+    }
+  });
+
+  test("Enter with no row highlighted does nothing", () => {
+    const opened: string[] = [];
+    const record = () => opened.push("click");
+    document.addEventListener("click", record);
+    try {
+      mount(["CORE-1"]);
+      press(appKeymap, "Enter");
+      expect(opened).toEqual([]);
+    } finally {
+      document.removeEventListener("click", record);
+    }
+  });
+
   test("control: a row outside a highlighting list carries its key and no highlight", () => {
     const view = render(<Row id="CORE-1" />);
     mounted.push(view);
