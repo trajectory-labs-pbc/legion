@@ -318,7 +318,7 @@ export function parityProblems(lists: readonly ParityList[], facts: Facts): stri
 export const inBranch = (sha: string) => git(["merge-base", "--is-ancestor", sha, "HEAD"]).ok;
 
 /** The package's lists, with the problems of their own cells. */
-function readLists(): { lists: ParityList[]; problems: string[] } {
+export function readLists(): { lists: ParityList[]; problems: string[] } {
   const parsed = readdirSync(PARITY_DIR)
     .filter((name) => name.endsWith(".md"))
     .sort()

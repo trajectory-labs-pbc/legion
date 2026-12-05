@@ -227,6 +227,17 @@ refuses to start it on a folder with no build.
   `bun tests/map/copies.ts --update <upstream file> <part> --outcome ported|closed --reason <why>`,
   which pins that part and no other. A pin changed since the merge base needs its outcome and reason.
 
+## Status
+
+`bun run status` prints where the rebuild stands, one row for each page:
+
+- **State**: `rebuilt` when the fork serves the page, `in progress` when it has a parity list or a
+  replaced file, else `upstream`.
+- **Regions**: the regions its parity list marks rebuilt.
+- **Files** and **Lines left**: upstream's view files under `features/`, and the lines of those
+  the fork has not replaced. A file several pages draw counts under the page whose route file
+  names its folder.
+
 ## Checks
 
 - `bun run test`: the layers, the design rules, the catalog and its components, navigation, the shell's hooks, the key
