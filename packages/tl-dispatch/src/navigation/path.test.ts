@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { fillPath, isParamsOf, pathSegments, pathUnder } from "./path";
+import { fillPath, isParamsOf, pathSegments, pathUnder, samePath } from "./path";
 import { routerPath } from "./router-path";
 
 describe("navigation's path grammar", () => {
@@ -54,6 +54,14 @@ describe("navigation's path grammar", () => {
     expect(pathUnder("/projects/:key", "/projects/AB/issues")).toBe(true);
     expect(pathUnder("/", "/")).toBe(true);
     expect(pathUnder("/", "/agents")).toBe(false);
+  });
+
+  test("an address is the same path only at it, not below it", () => {
+    expect(samePath("/issues", "/issues")).toBe(true);
+    expect(samePath("/issues", "/issues/")).toBe(true);
+    expect(samePath("/issues", "/Issues")).toBe(true);
+    expect(samePath("/issues", "/issues/CORE-1")).toBe(false);
+    expect(samePath("/issues", "/issuesx")).toBe(false);
   });
 
   test("routerPath writes the grammar in the router's syntax", () => {

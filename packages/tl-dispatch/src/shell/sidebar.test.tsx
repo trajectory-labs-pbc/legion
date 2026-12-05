@@ -222,6 +222,19 @@ describe("the sidebar", () => {
     ]);
   });
 
+  test("marks Issues on its list alone, not on an issue's page", () => {
+    useFlags.getState().turn("new-issues", true);
+    const lit = (path: string) => {
+      const labels = rowsOf(mount(path))
+        .filter((row) => row.current === "page")
+        .map((row) => row.label);
+      for (const view of mounted.splice(0)) view.unmount();
+      return labels;
+    };
+    expect(lit("/issues")).toEqual(["Issues"]);
+    expect(lit("/issues/CORE-1")).toEqual([]);
+  });
+
   test("each page the fork draws but not-found marks one destination row; one with none of its own marks its owner's", () => {
     // Every flag on, so each flagged page's row is drawn.
     for (const id of FLAG_IDS) useFlags.getState().turn(id, true);
