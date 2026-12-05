@@ -1,0 +1,113 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { screen, within } from "@testing-library/react";
+
+import { renderApp } from "../../../tests/app";
+import { issueRow } from "../../../tests/issues";
+import { hiddenBy, IssueRow } from "./row";
+
+const mounted: { unmount(): void }[] = [];
+afterEach(() => {
+  for (const view of mounted.splice(0)) view.unmount();
+});
+
+const NOW = new Date("2026-12-02T12:00:00Z");
+const at = "2026-12-02T11:00:00Z";
+const projectName = (key: string) => (key === "CORE" ? "Core" : key);
+
+function mountRow(issue: ReturnType<typeof issueRow>, grouping: Parameters<typeof hiddenBy>[0]) {
+  const view = renderApp(
+    <IssueRow hidden={hiddenBy(grouping)} issue={issue} now={NOW} projectName={projectName} />
+  );
+  mounted.push(view);
+  return screen.getByRole("link");
+}
+
+describe("an issue's row", () => {
+  test("LR2 priority, key, status and title, then labels, project, holder and age", () => {
+    const link = mountRow(
+      issueRow({
+        key: "CORE-12",
+        title: "Fix the sign-in",
+        status: "in_progress",
+        priority: 1,
+        labels: ["bug", "ui"],
+        assignee: "ada",
+      }),
+      "status"
+    );
+    const order = [
+      ...link.querySelectorAll('[role="img"], [data-slot="badge"], [data-slot="time"], span'),
+    ]
+      // A part's own parts are read with it.
+      .filter((part) => part.parentElement?.closest('[role="img"], [data-slot="time"]') === null)
+      .map(
+        (part) =>
+          part.getAttribute("aria-label") ??
+          part.getAttribute("datetime") ??
+          (part.children.length === 0 ? part.textContent : null)
+      )
+      .filter((text) => text !== null && text !== "");
+    expect(order).toEqual([
+      "Priority: P1",
+      "CORE-12",
+      "Status: In progress",
+      "Fix the sign-in",
+      "bug",
+      "ui",
+      "Core",
+      "Assigned to ada",
+      "2026-12-02T11:00:00.000Z",
+    ]);
+    expect(link.getAttribute("href")).toBe("/issues/CORE-12");
+  });
+
+  test("R3 the avatar is a session's claim, a person's claim, else the assignee", () => {
+    const session = { kind: "session", id: "ses-7" };
+    const person = { kind: "user", id: "bo" };
+    mountRow(issueRow({ key: "CORE-1", assignee: "ada", claim: { actor: session, at } }), "status");
+    expect(screen.getByRole("img", { name: "Claimed by session ses-7" })).toBeDefined();
+    mounted.splice(0)[0]?.unmount();
+    mountRow(issueRow({ key: "CORE-2", assignee: "ada", claim: { actor: person, at } }), "status");
+    expect(screen.getByRole("img", { name: "Claimed by bo" })).toBeDefined();
+    mounted.splice(0)[0]?.unmount();
+    mountRow(issueRow({ key: "CORE-3", assignee: "ada" }), "status");
+    expect(screen.getByRole("img", { name: "Assigned to ada" })).toBeDefined();
+  });
+
+  test("VA2 an issue with no holder keeps the avatar's place, empty, and no priority draws the dashes", () => {
+    const link = mountRow(issueRow({ key: "CORE-4" }), "status");
+    expect(within(link).queryByRole("img", { name: /Claimed|Assigned/ })).toBeNull();
+    expect(link.querySelector('[aria-hidden="true"].size-6')).not.toBeNull();
+    expect(within(link).getByRole("img", { name: "No priority" }).getAttribute("data-level")).toBe(
+      "0"
+    );
+  });
+
+  test("LR7 a row hides the field its group shows", () => {
+    const issue = issueRow({ key: "CORE-5", priority: 2, assignee: "ada" });
+    const project = mountRow(issue, "project");
+    expect(within(project).queryByText("Core")).toBeNull();
+    mounted.splice(0)[0]?.unmount();
+    const priority = mountRow(issue, "priority");
+    expect(within(priority).queryByRole("img", { name: "Priority: P2" })).toBeNull();
+    mounted.splice(0)[0]?.unmount();
+    const assignee = mountRow(issue, "assignee");
+    expect(within(assignee).queryByRole("img", { name: "Assigned to ada" })).toBeNull();
+    mounted.splice(0)[0]?.unmount();
+    // Another's claim is not the assignee, so it stays.
+    const claimed = mountRow(
+      issueRow({
+        key: "CORE-6",
+        assignee: "ada",
+        claim: { actor: { kind: "session", id: "s" }, at },
+      }),
+      "assignee"
+    );
+    expect(within(claimed).getByRole("img", { name: "Claimed by session s" })).toBeDefined();
+  });
+
+  test("LR1 a row is one line", () => {
+    const link = mountRow(issueRow({ key: "CORE-7" }), "status");
+    expect(link.closest('[data-slot="list-row"]')?.className).toContain("h-list-row-1");
+  });
+});

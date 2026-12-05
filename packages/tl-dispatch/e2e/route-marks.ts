@@ -22,6 +22,8 @@
 //   (`createProjectDocument`).
 // - `/projects/:key/architecture`: a source in the fake GitHub; none, and the not-found page,
 //   which a project with no source draws there once it has read the project's sources.
+// - `/issues`: none; none, and the not-found page, which the page draws while the New Issues flag
+//   is off, as it is in this run.
 // - `/issues/:key/*`: an issue; the same (`createIssue`).
 // - `/priorities`, `/priorities/:id`: a priority; the same (`createPriority`), ended at the end.
 // - `/agents`: a live session in the fake Envoy; none, and the page heading.
@@ -136,6 +138,7 @@ export function routeMarks(s: Seeded): Readonly<Record<string, RouteMark>> {
     "/machines": { href: "/machines", mark: heading("Machines") },
     // The page draws any machine; the local mode puts the live session on this one.
     "/machines/:machine": { href: `/machines/${s.machine}`, mark: region(`Machine ${s.machine}`) },
+    "/issues": { href: "/issues", mark: NOT_FOUND },
     "/issues/:key/*": { href: `/issues/${s.issue}`, mark: heading(s.issueTitle) },
     "/priorities": { href: "/priorities", mark: heading("Priorities") },
     "/priorities/:id": {
