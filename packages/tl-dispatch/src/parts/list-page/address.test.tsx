@@ -1,7 +1,14 @@
 import { describe, expect, test } from "bun:test";
 
 import { routePath } from "@/navigation/page-route";
-import { addressSearch, readAddress, viewAddress } from "./address";
+import {
+  addressSearch,
+  readAddress,
+  shownView,
+  unknownValues,
+  viewAddress,
+  withViewFilters,
+} from "./address";
 import type { ListDefinition } from "./definition";
 import { SHIRTS, type Shirt } from "./shirts.fixture";
 
@@ -14,10 +21,18 @@ describe("a list's address", () => {
     expect(read("other=1")).toBeUndefined();
   });
 
-  test("a missing or unknown view is the first view, not the home view", () => {
+  test("a missing view is the first view, not the home view", () => {
     expect(read("size=m")).toEqual({ ...viewAddress(SHIRTS, "all"), filters: { size: ["m"] } });
-    expect(read("view=saved-7")?.view).toBe("all");
     expect(read("view=small")?.view).toBe("small");
+  });
+
+  test("an unknown view is kept and named, and draws as the first view", () => {
+    const address = read("view=saved-7&size=m");
+    if (address === undefined) throw new Error("no address");
+    expect(address.view).toBe("saved-7");
+    expect(shownView(SHIRTS, address)).toBe("all");
+    expect(unknownValues(SHIRTS, address, undefined)).toEqual(['view "saved-7"']);
+    expect(withViewFilters(SHIRTS, address)).toEqual({ ...address, filters: { size: [] } });
   });
 
   test("an address written reads back the same, an unknown group and order as written", () => {

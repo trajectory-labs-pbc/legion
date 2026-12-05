@@ -31,3 +31,15 @@ test("a change of order or of filters draws again no row whose scope is the same
   expect(titles()).toEqual(["b", "c"]);
   expect(drawnShirts).toEqual([]);
 });
+
+test("an unknown view draws the first view's list and is named, with a way back", () => {
+  mounted.push(renderApp(<Shirts />, { path: "/shirts?view=zzz&size=m" }));
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("All shirts");
+  expect(titles()).toContain("b");
+  expect(
+    screen.getByText('This address names view "zzz", which Dispatch does not know.')
+  ).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Reset view" }).getAttribute("href")).toBe(
+    "/shirts?view=all"
+  );
+});

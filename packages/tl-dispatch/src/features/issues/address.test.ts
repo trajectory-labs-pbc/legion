@@ -6,6 +6,7 @@ import {
   readAddress,
   shownGrouping,
   shownOrder,
+  shownView,
   unknownValues,
   viewAddress,
   viewFiltersShown,
@@ -26,7 +27,7 @@ const order = (address: ListAddress) => shownOrder(ISSUES, address);
 const ownFilters = (address: ListAddress) => viewFiltersShown(ISSUES, address);
 const unknown = (address: ListAddress, projects: ReadonlyMap<string, string> | undefined) =>
   unknownValues(ISSUES, address, {
-    me: "",
+    me: undefined,
     pinned: undefined,
     projects,
     projectName: (key) => key,
@@ -62,10 +63,12 @@ describe("the Issues page's address", () => {
     expect(address?.filters.pinned).toEqual(["1"]);
   });
 
-  test("R4 an unknown view opens as All issues with the address's filters", () => {
+  test("R4 an unknown view opens as All issues with the address's filters, and is named", () => {
     const address = read("view=saved-7&label=bug");
-    expect(address?.view).toBe("all");
-    expect(address?.filters.label).toEqual(["bug"]);
+    if (address === undefined) throw new Error("no address");
+    expect(shownView(ISSUES, address)).toBe("all");
+    expect(address.filters.label).toEqual(["bug"]);
+    expect(unknown(address, undefined)).toEqual(['view "saved-7"']);
   });
 
   test("R4 the order of the address's parameters does not count", () => {

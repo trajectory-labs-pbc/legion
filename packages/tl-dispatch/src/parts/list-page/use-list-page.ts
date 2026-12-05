@@ -19,6 +19,7 @@ import {
   readAddress,
   shownGrouping,
   shownOrder,
+  shownView,
   unknownValues,
   viewAddress,
   viewFiltersShown,
@@ -90,6 +91,7 @@ export function useListPage<Row, Context>(list: List<Row, Context>): ListPage<Ro
     () => candidates.filter((row) => keepsRow(filters, row, address)),
     [candidates, filters, address]
   );
+  const view = shownView(list, address);
   const grouping = shownGrouping(list, address);
   const order = shownOrder(list, address);
   const groups = useMemo(
@@ -113,10 +115,10 @@ export function useListPage<Row, Context>(list: List<Row, Context>): ListPage<Ro
   return {
     list,
     redirect: written === undefined ? addressSearch(address) : undefined,
-    title: entryOf(list.views, address.view, "view").label,
+    title: entryOf(list.views, view, "view").label,
     bar: useListBar({ list, address, filters, rows: candidates, write }),
     unknown: unknownValues(list, address, context),
-    viewSearch: addressSearch(viewAddress(list, address.view)),
+    viewSearch: addressSearch(viewAddress(list, view)),
     read: useHeldRead<unknown>(
       loading && kept !== undefined ? { state: "ready", data: kept, refreshError: undefined } : read
     ),

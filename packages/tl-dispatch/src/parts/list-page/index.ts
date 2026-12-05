@@ -3,6 +3,7 @@ export {
   readAddress,
   shownGrouping,
   shownOrder,
+  shownView,
   unknownValues,
   viewAddress,
   viewFiltersShown,

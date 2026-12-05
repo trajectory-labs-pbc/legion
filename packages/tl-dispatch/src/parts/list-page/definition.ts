@@ -5,11 +5,12 @@ import type { Read, ShownFault } from "@/data/read";
 import type { RoutePath } from "@/navigation/page-route";
 import type { BandGroup } from "@/parts/list";
 
-export interface ListAddress<View extends string = string, FilterKey extends string = string> {
-  readonly view: View;
+/** As the address writes it: a view, a group or an order the list does not know is kept, so the
+ *  page can name it. */
+export interface ListAddress<FilterKey extends string = string> {
+  readonly view: string;
   readonly filters: Readonly<Record<FilterKey, readonly string[]>>;
-  /** As the address writes them: none takes the view's default, and one the list does not know
-   *  is kept, so the page can name it. */
+  /** None takes the view's grouping, and the first order. */
   readonly group: string | undefined;
   readonly order: string | undefined;
 }
@@ -76,7 +77,7 @@ export interface ListDefinition<
   Grouping extends string,
 > {
   route: RoutePath<string, Search> & ([ListKey] extends [Search] ? unknown : never);
-  useSource: (address: ListAddress<View, Exclude<Search, ListKey>>) => ListSource<Row, Context>;
+  useSource: (address: ListAddress<Exclude<Search, ListKey>>) => ListSource<Row, Context>;
   rowKey: (row: Row) => string;
   rowLink: (row: Row) => ReactElement;
   /** The first is the view of an address that names none, or one the list does not know. */

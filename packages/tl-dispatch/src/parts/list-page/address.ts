@@ -33,7 +33,7 @@ export function readAddress<Row, Context>(
   const filters: Record<string, readonly string[]> = {};
   for (const key of Object.keys(list.filters)) filters[key] = all(key);
   return {
-    view: isKey(list.views, view) ? view : firstKey(list.views, "view"),
+    view: view ?? firstKey(list.views, "view"),
     filters,
     group: all("group")[0],
     order: all("order")[0],
@@ -47,13 +47,16 @@ export const addressSearch = (address: ListAddress): PageSearchInput<string> => 
   order: address.order,
 });
 
+export const shownView = <Row, Context>(list: List<Row, Context>, address: ListAddress): string =>
+  isKey(list.views, address.view) ? address.view : firstKey(list.views, "view");
+
 export const shownGrouping = <Row, Context>(
   list: List<Row, Context>,
   address: ListAddress
 ): string =>
   isKey(list.groupings, address.group)
     ? address.group
-    : entryOf(list.views, address.view, "view").group;
+    : entryOf(list.views, shownView(list, address), "view").group;
 
 export const shownOrder = <Row, Context>(list: List<Row, Context>, address: ListAddress): string =>
   isKey(list.orders, address.order) ? address.order : firstKey(list.orders, "order");
@@ -65,14 +68,14 @@ export function viewFiltersShown<Row, Context>(
   list: List<Row, Context>,
   address: ListAddress
 ): boolean {
-  const own = viewAddress(list, address.view).filters;
+  const own = viewAddress(list, shownView(list, address)).filters;
   return Object.keys(list.filters).every((key) => sameValues(address.filters[key], own[key]));
 }
 
 export const withViewFilters = <Row, Context>(
   list: List<Row, Context>,
   address: ListAddress
-): ListAddress => ({ ...address, filters: viewAddress(list, address.view).filters });
+): ListAddress => ({ ...address, filters: viewAddress(list, shownView(list, address)).filters });
 
 export function unknownValues<Row, Context>(
   list: List<Row, Context>,
@@ -81,8 +84,9 @@ export function unknownValues<Row, Context>(
 ): readonly string[] {
   const named = (field: string, values: readonly string[]) =>
     values.map((value) => `${field} "${value}"`);
-  const { group, order } = address;
+  const { view, group, order } = address;
   return [
+    ...named("view", isKey(list.views, view) ? [] : [view]),
     ...Object.entries(list.filters).flatMap(([key, filter]) =>
       named(
         key,
