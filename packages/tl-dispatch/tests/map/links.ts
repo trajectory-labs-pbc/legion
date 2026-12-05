@@ -252,10 +252,13 @@ const key = (route: RouteEntry) => {
   return `${path} -> ${element}`;
 };
 
+/** The paths of the pages only this app has: upstream has no page there to match. */
+export const FORK_ONLY_PATHS: readonly string[] = ["/issues"];
+
 /**
- * Upstream routes the fork does not serve, and fork routes upstream has not got. A page upstream's
- * code draws must draw exactly upstream's element, props included; a page this app serves keeps
- * only the path.
+ * Upstream routes the fork does not serve, and fork routes upstream has not got, but for the pages
+ * only this app has. A page upstream's code draws must draw exactly upstream's element, props
+ * included; a page this app serves keeps only the path.
  */
 export function routeParity(
   upstream: readonly RouteEntry[],
@@ -274,7 +277,7 @@ export function routeParity(
     extra: fork
       .filter((route) =>
         route.server === "fork"
-          ? !upstreamPaths.has(rooted(route.path))
+          ? !upstreamPaths.has(rooted(route.path)) && !FORK_ONLY_PATHS.includes(rooted(route.path))
           : !upstreamKeys.has(key(route))
       )
       .map(key),

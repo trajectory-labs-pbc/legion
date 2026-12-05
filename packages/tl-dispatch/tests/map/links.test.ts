@@ -83,6 +83,14 @@ describe("links", () => {
     });
   });
 
+  test("names a path this app serves that upstream lacks, unless it is a page only this app has", () => {
+    const own = { path: "/elsewhere", element: "<X/>", page: "x", server: "fork" as const };
+    const { extra } = routeParity(upstream, [...fork, own]);
+    expect(extra).toEqual(["/elsewhere -> <X/>"]);
+    expect(fork.some((route) => route.path === "/issues")).toBe(true);
+    expect(extra.filter((route) => route.startsWith("/issues "))).toEqual([]);
+  });
+
   test("names routing the route map cannot read", () => {
     const text = withRoutesChild("{extraRoutes}");
     const problems = routingProblems([

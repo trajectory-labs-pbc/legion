@@ -2,7 +2,13 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { useNavigationType } from "react-router-dom";
 import { MemoryNavigationProvider } from "../../tests/navigation";
 import { render, settle } from "../../tests/react";
-import { useAddress, usePageNavigate, usePageParams, usePageSearch } from "./hooks";
+import {
+  useAddress,
+  usePageNavigate,
+  usePageParams,
+  usePageSearch,
+  usePageSearchAll,
+} from "./hooks";
 import { type PageRoute, pageRoute } from "./page-route";
 import { PageRoutes, RouteProvider, useCurrentRoute } from "./route-tree";
 
@@ -57,6 +63,28 @@ describe("the page hooks", () => {
     expect(probe("/machines/m?tab=logs&other=1", () => usePageSearch(machine)).value()).toEqual({
       tab: "logs",
     });
+  });
+
+  test("usePageSearchAll reads every value of a key, in the address's order", () => {
+    const all = probe("/machines/m?tab=b&other=1&tab=a", () => usePageSearchAll(machine)).value();
+    if (all instanceof Error) throw all;
+    expect(all("tab")).toEqual(["b", "a"]);
+    const none = probe("/machines/m", () => usePageSearchAll(machine)).value();
+    if (none instanceof Error) throw none;
+    expect(none("tab")).toEqual([]);
+    expect(String(probe("/agents", () => usePageSearchAll(machine)).value())).toContain(
+      "not on /machines/:machine"
+    );
+  });
+
+  test("usePageNavigate writes a list's key once for each value", () => {
+    let go: ReturnType<typeof usePageNavigate> = () => {};
+    const address = probe("/", () => {
+      go = usePageNavigate();
+      return useAddress();
+    });
+    settle(() => go(machine, { params: { machine: "m" }, search: { tab: ["b", "a"] } }));
+    expect(address.value()).toEqual({ pathname: "/machines/m", search: "?tab=b&tab=a" });
   });
 
   test("usePageNavigate moves to the typed address", () => {

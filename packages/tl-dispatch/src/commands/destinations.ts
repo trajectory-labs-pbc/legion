@@ -1,9 +1,11 @@
 import { type RoutePath, routes } from "@/navigation/routes";
+import type { FlagId } from "@/stores/flags";
 import { COMMAND_GROUPS } from "./groups";
 import {
   AgentIcon,
   DeliveryIcon,
   InboxIcon,
+  IssuesIcon,
   MachinesIcon,
   PipelineIcon,
   PrioritiesIcon,
@@ -19,6 +21,10 @@ export interface NavDestination {
   route: RoutePath;
   /** Pages with no row of their own, which mark this row as current. */
   members?: readonly RoutePath[];
+  /** Marks the row current on its own path alone, not on the pages below it. */
+  exact?: true;
+  /** The flag the row and its `G` chord wait for. */
+  flag?: FlagId;
   label: string;
   icon: CommandIcon;
   /** The letter after `G`: upstream's where it binds one, else a letter of the label that no
@@ -29,6 +35,15 @@ export interface NavDestination {
 /** The sidebar's destinations by name, in the sidebar's order. */
 export const NAV_DESTINATIONS = {
   inbox: { route: routes.inbox.home, label: "Inbox", icon: InboxIcon, key: "i" },
+  // An issue's page is not the list's.
+  issues: {
+    route: routes.issues.list,
+    label: "Issues",
+    icon: IssuesIcon,
+    key: "u",
+    exact: true,
+    flag: "new-issues",
+  },
   agents: { route: routes.agents.list, label: "Agents", icon: AgentIcon, key: "a" },
   priorities: {
     route: routes.priorities.list,
@@ -60,6 +75,15 @@ const isNavName = (name: string): name is NavName => Object.hasOwn(NAV_DESTINATI
 
 /** The destinations' names, in the sidebar's order. */
 export const NAV_NAMES: readonly NavName[] = Object.keys(NAV_DESTINATIONS).filter(isNavName);
+
+/** Whether a destination shows with these flags: one with a flag only while it is on. */
+export function destinationShown(
+  name: NavName,
+  flags: Readonly<Partial<Record<FlagId, boolean>>>
+): boolean {
+  const { flag }: NavDestination = NAV_DESTINATIONS[name];
+  return flag === undefined || flags[flag] === true;
+}
 
 type NavCommandName = `go-${NavName}`;
 

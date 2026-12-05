@@ -21,6 +21,7 @@ export {
   ChevronsUpDownIcon as SwitcherIcon,
   ChevronUpIcon as PreviousRowIcon,
   CircleAlertIcon as ErrorIcon,
+  CircleDotIcon as IssuesIcon,
   CircleHelpIcon as QuestionKindIcon,
   DiamondIcon as DecisionKindIcon,
   EyeIcon as PeekInboxIcon,

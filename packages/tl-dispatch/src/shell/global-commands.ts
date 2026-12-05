@@ -1,8 +1,9 @@
 import { type CommandState, defineActions } from "@/commands/actions";
 import { appCatalog } from "@/commands/app-catalog";
-import type { NavName } from "@/commands/destinations";
+import { destinationShown, type NavName } from "@/commands/destinations";
 import { focusSearchBox } from "@/commands/search-box";
 import { useRegisterCommands } from "@/commands/use-register-commands";
+import { useFlags } from "@/stores/flags";
 
 /** What the shell's global commands do here; an absent action shuts its command's gate. */
 export interface GlobalActions {
@@ -31,34 +32,48 @@ const off = (run: (() => void) | undefined): CommandState => ({
   run: () => run?.(),
 });
 
-const useGlobalActions = defineActions(appCatalog, "global", (actions: GlobalActions) => ({
-  search: { run: actions.openSearch },
-  "search-list": {
-    run: () => {
-      if (!focusSearchBox()) actions.openSearch();
-    },
-  },
-  help: { run: actions.toggleShortcuts },
-  create: { run: actions.createIssue },
-  "go-inbox": { run: () => actions.goTo("inbox") },
-  "go-agents": { run: () => actions.goTo("agents") },
-  "go-priorities": { run: () => actions.goTo("priorities") },
-  "go-delivery": { run: () => actions.goTo("delivery") },
-  "go-pipeline": { run: () => actions.goTo("pipeline") },
-  "go-machines": { run: () => actions.goTo("machines") },
-  "go-settings": { run: () => actions.goTo("settings") },
-  "go-documents": off(actions.openDocuments),
-  "go-project": { run: actions.openSearch },
-  "go-answered": { run: actions.openAnswers },
-  "go-machine-logins": { run: actions.openMachineLogins },
-  "inbox-drawer": off(actions.toggleInboxDrawer),
-  "toggle-sidebar": off(actions.toggleSidebar),
-  "toggle-margin": { ...off(actions.toggleMargin?.run), ...actions.toggleMargin },
-  "sign-out": off(actions.signOut),
-  flags: { run: actions.openFlags },
-}));
+const useGlobalActions = defineActions(
+  appCatalog,
+  "global",
+  (actions: GlobalActions & { shown: (destination: NavName) => boolean }) => {
+    // A destination's chord is shut while its sidebar row is not listed.
+    const go = (destination: NavName): CommandState => ({
+      enabled: actions.shown(destination),
+      run: () => actions.goTo(destination),
+    });
+    return {
+      search: { run: actions.openSearch },
+      "search-list": {
+        run: () => {
+          if (!focusSearchBox()) actions.openSearch();
+        },
+      },
+      help: { run: actions.toggleShortcuts },
+      create: { run: actions.createIssue },
+      "go-inbox": go("inbox"),
+      "go-issues": go("issues"),
+      "go-agents": go("agents"),
+      "go-priorities": go("priorities"),
+      "go-delivery": go("delivery"),
+      "go-pipeline": go("pipeline"),
+      "go-machines": go("machines"),
+      "go-settings": go("settings"),
+      "go-documents": off(actions.openDocuments),
+      "go-project": { run: actions.openSearch },
+      "go-answered": { run: actions.openAnswers },
+      "go-machine-logins": { run: actions.openMachineLogins },
+      "inbox-drawer": off(actions.toggleInboxDrawer),
+      "toggle-sidebar": off(actions.toggleSidebar),
+      "toggle-margin": { ...off(actions.toggleMargin?.run), ...actions.toggleMargin },
+      "sign-out": off(actions.signOut),
+      flags: { run: actions.openFlags },
+    };
+  }
+);
 
 /** Registers the catalog's global commands with what they do in the shell now. */
 export function useGlobalCommands(actions: GlobalActions): void {
-  useRegisterCommands(appCatalog, "global", useGlobalActions(actions));
+  const flags = useFlags((state) => state.set);
+  const shown = (destination: NavName) => destinationShown(destination, flags);
+  useRegisterCommands(appCatalog, "global", useGlobalActions({ ...actions, shown }));
 }

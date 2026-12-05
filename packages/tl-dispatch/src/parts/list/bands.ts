@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 /** The rows a page of a group holds, unless the list's owner gives another size. */
 const DEFAULT_PAGE_SIZE = 50;
@@ -10,6 +10,8 @@ const KEEP_NONE = () => false;
 export interface BandGroup<Row> {
   key: string;
   label: string | undefined;
+  /** What the header draws before the label. */
+  glyph?: ReactNode;
   rows: readonly Row[];
 }
 

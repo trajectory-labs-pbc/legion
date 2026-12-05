@@ -1,4 +1,8 @@
+import { queryOptions } from "@tanstack/react-query";
+
 import { api } from "@/upstream/api";
+import type { IssueSummary } from "@/upstream/contract";
+import { projectsQuery } from "@/upstream/queries";
 import { type Read, useRead } from "../read";
 import { CHANGED_READ_EVERY_MS, type OpenIssues, readOpenIssues } from "./store";
 
@@ -8,13 +12,9 @@ import { CHANGED_READ_EVERY_MS, type OpenIssues, readOpenIssues } from "./store"
  *  key. */
 export const openIssuesKey = ["issues", "open-store"] as const;
 
-/**
- * Every open issue the person can read, while a view that needs it is mounted and `enabled`.
- * React Query pauses the tick while the tab is hidden, and reads on the tab's return once the
- * store is stale.
- */
-export function useOpenIssues({ enabled = true }: { enabled?: boolean } = {}): Read<OpenIssues> {
-  return useRead({
+/** The store's read: every open issue, then the issues changed since the newest it holds. */
+export const openIssuesQuery = () =>
+  queryOptions({
     queryKey: openIssuesKey,
     queryFn: ({ client, queryKey }) =>
       readOpenIssues(
@@ -22,7 +22,33 @@ export function useOpenIssues({ enabled = true }: { enabled?: boolean } = {}): R
         client.getQueryData<OpenIssues>(queryKey),
         Date.now()
       ),
-    enabled,
-    refetchInterval: CHANGED_READ_EVERY_MS,
   });
+
+/**
+ * Every open issue the person can read, while a view that needs it is mounted and `enabled`.
+ * React Query pauses the tick while the tab is hidden, and reads on the tab's return once the
+ * store is stale.
+ */
+export function useOpenIssues({ enabled = true }: { enabled?: boolean } = {}): Read<OpenIssues> {
+  return useRead(
+    { ...openIssuesQuery(), enabled, refetchInterval: CHANGED_READ_EVERY_MS },
+    { dated: true }
+  );
+}
+
+/** The issues the reader pinned: the sidebar's read, which this key shares. */
+export const pinnedIssuesQuery = () => ({
+  queryKey: ["issues", "pinned"],
+  queryFn: () => api.listIssues({ pinned: true }),
+});
+
+/** The projects, whose names the list shows: the sidebar's read, under its key. */
+export const issueProjectsQuery = projectsQuery;
+
+const keysOf = (rows: readonly IssueSummary[]): ReadonlySet<string> =>
+  new Set(rows.map((row) => row.key));
+
+/** The keys of the issues the reader pinned, while `enabled`. */
+export function usePinnedIssueKeys({ enabled }: { enabled: boolean }): Read<ReadonlySet<string>> {
+  return useRead({ ...pinnedIssuesQuery(), enabled }, { select: keysOf });
 }

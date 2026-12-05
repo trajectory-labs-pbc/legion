@@ -30,6 +30,9 @@ export interface RefusedFault {
 
 export type ReadFault = RetryableFault | RefusedFault;
 
+/** A failed read as a part shows it; `refresh` when it failed under the rows it still shows. */
+export type ShownFault = ReadFault & { readonly refresh?: true };
+
 /** A read as a view draws it: nothing yet, a failure, or the data. */
 export type Read<T, E = DefaultError> =
   | { readonly state: "loading" }
@@ -43,11 +46,17 @@ export type Read<T, E = DefaultError> =
       readonly data: T;
       /** Why the last refresh failed, while the data it could not replace stays. */
       readonly refreshError: E | undefined;
+      /** That failure as a part shows it, with its Retry; `useRead` gives it. */
+      readonly refreshFault?: ShownFault;
+      /** When the data was last read, in the browser's clock; a `dated` read gives it. */
+      readonly updatedAt?: number;
     };
 
 export interface ReadOptions<TQueryFnData, T> {
   /** Shapes the data for this reader alone. */
   readonly select?: (data: TQueryFnData) => T;
+  /** Gives `updatedAt`, so the view draws again on each answer, though the data is the same. */
+  readonly dated?: boolean;
 }
 
 /**
@@ -76,6 +85,23 @@ export type Failure = Refusal | "retryable";
 export function failureOf(failures: readonly Failure[]): Failure {
   if (failures.includes("retryable")) return "retryable";
   return (["forbidden", "not-found"] as const).find((kind) => failures.includes(kind)) ?? "invalid";
+}
+
+/** What a refresh's failure is read from: a query's result. */
+interface Refetched {
+  readonly isRefetchError: boolean;
+  readonly error: unknown;
+  readonly fetchStatus: string;
+  readonly refetch: () => Promise<unknown>;
+}
+
+/** A read whose refresh failed under what it shows, if so; the failure stays while its Retry runs. */
+export function refreshFailureOf(read: Refetched): ShownFault | undefined {
+  if (!read.isRefetchError) return undefined;
+  const refusal = refusalOf(read.error);
+  const retrying = read.fetchStatus !== "idle";
+  if (refusal !== undefined) return { refusal, retrying, refresh: true };
+  return { retrying, retry: () => void read.refetch(), refresh: true };
 }
 
 /** Every read's retry policy: upstream's, except that it never asks a refused read again by itself. */
@@ -110,7 +136,7 @@ export function useKeptFailures<F>(places: readonly FailurePlace<F>[]): readonly
  */
 export function useRead<TQueryFnData, TError, TQueryKey extends QueryKey, T = TQueryFnData>(
   options: UseQueryOptions<TQueryFnData, TError, TQueryFnData, TQueryKey>,
-  { select }: ReadOptions<TQueryFnData, T> = {}
+  { select, dated = false }: ReadOptions<TQueryFnData, T> = {}
 ): Read<T, TError> {
   const query = useQuery<TQueryFnData, TError, T, TQueryKey>({ ...options, select });
   const empty = query.isPending || query.isLoadingError;
@@ -128,9 +154,13 @@ export function useRead<TQueryFnData, TError, TQueryKey extends QueryKey, T = TQ
       ? { state: "error", error: query.error, retrying, retry: () => void query.refetch() }
       : { state: "error", error, retrying, refusal };
   }
+  const refreshFault = refreshFailureOf(query);
   return {
     state: "ready",
     data: query.data,
     refreshError: query.isRefetchError ? query.error : undefined,
+    ...(refreshFault === undefined ? {} : { refreshFault }),
+    // Read only when asked: React Query draws a view again for each field it reads.
+    ...(dated ? { updatedAt: query.dataUpdatedAt } : {}),
   };
 }

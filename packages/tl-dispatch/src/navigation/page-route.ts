@@ -6,6 +6,11 @@ import { fillPath, type PathParams } from "./path";
 /** The search keys a page reads, each optional. */
 export type PageSearch<Search extends string> = { readonly [Key in Search]?: string };
 
+/** The search keys an address writes, each optional; a list writes its key once per value. */
+export type PageSearchInput<Search extends string> = {
+  readonly [Key in Search]?: string | readonly string[];
+};
+
 /** A read a page makes first, which a link may start before the page opens. */
 export interface Prefetch {
   start(client: PrefetchClient): Promise<void>;
@@ -65,19 +70,21 @@ export function pageRoute<
 }
 
 /**
- * The address of a route: its params filled, encoded, and its search keys in the route's order.
+ * The address of a route: its params filled, encoded, and its search keys in the route's order,
+ * a list's values in its own order.
  * The keys are typed from the route; a param its path binds and the call leaves out throws.
  */
 export function pageHref<Path extends string, Search extends string>(
   page: RoutePath<Path, Search>,
   params?: PathParams<Path>,
-  search?: PageSearch<Search>
+  search?: PageSearchInput<Search>
 ): string {
   const path = fillPath(page.path, params ?? {});
   const query = new URLSearchParams();
   for (const key of page.search ?? []) {
     const value = search?.[key];
-    if (value !== undefined) query.set(key, value);
+    if (typeof value === "string") query.set(key, value);
+    else for (const each of value ?? []) query.append(key, each);
   }
   const text = query.toString();
   return text === "" ? path : `${path}?${text}`;

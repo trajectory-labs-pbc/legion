@@ -95,3 +95,9 @@ export function pathUnder(path: string, pathname: string): boolean {
     return segment.kind === "param" || segment.text.toLowerCase() === part.toLowerCase();
   });
 }
+
+/** Whether the address is the path's and not below it: Issues is not lit on an issue's page. */
+export function samePath(path: string, pathname: string): boolean {
+  const depth = (of: string) => of.replace(/^\/+|\/+$/g, "").split("/").length;
+  return pathUnder(path, pathname) && depth(path) === depth(pathname);
+}

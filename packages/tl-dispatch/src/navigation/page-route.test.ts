@@ -15,6 +15,13 @@ describe("pageHref", () => {
     expect(pageHref(machine, { machine: "m" }, { tab: undefined })).toBe("/machines/m");
   });
 
+  test("writes a list's key once for each value, in the list's order", () => {
+    expect(pageHref(machine, { machine: "m" }, { tab: ["b", "a"], q: "x" })).toBe(
+      "/machines/m?tab=b&tab=a&q=x"
+    );
+    expect(pageHref(machine, { machine: "m" }, { tab: [] })).toBe("/machines/m");
+  });
+
   test("keeps the rest under a splat, and drops the slash when there is none", () => {
     expect(pageHref(issue, { key: "AB-1" })).toBe("/issues/AB-1");
     expect(pageHref(issue, { key: "AB-1", "*": "plan/step 2" })).toBe("/issues/AB-1/plan/step%202");

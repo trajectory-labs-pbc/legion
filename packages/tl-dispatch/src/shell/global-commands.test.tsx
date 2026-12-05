@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { APP_CONTEXTS, appCatalog } from "@/commands/app-catalog";
 import { UNDER_OVERLAY } from "@/commands/bindings";
 import { SearchBox } from "@/parts/search-box";
+import { useFlags } from "@/stores/flags";
 import { appKeymap } from "@/upstream/keys";
 import { press as pressOn } from "../../tests/keymap";
 import { openAppLayer } from "../../tests/layers";
@@ -160,6 +161,17 @@ describe("the shell's global commands", () => {
     press("g");
     press("n");
     expect(calls).toEqual(["machine logins"]);
+  });
+
+  test("G U goes to Issues only while the New Issues flag is on", () => {
+    const { calls } = setup();
+    const goIssues = () => globalBindings().find((binding) => binding.keys.includes("g u"));
+    expect(goIssues()?.enabled).toBe(false);
+    settle(() => useFlags.getState().turn("new-issues", true));
+    expect(goIssues()?.enabled).toBe(true);
+    press("g");
+    press("u");
+    expect(calls).toEqual(["go issues"]);
   });
 
   test("the palette offers Sign out only while no sign-out is under way", () => {

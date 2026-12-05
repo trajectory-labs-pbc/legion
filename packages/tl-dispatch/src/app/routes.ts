@@ -3,6 +3,7 @@ import { delivery } from "@/features/delivery/route";
 import { projectDocument } from "@/features/document/route";
 import { inbox } from "@/features/inbox/route";
 import { issue } from "@/features/issue/route";
+import { issues } from "@/features/issues/route";
 import { machineLogin } from "@/features/machine-login/route";
 import { machines } from "@/features/machines/route";
 import { notFound } from "@/features/not-found/route";
@@ -16,6 +17,7 @@ import type { PageLayout } from "@/shell/page-layout";
 /** Each page of the app, from its route file. */
 const routeFiles = [
   inbox,
+  issues,
   agents,
   machines,
   issue,

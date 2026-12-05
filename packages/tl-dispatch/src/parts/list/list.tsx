@@ -6,6 +6,7 @@ import { defineActions } from "@/commands/actions";
 import { appCatalog } from "@/commands/app-catalog";
 import { useRegisterCommands } from "@/commands/use-register-commands";
 import { roveFocus } from "@/upstream/shell";
+import { type Highlight, HighlightContext, highlightStore, ROW_KEY } from "./highlight";
 
 /** A group of a `List`: its header and rows, and its Show more while rows wait behind it. */
 export interface ListGroup extends Omit<ListViewGroup, "end"> {
@@ -67,6 +68,8 @@ interface ListActions {
   /** Moves the row in hand one step: the pane's row, else the focus. */
   move: (delta: 1 | -1) => void;
   back: () => void;
+  /** The focusable part of the highlighted row; null while none is highlighted or drawn. */
+  highlightedRow: () => HTMLElement | null;
 }
 
 /** The list's commands at upstream's meanings, by name. */
@@ -121,8 +124,27 @@ function listActions({
   };
 }
 
+/** The list's commands with Enter on the highlighted row (LR3, LR4): from the page's body or a
+ *  row, so a focused control, a group header or Show more among them, keeps its own Enter. */
+function highlightActions(actions: ListActions) {
+  const from = () => {
+    const at = actions.place();
+    return at === "row" || document.activeElement === document.body;
+  };
+  return {
+    ...listActions(actions),
+    "open-highlighted": {
+      when: () => from() && actions.highlightedRow() !== null,
+      run: () => actions.highlightedRow()?.click(),
+    },
+  };
+}
+
 /** The catalog contexts that hold the list's commands, by the page whose scope each is in. */
-const LIST_CONTEXTS = { inbox: defineActions(appCatalog, "inbox", listActions) };
+const LIST_CONTEXTS = {
+  inbox: defineActions(appCatalog, "inbox", listActions),
+  issues: defineActions(appCatalog, "issues", highlightActions),
+};
 
 /** The context a `List` registers its commands in. */
 export type ListContext = keyof typeof LIST_CONTEXTS;
@@ -136,6 +158,32 @@ const groupOf = (element: EventTarget | null) =>
 /** The focusable part of the row that holds `element`. */
 const rowFocusOf = (element: Element | null) =>
   element?.closest(ROW)?.querySelector<HTMLElement>(ROW_FOCUS) ?? null;
+
+/** The focusable part of the row of `key` among `rows`; null while the list draws none. */
+const rowOfKey = (rows: readonly HTMLElement[], key: string | undefined) =>
+  key === undefined
+    ? null
+    : (rows.find((row) => row.closest(`[${ROW_KEY}]`)?.getAttribute(ROW_KEY) === key) ?? null);
+
+/**
+ * LR3's highlight, for a list with no reading pane: hover and the focus move it to a row, and
+ * the keys move it from the row it is on. It follows the row's key, not its place. Hover moves
+ * the focus too while a row of the list has it, so the list never marks two rows.
+ */
+function useHighlight(
+  on: boolean,
+  listRef: RefObject<HTMLUListElement | null>
+): Highlight | undefined {
+  const [store] = useState(() =>
+    highlightStore((row) => {
+      const focused = document.activeElement;
+      if (focused === null || !focused.matches(ROW_FOCUS)) return;
+      if (listRef.current?.contains(focused) !== true || row.contains(focused)) return;
+      row.querySelector<HTMLElement>(ROW_FOCUS)?.focus({ preventScroll: true });
+    })
+  );
+  return on ? store : undefined;
+}
 
 /** A group's Show more, which draws `more` rows. */
 function ShowMore({
@@ -181,7 +229,8 @@ const viewGroups = (groups: readonly ListGroup[], onShowMore: (key: string) => v
  * to the row from inside it or from the pane, or brings the list back where the pane is in its
  * place, then leaves the row. `Shift+→` draws more rows of the group in hand, the one
  * that holds the focus. A command is off while it has nothing to act on, so its key stays the
- * browser's.
+ * browser's. With `highlight` and no pane, the keys move LR3's highlight with the focus, from
+ * the highlighted row, and each row spreads `useRowHighlight`.
  */
 export function List({
   context,
@@ -189,15 +238,18 @@ export function List({
   groups,
   onShowMore,
   pane,
+  highlight = false,
 }: {
   context: ListContext;
   label: string;
   groups: readonly ListGroup[];
   onShowMore: (key: string) => void;
   pane?: ListPane;
+  highlight?: boolean;
 }): ReactNode {
   const listRef = useRef<HTMLUListElement>(null);
   const [inHand, setInHand] = useState<string | undefined>(undefined);
+  const highlights = useHighlight(highlight && pane === undefined, listRef);
   const place = () => placeOf(listRef.current, pane?.region.current ?? null);
   const leave = (event: FocusEvent<HTMLUListElement>) => {
     if (!event.currentTarget.contains(event.relatedTarget)) setInHand(undefined);
@@ -213,7 +265,9 @@ export function List({
   };
   const move = (delta: 1 | -1) => {
     if (pane === undefined) {
-      roveFocus(rows(), rowFocusOf(document.activeElement), delta);
+      const drawn = rows();
+      const from = rowOfKey(drawn, highlights?.key()) ?? rowFocusOf(document.activeElement);
+      roveFocus(drawn, from, delta);
       return;
     }
     if (pane.kind === "beside") leavePane();
@@ -241,9 +295,10 @@ export function List({
       selectedRow,
       move,
       back,
+      highlightedRow: () => rowOfKey(rows(), highlights?.key()),
     })
   );
-  return (
+  const view = (
     <ListView
       aria-label={label}
       groups={viewGroups(groups, onShowMore)}
@@ -251,5 +306,10 @@ export function List({
       onFocus={(event) => setInHand(groupOf(event.target))}
       ref={listRef}
     />
+  );
+  return highlights === undefined ? (
+    view
+  ) : (
+    <HighlightContext.Provider value={highlights}>{view}</HighlightContext.Provider>
   );
 }
