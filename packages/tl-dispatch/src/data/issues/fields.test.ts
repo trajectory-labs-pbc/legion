@@ -80,6 +80,6 @@ describe("an issue's fields", () => {
       issueRow({ key: "CORE-1", updated_at: "2026-12-01T10:00:00Z" }),
       issueRow({ key: "CORE-2", updated_at: "2026-12-02T10:00:00Z" }),
     ];
-    expect(rows.toSorted(newestFirst).map((row) => row.key)).toEqual(["CORE-2", "CORE-1"]);
+    expect([...rows].sort(newestFirst).map((row) => row.key)).toEqual(["CORE-2", "CORE-1"]);
   });
 });
