@@ -1,5 +1,3 @@
-import { useRef } from "react";
-
 import type { MyReplyRow } from "@/upstream/contract";
 import {
   type InboxListRow,
@@ -8,21 +6,12 @@ import {
   type SnoozePreset,
   useInboxSelection,
 } from "@/upstream/logic/inbox";
-import { SendStoppedError, stoppedWriteNote } from "@/upstream/writes";
-import { MARK_READ_METHOD, type RowWriteEnd, useMarkReadWrite } from "./row-writes";
+import { useBulkUndo } from "./bulk-undo";
+import { ofCount, pressEnd, usePresses } from "./presses";
+import { dismissedRows, MARK_READ_METHOD, type RowWriteEnd, useMarkReadWrite } from "./row-writes";
 
 /** The bulk Snooze picker's choices: upstream's presets, in upstream's order (INB-100). */
 export const BULK_SNOOZE_CHOICES: readonly SnoozePreset[] = SNOOZE_PRESETS;
-
-/** One bulk Mark read: the threads still out, the ones that failed, the first refusal's reason,
- *  and the first write the reader stopped. */
-interface ReadPress {
-  left: number;
-  failed: MyReplyRow[];
-  of: number;
-  refusal: string | undefined;
-  stopped: SendStoppedError | undefined;
-}
 
 /** The selection of the Inbox's list and the bar's actions on it (R6). */
 export interface InboxBulk {
@@ -61,9 +50,11 @@ export interface InboxBulk {
  * its Snooze and Dismiss, which act on the rows the view draws, or on every row the narrowing
  * matches after Select all. Mark read sends the read write of `u` for each selected unread thread,
  * and `onEnd` hears one end for the whole press: a refusal, else a write the reader stopped, whose
- * Retry or Try again sends only the threads that failed. As the row writes do, `onLive` hears each
- * dismissed row go out and end, and `onSnoozeLive` each snoozed ask, so the selection reads the
- * move as the reader's own.
+ * Retry or Try again sends only the threads that failed. A bulk dismiss or snooze that Dispatch
+ * takes for any row ends in one toast with its count and Undo (R14), which `useBulkUndo` sends and
+ * which does not mark the rows again. As the row writes do, `onLive` hears each dismissed row go
+ * out and end, and `onSnoozeLive` each snoozed ask, so the selection reads the move as the
+ * reader's own.
  */
 export function useInboxBulk({
   rows,
@@ -84,6 +75,7 @@ export function useInboxBulk({
   onSnoozeLive: (askId: string, live: boolean) => void;
 }): InboxBulk {
   const byId = new Map(rows.map((row) => [rowId(row), row]));
+  const undo = useBulkUndo({ onEnd, onSnoozeLive });
   const selection = useInboxSelection({
     // The Dismissed view, the one list that names its narrowing, is not drawn yet.
     asOf: undefined,
@@ -94,6 +86,14 @@ export function useInboxBulk({
     showDismissed: false,
     onSettled: (ids) => {
       for (const id of ids) onLive(id, false);
+    },
+    // The rows that Dispatch took, by its answer, else the rows the press named.
+    onSucceeded: (input, answer) => {
+      const rows = dismissedRows(input);
+      if (rows === undefined) return;
+      const count = answer?.dismissed ?? rows.length;
+      if (count === 0) return;
+      onEnd({ kind: "done", write: "dismiss", count, undo: () => undo.restoreRows(rows) });
     },
   });
   const selected = selection.allRows
@@ -106,52 +106,30 @@ export function useInboxBulk({
     row.kind === "thread" && row.thread.unread ? [row.thread] : []
   );
 
-  // Each write's press, by the copy of its thread it sent, so a thread in two presses at once
-  // settles both.
-  const presses = useRef(new Map<MyReplyRow, ReadPress>());
-  const settle = (pressed: MyReplyRow, error?: Error) => {
-    const press = presses.current.get(pressed);
-    if (press === undefined) return;
-    presses.current.delete(pressed);
-    press.left -= 1;
-    if (error instanceof SendStoppedError) press.stopped ??= error;
-    else if (error !== undefined) press.refusal ??= error.message;
-    if (error !== undefined) press.failed.push(pressed);
-    if (press.left > 0 || press.failed.length === 0) return;
-    const { failed, of, refusal, stopped } = press;
-    // Marking read again is harmless, so each goes again as a new write.
-    const again = () => sendRead(failed);
-    const threads = `${failed.length} of ${of} ${of === 1 ? "thread" : "threads"}`;
-    if (refusal === undefined && stopped !== undefined) {
-      onEnd({
-        kind: "unconfirmed",
-        note: stoppedWriteNote(`the read marks of ${threads}`, "saved", {
-          method: MARK_READ_METHOD,
-          stopped,
-        }),
-        tryAgain: again,
-      });
-      return;
-    }
-    onEnd({ kind: "refused", line: `Couldn't mark ${threads} read`, rest: refusal, retry: again });
-  };
+  // Each write is known by the copy of its thread it sent, so a thread in two presses at once
+  // ends both. Marking read again is harmless, so Retry sends each as a new write.
+  const reads = usePresses<MyReplyRow, MyReplyRow>((ended) => {
+    const threads = ofCount(ended.failed.length, ended.of, "thread");
+    onEnd(
+      pressEnd(
+        ended,
+        {
+          refused: `Couldn't mark ${threads} read`,
+          unconfirmed: `the read marks of ${threads}`,
+          method: () => MARK_READ_METHOD,
+        },
+        () => sendRead(ended.failed)
+      )
+    );
+  });
   const readWrite = useMarkReadWrite({
-    onSucceeded: (pressed) => settle(pressed),
-    onFailed: (pressed, error) => settle(pressed, error),
+    onSucceeded: (pressed) => reads.end(pressed),
+    onFailed: (pressed, error) => reads.end(pressed, error),
   });
   const sendRead = (threads: readonly MyReplyRow[]) => {
-    const press: ReadPress = {
-      left: threads.length,
-      failed: [],
-      of: threads.length,
-      refusal: undefined,
-      stopped: undefined,
-    };
-    for (const thread of threads) {
-      const sent = { ...thread };
-      presses.current.set(sent, press);
-      readWrite.mutate(sent);
-    }
+    const sent = threads.map((thread) => ({ ...thread }));
+    reads.start(sent.map((copy) => [copy, copy]));
+    for (const copy of sent) readWrite.mutate(copy);
   };
 
   const snoozing = selection.snoozing !== 0;
@@ -173,10 +151,24 @@ export function useInboxBulk({
     snooze: (choice) => {
       const until = choice.until(new Date());
       const asks = selection.selectedAsks;
+      // The moment each ask was snoozed until, read before the press moves it.
+      const before = new Map(asks.map((id) => [id, earlierMoment(byId.get(id))]));
       for (const id of asks) onSnoozeLive(id, true);
-      void selection.snoozePick(until).finally(() => {
-        for (const id of asks) onSnoozeLive(id, false);
-      });
+      void selection
+        .snoozePick(until)
+        .then((taken) => {
+          if (taken.length === 0) return;
+          const earlier = taken.map((askId) => ({ askId, until: before.get(askId) ?? null }));
+          onEnd({
+            kind: "done",
+            write: "snooze",
+            count: taken.length,
+            undo: () => undo.restoreSnoozes(earlier),
+          });
+        })
+        .finally(() => {
+          for (const id of asks) onSnoozeLive(id, false);
+        });
     },
     dismiss: () => {
       for (const { id } of selection.selectedThreads) onLive(id, true);
@@ -185,4 +177,9 @@ export function useInboxBulk({
     markRead: () => sendRead(unread),
     dismissRefusal: selection.dismissWrite.refusal,
   };
+}
+
+/** The moment an ask row is snoozed until, null when it is not snoozed. */
+function earlierMoment(row: InboxListRow | undefined): string | null {
+  return row?.kind === "ask" ? row.ask.snoozed_until : null;
 }

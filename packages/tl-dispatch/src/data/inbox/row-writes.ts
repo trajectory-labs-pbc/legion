@@ -11,6 +11,7 @@ import {
   dismissStoppedText,
   type InboxDismiss,
   type InboxDismissInput,
+  type InboxDismissRow,
   inboxThreadRow,
   isSnoozed,
   storeAgentState,
@@ -27,10 +28,21 @@ import {
 } from "@/upstream/writes";
 import type { InboxListRow } from "./selection";
 
-/** How one press of a row write ended, in the words its toast shows (R14). An Undo's own success
- *  shows nothing, and mark read's neither. */
+/** The rows a dismiss took out: none for a restore or a press over the list's narrowing. */
+export function dismissedRows(input: InboxDismissInput): readonly InboxDismissRow[] | undefined {
+  return input.restore !== true && "rows" in input ? input.rows : undefined;
+}
+
+/** How one press of a row write or a bulk write ended, in the words its toast shows (R14). A bulk
+ *  write's success counts the rows Dispatch took. An Undo's own success shows nothing, and mark
+ *  read's neither. */
 export type RowWriteEnd =
-  | { readonly kind: "done"; readonly write: "dismiss" | "unsnooze"; readonly undo: () => void }
+  | {
+      readonly kind: "done";
+      readonly write: "dismiss" | "snooze" | "unsnooze";
+      readonly count?: number;
+      readonly undo: () => void;
+    }
   | {
       readonly kind: "refused";
       /** The first line of upstream's refusal note, and the rest of it. */
@@ -100,13 +112,13 @@ function againUnderKey<V>(
   if (!write.again(press)) live(false);
 }
 
-/** One dismiss write's failure. Upstream's stopped note ends on a new write, so under a key
- *  Dispatch still holds it keeps its first sentence. */
-function dismissFailure(
+/** One dismiss write's failure, a restore's included. Upstream's stopped note ends on a new write,
+ *  so under a key Dispatch still holds it keeps its first sentence. */
+export function dismissFailure(
   write: InboxDismiss,
   input: InboxDismissInput,
   error: Error,
-  live: Live
+  live: Live = noLive
 ): RowWriteEnd {
   const count = "rows" in input ? input.rows.length : 0;
   const restore = input.restore === true;
@@ -218,9 +230,7 @@ export function useRowWrites({
   const dismissLive =
     (input: InboxDismissInput): Live =>
     (on) => {
-      if (input.restore !== true && "rows" in input) {
-        for (const named of input.rows) onLive(named.id, on);
-      }
+      for (const named of dismissedRows(input) ?? []) onLive(named.id, on);
     };
   const snoozeLive =
     (askId: string): Live =>
@@ -232,8 +242,9 @@ export function useRowWrites({
       for (const id of ids) onLive(id, false);
     },
     onSucceeded: (input) => {
-      if (input.restore === true || !("rows" in input)) return;
-      const back = { restore: true, rows: input.rows };
+      const rows = dismissedRows(input);
+      if (rows === undefined) return;
+      const back = { restore: true, rows: [...rows] };
       onEnd({ kind: "done", write: "dismiss", undo: () => sendDismiss(back) });
     },
     onFailed: (input, error) =>

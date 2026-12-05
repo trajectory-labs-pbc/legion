@@ -85,13 +85,15 @@ packages/dispatch/web/src/features/credentials/pending.test.tsx
 packages/dispatch/web/src/features/credentials/pending.ts
 
 # The new Inbox's row writes read each press's result from upstream's hooks: the dismiss and
-# snooze hooks report each press and hand back a stopped press to make again under its key, and
-# the snooze hook takes the ask per press. Each edit adds a result and changes no behaviour.
+# snooze hooks report each press, the dismiss hook with Dispatch's answer, and hand back a stopped
+# press to make again under its key, and the snooze hook takes the ask per press. Each edit adds a
+# result and changes no behaviour.
 packages/dispatch/web/src/features/inbox/useAskSnooze.ts
 packages/dispatch/web/src/features/inbox/useInboxDismiss.ts
-# The new Inbox's selection bar hears each bulk dismiss settle from upstream's selection hook,
-# which passes its dismiss hook's settled rows through. The edit adds an optional callback and
-# changes no behaviour.
+# The new Inbox's selection bar hears each bulk dismiss settle and land, with Dispatch's answer,
+# from upstream's selection hook, which passes its dismiss hook's reports through; its bulk snooze
+# resolves with the asks Dispatch took, which the bulk Undo needs. The
+# edit adds optional callbacks and a result, and changes no behaviour.
 packages/dispatch/web/src/features/inbox/useInboxSelection.ts
 
 # The docs build names the repository the fork was forked from.

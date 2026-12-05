@@ -265,8 +265,8 @@ export function useInboxDismiss({
   onFailed,
 }: {
   readonly onSettled?: (ids: readonly string[]) => void;
-  /** Told each press Dispatch took. */
-  readonly onSucceeded?: (input: InboxDismissInput) => void;
+  /** Told each press Dispatch took, with its answer: `null` when Dispatch made it and kept none. */
+  readonly onSucceeded?: (input: InboxDismissInput, answer: InboxDismissResponse | null) => void;
   /** Told each press that ended refused or stopped, with its error. */
   readonly onFailed?: (input: InboxDismissInput, error: Error) => void;
 } = {}): InboxDismiss {
@@ -367,8 +367,8 @@ export function useInboxDismiss({
       }
       return { count: unread > 0 ? count : undefined, dismissed, inbox };
     },
-    onSuccess: (_answer, input) => {
-      onSucceeded?.(input);
+    onSuccess: (answer, input) => {
+      onSucceeded?.(input, answer);
       // What the server changed is read again from the server: both views, the counts, and the
       // per-session agent state the Agents page's **New replies** badge counts, since a dismiss
       // marks its threads read as well.

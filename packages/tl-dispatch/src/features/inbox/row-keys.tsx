@@ -7,6 +7,7 @@ import {
   CopyReferenceIcon,
   DismissIcon,
   ErrorIcon,
+  SnoozeIcon,
   UnsnoozeIcon,
 } from "@/commands/icons";
 import { useRegisterCommands } from "@/commands/use-register-commands";
@@ -40,6 +41,9 @@ interface RowKeys {
   openPicker: () => void;
   /** Whether the focus is in the reading pane, where `$mod+a` is the browser's. */
   inPane: () => boolean;
+  /** Whether the list shows: not while a row is read in its place, where the list's own keys
+   *  do nothing (R2). */
+  listShown: () => boolean;
   /** The row `delta` rows from the row in hand, in the order the list draws them. */
   rowBeside: (delta: 1 | -1) => string | undefined;
   /** Moves the row in hand to the row with this id, as `j` and `k` do. */
@@ -48,15 +52,23 @@ interface RowKeys {
 
 const DONE = {
   dismiss: { title: "Dismissed", icon: <DismissIcon /> },
+  snooze: { title: "Snoozed", icon: <SnoozeIcon /> },
   unsnooze: { title: "Un-snoozed", icon: <UnsnoozeIcon /> },
 } as const;
 
-/** The toast of a row write's end (R14): Undo after a success, Retry after a refusal, and Try
- *  again after an end that Dispatch may have made. */
+/** The toast of a row write's or a bulk write's end (R14): Undo after a success, with the bulk
+ *  write's count ("Dismissed 12"), Retry after a refusal, and Try again after an end that Dispatch
+ *  may have made. */
 export function rowWriteToast(end: RowWriteEnd): ToastRequest {
   switch (end.kind) {
-    case "done":
-      return { ...DONE[end.write], action: { label: "Undo", run: end.undo } };
+    case "done": {
+      const { title, icon } = DONE[end.write];
+      return {
+        title: end.count === undefined ? title : `${title} ${end.count}`,
+        icon,
+        action: { label: "Undo", run: end.undo },
+      };
+    }
     case "refused":
       return {
         title: end.line,
@@ -79,7 +91,18 @@ export function rowWriteToast(end: RowWriteEnd): ToastRequest {
 const useRowActions = defineActions(
   appCatalog,
   "inbox-row",
-  ({ inHand, open, writes, headSnooze, bulk, openPicker, inPane, rowBeside, moveTo }: RowKeys) => {
+  ({
+    inHand,
+    open,
+    writes,
+    headSnooze,
+    bulk,
+    openPicker,
+    inPane,
+    listShown,
+    rowBeside,
+    moveTo,
+  }: RowKeys) => {
     const references = () => {
       const hand = inHand();
       return hand === undefined ? undefined : rowReferences(hand.row);
@@ -98,12 +121,14 @@ const useRowActions = defineActions(
     });
     // While drawn rows are selected, the bar's key acts on the selected rows it applies to, and
     // is off where none does (R6, R8).
-    const selected = bulk.count > 0;
+    // Hidden marks are not acted on while a row is read in the list's place (R2).
+    const selected = bulk.count > 0 && listShown();
     const bulkWrite = (applies: number, run: () => void, row: ReturnType<typeof write>) =>
       selected ? { enabled: applies > 0, when: rowKeysReach, run } : row;
     // Marks the row in hand and the next one, and moves to it.
     const extend = (delta: 1 | -1) => ({
-      when: () => rowKeysReach() && inHand() !== undefined && rowBeside(delta) !== undefined,
+      when: () =>
+        rowKeysReach() && listShown() && inHand() !== undefined && rowBeside(delta) !== undefined,
       run: () => {
         const hand = inHand();
         const next = rowBeside(delta);
@@ -148,7 +173,7 @@ const useRowActions = defineActions(
           }
         : { when: () => rowKeysReach() && headSnooze() !== null, run: () => headSnooze()?.focus() },
       "toggle-mark": {
-        when: () => rowKeysReach() && inHand() !== undefined,
+        when: () => rowKeysReach() && listShown() && inHand() !== undefined,
         run: () => {
           const hand = inHand();
           if (hand !== undefined) bulk.toggle(rowId(hand.row));
@@ -159,7 +184,7 @@ const useRowActions = defineActions(
       // Upstream's Select all hides once every row is selected. In the pane, the browser's.
       "select-all": {
         enabled: bulk.canSelectAll,
-        when: () => rowKeysReach() && !inPane(),
+        when: () => rowKeysReach() && listShown() && !inPane(),
         run: bulk.selectAll,
       },
     };
@@ -173,7 +198,8 @@ const useRowActions = defineActions(
  * focus to the Snooze of the pane's head while the pane shows beside the list. As upstream's do,
  * they act on the row the pane shows beside the list, which `j` and `k` move; with no pane beside
  * it, on the list's focused row, else on the row read in the list's place. `x` marks or unmarks
- * that row, `Shift+↓` and `Shift+↑` mark it and the next one, and `$mod+a` marks every row; while
+ * that row, `Shift+↓` and `Shift+↑` mark it and the next one, and `$mod+a` marks every row, none
+ * of them while a row is read in the list's place (R2); while the list shows and
  * drawn rows are marked, `e`, `u` and `h` act on them, through the selection bar (R6). An element
  * of its own, so a write's state draws only it again, not the page.
  */
@@ -244,6 +270,7 @@ export function InboxRowKeys({
       bulk,
       openPicker,
       inPane: () => paneRef.current?.contains(document.activeElement) === true,
+      listShown: () => beside || subject === undefined,
       rowBeside,
       moveTo,
     })
