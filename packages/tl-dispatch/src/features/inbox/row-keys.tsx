@@ -121,7 +121,8 @@ const useRowActions = defineActions(
     });
     // While drawn rows are selected, the bar's key acts on the selected rows it applies to, and
     // is off where none does (R6, R8).
-    const selected = bulk.count > 0;
+    // Hidden marks are not acted on while a row is read in the list's place (R2).
+    const selected = bulk.count > 0 && listShown();
     const bulkWrite = (applies: number, run: () => void, row: ReturnType<typeof write>) =>
       selected ? { enabled: applies > 0, when: rowKeysReach, run } : row;
     // Marks the row in hand and the next one, and moves to it.
@@ -198,7 +199,7 @@ const useRowActions = defineActions(
  * they act on the row the pane shows beside the list, which `j` and `k` move; with no pane beside
  * it, on the list's focused row, else on the row read in the list's place. `x` marks or unmarks
  * that row, `Shift+↓` and `Shift+↑` mark it and the next one, and `$mod+a` marks every row, none
- * of them while a row is read in the list's place (R2); while
+ * of them while a row is read in the list's place (R2); while the list shows and
  * drawn rows are marked, `e`, `u` and `h` act on them, through the selection bar (R6). An element
  * of its own, so a write's state draws only it again, not the page.
  */
