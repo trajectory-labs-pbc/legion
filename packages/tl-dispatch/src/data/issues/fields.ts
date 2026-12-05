@@ -18,7 +18,7 @@ export { isIssueStatus, issueProject, issueStatuses, statusLabel, statusText };
 export interface StatusGroup {
   key: string;
   label: string;
-  statuses: readonly IssueStatus[];
+  statuses: readonly [IssueStatus, ...IssueStatus[]];
 }
 
 /** The status groups of SP8, in their order. */
@@ -42,6 +42,28 @@ export function statusGroupOf(status: string): StatusGroup | undefined {
 export function priorityOf(issue: IssueSummary): IssuePriority | null {
   return issuePriority(issue).level;
 }
+
+export const PRIORITY_VALUES = ["p0", "p1", "p2", "p3", "none"] as const;
+export type PriorityValue = (typeof PRIORITY_VALUES)[number];
+
+const PRIORITY_NAMES: Readonly<Record<PriorityValue, string>> = {
+  p0: "P0",
+  p1: "P1",
+  p2: "P2",
+  p3: "P3",
+  none: "No priority",
+};
+
+export const isPriorityValue = (value: string): value is PriorityValue =>
+  PRIORITY_VALUES.some((held) => held === value);
+
+export const priorityValue = (issue: IssueSummary): PriorityValue => {
+  const level = priorityOf(issue);
+  return level === null ? "none" : PRIORITY_VALUES[level];
+};
+
+export const priorityName = (value: string): string =>
+  isPriorityValue(value) ? PRIORITY_NAMES[value] : value;
 
 /** Who works the issue: the claim's holder, of any actor kind, else the assignee. */
 export interface IssueHolder {

@@ -22,7 +22,7 @@ function Row({ id }: { id: string }): ReactNode {
 function rowsList(ids: readonly string[]) {
   return (
     <List
-      context="issues"
+      context="list"
       groups={[
         {
           key: "all",

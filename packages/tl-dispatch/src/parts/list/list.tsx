@@ -143,7 +143,7 @@ function highlightActions(actions: ListActions) {
 /** The catalog contexts that hold the list's commands, by the page whose scope each is in. */
 const LIST_CONTEXTS = {
   inbox: defineActions(appCatalog, "inbox", listActions),
-  issues: defineActions(appCatalog, "issues", highlightActions),
+  list: defineActions(appCatalog, "list", highlightActions),
 };
 
 /** The context a `List` registers its commands in. */

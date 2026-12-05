@@ -4,10 +4,9 @@ import type { ReactNode } from "react";
 
 const ROWS = [0, 1, 2, 3, 4, 5, 6, 7];
 
-/** The list while its first read runs: still one-line rows (ES4). */
-export function IssuesLoading(): ReactNode {
+export function ListSkeleton({ label }: { label: string }): ReactNode {
   return (
-    <LoadingState label="Loading issues">
+    <LoadingState label={label}>
       {ROWS.map((row) => (
         <div className="flex h-list-row-1 items-center gap-2 px-3" key={row}>
           <Skeleton className="size-3.5 shrink-0" />
@@ -21,9 +20,3 @@ export function IssuesLoading(): ReactNode {
     </LoadingState>
   );
 }
-
-/** What the list's failure says. */
-export const ISSUES_FAILURE = {
-  description: "Dispatch did not send the issues.",
-  noun: "the issues",
-};

@@ -375,10 +375,10 @@ export const APP_CONTEXTS = [
     ],
   },
   {
-    // The Issues page's list. Upstream's scopes are a closed list, so the page borrows the
-    // document page's, which never shows with it; no key of that scope meets these
-    // (upstream-keys.test.ts).
-    name: "issues",
+    // The list of a list page that upstream has no page for (`src/parts/list-page`). Upstream's
+    // scopes are a closed list, so every such page borrows the document page's, which never
+    // shows with one; no key of that scope meets these (upstream-keys.test.ts).
+    name: "list",
     parent: "global",
     scope: "document",
     commands: [
@@ -395,9 +395,9 @@ export const APP_CONTEXTS = [
     ],
   },
   {
-    // The Issues page header's controls, which work on an empty list too. In the document
-    // scope, as the list is.
-    name: "issues-bar",
+    // Such a page's header controls, which work on an empty list too. In the document scope, as
+    // the list is.
+    name: "list-bar",
     parent: "global",
     scope: "document",
     commands: [

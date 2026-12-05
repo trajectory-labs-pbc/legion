@@ -1,31 +1,41 @@
 import { describe, expect, test } from "bun:test";
 
 import {
-  type IssuesAddress,
-  type IssuesSearchKey,
-  issuesSearch,
-  orderOf,
-  readIssuesAddress,
+  addressSearch,
+  type ListAddress,
+  readAddress,
   shownGrouping,
+  shownOrder,
   unknownValues,
-  VIEW_DEFAULTS,
   viewAddress,
   viewFiltersShown,
   withViewFilters,
-} from "./address";
+} from "@/parts/list-page";
+import { ISSUES } from "./list";
 
 /** The reader of a search string, as `usePageSearchAll` reads it. */
 const searchOf =
   (search: string) =>
-  (key: IssuesSearchKey): readonly string[] =>
+  (key: string): readonly string[] =>
     new URLSearchParams(search).getAll(key);
 
-const read = (search: string) => readIssuesAddress(searchOf(search));
+const read = (search: string) => readAddress(ISSUES, searchOf(search));
+const view = (name: string) => viewAddress(ISSUES, name);
+const grouping = (address: ListAddress) => shownGrouping(ISSUES, address);
+const order = (address: ListAddress) => shownOrder(ISSUES, address);
+const ownFilters = (address: ListAddress) => viewFiltersShown(ISSUES, address);
+const unknown = (address: ListAddress, projects: ReadonlyMap<string, string> | undefined) =>
+  unknownValues(ISSUES, address, {
+    me: "",
+    pinned: undefined,
+    projects,
+    projectName: (key) => key,
+  });
 
 /** An address written and read back. */
-function roundTrip(address: IssuesAddress) {
+function roundTrip(address: ListAddress) {
   const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(issuesSearch(address))) {
+  for (const [key, value] of Object.entries(addressSearch(address))) {
     if (typeof value === "string") query.set(key, value);
     else for (const each of value ?? []) query.append(key, each);
   }
@@ -35,10 +45,9 @@ function roundTrip(address: IssuesAddress) {
 describe("the Issues page's address", () => {
   test("R6 a bare address names no view, and stands for Assigned to me", () => {
     expect(read("")).toBeUndefined();
-    expect(viewAddress("mine")).toEqual({
+    expect(view("mine")).toEqual({
       view: "mine",
-      filters: { project: [], status: [], priority: [], label: [], assignee: ["me"] },
-      pinned: false,
+      filters: { project: [], status: [], priority: [], label: [], assignee: ["me"], pinned: [] },
       group: undefined,
       order: undefined,
     });
@@ -50,7 +59,7 @@ describe("the Issues page's address", () => {
     expect(address?.filters.status).toEqual(["todo", "backlog"]);
     expect(address?.filters.project).toEqual(["CORE"]);
     expect(address?.filters.assignee).toEqual(["me"]);
-    expect(address?.pinned).toBe(true);
+    expect(address?.filters.pinned).toEqual(["1"]);
   });
 
   test("R4 an unknown view opens as All issues with the address's filters", () => {
@@ -66,7 +75,7 @@ describe("the Issues page's address", () => {
   });
 
   test("R4 an address written by the page reads back the same", () => {
-    const address: IssuesAddress = {
+    const address: ListAddress = {
       view: "triage",
       filters: {
         project: ["CORE", "WEB"],
@@ -74,57 +83,57 @@ describe("the Issues page's address", () => {
         priority: ["p0", "none"],
         label: ["bug"],
         assignee: ["me", "ada"],
+        pinned: ["1"],
       },
-      pinned: true,
       group: "assignee",
       order: "updated",
     };
     expect(roundTrip(address)).toEqual(address);
-    expect(roundTrip(viewAddress("all"))).toEqual(viewAddress("all"));
+    expect(roundTrip(view("all"))).toEqual(view("all"));
   });
 
   test("R6 a missing display choice takes the view's default", () => {
-    expect(shownGrouping(viewAddress("all"))).toBe("status");
-    expect(shownGrouping(viewAddress("mine"))).toBe("project");
-    expect(shownGrouping(viewAddress("triage"))).toBe("project");
-    expect(shownGrouping(viewAddress("pinned"))).toBe("project");
-    expect(orderOf(viewAddress("all"))).toBe("priority");
-    expect(shownGrouping({ ...viewAddress("all"), group: "none" })).toBe("none");
-    expect(orderOf({ ...viewAddress("all"), order: "updated" })).toBe("updated");
+    expect(grouping(view("all"))).toBe("status");
+    expect(grouping(view("mine"))).toBe("project");
+    expect(grouping(view("triage"))).toBe("project");
+    expect(grouping(view("pinned"))).toBe("project");
+    expect(order(view("all"))).toBe("priority");
+    expect(grouping({ ...view("all"), group: "none" })).toBe("none");
+    expect(order({ ...view("all"), order: "updated" })).toBe("updated");
   });
 
   test("R6 each built-in view has its filters", () => {
-    expect(VIEW_DEFAULTS.mine.filters).toEqual({ assignee: ["me"] });
-    expect(VIEW_DEFAULTS.triage.filters).toEqual({ status: ["triage"] });
-    expect(viewAddress("pinned").pinned).toBe(true);
-    expect(Object.values(viewAddress("all").filters).flat()).toEqual([]);
+    expect(ISSUES.views.mine.filters).toEqual({ assignee: ["me"] });
+    expect(ISSUES.views.triage.filters).toEqual({ status: ["triage"] });
+    expect(view("pinned").filters.pinned).toEqual(["1"]);
+    expect(Object.values(view("all").filters).flat()).toEqual([]);
   });
 
   test("ES1 a view showing its own filters, in any order, is not filtered further", () => {
-    expect(viewFiltersShown(viewAddress("mine"))).toBe(true);
-    const triage = viewAddress("triage");
-    expect(viewFiltersShown({ ...triage, group: "none" })).toBe(true);
-    expect(viewFiltersShown({ ...triage, filters: { ...triage.filters, label: ["bug"] } })).toBe(
-      false
-    );
-    expect(viewFiltersShown({ ...viewAddress("all"), pinned: true })).toBe(false);
+    expect(ownFilters(view("mine"))).toBe(true);
+    const triage = view("triage");
+    expect(ownFilters({ ...triage, group: "none" })).toBe(true);
+    expect(ownFilters({ ...triage, filters: { ...triage.filters, label: ["bug"] } })).toBe(false);
+    const all = view("all");
+    expect(ownFilters({ ...all, filters: { ...all.filters, pinned: ["1"] } })).toBe(false);
   });
 
   test("R4.7 Clear filters writes back the view's own filters and keeps the display choices", () => {
-    const mine = viewAddress("mine");
-    const extra: IssuesAddress = {
+    const mine = view("mine");
+    const extra: ListAddress = {
       ...mine,
-      filters: { ...mine.filters, assignee: ["ada"], label: ["bug"] },
-      pinned: true,
+      filters: { ...mine.filters, assignee: ["ada"], label: ["bug"], pinned: ["1"] },
       group: "priority",
       order: "updated",
     };
-    const cleared = withViewFilters(extra);
+    const cleared = withViewFilters(ISSUES, extra);
     expect(cleared).toEqual({ ...mine, group: "priority", order: "updated" });
-    expect(viewFiltersShown(cleared)).toBe(true);
+    expect(ownFilters(cleared)).toBe(true);
     // All issues has no filter of its own, so clearing leaves none.
-    const all = viewAddress("all");
-    expect(withViewFilters({ ...all, filters: { ...all.filters, status: ["todo"] } })).toEqual(all);
+    const all = view("all");
+    expect(
+      withViewFilters(ISSUES, { ...all, filters: { ...all.filters, status: ["todo"] } })
+    ).toEqual(all);
   });
 
   test("R11 an unknown status, priority, project, group or order is named", () => {
@@ -132,23 +141,29 @@ describe("the Issues page's address", () => {
       "status=todo&status=parked&priority=p9&project=CORE&project=ZZZ&group=epic&order=age"
     );
     if (address === undefined) throw new Error("no address");
-    expect(unknownValues(address, new Map([["CORE", "Core"]]))).toEqual([
+    expect(unknown(address, new Map([["CORE", "Core"]]))).toEqual([
+      'project "ZZZ"',
       'status "parked"',
       'priority "p9"',
-      'project "ZZZ"',
       'group "epic"',
       'order "age"',
     ]);
     // Until the projects are read, no project is unknown.
-    expect(unknownValues(address, undefined)).not.toContain('project "ZZZ"');
+    expect(unknown(address, undefined)).not.toContain('project "ZZZ"');
     // An unknown grouping draws the view's own.
-    expect(shownGrouping(address)).toBe("status");
-    expect(orderOf(address)).toBe("priority");
+    expect(grouping(address)).toBe("status");
+    expect(order(address)).toBe("priority");
+  });
+
+  test("R11 a pinned value other than the one the page writes is named", () => {
+    const address = read("pinned=2");
+    if (address === undefined) throw new Error("no address");
+    expect(unknown(address, undefined)).toEqual(['pinned "2"']);
   });
 
   test("control: a view's own address names nothing unknown", () => {
-    for (const view of ["all", "mine", "triage", "pinned"] as const) {
-      expect(unknownValues(viewAddress(view), new Map())).toEqual([]);
+    for (const name of ["all", "mine", "triage", "pinned"] as const) {
+      expect(unknown(view(name), new Map())).toEqual([]);
     }
   });
 });

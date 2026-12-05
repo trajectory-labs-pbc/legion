@@ -1,21 +1,25 @@
 import type { ReactNode } from "react";
-
+import { IssuesIcon } from "@/commands/icons";
 import { NotFound } from "@/features/not-found";
 import { Flagged } from "@/parts/flags";
-import { IssuesView } from "./view";
+import { ListPageView, useListPage } from "@/parts/list-page";
+import { ISSUES } from "./list";
 
-/** The Issues page while this browser's New Issues flag is on; else no such page. */
+const NOT_FOUND = (
+  <div className="p-6">
+    <NotFound />
+  </div>
+);
+
+// Inside the flag, so a browser with the flag off reads no issue.
+function IssuesList(): ReactNode {
+  return <ListPageView icon={<IssuesIcon />} page={useListPage(ISSUES)} />;
+}
+
 export function IssuesPage(): ReactNode {
   return (
-    <Flagged
-      fallback={
-        <div className="p-6">
-          <NotFound />
-        </div>
-      }
-      flag="new-issues"
-    >
-      <IssuesView />
+    <Flagged fallback={NOT_FOUND} flag="new-issues">
+      <IssuesList />
     </Flagged>
   );
 }
