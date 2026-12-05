@@ -1,8 +1,8 @@
-import { useIsFetching, useQueryClient } from "@tanstack/react-query";
+import { queryOptions } from "@tanstack/react-query";
+
 import { api } from "@/upstream/api";
 import type { IssueSummary } from "@/upstream/contract";
-import { type Read, refusalOf, useRead } from "../read";
-import type { ShownFault } from "../read-failure";
+import { type Read, useRead } from "../read";
 import { CHANGED_READ_EVERY_MS, type OpenIssues, readOpenIssues } from "./store";
 
 /** Under upstream's issue lists, so an app write or a live event whose refresh of `["issues"]`
@@ -11,13 +11,9 @@ import { CHANGED_READ_EVERY_MS, type OpenIssues, readOpenIssues } from "./store"
  *  key. */
 export const openIssuesKey = ["issues", "open-store"] as const;
 
-/**
- * Every open issue the person can read, while a view that needs it is mounted and `enabled`.
- * React Query pauses the tick while the tab is hidden, and reads on the tab's return once the
- * store is stale.
- */
-export function useOpenIssues({ enabled = true }: { enabled?: boolean } = {}): Read<OpenIssues> {
-  return useRead({
+/** The store's read: every open issue, then the issues changed since the newest it holds. */
+export const openIssuesQuery = () =>
+  queryOptions({
     queryKey: openIssuesKey,
     queryFn: ({ client, queryKey }) =>
       readOpenIssues(
@@ -25,26 +21,15 @@ export function useOpenIssues({ enabled = true }: { enabled?: boolean } = {}): R
         client.getQueryData<OpenIssues>(queryKey),
         Date.now()
       ),
-    enabled,
-    refetchInterval: CHANGED_READ_EVERY_MS,
   });
-}
 
 /**
- * The store's failed refresh under the issues it keeps, with its Retry while a second read can
- * help; none while the last read answered.
+ * Every open issue the person can read, while a view that needs it is mounted and `enabled`.
+ * React Query pauses the tick while the tab is hidden, and reads on the tab's return once the
+ * store is stale.
  */
-export function useOpenIssuesRefreshFault(read: Read<OpenIssues>): ShownFault | undefined {
-  const client = useQueryClient();
-  const retrying = useIsFetching({ queryKey: openIssuesKey, exact: true }) > 0;
-  if (read.state !== "ready" || read.refreshError === undefined) return undefined;
-  const refusal = refusalOf(read.refreshError);
-  if (refusal !== undefined) return { refusal, retrying, refresh: true };
-  return {
-    retrying,
-    retry: () => void client.refetchQueries({ queryKey: openIssuesKey, exact: true }),
-    refresh: true,
-  };
+export function useOpenIssues({ enabled = true }: { enabled?: boolean } = {}): Read<OpenIssues> {
+  return useRead({ ...openIssuesQuery(), enabled, refetchInterval: CHANGED_READ_EVERY_MS });
 }
 
 /** The issues the reader pinned: the sidebar's read, which this key shares. */

@@ -3,11 +3,17 @@ import { Button } from "@legion/ui/ui/button";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useRef } from "react";
 
-import { type Failure, failureOf, type ReadFault, refusalOf, useKeptFailures } from "@/data/read";
+import {
+  type Failure,
+  failureOf,
+  type ReadFault,
+  refusalOf,
+  type ShownFault,
+  useKeptFailures,
+} from "@/data/read";
 import { useFocusHandOff } from "@/upstream/data-hooks";
 
-/** A failed read as a part shows it; `refresh` when it failed under the rows it still shows. */
-export type ShownFault = ReadFault & { readonly refresh?: true };
+export { refreshFailureOf } from "@/data/read";
 
 /**
  * The reads that failed with nothing to show, if any; the failure stays while their Retry runs,
@@ -38,15 +44,6 @@ export function useReadFailure(
       for (const read of reads) void read?.refetch();
     },
   };
-}
-
-/** A read whose refresh failed under what it shows, if so; the failure stays while its Retry runs. */
-export function refreshFailureOf(read: UseQueryResult<unknown>): ShownFault | undefined {
-  if (!read.isRefetchError) return undefined;
-  const refusal = refusalOf(read.error);
-  const retrying = read.fetchStatus !== "idle";
-  if (refusal !== undefined) return { refusal, retrying, refresh: true };
-  return { retrying, retry: () => void read.refetch(), refresh: true };
 }
 
 /** What a failed read says of `noun`. */

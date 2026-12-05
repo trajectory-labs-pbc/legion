@@ -8,13 +8,7 @@ import { answerReads, json, readFailed, readRefused } from "../../../tests/netwo
 import { settle, sleep } from "../../../tests/react";
 import { until } from "../../../tests/wait";
 import type { Read } from "../read";
-import type { ShownFault } from "../read-failure";
-import {
-  openIssuesKey,
-  useOpenIssues,
-  useOpenIssuesRefreshFault,
-  usePinnedIssueKeys,
-} from "./reads";
+import { openIssuesKey, useOpenIssues, usePinnedIssueKeys } from "./reads";
 import type { OpenIssues } from "./store";
 
 /** Answers the issue list with each of `answers` in turn, the last one from then on; returns
@@ -102,9 +96,9 @@ function mountFault() {
   const client = new DispatchQueryClient({
     defaultOptions: { queries: { ...APP_QUERY_DEFAULTS, retry: false } },
   });
-  let fault: ShownFault | undefined;
+  let read: Read<OpenIssues> = { state: "loading" };
   function Probe() {
-    fault = useOpenIssuesRefreshFault(useOpenIssues());
+    read = useOpenIssues();
     return null;
   }
   mount(
@@ -112,10 +106,11 @@ function mountFault() {
       <Probe />
     </QueryClientProvider>
   );
-  return { client, fault: () => fault };
+  const fault = () => (read.state === "ready" ? read.refreshFault : undefined);
+  return { client, fault };
 }
 
-describe("useOpenIssuesRefreshFault", () => {
+describe("the open issues' refresh fault", () => {
   test("is none while the last read answered", async () => {
     answerIssues(() => json([issueRow({ key: "A-1" })]));
     const { fault } = mountFault();

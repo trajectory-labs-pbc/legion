@@ -30,6 +30,9 @@ export interface RefusedFault {
 
 export type ReadFault = RetryableFault | RefusedFault;
 
+/** A failed read as a part shows it; `refresh` when it failed under the rows it still shows. */
+export type ShownFault = ReadFault & { readonly refresh?: true };
+
 /** A read as a view draws it: nothing yet, a failure, or the data. */
 export type Read<T, E = DefaultError> =
   | { readonly state: "loading" }
@@ -43,6 +46,8 @@ export type Read<T, E = DefaultError> =
       readonly data: T;
       /** Why the last refresh failed, while the data it could not replace stays. */
       readonly refreshError: E | undefined;
+      /** That failure as a part shows it, with its Retry; `useRead` gives it. */
+      readonly refreshFault?: ShownFault;
     };
 
 export interface ReadOptions<TQueryFnData, T> {
@@ -76,6 +81,23 @@ export type Failure = Refusal | "retryable";
 export function failureOf(failures: readonly Failure[]): Failure {
   if (failures.includes("retryable")) return "retryable";
   return (["forbidden", "not-found"] as const).find((kind) => failures.includes(kind)) ?? "invalid";
+}
+
+/** What a refresh's failure is read from: a query's result. */
+interface Refetched {
+  readonly isRefetchError: boolean;
+  readonly error: unknown;
+  readonly fetchStatus: string;
+  readonly refetch: () => Promise<unknown>;
+}
+
+/** A read whose refresh failed under what it shows, if so; the failure stays while its Retry runs. */
+export function refreshFailureOf(read: Refetched): ShownFault | undefined {
+  if (!read.isRefetchError) return undefined;
+  const refusal = refusalOf(read.error);
+  const retrying = read.fetchStatus !== "idle";
+  if (refusal !== undefined) return { refusal, retrying, refresh: true };
+  return { retrying, retry: () => void read.refetch(), refresh: true };
 }
 
 /** Every read's retry policy: upstream's, except that it never asks a refused read again by itself. */
@@ -128,9 +150,11 @@ export function useRead<TQueryFnData, TError, TQueryKey extends QueryKey, T = TQ
       ? { state: "error", error: query.error, retrying, retry: () => void query.refetch() }
       : { state: "error", error, retrying, refusal };
   }
+  const refreshFault = refreshFailureOf(query);
   return {
     state: "ready",
     data: query.data,
     refreshError: query.isRefetchError ? query.error : undefined,
+    ...(refreshFault === undefined ? {} : { refreshFault }),
   };
 }

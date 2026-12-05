@@ -1,3 +1,4 @@
+import { issuesPrefetches } from "@/data/prefetch";
 import { lazyNamed } from "@/loading/lazy-named";
 import { pageRoute } from "@/navigation/page-route";
 import { routes } from "@/navigation/routes";
@@ -14,6 +15,7 @@ export const issues = {
       ...routes.issues.list,
       element: <IssuesPage />,
       layout: { flush: true, fillsViewport: true },
+      prefetch: issuesPrefetches,
     }),
   },
   // Upstream has no such page.

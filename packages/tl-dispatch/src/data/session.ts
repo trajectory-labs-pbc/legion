@@ -6,6 +6,9 @@ import { type Read, useRead } from "./read";
 
 export type { AuthenticatedUser } from "@/upstream/contract";
 
+/** The read of the signed-in person. */
+export const sessionQuery = whoAmIQuery;
+
 /** The cache key of the signed-in person. */
 export const sessionKey = whoAmIQuery().queryKey;
 

@@ -77,6 +77,16 @@ describe("useRead", () => {
     if (state.state !== "ready") return;
     expect(state.data).toEqual(["Alpha"]);
     expect(state.refreshError).toBeInstanceOf(Error);
+    expect(state.refreshFault).toMatchObject({ refresh: true, retrying: false });
+    expect(state.refreshFault?.retry).toBeDefined();
+  });
+
+  test("a read whose last refresh answered has no refresh fault", async () => {
+    answerProjects(() => projects("Alpha"));
+    const { read } = mountNames();
+    await until(() => read().state === "ready");
+    const state = read();
+    expect(state.state === "ready" ? state.refreshFault : "not ready").toBeUndefined();
   });
 
   test("a failed first read stays shown while its Retry runs, then gives the data", async () => {
