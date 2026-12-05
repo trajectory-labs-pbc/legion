@@ -48,11 +48,15 @@ export type Read<T, E = DefaultError> =
       readonly refreshError: E | undefined;
       /** That failure as a part shows it, with its Retry; `useRead` gives it. */
       readonly refreshFault?: ShownFault;
+      /** When the data was last read, in the browser's clock; a `dated` read gives it. */
+      readonly updatedAt?: number;
     };
 
 export interface ReadOptions<TQueryFnData, T> {
   /** Shapes the data for this reader alone. */
   readonly select?: (data: TQueryFnData) => T;
+  /** Gives `updatedAt`, so the view draws again on each answer, though the data is the same. */
+  readonly dated?: boolean;
 }
 
 /**
@@ -132,7 +136,7 @@ export function useKeptFailures<F>(places: readonly FailurePlace<F>[]): readonly
  */
 export function useRead<TQueryFnData, TError, TQueryKey extends QueryKey, T = TQueryFnData>(
   options: UseQueryOptions<TQueryFnData, TError, TQueryFnData, TQueryKey>,
-  { select }: ReadOptions<TQueryFnData, T> = {}
+  { select, dated = false }: ReadOptions<TQueryFnData, T> = {}
 ): Read<T, TError> {
   const query = useQuery<TQueryFnData, TError, T, TQueryKey>({ ...options, select });
   const empty = query.isPending || query.isLoadingError;
@@ -156,5 +160,7 @@ export function useRead<TQueryFnData, TError, TQueryKey extends QueryKey, T = TQ
     data: query.data,
     refreshError: query.isRefetchError ? query.error : undefined,
     ...(refreshFault === undefined ? {} : { refreshFault }),
+    // Read only when asked: React Query draws a view again for each field it reads.
+    ...(dated ? { updatedAt: query.dataUpdatedAt } : {}),
   };
 }

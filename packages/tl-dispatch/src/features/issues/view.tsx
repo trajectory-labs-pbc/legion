@@ -34,11 +34,13 @@ import { ISSUES_FAILURE, IssuesLoading } from "./list-states";
 const NO_ROWS: readonly IssueSummary[] = [];
 const NO_GROUPS: readonly BandGroup<IssueSummary>[] = [];
 
-/** The newest value that was not undefined. */
-function useLastDrawn<T>(value: T | undefined): T | undefined {
-  const [last, setLast] = useState(value);
-  if (value !== undefined && value !== last) setLast(value);
-  return value ?? last;
+/** What was last drawn, kept while `loading`; `drawn` is undefined for what is not kept, such as
+ *  a failure or an empty list, so a later load shows its skeleton. */
+function useLastDrawn<T>(loading: boolean, drawn: T | undefined): T | undefined {
+  const [last, setLast] = useState<T | undefined>(undefined);
+  const next = loading ? last : drawn;
+  if (next !== last) setLast(next);
+  return next;
 }
 
 /** Why the list is empty: the view holds no open issue, or the filters keep none (ES1, ES2). */
@@ -117,21 +119,20 @@ function IssuesList({ address }: { address: IssuesAddress }): ReactNode {
     () => groupIssues(rows, grouping, orderOf(address), { me, projectName }),
     [rows, grouping, address, me, projectName]
   );
-  const isReady = ready !== undefined;
+  const now = ready?.now;
   const live = useMemo(
-    () => (isReady ? { rows, groups, grouping } : undefined),
-    [isReady, rows, groups, grouping]
+    () => (now === undefined ? undefined : { rows, groups, grouping, now }),
+    [now, rows, groups, grouping]
   );
+  const loading = source.state === "loading";
   // ES5: while a read the new address needs is out (the pins, on a move to Pinned), the list
-  // keeps what it drew.
-  const kept = useLastDrawn(live);
-  const shown = source.state === "loading" ? kept : live;
+  // keeps the rows it drew; never a failure or an empty state.
+  const kept = useLastDrawn(loading, live !== undefined && live.rows.length > 0 ? live : undefined);
+  const shown = loading ? kept : live;
   const bands = useIssueBands(shown?.groups ?? NO_GROUPS);
   const bar = useIssuesBar({ address, filters, rows: all, write });
   const held = useHeldRead<unknown>(
-    source.state === "loading" && kept !== undefined
-      ? { state: "ready", data: kept, refreshError: undefined }
-      : source
+    loading && kept !== undefined ? { state: "ready", data: kept, refreshError: undefined } : source
   );
   const unknown = unknownValues(address, names);
   return (
@@ -163,7 +164,7 @@ function IssuesList({ address }: { address: IssuesAddress }): ReactNode {
             <IssueGroups
               bands={bands}
               grouping={shown.grouping}
-              now={ready?.now ?? Date.now()}
+              now={shown.now}
               projectName={projectName}
             />
           )}

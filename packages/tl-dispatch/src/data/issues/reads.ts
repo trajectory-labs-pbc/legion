@@ -30,7 +30,10 @@ export const openIssuesQuery = () =>
  * store is stale.
  */
 export function useOpenIssues({ enabled = true }: { enabled?: boolean } = {}): Read<OpenIssues> {
-  return useRead({ ...openIssuesQuery(), enabled, refetchInterval: CHANGED_READ_EVERY_MS });
+  return useRead(
+    { ...openIssuesQuery(), enabled, refetchInterval: CHANGED_READ_EVERY_MS },
+    { dated: true }
+  );
 }
 
 /** The issues the reader pinned: the sidebar's read, which this key shares. */

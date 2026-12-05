@@ -67,6 +67,40 @@ describe("useRead", () => {
     expect(drawn).toEqual(["loading", "ready"]);
   });
 
+  test("a dated read gives when it last answered, though the answer is the same", async () => {
+    answerProjects(() => projects("Alpha"));
+    const client = newClient();
+    const dated: (number | undefined)[] = [];
+    const undated: (number | undefined)[] = [];
+    function Dated() {
+      const read = useRead(projectsQuery(), { dated: true });
+      if (read.state === "ready") dated.push(read.updatedAt);
+      return null;
+    }
+    function Undated() {
+      const read = useRead(projectsQuery());
+      if (read.state === "ready") undated.push(read.updatedAt);
+      return null;
+    }
+    mount(
+      <QueryClientProvider client={client}>
+        <Dated />
+        <Undated />
+      </QueryClientProvider>
+    );
+    const key = projectsQuery().queryKey;
+    await until(() => dated.length > 0 && undated.length > 0);
+    expect(dated.at(-1)).toBe(client.getQueryState(key)?.dataUpdatedAt);
+    const first = dated.at(-1) ?? 0;
+    await settle(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      await client.refetchQueries({ queryKey: key });
+    });
+    await until(() => (dated.at(-1) ?? 0) > first);
+    expect(dated.at(-1)).toBe(client.getQueryState(key)?.dataUpdatedAt);
+    expect(undated.filter((at) => at !== undefined)).toEqual([]);
+  });
+
   test("a failed refresh keeps the data and says why", async () => {
     answerProjects(() => projects("Alpha"), failure);
     const { client, read } = mountNames();

@@ -189,6 +189,39 @@ describe("the Issues page", () => {
     expect(at()).toBe("/issues/OPS-4");
   });
 
+  test("Enter on a focused group header folds its group, though a row is highlighted", async () => {
+    answer(ROWS);
+    await drawn("/issues?view=all");
+    const before = at();
+    act(() => {
+      fireEvent.pointerMove(screen.getByRole("link", { name: /Write the notes/ }));
+    });
+    const header = screen.getByRole("button", { name: /^Not started/ });
+    act(() => header.focus());
+    expect(press(appKeymap, "Enter")).toBe(false);
+    await userEvent.keyboard("{Enter}");
+    expect(header.getAttribute("aria-expanded")).toBe("false");
+    expect(titles()).toEqual(["CORE-1", "CORE-2"]);
+    expect(at()).toBe(before);
+  });
+
+  test("Enter on a focused Show more draws more rows, though a row is highlighted", async () => {
+    const many = Array.from({ length: 60 }, (_, index) =>
+      issueRow({ key: `CORE-${index + 100}`, title: `Task ${index}` })
+    );
+    answer(many);
+    await drawn("/issues?view=all");
+    const before = at();
+    act(() => {
+      fireEvent.pointerMove(screen.getByRole("link", { name: /Task 3(?!\d)/ }));
+    });
+    act(() => screen.getByRole("button", { name: "Show 10 more in Ready" }).focus());
+    expect(press(appKeymap, "Enter")).toBe(false);
+    await userEvent.keyboard("{Enter}");
+    expect(document.querySelectorAll('[data-slot="list-row"]')).toHaveLength(60);
+    expect(at()).toBe(before);
+  });
+
   test("the address is the whole view: filters, grouping and order read back as written", async () => {
     answer(ROWS);
     await drawn("/issues?view=all&status=todo&status=triage&group=priority&order=updated");
@@ -226,6 +259,17 @@ describe("the Issues page", () => {
     await drawn("/issues?view=mine&assignee=me");
     expect(titles()).toEqual(["CORE-1", "WEB-3"]);
     expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+  });
+
+  test("R4.7 a view whose own chip was removed keeps Clear filters, which brings it back", async () => {
+    answer(ROWS);
+    await drawn("/issues?view=mine&assignee=me");
+    await userEvent.click(screen.getByRole("button", { name: /^Remove the filter/ }));
+    expect(at()).toBe("/issues?view=mine");
+    expect(titles()).toHaveLength(4);
+    await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(at()).toBe("/issues?view=mine&assignee=me");
+    expect(titles()).toEqual(["CORE-1", "WEB-3"]);
   });
 
   test("ES1 an empty view says the view holds no open issue", async () => {
@@ -273,6 +317,47 @@ describe("the Issues page", () => {
     await waitFor(() => client.isFetching() === 0);
     await waitFor(() => titles().length === 1);
     expect(titles()).toEqual(["OPS-4"]);
+  });
+
+  test("ES5 failed pins draw their failure, not the rows, and so does their Retry", async () => {
+    answerReads(["/api/v1/projects"], () => json(PROJECTS));
+    const retried = Promise.withResolvers<Response>();
+    let pinReads = 0;
+    answerReads(["/api/v1/issues"], (url) => {
+      if (query(url).get("pinned") !== "true") return json(ROWS);
+      pinReads += 1;
+      return pinReads === 1 ? readFailed() : retried.promise;
+    });
+    const move: Move = {};
+    const client = draw("/issues?view=all&group=none", { move });
+    await screen.findByRole("link", { name: /Rotate the keys/ });
+    // The pins' read failed while the list did not count it.
+    await waitFor(() => client.isFetching() === 0 && pinReads === 1);
+    act(() => move.to?.("/issues?view=pinned&pinned=1&group=none"));
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    expect(titles()).toEqual([]);
+    await userEvent.click(retry);
+    await waitFor(() => pinReads === 2);
+    expect(titles()).toEqual([]);
+    await act(async () => retried.resolve(json(ROWS.filter((row) => row.key === "OPS-4"))));
+    await waitFor(() => titles().length === 1);
+    expect(titles()).toEqual(["OPS-4"]);
+  });
+
+  test("ES5 a move from an empty list draws no empty state while the pins are out", async () => {
+    answerReads(["/api/v1/projects"], () => json(PROJECTS));
+    const pins = Promise.withResolvers<Response>();
+    answerReads(["/api/v1/issues"], (url) =>
+      query(url).get("pinned") === "true" ? pins.promise : json(ROWS)
+    );
+    const move: Move = {};
+    draw("/issues?view=all&label=nothing", { move });
+    await screen.findByText("No matching issues");
+    act(() => move.to?.("/issues?view=pinned&pinned=1"));
+    expect(screen.getByRole("heading", { level: 1, name: "Pinned" })).toBeDefined();
+    expect(document.querySelector('[data-slot="empty-state"]')).toBeNull();
+    expect(await screen.findByRole("status", { name: "Loading issues" })).toBeDefined();
+    expect(document.querySelector('[data-slot="empty-state"]')).toBeNull();
   });
 
   test("a failed refresh keeps the rows and shows the failure with Retry", async () => {

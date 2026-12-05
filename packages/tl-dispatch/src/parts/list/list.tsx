@@ -124,12 +124,12 @@ function listActions({
   };
 }
 
-/** The list's commands with Enter on the highlighted row (LR3, LR4): from the page's body or the
- *  list, so a focused control keeps its own Enter. */
+/** The list's commands with Enter on the highlighted row (LR3, LR4): from the page's body or a
+ *  row, so a focused control, a group header or Show more among them, keeps its own Enter. */
 function highlightActions(actions: ListActions) {
   const from = () => {
     const at = actions.place();
-    return at === "list" || at === "row" || document.activeElement === document.body;
+    return at === "row" || document.activeElement === document.body;
   };
   return {
     ...listActions(actions),

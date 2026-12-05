@@ -1,7 +1,9 @@
 import { filterBar } from "@legion/ui/blocks/filter-bar";
+import { FilterChips } from "@legion/ui/blocks/filter-chips";
 import { FilterMenu } from "@legion/ui/blocks/filter-menu";
 import { useHeaderMenu } from "@legion/ui/blocks/view-header";
 import { DisplayMenu, type DisplaySetting } from "@legion/ui/components/display-menu";
+import { isDrawn } from "@legion/ui/lib/utils";
 import type { ReactNode } from "react";
 
 import { defineActions } from "@/commands/actions";
@@ -106,13 +108,11 @@ export function useIssuesBar({
 }): IssuesBar {
   const filterMenu = useHeaderMenu(true);
   const displayMenu = useHeaderMenu(true);
-  const bar = filterBar({
-    picker: filters,
-    address,
-    rows,
-    write,
-    end: <CommandButton commandId="issues-bar.clear-filters" size="sm" variant="ghost" />,
-  });
+  const clear = <CommandButton commandId="issues-bar.clear-filters" size="sm" variant="ghost" />;
+  const bar = filterBar({ picker: filters, address, rows, write, end: clear });
+  // A view whose own chip was removed has no chip left, yet Clear filters brings it back.
+  const chips =
+    isDrawn(bar.chips) || viewFiltersShown(address) ? bar.chips : <FilterChips end={clear} />;
   useRegisterCommands(
     appCatalog,
     "issues-bar",
@@ -148,5 +148,5 @@ export function useIssuesBar({
       />
     </>
   );
-  return { controls, chips: bar.chips };
+  return { controls, chips };
 }

@@ -14,7 +14,8 @@ export interface IssuesSource {
   readonly me: string;
   /** The keys of the reader's pinned issues; none until read. */
   readonly pinned: ReadonlySet<string> | undefined;
-  /** The instant the rows' ages count to. */
+  /** The instant the rows' ages count to: when the open issues last answered, so it holds
+   *  between answers. */
   readonly now: number;
 }
 
@@ -48,7 +49,7 @@ export function useIssuesSource({ pinned }: { pinned: boolean }): {
       issues,
       me: session.data.login,
       pinned: pins.state === "ready" ? pins.data : undefined,
-      now: Date.now(),
+      now: store.updatedAt ?? store.data.fullAt,
     },
     refreshError: store.refreshError,
   };
