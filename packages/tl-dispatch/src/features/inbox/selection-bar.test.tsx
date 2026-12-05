@@ -408,7 +408,7 @@ describe("the bulk Undo", () => {
     expect(toastLines()).toEqual(["Dismissed 2"]);
   });
 
-  test("INB-332 an Undo sends every ask's write when it is pressed, so a snooze the reader makes after it lands last", async () => {
+  test("INB-332 an Undo sends every ask's write when it is pressed", async () => {
     const snoozed = answerRoute<Answer>("PUT", "/api/v1/me/asks/*/snooze");
     snoozed.mockResolvedValue({} as never);
     const unsnoozed = answerRoute<Answer>("DELETE", "/api/v1/me/asks/*/snooze");
@@ -607,6 +607,7 @@ describe("what the marks follow", () => {
     // `e` and `u` are the row's own keys here, and an ask has no Dismiss and no read mark.
     expect(await pressKey("e")).toBe(false);
     expect(await pressKey("u")).toBe(false);
+    expect(await pressKey("h")).toBe(false);
     expect(dismissed.mock.calls.length).toBe(0);
     expect(reads.mock.calls.length).toBe(0);
   });

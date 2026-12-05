@@ -33,8 +33,10 @@ const keyOf = (askId: string, sent: string | null) => JSON.stringify([askId, sen
  * The writes of a bulk write's Undo, which upstream has none of. The rows a bulk dismiss took come
  * back in one restore, the write of upstream's Move to Inbox. Each ask a bulk snooze took is
  * snoozed again until its earlier moment while that is still to come, else un-snoozed, each a
- * write of its own. All go out when Undo is pressed, so a snooze the reader makes after it lands
- * last. A success shows nothing; a failure shows one toast for the press through `onEnd`, whose
+ * write of its own. All go out when Undo is pressed, before any snooze the reader makes after
+ * it. Upstream's one-ask snooze puts the whole Inbox back as it found it when Dispatch refuses
+ * it, so a refused write can show the other asks where they were until the Inbox is read again.
+ * A success shows nothing; a failure shows one toast for the press through `onEnd`, whose
  * Retry decides each failed ask's write again. `onSnoozeLive` hears each ask's write go out and
  * end, as the bulk snooze's.
  */

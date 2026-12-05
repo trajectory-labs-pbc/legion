@@ -25,8 +25,9 @@ interface Press<T> {
 
 /**
  * Counts the ends of each press of several writes, such as a bulk Mark read, so one toast reports
- * the press. Each write is known by its key; writes out under one key at once end in the order
- * they started. `onFailures` hears a press once, when its last write ends and any of them failed.
+ * the press. Each write is known by its key; the ends of writes out under one key at once are
+ * taken first in, first out. `onFailures` hears a press once, when its last write ends and any
+ * of them failed.
  */
 export function usePresses<K, T>(onFailures: (ended: PressFailures<T>) => void) {
   const writes = useRef(new Map<K, { press: Press<T>; sent: T }[]>());
