@@ -2,7 +2,7 @@
 // the address as the whole view (a new context, a second reader, Back), and Clear filters.
 import { sessionCookie } from "../../../dispatch/e2e/api";
 import { personCookies } from "../flows";
-import { deployed } from "../test";
+import { deployed, runName } from "../test";
 import {
   backToSettings,
   groupCount,
@@ -31,13 +31,11 @@ test("c-view a row shows a session's claim, a person's claim, else the assignee"
     issues.issue({ title: "Held by the reader", assignee: reader }),
     issues.issue({ title: "Only assigned", assignee: reader }),
   ]);
-  await issues.claimBySession(bySession.key, "issues-e2e-session");
+  await issues.claimBySession(bySession.key, "issues-e2e-session", "Issues tester");
   await issues.claimByReader(byPerson.key);
   await issues.open();
   await expect(
-    issueRow(page, bySession.title).getByRole("img", {
-      name: "Claimed by session issues-e2e-session",
-    })
+    issueRow(page, bySession.title).getByRole("img", { name: "Claimed by Issues tester" })
   ).toBeVisible();
   await expect(
     issueRow(page, byPerson.title).getByRole("img", { name: `Claimed by ${reader}` })
@@ -168,16 +166,27 @@ test("c-view a filter change leaves no history entry, so Back leaves the page", 
   await backToSettings(page);
 });
 
-test("c-view Clear filters keeps the view and its grouping", async ({ issues, page }) => {
-  await issues.issue({ title: "Cleared", status: "todo" });
+test("c-view Clear filters writes back the view's own filters and keeps its grouping", async ({
+  issues,
+  page,
+}) => {
+  const reader = await issues.reader();
+  const cleared = await issues.issue({ title: "Cleared", status: "todo", assignee: reader });
   await issues.open([
-    ["view", "all"],
+    ["view", "mine"],
+    ["assignee", "me"],
     ["status", "todo"],
-    ["group", "priority"],
+    ["group", "project"],
   ]);
   await page.getByRole("button", { name: "Clear filters" }).first().click();
   await expect.poll(() => search(page).getAll("status")).toEqual([]);
-  expect(search(page).get("view")).toBe("all");
-  expect(search(page).get("group")).toBe("priority");
-  await expect(groupFold(page, "No priority")).toBeVisible();
+  expect(search(page).getAll("project")).toEqual([]);
+  expect(search(page).getAll("assignee")).toEqual(["me"]);
+  expect(search(page).get("view")).toBe("mine");
+  expect(search(page).get("group")).toBe("project");
+  // The test's own project is a group of its own, whatever else the reader holds.
+  const project = await issues.project();
+  await expect(groupFold(page, `${runName} issues ${project}`)).toBeVisible();
+  await expect(issueRow(page, cleared.title)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Clear filters" })).toHaveCount(0);
 });

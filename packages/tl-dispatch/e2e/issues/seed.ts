@@ -83,16 +83,18 @@ export class IssuesSeed {
 
   /** `count` open issues, titled `title` and their number. */
   async many(count: number, title: string): Promise<SeededIssue[]> {
-    const made: SeededIssue[] = [];
-    for (let index = 1; index <= count; index += 1) {
-      made.push(await this.issue({ title: `${title} ${index}` }));
-    }
-    return made;
+    await this.project();
+    return Promise.all(
+      Array.from({ length: count }, (_, index) => this.issue({ title: `${title} ${index + 1}` }))
+    );
   }
 
-  /** The agent session `session` claims the issue. */
-  async claimBySession(key: string, session: string): Promise<void> {
-    await claimIssue(key, { ...AGENT, actor: { id: session, kind: "session" } });
+  /** The agent session `session`, titled `title`, claims the issue. */
+  async claimBySession(key: string, session: string, title: string): Promise<void> {
+    await claimIssue(key, {
+      ...AGENT,
+      actor: { id: session, kind: "session", origin: { session_title: title } },
+    });
   }
 
   /** The reader claims the issue in their own name. */

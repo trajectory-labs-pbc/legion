@@ -48,15 +48,10 @@ test("c-states ER1 a failed first read draws the failure, and Retry reads again"
   await expect(issueRow(page, seeded.title)).toBeVisible();
 });
 
-test("c-states ES1 a view with no open issue says so, with nothing to clear", async ({
-  issues,
-  page,
-}) => {
-  await issues.issue({ title: "Not in triage", status: "todo" });
-  await issues.open([
-    ["view", "triage"],
-    ["status", "triage"],
-  ]);
+test("c-states ES1 a view with no open issue says so, with nothing to clear", async ({ page }) => {
+  // The view's own address, with no project beside it, so the server's open issues answer none.
+  await page.route(OPEN_ISSUES, (route) => route.fulfill({ json: [] }));
+  await page.goto("/issues?view=triage&status=triage");
   await expect(viewHeading(page, "Triage")).toBeVisible();
   const empty = page.locator('[data-slot="empty-state"]');
   await expect(empty.getByText("No open issues")).toBeVisible();

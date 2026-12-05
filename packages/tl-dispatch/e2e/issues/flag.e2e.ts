@@ -5,10 +5,14 @@ import { SIDEBAR } from "../accessibility-regions";
 import { openSettings, turnOnNewIssues, viewHeading } from "./page";
 import { expect, test } from "./seed";
 
-/** Whether a request asks for the open issues, as only the Issues page does. */
+/** Whether a request reads the Issues page's store, its open issues or its changes, as only the
+ *  Issues page does. */
 const asksOpenIssues = (url: string) => {
   const parsed = new URL(url);
-  return parsed.pathname === "/api/v1/issues" && parsed.searchParams.get("open") === "true";
+  return (
+    parsed.pathname === "/api/v1/issues" &&
+    (parsed.searchParams.get("open") === "true" || parsed.searchParams.has("updated_since"))
+  );
 };
 
 test("c-flag with the flag off, /issues is not found, reads no open issues, and nothing links to it", async ({
