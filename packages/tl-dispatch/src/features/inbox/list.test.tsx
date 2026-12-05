@@ -474,7 +474,10 @@ describe("the reading pane", () => {
     await draw("/?group=priority");
     await waitFor(() => document.querySelectorAll('[aria-current="true"]').length === 1);
     const picked = document.querySelector<HTMLElement>('[aria-current="true"]');
+    const moves = addresses.length;
     await userEvent.click(picked as HTMLElement);
+    // Upstream writes the same row again, with the entry's state of a reader's pick.
+    expect(addresses.length).toBeGreaterThan(moves);
     expect(addresses.at(-1)?.get("group")).toBe("priority");
     expect(screen.queryByLabelText(/^Needs you/)).toBeNull();
   });

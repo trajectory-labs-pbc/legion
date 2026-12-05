@@ -1,30 +1,34 @@
-import { createContext, type ReactNode, useContext, useMemo, useRef } from "react";
+import { createContext, type ReactNode, useContext, useMemo } from "react";
 import {
+  type NavigateFunction,
   type Path,
   parsePath,
   type To,
   UNSAFE_NavigationContext,
   useLocation,
+  useNavigate,
 } from "react-router-dom";
 
 import { buildInboxPath, parseInboxSearch } from "@/upstream/routes";
 import { routes } from "./routes";
 
-/** Runs a write of the new Inbox's own, which `KeepInboxGroup` leaves as it is. */
-type OwnWrite = (write: () => void) => void;
+const UnkeptNavigate = createContext<NavigateFunction | null>(null);
 
-const OwnWriteContext = createContext<OwnWrite>((write) => write());
-
-/** For the new Inbox's own writers: their address already names its grouping. */
-export const useOwnInboxWrite = (): OwnWrite => useContext(OwnWriteContext);
+/** The new Inbox's own moves, which `KeepInboxGroup` leaves as they are: their address already
+ *  names its grouping (`inboxHref`). */
+export function useInboxNavigate(): NavigateFunction {
+  const navigate = useNavigate();
+  return useContext(UnkeptNavigate) ?? navigate;
+}
 
 /** The Inbox's address in upstream's form, but for the row it selects and its grouping. */
 function sameView(route: ReturnType<typeof parseInboxSearch>): string {
   return buildInboxPath({ ...route, group: undefined, item: undefined });
 }
 
-/** `to` with `?group=priority` added, where it is `search`'s Inbox address but for `?item=`.
- *  A push is kept only where it names a row, as upstream's push that opens one below 1024 px. */
+/** `to` with `?group=priority` added, where at most its `?item=` differs from `search`'s Inbox
+ *  address. A push is kept only where it names a row, as upstream's push that opens one below
+ *  1024 px. */
 function keepPriority(to: To, search: string, push: boolean): To {
   const path: Partial<Path> = typeof to === "string" ? parsePath(to) : to;
   const query = new URLSearchParams(path.search);
@@ -45,39 +49,29 @@ function keepPriority(to: To, search: string, push: boolean): To {
  * Keeps `?group=priority` when upstream's code moves the Inbox's selection. Upstream writes the
  * address with its own builder, which leaves out `group=priority`, its default; the new Inbox's
  * default is Needs you, so writing `?item=` would otherwise regroup the list. Only upstream's
- * writes that change nothing else it reads are kept; the new Inbox's own go where they say.
+ * writes that change nothing else it reads are kept; the new Inbox's own (`useInboxNavigate`)
+ * go where they say.
  */
 export function KeepInboxGroup({ children }: { children: ReactNode }): ReactNode {
   const context = useContext(UNSAFE_NavigationContext);
+  // Read above the provider below, so it moves through the router's own navigator.
+  const unkept = useNavigate();
   const { search } = useLocation();
-  const own = useRef(false);
   const priority = new URLSearchParams(search).get("group") === "priority";
   const value = useMemo(() => {
     if (!priority) return context;
     const { navigator } = context;
-    const kept = (to: To, push: boolean) => (own.current ? to : keepPriority(to, search, push));
     const replace: typeof navigator.replace = (to, state, options) =>
-      navigator.replace(kept(to, false), state, options);
+      navigator.replace(keepPriority(to, search, false), state, options);
     const push: typeof navigator.push = (to, state, options) =>
-      navigator.push(kept(to, true), state, options);
+      navigator.push(keepPriority(to, search, true), state, options);
     return { ...context, navigator: { ...navigator, push, replace } };
   }, [context, priority, search]);
-  const ownWrite = useMemo<OwnWrite>(
-    () => (write) => {
-      own.current = true;
-      try {
-        write();
-      } finally {
-        own.current = false;
-      }
-    },
-    []
-  );
   return (
-    <OwnWriteContext.Provider value={ownWrite}>
+    <UnkeptNavigate.Provider value={unkept}>
       <UNSAFE_NavigationContext.Provider value={value}>
         {children}
       </UNSAFE_NavigationContext.Provider>
-    </OwnWriteContext.Provider>
+    </UnkeptNavigate.Provider>
   );
 }

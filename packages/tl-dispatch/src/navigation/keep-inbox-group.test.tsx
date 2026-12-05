@@ -3,7 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 
-import { KeepInboxGroup, useOwnInboxWrite } from "./keep-inbox-group";
+import { KeepInboxGroup, useInboxNavigate } from "./keep-inbox-group";
 
 afterEach(cleanup);
 
@@ -16,13 +16,13 @@ interface Write {
 
 /** Writes `to` on a click, as `how` says, and shows the address. */
 function Writer({ to, how }: { to: string; how: Write }) {
-  const navigate = useNavigate();
-  const ownWrite = useOwnInboxWrite();
+  const upstreams = useNavigate();
+  const own = useInboxNavigate();
   const { pathname, search } = useLocation();
-  const go = () => navigate(to, { replace: how.push !== true });
+  const navigate = how.own ? own : upstreams;
   return (
     <>
-      <button onClick={() => (how.own ? ownWrite(go) : go())} type="button">
+      <button onClick={() => navigate(to, { replace: how.push !== true })} type="button">
         Write
       </button>
       <output>{`${pathname}${search}`}</output>
@@ -79,6 +79,12 @@ describe("KeepInboxGroup", () => {
   test("a push that names no row goes where it says, as the Inbox tab's link", async () => {
     const { searchParams } = await write("/?group=priority&item=ask-1", "/", { push: true });
     expect(searchParams.get("group")).toBeNull();
+  });
+
+  test("a replace that names no row keeps ?group=priority, as the way back from a row read in the list's place", async () => {
+    const { searchParams } = await write("/?group=priority&item=ask-1", "/");
+    expect(searchParams.get("group")).toBe("priority");
+    expect(searchParams.get("item")).toBeNull();
   });
 
   test("upstream's write of the same ?item=, which changes only the entry's state, keeps ?group=priority", async () => {
