@@ -5,12 +5,12 @@
 // new list's and the dialog's screenshots, light and dark, at each width the pull request's design
 // review reads (test-results, which CI uploads). A second test runs the new list's keys at two
 // widths, beside the reading pane and without it, and a third reads a row in the list's place
-// below 1024 px. Others drive the header's Filter, chips and Display, the row's copy keys and
-// their toast, and the row's write keys and their toasts.
+// below 1024 px, on `?group=priority` too. Others drive the header's Filter, chips and Display,
+// the row's copy keys and their toast, and the row's write keys and their toasts.
 import type { Locator, Page, TestInfo } from "@playwright/test";
 
 import { ACCOUNT } from "../flows";
-import { main, row, turnOnNewInbox } from "./page";
+import { focusPage, main, row, turnOnNewInbox } from "./page";
 import { expect, test } from "./seed";
 
 const WIDTHS = [1440, 1024, 900, 390] as const;
@@ -353,6 +353,39 @@ test("below 1024 px a row is read in the list's place, under a way back to it, a
       .getByText(/Which runner builds the image\?/)
       .first()
   ).toBeVisible();
+});
+
+test("INB-16 INB-86 on ?group=priority a row opened below 1024 px keeps the grouping, and Display's Needs you takes it away", async ({
+  inbox,
+  page,
+}, testInfo) => {
+  await inbox.ask("withOptions", "Which region takes the first wave?");
+  await turnOnNewInbox(page);
+  const inPlace = page.getByRole("region", { name: "Reading pane" });
+  const group = () => new URL(page.url()).searchParams.get("group");
+
+  await page.setViewportSize({ height: 900, width: 900 });
+  await inbox.open({ group: "priority" });
+  await main(page)
+    .locator('[data-slot="list-row-content"]')
+    .filter({ hasText: /Which region takes the first wave/ })
+    .click();
+  await expect(inPlace).toBeVisible();
+  await expect(page).toHaveURL(/[?&]item=/);
+  expect(group()).toBe("priority");
+  await keep(page, testInfo, "priority-in-place-900");
+
+  await page.setViewportSize({ height: 900, width: 1440 });
+  await page.mouse.move(1, 899);
+  await focusPage(page);
+  await page.keyboard.press("Shift+V");
+  await page.getByRole("menuitem", { name: /^Group by/ }).click();
+  await page.getByRole("menuitemradio", { name: "Needs you" }).click();
+  await expect.poll(group).toBeNull();
+  await page.keyboard.press("Shift+V");
+  await page.getByRole("menuitem", { name: /^Group by/ }).click();
+  await expect(page.getByRole("menuitemradio", { name: "Needs you" })).toBeChecked();
+  await keep(page, testInfo, "needs-you-from-priority-1440");
 });
 
 test("INB-304 below 1024 px the browser's Back brings the list back with the row last read in view and focused", async ({
