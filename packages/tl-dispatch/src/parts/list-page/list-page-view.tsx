@@ -1,27 +1,28 @@
 import { GroupHeader } from "@legion/ui/blocks/group-header";
 import { EmptyState } from "@legion/ui/blocks/states";
-import { Alert, AlertAction, AlertTitle } from "@legion/ui/ui/alert";
-import { Button } from "@legion/ui/ui/button";
 import type { ComponentType, ReactNode } from "react";
 
 import { CommandButton } from "@/commands/command-button";
 import { ReadFailure } from "@/data/read-failure";
-import { PageLink, Redirect } from "@/navigation/page-link";
-import type { PageSearchInput, RoutePath } from "@/navigation/page-route";
+import { Redirect } from "@/navigation/page-link";
 import { List, type ListBands, ListBoundary, type ListGroup } from "@/parts/list";
 import { ViewHeader } from "@/parts/view-header";
 import type { ListKeys, ListWords } from "./definition";
 import { ListSkeleton } from "./list-skeleton";
+import { UnknownValues } from "./unknown-values";
 import type { ListPage } from "./use-list-page";
 
 function ListEmpty({
-  page: { list, title, filtered },
+  words: { empty, noMatch },
+  view,
+  filtered,
   icon,
 }: {
-  page: { list: { words: ListWords }; title: string; filtered: boolean };
+  words: ListWords;
+  view: string;
+  filtered: boolean;
   icon: ReactNode;
 }): ReactNode {
-  const { empty, noMatch } = list.words;
   return filtered ? (
     <EmptyState
       action={<CommandButton commandId="list-bar.clear-filters" size="sm" />}
@@ -30,53 +31,21 @@ function ListEmpty({
       title={noMatch.title}
     />
   ) : (
-    <EmptyState description={empty.description(title)} icon={icon} title={empty.title} />
-  );
-}
-
-function UnknownValues<Search extends string>({
-  page: { list, unknown, viewSearch },
-}: {
-  page: {
-    list: { route: RoutePath<string, Search> };
-    unknown: readonly string[];
-    viewSearch: PageSearchInput<Search>;
-  };
-}): ReactNode {
-  return (
-    <div className="px-3 pt-3">
-      {/* A neutral notice: the attention colour is the needs-you mark's alone. */}
-      <Alert size="compact">
-        <AlertTitle>{`This address names ${unknown.join(", ")}, which Dispatch does not know.`}</AlertTitle>
-        <AlertAction>
-          <Button
-            render={<PageLink page={list.route} replace search={viewSearch} />}
-            size="sm"
-            variant="outline"
-          >
-            Reset view
-          </Button>
-        </AlertAction>
-      </Alert>
-    </div>
+    <EmptyState description={empty.description(view)} icon={icon} title={empty.title} />
   );
 }
 
 function ListGroups<Row, Scope>({
-  page: {
-    list,
-    bands: { bands, toggleFold, showMore },
-  },
+  label,
+  rowKey,
+  RowView,
+  bands: { bands, toggleFold, showMore },
   scope,
 }: {
-  page: {
-    list: {
-      rowKey: (row: Row) => string;
-      RowView: ComponentType<{ row: Row; scope: Scope }>;
-      words: ListWords;
-    };
-    bands: ListBands<Row>;
-  };
+  label: string;
+  rowKey: (row: Row) => string;
+  RowView: ComponentType<{ row: Row; scope: Scope }>;
+  bands: ListBands<Row>;
   scope: Scope;
 }): ReactNode {
   const groups = bands.map(
@@ -93,16 +62,14 @@ function ListGroups<Row, Scope>({
           />
         ),
       rows: drawn.map((row) => ({
-        key: list.rowKey(row),
-        node: <list.RowView row={row} scope={scope} />,
+        key: rowKey(row),
+        node: <RowView row={row} scope={scope} />,
       })),
       more,
       name: group.label,
     })
   );
-  return (
-    <List context="list" groups={groups} highlight label={list.words.title} onShowMore={showMore} />
-  );
+  return <List context="list" groups={groups} highlight label={label} onShowMore={showMore} />;
 }
 
 export function ListPageView<Row, Context, Keys extends ListKeys>({
@@ -118,7 +85,9 @@ export function ListPageView<Row, Context, Keys extends ListKeys>({
     <section className="flex min-h-0 flex-1 flex-col">
       <ViewHeader controls={page.bar.controls} count={shown?.rows.length} title={page.title} />
       {page.bar.chips}
-      {page.unknown.length === 0 ? null : <UnknownValues page={page} />}
+      {page.unknown.length === 0 ? null : (
+        <UnknownValues reset={page.viewSearch} route={list.route} values={page.unknown} />
+      )}
       {page.refreshFault === undefined ? null : (
         <div className="px-3 pt-3">
           <ReadFailure fault={page.refreshFault} noun={list.words.noun} />
@@ -128,14 +97,27 @@ export function ListPageView<Row, Context, Keys extends ListKeys>({
         <ListBoundary
           empty={
             shown !== undefined && shown.rows.length === 0 ? (
-              <ListEmpty icon={icon} page={page} />
+              <ListEmpty
+                filtered={page.filtered}
+                icon={icon}
+                view={page.title}
+                words={list.words}
+              />
             ) : null
           }
           failure={{ description: list.words.failed, noun: list.words.noun }}
           read={page.read}
           skeleton={<ListSkeleton label={list.words.loading} />}
         >
-          {shown === undefined ? null : <ListGroups page={page} scope={shown.scope} />}
+          {shown === undefined ? null : (
+            <ListGroups
+              bands={page.bands}
+              label={list.words.title}
+              RowView={list.RowView}
+              rowKey={list.rowKey}
+              scope={shown.scope}
+            />
+          )}
         </ListBoundary>
       </div>
     </section>
