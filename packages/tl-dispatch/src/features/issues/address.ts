@@ -1,6 +1,6 @@
-import { isIssueStatus } from "@/data/issues/fields";
+import { type IssueSummary, isIssueStatus, priorityOf } from "@/data/issues/fields";
 import type { PageSearchInput } from "@/navigation/page-route";
-import type { routes } from "@/navigation/routes";
+import { routes } from "@/navigation/routes";
 
 /** The search keys of the Issues page's address. */
 export type IssuesSearchKey = NonNullable<(typeof routes.issues.list)["search"]>[number];
@@ -15,8 +15,38 @@ export type IssuesGrouping = (typeof GROUPINGS)[number];
 export const ORDERS = ["priority", "updated"] as const;
 export type IssuesOrder = (typeof ORDERS)[number];
 
-/** The priority filter's values: P0 to P3, then none. */
+/** The priority values, P0 to P3, then none: the filter's, the groups' and the rows'. */
 export const PRIORITY_VALUES = ["p0", "p1", "p2", "p3", "none"] as const;
+export type PriorityValue = (typeof PRIORITY_VALUES)[number];
+
+const PRIORITY_NAMES: Readonly<Record<PriorityValue, string>> = {
+  p0: "P0",
+  p1: "P1",
+  p2: "P2",
+  p3: "P3",
+  none: "No priority",
+};
+
+/** The one guard of a value in `list`. */
+export const oneOf =
+  <T extends string>(list: readonly T[]) =>
+  (value: string | undefined): value is T =>
+    list.some((item) => item === value);
+
+const isView = oneOf(VIEWS);
+const isGrouping = oneOf(GROUPINGS);
+const isOrder = oneOf(ORDERS);
+const isPriorityValue = oneOf(PRIORITY_VALUES);
+
+/** The priority value an issue works at, its own or inherited. */
+export const priorityValue = (issue: IssueSummary): PriorityValue => {
+  const level = priorityOf(issue);
+  return level === null ? "none" : PRIORITY_VALUES[level];
+};
+
+/** A priority value's name: `P0` to `P3`, `No priority`; any other value as written. */
+export const priorityName = (value: string): string =>
+  isPriorityValue(value) ? PRIORITY_NAMES[value] : value;
 
 /** The assignee value that names the reader, so one link shows each reader their own issues. */
 export const ME = "me";
@@ -60,14 +90,6 @@ const NO_FILTERS: IssuesFilters = {
   assignee: [],
 };
 
-const isView = (value: string | undefined): value is IssuesView =>
-  VIEWS.some((view) => view === value);
-const isGrouping = (value: string | undefined): value is IssuesGrouping =>
-  GROUPINGS.some((grouping) => grouping === value);
-const isOrder = (value: string | undefined): value is IssuesOrder =>
-  ORDERS.some((order) => order === value);
-const isPriorityValue = (value: string) => PRIORITY_VALUES.some((known) => known === value);
-
 /** A built-in view's own address: its filters, and no display choice, which takes its default. */
 export function viewAddress(view: IssuesView): IssuesAddress {
   const own: ViewDefault = VIEW_DEFAULTS[view];
@@ -85,8 +107,7 @@ export function viewAddress(view: IssuesView): IssuesAddress {
 export function readIssuesAddress(
   all: (key: IssuesSearchKey) => readonly string[]
 ): IssuesAddress | undefined {
-  const keys: readonly IssuesSearchKey[] = [...FILTER_KEYS, "view", "pinned", "group", "order"];
-  if (keys.every((key) => all(key).length === 0)) return undefined;
+  if ((routes.issues.list.search ?? []).every((key) => all(key).length === 0)) return undefined;
   const [view] = all("view");
   return {
     view: isView(view) ? view : "all",
@@ -125,7 +146,10 @@ export const orderOf = (address: IssuesAddress): IssuesOrder =>
 const sameValues = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((value) => b.includes(value));
 
-/** Whether the address filters by its view's own filters alone, so an empty list is the view's. */
+/**
+ * Whether the address filters by its view's own filters alone: the list is the view's, an empty
+ * one says so (ES1), and Clear filters has nothing to clear.
+ */
 export function viewFiltersShown(address: IssuesAddress): boolean {
   const own = viewAddress(address.view);
   return (
@@ -134,29 +158,33 @@ export function viewFiltersShown(address: IssuesAddress): boolean {
   );
 }
 
+/** The address as Clear filters leaves it (R4.7): its view's own filters, its display choices. */
+export function withViewFilters(address: IssuesAddress): IssuesAddress {
+  const own = viewAddress(address.view);
+  return { ...address, filters: own.filters, pinned: own.pinned };
+}
+
 /**
  * Each value of the address the page does not know, named for the reader: a status, a priority,
  * a project once `projects` are read, a grouping or an order.
  */
 export function unknownValues(
   address: IssuesAddress,
-  projects: ReadonlySet<string> | undefined
+  projects: ReadonlyMap<string, string> | undefined
 ): readonly string[] {
   const named = (field: string, values: readonly string[]) =>
     values.map((value) => `${field} "${value}"`);
+  const { status, priority, project } = address.filters;
   return [
     ...named(
       "status",
-      address.filters.status.filter((status) => !isIssueStatus(status))
+      status.filter((value) => !isIssueStatus(value))
     ),
     ...named(
       "priority",
-      address.filters.priority.filter((priority) => !isPriorityValue(priority))
+      priority.filter((value) => !isPriorityValue(value))
     ),
-    ...named(
-      "project",
-      projects === undefined ? [] : address.filters.project.filter((key) => !projects.has(key))
-    ),
+    ...named("project", projects === undefined ? [] : project.filter((key) => !projects.has(key))),
     ...named(
       "group",
       address.group === undefined || isGrouping(address.group) ? [] : [address.group]

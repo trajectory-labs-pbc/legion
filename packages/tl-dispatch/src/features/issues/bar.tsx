@@ -10,11 +10,15 @@ import { CommandButton, CommandMenuTrigger } from "@/commands/command-button";
 import { useRegisterCommands } from "@/commands/use-register-commands";
 import type { IssueSummary } from "@/data/issues/fields";
 import {
+  GROUPINGS,
   type IssuesAddress,
   type IssuesGrouping,
   type IssuesOrder,
+  ORDERS,
   orderOf,
   shownGrouping,
+  viewFiltersShown,
+  withViewFilters,
 } from "./address";
 import type { issuesFilters } from "./filters";
 
@@ -39,18 +43,24 @@ const useBarActions = defineActions(
 // Below 768 px a header button shows its icon, and its label stays its name.
 const MENU_LABEL = "max-md:sr-only";
 
-const GROUPING_CHOICES: readonly { value: IssuesGrouping; label: string }[] = [
-  { value: "status", label: "Status group" },
-  { value: "project", label: "Project" },
-  { value: "priority", label: "Priority" },
-  { value: "assignee", label: "Assignee" },
-  { value: "none", label: "No grouping" },
-];
+const GROUPING_NAMES: Record<IssuesGrouping, string> = {
+  status: "Status group",
+  project: "Project",
+  priority: "Priority",
+  assignee: "Assignee",
+  none: "No grouping",
+};
 
-const ORDER_CHOICES: readonly { value: IssuesOrder; label: string }[] = [
-  { value: "priority", label: "Priority, then updated" },
-  { value: "updated", label: "Updated" },
-];
+const ORDER_NAMES: Record<IssuesOrder, string> = {
+  priority: "Priority, then updated",
+  updated: "Updated",
+};
+
+const choices = <T extends string>(values: readonly T[], names: Record<T, string>) =>
+  values.map((value) => ({ value, label: names[value] }));
+
+const GROUPING_CHOICES = choices(GROUPINGS, GROUPING_NAMES);
+const ORDER_CHOICES = choices(ORDERS, ORDER_NAMES);
 
 /** A Display setting whose choice is one of `options`; a value they do not hold does nothing. */
 const setting = <T extends string>(
@@ -75,14 +85,12 @@ export interface IssuesBar {
   controls: ReactNode;
   /** Nothing while no filter is set. */
   chips: ReactNode;
-  /** Clear filters, none while no filter is set. */
-  clear: (() => void) | undefined;
 }
 
 /**
  * The Issues page's Filter picker and Display, and the chips of the set filters with Clear
- * filters. Each writes the address in place (`write`). Clear filters keeps the view and the
- * display choices.
+ * filters. Each writes the address in place (`write`). Clear filters writes back the view's own
+ * filters and keeps the display choices; it is off while only those are set.
  */
 export function useIssuesBar({
   address,
@@ -111,7 +119,7 @@ export function useIssuesBar({
     useBarActions({
       openFilter: filterMenu.openByKey,
       openDisplay: displayMenu.openByKey,
-      clearFilters: bar.clear,
+      clearFilters: viewFiltersShown(address) ? undefined : () => write(withViewFilters(address)),
     })
   );
   const settings: DisplaySetting[] = [
@@ -140,5 +148,5 @@ export function useIssuesBar({
       />
     </>
   );
-  return { controls, chips: bar.chips, clear: bar.clear };
+  return { controls, chips: bar.chips };
 }

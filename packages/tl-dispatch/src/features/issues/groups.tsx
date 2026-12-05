@@ -1,13 +1,24 @@
+import { Avatar, AvatarFallback } from "@legion/ui/ui/avatar";
+import type { ReactNode } from "react";
+
 import {
   type IssueSummary,
+  issueProject,
   newestFirst,
   priorityOf,
-  projectOf,
   STATUS_GROUPS,
   statusGroupOf,
 } from "@/data/issues/fields";
 import type { BandGroup } from "@/parts/list";
-import type { IssuesGrouping, IssuesOrder } from "./address";
+import { PriorityBars } from "@/parts/priority";
+import { StatusGlyph } from "@/parts/status";
+import {
+  type IssuesGrouping,
+  type IssuesOrder,
+  PRIORITY_VALUES,
+  priorityName,
+  priorityValue,
+} from "./address";
 
 /** What a group's name reads: the projects' names, and the reader's login. */
 export interface GroupContext {
@@ -42,29 +53,37 @@ function bucketsOf(
 
 const OTHER_STATUSES = "other";
 const NO_ASSIGNEE = "";
-const NO_PRIORITY = "none";
 const byName = (a: string, b: string) => a.localeCompare(b);
 
-/** The status groups of SP8 that hold rows, in their order; the page lists open issues, so no
- *  Done, and a status this app does not know last. */
+/** A header's glyph; the header's name already says it. */
+const decor = (glyph: ReactNode) => <span aria-hidden="true">{glyph}</span>;
+
+/** The status groups of SP8 that hold rows, in their order, each with its first status's glyph;
+ *  the page lists open issues, so no Done, and a status this app does not know last. */
 function statusGroups(rows: readonly IssueSummary[]): BandGroup<IssueSummary>[] {
   const buckets = bucketsOf(rows, (row) => statusGroupOf(row.status)?.key ?? OTHER_STATUSES);
   const known = STATUS_GROUPS.filter((group) => group.key !== "done").map((group) => ({
     key: group.key,
     label: group.label,
+    glyph: decor(<StatusGlyph status={group.statuses[0] ?? ""} />),
   }));
-  return [...known, { key: OTHER_STATUSES, label: "Other statuses" }].flatMap(({ key, label }) => {
-    const held = buckets.get(key);
-    return held === undefined ? [] : [{ key: `status:${key}`, label, rows: held }];
-  });
+  return [...known, { key: OTHER_STATUSES, label: "Other statuses", glyph: undefined }].flatMap(
+    ({ key, label, glyph }): BandGroup<IssueSummary>[] => {
+      const held = buckets.get(key);
+      return held === undefined ? [] : [{ key: `status:${key}`, label, glyph, rows: held }];
+    }
+  );
 }
 
 function priorityGroups(rows: readonly IssueSummary[]): BandGroup<IssueSummary>[] {
-  const buckets = bucketsOf(rows, (row) => String(priorityOf(row) ?? NO_PRIORITY));
-  return ["0", "1", "2", "3", NO_PRIORITY].flatMap((key) => {
-    const held = buckets.get(key);
-    const label = key === NO_PRIORITY ? "No priority" : `P${key}`;
-    return held === undefined ? [] : [{ key: `priority:${key}`, label, rows: held }];
+  const buckets = bucketsOf(rows, priorityValue);
+  return PRIORITY_VALUES.flatMap((value): BandGroup<IssueSummary>[] => {
+    const held = buckets.get(value);
+    if (held === undefined) return [];
+    // Every row of a bucket works at its priority.
+    const rank = { priority: priorityOf(held[0]) };
+    const glyph = decor(<PriorityBars label={priorityName(value)} rank={rank} />);
+    return [{ key: `priority:${value}`, label: priorityName(value), glyph, rows: held }];
   });
 }
 
@@ -72,7 +91,7 @@ function projectGroups(
   rows: readonly IssueSummary[],
   { projectName }: GroupContext
 ): BandGroup<IssueSummary>[] {
-  const buckets = bucketsOf(rows, (row) => projectOf(row.key));
+  const buckets = bucketsOf(rows, (row) => issueProject(row.key));
   return [...buckets.keys()].sort(byName).map((key) => ({
     key: `project:${key}`,
     label: projectName(key),
@@ -80,23 +99,28 @@ function projectGroups(
   }));
 }
 
-/** A group per assignee by login, the reader's own named so; No assignee last. */
+/** A person's initial in a small avatar. */
+const initialAvatar = (name: string) => (
+  <Avatar size="sm">
+    <AvatarFallback>{name.charAt(0).toUpperCase()}</AvatarFallback>
+  </Avatar>
+);
+
+/** A group per assignee by login, the reader's own named so, each with the assignee's avatar;
+ *  No assignee last. */
 function assigneeGroups(
   rows: readonly IssueSummary[],
   { me }: GroupContext
 ): BandGroup<IssueSummary>[] {
   const buckets = bucketsOf(rows, (row) => row.assignee?.toLowerCase() ?? NO_ASSIGNEE);
   const people = [...buckets.keys()].filter((key) => key !== NO_ASSIGNEE).sort(byName);
-  return [...people, NO_ASSIGNEE].flatMap((key) => {
+  return [...people, NO_ASSIGNEE].flatMap((key): BandGroup<IssueSummary>[] => {
     const held = buckets.get(key);
     if (held === undefined) return [];
-    const label =
-      key === NO_ASSIGNEE
-        ? "No assignee"
-        : key === me.toLowerCase()
-          ? `${held[0]?.assignee ?? key} (you)`
-          : (held[0]?.assignee ?? key);
-    return [{ key: `assignee:${key}`, label, rows: held }];
+    if (key === NO_ASSIGNEE) return [{ key: "assignee:", label: "No assignee", rows: held }];
+    const name = held[0]?.assignee ?? key;
+    const label = key === me.toLowerCase() ? `${name} (you)` : name;
+    return [{ key: `assignee:${key}`, label, glyph: decor(initialAvatar(name)), rows: held }];
   });
 }
 

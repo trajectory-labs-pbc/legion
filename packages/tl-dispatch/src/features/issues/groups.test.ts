@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { pickerValues } from "@legion/ui/lib/filters";
 
 import { issueRow } from "../../../tests/issues";
+import { mount } from "../../../tests/mount";
 import { type IssuesAddress, viewAddress } from "./address";
 import { filteredIssues, issuesFilters } from "./filters";
 import { groupIssues, orderIssues } from "./groups";
@@ -113,6 +114,32 @@ describe("the Issues page's groups", () => {
       ["reader (you)", ["CORE-2", "OPS-1"]],
       ["No assignee", ["WEB-2", "CORE-1"]],
     ]);
+  });
+
+  test("LR7 a header's glyph: the status group's first status, the bars, the avatar", () => {
+    const glyphs = (grouping: Parameters<typeof groupIssues>[1]) =>
+      groupIssues(ROWS, grouping, "priority", context).map((each) => {
+        if (each.glyph === undefined) return [each.label, null];
+        const drawn = mount(each.glyph).container;
+        const name = drawn.querySelector('[role="img"]')?.getAttribute("aria-label");
+        return [each.label, name ?? drawn.textContent];
+      });
+    expect(glyphs("status")).toEqual([
+      ["Not started", "Status: Triage"],
+      ["Ready", "Status: Todo"],
+      ["In flight", "Status: In progress"],
+    ]);
+    expect(glyphs("priority")).toEqual([
+      ["P0", "P0"],
+      ["P1", "P1"],
+      ["No priority", "No priority"],
+    ]);
+    expect(glyphs("assignee")).toEqual([
+      ["ada", "A"],
+      ["reader (you)", "R"],
+      ["No assignee", null],
+    ]);
+    expect(glyphs("project").map(([, glyph]) => glyph)).toEqual([null, null, null]);
   });
 
   test("with no grouping, one group with no header; with no rows, none", () => {

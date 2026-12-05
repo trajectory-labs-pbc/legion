@@ -1,7 +1,7 @@
 import { EmptyState } from "@legion/ui/blocks/states";
 import { Alert, AlertAction, AlertTitle } from "@legion/ui/ui/alert";
 import { Button } from "@legion/ui/ui/button";
-import { type ReactNode, useCallback, useMemo } from "react";
+import { type ReactNode, useCallback, useMemo, useState } from "react";
 
 import { CommandButton } from "@/commands/command-button";
 import { IssuesIcon } from "@/commands/icons";
@@ -11,6 +11,7 @@ import { ReadFailure } from "@/data/read-failure";
 import { usePageNavigate, usePageSearchAll } from "@/navigation/hooks";
 import { PageLink, Redirect } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
+import { type BandGroup, ListBoundary, useHeldRead } from "@/parts/list";
 import { ViewHeader } from "@/parts/view-header";
 import { useDocumentTitle } from "@/upstream/shell";
 import {
@@ -28,9 +29,17 @@ import { useIssuesBar } from "./bar";
 import { filteredIssues, issuesFilters } from "./filters";
 import { groupIssues } from "./groups";
 import { IssueGroups, useIssueBands } from "./list";
-import { IssuesListBoundary, useHeldIssues } from "./list-states";
+import { ISSUES_FAILURE, IssuesLoading } from "./list-states";
 
 const NO_ROWS: readonly IssueSummary[] = [];
+const NO_GROUPS: readonly BandGroup<IssueSummary>[] = [];
+
+/** The newest value that was not undefined. */
+function useLastDrawn<T>(value: T | undefined): T | undefined {
+  const [last, setLast] = useState(value);
+  if (value !== undefined && value !== last) setLast(value);
+  return value ?? last;
+}
 
 /** Why the list is empty: the view holds no open issue, or the filters keep none (ES1, ES2). */
 function IssuesEmpty({ address }: { address: IssuesAddress }): ReactNode {
@@ -90,7 +99,7 @@ function IssuesList({ address }: { address: IssuesAddress }): ReactNode {
       navigate(routes.issues.list, { search: issuesSearch(next), replace: true }),
     [navigate]
   );
-  const { source, refreshFault } = useIssuesSource({ enabled: true, pinned: address.pinned });
+  const { source, refreshFault } = useIssuesSource({ pinned: address.pinned });
   const names = useProjectNames();
   const projectName = useCallback((key: string) => names?.get(key) ?? key, [names]);
   const ready = source.state === "ready" ? source.data : undefined;
@@ -107,15 +116,28 @@ function IssuesList({ address }: { address: IssuesAddress }): ReactNode {
     () => groupIssues(rows, grouping, orderOf(address), { me, projectName }),
     [rows, grouping, address, me, projectName]
   );
-  const bands = useIssueBands(groups);
+  const isReady = ready !== undefined;
+  const live = useMemo(
+    () => (isReady ? { rows, groups, grouping } : undefined),
+    [isReady, rows, groups, grouping]
+  );
+  // ES5: while a read the new address needs is out (the pins, on a move to Pinned), the list
+  // keeps what it drew.
+  const kept = useLastDrawn(live);
+  const shown = source.state === "loading" ? kept : live;
+  const bands = useIssueBands(shown?.groups ?? NO_GROUPS);
   const bar = useIssuesBar({ address, filters, rows: all, write });
-  const held = useHeldIssues(source);
-  const unknown = unknownValues(address, names === undefined ? undefined : new Set(names.keys()));
+  const held = useHeldRead<unknown>(
+    source.state === "loading" && kept !== undefined
+      ? { state: "ready", data: kept, refreshError: undefined }
+      : source
+  );
+  const unknown = unknownValues(address, names);
   return (
     <section className="flex min-h-0 flex-1 flex-col">
       <ViewHeader
         controls={bar.controls}
-        count={ready === undefined ? undefined : rows.length}
+        count={shown?.rows.length}
         title={VIEW_DEFAULTS[address.view].label}
       />
       {bar.chips}
@@ -126,21 +148,25 @@ function IssuesList({ address }: { address: IssuesAddress }): ReactNode {
         </div>
       )}
       <div className="min-h-0 flex-1 scroll-pt-list-row-1 overflow-y-auto">
-        <IssuesListBoundary
+        <ListBoundary
           empty={
-            ready !== undefined && rows.length === 0 ? <IssuesEmpty address={address} /> : null
+            shown !== undefined && shown.rows.length === 0 ? (
+              <IssuesEmpty address={address} />
+            ) : null
           }
+          failure={ISSUES_FAILURE}
           read={held}
+          skeleton={<IssuesLoading />}
         >
-          {ready === undefined ? null : (
+          {shown === undefined ? null : (
             <IssueGroups
               bands={bands}
-              grouping={grouping}
-              now={new Date(ready.now)}
+              grouping={shown.grouping}
+              now={ready?.now ?? Date.now()}
               projectName={projectName}
             />
           )}
-        </IssuesListBoundary>
+        </ListBoundary>
       </div>
     </section>
   );

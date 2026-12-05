@@ -1,14 +1,18 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { act, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
 
+import { openIssuesKey } from "@/data/issues/reads";
 import { sessionKey } from "@/data/session";
 import { useFlags } from "@/stores/flags";
 import type { IssueSummary } from "@/upstream/contract";
+import { appKeymap } from "@/upstream/keys";
 import { renderApp } from "../../../tests/app";
 import { issueRow } from "../../../tests/issues";
+import { press } from "../../../tests/keymap";
+import type { Move } from "../../../tests/navigation";
 import { answerReads, holdReads, json, readFailed, waitFor } from "../../../tests/network";
 import { reader, signedInClient } from "../../../tests/writes";
 import { IssuesPage } from "./page";
@@ -54,8 +58,14 @@ function answer(rows: readonly IssueSummary[], pins: readonly string[] = []) {
   ).asked;
 }
 
+interface DrawOptions {
+  on?: boolean;
+  login?: string;
+  move?: Move;
+}
+
 /** The page at `path`, as `login`, with the flag `on`. An issue's page is only its address. */
-function draw(path: string, { on = true, login = reader.login } = {}) {
+function draw(path: string, { on = true, login = reader.login, move }: DrawOptions = {}) {
   const client = signedInClient();
   client.setQueryData(sessionKey, { ...reader, login });
   useFlags.getState().turn("new-issues", on);
@@ -68,14 +78,14 @@ function draw(path: string, { on = true, login = reader.login } = {}) {
         </Routes>
         <Where />
       </>,
-      { path, client }
+      { path, client, move }
     )
   );
   return client;
 }
 
 /** The page once its reads landed and the skeleton let go. */
-async function drawn(path: string, options?: { on?: boolean; login?: string }) {
+async function drawn(path: string, options?: DrawOptions) {
   const client = draw(path, options);
   await screen.findByRole("heading", { level: 1 });
   await waitFor(() => client.isFetching() === 0);
@@ -154,6 +164,21 @@ describe("the Issues page", () => {
     expect(at()).toBe("/issues/CORE-1");
   });
 
+  test("LR4 Enter after a hover opens the hovered issue", async () => {
+    answer(ROWS);
+    // The issue's page starts its reads on intent; they stay out.
+    holdReads("/api/v1/issues/:key");
+    await drawn("/issues?view=all&group=none");
+    act(() => {
+      fireEvent.pointerMove(screen.getByRole("link", { name: /Write the notes/ }));
+    });
+    expect(document.activeElement).toBe(document.body);
+    act(() => {
+      press(appKeymap, "Enter");
+    });
+    expect(at()).toBe("/issues/CORE-2");
+  });
+
   test("Enter on a focused row opens its issue", async () => {
     answer(ROWS);
     // The issue's page starts its reads on intent; they stay out.
@@ -185,6 +210,24 @@ describe("the Issues page", () => {
     expect(titles()).toHaveLength(4);
   });
 
+  test("R4.7 Clear filters on a built-in view writes back its own filters and keeps the display", async () => {
+    answer(ROWS);
+    await drawn("/issues?view=mine&assignee=me&label=bug&group=priority");
+    const [clear] = screen.getAllByRole("button", { name: "Clear filters" });
+    if (clear === undefined) throw new Error("no Clear filters");
+    await userEvent.click(clear);
+    expect(at()).toBe("/issues?view=mine&assignee=me&group=priority");
+    expect(titles()).toEqual(["CORE-1", "WEB-3"]);
+    expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+  });
+
+  test("R4.7 a built-in view with only its own filters has no Clear filters", async () => {
+    answer(ROWS);
+    await drawn("/issues?view=mine&assignee=me");
+    expect(titles()).toEqual(["CORE-1", "WEB-3"]);
+    expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+  });
+
   test("ES1 an empty view says the view holds no open issue", async () => {
     answer(ROWS.filter((row) => row.status !== "triage"));
     await drawn("/issues?view=triage&status=triage");
@@ -213,10 +256,35 @@ describe("the Issues page", () => {
     );
   });
 
-  test("ES5 a move to Pinned keeps the pins read for the sidebar", async () => {
-    answer(ROWS, ["OPS-4"]);
-    await drawn("/issues?view=pinned&pinned=1");
+  test("ES5 a move to Pinned keeps the rows until the pins answer", async () => {
+    answerReads(["/api/v1/projects"], () => json(PROJECTS));
+    const pins = Promise.withResolvers<Response>();
+    answerReads(["/api/v1/issues"], (url) =>
+      query(url).get("pinned") === "true" ? pins.promise : json(ROWS)
+    );
+    const move: Move = {};
+    const client = draw("/issues?view=all&group=none", { move });
+    await screen.findByRole("link", { name: /Rotate the keys/ });
+    act(() => move.to?.("/issues?view=pinned&pinned=1&group=none"));
+    expect(screen.getByRole("heading", { level: 1, name: "Pinned" })).toBeDefined();
+    expect(titles()).toEqual(["OPS-4", "CORE-1", "CORE-2", "WEB-3"]);
+    expect(screen.queryByRole("status", { name: "Loading issues" })).toBeNull();
+    await act(async () => pins.resolve(json(ROWS.filter((row) => row.key === "OPS-4"))));
+    await waitFor(() => client.isFetching() === 0);
+    await waitFor(() => titles().length === 1);
     expect(titles()).toEqual(["OPS-4"]);
+  });
+
+  test("a failed refresh keeps the rows and shows the failure with Retry", async () => {
+    answerReads(["/api/v1/projects"], () => json(PROJECTS));
+    answerReads(["/api/v1/issues"], (url) =>
+      query(url).has("updated_since") ? readFailed() : json(ROWS)
+    );
+    const client = await drawn("/issues?view=all&group=none");
+    await act(() => client.refetchQueries({ queryKey: openIssuesKey }));
+    const failure = await screen.findByRole("alert");
+    expect(within(failure).getByRole("button", { name: "Retry" })).toBeDefined();
+    expect(titles()).toHaveLength(4);
   });
 
   test("ES4 a read still out draws the skeleton after a moment", async () => {

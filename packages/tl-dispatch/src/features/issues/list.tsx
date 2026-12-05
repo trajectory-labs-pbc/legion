@@ -45,7 +45,7 @@ export function IssueGroups({
 }: {
   bands: ListBands<IssueSummary>;
   grouping: IssuesGrouping;
-  now: Date;
+  now: number;
   projectName: (key: string) => string;
 }): ReactNode {
   const hidden = hiddenBy(grouping);
@@ -56,6 +56,7 @@ export function IssueGroups({
         group.label === undefined ? undefined : (
           <GroupHeader
             count={group.rows.length}
+            glyph={group.glyph}
             onOpenChange={() => toggleFold(group.key)}
             open={open}
             title={group.label}

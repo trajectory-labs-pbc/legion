@@ -11,6 +11,7 @@ import {
   VIEW_DEFAULTS,
   viewAddress,
   viewFiltersShown,
+  withViewFilters,
 } from "./address";
 
 /** The reader of a search string, as `usePageSearchAll` reads it. */
@@ -109,12 +110,29 @@ describe("the Issues page's address", () => {
     expect(viewFiltersShown({ ...viewAddress("all"), pinned: true })).toBe(false);
   });
 
+  test("R4.7 Clear filters writes back the view's own filters and keeps the display choices", () => {
+    const mine = viewAddress("mine");
+    const extra: IssuesAddress = {
+      ...mine,
+      filters: { ...mine.filters, assignee: ["ada"], label: ["bug"] },
+      pinned: true,
+      group: "priority",
+      order: "updated",
+    };
+    const cleared = withViewFilters(extra);
+    expect(cleared).toEqual({ ...mine, group: "priority", order: "updated" });
+    expect(viewFiltersShown(cleared)).toBe(true);
+    // All issues has no filter of its own, so clearing leaves none.
+    const all = viewAddress("all");
+    expect(withViewFilters({ ...all, filters: { ...all.filters, status: ["todo"] } })).toEqual(all);
+  });
+
   test("R11 an unknown status, priority, project, group or order is named", () => {
     const address = read(
       "status=todo&status=parked&priority=p9&project=CORE&project=ZZZ&group=epic&order=age"
     );
     if (address === undefined) throw new Error("no address");
-    expect(unknownValues(address, new Set(["CORE"]))).toEqual([
+    expect(unknownValues(address, new Map([["CORE", "Core"]]))).toEqual([
       'status "parked"',
       'priority "p9"',
       'project "ZZZ"',
@@ -130,7 +148,7 @@ describe("the Issues page's address", () => {
 
   test("control: a view's own address names nothing unknown", () => {
     for (const view of ["all", "mine", "triage", "pinned"] as const) {
-      expect(unknownValues(viewAddress(view), new Set())).toEqual([]);
+      expect(unknownValues(viewAddress(view), new Map())).toEqual([]);
     }
   });
 });

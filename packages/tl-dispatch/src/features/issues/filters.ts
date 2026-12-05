@@ -2,13 +2,19 @@ import { keepsRow, type PickerFilter, pickerFilter } from "@legion/ui/lib/filter
 
 import {
   type IssueSummary,
+  issueProject,
   issueStatuses,
   labelsOf,
-  priorityOf,
-  projectOf,
   statusText,
 } from "@/data/issues/fields";
-import { type FilterKey, type IssuesAddress, ME, PRIORITY_VALUES } from "./address";
+import {
+  type FilterKey,
+  type IssuesAddress,
+  ME,
+  PRIORITY_VALUES,
+  priorityName,
+  priorityValue,
+} from "./address";
 
 /** What a filter reads beyond the row: the reader's login, their pins and the projects' names. */
 export interface FilterContext {
@@ -18,20 +24,6 @@ export interface FilterContext {
 }
 
 type IssuesFilter = PickerFilter<IssuesAddress, IssueSummary, FilterKey | "pinned">;
-
-/** The priority value a row matches: `p0` to `p3`, or `none`. */
-export const priorityValue = (issue: IssueSummary): string => {
-  const level = priorityOf(issue);
-  return level === null ? "none" : `p${level}`;
-};
-
-const PRIORITY_LABELS: Readonly<Record<string, string>> = {
-  p0: "P0",
-  p1: "P1",
-  p2: "P2",
-  p3: "P3",
-  none: "No priority",
-};
 
 /** How many of the rows `counted` keeps hold each value. */
 function countValues(
@@ -96,8 +88,8 @@ export function issuesFilters({ me, pinned, projectName }: FilterContext): Issue
     valuesFilter(
       "project",
       "Project",
-      (row) => [projectOf(row.key)],
-      (rows) => sorted(rows.map((row) => projectOf(row.key))),
+      (row) => [issueProject(row.key)],
+      (rows) => sorted(rows.map((row) => issueProject(row.key))),
       projectName
     ),
     valuesFilter(
@@ -112,7 +104,7 @@ export function issuesFilters({ me, pinned, projectName }: FilterContext): Issue
       "Priority",
       (row) => [priorityValue(row)],
       () => PRIORITY_VALUES,
-      (value) => PRIORITY_LABELS[value] ?? value
+      priorityName
     ),
     valuesFilter("label", "Label", labelsOf, (rows) => sorted(rows.flatMap(labelsOf)), String),
     valuesFilter(
@@ -127,7 +119,6 @@ export function issuesFilters({ me, pinned, projectName }: FilterContext): Issue
       label: "Pinned",
       chosen: (address) => (address.pinned ? ["1"] : []),
       withChosen: (address, chosen) => ({ ...address, pinned: chosen.includes("1") }),
-      chipValues: (address) => (address.pinned ? ["Pinned by me"] : []),
       keeps: (row, address) => !address.pinned || pinned?.has(row.key) === true,
       counts: (rows, counted) =>
         countValues(rows, counted, (row) => (pinned?.has(row.key) === true ? ["1"] : [])),

@@ -10,7 +10,7 @@ afterEach(() => {
   for (const view of mounted.splice(0)) view.unmount();
 });
 
-const NOW = new Date("2026-12-02T12:00:00Z");
+const NOW = Date.parse("2026-12-02T12:00:00Z");
 const at = "2026-12-02T11:00:00Z";
 const projectName = (key: string) => (key === "CORE" ? "Core" : key);
 
@@ -53,7 +53,7 @@ describe("an issue's row", () => {
       "Status: In progress",
       "Fix the sign-in",
       "bug",
-      "ui",
+      "+1",
       "Core",
       "Assigned to ada",
       "2026-12-02T11:00:00.000Z",
@@ -61,17 +61,34 @@ describe("an issue's row", () => {
     expect(link.getAttribute("href")).toBe("/issues/CORE-12");
   });
 
-  test("R3 the avatar is a session's claim, a person's claim, else the assignee", () => {
-    const session = { kind: "session", id: "ses-7" };
-    const person = { kind: "user", id: "bo" };
-    mountRow(issueRow({ key: "CORE-1", assignee: "ada", claim: { actor: session, at } }), "status");
-    expect(screen.getByRole("img", { name: "Claimed by session ses-7" })).toBeDefined();
-    mounted.splice(0)[0]?.unmount();
-    mountRow(issueRow({ key: "CORE-2", assignee: "ada", claim: { actor: person, at } }), "status");
-    expect(screen.getByRole("img", { name: "Claimed by bo" })).toBeDefined();
-    mounted.splice(0)[0]?.unmount();
+  test("R3 the avatar is the claim by any actor, named as upstream names it, else the assignee", () => {
+    const claims = [
+      [{ kind: "session", id: "0123456789", origin: { session_title: "Builder" } }, "Builder"],
+      [{ kind: "session", id: "0123456789" }, "session:01234567…"],
+      [{ kind: "user", id: "bo" }, "bo"],
+      [{ kind: "system", id: "scheduler" }, "scheduler"],
+    ] as const;
+    for (const [actor, name] of claims) {
+      const link = mountRow(
+        issueRow({ key: "CORE-1", assignee: "ada", claim: { actor, at } }),
+        "status"
+      );
+      const avatar = within(link).getByRole("img", { name: `Claimed by ${name}` });
+      expect(avatar.getAttribute("data-holder")).toBe(actor.kind);
+      mounted.splice(0)[0]?.unmount();
+    }
     mountRow(issueRow({ key: "CORE-3", assignee: "ada" }), "status");
     expect(screen.getByRole("img", { name: "Assigned to ada" })).toBeDefined();
+  });
+
+  test("FR4 a row draws its first label, then how many more", () => {
+    const link = mountRow(issueRow({ key: "CORE-8", labels: ["bug", "ui", "auth"] }), "status");
+    expect(within(link).getByText("bug")).toBeDefined();
+    expect(within(link).queryByText("ui")).toBeNull();
+    expect(within(link).getByText("+2").getAttribute("title")).toBe("ui, auth");
+    mounted.splice(0)[0]?.unmount();
+    const one = mountRow(issueRow({ key: "CORE-9", labels: ["bug"] }), "status");
+    expect(within(one).queryByText(/^\+/)).toBeNull();
   });
 
   test("VA2 an issue with no holder keeps the avatar's place, empty, and no priority draws the dashes", () => {
@@ -99,11 +116,11 @@ describe("an issue's row", () => {
       issueRow({
         key: "CORE-6",
         assignee: "ada",
-        claim: { actor: { kind: "session", id: "s" }, at },
+        claim: { actor: { kind: "user", id: "bo" }, at },
       }),
       "assignee"
     );
-    expect(within(claimed).getByRole("img", { name: "Claimed by session s" })).toBeDefined();
+    expect(within(claimed).getByRole("img", { name: "Claimed by bo" })).toBeDefined();
   });
 
   test("LR1 a row is one line", () => {

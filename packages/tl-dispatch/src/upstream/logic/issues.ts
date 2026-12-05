@@ -1,5 +1,6 @@
-// Upstream's issue vocabulary: the statuses in lifecycle order, their labels, and the priority an
-// issue works at.
+// Upstream's issue vocabulary: the statuses in lifecycle order, their labels, the priority an
+// issue works at, a key's project and an actor's name.
+export { actorName } from "@legion/contracts/actor-label";
 export { issuePriority } from "@upstream-dispatch/features/issue/issue-priority";
 export {
   type IssueStatus,
@@ -8,3 +9,4 @@ export {
   statusLabel,
   statusText,
 } from "@upstream-dispatch/features/project/board-model";
+export { issueProject } from "@upstream-dispatch/lib/issue-key";

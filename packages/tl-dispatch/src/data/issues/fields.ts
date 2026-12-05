@@ -1,8 +1,10 @@
 import type { IssuePriority, IssueSummary } from "@/upstream/contract";
 import {
+  actorName,
   type IssueStatus,
   isIssueStatus,
   issuePriority,
+  issueProject,
   issueStatuses,
   statusLabel,
   statusText,
@@ -10,7 +12,7 @@ import {
 import { compareTimestamps } from "@/upstream/logic/timestamps";
 
 export type { IssuePriority, IssueStatus, IssueSummary };
-export { isIssueStatus, issueStatuses, statusLabel, statusText };
+export { isIssueStatus, issueProject, issueStatuses, statusLabel, statusText };
 
 /** A status group (SP8): the statuses it holds, in lifecycle order. */
 export interface StatusGroup {
@@ -41,24 +43,18 @@ export function priorityOf(issue: IssueSummary): IssuePriority | null {
   return issuePriority(issue).level;
 }
 
-/** The project of an issue, the part of its key before the number. */
-export function projectOf(key: string): string {
-  const dash = key.lastIndexOf("-");
-  return dash === -1 ? key : key.slice(0, dash);
+/** Who works the issue: the claim's holder, of any actor kind, else the assignee. */
+export interface IssueHolder {
+  /** The claim's actor kind (`session`, `user`, ...), or `assignee` with no claim. */
+  kind: string;
+  /** The holder as upstream names it: a session by its title, else its short id. */
+  name: string;
 }
-
-/** Who works the issue: the claim's holder, a session or a person, else the assignee. */
-export type IssueHolder =
-  | { kind: "session"; id: string }
-  | { kind: "person"; id: string; claimed: boolean };
 
 export function holderOf(issue: IssueSummary): IssueHolder | undefined {
   const actor = issue.claim?.actor;
-  if (actor?.kind === "session") return { kind: "session", id: actor.id };
-  if (actor?.kind === "user") return { kind: "person", id: actor.id, claimed: true };
-  return issue.assignee === null
-    ? undefined
-    : { kind: "person", id: issue.assignee, claimed: false };
+  if (actor !== undefined) return { kind: actor.kind, name: actorName(actor) };
+  return issue.assignee === null ? undefined : { kind: "assignee", name: issue.assignee };
 }
 
 /** The issue's labels; a row of an older Dispatch may carry none. */

@@ -7,7 +7,6 @@ import {
   labelsOf,
   newestFirst,
   priorityOf,
-  projectOf,
   STATUS_GROUPS,
   statusGroupOf,
 } from "./fields";
@@ -36,11 +35,6 @@ describe("the status groups", () => {
 });
 
 describe("an issue's fields", () => {
-  test("the project is the key before its number", () => {
-    expect(projectOf("CORE-12")).toBe("CORE");
-    expect(projectOf("WEB-APP-3")).toBe("WEB-APP");
-  });
-
   test("the priority is the issue's own, else the one it inherits", () => {
     expect(priorityOf(issueRow({ key: "CORE-1", priority: 1, resolved_priority: 1 }))).toBe(1);
     expect(
@@ -49,26 +43,38 @@ describe("an issue's fields", () => {
     expect(priorityOf(issueRow({ key: "CORE-3" }))).toBeNull();
   });
 
-  test("the holder is a session's claim, a person's claim, else the assignee", () => {
-    const session = { kind: "session" as const, id: "ses-7" };
-    const person = { kind: "user" as const, id: "ada@example.com" };
+  describe("R3 the holder", () => {
     const at = "2026-12-02T11:00:00Z";
-    expect(
-      holderOf(
-        issueRow({ key: "CORE-1", assignee: "bo@example.com", claim: { actor: session, at } })
-      )
-    ).toEqual({ kind: "session", id: "ses-7" });
-    expect(
-      holderOf(
-        issueRow({ key: "CORE-2", assignee: "bo@example.com", claim: { actor: person, at } })
-      )
-    ).toEqual({ kind: "person", id: "ada@example.com", claimed: true });
-    expect(holderOf(issueRow({ key: "CORE-3", assignee: "bo@example.com" }))).toEqual({
-      kind: "person",
-      id: "bo@example.com",
-      claimed: false,
+    const claimedBy = (actor: { kind: string; id: string; origin?: { session_title: string } }) =>
+      holderOf(issueRow({ key: "CORE-1", assignee: "bo", claim: { actor, at } }));
+
+    test("a session is named by its title, else its short id", () => {
+      const titled = { kind: "session", id: "0123456789", origin: { session_title: "Builder" } };
+      expect(claimedBy(titled)).toEqual({ kind: "session", name: "Builder" });
+      expect(claimedBy({ kind: "session", id: "0123456789" })).toEqual({
+        kind: "session",
+        name: "session:01234567…",
+      });
     });
-    expect(holderOf(issueRow({ key: "CORE-4" }))).toBeUndefined();
+
+    test("a person's claim names the person, over the assignee", () => {
+      expect(claimedBy({ kind: "user", id: "ada" })).toEqual({ kind: "user", name: "ada" });
+    });
+
+    test("a claim of another kind is the holder too", () => {
+      expect(claimedBy({ kind: "system", id: "scheduler" })).toEqual({
+        kind: "system",
+        name: "scheduler",
+      });
+    });
+
+    test("with no claim, the assignee alone; with neither, none", () => {
+      expect(holderOf(issueRow({ key: "CORE-3", assignee: "bo" }))).toEqual({
+        kind: "assignee",
+        name: "bo",
+      });
+      expect(holderOf(issueRow({ key: "CORE-4" }))).toBeUndefined();
+    });
   });
 
   test("an issue with no labels has none", () => {
