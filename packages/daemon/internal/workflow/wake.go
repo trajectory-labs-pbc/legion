@@ -596,9 +596,9 @@ func (e *Engine) listenerWakeInRelease(ctx context.Context, tx pgx.Tx, held supe
 // fence standing, and the woken worker's task would otherwise name a verdict that is no longer
 // the head's.
 //
-// While the tree waits on a person (PushHold) no worker is woken: each pushes to the pull request,
-// and a push reruns its CI while nothing the tree waits on has changed. The architect of an issue
-// in accepting is woken as ever, since it pushes nothing.
+// While the tree waits on a person (PushHold) no role that pushes to the pull request is woken
+// (pushesTo): a push reruns its CI while nothing the tree waits on has changed. The reviewer, and
+// the architect of an issue in accepting, push nothing and are woken as ever.
 func (e *Engine) wakeOnSettlement(ctx context.Context, tx pgx.Tx, fact intake.PullRequestChecks) ([]claim.Role, error) {
 	if e.cfg.Pods == nil || fact.HeadSHA == "" {
 		return nil, nil
@@ -617,13 +617,13 @@ func (e *Engine) wakeOnSettlement(ctx context.Context, tx pgx.Tx, fact intake.Pu
 		return nil, err
 	}
 	roles := settlementWakeRoles(*issue)
-	if workers := slices.DeleteFunc(slices.Clone(roles), func(role claim.Role) bool { return role == claim.RoleArchitect }); len(workers) > 0 {
-		held, err := e.pushHold().Holds(ctx, e.store, tx, *issue, "settlement wake", "roles", workers, "pullRequest", pr.Number, "head", fact.HeadSHA)
+	if pushing := slices.DeleteFunc(slices.Clone(roles), func(role claim.Role) bool { return !pushesTo(role) }); len(pushing) > 0 {
+		held, err := e.pushHold().Holds(ctx, e.store, tx, *issue, "settlement wake", "roles", pushing, "pullRequest", pr.Number, "head", fact.HeadSHA)
 		if err != nil {
 			return nil, err
 		}
 		if held {
-			roles = slices.DeleteFunc(roles, func(role claim.Role) bool { return role != claim.RoleArchitect })
+			roles = slices.DeleteFunc(roles, pushesTo)
 		}
 	}
 	if len(roles) == 0 {

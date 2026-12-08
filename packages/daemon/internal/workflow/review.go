@@ -712,10 +712,10 @@ func namedStatuses(statuses []record.CommitStatus) string {
 // settlement woke nobody, and every
 // other role — a live one, and one the wake did not reach — is told as before.
 //
-// While the tree waits on a person (PushHold) the architect alone is told: every other role it
-// would tell is one that pushes to the pull request, and a push reruns its CI while nothing the
-// tree waits on has changed. The settlement stays recorded, so the next one told after the wait
-// names its checks with the rest.
+// While the tree waits on a person (PushHold) no role that pushes to the pull request is told
+// (pushesTo): a push reruns its CI while nothing the tree waits on has changed. The architect and
+// the reviewer are told as ever. The settlement stays recorded, and the end of the wait tells each
+// role it held the settlement then standing for the head (tellHeldChecks).
 //
 // A holder this daemon cannot name is an error here, and with it the settlement's whole
 // transaction: the settlement moves no issue, so there is nothing kept by telling the rest, and
@@ -747,26 +747,41 @@ func (e *Engine) tellChecks(ctx context.Context, tx pgx.Tx, pr *record.PullReque
 		}
 		recipients = append(recipients, roleRecipient{issue: owner, role: claim.RoleArchitect, row: issue.Key})
 	}
-	roles, err := record.WorkingRoles(ctx, e.store, tx, *issue, record.StandsAt(*issue))
+	roles, err := e.checksRoles(ctx, tx, *issue)
 	if err != nil {
 		return err
 	}
-	if !record.StandsIn(*issue, phase.Merging) {
-		roles = append(roles, claim.RoleImplementer)
-	}
 	roles = slices.DeleteFunc(roles, func(role claim.Role) bool { return role == claim.RoleArchitect || slices.Contains(woken, role) })
-	if len(roles) > 0 {
-		held, err := e.pushHold().Holds(ctx, e.store, tx, *issue, "checks message", "roles", roles, "pullRequest", pr.Number, "head", pr.HeadSHA)
+	if pushing := slices.DeleteFunc(slices.Clone(roles), func(role claim.Role) bool { return !pushesTo(role) }); len(pushing) > 0 {
+		held, err := e.pushHold().Holds(ctx, e.store, tx, *issue, "checks message", "roles", pushing, "pullRequest", pr.Number, "head", pr.HeadSHA)
 		if err != nil {
 			return err
 		}
 		if held {
-			roles = nil
+			roles = slices.DeleteFunc(roles, pushesTo)
 		}
 	}
 	for _, role := range roles {
 		recipients = append(recipients, roleRecipient{issue: issue.Key, role: role, row: issue.Key})
 	}
+	return e.sendChecks(ctx, tx, *issue, pr, settled, recipients)
+}
+
+// checksRoles are the roles of issue a CI message tells beside the architect: each role that works
+// the phase the issue stands at (record.WorkingRoles) and, before merging, the implementer.
+func (e *Engine) checksRoles(ctx context.Context, tx pgx.Tx, issue record.Issue) ([]claim.Role, error) {
+	roles, err := record.WorkingRoles(ctx, e.store, tx, issue, record.StandsAt(issue))
+	if err != nil {
+		return nil, err
+	}
+	if !record.StandsIn(issue, phase.Merging) {
+		roles = append(roles, claim.RoleImplementer)
+	}
+	return roles, nil
+}
+
+// sendChecks queues the CI message of pr, whose settlement reads settled, to each of recipients.
+func (e *Engine) sendChecks(ctx context.Context, tx pgx.Tx, issue record.Issue, pr *record.PullRequest, settled string, recipients []roleRecipient) error {
 	addressed, err := e.addressRoles(issue.Project, recipients, nil)
 	if err != nil {
 		return err
@@ -778,6 +793,29 @@ func (e *Engine) tellChecks(ctx context.Context, tx pgx.Tx, pr *record.PullReque
 		}
 	}
 	return nil
+}
+
+// tellHeldChecks tells each role of issue that the tree's wait on a person held a CI message from
+// (pushesTo), now that the wait is over, the settlement standing for pr's head: a role that waits
+// on a check that settled during the wait (a merger's merge window, or a required check red on
+// the base) hears it once, and may push again. A head no settlement stands for tells nobody, and a
+// role that pushes nothing was told during the wait and is not told again.
+func (e *Engine) tellHeldChecks(ctx context.Context, tx pgx.Tx, issue record.Issue, pr *record.PullRequest) error {
+	settled := settledChecks(*pr)
+	if settled == "" || settledViewOf(*pr).head != pr.HeadSHA {
+		return nil
+	}
+	roles, err := e.checksRoles(ctx, tx, issue)
+	if err != nil {
+		return err
+	}
+	recipients := []roleRecipient{}
+	for _, role := range roles {
+		if pushesTo(role) {
+			recipients = append(recipients, roleRecipient{issue: issue.Key, role: role, row: issue.Key})
+		}
+	}
+	return e.sendChecks(ctx, tx, issue, pr, settled, recipients)
 }
 
 // owningArchitect is the key of the issue whose architect owns issue now: the end of the owner

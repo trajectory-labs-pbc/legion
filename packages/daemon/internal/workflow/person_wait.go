@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/sjawhar/legion/daemon/internal/claim"
+	"github.com/sjawhar/legion/daemon/internal/phase"
 	"github.com/sjawhar/legion/daemon/internal/record"
 	"github.com/sjawhar/legion/daemon/internal/store"
 	"github.com/sjawhar/legion/daemon/internal/supervise"
@@ -18,9 +19,9 @@ const pushHeldLine = "workflow: push held, tree waits on a person"
 
 // PushHold is the rule that holds the daemon's sends to the roles that push to a tree's pull
 // requests while the tree waits on a person: a merge-forward ask, a conflict notice, a CI message
-// and a CI settlement's wake of a worker. Each push reruns the repository's CI, and a tree that
-// waits on a person's answer is not changed by a push. The architect is no such role: it is told
-// what it is told while the tree waits.
+// and a CI settlement's wake. Each push reruns the repository's CI, and a tree that waits on a
+// person's answer is not changed by a push. A role that pushes nothing (pushesTo) is told and woken
+// as ever while the tree waits.
 //
 // A tree waits on a person while its root holds an open question of the tree on the person's turn,
 // or an approval request of the document the root's standing gate is on, on the person's turn:
@@ -39,6 +40,16 @@ type PushHold struct {
 
 // pushHold is the engine's PushHold.
 func (e *Engine) pushHold() PushHold { return PushHold{Steps: e.cfg.Steps, Log: e.log} }
+
+// pushesTo says whether role pushes to its issue's pull request, which is whom PushHold holds a
+// send to. Every role of an issue but two shares its workspace and pushes its branch
+// (prompts/go/worker-common.md): the planner its commits, the implementer its work, the tester its
+// red tests, the merger a merge of the base forward, and a step role of the deployment, which
+// composes that same part. The two are the architect, which works no branch, and the reviewer,
+// which creates no commit and pushes nothing (prompts/roles/reviewer.md).
+func pushesTo(role claim.Role) bool {
+	return role != claim.RoleArchitect && role != claim.RoleReviewer
+}
 
 // Holds says whether issue's tree waits on a person. Where it does, it logs on the commit of tx
 // one pushHeldLine that names send, attributes and what the tree waits on (the question, or the
@@ -141,9 +152,10 @@ func (e *Engine) gateEndsWait(ctx context.Context, tx pgx.Tx, key string, before
 // (askAgain), with the hold of the phase's worker it keeps waiting (holdStartedWorker), and a
 // conflict notice assigned and not yet delivered is sent to its owner's current launch
 // (tellConflictAgain): the wait held each of them, and no ready comes for a launch already up.
-// Then GitHub's merge state is read for the pull request (Config.ReadMergeState), and the read
-// decides on a conflict as any read does (mergeability): a conflict the wait held before its ask
-// was recorded is asked once there. A tree that lingers resumes nothing.
+// Each role whose CI message the wait held is told the settlement standing for the head
+// (tellHeldChecks). Then GitHub's merge state is read for the pull request (Config.ReadMergeState),
+// and the read decides on a conflict as any read does (mergeability): a conflict the wait held
+// before its ask was recorded is asked once there. A tree that lingers resumes nothing.
 func (e *Engine) resumePushes(ctx context.Context, tx pgx.Tx, root record.Issue, waited record.Awaiting) error {
 	if lingers, err := record.TreeLingers(ctx, e.store, tx, root.Tree); err != nil || lingers {
 		return err
@@ -187,6 +199,11 @@ func (e *Engine) resumePushes(ctx context.Context, tx pgx.Tx, root record.Issue,
 				return err
 			}
 			if err := tellConflictAgain(ctx, e.store, tx, hold, issue, &pr, state.Owner, launch, e.now()); err != nil {
+				return err
+			}
+		}
+		if issue.Phase != phase.AwaitingChildren {
+			if err := e.tellHeldChecks(ctx, tx, issue, &pr); err != nil {
 				return err
 			}
 		}

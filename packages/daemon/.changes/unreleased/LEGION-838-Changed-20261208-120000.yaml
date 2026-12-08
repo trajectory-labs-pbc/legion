@@ -1,20 +1,22 @@
 kind: Changed
 body: |-
   While a tree waits on a person, the daemon sends no push request to the roles that push to the
-  tree's pull requests. A tree waits on a person while its root holds an open question on the
-  person's turn, or its standing gate's approval request waiting on the person: the same wait the
-  root's own admission reads. A merge-forward ask, a conflict notice, a merge-forward hold, a CI
-  message and a CI settlement's wake of a worker are each held, and the daemon logs one line for
-  each (`workflow: push held, tree waits on a person`), naming the send and the question or the
+  tree's pull requests: the planner, the implementer, the tester, the merger and a step role of the
+  deployment. A tree waits on a person while its root holds an open question on the person's turn,
+  or its standing gate's approval request waiting on the person: the same wait the root's own
+  admission reads. A merge-forward ask, a conflict notice, a merge-forward hold, a CI message and a
+  CI settlement's wake of such a role are each held, and the daemon logs one line for each
+  (`workflow: push held, tree waits on a person`), naming the send and the question or the
   document and version. A merge-forward ask or conflict notice queued before the wait began ends
-  undelivered. The architect is still told, since it pushes nothing. When the wait ends, by the
-  person's answer or close of the question or the settling of the approval request, the daemon
-  brings each open pull request of the tree current once: it sends a merge-forward ask still owed
-  to the asked role's current launch, with the hold of the phase's worker, and a conflict notice
+  undelivered. The architect and the reviewer, which push nothing, are told and woken as before.
+  When the wait ends, by the person's answer or close of the question or the settling of the
+  approval request, the daemon brings each open pull request of the tree current once: it tells
+  each held role the CI settlement standing for its head, sends a merge-forward ask still owed to
+  the asked role's current launch, with the hold of the phase's worker, and a conflict notice
   assigned and not yet delivered to its owner's current launch, then reads GitHub's merge state
-  again, so a conflict held before its ask was recorded is asked once by that read. The implementer
-  and merger prompts, and the worker skill's conflict, CI, results and merge-gate references, tell
-  each role to push nothing while its tree waits on a person, and how to read the wait.
+  again, so a conflict held before its ask was recorded is asked once by that read. The role
+  prompts and the worker and architect skill references tell each role that pushes to push nothing
+  while its tree waits on a person, and how to read the wait.
 time: 2026-12-08T12:00:00Z
 custom:
   Issue: LEGION-838

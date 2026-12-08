@@ -38,7 +38,7 @@ func conflictNoticeOwed(issue record.Issue, pr *record.PullRequest) bool {
 // A notice that reached its owner does not move to a different phase. A notice to a role that
 // pushes to the pull request is neither assigned nor queued while the tree waits on a person
 // (PushHold): the read of the pull request when the wait ends tells it (resumePushes). A notice to
-// the architect, which pushes nothing, is told as ever.
+// a role that pushes nothing (pushesTo), the architect or the reviewer, is told as ever.
 func (e *Engine) tellConfirmedConflict(ctx context.Context, tx pgx.Tx, issue record.Issue, pr *record.PullRequest) error {
 	if !conflictNoticeOwed(issue, pr) {
 		return nil
@@ -60,7 +60,7 @@ func (e *Engine) tellConfirmedConflict(ctx context.Context, tx pgx.Tx, issue rec
 		}
 		role = claim.RoleArchitect
 	}
-	if role != claim.RoleArchitect {
+	if pushesTo(role) {
 		if held, err := e.pushHold().Holds(ctx, e.store, tx, issue, "conflict notice", "role", role, "pullRequest", pr.Number,
 			"head", pr.HeadSHA); err != nil || held {
 			return err
@@ -111,9 +111,9 @@ func ConflictNoticeAt(ctx context.Context, records record.Store, tx pgx.Tx, hold
 }
 
 // holdsNotice says whether a conflict notice of pr to token waits for the end of the tree's wait on
-// a person (hold): a notice to any role but the architect does.
+// a person (hold): a notice to a role that pushes (pushesTo) does.
 func holdsNotice(ctx context.Context, records record.Store, tx pgx.Tx, hold PushHold, issue record.Issue, pr *record.PullRequest, token claim.Token) (bool, error) {
-	if slot, _ := token.Slot(); slot == claim.Agent(claim.RoleArchitect) {
+	if slot, _ := token.Slot(); !pushesTo(claim.Role(slot)) {
 		return false, nil
 	}
 	return hold.Holds(ctx, records, tx, issue, "conflict notice", "token", token, "pullRequest", pr.Number, "head", pr.HeadSHA)

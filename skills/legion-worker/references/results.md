@@ -52,6 +52,7 @@ The pull request body's `Checks` lines are in `skill://legion-worker/references/
 - Read CI as `skill://legion-worker/references/github-reads.md` says: once, when you need it, and never in a watch or a loop.
 
 - The implementer re-runs once a red check whose failure is not in this pull request's code, with `gh run rerun <run-id> --failed`, and is woken by its settlement as `skill://envoy` says, never by sleeping.
+  While the tree waits on a person, it re-runs nothing and pushes nothing; the daemon tells it the settlement standing for the head once the person answers.
   A merge-group run is never re-run.
 
 - `merge-window` is Dispatch's merge window, posted after approval: exclude it from required checks and review, test, acceptance or fix decisions.

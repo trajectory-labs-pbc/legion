@@ -181,6 +181,15 @@ func TestAPersonsWaitHoldsTheConflictNotice(t *testing.T) {
 			t.Fatalf("conflict notices to %v, want one to %s", notices, implementerToken)
 		}
 	})
+	t.Run("the reviewer, which pushes nothing, is told with the question open", func(t *testing.T) {
+		t.Parallel()
+		pool := seedConflictIssue(t, phase.Reviewing, PhaseStatus(phase.Reviewing), settledGreen("ci"))
+		waitsOnThePerson(t, pool)
+		confirmsConflict(t, pool, green)
+		if notices, want := conflictNotices(t, pool), treeRoleToken(t, "LEGION-208", claim.RoleReviewer); !reflect.DeepEqual(notices, []string{want}) {
+			t.Fatalf("conflict notices to %v while the tree waits on a person, want one to %s", notices, want)
+		}
+	})
 }
 
 // A tree waits on a person too while its root's standing gate has its approval request on the
@@ -253,32 +262,94 @@ func TestAPersonsWaitHoldsAnOwedAskUntilItEnds(t *testing.T) {
 	}
 }
 
-// While the tree waits on a person, a red settlement of the head tells the issue's architect and
-// tells the implementer nothing. The control tells both.
-func TestAPersonsWaitHoldsTheImplementersChecksMessage(t *testing.T) {
+// While the tree waits on a person, a red settlement of the head tells the architect and, of the
+// other roles a CI message tells, the reviewer alone, which pushes nothing: the planner, the
+// implementer, the tester and the merger push to the pull request and are told nothing. The
+// control tells every one of them.
+func TestAPersonsWaitHoldsTheCIMessageOfEachRoleThatPushes(t *testing.T) {
 	t.Parallel()
+	token := func(role claim.Role) string { return treeRoleToken(t, "LEGION-208", role) }
+	architect, reviewer := token(claim.RoleArchitect), token(claim.RoleReviewer)
 	for _, tc := range []struct {
-		name   string
-		waits  bool
-		toldTo []string
+		at      phase.Phase
+		waiting []string
+		control []string
 	}{
-		{"with the question open", true, []string{"legion-legion-legion-208-architect"}},
-		{"control: no question open", false, []string{"legion-legion-legion-208-architect", implementerToken}},
+		{phase.Planning, []string{architect}, []string{architect, token(claim.RolePlanner), implementerToken}},
+		{phase.Implementing, []string{architect}, []string{architect, implementerToken}},
+		{phase.Testing, []string{architect}, []string{architect, token(claim.RoleTester), implementerToken}},
+		{phase.Reviewing, []string{architect, reviewer}, []string{architect, reviewer, implementerToken}},
+		{phase.Merging, []string{architect}, []string{architect, token(claim.RoleMerger)}},
+	} {
+		for _, waits := range []bool{true, false} {
+			name, want := string(tc.at)+", with the question open", tc.waiting
+			if !waits {
+				name, want = string(tc.at)+", control: no question open", tc.control
+			}
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+				pool := seedConflictIssue(t, tc.at, PhaseStatus(tc.at), settledGreen("lint"))
+				if waits {
+					waitsOnThePerson(t, pool)
+				}
+				var logged bytes.Buffer
+				applyRefusingNothing(t, pool, loggingEngine(0, &logged), redSettlement)
+				if got := checksMessages(t, pool); !reflect.DeepEqual(got, want) {
+					t.Fatalf("the checks message went to %v, want %v", got, want)
+				}
+				if held := heldLines(t, &logged); waits != (held > 0) {
+					t.Fatalf("log %s holds %d sends, want a held line %t", logged.String(), held, waits)
+				}
+			})
+		}
+	}
+}
+
+// redSettlement is a settlement of #42 at conflictHead that finds lint red.
+var redSettlement = intake.PullRequestChecks{Repo: "sjawhar/legion", Number: 42, HeadSHA: conflictHead, Generation: 1,
+	Snapshot: "red", CheckRuns: []record.AttemptRun{{Name: "lint", ID: 7}}, Failing: []string{"lint"}}
+
+// When the wait ends, each role that pushes, of those a CI message tells, is told the settlement
+// standing for its head, once: a merger whose required check settled during the wait hears it
+// then and not before; a reviewer, told during the wait, is told nothing again, while the
+// implementer beside it, held, is told; and a head no settlement stands for tells nobody.
+func TestThePersonsWaitEndTellsEachHeldRoleTheStandingSettlement(t *testing.T) {
+	t.Parallel()
+	token := func(role claim.Role) string { return treeRoleToken(t, "LEGION-208", role) }
+	architect := token(claim.RoleArchitect)
+	for _, tc := range []struct {
+		name    string
+		at      phase.Phase
+		settled record.PullRequest
+		red     bool
+		waiting []string
+		ended   []string
+	}{
+		{"a merger whose required check settles during the wait", phase.Merging, settledGreen("lint"), true,
+			[]string{architect}, []string{architect, token(claim.RoleMerger)}},
+		{"a reviewer told during the wait, beside the implementer held", phase.Reviewing, settledGreen("lint"), true,
+			[]string{architect, token(claim.RoleReviewer)}, []string{architect, token(claim.RoleReviewer), implementerToken}},
+		{"a merger whose head no settlement stands for", phase.Merging, record.PullRequest{}, false, []string{}, []string{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			pool := seedConflictIssue(t, phase.Implementing, "in_progress", settledGreen("lint"))
-			if tc.waits {
-				waitsOnThePerson(t, pool)
+			pool := seedConflictIssue(t, tc.at, PhaseStatus(tc.at), tc.settled)
+			waitsOnThePerson(t, pool)
+			if tc.red {
+				applyRefusingNothing(t, pool, readsAfter(0), redSettlement)
 			}
-			var logged bytes.Buffer
-			applyRefusingNothing(t, pool, loggingEngine(0, &logged), intake.PullRequestChecks{Repo: "sjawhar/legion", Number: 42,
-				HeadSHA: conflictHead, Generation: 1, Snapshot: "red", CheckRuns: []record.AttemptRun{{Name: "lint", ID: 7}}, Failing: []string{"lint"}})
-			if got := checksMessages(t, pool); !reflect.DeepEqual(got, tc.toldTo) {
-				t.Fatalf("the checks message went to %v, want %v", got, tc.toldTo)
+			if got := checksMessages(t, pool); !reflect.DeepEqual(got, tc.waiting) {
+				t.Fatalf("the checks message went to %v while the tree waits on a person, want %v", got, tc.waiting)
 			}
-			if held := heldLines(t, &logged); tc.waits != (held > 0) {
-				t.Fatalf("log %s holds %d sends, want a held line %t", logged.String(), held, tc.waits)
+			closesTheQuestion(t, pool, readsAfter(time.Minute))
+			if got := checksMessages(t, pool); !reflect.DeepEqual(got, tc.ended) {
+				t.Fatalf("the checks messages went to %v once the question closed, want %v", got, tc.ended)
+			}
+			for _, row := range queuedRows(t, pool) {
+				if message, ok := row.payload.(record.RoleMessage); ok && strings.HasPrefix(message.Body, "Pull request #42: ") &&
+					!strings.Contains(message.Body, "CI settled at "+conflictHead) {
+					t.Fatalf("the checks message to %s says %q, want the settlement standing for %s", message.Role, message.Body, conflictHead)
+				}
 			}
 		})
 	}
@@ -296,29 +367,54 @@ func checksMessages(t *testing.T, pool *pgxpool.Pool) []string {
 	return tokens
 }
 
-// The implementer the tree's wait holds is no worker its own settlement wakes either: a released
-// implementer stays released while the tree waits on a person. The control wakes it.
-func TestAPersonsWaitWakesNoReleasedWorkerOnASettlement(t *testing.T) {
+// A settlement wakes no released role that pushes while the tree waits on a person: the
+// implementer, the tester and the merger stay released. The reviewer, which pushes nothing, is
+// woken as ever. The control wakes each of them.
+func TestAPersonsWaitWakesNoReleasedRoleThatPushes(t *testing.T) {
 	t.Parallel()
-	t.Run("with the question open", func(t *testing.T) {
-		t.Parallel()
-		rig := newWakeRig(t)
-		waitsOnThePerson(t, rig.pool)
-		rig.apply("settled", settlement("head1", "build"))
-		if starts := wakeStarts(t, rig.pool); len(starts) != 0 {
-			t.Fatalf("wake starts %+v while the tree waits on a person, want none", starts)
+	for _, tc := range []struct {
+		at     phase.Phase
+		role   claim.Role
+		pushes bool
+	}{
+		{phase.Implementing, claim.RoleImplementer, true},
+		{phase.Testing, claim.RoleTester, true},
+		{phase.Merging, claim.RoleMerger, true},
+		{phase.Reviewing, claim.RoleReviewer, false},
+	} {
+		for _, waits := range []bool{true, false} {
+			name := string(tc.role) + ", with the question open"
+			if !waits {
+				name = string(tc.role) + ", control: no question open"
+			}
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+				rig := newWakeRig(t)
+				setWakeIssuePhase(t, rig.pool, tc.at)
+				if tc.role != claim.RoleImplementer {
+					seedReleasedClaim(t, rig.pool, tc.role, "session-"+string(tc.role))
+				}
+				if waits {
+					waitsOnThePerson(t, rig.pool)
+				}
+				rig.apply("settled", settlement("head1", "build"))
+				if waits && tc.pushes {
+					if starts := wakeStarts(t, rig.pool); len(starts) != 0 {
+						t.Fatalf("wake starts %+v while the tree waits on a person, want none", starts)
+					}
+					if resumes := wakeResumes(t, rig.pool); len(resumes) != 0 {
+						t.Fatalf("pod resumes %v while the tree waits on a person, want none", resumes)
+					}
+					if !strings.Contains(rig.logged.String(), heldLine) {
+						t.Fatalf("log %s, want a line %q", rig.logged.String(), heldLine)
+					}
+					return
+				}
+				oneWake(t, rig.pool, tc.role, pods.WakeChecks, "head1", "build")
+				if strings.Contains(rig.logged.String(), "send=\"settlement wake\"") {
+					t.Fatalf("log %s holds the settlement's wake, want the %s woken", rig.logged.String(), tc.role)
+				}
+			})
 		}
-		if resumes := wakeResumes(t, rig.pool); len(resumes) != 0 {
-			t.Fatalf("pod resumes %v while the tree waits on a person, want none", resumes)
-		}
-		if !strings.Contains(rig.logged.String(), heldLine) {
-			t.Fatalf("log %s, want a line %q", rig.logged.String(), heldLine)
-		}
-	})
-	t.Run("control: no question open", func(t *testing.T) {
-		t.Parallel()
-		rig := newWakeRig(t)
-		rig.apply("settled", settlement("head1", "build"))
-		oneWake(t, rig.pool, claim.RoleImplementer, pods.WakeChecks, "head1", "build")
-	})
+	}
 }

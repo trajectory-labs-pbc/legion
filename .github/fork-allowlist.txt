@@ -67,9 +67,13 @@ packages/daemon/internal/daemon/conflict_notice.go
 packages/daemon/internal/daemon/conflict_person_wait_live_test.go
 packages/daemon/internal/daemon/merge_forward.go
 packages/daemon/internal/daemon/merge_forward_relaunch_test.go
+packages/daemon/internal/prompts/go/architect-common.md
+packages/daemon/internal/prompts/go/implementer.md
 packages/daemon/internal/prompts/go/merger.md
+packages/daemon/internal/prompts/go/reviewer.md
 packages/daemon/internal/prompts/go/worker-common.md
 packages/daemon/internal/prompts/person_wait_exception_accept_test.go
+packages/daemon/internal/prompts/person_wait_exception_recheck_accept_test.go
 packages/daemon/internal/prompts/roles/core/implementer.md
 packages/daemon/internal/prompts/roles/merger.md
 packages/daemon/internal/workflow/ask_mirror.go
@@ -86,6 +90,8 @@ packages/daemon/internal/workflow/review.go
 packages/daemon/internal/workflow/wake.go
 scripts/e2e/README.md
 scripts/e2e/conflict-person-wait.sh
+skills/legion-architect/references/acceptance.md
+skills/legion-retro/SKILL.md
 skills/legion-worker/references/ci-checks.md
 skills/legion-worker/references/conflicts-and-rewrites.md
 skills/legion-worker/references/merge-gate.md

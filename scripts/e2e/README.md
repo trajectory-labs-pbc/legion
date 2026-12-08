@@ -422,7 +422,7 @@ Each item below names a script, then what it proves.
   A tree waiting on a person is sent no push.
   The proof runs the daemon with PostgreSQL and NATS, and publishes Dispatch's ask events and GitHub's push and settlement as envelopes on the `ENVOY_NOTIFICATIONS` stream:
   while the tree's question is open on the person's turn, a confirmed conflict on a base that requires `ci` and a red settlement of `ci` send the implementer nothing on its role topic or its connection, the record holds no merge forward and no conflict notice, the architect still takes the settlement's message, and the daemon logs each send it held, naming the question;
-  the person's answer ends the wait, and the daemon's read of the pull request asks the implementer once to merge the base forward;
+  the person's answer ends the wait, the daemon tells the implementer the red settlement it held, once, and its read of the pull request asks the implementer once to merge the base forward;
   and the control, with no question, asks at the second read and holds nothing
 
 - `conflict-merger.sh`
@@ -5374,7 +5374,7 @@ The question's arm runs three steps:
 | :--- | :--- |
 | `step1-the-tree-waits-on-the-persons-answer` | Dispatch's `ask.opened` of a question by a session of the tree: the record holds it open, the tree's own and with the person |
 | `step2-a-confirmed-conflict-and-a-red-settlement-send-the-implementer-nothing` | a push onto `main` leaves the head conflicting; the second read a minute on is logged with a held send naming the question; CI's red settlement of `ci` follows; the implementer's connection is sent nothing and its role topic takes nothing, the architect's takes the settlement's message, and the record holds no merge forward and no conflict notice |
-| `step3-the-persons-answer-asks-the-implementer-once` | Dispatch's `ask.answered` by a person: the daemon logs the end of the wait, reads the pull request again, and asks the implementer once to merge `main` forward; its role topic takes the one ask, and the record holds it |
+| `step3-the-persons-answer-asks-the-implementer-once` | Dispatch's `ask.answered` by a person: the daemon logs the end of the wait, tells the implementer the red settlement it held, reads the pull request again, and asks the implementer once to merge `main` forward; its role topic takes that CI message and the one ask, and the record holds the ask |
 
 The control, `control-a-confirmed-conflict-asks-the-implementer-at-once`, makes the same push with no question open: the second read asks the implementer once, and the daemon logs nothing held.
 

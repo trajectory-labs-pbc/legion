@@ -5,9 +5,10 @@
 # settlement of ci follows: the implementer is sent nothing on its role topic or its connection,
 # the record holds no merge forward and no conflict notice, the architect is still told the red
 # settlement, and the daemon logs each send it held, naming the question. When the person answers
-# the question, the daemon logs the wait's end and reads the pull request again, and that read
-# asks the implementer once to merge the base forward. The control, the same sequence with no
-# question, asks the implementer at the second read and holds nothing. The whole daemon is booted
+# the question, the daemon logs the wait's end, tells the implementer the red settlement it held,
+# once, and reads the pull request again, and that read asks the implementer once to merge the
+# base forward. The control, the same sequence with no question, asks the implementer at the second
+# read and holds nothing. The whole daemon is booted
 # by the function `legion start` calls, over a real PostgreSQL and a real nats-server, and driven
 # only through Dispatch's and GitHub's envelopes on the ENVOY_NOTIFICATIONS stream, the daemon's
 # own HTTP routes and its worker stream
