@@ -57,7 +57,7 @@ The pull request body's `Checks` lines are in `skill://legion-worker/references/
 - `merge-window` is Dispatch's merge window, posted after approval: exclude it from required checks and review, test, acceptance or fix decisions.
 
 - A required check missing at the head: read `gh pr view <n> --json mergeStateStatus` first.
-  `DIRTY` means the head conflicts with its base, so no `pull_request` run starts and a body edit re-judges nothing: merge the base forward.
+  `DIRTY` means the head conflicts with its base, so no `pull_request` run starts and a body edit re-judges nothing: merge the base forward, except while the tree waits on a person, when nobody pushes (`skill://legion-worker/references/conflicts-and-rewrites.md`, *Reintegrating the base*).
   A green `pull_request_target` run beside it proves nothing.
 
 ## When no surface reaches the changed path

@@ -417,6 +417,14 @@ Each item below names a script, then what it proves.
   the issue stays in `testing`, the tester is told once on its own role topic, nobody is asked to merge or told to hold, the architect takes no `checks-red` notice, and nothing at all is sent to the tester's connection;
   and the tester's completion at the head it tested is taken and moves the issue to `reviewing`, where nothing is asked and nobody is told of the conflict again
 
+- `conflict-person-wait.sh`
+
+  A tree waiting on a person is sent no push.
+  The proof runs the daemon with PostgreSQL and NATS, and publishes Dispatch's ask events and GitHub's push and settlement as envelopes on the `ENVOY_NOTIFICATIONS` stream:
+  while the tree's question is open on the person's turn, a confirmed conflict on a base that requires `ci` and a red settlement of `ci` send the implementer nothing on its role topic or its connection, the record holds no merge forward and no conflict notice, the architect still takes the settlement's message, and the daemon logs each send it held, naming the question;
+  the person's answer ends the wait, and the daemon's read of the pull request asks the implementer once to merge the base forward;
+  and the control, with no question, asks at the second read and holds nothing
+
 - `conflict-merger.sh`
 
   a pull request that conflicts with its base once every step of its task has run is the merger's to resolve (cybermonklabs/legion#4979), on the default steps, whose last step is the acceptance, driven through the whole daemon `legion start` boots, over a PostgreSQL the caller names and a `nats-server` of the run's own, with the push onto the base, the merger's push and its synchronize, CI's settlement and the merge as GitHub envelopes and each role's registration, turns, sign-off and completions over the daemon's own HTTP routes and worker stream:
@@ -5344,6 +5352,31 @@ Running the same driver on code that still asks for a review at a landing fails 
 
 `CONFLICT_ACCEPTING_EVIDENCE_DIR` and `CONFLICT_RETRO_EVIDENCE_DIR` keep each script's transcript, proof output, broker log and daemon log; each defaults to a fresh temporary directory that the script prints.
 `LEGION_E2E_NATS_BIN` can name an existing `nats-server`; otherwise the shared harness installs its pinned version.
+
+## conflict-person-wait.sh
+
+```sh
+LEGION_TEST_PG_DSN=postgres://<user>@127.0.0.1:<port>/<database>?sslmode=disable \
+  [LEGION_E2E_NATS_BIN=<nats-server>] bash scripts/e2e/conflict-person-wait.sh     # → "conflict person wait e2e: PASS in <n>s", exit 0
+```
+
+This live proof checks that a tree waiting on a person is sent no push.
+`TestAPersonsWaitHoldsTheMergeForwardAsk` and its siblings in `internal/workflow/person_wait_test.go` check each held send on its own.
+Runs on any Linux host with `go`, `git`, `jj` 0.38 or later, `awk` and `python3`, as [`conflict-no-takeover.sh`](#conflict-no-takeoversh) does, with the same `LEGION_TEST_PG_DSN` and broker.
+The proof waits out the minute between a conflict's two reads three times, so a run takes more than three minutes.
+The four checks are [`lib/live-daemon-proof.sh`](#liblive-daemon-proofsh)'s; the driver is a test binary of `TestAPersonsWaitHoldsEveryPushLive` (`internal/daemon/conflict_person_wait_live_test.go`, `-tags e2e`).
+
+Each arm boots a daemon of its own over PostgreSQL and NATS.
+It seeds an issue in `implementing` with an open pull request onto `main`, which requires `ci`, and no `ci` run recorded for the head; the boot relaunches its implementer, which registers and starts a turn.
+The question's arm runs three steps:
+
+| step | what it holds |
+| :--- | :--- |
+| `step1-the-tree-waits-on-the-persons-answer` | Dispatch's `ask.opened` of a question by a session of the tree: the record holds it open, the tree's own and with the person |
+| `step2-a-confirmed-conflict-and-a-red-settlement-send-the-implementer-nothing` | a push onto `main` leaves the head conflicting; the second read a minute on is logged with a held send naming the question; CI's red settlement of `ci` follows; the implementer's connection is sent nothing and its role topic takes nothing, the architect's takes the settlement's message, and the record holds no merge forward and no conflict notice |
+| `step3-the-persons-answer-asks-the-implementer-once` | Dispatch's `ask.answered` by a person: the daemon logs the end of the wait, reads the pull request again, and asks the implementer once to merge `main` forward; its role topic takes the one ask, and the record holds it |
+
+The control, `control-a-confirmed-conflict-asks-the-implementer-at-once`, makes the same push with no question open: the second read asks the implementer once, and the daemon logs nothing held.
 
 ## conflict-merger.sh
 

@@ -1,0 +1,228 @@
+package workflow
+
+import (
+	"context"
+	"log/slog"
+	"slices"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/sjawhar/legion/daemon/internal/claim"
+	"github.com/sjawhar/legion/daemon/internal/record"
+	"github.com/sjawhar/legion/daemon/internal/store"
+	"github.com/sjawhar/legion/daemon/internal/supervise"
+)
+
+// pushHeldLine is the line logged for each send PushHold holds.
+const pushHeldLine = "workflow: push held, tree waits on a person"
+
+// PushHold is the rule that holds the daemon's sends to the roles that push to a tree's pull
+// requests while the tree waits on a person: a merge-forward ask, a conflict notice, a CI message
+// and a CI settlement's wake of a worker. Each push reruns the repository's CI, and a tree that
+// waits on a person's answer is not changed by a push. The architect is no such role: it is told
+// what it is told while the tree waits.
+//
+// A tree waits on a person while its root holds an open question of the tree on the person's turn,
+// or an approval request of the document the root's standing gate is on, on the person's turn:
+// the wait admission starts a root on (waitSubject). A root does not wait for this rule in the
+// awaiting_person phase alone: an architect that asks a question and goes on working leaves the
+// tree waiting on the answer. When the wait ends, resumePushes brings each pull request of the
+// tree current once.
+//
+// Steps are the deployment's gated steps (Config.Steps), and Log is where a held send is logged.
+// The workflow holds one for its engine (Engine.pushHold), and the daemon's executor one of its own
+// for the rows it fences on delivery (MergeForwardAt, ConflictNoticeAt).
+type PushHold struct {
+	Steps []record.DesignStep
+	Log   *slog.Logger
+}
+
+// pushHold is the engine's PushHold.
+func (e *Engine) pushHold() PushHold { return PushHold{Steps: e.cfg.Steps, Log: e.log} }
+
+// Holds says whether issue's tree waits on a person. Where it does, it logs on the commit of tx
+// one pushHeldLine that names send, attributes and what the tree waits on (the question, or the
+// document and version of the approval request).
+func (h PushHold) Holds(ctx context.Context, records record.Store, tx pgx.Tx, issue record.Issue, send string, attributes ...any) (bool, error) {
+	waiting, waits, err := treeWait(ctx, records, tx, h.Steps, issue.Tree)
+	if err != nil || !waits {
+		return false, err
+	}
+	log := h.Log
+	if log == nil {
+		log = slog.Default()
+	}
+	args := append([]any{"issue", issue.Key, "tree", issue.Tree, "send", send}, attributes...)
+	args = append(args, waitAttributes(waiting)...)
+	store.OnCommit(ctx, func() { log.Info(pushHeldLine, args...) })
+	return true, nil
+}
+
+// treeWait is what tree waits on a person for, and whether it does (waitSubject), as the record
+// holds the root's gates and asks in tx.
+func treeWait(ctx context.Context, records record.Store, tx pgx.Tx, steps []record.DesignStep, tree string) (record.Awaiting, bool, error) {
+	gates, err := records.GatesOf(ctx, tx, tree)
+	if err != nil {
+		return record.Awaiting{}, false, err
+	}
+	asks, err := records.RootAsks(ctx, tx, []string{tree})
+	if err != nil {
+		return record.Awaiting{}, false, err
+	}
+	waiting, waits := waitSubject(asks[tree], steps, gates, record.EventMark{})
+	return waiting, waits, nil
+}
+
+// waitAttributes names what a tree waits on: the approval request's document and version, or the
+// question.
+func waitAttributes(waiting record.Awaiting) []any {
+	if waiting.GateVersion != 0 {
+		return []any{"artifact", waiting.Artifact, "version", waiting.GateVersion}
+	}
+	return []any{"ask", waiting.Ask}
+}
+
+// askEndsWait says whether writing after over before, the mirror row of one of root's asks as the
+// record holds it in tx, ends root's tree's wait on a person: the tree waits with before and does
+// not with after. Only a row that was with the person can end the wait. It answers what the wait
+// was on.
+func (e *Engine) askEndsWait(ctx context.Context, tx pgx.Tx, root record.Issue, before, after record.RootAsk) (record.Awaiting, bool, error) {
+	if !before.WithHuman() {
+		return record.Awaiting{}, false, nil
+	}
+	gates, err := e.store.GatesOf(ctx, tx, root.Key)
+	if err != nil {
+		return record.Awaiting{}, false, err
+	}
+	read, err := e.store.RootAsks(ctx, tx, []string{root.Key})
+	if err != nil {
+		return record.Awaiting{}, false, err
+	}
+	asks := read[root.Key]
+	waited, waits := waitSubject(asks, e.cfg.Steps, gates, record.EventMark{})
+	if !waits {
+		return record.Awaiting{}, false, nil
+	}
+	asks = slices.Clone(asks)
+	for i := range asks {
+		if asks[i].Ask == after.Ask {
+			asks[i] = after
+		}
+	}
+	_, still := waitSubject(asks, e.cfg.Steps, gates, record.EventMark{})
+	return waited, !still, nil
+}
+
+// gateEndsWait says whether writing gates over before, the gates of issue key, ends its tree's
+// wait on a person: key is a tree root whose tree waits with before and does not with gates. It
+// answers the root and what the wait was on.
+func (e *Engine) gateEndsWait(ctx context.Context, tx pgx.Tx, key string, before, gates map[record.DesignStep]record.DesignGate) (*record.Issue, record.Awaiting, bool, error) {
+	root, err := e.store.Issue(ctx, tx, key)
+	if err != nil || root == nil || !claim.IsTreeRoot(root.Key, root.Tree) {
+		return nil, record.Awaiting{}, false, err
+	}
+	asks, err := e.store.RootAsks(ctx, tx, []string{root.Key})
+	if err != nil {
+		return nil, record.Awaiting{}, false, err
+	}
+	waited, waits := waitSubject(asks[root.Key], e.cfg.Steps, before, record.EventMark{})
+	if !waits {
+		return nil, record.Awaiting{}, false, nil
+	}
+	if _, still := waitSubject(asks[root.Key], e.cfg.Steps, gates, record.EventMark{}); still {
+		return nil, record.Awaiting{}, false, nil
+	}
+	return root, waited, true, nil
+}
+
+// resumePushes brings each open pull request of root's tree current once, now that the tree no
+// longer waits on a person (waited names what it waited on). The record's merge-forward ask still
+// owed is sent to the asked role's current launch, by the rule a launch's ready sends it by
+// (askAgain), with the hold of the phase's worker it keeps waiting (holdStartedWorker), and a
+// conflict notice assigned and not yet delivered is sent to its owner's current launch
+// (tellConflictAgain): the wait held each of them, and no ready comes for a launch already up.
+// Then GitHub's merge state is read for the pull request (Config.ReadMergeState), and the read
+// decides on a conflict as any read does (mergeability): a conflict the wait held before its ask
+// was recorded is asked once there. A tree that lingers resumes nothing.
+func (e *Engine) resumePushes(ctx context.Context, tx pgx.Tx, root record.Issue, waited record.Awaiting) error {
+	if lingers, err := record.TreeLingers(ctx, e.store, tx, root.Tree); err != nil || lingers {
+		return err
+	}
+	members, err := e.store.TreeIssues(ctx, tx, root.Tree)
+	if err != nil {
+		return err
+	}
+	keys := make([]string, 0, len(members))
+	for _, issue := range members {
+		if record.InWorkflow(issue) {
+			keys = append(keys, issue.Key)
+		}
+	}
+	pulls, err := e.store.PullRequestsOf(ctx, tx, keys)
+	if err != nil {
+		return err
+	}
+	hold := e.pushHold()
+	read := []string{}
+	for _, issue := range members {
+		pr, ok := pulls[issue.Key]
+		if !ok || pr.State != record.PullRequestOpen || !record.InWorkflow(issue) {
+			continue
+		}
+		if asked, owed := record.OwedMergeForward(pr, record.StandsAt(issue)); owed {
+			launch, err := e.launchOf(ctx, tx, issue, asked.Asked())
+			if err != nil {
+				return err
+			}
+			if _, err := askAgain(ctx, e.store, tx, hold, issue, asked.Asked(), launch, e.now()); err != nil {
+				return err
+			}
+			if err := e.holdStartedWorker(ctx, tx, issue, &pr); err != nil {
+				return err
+			}
+		}
+		if state := conflictNoticeOf(&pr, issue.Generation); state != nil && !state.Delivered && conflictNoticeOwed(issue, &pr) {
+			launch, err := e.tokenLaunch(ctx, tx, state.Owner)
+			if err != nil {
+				return err
+			}
+			if err := tellConflictAgain(ctx, e.store, tx, hold, issue, &pr, state.Owner, launch, e.now()); err != nil {
+				return err
+			}
+		}
+		read = append(read, issue.Key)
+	}
+	if e.cfg.ReadMergeState != nil {
+		store.OnCommit(ctx, func() {
+			for _, key := range read {
+				e.cfg.ReadMergeState(key)
+			}
+		})
+	}
+	e.logOnCommit(ctx, "workflow: the tree no longer waits on a person, so its pull requests are brought current",
+		append([]any{"issue", root.Key, "tree", root.Tree, "pullRequests", read}, waitAttributes(waited)...)...)
+	return nil
+}
+
+// launchOf is the launch of issue's role claim as the claim store holds it (tokenLaunch).
+func (e *Engine) launchOf(ctx context.Context, tx pgx.Tx, issue record.Issue, role claim.Role) (uint64, error) {
+	token, err := stepClaim(issue, issue.Key, role)
+	if err != nil {
+		return 0, err
+	}
+	return e.tokenLaunch(ctx, tx, token)
+}
+
+// tokenLaunch is the launch of the claim of token as the claim store holds it
+// (record.RoleClaim.Launch), 0 where the claim failed or retired or the store holds none: no
+// launch to tell, so the ready of the claim's next launch tells it.
+func (e *Engine) tokenLaunch(ctx context.Context, tx pgx.Tx, token claim.Token) (uint64, error) {
+	held, err := e.store.RoleClaims(ctx, tx, []claim.Token{token})
+	if err != nil {
+		return 0, err
+	}
+	if held := held[token]; held != nil && !supervise.FailedOrRetired(held.State) {
+		return held.Launch, nil
+	}
+	return 0, nil
+}
