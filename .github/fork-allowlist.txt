@@ -67,6 +67,9 @@ packages/daemon/internal/daemon/conflict_notice.go
 packages/daemon/internal/daemon/conflict_person_wait_live_test.go
 packages/daemon/internal/daemon/merge_forward.go
 packages/daemon/internal/daemon/merge_forward_relaunch_test.go
+packages/daemon/internal/prompts/go/merger.md
+packages/daemon/internal/prompts/go/worker-common.md
+packages/daemon/internal/prompts/person_wait_exception_accept_test.go
 packages/daemon/internal/prompts/roles/core/implementer.md
 packages/daemon/internal/prompts/roles/merger.md
 packages/daemon/internal/workflow/ask_mirror.go
@@ -77,6 +80,7 @@ packages/daemon/internal/workflow/merge_forward.go
 packages/daemon/internal/workflow/merge_forward_sent_launch_test.go
 packages/daemon/internal/workflow/merge_forward_task_rows_test.go
 packages/daemon/internal/workflow/person_wait.go
+packages/daemon/internal/workflow/person_wait_fence_accept_test.go
 packages/daemon/internal/workflow/person_wait_test.go
 packages/daemon/internal/workflow/review.go
 packages/daemon/internal/workflow/wake.go
