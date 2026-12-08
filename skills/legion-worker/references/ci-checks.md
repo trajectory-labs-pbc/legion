@@ -58,7 +58,7 @@ When the run gives no result, the line reads `CI run <name> has no result (<case
 
 When the head's checks have settled and no run of the name answers:
 
-1. Read the merge state first (`gh pr view <n> --json mergeStateStatus`): a `DIRTY` head gets no `pull_request` run, and the forward merge cures it.
+1. Read the merge state first (`gh pr view <n> --json mergeStateStatus`): a `DIRTY` head gets no `pull_request` run, and the forward merge cures it, except while the tree waits on a person, when nobody pushes (`skill://legion-worker/references/conflicts-and-rewrites.md`, *Reintegrating the base*).
 
 2. A held-back job's check is `absent`, not `skipped`, on a pull request without the job's label when the job calls a workflow, as each held-back job on cybermonklabs/legion does (`test / test`, `dispatch-browser / merge`): the calling job concludes `skipped` under its bare name, and no job of the called file starts.
    The check's words are right: the implementer adds the label and pushes, and each other role sends the issue back to the implementer for it, as for any check with no pass.

@@ -595,6 +595,10 @@ func (e *Engine) listenerWakeInRelease(ctx context.Context, tx pgx.Tx, held supe
 // remembers for the head when its fence was reset, so it is stale exactly where it is with the
 // fence standing, and the woken worker's task would otherwise name a verdict that is no longer
 // the head's.
+//
+// While the tree waits on a person (PushHold) no worker is woken: each pushes to the pull request,
+// and a push reruns its CI while nothing the tree waits on has changed. The architect of an issue
+// in accepting is woken as ever, since it pushes nothing.
 func (e *Engine) wakeOnSettlement(ctx context.Context, tx pgx.Tx, fact intake.PullRequestChecks) ([]claim.Role, error) {
 	if e.cfg.Pods == nil || fact.HeadSHA == "" {
 		return nil, nil
@@ -613,6 +617,15 @@ func (e *Engine) wakeOnSettlement(ctx context.Context, tx pgx.Tx, fact intake.Pu
 		return nil, err
 	}
 	roles := settlementWakeRoles(*issue)
+	if workers := slices.DeleteFunc(slices.Clone(roles), func(role claim.Role) bool { return role == claim.RoleArchitect }); len(workers) > 0 {
+		held, err := e.pushHold().Holds(ctx, e.store, tx, *issue, "settlement wake", "roles", workers, "pullRequest", pr.Number, "head", fact.HeadSHA)
+		if err != nil {
+			return nil, err
+		}
+		if held {
+			roles = slices.DeleteFunc(roles, func(role claim.Role) bool { return role != claim.RoleArchitect })
+		}
+	}
 	if len(roles) == 0 {
 		return nil, nil
 	}

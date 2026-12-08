@@ -712,6 +712,11 @@ func namedStatuses(statuses []record.CommitStatus) string {
 // settlement woke nobody, and every
 // other role — a live one, and one the wake did not reach — is told as before.
 //
+// While the tree waits on a person (PushHold) the architect alone is told: every other role it
+// would tell is one that pushes to the pull request, and a push reruns its CI while nothing the
+// tree waits on has changed. The settlement stays recorded, so the next one told after the wait
+// names its checks with the rest.
+//
 // A holder this daemon cannot name is an error here, and with it the settlement's whole
 // transaction: the settlement moves no issue, so there is nothing kept by telling the rest, and
 // the next settlement of the head asks again.
@@ -749,10 +754,17 @@ func (e *Engine) tellChecks(ctx context.Context, tx pgx.Tx, pr *record.PullReque
 	if !record.StandsIn(*issue, phase.Merging) {
 		roles = append(roles, claim.RoleImplementer)
 	}
-	for _, role := range roles {
-		if role == claim.RoleArchitect || slices.Contains(woken, role) {
-			continue
+	roles = slices.DeleteFunc(roles, func(role claim.Role) bool { return role == claim.RoleArchitect || slices.Contains(woken, role) })
+	if len(roles) > 0 {
+		held, err := e.pushHold().Holds(ctx, e.store, tx, *issue, "checks message", "roles", roles, "pullRequest", pr.Number, "head", pr.HeadSHA)
+		if err != nil {
+			return err
 		}
+		if held {
+			roles = nil
+		}
+	}
+	for _, role := range roles {
 		recipients = append(recipients, roleRecipient{issue: issue.Key, role: role, row: issue.Key})
 	}
 	addressed, err := e.addressRoles(issue.Project, recipients, nil)

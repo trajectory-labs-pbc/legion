@@ -35,7 +35,10 @@ func conflictNoticeOwed(issue record.Issue, pr *record.PullRequest) bool {
 }
 
 // tellConfirmedConflict assigns the notice and queues its first row in one transaction.
-// A notice that reached its owner does not move to a different phase.
+// A notice that reached its owner does not move to a different phase. A notice to a role that
+// pushes to the pull request is neither assigned nor queued while the tree waits on a person
+// (PushHold): the read of the pull request when the wait ends tells it (resumePushes). A notice to
+// the architect, which pushes nothing, is told as ever.
 func (e *Engine) tellConfirmedConflict(ctx context.Context, tx pgx.Tx, issue record.Issue, pr *record.PullRequest) error {
 	if !conflictNoticeOwed(issue, pr) {
 		return nil
@@ -56,6 +59,12 @@ func (e *Engine) tellConfirmedConflict(ctx context.Context, tx pgx.Tx, issue rec
 			return err
 		}
 		role = claim.RoleArchitect
+	}
+	if role != claim.RoleArchitect {
+		if held, err := e.pushHold().Holds(ctx, e.store, tx, issue, "conflict notice", "role", role, "pullRequest", pr.Number,
+			"head", pr.HeadSHA); err != nil || held {
+			return err
+		}
 	}
 	addressed, err := e.addressRoles(issue.Project, []roleRecipient{{issue: owner, role: role, row: issue.Key}},
 		e.logUnnamable(ctx, "workflow: could not address a conflict notice", "pullRequest", pr.Number))
@@ -80,8 +89,10 @@ func matchesConflictNotice(pr *record.PullRequest, notice record.ConflictDeliver
 		state != nil && state.Phase == notice.Phase && state.Owner == token
 }
 
-// ConflictNoticeAt fences a queued notice against the issue and pull request on each attempt.
-func ConflictNoticeAt(ctx context.Context, records record.Store, tx pgx.Tx, key string, notice record.ConflictDelivery, token claim.Token) (*record.Issue, *record.PullRequest, error) {
+// ConflictNoticeAt fences a queued notice against the issue and pull request on each attempt. A
+// notice to a role that pushes is not delivered while the tree waits on a person (hold), so its row
+// ends undelivered; the end of the wait sends it to the launch then current (resumePushes).
+func ConflictNoticeAt(ctx context.Context, records record.Store, tx pgx.Tx, hold PushHold, key string, notice record.ConflictDelivery, token claim.Token) (*record.Issue, *record.PullRequest, error) {
 	issue, err := records.Issue(ctx, tx, key)
 	if err != nil || issue == nil || !record.InWorkflow(*issue) || issue.Generation != notice.Generation || record.StandsAt(*issue) != notice.Phase {
 		return nil, nil, err
@@ -93,12 +104,25 @@ func ConflictNoticeAt(ctx context.Context, records record.Store, tx pgx.Tx, key 
 	if lingers, err := record.TreeLingers(ctx, records, tx, issue.Tree); err != nil || lingers {
 		return nil, nil, err
 	}
+	if held, err := holdsNotice(ctx, records, tx, hold, *issue, pr, token); err != nil || held {
+		return nil, nil, err
+	}
 	return issue, pr, nil
 }
 
+// holdsNotice says whether a conflict notice of pr to token waits for the end of the tree's wait on
+// a person (hold): a notice to any role but the architect does.
+func holdsNotice(ctx context.Context, records record.Store, tx pgx.Tx, hold PushHold, issue record.Issue, pr *record.PullRequest, token claim.Token) (bool, error) {
+	if slot, _ := token.Slot(); slot == claim.Agent(claim.RoleArchitect) {
+		return false, nil
+	}
+	return hold.Holds(ctx, records, tx, issue, "conflict notice", "token", token, "pullRequest", pr.Number, "head", pr.HeadSHA)
+}
+
 // tellConflictAgain queues a notice for a launch that neither a pending row nor a prior
-// delivery covers. The row end checks again in case ready arrived before that row ended.
-func tellConflictAgain(ctx context.Context, records record.Store, tx pgx.Tx, issue record.Issue, pr *record.PullRequest,
+// delivery covers. The row end checks again in case ready arrived before that row ended. Nothing is
+// queued to a role that pushes while the tree waits on a person (hold).
+func tellConflictAgain(ctx context.Context, records record.Store, tx pgx.Tx, hold PushHold, issue record.Issue, pr *record.PullRequest,
 	token claim.Token, launch uint64, now time.Time,
 ) error {
 	notice := conflictNoticePayload(issue, pr)
@@ -106,6 +130,9 @@ func tellConflictAgain(ctx context.Context, records record.Store, tx pgx.Tx, iss
 		return nil
 	}
 	if queued, err := records.QueuedConflictNotice(ctx, tx, issue.Key, token, notice); err != nil || queued {
+		return err
+	}
+	if held, err := holdsNotice(ctx, records, tx, hold, issue, pr, token); err != nil || held {
 		return err
 	}
 	notice.SentLaunch = launch
@@ -138,7 +165,7 @@ func (e *Engine) conflictNoticesAtLaunch(ctx context.Context, tx pgx.Tx, owner r
 		if lingers, err := record.TreeLingers(ctx, e.store, tx, owner.Tree); err != nil || lingers {
 			return err
 		}
-		return tellConflictAgain(ctx, e.store, tx, owner, pr, token, fact.Launch, e.now())
+		return tellConflictAgain(ctx, e.store, tx, e.pushHold(), owner, pr, token, fact.Launch, e.now())
 	}
 	if lingers, err := record.TreeLingers(ctx, e.store, tx, owner.Tree); err != nil || lingers {
 		return err
@@ -160,7 +187,7 @@ func (e *Engine) conflictNoticesAtLaunch(ctx context.Context, tx pgx.Tx, owner r
 	}
 	for _, issue := range members {
 		if pr, ok := pulls[issue.Key]; ok && conflictNoticeOwed(issue, &pr) {
-			if err := tellConflictAgain(ctx, e.store, tx, issue, &pr, token, fact.Launch, e.now()); err != nil {
+			if err := tellConflictAgain(ctx, e.store, tx, e.pushHold(), issue, &pr, token, fact.Launch, e.now()); err != nil {
 				return err
 			}
 		}
@@ -170,7 +197,7 @@ func (e *Engine) conflictNoticesAtLaunch(ctx context.Context, tx pgx.Tx, owner r
 
 // ConflictNoticeEnded records the confirmed recipient and catches a ready that arrived while
 // the old row was still queued. The caller finishes the leased row under the same fact lock.
-func ConflictNoticeEnded(ctx context.Context, records record.Store, tx pgx.Tx, key string, notice record.ConflictDelivery,
+func ConflictNoticeEnded(ctx context.Context, records record.Store, tx pgx.Tx, hold PushHold, key string, notice record.ConflictDelivery,
 	token claim.Token, delivered bool, told, current uint64, now time.Time,
 ) error {
 	issue, err := records.Issue(ctx, tx, key)
@@ -202,5 +229,5 @@ func ConflictNoticeEnded(ctx context.Context, records record.Store, tx pgx.Tx, k
 	if lingers, err := record.TreeLingers(ctx, records, tx, issue.Tree); err != nil || lingers {
 		return err
 	}
-	return tellConflictAgain(ctx, records, tx, *issue, pr, token, current, now)
+	return tellConflictAgain(ctx, records, tx, hold, *issue, pr, token, current, now)
 }

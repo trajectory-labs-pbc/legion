@@ -41,7 +41,7 @@ func askRowEnds(t *testing.T, pool *pgxpool.Pool, engine *Engine, delivered bool
 		if err := json.Unmarshal(payload, &ask); err != nil {
 			return err
 		}
-		_, err := MergeForwardAskEnded(ctx, engine.store, tx, "LEGION-208", ask, delivered, told, launch, engine.now())
+		_, err := MergeForwardAskEnded(ctx, engine.store, tx, engine.pushHold(), "LEGION-208", ask, delivered, told, launch, engine.now())
 		return err
 	})
 }
