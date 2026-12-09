@@ -81,6 +81,7 @@ packages/daemon/internal/record/record.go
 packages/daemon/internal/record/store.go
 packages/daemon/internal/record/store_test.go
 packages/daemon/internal/store/migration_20261201223437_test.go
+packages/daemon/internal/store/migration_20261201223438_test.go
 packages/daemon/internal/store/migration_20261202160500_test.go
 packages/daemon/internal/store/migration_20261208120000_test.go
 packages/daemon/internal/store/migration_upgrade_from_main_test.go
@@ -100,6 +101,7 @@ packages/daemon/internal/workflow/person_wait_fence_accept_test.go
 packages/daemon/internal/workflow/person_wait_held_test.go
 packages/daemon/internal/workflow/person_wait_r4_accept_test.go
 packages/daemon/internal/workflow/person_wait_test.go
+packages/daemon/internal/workflow/person_wait_withdraw_test.go
 packages/daemon/internal/workflow/review.go
 packages/daemon/internal/workflow/wake.go
 scripts/e2e/README.md

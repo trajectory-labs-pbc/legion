@@ -8,8 +8,9 @@ body: |-
   CI settlement's wake of such a role are each held, and the daemon logs one line for each
   (`workflow: push held, tree waits on a person`), naming the send and the question or the
   document and version. A merge-forward ask is still recorded on the pull request, told to no
-  launch, so the architect's `checks-red`, the reviewer's hold and the review round read it as
-  owed as before. A CI settlement held from a role is marked on the pull request
+  launch and marked never sent, so the architect's `checks-red`, the reviewer's hold and the
+  review round read it as owed as before; a withdrawal of an ask no row of which was ever queued
+  is recorded and sent to no one. A CI settlement held from a role is marked on the pull request
   (`pull_requests.held_checks`, migration 20261208120000), so a restart keeps it. A merge-forward
   ask or conflict notice queued before the wait began ends undelivered. The architect and the
   reviewer, which push nothing, are told and woken as before. When the wait ends, by the person's

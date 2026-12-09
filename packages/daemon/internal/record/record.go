@@ -1933,11 +1933,15 @@ type ConflictRead struct {
 // it (workflow's MergeForwardAskEnded), since a claim that failed, that an operator stopped or
 // whose agent reported its own exit takes no row of the ask queued after it ended; and, to the
 // merger, at a move into merging (workflow's askMergerAtEntry), since a row of its ask that ended
-// while the issue stood outside merging reached no launch. It is
-// stored as the jsonb of pull_requests.merge_forward (migration
-// 20261119003157), null for nil;
-// the jsonb takes Earlier, Role, Withdrawn and SentLaunch with no migration of their own, and
-// leaves each out while it is empty, and a release before them reads the jsonb without them.
+// while the issue stood outside merging reached no launch. Unsent is whether no row of the ask was
+// ever queued: workflow's mergeForward sets it on an ask whose row the tree's wait on a person
+// holds (PushHold), and the first row of the ask queued clears it (workflow's queueAsk). An ask
+// never sent is withdrawn on the record alone, with no withdrawal sent (workflow's withdrawUnowed
+// and mergeForward's replacement of the implementer's ask by the merger's): its role was never
+// told to merge. A record with no mark reads as sent, as every ask of a release before it was. It
+// is stored as the jsonb of pull_requests.merge_forward (migration 20261119003157), null for nil;
+// the jsonb takes Earlier, Role, Withdrawn, SentLaunch and Unsent with no migration of their own,
+// and leaves each out while it is empty, and a release before them reads the jsonb without them.
 type MergeForward struct {
 	Head       string               `json:"head"`
 	Base       string               `json:"base"`
@@ -1949,6 +1953,7 @@ type MergeForward struct {
 	Earlier    []LandedMergeForward `json:"earlier,omitempty"`
 	Withdrawn  bool                 `json:"withdrawn,omitempty"`
 	SentLaunch uint64               `json:"sentLaunch,omitempty"`
+	Unsent     bool                 `json:"unsent,omitempty"`
 }
 
 // Asked is the role the ask names: Role, or the implementer for an ask that names none, which a

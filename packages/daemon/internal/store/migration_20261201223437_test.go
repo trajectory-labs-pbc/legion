@@ -494,9 +494,10 @@ func TestTheWayBackRunsForEachProjectInAnyOrder(t *testing.T) {
 
 // A database of every migration below 20261201223437, upgraded with this release, ends at the
 // schema a fresh database of this release holds: each column, constraint, function, index and
-// version recorded. This migration and the five above it (merged_new_work, task_copies,
-// pull_requests_by_task, branch_refusals and merged_into_issue_base) are the versions that database
-// lacks, and all six stand above every other embedded migration, so the upgrade applies them last,
+// version recorded. This migration and the six above it (merged_new_work, task_copies,
+// pull_requests_by_task, branch_refusals, merged_into_issue_base and pull_request_held_checks)
+// are the versions that database lacks, and all seven stand above every other embedded migration,
+// so the upgrade applies them last,
 // in version order, as a fresh database does. If one of them ran below another migration that
 // writes the same object, the fresh database would hold the later definition and the upgraded
 // database the earlier one. The test reports both. A database of every migration below
