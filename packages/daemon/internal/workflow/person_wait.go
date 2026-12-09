@@ -158,9 +158,9 @@ func (e *Engine) gateEndsWait(ctx context.Context, tx pgx.Tx, key string, before
 // is sent to its owner's current launch (tellConflictAgain): the wait held each of them, and no
 // ready comes for a launch already up. Each role whose CI message the wait held is told the
 // settlement the wait held where it still stands for the head (tellHeldChecks), and the wait's
-// mark is cleared on every pull request of the tree, whether or not anyone is told: a pull
-// request that is no longer open, an issue awaiting its children and a tree that lingers are told
-// nothing, and keep no mark a later wait would read as its own.
+// mark is cleared on every member's pull request, whether or not anyone is told: a member that
+// left the workflow, a pull request that is no longer open, an issue awaiting its children and a
+// tree that lingers are told nothing, and keep no mark a later wait would read as its own.
 //
 // GitHub's merge state is read again only for a pull request whose decision the wait could have
 // kept: a conflict confirmed at its head (classify.ConflictRound) with no ask owed for it, which is
@@ -176,6 +176,9 @@ func (e *Engine) resumePushes(ctx context.Context, tx pgx.Tx, root record.Issue,
 	}
 	members, pulls, err := e.treePullRequests(ctx, tx, root.Tree)
 	if err != nil {
+		return err
+	}
+	if err := e.clearLeftMarks(ctx, tx, members); err != nil {
 		return err
 	}
 	hold := e.pushHold()
@@ -284,6 +287,30 @@ func (e *Engine) treePullRequests(ctx context.Context, tx pgx.Tx, tree string) (
 		return nil, nil, err
 	}
 	return members, pulls, nil
+}
+
+// clearLeftMarks clears the wait's mark (markHeldChecks) of the pull request of each of members
+// out of the workflow (record.InWorkflow), which treePullRequests reads none of: a member that left
+// the workflow during the wait keeps no mark a later wait would read as its own. It reads the
+// pull requests of those members alone, in one query, and none where every member is in the
+// workflow.
+func (e *Engine) clearLeftMarks(ctx context.Context, tx pgx.Tx, members []record.Issue) error {
+	var left []string
+	for _, issue := range members {
+		if !record.InWorkflow(issue) {
+			left = append(left, issue.Key)
+		}
+	}
+	pulls, err := e.store.PullRequestsOf(ctx, tx, left)
+	if err != nil {
+		return err
+	}
+	for _, pr := range pulls {
+		if _, err := e.clearHeldChecks(ctx, tx, &pr); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // launchOf is the launch of issue's role claim as the claim store holds it (tokenLaunch).

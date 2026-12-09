@@ -403,6 +403,38 @@ func TestThePersonsWaitEndClearsTheMarkOfAClosedPullRequest(t *testing.T) {
 	}
 }
 
+// A member of the tree that leaves the workflow during the wait keeps no mark of it: the end of
+// the wait clears the mark of every member's pull request, and tells the settlement only to the
+// members still in the workflow.
+func TestThePersonsWaitEndClearsTheMarkOfAMemberThatLeftTheWorkflow(t *testing.T) {
+	t.Parallel()
+	pool := migratedPool(t)
+	seedIssue(t, pool, record.Issue{Key: "LEGION-208", Repo: "sjawhar/legion", DefaultBranch: "main", GitHubRepo: "sjawhar/legion",
+		Tree: "LEGION-208", Project: "LEGION", Title: "root", Phase: phase.Implementing, Generation: 1, Status: "in_progress", Rank: "U"})
+	child := record.Issue{Key: "LEGION-209", Repo: "sjawhar/legion", DefaultBranch: "main", GitHubRepo: "sjawhar/legion",
+		Tree: "LEGION-208", Parent: new("LEGION-208"), Project: "LEGION", Title: "child", Phase: phase.Implementing, Generation: 1,
+		Status: "in_progress", Rank: "V"}
+	seedIssue(t, pool, child)
+	pr := settledGreen("lint")
+	pr.State, pr.Issue, pr.Repo, pr.Number, pr.Branch, pr.Base, pr.HeadSHA =
+		record.PullRequestOpen, "LEGION-209", "sjawhar/legion", 43, "legion/LEGION-209", "main", conflictHead
+	seedPR(t, pool, pr)
+	seedPhase(t, pool, record.PhaseRow{Issue: "LEGION-209", Role: claim.RoleImplementer, Claim: "child-implement-claim", Entry: 1})
+	waitsOnThePerson(t, pool)
+	red := redSettlement
+	red.Number = 43
+	applyRefusingNothing(t, pool, readsAfter(0), red)
+	if recordedPR(t, pool, "LEGION-209").HeldChecks == nil {
+		t.Fatalf("the child's pull request holds no mark before it leaves the workflow: this test proves nothing without it")
+	}
+	child.Status = "backlog"
+	seedIssue(t, pool, child)
+	closesTheQuestion(t, pool, readsAfter(time.Minute))
+	if held := recordedPR(t, pool, "LEGION-209").HeldChecks; held != nil {
+		t.Fatalf("the pull request of the child that left the workflow keeps the mark %+v after the wait's end, want it cleared", held)
+	}
+}
+
 // The end of the wait reads GitHub's merge state again only for a pull request whose decision the
 // wait could have kept: a conflict confirmed at its head with no ask owed for it (resumePushes). A
 // conflict whose ask the record holds, and a head with no confirmed conflict, are read by nobody.

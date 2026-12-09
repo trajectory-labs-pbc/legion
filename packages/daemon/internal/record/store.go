@@ -2692,13 +2692,15 @@ func (s *Postgres) clearGeneration(ctx context.Context, tx pgx.Tx, where, key st
 		// it is GitHub's answer, and the second read that confirms or releases it is still owed.
 		// merge_forward goes (PullRequest.MergeForward): it is the old run's ask that a role
 		// merge the base forward, and the new generation decides afresh, on its own confirmed
-		// conflict, whether to ask again. What the pull request remembers of its settled heads
+		// conflict, whether to ask again. held_checks goes with it (PullRequest.HeldChecks): it is
+		// the old run's wait's mark, and a new run that read it would tell its roles a settlement
+		// nobody held from them. What the pull request remembers of its settled heads
 		// stays (PullRequest.SettledHeads, pull_request_settled_heads). Its head run's rows stay
 		// too, until the next write of the pull request deletes them: a record with no run open
 		// reads none of them (loadSettledHeads).
 		"update pull_requests set " +
 			"head_run = null, planned_red = false, checked_head = '', failing = '[]'::jsonb, cancelled = '[]'::jsonb, " +
-			"check_runs = '[]'::jsonb, statuses = '[]'::jsonb, merge_forward = null where " + where,
+			"check_runs = '[]'::jsonb, statuses = '[]'::jsonb, merge_forward = null, held_checks = null where " + where,
 		// The entry's task goes with the run, and the entry itself stays where it stands: the
 		// number is never reset, so a worker still holding the old entry's task is behind the row
 		// rather than level with it, and the first run of the re-admitted tree — its promotion, or

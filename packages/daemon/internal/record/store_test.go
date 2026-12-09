@@ -858,6 +858,51 @@ func TestAWriteOfThePullRequestKeepsItsHeldChecks(t *testing.T) {
 	})
 }
 
+// A new generation of an issue or of its tree resets the held mark of the open pull request it
+// keeps (PullRequest.HeldChecks): the mark is the old run's wait, and a re-admitted run that read
+// it would tell its roles a settlement nobody held from them.
+func TestANewGenerationClearsTheHeldChecksOfAnOpenPullRequest(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name  string
+		key   string
+		clear func(tx pgx.Tx, issue Issue) error
+	}{
+		{name: "a new generation of the issue", key: "LEGION-292", clear: func(tx pgx.Tx, issue Issue) error {
+			_, err := NewStore().ClearGeneration(ctx, tx, issue, forgetNothing)
+			return err
+		}},
+		{name: "a new generation of the tree", key: "LEGION-293", clear: func(tx pgx.Tx, issue Issue) error {
+			_, err := NewStore().ClearTreeGeneration(ctx, tx, issue.Tree, issue.Generation, forgetNothing)
+			return err
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			st := migratedStore(t)
+			records := NewStore()
+			issue := issueFixture(tc.key)
+			pr := PullRequest{State: PullRequestOpen, Issue: issue.Key, Repo: "sjawhar/legion", Number: 42, Branch: "legion/" + issue.Key,
+				HeadSHA: "head", Failing: []string{}}
+			inTx(t, st, func(tx pgx.Tx) {
+				must(t, records.PutIssue(ctx, tx, issue))
+				must(t, records.PutPullRequest(ctx, tx, pr))
+				must(t, records.PutHeldChecks(ctx, tx, issue.Key, pr.Number, &HeldChecks{Head: "head"}))
+			})
+			inTx(t, st, func(tx pgx.Tx) { must(t, tc.clear(tx, issue)) })
+			inTx(t, st, func(tx pgx.Tx) {
+				got, err := records.PullRequest(ctx, tx, issue.Key)
+				must(t, err)
+				if got == nil {
+					t.Fatalf("the open pull request is gone after the clear: a clear keeps an open pull request")
+				}
+				if got.HeldChecks != nil {
+					t.Fatalf("the open pull request holds the held mark %+v after the clear, want it reset with the old run", got.HeldChecks)
+				}
+			})
+		})
+	}
+}
+
 // A row the release before this one wrote holds its moves as their two heads alone, in head_moves
 // and in its head run's anchor, and its head steps with no before. It reads back as moves not
 // pushed, with no repeats, and steps that name no move, so the next push of each move's two heads

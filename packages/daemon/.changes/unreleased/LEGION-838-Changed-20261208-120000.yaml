@@ -11,7 +11,8 @@ body: |-
   launch and marked never sent, so the architect's `checks-red`, the reviewer's hold and the
   review round read it as owed as before; a withdrawal of an ask no row of which was ever queued
   is recorded and sent to no one. A CI settlement held from a role is marked on the pull request
-  by its head (`pull_requests.held_checks`, migration 20261208120000), so a restart keeps it.
+  by its head (`pull_requests.held_checks`, migration 20261208120000), so a restart keeps it, and
+  a new generation of the issue or its tree resets the mark with the rest of the old run.
   A merge-forward ask or conflict notice queued before the wait began ends undelivered. The
   architect and the reviewer, which push nothing, are told and woken as before. When the wait
   ends, by the person's answer or close of the question or the settling of the approval request,
@@ -21,10 +22,11 @@ body: |-
   the CI settlement standing for the head the wait held a settlement of, where the pull request
   still stands at that head: a released role is woken with the settlement's wake, as the
   settlement would have woken it, and every other role is sent the CI message. It clears the mark
-  of every pull request of the tree, told or not. It reads GitHub's merge state again only for a
-  conflict confirmed at the head with no ask owed, once in its base's batch for an issue in
-  merging. The role prompts and the worker and architect skill references tell each role that
-  pushes to push nothing while its tree waits on a person, and how to read the wait.
+  of every member's pull request, told or not, a member that left the workflow during the wait
+  included. It reads GitHub's merge state again only for a conflict confirmed at the head with no
+  ask owed, once in its base's batch for an issue in merging. The role prompts and the worker and
+  architect skill references tell each role that pushes to push nothing while its tree waits on a
+  person, and how to read the wait.
 time: 2026-12-08T12:00:00Z
 custom:
   Issue: LEGION-838
