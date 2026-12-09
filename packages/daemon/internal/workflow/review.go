@@ -753,17 +753,9 @@ func (e *Engine) tellChecks(ctx context.Context, tx pgx.Tx, pr *record.PullReque
 		return err
 	}
 	roles = slices.DeleteFunc(roles, func(role claim.Role) bool { return role == claim.RoleArchitect || slices.Contains(woken, role) })
-	if pushing := slices.DeleteFunc(slices.Clone(roles), func(role claim.Role) bool { return !pushesTo(role) }); len(pushing) > 0 {
-		held, err := e.pushHold().Holds(ctx, e.store, tx, *issue, "checks message", "roles", pushing, "pullRequest", pr.Number, "head", pr.HeadSHA)
-		if err != nil {
-			return err
-		}
-		if held {
-			if err := e.markHeldChecks(ctx, tx, pr, pr.HeadSHA, settled); err != nil {
-				return err
-			}
-			roles = slices.DeleteFunc(roles, pushesTo)
-		}
+	roles, err = e.holdPushingRoles(ctx, tx, *issue, pr, roles, "checks message", pr.HeadSHA, func() string { return settled })
+	if err != nil {
+		return err
 	}
 	for _, role := range roles {
 		recipients = append(recipients, roleRecipient{issue: issue.Key, role: role, row: issue.Key})
@@ -815,6 +807,30 @@ func (e *Engine) markHeldChecks(ctx context.Context, tx pgx.Tx, pr *record.PullR
 	return nil
 }
 
+// holdPushingRoles is roles less each role that pushes (pushesTo) where the tree of issue waits on
+// a person (PushHold), logged as send for head. A held settlement marks pr as holding it, with the
+// reading line, which line computes only once the hold applies, where that line is not empty
+// (markHeldChecks). A role that pushes nothing is never held, and roles none of which push are
+// returned as they are with no read of the wait.
+func (e *Engine) holdPushingRoles(ctx context.Context, tx pgx.Tx, issue record.Issue, pr *record.PullRequest, roles []claim.Role,
+	send, head string, line func() string,
+) ([]claim.Role, error) {
+	pushing := slices.DeleteFunc(slices.Clone(roles), func(role claim.Role) bool { return !pushesTo(role) })
+	if len(pushing) == 0 {
+		return roles, nil
+	}
+	held, err := e.pushHold().holds(ctx, e.store, tx, issue, send, "roles", pushing, "pullRequest", pr.Number, "head", head)
+	if err != nil || !held {
+		return roles, err
+	}
+	if settled := line(); settled != "" {
+		if err := e.markHeldChecks(ctx, tx, pr, head, settled); err != nil {
+			return roles, err
+		}
+	}
+	return slices.DeleteFunc(roles, pushesTo), nil
+}
+
 // tellHeldChecks tells each role of issue that pushes (pushesTo), now that the tree's wait on a
 // person is over, the CI settlement the wait held from it (markHeldChecks), and clears the mark:
 // a role that waits on a check that settled during the wait (a merger's merge window, or a
@@ -831,8 +847,9 @@ func (e *Engine) tellHeldChecks(ctx context.Context, tx pgx.Tx, issue record.Iss
 		return err
 	}
 	pr.HeldChecks = nil
-	settled := settledChecks(*pr)
-	if settled == "" || settled != mark.Line || mark.Head != pr.HeadSHA || settledViewOf(*pr).head != pr.HeadSHA {
+	view := settledViewOf(*pr)
+	settled := view.line()
+	if settled == "" || settled != mark.Line || mark.Head != pr.HeadSHA || view.head != pr.HeadSHA {
 		return nil
 	}
 	roles, err := e.checksRoles(ctx, tx, issue)

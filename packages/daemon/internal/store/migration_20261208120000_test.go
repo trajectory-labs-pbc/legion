@@ -54,10 +54,8 @@ func TestHeldChecksMigrationAndWayBack(t *testing.T) {
 	if got := timesRecorded(t, st, heldChecksVersion); got != 0 {
 		t.Fatalf("version %d rows after way back = %d, want none", heldChecksVersion, got)
 	}
-	const column = `select count(*)::text from information_schema.columns
-		where table_schema = current_schema() and table_name = 'pull_requests' and column_name = 'held_checks'`
-	if got := rowsAsText(t, st, column); !slices.Equal(got, []string{"0"}) {
-		t.Fatalf("held_checks columns after way back = %v, want none", got)
+	if shape := columnShape(t, st, "pull_requests", "held_checks"); shape != "" {
+		t.Fatalf("pull_requests after the way back holds held_checks (%s), want no such column", shape)
 	}
 	migrateAndRead()
 }

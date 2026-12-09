@@ -309,14 +309,11 @@ func TestAHeldSettlementOutlivesTheDaemonThatHeldIt(t *testing.T) {
 }
 
 // The end of the wait reads GitHub's merge state again only for a pull request whose decision the
-// wait could have kept: a conflict confirmed at its head with no ask owed for it (resumePushes). An
-// issue in merging is read once, in its base's batch (classify.MergeStateReadOnce), not by a ladder;
-// a conflict whose ask the record holds, and a head with no confirmed conflict, are read by nobody.
+// wait could have kept: a conflict confirmed at its head with no ask owed for it (resumePushes). A
+// conflict whose ask the record holds, and a head with no confirmed conflict, are read by nobody.
 func TestThePersonsWaitEndReadsOnlyAConflictItCouldHaveKept(t *testing.T) {
 	t.Parallel()
 	greenCI := &record.BaseRules{Required: []string{"ci"}}
-	conflicted := settledGreen("ci")
-	conflicted.ConflictingHead = conflictHead
 	for _, tc := range []struct {
 		name    string
 		at      phase.Phase
@@ -326,7 +323,6 @@ func TestThePersonsWaitEndReadsOnlyAConflictItCouldHaveKept(t *testing.T) {
 	}{
 		{"a conflict that needs no merge, its notice held", phase.Implementing, settledGreen("ci"), greenCI, []string{"LEGION-208"}},
 		{"a conflict whose ask the record holds", phase.Implementing, settledGreen("lint"), greenCI, []string{}},
-		{"a conflict of an issue in merging", phase.Merging, conflicted, nil, []string{"LEGION-208 once"}},
 		{"a head with no confirmed conflict", phase.Implementing, settledGreen("ci"), nil, []string{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -13,7 +13,6 @@ import (
 	"github.com/sjawhar/legion/daemon/internal/intake"
 	"github.com/sjawhar/legion/daemon/internal/phase"
 	"github.com/sjawhar/legion/daemon/internal/record"
-	"github.com/sjawhar/legion/daemon/internal/supervise"
 )
 
 // mergeForward is the daemon's act on a confirmed conflict that R0 found a reason to act on, why
@@ -76,7 +75,7 @@ func (e *Engine) mergeForward(ctx context.Context, tx pgx.Tx, issue record.Issue
 	if lingers, err := record.TreeLingers(ctx, e.store, tx, issue.Tree); err != nil || lingers {
 		return err
 	}
-	held, err := e.pushHold().Holds(ctx, e.store, tx, issue, "merge-forward ask", "role", asker, "pullRequest", pr.Number,
+	held, err := e.pushHold().holds(ctx, e.store, tx, issue, "merge-forward ask", "role", asker, "pullRequest", pr.Number,
 		"head", pr.HeadSHA, "why", why)
 	if err != nil {
 		return err
@@ -336,17 +335,9 @@ const mergerAskedAtEntryLine = "workflow: a merge forward still owed is asked ag
 // (record.MergeForwardMessage.SentLaunch), but its delivery also credits the launch read
 // before the publish.
 func (e *Engine) askMergerAtEntry(ctx context.Context, tx pgx.Tx, issue record.Issue) error {
-	token, err := stepClaim(issue, issue.Key, claim.RoleMerger)
+	launch, err := e.launchOf(ctx, tx, issue, claim.RoleMerger)
 	if err != nil {
 		return err
-	}
-	held, err := e.store.RoleClaims(ctx, tx, []claim.Token{token})
-	if err != nil {
-		return err
-	}
-	var launch uint64
-	if merger := held[token]; merger != nil && !supervise.FailedOrRetired(merger.State) {
-		launch = merger.Launch
 	}
 	pr, err := askAgain(ctx, e.store, tx, e.pushHold(), issue, claim.RoleMerger, launch, e.now())
 	if err != nil || pr == nil {
@@ -439,7 +430,7 @@ func queueAsk(ctx context.Context, store record.Store, tx pgx.Tx, hold PushHold,
 	if lingers, err := record.TreeLingers(ctx, store, tx, issue.Tree); err != nil || lingers {
 		return false, err
 	}
-	if held, err := hold.Holds(ctx, store, tx, issue, "merge-forward ask", "role", role, "pullRequest", pr.Number,
+	if held, err := hold.holds(ctx, store, tx, issue, "merge-forward ask", "role", role, "pullRequest", pr.Number,
 		"head", asked.Head, "launch", launch); err != nil || held {
 		return false, err
 	}
@@ -649,7 +640,7 @@ func (e *Engine) holdStartedWorker(ctx context.Context, tx pgx.Tx, issue record.
 		return err
 	}
 	if pushesTo(worker) {
-		if waits, err := e.pushHold().Holds(ctx, e.store, tx, issue, "merge-forward hold", "role", worker, "pullRequest", pr.Number,
+		if waits, err := e.pushHold().holds(ctx, e.store, tx, issue, "merge-forward hold", "role", worker, "pullRequest", pr.Number,
 			"head", pr.MergeForward.Head); err != nil || waits {
 			return err
 		}
@@ -781,7 +772,7 @@ func MergeForwardAt(ctx context.Context, store record.Store, tx pgx.Tx, hold Pus
 	}
 	left := leftMergeForwardAt(*issue, lingers, pr, role, step, head)
 	if left == "" && step == record.MergeForwardAsk {
-		held, err := hold.Holds(ctx, store, tx, *issue, "queued merge-forward ask", "role", role, "pullRequest", number, "head", head)
+		held, err := hold.holds(ctx, store, tx, *issue, "queued merge-forward ask", "role", role, "pullRequest", number, "head", head)
 		if err != nil {
 			return nil, nil, "", err
 		}

@@ -10,12 +10,12 @@ import (
 	"github.com/sjawhar/legion/daemon/internal/record"
 )
 
-// F1. While the tree waits on a person, a confirmed conflict that needs a merge records the
+// While the tree waits on a person, a confirmed conflict that needs a merge records the
 // implementer's ask on the pull request, told to no launch, so every reader of the record's ask
 // (the conflict notice, the deferred review, a worker's hold) reads it as owed; no row of it is
 // queued, and the end of the wait sends it once to the implementer's live launch. The control
 // records it and asks at the read.
-func TestAcceptF1AHeldAskIsRecordedAndSentOnceAtTheEnd(t *testing.T) {
+func TestAHeldAskIsRecordedAndSentOnceAtTheEnd(t *testing.T) {
 	t.Parallel()
 	why := record.ConflictCheckNotGreen
 	for _, waits := range []bool{true, false} {
@@ -53,10 +53,10 @@ func TestAcceptF1AHeldAskIsRecordedAndSentOnceAtTheEnd(t *testing.T) {
 	}
 }
 
-// F3. A wait that held nothing sends nothing at its end: the head's settlement stood before the
+// A wait that held nothing sends nothing at its end: the head's settlement stood before the
 // question opened and the implementer was told it then, so closing the question tells no role a
 // CI message again.
-func TestAcceptF3AWaitThatHeldNoSettlementTellsNoneAtItsEnd(t *testing.T) {
+func TestAWaitThatHeldNoSettlementTellsNoneAtItsEnd(t *testing.T) {
 	t.Parallel()
 	pool := seedConflictIssue(t, phase.Implementing, "in_progress", settledGreen("lint"))
 	seedLaunch(t, pool, 1)
@@ -67,10 +67,10 @@ func TestAcceptF3AWaitThatHeldNoSettlementTellsNoneAtItsEnd(t *testing.T) {
 	}
 }
 
-// F4. The end of a wait reads GitHub's merge state for an issue in merging once, in its base's
+// The end of a wait reads GitHub's merge state for an issue in merging once, in its base's
 // batch, and only for a conflict confirmed at its head; it starts no read ladder for it, and reads
 // nothing for a head with no conflict.
-func TestAcceptF4AnIssueInMergingIsReadOnceAtTheWaitsEnd(t *testing.T) {
+func TestAnIssueInMergingIsReadOnceAtTheWaitsEnd(t *testing.T) {
 	t.Parallel()
 	for name, conflicting := range map[string]bool{"a head with no conflict": false, "a conflict confirmed at the head": true} {
 		t.Run(name, func(t *testing.T) {

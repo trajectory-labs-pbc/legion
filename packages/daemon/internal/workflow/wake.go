@@ -618,19 +618,9 @@ func (e *Engine) wakeOnSettlement(ctx context.Context, tx pgx.Tx, fact intake.Pu
 		return nil, err
 	}
 	roles := settlementWakeRoles(*issue)
-	if pushing := slices.DeleteFunc(slices.Clone(roles), func(role claim.Role) bool { return !pushesTo(role) }); len(pushing) > 0 {
-		held, err := e.pushHold().Holds(ctx, e.store, tx, *issue, "settlement wake", "roles", pushing, "pullRequest", pr.Number, "head", fact.HeadSHA)
-		if err != nil {
-			return nil, err
-		}
-		if held {
-			if line := settledChecks(settled); line != "" {
-				if err := e.markHeldChecks(ctx, tx, pr, fact.HeadSHA, line); err != nil {
-					return nil, err
-				}
-			}
-			roles = slices.DeleteFunc(roles, pushesTo)
-		}
+	roles, err = e.holdPushingRoles(ctx, tx, *issue, pr, roles, "settlement wake", fact.HeadSHA, func() string { return settledChecks(settled) })
+	if err != nil {
+		return nil, err
 	}
 	if len(roles) == 0 {
 		return nil, nil

@@ -52,10 +52,10 @@ func pushesTo(role claim.Role) bool {
 	return role != claim.RoleArchitect && role != claim.RoleReviewer
 }
 
-// Holds says whether issue's tree waits on a person. Where it does, it logs on the commit of tx
+// holds says whether issue's tree waits on a person. Where it does, it logs on the commit of tx
 // one pushHeldLine that names send, attributes and what the tree waits on (the question, or the
 // document and version of the approval request).
-func (h PushHold) Holds(ctx context.Context, records record.Store, tx pgx.Tx, issue record.Issue, send string, attributes ...any) (bool, error) {
+func (h PushHold) holds(ctx context.Context, records record.Store, tx pgx.Tx, issue record.Issue, send string, attributes ...any) (bool, error) {
 	waiting, waits, err := treeWait(ctx, records, tx, h.Steps, issue.Tree)
 	if err != nil || !waits {
 		return false, err
@@ -71,13 +71,15 @@ func (h PushHold) Holds(ctx context.Context, records record.Store, tx pgx.Tx, is
 }
 
 // treeWait is what tree waits on a person for, and whether it does (waitSubject), as the record
-// holds the root's gates and asks in tx.
+// holds the root's asks and gates in tx. A tree with no ask on the person's turn waits on nothing,
+// whatever its gates (withHuman reads a gate's approval request as one of those asks), so its
+// gates are not read.
 func treeWait(ctx context.Context, records record.Store, tx pgx.Tx, steps []record.DesignStep, tree string) (record.Awaiting, bool, error) {
-	gates, err := records.GatesOf(ctx, tx, tree)
-	if err != nil {
+	asks, err := records.RootAsks(ctx, tx, []string{tree})
+	if err != nil || !slices.ContainsFunc(asks[tree], record.RootAsk.WithHuman) {
 		return record.Awaiting{}, false, err
 	}
-	asks, err := records.RootAsks(ctx, tx, []string{tree})
+	gates, err := records.GatesOf(ctx, tx, tree)
 	if err != nil {
 		return record.Awaiting{}, false, err
 	}
@@ -127,22 +129,23 @@ func (e *Engine) askEndsWait(ctx context.Context, tx pgx.Tx, root record.Issue, 
 
 // gateEndsWait says whether writing gates over before, the gates of issue key, ends its tree's
 // wait on a person: key is a tree root whose tree waits with before and does not with gates. It
-// answers the root and what the wait was on.
+// answers the root and what the wait was on. The wait is tested on the asks first, so a gate write
+// that ends no wait, as almost every one is, reads no issue.
 func (e *Engine) gateEndsWait(ctx context.Context, tx pgx.Tx, key string, before, gates map[record.DesignStep]record.DesignGate) (*record.Issue, record.Awaiting, bool, error) {
-	root, err := e.store.Issue(ctx, tx, key)
-	if err != nil || root == nil || !claim.IsTreeRoot(root.Key, root.Tree) {
-		return nil, record.Awaiting{}, false, err
-	}
-	asks, err := e.store.RootAsks(ctx, tx, []string{root.Key})
+	asks, err := e.store.RootAsks(ctx, tx, []string{key})
 	if err != nil {
 		return nil, record.Awaiting{}, false, err
 	}
-	waited, waits := waitSubject(asks[root.Key], e.cfg.Steps, before, record.EventMark{})
+	waited, waits := waitSubject(asks[key], e.cfg.Steps, before, record.EventMark{})
 	if !waits {
 		return nil, record.Awaiting{}, false, nil
 	}
-	if _, still := waitSubject(asks[root.Key], e.cfg.Steps, gates, record.EventMark{}); still {
+	if _, still := waitSubject(asks[key], e.cfg.Steps, gates, record.EventMark{}); still {
 		return nil, record.Awaiting{}, false, nil
+	}
+	root, err := e.store.Issue(ctx, tx, key)
+	if err != nil || root == nil || !claim.IsTreeRoot(root.Key, root.Tree) {
+		return nil, record.Awaiting{}, false, err
 	}
 	return root, waited, true, nil
 }
@@ -166,17 +169,7 @@ func (e *Engine) resumePushes(ctx context.Context, tx pgx.Tx, root record.Issue,
 	if lingers, err := record.TreeLingers(ctx, e.store, tx, root.Tree); err != nil || lingers {
 		return err
 	}
-	members, err := e.store.TreeIssues(ctx, tx, root.Tree)
-	if err != nil {
-		return err
-	}
-	keys := make([]string, 0, len(members))
-	for _, issue := range members {
-		if record.InWorkflow(issue) {
-			keys = append(keys, issue.Key)
-		}
-	}
-	pulls, err := e.store.PullRequestsOf(ctx, tx, keys)
+	members, pulls, err := e.treePullRequests(ctx, tx, root.Tree)
 	if err != nil {
 		return err
 	}
@@ -186,7 +179,7 @@ func (e *Engine) resumePushes(ctx context.Context, tx pgx.Tx, root record.Issue,
 	once := map[base][]BaseRead{}
 	for _, issue := range members {
 		pr, ok := pulls[issue.Key]
-		if !ok || pr.State != record.PullRequestOpen || !record.InWorkflow(issue) {
+		if !ok || pr.State != record.PullRequestOpen {
 			continue
 		}
 		brought = append(brought, issue.Key)
@@ -255,6 +248,26 @@ func (e *Engine) resumePushes(ctx context.Context, tx pgx.Tx, root record.Issue,
 	e.logOnCommit(ctx, "workflow: the tree no longer waits on a person, so its pull requests are brought current",
 		append([]any{"issue", root.Key, "tree", root.Tree, "pullRequests", brought, "read", read}, waitAttributes(waited)...)...)
 	return nil
+}
+
+// treePullRequests is the issues of tree and the pull request of each one in the workflow
+// (record.InWorkflow), read together: a member out of the workflow has no entry.
+func (e *Engine) treePullRequests(ctx context.Context, tx pgx.Tx, tree string) ([]record.Issue, map[string]record.PullRequest, error) {
+	members, err := e.store.TreeIssues(ctx, tx, tree)
+	if err != nil {
+		return nil, nil, err
+	}
+	keys := make([]string, 0, len(members))
+	for _, issue := range members {
+		if record.InWorkflow(issue) {
+			keys = append(keys, issue.Key)
+		}
+	}
+	pulls, err := e.store.PullRequestsOf(ctx, tx, keys)
+	if err != nil {
+		return nil, nil, err
+	}
+	return members, pulls, nil
 }
 
 // launchOf is the launch of issue's role claim as the claim store holds it (tokenLaunch).

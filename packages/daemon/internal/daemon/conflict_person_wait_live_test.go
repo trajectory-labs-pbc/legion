@@ -94,7 +94,7 @@ func newConflictPersonWaitLive(t *testing.T) *conflictPersonWaitLive {
 		conflictBase, "the issue whose tree waits on a person")}, dispatchSeq: 10}
 	// Registered before the boot, so it runs after the daemon's own cleanup has stopped it: the
 	// next arm creates ENVOY_NOTIFICATIONS on the same broker, and finds it empty.
-	t.Cleanup(r.emptyNotifications)
+	t.Cleanup(r.leaveStreamEmpty)
 	r.serveGitHub(&liveGitHub{sha: personWaitHead, also: conflictRulesFor(conflictBase, false)})
 	r.seedImplementing(personWaitHead)
 	r.notices.holds(string(r.token(claim.RoleArchitect)), "ses_architect")
@@ -104,34 +104,6 @@ func newConflictPersonWaitLive(t *testing.T) *conflictPersonWaitLive {
 	r.note("seeded: %s implementing on pull request #%d at %s onto %s, which requires [%s], with no CI run; its implementer registered and in a turn",
 		r.key, r.number, personWaitHead, conflictBase, conflictRequiredCheck)
 	return r
-}
-
-// emptyNotifications deletes ENVOY_NOTIFICATIONS from the run's broker, its consumers first and
-// then its messages, as testnats empties a stream (its empty says why in that order), so the next
-// arm's create of the stream finds none of this arm's messages.
-func (r *conflictPersonWaitLive) emptyNotifications() {
-	ctx := context.Background()
-	stream, err := r.js.Stream(ctx, "ENVOY_NOTIFICATIONS")
-	if err != nil {
-		r.t.Errorf("take ENVOY_NOTIFICATIONS to empty it: %v", err)
-		return
-	}
-	var consumers []string
-	listed := stream.ConsumerNames(ctx)
-	for consumer := range listed.Name() {
-		consumers = append(consumers, consumer)
-	}
-	for _, consumer := range consumers {
-		if err := stream.DeleteConsumer(ctx, consumer); err != nil {
-			r.t.Errorf("delete consumer %s of ENVOY_NOTIFICATIONS: %v", consumer, err)
-		}
-	}
-	if err := stream.Purge(ctx); err != nil {
-		r.t.Errorf("purge ENVOY_NOTIFICATIONS: %v", err)
-	}
-	if err := r.js.DeleteStream(ctx, "ENVOY_NOTIFICATIONS"); err != nil {
-		r.t.Errorf("delete ENVOY_NOTIFICATIONS: %v", err)
-	}
 }
 
 // publishAsk publishes Dispatch's ask event of the issue's question, of eventType, by actor, as
@@ -149,16 +121,7 @@ func (r *conflictPersonWaitLive) publishAsk(eventType string, actor map[string]s
 		r.t.Fatalf("encode the Dispatch %s event: %v", eventType, err)
 	}
 	id := r.publish("notifications.dispatch.issue."+r.key+"."+eventType, "dispatch", fmt.Sprintf("%s-%s-%d", r.key, eventType, r.dispatchSeq), string(payload))
-	// A Dispatch event's processed_events row is under source dispatch, which liveProof's
-	// waitProcessed, a reader of GitHub's, does not read.
-	testwait.Eventually(r.t, "the daemon's processed_events row for Dispatch event "+id, func() bool {
-		var taken bool
-		if err := r.st.Pool().QueryRow(context.Background(),
-			"select exists(select 1 from processed_events where source = 'dispatch' and event_id = $1)", id).Scan(&taken); err != nil {
-			r.t.Fatalf("read the processed event %s: %v", id, err)
-		}
-		return taken
-	})
+	r.waitProcessedFrom("dispatch", id)
 	r.note("drove Dispatch's %s envelope of %s's question %s, actor %s %s, sequence %d", eventType, r.key, personWaitAsk, actor["kind"], actor["id"], r.dispatchSeq)
 }
 

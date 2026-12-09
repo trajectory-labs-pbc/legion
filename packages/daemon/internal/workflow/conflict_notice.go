@@ -62,7 +62,7 @@ func (e *Engine) tellConfirmedConflict(ctx context.Context, tx pgx.Tx, issue rec
 		role = claim.RoleArchitect
 	}
 	if pushesTo(role) {
-		if held, err := e.pushHold().Holds(ctx, e.store, tx, issue, "conflict notice", "role", role, "pullRequest", pr.Number,
+		if held, err := e.pushHold().holds(ctx, e.store, tx, issue, "conflict notice", "role", role, "pullRequest", pr.Number,
 			"head", pr.HeadSHA); err != nil || held {
 			return err
 		}
@@ -117,7 +117,7 @@ func holdsNotice(ctx context.Context, records record.Store, tx pgx.Tx, hold Push
 	if slot, _ := token.Slot(); !pushesTo(claim.Role(slot)) {
 		return false, nil
 	}
-	return hold.Holds(ctx, records, tx, issue, "conflict notice", "token", token, "pullRequest", pr.Number, "head", pr.HeadSHA)
+	return hold.holds(ctx, records, tx, issue, "conflict notice", "token", token, "pullRequest", pr.Number, "head", pr.HeadSHA)
 }
 
 // tellConflictAgain queues a notice for a launch that neither a pending row nor a prior
@@ -172,17 +172,7 @@ func (e *Engine) conflictNoticesAtLaunch(ctx context.Context, tx pgx.Tx, owner r
 		return err
 	}
 	// The claim can own notices about other issues in its tree. Read their pull requests together.
-	members, err := e.store.TreeIssues(ctx, tx, owner.Tree)
-	if err != nil {
-		return err
-	}
-	keys := make([]string, 0, len(members))
-	for _, issue := range members {
-		if record.InWorkflow(issue) {
-			keys = append(keys, issue.Key)
-		}
-	}
-	pulls, err := e.store.PullRequestsOf(ctx, tx, keys)
+	members, pulls, err := e.treePullRequests(ctx, tx, owner.Tree)
 	if err != nil {
 		return err
 	}
