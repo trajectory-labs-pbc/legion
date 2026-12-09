@@ -98,6 +98,7 @@ packages/daemon/internal/workflow/merge_forward_task_rows_test.go
 packages/daemon/internal/workflow/person_wait.go
 packages/daemon/internal/workflow/person_wait_fence_accept_test.go
 packages/daemon/internal/workflow/person_wait_held_test.go
+packages/daemon/internal/workflow/person_wait_r4_accept_test.go
 packages/daemon/internal/workflow/person_wait_test.go
 packages/daemon/internal/workflow/review.go
 packages/daemon/internal/workflow/wake.go
