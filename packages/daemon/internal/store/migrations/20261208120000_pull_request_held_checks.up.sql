@@ -1,0 +1,30 @@
+-- 20261208120000_pull_request_held_checks.up.sql — the CI settlement a tree's wait on a person
+-- kept from the roles that push to a pull request is kept on the pull request.
+--
+-- pull_requests.held_checks is record.PullRequest.HeldChecks: the head a settlement is of and the
+-- line its CI message would have said, written when the wait holds that message or that wake from
+-- a role that pushes (workflow's tellChecks and wakeOnSettlement), and cleared when the end of the
+-- wait tells it (workflow's tellHeldChecks). It is a nullable jsonb, null where no settlement was
+-- held, which is every row the table holds now: no release before this one holds a CI message for
+-- a tree's wait on a person. Kept on the row, the mark outlives a restart of the daemon in the
+-- middle of a wait.
+--
+-- The release before this one names each column of pull_requests it reads and writes (record's
+-- pullRequestColumns and PutPullRequest), so it neither reads nor writes this one, and its update of
+-- a row keeps it. It queues nothing this release does not.
+--
+-- There is no down file. This directory keeps none — migrations here are forward-only and no
+-- .down.sql file exists — so the way back is the one transaction that closes this header, its last
+-- paragraph (migrations.WayBack), run with every daemon of the database stopped and before the
+-- release before starts, through psql '<postgres_dsn>' -X -v ON_ERROR_STOP=1. The drop costs each
+-- held settlement its one message at the end of the wait. The drop and the delete of this
+-- migration's row go together: the delete is what makes the version the store reports, its highest
+-- recorded row (store.SchemaVersionTx), that release's own again, and with the row deleted
+-- store.apply runs this file again at the roll-forward, which adds the column again, null on every
+-- row.
+--
+-- begin;
+-- alter table pull_requests drop column if exists held_checks;
+-- delete from schema_version where version = 20261208120000;
+-- commit;
+alter table pull_requests add column held_checks jsonb;

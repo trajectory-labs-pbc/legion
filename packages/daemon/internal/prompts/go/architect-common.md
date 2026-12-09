@@ -62,7 +62,7 @@ The owning architect receives the notice when no worker owns the phase.
 A later launch receives the notice only while the same conflict and phase still apply.
 An undelivered notice goes to the new owner if the phase changes and the conflict still applies.
 If a reviewer completes its technical review but required CI cannot run on the conflicting head, the daemon can request the merge without advancing the issue.
-While the tree waits on a person, the daemon asks no worker to merge and sends no notice to a worker that pushes, so no `checks-red` comes either; the reviewer still gets its notice, the daemon reads the pull request again once the person answers, and a conflict that still stands brings the ask and its `checks-red` then, so tell no worker to expect an ask before then.
+While the tree waits on a person, the daemon still records the ask and sends you its `checks-red`, and the reviewer its notice, but sends the asked worker nothing and no notice to a worker that pushes: the ask reaches the worker once the person answers, so tell no worker to expect it before then.
 The technical review is not an approval.
 If a decisive read needs no merge, you receive one `review-stuck` notice with summary `GitHub's merge state for the head`.
 If no read decides, the first entry sweep at or after 30 minutes from completion sends the notice with summary `the wait for a merge-state answer expired`.

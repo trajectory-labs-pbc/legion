@@ -92,7 +92,7 @@ Once every step has run, in `retro` or in `accepting` with no step after yours, 
 and a check the base's newer code breaks is the merger's to fix in that merge too.
 When it asks, the daemon tells you once by `checks-red`, naming the phase the issue stays in, the role asked, the head, the base and why; in `implementing` no notice comes.
 You start nothing for the merge.
-No ask or `checks-red` comes while the tree waits on a person.
+The ask waits while the tree waits on a person; its `checks-red` comes.
 
 A forward merge after the reviewer's approval asks no new review: in `accepting`, read the head it left and sign it off with no wait for a new approval, and the merger merges that head once the checks the repository requires pass.
 A reviewer step after yours reviews the new head when it runs.

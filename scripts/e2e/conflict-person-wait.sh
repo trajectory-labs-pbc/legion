@@ -3,19 +3,19 @@
 # open question on the person's turn, a push onto the base leaves the issue's head conflicting, the
 # daemon's two reads a minute apart confirm the conflict on a base that requires ci, and a red
 # settlement of ci follows: the implementer is sent nothing on its role topic or its connection,
-# the record holds no merge forward and no conflict notice, the architect is still told the red
-# settlement, and the daemon logs each send it held, naming the question. When the person answers
-# the question, the daemon logs the wait's end, tells the implementer the red settlement it held,
-# once, and reads the pull request again, and that read asks the implementer once to merge the
-# base forward. The control, the same sequence with no question, asks the implementer at the second
-# read and holds nothing. The whole daemon is booted
+# the record holds the implementer's ask, told to no launch, and no conflict notice, the architect
+# is still told the red settlement, and the daemon logs each send it held, naming the question.
+# When the person answers the question, the daemon logs the wait's end, asks the implementer once
+# to merge the base forward - the ask the record held, sent to its live launch - and tells it the
+# red settlement it held, once. The control, the same sequence with no question, asks the
+# implementer at the second read and holds nothing. The whole daemon is booted
 # by the function `legion start` calls, over a real PostgreSQL and a real nats-server, and driven
 # only through Dispatch's and GitHub's envelopes on the ENVOY_NOTIFICATIONS stream, the daemon's
 # own HTTP routes and its worker stream
 # (packages/daemon/internal/daemon/conflict_person_wait_live_test.go, which this script builds
 # with `-tags e2e`). Each check prints `== <name>`, what it observed and `ok <name>`; the first
 # that fails ends the run non-zero, naming it. The proof waits out the minute between a conflict's
-# two reads three times, so a run takes more than three minutes.
+# two reads twice, so a run takes more than two minutes.
 #
 # Run it from a checkout on a Linux host with go, git, jj 0.38 or later (the daemon's boot refuses
 # to start without them), awk and python3, as

@@ -714,8 +714,9 @@ func namedStatuses(statuses []record.CommitStatus) string {
 //
 // While the tree waits on a person (PushHold) no role that pushes to the pull request is told
 // (pushesTo): a push reruns its CI while nothing the tree waits on has changed. The architect and
-// the reviewer are told as ever. The settlement stays recorded, and the end of the wait tells each
-// role it held the settlement then standing for the head (tellHeldChecks).
+// the reviewer are told as ever. The settlement stays recorded, the pull request is marked as
+// holding it (markHeldChecks), and the end of the wait tells each role it held the settlement then
+// standing for the head (tellHeldChecks).
 //
 // A holder this daemon cannot name is an error here, and with it the settlement's whole
 // transaction: the settlement moves no issue, so there is nothing kept by telling the rest, and
@@ -758,6 +759,9 @@ func (e *Engine) tellChecks(ctx context.Context, tx pgx.Tx, pr *record.PullReque
 			return err
 		}
 		if held {
+			if err := e.markHeldChecks(ctx, tx, pr, pr.HeadSHA, settled); err != nil {
+				return err
+			}
 			roles = slices.DeleteFunc(roles, pushesTo)
 		}
 	}
@@ -795,14 +799,40 @@ func (e *Engine) sendChecks(ctx context.Context, tx pgx.Tx, issue record.Issue, 
 	return nil
 }
 
-// tellHeldChecks tells each role of issue that the tree's wait on a person held a CI message from
-// (pushesTo), now that the wait is over, the settlement standing for pr's head: a role that waits
-// on a check that settled during the wait (a merger's merge window, or a required check red on
-// the base) hears it once, and may push again. A head no settlement stands for tells nobody, and a
-// role that pushes nothing was told during the wait and is not told again.
+// markHeldChecks marks pr as holding the CI settlement whose message, of head and reading line,
+// the tree's wait on a person kept from a role that pushes (PullRequest.HeldChecks), so the end of
+// the wait tells it (tellHeldChecks). The mark is kept on the pull request's row
+// (Store.PutHeldChecks), so a restart of the daemon in the middle of the wait keeps it.
+func (e *Engine) markHeldChecks(ctx context.Context, tx pgx.Tx, pr *record.PullRequest, head, line string) error {
+	held := &record.HeldChecks{Head: head, Line: line}
+	if pr.HeldChecks != nil && *pr.HeldChecks == *held {
+		return nil
+	}
+	if err := e.store.PutHeldChecks(ctx, tx, pr.Issue, pr.Number, held); err != nil {
+		return err
+	}
+	pr.HeldChecks = held
+	return nil
+}
+
+// tellHeldChecks tells each role of issue that pushes (pushesTo), now that the tree's wait on a
+// person is over, the CI settlement the wait held from it (markHeldChecks), and clears the mark:
+// a role that waits on a check that settled during the wait (a merger's merge window, or a
+// required check red on the base) hears it once, and may push again. It tells nobody where the
+// wait held no settlement, and nobody where the settlement it held no longer stands for the head:
+// the head moved, or a later settlement reads otherwise. A role that pushes nothing was told
+// during the wait and is not told again.
 func (e *Engine) tellHeldChecks(ctx context.Context, tx pgx.Tx, issue record.Issue, pr *record.PullRequest) error {
+	mark := pr.HeldChecks
+	if mark == nil {
+		return nil
+	}
+	if err := e.store.PutHeldChecks(ctx, tx, pr.Issue, pr.Number, nil); err != nil {
+		return err
+	}
+	pr.HeldChecks = nil
 	settled := settledChecks(*pr)
-	if settled == "" || settledViewOf(*pr).head != pr.HeadSHA {
+	if settled == "" || settled != mark.Line || mark.Head != pr.HeadSHA || settledViewOf(*pr).head != pr.HeadSHA {
 		return nil
 	}
 	roles, err := e.checksRoles(ctx, tx, issue)

@@ -597,8 +597,9 @@ func (e *Engine) listenerWakeInRelease(ctx context.Context, tx pgx.Tx, held supe
 // the head's.
 //
 // While the tree waits on a person (PushHold) no role that pushes to the pull request is woken
-// (pushesTo): a push reruns its CI while nothing the tree waits on has changed. The reviewer, and
-// the architect of an issue in accepting, push nothing and are woken as ever.
+// (pushesTo): a push reruns its CI while nothing the tree waits on has changed. The pull request is
+// marked as holding the settlement (markHeldChecks), so the end of the wait tells it. The reviewer,
+// and the architect of an issue in accepting, push nothing and are woken as ever.
 func (e *Engine) wakeOnSettlement(ctx context.Context, tx pgx.Tx, fact intake.PullRequestChecks) ([]claim.Role, error) {
 	if e.cfg.Pods == nil || fact.HeadSHA == "" {
 		return nil, nil
@@ -607,8 +608,8 @@ func (e *Engine) wakeOnSettlement(ctx context.Context, tx pgx.Tx, fact intake.Pu
 	if err != nil || pr == nil {
 		return nil, err
 	}
-	if settled, applied := classify.ApplyCheckSettlement(*pr, settlementCandidate(fact)); !applied ||
-		settled.CheckedHead != fact.HeadSHA || settled.HeadSHA != fact.HeadSHA ||
+	settled, applied := classify.ApplyCheckSettlement(*pr, settlementCandidate(fact))
+	if !applied || settled.CheckedHead != fact.HeadSHA || settled.HeadSHA != fact.HeadSHA ||
 		settledViewOf(settled).changesOnlySkippedRuns(settledViewOf(*pr)) {
 		return nil, nil
 	}
@@ -623,6 +624,11 @@ func (e *Engine) wakeOnSettlement(ctx context.Context, tx pgx.Tx, fact intake.Pu
 			return nil, err
 		}
 		if held {
+			if line := settledChecks(settled); line != "" {
+				if err := e.markHeldChecks(ctx, tx, pr, fact.HeadSHA, line); err != nil {
+					return nil, err
+				}
+			}
 			roles = slices.DeleteFunc(roles, pushesTo)
 		}
 	}

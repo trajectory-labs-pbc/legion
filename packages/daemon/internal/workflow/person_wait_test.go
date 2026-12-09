@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"bytes"
+	"encoding/json"
 	"log/slog"
 	"reflect"
 	"strings"
@@ -65,6 +66,31 @@ func heldLines(t *testing.T, logged *bytes.Buffer) int {
 	return count
 }
 
+// waitEndedLine is the line the daemon logs once for each end of a tree's wait on a person
+// (resumePushes).
+const waitEndedLine = "workflow: the tree no longer waits on a person, so its pull requests are brought current"
+
+// waitEnds is the issue of each pull request that a line in logged ending a tree's wait on a
+// person (waitEndedLine) brings current, in order: an end of a wait whose tree holds one open pull
+// request names it once, and a second end of that wait would name it again.
+func waitEnds(t *testing.T, logged *bytes.Buffer) []string {
+	t.Helper()
+	brought := []string{}
+	for line := range strings.Lines(logged.String()) {
+		if !strings.Contains(line, waitEndedLine) {
+			continue
+		}
+		var entry struct {
+			PullRequests []string `json:"pullRequests"`
+		}
+		if err := json.Unmarshal([]byte(line), &entry); err != nil {
+			t.Fatalf("decode the wait's end %s: %v", line, err)
+		}
+		brought = append(brought, entry.PullRequests...)
+	}
+	return brought
+}
+
 // conflictNotices is the recipient token of every conflict notice the outbox holds.
 func conflictNotices(t *testing.T, pool *pgxpool.Pool) []string {
 	t.Helper()
@@ -89,16 +115,17 @@ func seedLaunch(t *testing.T, pool *pgxpool.Pool, launch uint64) {
 }
 
 // While the tree waits on a person, a confirmed conflict in implementing asks the implementer
-// nothing: no merge-forward ask and no record of one, and one log line that names the question.
-// When the person closes the question, the daemon asks for a read of the pull request, and the
-// read that confirms the conflict again asks the implementer once. The control, the same
-// conflict with no question open, asks at once.
+// nothing: the record holds the ask, told to no launch (record.MergeForward.SentLaunch 0), and one
+// log line names the question. When the person closes the question, the wait's end sends the ask
+// once to the implementer's live launch (resumePushes), and the reads that confirm the conflict
+// again add nothing. The control, the same conflict with no question open, asks at once.
 func TestAPersonsWaitHoldsTheMergeForwardAsk(t *testing.T) {
 	t.Parallel()
 	requiresCI := &record.BaseRules{Required: []string{"ci"}}
 	t.Run("with the question open", func(t *testing.T) {
 		t.Parallel()
 		pool := seedConflictIssue(t, phase.Implementing, "in_progress", settledGreen("lint"))
+		seedLaunch(t, pool, 1)
 		waitsOnThePerson(t, pool)
 		var logged bytes.Buffer
 		applyRefusingNothing(t, pool, loggingEngine(0, &logged), conflictingRead(requiresCI))
@@ -106,8 +133,9 @@ func TestAPersonsWaitHoldsTheMergeForwardAsk(t *testing.T) {
 		if messages := mergeForwardMessages(t, pool); len(messages) != 0 {
 			t.Fatalf("merge-forward messages %+v while the tree waits on a person, want none", messages)
 		}
-		if asked := recordedPR(t, pool, "LEGION-208").MergeForward; asked != nil {
-			t.Fatalf("the record holds the merge forward %+v while the tree waits on a person, want none", asked)
+		if asked := recordedPR(t, pool, "LEGION-208").MergeForward; asked == nil || asked.Head != conflictHead ||
+			asked.Role != claim.RoleImplementer || asked.SentLaunch != 0 {
+			t.Fatalf("the record holds the merge forward %+v while the tree waits on a person, want the implementer's ask of %s told to no launch", asked, conflictHead)
 		}
 		if notices := conflictNotices(t, pool); len(notices) != 0 {
 			t.Fatalf("conflict notices to %v while the tree waits on a person, want none", notices)
@@ -116,20 +144,22 @@ func TestAPersonsWaitHoldsTheMergeForwardAsk(t *testing.T) {
 			t.Fatalf("log %s, want a line %q naming %s", logged.String(), heldLine, personAsk)
 		}
 
-		var reads []string
-		engine := readsAfter(2 * conflictConfirmWait)
-		engine.cfg.ReadMergeState = func(issue string) { reads = append(reads, issue) }
-		closesTheQuestion(t, pool, engine)
-		if !reflect.DeepEqual(reads, []string{"LEGION-208"}) {
+		var ended bytes.Buffer
+		closesTheQuestion(t, pool, loggingEngine(2*conflictConfirmWait, &ended))
+		if reads := waitEnds(t, &ended); !reflect.DeepEqual(reads, []string{"LEGION-208"}) {
 			t.Fatalf("closing the question asks reads of %v, want one of LEGION-208", reads)
 		}
-		if messages := mergeForwardMessages(t, pool); len(messages) != 0 {
-			t.Fatalf("merge-forward messages %+v before the read, want none", messages)
+		ask := implementerAsked(phase.Implementing, record.ConflictCheckNotGreen)
+		ask.SentLaunch = 1
+		want := []record.MergeForwardMessage{ask}
+		if got := mergeForwardMessages(t, pool); !reflect.DeepEqual(got, want) {
+			t.Fatalf("merge-forward messages %+v once the question closed, want the one ask %+v to launch 1", got, want)
 		}
 		applyRefusingNothing(t, pool, readsAfter(3*conflictConfirmWait), conflictingRead(requiresCI))
-		askedOnce(t, pool, phase.Implementing, "in_progress", record.ConflictCheckNotGreen, "")
 		applyRefusingNothing(t, pool, readsAfter(4*conflictConfirmWait), conflictingRead(requiresCI))
-		askedOnce(t, pool, phase.Implementing, "in_progress", record.ConflictCheckNotGreen, "")
+		if got := mergeForwardMessages(t, pool); !reflect.DeepEqual(got, want) {
+			t.Fatalf("merge-forward messages %+v after the reads that confirm the conflict again, want the one ask %+v", got, want)
+		}
 	})
 	t.Run("control: no question open", func(t *testing.T) {
 		t.Parallel()
@@ -193,12 +223,14 @@ func TestAPersonsWaitHoldsTheConflictNotice(t *testing.T) {
 }
 
 // A tree waits on a person too while its root's standing gate has its approval request on the
-// person's turn. The conflict is held, and the person's approval of that version ends the wait:
-// the daemon asks for a read of the pull request, and that read asks the implementer once.
+// person's turn. The conflict is held, the record holding the ask told to no launch, and the
+// person's approval of that version ends the wait: the ask is sent once to the implementer's live
+// launch (resumePushes), and the reads that confirm the conflict again add nothing.
 func TestAnApprovalEndsTheWaitAndAsksOnce(t *testing.T) {
 	t.Parallel()
 	requiresCI := &record.BaseRules{Required: []string{"ci"}}
 	pool := seedConflictIssue(t, phase.Implementing, "in_progress", settledGreen("lint"))
+	seedLaunch(t, pool, 1)
 	seedGate(t, pool, record.DesignGate{Issue: "LEGION-208", ArtifactID: "artifact-208", LatestVersion: 2})
 	seedRecord(t, pool, func(tx pgx.Tx) error {
 		return record.NewStore().PutRootAsk(t.Context(), tx, record.RootAsk{Issue: "LEGION-208", Ask: "ask-approval",
@@ -214,16 +246,16 @@ func TestAnApprovalEndsTheWaitAndAsksOnce(t *testing.T) {
 		t.Fatalf("log %s, want a line %q naming artifact-208", logged.String(), heldLine)
 	}
 
-	var reads []string
-	engine := readsAfter(2 * conflictConfirmWait)
-	engine.cfg.ReadMergeState = func(issue string) { reads = append(reads, issue) }
-	applyRefusingNothing(t, pool, engine, approvalOf(askPerson, nil))
-	if !reflect.DeepEqual(reads, []string{"LEGION-208"}) {
+	var ended bytes.Buffer
+	applyRefusingNothing(t, pool, loggingEngine(2*conflictConfirmWait, &ended), approvalOf(askPerson, nil))
+	if reads := waitEnds(t, &ended); !reflect.DeepEqual(reads, []string{"LEGION-208"}) {
 		t.Fatalf("the approval asks reads of %v, want one of LEGION-208", reads)
 	}
 	applyRefusingNothing(t, pool, readsAfter(3*conflictConfirmWait), conflictingRead(requiresCI))
 	applyRefusingNothing(t, pool, readsAfter(4*conflictConfirmWait), conflictingRead(requiresCI))
-	want := []record.MergeForwardMessage{implementerAsked(phase.Implementing, record.ConflictCheckNotGreen)}
+	ask := implementerAsked(phase.Implementing, record.ConflictCheckNotGreen)
+	ask.SentLaunch = 1
+	want := []record.MergeForwardMessage{ask}
 	if got := mergeForwardMessages(t, pool); !reflect.DeepEqual(got, want) {
 		t.Fatalf("merge-forward messages %+v after the approval's read, want the one ask %+v", got, want)
 	}

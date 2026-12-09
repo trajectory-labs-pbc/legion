@@ -83,7 +83,7 @@ func TestTheOutboxCheckAdmitsTheKindsOfTheCloseWhicheverOrderTheMigrationsRan(t 
 		{"a database at the idle release", func(m migrations.Migration) bool {
 			return !thisRelease[m.Version] && m.Version <= idleRelease
 		}},
-		{"a database with every migration but done_by_checks, merged_new_work, task_copies, pull_requests_by_task and branch_refusals", func(m migrations.Migration) bool {
+		{"a database with every migration but done_by_checks, merged_new_work, task_copies, pull_requests_by_task, branch_refusals, merged_into_issue_base and pull_request_held_checks", func(m migrations.Migration) bool {
 			return !slices.Contains(aboveEveryOther, m.Version)
 		}},
 	} {

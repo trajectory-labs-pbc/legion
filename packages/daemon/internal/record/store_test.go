@@ -660,6 +660,7 @@ func TestStoreRoundTripsEveryRecord(t *testing.T) {
 			AskedAt: updatedAt.Add(-time.Hour), Landed: "b1c2d3", Earlier: []LandedMergeForward{{Head: "8e7d6c", Landed: "9f8e7d"}}},
 		ConflictNotice: &ConflictNoticeState{Head: "b1c2d3", Generation: 1, Phase: phase.Reviewing,
 			Owner: "legion-legion-208-reviewer", Delivered: true, SentLaunch: 4},
+		HeldChecks: &HeldChecks{Head: "b1c2d3", Line: "CI settled at b1c2d3: \"ci\" failed"},
 		// The moment of the last read that answered is read back as it was written, so the column
 		// the daemon tells a head read a minute ago from one nothing has read for a day by is
 		// carried by the write and the read rather than lost between them.
@@ -705,6 +706,10 @@ func TestStoreRoundTripsEveryRecord(t *testing.T) {
 		must(t, records.PutIssue(ctx, tx, issue))
 		must(t, records.PutPhase(ctx, tx, phase))
 		must(t, records.PutPullRequest(ctx, tx, pr))
+		// held_checks is written by its own call alone (PutHeldChecks), never by a write of the
+		// whole pull request, so the fixture writes it as the daemon does; the write of the row
+		// after it keeps it (TestAWriteOfThePullRequestKeepsItsHeldChecks).
+		must(t, records.PutHeldChecks(ctx, tx, pr.Issue, pr.Number, pr.HeldChecks))
 		must(t, records.PutGate(ctx, tx, gate))
 		must(t, records.PutSlot(ctx, tx, slot))
 	})
@@ -813,6 +818,42 @@ func TestStoreRoundTripsEveryRecord(t *testing.T) {
 		if got.Merge.Number != want.Number || got.Merge.Head != want.Head || got.Merge.SHA != want.SHA ||
 			got.Merge.Base != want.Base || got.Merge.Repo != want.Repo || !got.Merge.MergedAt.Equal(want.MergedAt) {
 			t.Fatalf("the merge snapshot = %+v, want %+v: each merge_* column reads into its own field", got.Merge, want)
+		}
+	})
+}
+
+// The held CI settlement of a pull request (PullRequest.HeldChecks) is written by its own call
+// alone (PutHeldChecks): a write of the whole row after it keeps it, so the end of a wait still
+// finds the mark whatever wrote the row meanwhile, and a write of nil clears it. A write for a pull
+// request the record does not hold is refused.
+func TestAWriteOfThePullRequestKeepsItsHeldChecks(t *testing.T) {
+	ctx := context.Background()
+	st := migratedStore(t)
+	records := NewStore()
+	issue := issueFixture("LEGION-208")
+	pr := PullRequest{State: PullRequestOpen, Issue: issue.Key, Repo: "sjawhar/legion", Number: 42, Branch: "legion/LEGION-208",
+		HeadSHA: "head", Failing: []string{}}
+	held := &HeldChecks{Head: "head", Line: `CI settled at head: "ci" failed`}
+	inTx(t, st, func(tx pgx.Tx) {
+		must(t, records.PutIssue(ctx, tx, issue))
+		must(t, records.PutPullRequest(ctx, tx, pr))
+		must(t, records.PutHeldChecks(ctx, tx, issue.Key, pr.Number, held))
+		must(t, records.PutPullRequest(ctx, tx, pr))
+	})
+	inTx(t, st, func(tx pgx.Tx) {
+		got, err := records.PullRequest(ctx, tx, issue.Key)
+		must(t, err)
+		if got == nil || !reflect.DeepEqual(got.HeldChecks, held) {
+			t.Fatalf("the held settlement after a write of the row = %+v, want %+v kept", got, held)
+		}
+		must(t, records.PutHeldChecks(ctx, tx, issue.Key, pr.Number, nil))
+		got, err = records.PullRequest(ctx, tx, issue.Key)
+		must(t, err)
+		if got.HeldChecks != nil {
+			t.Fatalf("the held settlement after its clear = %+v, want none", got.HeldChecks)
+		}
+		if err := records.PutHeldChecks(ctx, tx, issue.Key, 43, held); err == nil {
+			t.Fatal("a held settlement of a pull request the record does not hold was written, want a refusal")
 		}
 	})
 }
@@ -1241,7 +1282,7 @@ func samePullRequest(got, want PullRequest) bool {
 		got.ConflictingHead == want.ConflictingHead &&
 		got.StateReadAt.Equal(want.StateReadAt) &&
 		reflect.DeepEqual(got.ConflictRead, want.ConflictRead) && reflect.DeepEqual(got.MergeForward, want.MergeForward) &&
-		reflect.DeepEqual(got.ConflictNotice, want.ConflictNotice) &&
+		reflect.DeepEqual(got.ConflictNotice, want.ConflictNotice) && reflect.DeepEqual(got.HeldChecks, want.HeldChecks) &&
 		reflect.DeepEqual(got.SettledHeads, want.SettledHeads)
 }
 
@@ -2876,7 +2917,7 @@ func TestRecordMigrationCreatesTheRequiredColumns(t *testing.T) {
 			"close_wait", "closed_on_checks_at", "next_change", "next_change_follows", "branch_started_generation", "next_changes", "merger_completion_owed", "standing_told_at", "tree_generation",
 			"never_merged_confirmed", "claim_left", "observed_step_role"},
 		"phases":            {"issue", "role", "claim", "handoff_commit", "pass", "rounds", "conflict_rounds", "backward_moves", "cap_told", "verdict", "summary", "last_handoff", "decision", "completed_at", "merge_note", "entry", "entry_task", "entry_awaiting", "entry_raised_at", "entry_moved_back", "entry_from", "entry_given_task", "entry_given_entry", "entry_given_generation", "handoff_record", "handoff_version", "reviewed_head", "step_task", "step_place"},
-		"pull_requests":     {"issue", "repo", "number", "branch", "base", "base_moved", "head_sha", "head_updated_at", "failing", "cancelled", "fix_attempts", "blocked_attempts", "check_runs", "generation", "snapshot", "statuses", "pushes", "head_moves", "head_counted", "head_run", "planned_red", "review_seen", "review_seen_at", "state", "checked_head", "required", "required_workflows", "required_workflows_head", "mergeability", "merge_state", "reviews_requested", "head_checks", "null_mergeable_reads", "null_mergeable_since", "evidence_read_at", "state_read_at", "conflicting_head", "merge_sha", "conflict_read", "merge_forward", "conflict_notice", "merged_at", "merged_into_issue_base", "stacked_check_base", "stacked_check_after"},
+		"pull_requests":     {"issue", "repo", "number", "branch", "base", "base_moved", "head_sha", "head_updated_at", "failing", "cancelled", "fix_attempts", "blocked_attempts", "check_runs", "generation", "snapshot", "statuses", "pushes", "head_moves", "head_counted", "head_run", "planned_red", "review_seen", "review_seen_at", "state", "checked_head", "required", "required_workflows", "required_workflows_head", "mergeability", "merge_state", "reviews_requested", "head_checks", "null_mergeable_reads", "null_mergeable_since", "evidence_read_at", "state_read_at", "conflicting_head", "merge_sha", "conflict_read", "merge_forward", "conflict_notice", "held_checks", "merged_at", "merged_into_issue_base", "stacked_check_base", "stacked_check_after"},
 		"issue_plans":       {"issue", "generation", "version", "source", "artifact_id", "given_by", "given_at", "earlier_givers"},
 		"plan_tasks":        {"issue", "generation", "task", "plan_version", "block_text", "needs", "part_of", "parent_ref", "owner_role", "merges", "steps_by_default", "state", "stopped_reason", "running_kind", "position", "pass", "rounds", "conflict_rounds", "backward_moves", "cap_told", "branch", "join_conflicts"},
 		"plan_steps":        {"issue", "generation", "task", "position", "role", "type", "agent_key", "agent"},

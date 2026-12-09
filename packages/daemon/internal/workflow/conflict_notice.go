@@ -37,8 +37,9 @@ func conflictNoticeOwed(issue record.Issue, pr *record.PullRequest) bool {
 // tellConfirmedConflict assigns the notice and queues its first row in one transaction.
 // A notice that reached its owner does not move to a different phase. A notice to a role that
 // pushes to the pull request is neither assigned nor queued while the tree waits on a person
-// (PushHold): the read of the pull request when the wait ends tells it (resumePushes). A notice to
-// a role that pushes nothing (pushesTo), the architect or the reviewer, is told as ever.
+// (PushHold): the end of the wait reads the pull request again, and that read tells it
+// (resumePushes). A notice to a role that pushes nothing (pushesTo), the architect or the
+// reviewer, is told as ever.
 func (e *Engine) tellConfirmedConflict(ctx context.Context, tx pgx.Tx, issue record.Issue, pr *record.PullRequest) error {
 	if !conflictNoticeOwed(issue, pr) {
 		return nil

@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/sjawhar/legion/daemon/internal/claim"
+	"github.com/sjawhar/legion/daemon/internal/classify"
 	"github.com/sjawhar/legion/daemon/internal/phase"
 	"github.com/sjawhar/legion/daemon/internal/record"
 	"github.com/sjawhar/legion/daemon/internal/store"
@@ -148,14 +149,19 @@ func (e *Engine) gateEndsWait(ctx context.Context, tx pgx.Tx, key string, before
 
 // resumePushes brings each open pull request of root's tree current once, now that the tree no
 // longer waits on a person (waited names what it waited on). The record's merge-forward ask still
-// owed is sent to the asked role's current launch, by the rule a launch's ready sends it by
-// (askAgain), with the hold of the phase's worker it keeps waiting (holdStartedWorker), and a
-// conflict notice assigned and not yet delivered is sent to its owner's current launch
-// (tellConflictAgain): the wait held each of them, and no ready comes for a launch already up.
-// Each role whose CI message the wait held is told the settlement standing for the head
-// (tellHeldChecks). Then GitHub's merge state is read for the pull request (Config.ReadMergeState),
-// and the read decides on a conflict as any read does (mergeability): a conflict the wait held
-// before its ask was recorded is asked once there. A tree that lingers resumes nothing.
+// owed, which the wait recorded told to no launch (mergeForward), is sent to the asked role's
+// current launch, by the rule a launch's ready sends it by (askAgain), with the hold of the phase's
+// worker it keeps waiting (holdStartedWorker), and a conflict notice assigned and not yet delivered
+// is sent to its owner's current launch (tellConflictAgain): the wait held each of them, and no
+// ready comes for a launch already up. Each role whose CI message the wait held is told the
+// settlement the wait held where it still stands for the head (tellHeldChecks).
+//
+// GitHub's merge state is read again only for a pull request whose decision the wait could have
+// kept: a conflict confirmed at its head (classify.ConflictRound) with no ask owed for it, which is
+// a conflict notice the wait held from a role that pushes (tellConfirmedConflict). The read decides
+// on it as any read does (mergeability). An issue in merging is read once rather than by a ladder
+// (classify.MergeStateReadOnce), in its base's batch (Config.ReadBaseMergeStates), as a base push
+// reads it; any other is read by Config.ReadMergeState. A tree that lingers resumes nothing.
 func (e *Engine) resumePushes(ctx context.Context, tx pgx.Tx, root record.Issue, waited record.Awaiting) error {
 	if lingers, err := record.TreeLingers(ctx, e.store, tx, root.Tree); err != nil || lingers {
 		return err
@@ -175,22 +181,36 @@ func (e *Engine) resumePushes(ctx context.Context, tx pgx.Tx, root record.Issue,
 		return err
 	}
 	hold := e.pushHold()
-	read := []string{}
+	brought, read, ladder := []string{}, []string{}, []string{}
+	type base struct{ repo, branch string }
+	once := map[base][]BaseRead{}
 	for _, issue := range members {
 		pr, ok := pulls[issue.Key]
 		if !ok || pr.State != record.PullRequestOpen || !record.InWorkflow(issue) {
 			continue
 		}
-		if asked, owed := record.OwedMergeForward(pr, record.StandsAt(issue)); owed {
+		brought = append(brought, issue.Key)
+		asked, owed := record.OwedMergeForward(pr, record.StandsAt(issue))
+		if owed {
 			launch, err := e.launchOf(ctx, tx, issue, asked.Asked())
 			if err != nil {
 				return err
 			}
-			if _, err := askAgain(ctx, e.store, tx, hold, issue, asked.Asked(), launch, e.now()); err != nil {
+			sent, err := askAgain(ctx, e.store, tx, hold, issue, asked.Asked(), launch, e.now())
+			if err != nil {
 				return err
 			}
-			if err := e.holdStartedWorker(ctx, tx, issue, &pr); err != nil {
-				return err
+			// The wait held the hold of a worker that pushes (holdStartedWorker), and the reviewer,
+			// which pushes nothing, was held as the ask was recorded (mergeForward).
+			if worker, holds := heldWorker(issue, pr); holds && pushesTo(worker) {
+				if err := e.holdStartedWorker(ctx, tx, issue, &pr); err != nil {
+					return err
+				}
+			}
+			if sent != nil {
+				e.logOnCommit(ctx, "workflow: a merge forward the person's wait held is asked at its end", "issue", issue.Key,
+					"tree", issue.Tree, "role", asked.Asked(), "phase", record.StandsAt(issue), "pullRequest", pr.Number,
+					"head", asked.Head, "launch", launch)
 			}
 		}
 		if state := conflictNoticeOf(&pr, issue.Generation); state != nil && !state.Delivered && conflictNoticeOwed(issue, &pr) {
@@ -207,17 +227,33 @@ func (e *Engine) resumePushes(ctx context.Context, tx pgx.Tx, root record.Issue,
 				return err
 			}
 		}
+		if owed || !classify.ConflictRound(pr) {
+			continue
+		}
 		read = append(read, issue.Key)
+		if classify.MergeStateReadOnce(issue) {
+			at := base{pr.Repo, pr.Base}
+			once[at] = append(once[at], BaseRead{Issue: issue.Key, Once: true})
+		} else {
+			ladder = append(ladder, issue.Key)
+		}
 	}
-	if e.cfg.ReadMergeState != nil {
+	if len(read) > 0 {
 		store.OnCommit(ctx, func() {
-			for _, key := range read {
-				e.cfg.ReadMergeState(key)
+			if e.cfg.ReadMergeState != nil {
+				for _, key := range ladder {
+					e.cfg.ReadMergeState(key)
+				}
+			}
+			if e.cfg.ReadBaseMergeStates != nil {
+				for at, reads := range once {
+					e.cfg.ReadBaseMergeStates(at.repo, at.branch, reads)
+				}
 			}
 		})
 	}
 	e.logOnCommit(ctx, "workflow: the tree no longer waits on a person, so its pull requests are brought current",
-		append([]any{"issue", root.Key, "tree", root.Tree, "pullRequests", read}, waitAttributes(waited)...)...)
+		append([]any{"issue", root.Key, "tree", root.Tree, "pullRequests", brought, "read", read}, waitAttributes(waited)...)...)
 	return nil
 }
 

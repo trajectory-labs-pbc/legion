@@ -155,11 +155,10 @@ func TestThePersonsWaitEndsOnlyWhenNothingIsWithThePerson(t *testing.T) {
 		pool := seedConflictIssue(t, phase.Implementing, "in_progress", settledGreen("lint"))
 		waitsOnThePerson(t, pool)
 		seedQuestion(t, pool, "ask-second", 4)
-		var reads []string
-		engine := readsAfter(0)
-		engine.cfg.ReadMergeState = func(issue string) { reads = append(reads, issue) }
+		var ended bytes.Buffer
+		engine := loggingEngine(0, &ended)
 		closesTheQuestion(t, pool, engine)
-		if len(reads) != 0 {
+		if reads := waitEnds(t, &ended); len(reads) != 0 {
 			t.Fatalf("answering one of two open questions asks reads of %v, want none: the tree still waits on the other", reads)
 		}
 		applyRefusingNothing(t, pool, readsAfter(conflictConfirmWait), conflictingRead(requiresCI))
@@ -167,11 +166,10 @@ func TestThePersonsWaitEndsOnlyWhenNothingIsWithThePerson(t *testing.T) {
 		if messages := mergeForwardMessages(t, pool); len(messages) != 0 {
 			t.Fatalf("merge-forward messages %+v while the second question is open, want none", messages)
 		}
-		engine = readsAfter(3 * conflictConfirmWait)
-		engine.cfg.ReadMergeState = func(issue string) { reads = append(reads, issue) }
+		engine = loggingEngine(3*conflictConfirmWait, &ended)
 		applyRefusingNothing(t, pool, engine, intake.DispatchAskClosed{Key: "LEGION-208", Ask: "ask-second", Kind: record.AskQuestion,
 			State: "answered", Actor: askPerson, Mark: askSeq(10)})
-		if len(reads) != 1 || reads[0] != "LEGION-208" {
+		if reads := waitEnds(t, &ended); len(reads) != 1 || reads[0] != "LEGION-208" {
 			t.Fatalf("answering the last open question asks reads of %v, want one of LEGION-208", reads)
 		}
 	})
@@ -179,12 +177,11 @@ func TestThePersonsWaitEndsOnlyWhenNothingIsWithThePerson(t *testing.T) {
 		t.Parallel()
 		pool := seedConflictIssue(t, phase.Implementing, "in_progress", settledGreen("lint"))
 		waitsOnThePerson(t, pool)
-		var reads []string
-		engine := readsAfter(0)
-		engine.cfg.ReadMergeState = func(issue string) { reads = append(reads, issue) }
+		var ended bytes.Buffer
+		engine := loggingEngine(0, &ended)
 		applyRefusingNothing(t, pool, engine, intake.DispatchAskReply{Key: "LEGION-208", Ask: personAsk, Kind: record.AskQuestion,
 			WaitingOn: "agent", Actor: askPerson, Mark: askSeq(9), Comment: "comment-1"})
-		if len(reads) != 1 || reads[0] != "LEGION-208" {
+		if reads := waitEnds(t, &ended); len(reads) != 1 || reads[0] != "LEGION-208" {
 			t.Fatalf("the person's reply handing the question to the agent asks reads of %v, want one of LEGION-208", reads)
 		}
 	})
@@ -211,16 +208,15 @@ func TestAnApprovalEndsTheWaitOnceInEitherOrder(t *testing.T) {
 				return record.NewStore().PutRootAsk(t.Context(), tx, record.RootAsk{Issue: "LEGION-208", Ask: "ask-approval",
 					Kind: record.AskApproval, Artifact: "artifact-208", Open: true, WaitingOn: "human", WaitingOnSeq: 3, Seq: 3})
 			})
-			var reads []string
+			var ended bytes.Buffer
 			for i, fact := range facts {
-				engine := readsAfter(time.Duration(i) * time.Minute)
-				engine.cfg.ReadMergeState = func(issue string) { reads = append(reads, issue) }
+				engine := loggingEngine(time.Duration(i)*time.Minute, &ended)
 				applyRefusingNothing(t, pool, engine, fact)
-				if i == 0 && !reflect.DeepEqual(reads, []string{"LEGION-208"}) {
+				if reads := waitEnds(t, &ended); i == 0 && !reflect.DeepEqual(reads, []string{"LEGION-208"}) {
 					t.Fatalf("the first fact of the approval asks reads of %v, want one of LEGION-208", reads)
 				}
 			}
-			if !reflect.DeepEqual(reads, []string{"LEGION-208"}) {
+			if reads := waitEnds(t, &ended); !reflect.DeepEqual(reads, []string{"LEGION-208"}) {
 				t.Fatalf("the approval's two facts ask reads of %v, want exactly one of LEGION-208", reads)
 			}
 		})
@@ -271,11 +267,10 @@ func TestAPersonsWaitOnTheRootHoldsAChildsAsk(t *testing.T) {
 			if !waits {
 				return
 			}
-			var reads []string
-			engine := readsAfter(2 * conflictConfirmWait)
-			engine.cfg.ReadMergeState = func(issue string) { reads = append(reads, issue) }
+			var ended bytes.Buffer
+			engine := loggingEngine(2*conflictConfirmWait, &ended)
 			closesTheQuestion(t, pool, engine)
-			if !reflect.DeepEqual(reads, []string{"LEGION-209"}) {
+			if reads := waitEnds(t, &ended); !reflect.DeepEqual(reads, []string{"LEGION-209"}) {
 				t.Fatalf("closing the root's question asks reads of %v, want one of the child LEGION-209", reads)
 			}
 		})

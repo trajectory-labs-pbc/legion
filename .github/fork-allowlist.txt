@@ -61,6 +61,7 @@ packages/daemon/internal/ghbranch/ghbranch_test.go
 # pushes, and brings the tree's pull requests current once the wait ends. Proposed upstream too;
 # remove these lines when upstream merges it.
 .github/e2e-scripts.json
+docs/rollbacks/20261208120000_pull_request_held_checks.md
 packages/daemon/.changes/unreleased/LEGION-838-Changed-20261208-120000.yaml
 packages/daemon/internal/admit/parent_waits_every_start_test.go
 packages/daemon/internal/daemon/conflict_notice.go
@@ -76,6 +77,17 @@ packages/daemon/internal/prompts/person_wait_exception_accept_test.go
 packages/daemon/internal/prompts/person_wait_exception_recheck_accept_test.go
 packages/daemon/internal/prompts/roles/core/implementer.md
 packages/daemon/internal/prompts/roles/merger.md
+packages/daemon/internal/record/record.go
+packages/daemon/internal/record/store.go
+packages/daemon/internal/record/store_test.go
+packages/daemon/internal/store/migration_20261201223437_test.go
+packages/daemon/internal/store/migration_20261202160500_test.go
+packages/daemon/internal/store/migration_20261208120000_test.go
+packages/daemon/internal/store/migration_upgrade_from_main_test.go
+packages/daemon/internal/store/migrations/20261208120000_pull_request_held_checks.up.sql
+packages/daemon/internal/store/store_test.go
+packages/daemon/internal/store/verifying_schema_test.go
+packages/daemon/internal/textcheck/held_checks_way_back_doc_test.go
 packages/daemon/internal/workflow/ask_mirror.go
 packages/daemon/internal/workflow/conflict_notice.go
 packages/daemon/internal/workflow/conflict_notice_test.go
@@ -85,6 +97,7 @@ packages/daemon/internal/workflow/merge_forward_sent_launch_test.go
 packages/daemon/internal/workflow/merge_forward_task_rows_test.go
 packages/daemon/internal/workflow/person_wait.go
 packages/daemon/internal/workflow/person_wait_fence_accept_test.go
+packages/daemon/internal/workflow/person_wait_held_test.go
 packages/daemon/internal/workflow/person_wait_test.go
 packages/daemon/internal/workflow/review.go
 packages/daemon/internal/workflow/wake.go

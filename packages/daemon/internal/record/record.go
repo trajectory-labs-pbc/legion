@@ -1867,6 +1867,15 @@ type PullRequest struct {
 	// names (workflow's ConflictNoticeAt); and the ready of a launch of that owner's claim
 	// (workflow's conflictNoticesAtLaunch).
 	ConflictNotice *ConflictNoticeState
+	// HeldChecks is the CI settlement the tree's wait on a person kept from a role that pushes to
+	// the pull request (workflow's PushHold): the head it settled on and the line the CI message
+	// would have said, nil where the wait held none. The CI message's hold (workflow's tellChecks)
+	// and the settlement wake's hold (wakeOnSettlement) write it, the end of the wait
+	// (tellHeldChecks) tells it to each role that pushes where it still stands for the head, and
+	// clears it. It is stored as pull_requests.held_checks (migration 20261208120000) and written
+	// apart from the rest of the row (Store.PutHeldChecks), so a write of the row keeps it, and a
+	// restart of the daemon keeps it with the row.
+	HeldChecks *HeldChecks
 	// MergeSHA is the merge commit GitHub reported for the pull request, which the production
 	// check's agent looks for in production: empty until the merge, and for a pull request merged
 	// before the column existed. Nothing fills it later — no compare is left to — so the check's
@@ -1978,6 +1987,15 @@ type ConflictNoticeState struct {
 	Owner      claim.Token `json:"owner"`
 	Delivered  bool        `json:"delivered,omitempty"`
 	SentLaunch uint64      `json:"sentLaunch,omitempty"`
+}
+
+// HeldChecks is the CI settlement a tree's wait on a person kept from the roles that push to the
+// pull request (PullRequest.HeldChecks): Head is the head the settlement is of, and Line what the
+// CI message would have said (workflow's settledChecks). It is stored as pull_requests.held_checks
+// (migration 20261208120000), null for nil.
+type HeldChecks struct {
+	Head string `json:"head"`
+	Line string `json:"line"`
 }
 
 // ConflictWhy is one of the reasons R0 acts on a confirmed conflict for (dispatch://INFRA-4374
@@ -2970,6 +2988,10 @@ type Store interface {
 	// or writing any other pull request of the issue. The number names the row, since two task rows
 	// of an issue can stand at the same head.
 	PutConflictNotice(ctx context.Context, tx pgx.Tx, issue string, number int, notice ConflictNoticeState) error
+	// PutHeldChecks writes held, nil to clear it, as the held settlement of issue's pull request
+	// numbered number (PullRequest.HeldChecks), under the fact lock, without reading or replacing
+	// the rest of the pull request or writing any other pull request of the issue.
+	PutHeldChecks(ctx context.Context, tx pgx.Tx, issue string, number int, held *HeldChecks) error
 	// SlottedIssues is the record of each issue of project that holds an admission slot, in slot
 	// order, in one read: another project's slot in the shared table, and every issue holding no
 	// slot, are left out of the read rather than of the caller's loop.

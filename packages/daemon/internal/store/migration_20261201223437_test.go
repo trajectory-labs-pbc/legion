@@ -337,12 +337,13 @@ func seedTheWait(t *testing.T, store *Store, project string) {
 // block A for the one project, then block B. Block A prints the list a person keeps, the issue that
 // stood in verifying and its open defect, moves that issue to merging with status retro, and deletes
 // the rows the release before cannot decode and keeps every other. The test builds the store of
-// every embedded migration but this one and the four above it whose ways back run first, newest
-// first: 20261203030000_merged_into_issue_base, 20261202160500_branch_refusals,
-// 20261202072600_task_copies and 20261201223438_merged_new_work. The remaining migration above it,
-// 20261202072700_pull_requests_by_task, touches only pull_requests and pull_request_settled_heads,
-// so both stores keep it. Only 20261201223438_merged_new_work changes this migration's table of
-// defects, and 20261202072600_task_copies writes outbox_kind_check last. Block B restores each
+// every embedded migration but this one and the five above it whose ways back run first, newest
+// first: 20261208120000_pull_request_held_checks, 20261203030000_merged_into_issue_base,
+// 20261202160500_branch_refusals, 20261202072600_task_copies and 20261201223438_merged_new_work.
+// The remaining migration above it, 20261202072700_pull_requests_by_task, touches only
+// pull_requests and pull_request_settled_heads, so both stores keep it. Only
+// 20261201223438_merged_new_work changes this migration's table of defects, and
+// 20261202072600_task_copies writes outbox_kind_check last. Block B restores each
 // column, constraint, function, index and version recorded. That includes 20261201022639's
 // outbox check, with project_controller_publish among its kinds. A difference shows what the
 // block leaves of this migration or what it takes from the earlier store.
@@ -355,6 +356,7 @@ func TestTheWayBackOfDoneByChecks(t *testing.T) {
 	seedTheWait(t, store, "ACME")
 	blockA, blockB := doneByChecksWayBack(t)
 	conn := openWayBackConn(t, store)
+	runTheHeldChecksWayBack(t, conn)
 	runTheMergedIntoIssueBaseWayBack(t, conn)
 	if _, err := conn.run(t, wayBackOf(t, branchRefusalsVersion, branchRefusalsRelease), ""); err != nil {
 		t.Fatalf("run the way back of %s, which runs before this one: %v", branchRefusalsRelease, err)
@@ -390,10 +392,10 @@ func TestTheWayBackOfDoneByChecks(t *testing.T) {
 	}
 
 	before := emptyStore(t)
-	migrateAllBut(t, before, doneByChecksVersion, mergedNewWorkVersion, migrations.TaskCopies, branchRefusalsVersion, mergedIntoIssueBaseVersion)
+	migrateAllBut(t, before, doneByChecksVersion, mergedNewWorkVersion, migrations.TaskCopies, branchRefusalsVersion, mergedIntoIssueBaseVersion, heldChecksVersion)
 	if got, want := schemaShape(t, store), schemaShape(t, before); !reflect.DeepEqual(got, want) {
 		extra, missing := shapeDiff(got, want)
-		t.Fatalf("the store after the way back is not the store of every migration but 20261201223437, 20261201223438, 20261202072600, 20261202160500 and 20261203030000:\nit holds besides: %q\nit lacks: %q", extra, missing)
+		t.Fatalf("the store after the way back is not the store of every migration but 20261201223437, 20261201223438, 20261202072600, 20261202160500, 20261203030000 and 20261208120000:\nit holds besides: %q\nit lacks: %q", extra, missing)
 	}
 }
 

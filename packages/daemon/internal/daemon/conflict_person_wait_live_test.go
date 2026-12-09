@@ -8,11 +8,11 @@
 // and stays with the person. A push onto the base leaves the head conflicting; the daemon's two
 // reads a minute apart confirm the conflict, and a red settlement of the head follows. The
 // implementer is sent nothing: no merge-forward ask, no conflict notice and no CI message, on its
-// role topic or its connection. The architect is still told the red settlement. The daemon logs
-// each send it held, naming the question. When the person answers the question, the daemon tells
-// the implementer the red settlement it held, once, and reads the pull request again, and that
-// read, still conflicting, asks the implementer once to merge the base forward. The control runs
-// the same sequence with no question and asks at the second read.
+// role topic or its connection, and the record holds its ask told to no launch. The architect is
+// still told the red settlement. The daemon logs each send it held, naming the question. When the
+// person answers the question, the daemon asks the implementer once to merge the base forward -
+// the ask the record held, sent to its live launch - and tells it the red settlement it held,
+// once. The control runs the same sequence with no question and asks at the second read.
 // scripts/e2e/conflict-person-wait.sh builds this driver with `-tags e2e`, owns the nats-server it
 // runs against, and takes the PostgreSQL from LEGION_TEST_PG_DSN, which it starts none of.
 //
@@ -48,6 +48,7 @@ import (
 const (
 	personWaitHeldLine  = "workflow: push held, tree waits on a person"
 	personWaitEndedLine = "workflow: the tree no longer waits on a person, so its pull requests are brought current"
+	personWaitAskedLine = "workflow: a merge forward the person's wait held is asked at its end"
 )
 
 // personWaitHead is the head the proof drives: the issue's seeded head, which the push onto the
@@ -187,8 +188,8 @@ func (r *conflictPersonWaitLive) openTheQuestion() {
 // Step 2. A push onto the base leaves the head conflicting; the second read a minute on confirms
 // the conflict on a base that requires ci, with no ci run on the head, and a red settlement of ci
 // follows. The implementer is sent nothing at all, on its role topic or its connection; the
-// architect's role topic takes the settlement's message; and the daemon logs a held send naming
-// the question.
+// architect's role topic takes the settlement's message; the record holds the implementer's ask,
+// told to no launch, and no conflict notice; and the daemon logs a held send naming the question.
 func (r *conflictPersonWaitLive) conflictSendsNothing() {
 	t := r.t
 	r.published(r.key)
@@ -224,22 +225,24 @@ func (r *conflictPersonWaitLive) conflictSendsNothing() {
 	if asked := r.loggedFor(conflictAskedLine, r.key); len(asked) != 0 {
 		t.Fatalf("the daemon logged %q for %s with %v, want no merge forward asked while the tree waits", asked[0].Message, r.key, asked[0].Attrs)
 	}
-	if pr := r.pullRequestOf(r.key); pr.MergeForward != nil || pr.ConflictNotice != nil {
-		t.Fatalf("the record of #%d holds merge forward %+v and conflict notice %+v, want neither while the tree waits", pr.Number, pr.MergeForward, pr.ConflictNotice)
+	if pr := r.pullRequestOf(r.key); pr.MergeForward == nil || pr.MergeForward.Head != personWaitHead ||
+		pr.MergeForward.Role != claim.RoleImplementer || pr.MergeForward.SentLaunch != 0 || pr.ConflictNotice != nil {
+		t.Fatalf("the record of #%d holds merge forward %+v and conflict notice %+v, want the implementer's ask of %s told to no launch and no notice while the tree waits",
+			pr.Number, pr.MergeForward, pr.ConflictNotice, personWaitHead)
 	}
 	kinds := []string{}
 	for _, line := range r.loggedFor(personWaitHeldLine, r.key) {
 		kinds = append(kinds, fmt.Sprint(line.Attrs["send"]))
 	}
-	r.note("read back: the implementer's role topic took nothing, the architect's took %d, no merge forward or conflict notice is recorded, and the daemon held %v",
+	r.note("read back: the implementer's role topic took nothing, the architect's took %d, the record holds the ask told to no launch and no conflict notice, and the daemon held %v",
 		heard[claim.RoleArchitect]-r.heard[claim.RoleArchitect], kinds)
 }
 
-// Step 3. The person answers the question. The daemon logs the wait's end and tells the
-// implementer, whose CI message the wait held, the red settlement standing for its head, once. It
-// reads the pull request again, and that read, still conflicting, confirms the conflict a minute on
-// and asks the implementer once, on its own role topic, to merge the base forward. The
-// implementer's role topic takes those two and nothing more.
+// Step 3. The person answers the question. The daemon logs the wait's end, which asks the
+// implementer once, on its own role topic, to merge the base forward - the ask the record held,
+// sent to the implementer's live launch with no read first - and tells the implementer, whose CI
+// message the wait held, the red settlement standing for its head, once. The implementer's role
+// topic takes those two and nothing more.
 func (r *conflictPersonWaitLive) answerAsksOnce() {
 	t := r.t
 	r.published(r.key)
@@ -248,8 +251,8 @@ func (r *conflictPersonWaitLive) answerAsksOnce() {
 	ended := r.awaitLogged(personWaitEndedLine, r.key, testwait.Remaining(t))
 	r.note("read back: the daemon logged %q for tree %v", ended.Message, ended.Attrs["tree"])
 	bound := testwait.Bounded(t, conflictSecondReadBound, time.Second)
-	asked := r.awaitLogged(conflictAskedLine, r.key, bound)
-	r.note("read back: the daemon logged %q for %s: head %v, why %v", asked.Message, r.key, asked.Attrs["head"], asked.Attrs["why"])
+	asked := r.awaitLogged(personWaitAskedLine, r.key, bound)
+	r.note("read back: the daemon logged %q for %s: head %v, launch %v", asked.Message, r.key, asked.Attrs["head"], asked.Attrs["launch"])
 	told := r.awaitHeard(claim.RoleImplementer, 2, bound)
 	time.Sleep(liveSettle)
 	r.published(r.key)
@@ -269,8 +272,9 @@ func (r *conflictPersonWaitLive) answerAsksOnce() {
 	if checks != 1 || asks != 1 {
 		t.Fatalf("the implementer's role topic of %s took %d CI messages and %d other messages naming %s, want one of each", r.key, checks, asks, personWaitHead)
 	}
-	if pr := r.pullRequestOf(r.key); pr.MergeForward == nil || pr.MergeForward.Head != personWaitHead || pr.MergeForward.Role != claim.RoleImplementer {
-		t.Fatalf("the record of #%d holds merge forward %+v, want the implementer's ask of %s", pr.Number, pr.MergeForward, personWaitHead)
+	if pr := r.pullRequestOf(r.key); pr.MergeForward == nil || pr.MergeForward.Head != personWaitHead || pr.MergeForward.Role != claim.RoleImplementer ||
+		pr.MergeForward.SentLaunch == 0 {
+		t.Fatalf("the record of #%d holds merge forward %+v, want the implementer's ask of %s told to a launch", pr.Number, pr.MergeForward, personWaitHead)
 	}
 	r.note("read back over %s: the implementer's role topic took the held CI message and the one ask, and the record holds the ask", liveSettle)
 }
