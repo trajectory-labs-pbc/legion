@@ -116,7 +116,7 @@ jobs:
       - name: Review with Claude
         id: claude
         if: steps.decide.outputs.decision == 'review'
-        uses: anthropics/claude-code-action@6fed3ca145920b639991cb756090506e1bcaf515 # v1.0.245
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         env:
           # Anthropic retries a refused request on the model it recommends for that category.
           CLAUDE_CODE_EXTRA_BODY: '{"fallbacks":"default"}'
@@ -131,6 +131,9 @@ jobs:
           # or by a member without write access, whose pull request comes from a fork.
           allowed_bots: '*'
           allowed_non_write_users: '*'
+          # This version of the action skips a pull request from a fork unless this is set. The
+          # gate above already refuses an outside author, and the model runs no command.
+          allow_fork_prs: 'true'
           show_full_output: 'false'
           display_report: 'false'
           prompt: ${{ steps.prepare.outputs.prompt }}
