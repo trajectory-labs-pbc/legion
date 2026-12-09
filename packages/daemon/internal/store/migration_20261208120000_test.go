@@ -46,9 +46,9 @@ func TestHeldChecksMigrationAndWayBack(t *testing.T) {
 		}
 	}
 	migrateAndRead()
-	exec(`update pull_requests set held_checks = '{"head": "head", "line": "CI settled at head"}' where issue = 'ACME-1'`)
-	if got := rowsAsText(t, st, `select held_checks->>'line' from pull_requests where issue = 'ACME-1'`); !slices.Equal(got, []string{"CI settled at head"}) {
-		t.Fatalf("held_checks read back = %q, want the line written", got)
+	exec(`update pull_requests set held_checks = '{"head": "head"}' where issue = 'ACME-1'`)
+	if got := rowsAsText(t, st, `select held_checks->>'head' from pull_requests where issue = 'ACME-1'`); !slices.Equal(got, []string{"head"}) {
+		t.Fatalf("held_checks read back = %q, want the head written", got)
 	}
 	runTheHeldChecksWayBack(t, openWayBackConn(t, st))
 	if got := timesRecorded(t, st, heldChecksVersion); got != 0 {

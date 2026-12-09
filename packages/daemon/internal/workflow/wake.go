@@ -598,8 +598,8 @@ func (e *Engine) listenerWakeInRelease(ctx context.Context, tx pgx.Tx, held supe
 //
 // While the tree waits on a person (PushHold) no role that pushes to the pull request is woken
 // (pushesTo): a push reruns its CI while nothing the tree waits on has changed. The pull request is
-// marked as holding the settlement (markHeldChecks), so the end of the wait tells it. The reviewer,
-// and the architect of an issue in accepting, push nothing and are woken as ever.
+// marked as holding a settlement of the head (markHeldChecks), so the end of the wait tells it. The
+// reviewer, and the architect of an issue in accepting, push nothing and are woken as ever.
 func (e *Engine) wakeOnSettlement(ctx context.Context, tx pgx.Tx, fact intake.PullRequestChecks) ([]claim.Role, error) {
 	if e.cfg.Pods == nil || fact.HeadSHA == "" {
 		return nil, nil
@@ -618,7 +618,7 @@ func (e *Engine) wakeOnSettlement(ctx context.Context, tx pgx.Tx, fact intake.Pu
 		return nil, err
 	}
 	roles := settlementWakeRoles(*issue)
-	roles, err = e.holdPushingRoles(ctx, tx, *issue, pr, roles, "settlement wake", fact.HeadSHA, func() string { return settledChecks(settled) })
+	roles, err = e.holdPushingRoles(ctx, tx, *issue, pr, roles, "settlement wake", fact.HeadSHA)
 	if err != nil {
 		return nil, err
 	}
@@ -632,10 +632,24 @@ func (e *Engine) wakeOnSettlement(ctx context.Context, tx pgx.Tx, fact intake.Pu
 	if fact.StatusesUnread {
 		fact.Statuses = keptStatuses(*pr, fact.HeadSHA)
 	}
+	return e.wakeSettlementRoles(ctx, tx, issue, roles, func(role claim.Role) string {
+		if role == claim.RoleArchitect {
+			return acceptanceSettled(fact, pr.Number, issue.Key)
+		}
+		return settlementDetail(fact)
+	})
+}
+
+// wakeSettlementRoles wakes each of roles whose claim is released with a CI settlement's wake
+// (pods.WakeChecks), whose task names the settlement as detail says it for the role, and answers
+// each role it woke, in roles' order. A worker must serve the issue's current run; the architect,
+// which owns an issue's acceptance, need not serve the accepting task's generation. A role is the
+// settlement's to tell only when this call is what woke it: a wake another pass took is already
+// bringing the pod back with a task of its own, and a claim this call did not wake is told as any
+// live role is (tellChecks).
+func (e *Engine) wakeSettlementRoles(ctx context.Context, tx pgx.Tx, issue *record.Issue, roles []claim.Role, detail func(claim.Role) string) ([]claim.Role, error) {
 	var woke []claim.Role
 	for _, role := range roles {
-		// Workers must serve the current run. Acceptance belongs to the issue's own
-		// architect, whose claim need not serve the accepting task's generation.
 		released, found, err := e.cfg.Pods.ReleasedClaimOfRole(ctx, tx, issue.Key, role)
 		if err != nil {
 			return nil, err
@@ -643,14 +657,7 @@ func (e *Engine) wakeOnSettlement(ctx context.Context, tx pgx.Tx, fact intake.Pu
 		if !found || (role != claim.RoleArchitect && released.ServingGeneration != issue.Generation) {
 			continue
 		}
-		// The role is the settlement's to tell only when this call is what woke it: a wake another
-		// pass took is already bringing the pod back with a task of its own, and a claim this
-		// settlement did not wake is told as any live role is (tellChecks).
-		detail := settlementDetail(fact)
-		if role == claim.RoleArchitect {
-			detail = acceptanceSettled(fact, pr.Number, issue.Key)
-		}
-		woken, err := e.wakeReleased(ctx, tx, issue, released, pods.WakeChecks, detail)
+		woken, err := e.wakeReleased(ctx, tx, issue, released, pods.WakeChecks, detail(role))
 		if err != nil {
 			return nil, err
 		}

@@ -15,6 +15,7 @@ import (
 	"github.com/sjawhar/legion/daemon/internal/classify"
 	"github.com/sjawhar/legion/daemon/internal/intake"
 	"github.com/sjawhar/legion/daemon/internal/phase"
+	"github.com/sjawhar/legion/daemon/internal/pods"
 	"github.com/sjawhar/legion/daemon/internal/record"
 )
 
@@ -296,8 +297,8 @@ func TestAHeldSettlementOutlivesTheDaemonThatHeldIt(t *testing.T) {
 	if got := checksMessages(t, pool); !reflect.DeepEqual(got, []string{architect}) {
 		t.Fatalf("the checks message went to %v while the tree waits on a person, want the architect alone", got)
 	}
-	if held := recordedPR(t, pool, "LEGION-208").HeldChecks; held == nil || held.Head != conflictHead || !strings.Contains(held.Line, "lint") {
-		t.Fatalf("the pull request's row holds the held settlement %+v, want the settlement of %s naming lint", held, conflictHead)
+	if held := recordedPR(t, pool, "LEGION-208").HeldChecks; held == nil || held.Head != conflictHead {
+		t.Fatalf("the pull request's row holds the held settlement %+v, want a settlement of %s", held, conflictHead)
 	}
 	closesTheQuestion(t, pool, mergingEngineAt(firstConflictRead.Add(time.Minute)))
 	if got, want := checksMessages(t, pool), []string{architect, implementerToken}; !reflect.DeepEqual(got, want) {
@@ -305,6 +306,100 @@ func TestAHeldSettlementOutlivesTheDaemonThatHeldIt(t *testing.T) {
 	}
 	if held := recordedPR(t, pool, "LEGION-208").HeldChecks; held != nil {
 		t.Fatalf("the pull request's row holds the held settlement %+v after the wait's end told it, want none", held)
+	}
+}
+
+// A settlement the wait held from a released role that pushes wakes that role at the wait's end,
+// as the settlement would have woken it with no question open (wakeOnSettlement): the outbox ends
+// a role message to a released claim undelivered (the daemon's outbox.roleMessage), so a CI
+// message alone would reach nobody. The released implementer is woken once with the settlement's
+// task, and is sent no CI message beside it.
+func TestThePersonsWaitEndWakesTheReleasedRoleItHeldTheSettlementFrom(t *testing.T) {
+	t.Parallel()
+	rig := newWakeRig(t)
+	waitsOnThePerson(t, rig.pool)
+	rig.apply("settled", settlement("head1", "build"))
+	if starts := wakeStarts(t, rig.pool); len(starts) != 0 {
+		t.Fatalf("wake starts %+v while the tree waits on a person, want none", starts)
+	}
+	closesTheQuestion(t, rig.pool, rig.engine)
+	oneWake(t, rig.pool, claim.RoleImplementer, pods.WakeChecks, "head1", "build")
+	implementer := string(wakeToken(t, claim.RoleImplementer))
+	for _, row := range queuedRows(t, rig.pool) {
+		if message, ok := row.payload.(record.RoleMessage); ok && message.Role == implementer && strings.HasPrefix(message.Body, "Pull request #42: ") {
+			t.Fatalf("the end of the wait sent the woken implementer the CI message %q, want its wake alone", message.Body)
+		}
+	}
+}
+
+// A held red settlement still stands when a later settlement of the wait changes only skipped
+// runs: a review's Large PR lanes job skips, a check name new to the head, so the line moves while
+// no role is told of it (tellChecks). The end of the wait judges the mark by its head alone, so it
+// tells the implementer the settlement standing for the head once, naming the red check.
+func TestAHeldRedSettlementOutlivesASkipOnlySettlementOfTheWait(t *testing.T) {
+	t.Parallel()
+	architect := treeRoleToken(t, "LEGION-208", claim.RoleArchitect)
+	pool := seedConflictIssue(t, phase.Implementing, "in_progress", settledGreen("lint"))
+	waitsOnThePerson(t, pool)
+	applyRefusingNothing(t, pool, readsAfter(0), redSettlement)
+	skipOnly := redSettlement
+	skipOnly.Generation, skipOnly.Snapshot = 2, "red-and-skipped"
+	skipOnly.CheckRuns = []record.AttemptRun{{Name: "lint", ID: 7}, skippedRun("large-pr-lanes", 8)}
+	applyRefusingNothing(t, pool, readsAfter(time.Minute), skipOnly)
+	if got := checksMessages(t, pool); !reflect.DeepEqual(got, []string{architect}) {
+		t.Fatalf("the checks messages went to %v during the wait, want the architect's one: a skipped run is news to no role", got)
+	}
+	closesTheQuestion(t, pool, readsAfter(2*time.Minute))
+	if got, want := checksMessages(t, pool), []string{architect, implementerToken}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("the checks messages went to %v once the question closed, want %v: the red lint still stands", got, want)
+	}
+	for _, row := range queuedRows(t, pool) {
+		if message, ok := row.payload.(record.RoleMessage); ok && message.Role == implementerToken && !strings.Contains(message.Body, `"lint" failed`) {
+			t.Fatalf("the end of the wait told the implementer %q, want the red lint named", message.Body)
+		}
+	}
+}
+
+// A held red settlement of a head the pull request has left is told to nobody at the wait's end:
+// it no longer stands for the head, and the head the pull request moved to has a settlement of its
+// own to come. The end of the wait still clears the mark.
+func TestAHeldSettlementOfAHeadThePullRequestLeftIsToldToNobody(t *testing.T) {
+	t.Parallel()
+	architect := treeRoleToken(t, "LEGION-208", claim.RoleArchitect)
+	pool := seedConflictIssue(t, phase.Implementing, "in_progress", settledGreen("lint"))
+	waitsOnThePerson(t, pool)
+	applyRefusingNothing(t, pool, readsAfter(0), redSettlement)
+	applyRefusingNothing(t, pool, readsAfter(time.Minute), intake.PullRequestSynchronized{Repo: "sjawhar/legion", Number: 42,
+		Branch: "legion/LEGION-208", Base: "main", HeadSHA: forwardHead, Before: conflictHead})
+	closesTheQuestion(t, pool, readsAfter(2*time.Minute))
+	if got := checksMessages(t, pool); !reflect.DeepEqual(got, []string{architect}) {
+		t.Fatalf("the checks messages went to %v once the question closed, want the architect's one from the wait: the held head was left", got)
+	}
+	if held := recordedPR(t, pool, "LEGION-208").HeldChecks; held != nil {
+		t.Fatalf("the pull request's row holds the held settlement %+v after the wait's end, want it cleared", held)
+	}
+}
+
+// The end of the wait clears the mark of every pull request of the tree, whether or not it tells
+// anyone: a pull request closed during the wait sends nothing at the end, and keeps no mark a
+// later wait of the tree would read as its own.
+func TestThePersonsWaitEndClearsTheMarkOfAClosedPullRequest(t *testing.T) {
+	t.Parallel()
+	architect := treeRoleToken(t, "LEGION-208", claim.RoleArchitect)
+	pool := seedConflictIssue(t, phase.Implementing, "in_progress", settledGreen("lint"))
+	waitsOnThePerson(t, pool)
+	applyRefusingNothing(t, pool, readsAfter(0), redSettlement)
+	applyRefusingNothing(t, pool, readsAfter(time.Minute), intake.PullRequestClosed{Repo: "sjawhar/legion", Number: 42,
+		HeadSHA: conflictHead, UpdatedAt: firstConflictRead.Add(time.Minute)})
+	if held := recordedPR(t, pool, "LEGION-208").HeldChecks; held == nil {
+		t.Fatalf("the closed pull request's row holds no held settlement before the wait ends: this test proves nothing without it")
+	}
+	closesTheQuestion(t, pool, readsAfter(2*time.Minute))
+	if got := checksMessages(t, pool); !reflect.DeepEqual(got, []string{architect}) {
+		t.Fatalf("the checks messages went to %v once the question closed, want the architect's one from the wait", got)
+	}
+	if held := recordedPR(t, pool, "LEGION-208").HeldChecks; held != nil {
+		t.Fatalf("the closed pull request's row holds the held settlement %+v after the wait's end, want it cleared", held)
 	}
 }
 

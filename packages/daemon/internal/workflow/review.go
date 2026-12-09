@@ -715,8 +715,8 @@ func namedStatuses(statuses []record.CommitStatus) string {
 // While the tree waits on a person (PushHold) no role that pushes to the pull request is told
 // (pushesTo): a push reruns its CI while nothing the tree waits on has changed. The architect and
 // the reviewer are told as ever. The settlement stays recorded, the pull request is marked as
-// holding it (markHeldChecks), and the end of the wait tells each role it held the settlement then
-// standing for the head (tellHeldChecks).
+// holding a settlement of its head (markHeldChecks), and the end of the wait tells each role it
+// held the settlement then standing for the head (tellHeldChecks).
 //
 // A holder this daemon cannot name is an error here, and with it the settlement's whole
 // transaction: the settlement moves no issue, so there is nothing kept by telling the rest, and
@@ -753,7 +753,7 @@ func (e *Engine) tellChecks(ctx context.Context, tx pgx.Tx, pr *record.PullReque
 		return err
 	}
 	roles = slices.DeleteFunc(roles, func(role claim.Role) bool { return role == claim.RoleArchitect || slices.Contains(woken, role) })
-	roles, err = e.holdPushingRoles(ctx, tx, *issue, pr, roles, "checks message", pr.HeadSHA, func() string { return settled })
+	roles, err = e.holdPushingRoles(ctx, tx, *issue, pr, roles, "checks message", pr.HeadSHA)
 	if err != nil {
 		return err
 	}
@@ -791,12 +791,13 @@ func (e *Engine) sendChecks(ctx context.Context, tx pgx.Tx, issue record.Issue, 
 	return nil
 }
 
-// markHeldChecks marks pr as holding the CI settlement whose message, of head and reading line,
-// the tree's wait on a person kept from a role that pushes (PullRequest.HeldChecks), so the end of
-// the wait tells it (tellHeldChecks). The mark is kept on the pull request's row
-// (Store.PutHeldChecks), so a restart of the daemon in the middle of the wait keeps it.
-func (e *Engine) markHeldChecks(ctx context.Context, tx pgx.Tx, pr *record.PullRequest, head, line string) error {
-	held := &record.HeldChecks{Head: head, Line: line}
+// markHeldChecks marks pr as holding a CI settlement of head that the tree's wait on a person kept
+// from a role that pushes (PullRequest.HeldChecks), so the end of the wait tells each such role
+// the settlement then standing for that head (tellHeldChecks). The mark is kept on the pull
+// request's row (Store.PutHeldChecks), so a restart of the daemon in the middle of the wait keeps
+// it.
+func (e *Engine) markHeldChecks(ctx context.Context, tx pgx.Tx, pr *record.PullRequest, head string) error {
+	held := &record.HeldChecks{Head: head}
 	if pr.HeldChecks != nil && *pr.HeldChecks == *held {
 		return nil
 	}
@@ -807,13 +808,26 @@ func (e *Engine) markHeldChecks(ctx context.Context, tx pgx.Tx, pr *record.PullR
 	return nil
 }
 
+// clearHeldChecks clears pr's held settlement (markHeldChecks) where it holds one, and answers the
+// mark it cleared.
+func (e *Engine) clearHeldChecks(ctx context.Context, tx pgx.Tx, pr *record.PullRequest) (*record.HeldChecks, error) {
+	mark := pr.HeldChecks
+	if mark == nil {
+		return nil, nil
+	}
+	if err := e.store.PutHeldChecks(ctx, tx, pr.Issue, pr.Number, nil); err != nil {
+		return nil, err
+	}
+	pr.HeldChecks = nil
+	return mark, nil
+}
+
 // holdPushingRoles is roles less each role that pushes (pushesTo) where the tree of issue waits on
-// a person (PushHold), logged as send for head. A held settlement marks pr as holding it, with the
-// reading line, which line computes only once the hold applies, where that line is not empty
-// (markHeldChecks). A role that pushes nothing is never held, and roles none of which push are
-// returned as they are with no read of the wait.
+// a person (PushHold), logged as send for head. A held settlement marks pr as holding a settlement
+// of head (markHeldChecks). A role that pushes nothing is never held, and roles none of which push
+// are returned as they are with no read of the wait.
 func (e *Engine) holdPushingRoles(ctx context.Context, tx pgx.Tx, issue record.Issue, pr *record.PullRequest, roles []claim.Role,
-	send, head string, line func() string,
+	send, head string,
 ) ([]claim.Role, error) {
 	pushing := slices.DeleteFunc(slices.Clone(roles), func(role claim.Role) bool { return !pushesTo(role) })
 	if len(pushing) == 0 {
@@ -823,34 +837,48 @@ func (e *Engine) holdPushingRoles(ctx context.Context, tx pgx.Tx, issue record.I
 	if err != nil || !held {
 		return roles, err
 	}
-	if settled := line(); settled != "" {
-		if err := e.markHeldChecks(ctx, tx, pr, head, settled); err != nil {
-			return roles, err
-		}
+	if err := e.markHeldChecks(ctx, tx, pr, head); err != nil {
+		return roles, err
 	}
 	return slices.DeleteFunc(roles, pushesTo), nil
 }
 
 // tellHeldChecks tells each role of issue that pushes (pushesTo), now that the tree's wait on a
-// person is over, the CI settlement the wait held from it (markHeldChecks), and clears the mark:
-// a role that waits on a check that settled during the wait (a merger's merge window, or a
-// required check red on the base) hears it once, and may push again. It tells nobody where the
-// wait held no settlement, and nobody where the settlement it held no longer stands for the head:
-// the head moved, or a later settlement reads otherwise. A role that pushes nothing was told
-// during the wait and is not told again.
+// person is over, the CI settlement standing for the head the wait held a settlement of
+// (markHeldChecks), and clears the mark: a role that waits on a check that settled during the wait
+// (a merger's merge window, or a required check red on the base) hears it once, and may push
+// again. The mark is judged by its head alone. Every settlement that applies during the wait is
+// held from the same roles, so a later one that changes only skipped runs, which tellChecks tells
+// no role, moves the line but not what the roles are owed: the settlement standing for the head.
+// It tells nobody where the wait held no settlement, and nobody where the pull request left the
+// head the wait held a settlement of: the new head's settlement is to come. A role that pushes
+// nothing was told during the wait and is not told again.
+//
+// The settlement reaches each role the way it would have with no question open. A role whose
+// claim is released, of those a settlement wakes (settlementWakeRoles), is woken with the
+// settlement's wake (wakeSettlementRoles), whose task names the settlement standing on the record
+// (standingSettlement): the outbox ends a role message to a released claim undelivered (the
+// daemon's outbox.roleMessage), so the CI message alone would reach no released role. Every other
+// role that pushes, of those a CI message tells, is sent the CI message, and a role the wake
+// reached is not sent it too.
 func (e *Engine) tellHeldChecks(ctx context.Context, tx pgx.Tx, issue record.Issue, pr *record.PullRequest) error {
-	mark := pr.HeldChecks
-	if mark == nil {
-		return nil
-	}
-	if err := e.store.PutHeldChecks(ctx, tx, pr.Issue, pr.Number, nil); err != nil {
+	mark, err := e.clearHeldChecks(ctx, tx, pr)
+	if err != nil || mark == nil {
 		return err
 	}
-	pr.HeldChecks = nil
 	view := settledViewOf(*pr)
 	settled := view.line()
-	if settled == "" || settled != mark.Line || mark.Head != pr.HeadSHA || view.head != pr.HeadSHA {
+	if settled == "" || mark.Head != pr.HeadSHA || view.head != pr.HeadSHA {
 		return nil
+	}
+	var woken []claim.Role
+	if e.cfg.Pods != nil {
+		standing := standingSettlement(*pr)
+		woken, err = e.wakeSettlementRoles(ctx, tx, &issue, slices.DeleteFunc(settlementWakeRoles(issue), func(role claim.Role) bool { return !pushesTo(role) }),
+			func(claim.Role) string { return settlementDetail(standing) })
+		if err != nil {
+			return err
+		}
 	}
 	roles, err := e.checksRoles(ctx, tx, issue)
 	if err != nil {
@@ -858,11 +886,20 @@ func (e *Engine) tellHeldChecks(ctx context.Context, tx pgx.Tx, issue record.Iss
 	}
 	recipients := []roleRecipient{}
 	for _, role := range roles {
-		if pushesTo(role) {
+		if pushesTo(role) && !slices.Contains(woken, role) {
 			recipients = append(recipients, roleRecipient{issue: issue.Key, role: role, row: issue.Key})
 		}
 	}
 	return e.sendChecks(ctx, tx, issue, pr, settled, recipients)
+}
+
+// standingSettlement is the CI settlement standing for pr's head as the record holds it, in the
+// shape a settlement fact has, so a wake's task names it as it names a settlement that just
+// arrived (settlementDetail): the head it settled on, its runs, the checks it names failed and
+// cancelled, and the commit statuses the record keeps for that head (keptStatuses).
+func standingSettlement(pr record.PullRequest) intake.PullRequestChecks {
+	return intake.PullRequestChecks{Repo: pr.Repo, Number: pr.Number, HeadSHA: pr.CheckedHead, CheckRuns: pr.CheckRuns,
+		Failing: pr.Failing, Cancelled: pr.Cancelled, Statuses: keptStatuses(pr, pr.CheckedHead)}
 }
 
 // owningArchitect is the key of the issue whose architect owns issue now: the end of the owner

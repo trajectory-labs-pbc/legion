@@ -1867,12 +1867,12 @@ type PullRequest struct {
 	// names (workflow's ConflictNoticeAt); and the ready of a launch of that owner's claim
 	// (workflow's conflictNoticesAtLaunch).
 	ConflictNotice *ConflictNoticeState
-	// HeldChecks is the CI settlement the tree's wait on a person kept from a role that pushes to
-	// the pull request (workflow's PushHold): the head it settled on and the line the CI message
-	// would have said, nil where the wait held none. The CI message's hold (workflow's tellChecks)
-	// and the settlement wake's hold (wakeOnSettlement) write it, the end of the wait
-	// (tellHeldChecks) tells it to each role that pushes where it still stands for the head, and
-	// clears it. It is stored as pull_requests.held_checks (migration 20261208120000) and written
+	// HeldChecks is the mark of a CI settlement the tree's wait on a person kept from a role that
+	// pushes to the pull request (workflow's PushHold): the head it settled on, nil where the wait
+	// held none. The CI message's hold (workflow's tellChecks) and the settlement wake's hold
+	// (wakeOnSettlement) write it, and the end of the wait (tellHeldChecks) tells each role that
+	// pushes the settlement then standing for that head, where the pull request still stands at it,
+	// and clears it. It is stored as pull_requests.held_checks (migration 20261208120000) and written
 	// apart from the rest of the row (Store.PutHeldChecks), so a write of the row keeps it, and a
 	// restart of the daemon keeps it with the row.
 	HeldChecks *HeldChecks
@@ -1994,13 +1994,12 @@ type ConflictNoticeState struct {
 	SentLaunch uint64      `json:"sentLaunch,omitempty"`
 }
 
-// HeldChecks is the CI settlement a tree's wait on a person kept from the roles that push to the
-// pull request (PullRequest.HeldChecks): Head is the head the settlement is of, and Line what the
-// CI message would have said (workflow's settledChecks). It is stored as pull_requests.held_checks
-// (migration 20261208120000), null for nil.
+// HeldChecks is the mark of a CI settlement a tree's wait on a person kept from the roles that
+// push to the pull request (PullRequest.HeldChecks): Head is the head the settlement is of. The
+// end of the wait tells the settlement standing for that head, so the mark holds no line of its
+// own. It is stored as pull_requests.held_checks (migration 20261208120000), null for nil.
 type HeldChecks struct {
 	Head string `json:"head"`
-	Line string `json:"line"`
 }
 
 // ConflictWhy is one of the reasons R0 acts on a confirmed conflict for (dispatch://INFRA-4374

@@ -5,6 +5,7 @@
 Stop every daemon using this database before you run the block with `psql '<postgres_dsn>' -X -v ON_ERROR_STOP=1`.
 It drops the held settlements and deletes the version row.
 A role whose CI message a wait held then gets no message when that wait ends, and hears the head's next settlement.
+Before rolling back, end each tree's wait on a person or clear its merge-forward ask: an ask recorded during a wait (`merge_forward`'s `unsent` true) is sent by no release before this one.
 If you upgrade again, the migration adds the column again, null on every row.
 
 ```sql

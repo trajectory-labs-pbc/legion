@@ -91,6 +91,7 @@ packages/daemon/internal/store/migrations/20261208120000_pull_request_held_check
 packages/daemon/internal/store/store_test.go
 packages/daemon/internal/store/verifying_schema_test.go
 packages/daemon/internal/textcheck/held_checks_way_back_doc_test.go
+packages/daemon/internal/textcheck/person_wait_skill_statements_test.go
 packages/daemon/internal/workflow/ask_mirror.go
 packages/daemon/internal/workflow/conflict_notice.go
 packages/daemon/internal/workflow/conflict_notice_test.go
@@ -105,6 +106,7 @@ packages/daemon/internal/workflow/person_wait_held_test.go
 packages/daemon/internal/workflow/person_wait_test.go
 packages/daemon/internal/workflow/person_wait_unsent_ask_test.go
 packages/daemon/internal/workflow/person_wait_withdraw_test.go
+packages/daemon/internal/workflow/pullrequest.go
 packages/daemon/internal/workflow/review.go
 packages/daemon/internal/workflow/wake.go
 scripts/e2e/README.md

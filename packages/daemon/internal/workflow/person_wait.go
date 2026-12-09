@@ -157,16 +157,21 @@ func (e *Engine) gateEndsWait(ctx context.Context, tx pgx.Tx, key string, before
 // worker it keeps waiting (holdStartedWorker), and a conflict notice assigned and not yet delivered
 // is sent to its owner's current launch (tellConflictAgain): the wait held each of them, and no
 // ready comes for a launch already up. Each role whose CI message the wait held is told the
-// settlement the wait held where it still stands for the head (tellHeldChecks).
+// settlement the wait held where it still stands for the head (tellHeldChecks), and the wait's
+// mark is cleared on every pull request of the tree, whether or not anyone is told: a pull
+// request that is no longer open, an issue awaiting its children and a tree that lingers are told
+// nothing, and keep no mark a later wait would read as its own.
 //
 // GitHub's merge state is read again only for a pull request whose decision the wait could have
 // kept: a conflict confirmed at its head (classify.ConflictRound) with no ask owed for it, which is
 // a conflict notice the wait held from a role that pushes (tellConfirmedConflict). The read decides
 // on it as any read does (mergeability). An issue in merging is read once rather than by a ladder
 // (classify.MergeStateReadOnce), in its base's batch (Config.ReadBaseMergeStates), as a base push
-// reads it; any other is read by Config.ReadMergeState. A tree that lingers resumes nothing.
+// reads it; any other is read by Config.ReadMergeState. A tree that lingers resumes nothing but
+// the clearing.
 func (e *Engine) resumePushes(ctx context.Context, tx pgx.Tx, root record.Issue, waited record.Awaiting) error {
-	if lingers, err := record.TreeLingers(ctx, e.store, tx, root.Tree); err != nil || lingers {
+	lingers, err := record.TreeLingers(ctx, e.store, tx, root.Tree)
+	if err != nil {
 		return err
 	}
 	members, pulls, err := e.treePullRequests(ctx, tx, root.Tree)
@@ -179,7 +184,13 @@ func (e *Engine) resumePushes(ctx context.Context, tx pgx.Tx, root record.Issue,
 	once := map[base][]BaseRead{}
 	for _, issue := range members {
 		pr, ok := pulls[issue.Key]
-		if !ok || pr.State != record.PullRequestOpen {
+		if !ok {
+			continue
+		}
+		if lingers || pr.State != record.PullRequestOpen {
+			if _, err := e.clearHeldChecks(ctx, tx, &pr); err != nil {
+				return err
+			}
 			continue
 		}
 		brought = append(brought, issue.Key)
@@ -215,10 +226,12 @@ func (e *Engine) resumePushes(ctx context.Context, tx pgx.Tx, root record.Issue,
 				return err
 			}
 		}
-		if issue.Phase != phase.AwaitingChildren {
-			if err := e.tellHeldChecks(ctx, tx, issue, &pr); err != nil {
+		if issue.Phase == phase.AwaitingChildren {
+			if _, err := e.clearHeldChecks(ctx, tx, &pr); err != nil {
 				return err
 			}
+		} else if err := e.tellHeldChecks(ctx, tx, issue, &pr); err != nil {
+			return err
 		}
 		if owed || !classify.ConflictRound(pr) {
 			continue
@@ -230,6 +243,9 @@ func (e *Engine) resumePushes(ctx context.Context, tx pgx.Tx, root record.Issue,
 		} else {
 			ladder = append(ladder, issue.Key)
 		}
+	}
+	if lingers {
+		return nil
 	}
 	if len(read) > 0 {
 		store.OnCommit(ctx, func() {

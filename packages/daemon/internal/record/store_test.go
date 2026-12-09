@@ -660,7 +660,7 @@ func TestStoreRoundTripsEveryRecord(t *testing.T) {
 			AskedAt: updatedAt.Add(-time.Hour), Landed: "b1c2d3", Earlier: []LandedMergeForward{{Head: "8e7d6c", Landed: "9f8e7d"}}, Unsent: true},
 		ConflictNotice: &ConflictNoticeState{Head: "b1c2d3", Generation: 1, Phase: phase.Reviewing,
 			Owner: "legion-legion-208-reviewer", Delivered: true, SentLaunch: 4},
-		HeldChecks: &HeldChecks{Head: "b1c2d3", Line: "CI settled at b1c2d3: \"ci\" failed"},
+		HeldChecks: &HeldChecks{Head: "b1c2d3"},
 		// The moment of the last read that answered is read back as it was written, so the column
 		// the daemon tells a head read a minute ago from one nothing has read for a day by is
 		// carried by the write and the read rather than lost between them.
@@ -833,7 +833,7 @@ func TestAWriteOfThePullRequestKeepsItsHeldChecks(t *testing.T) {
 	issue := issueFixture("LEGION-208")
 	pr := PullRequest{State: PullRequestOpen, Issue: issue.Key, Repo: "sjawhar/legion", Number: 42, Branch: "legion/LEGION-208",
 		HeadSHA: "head", Failing: []string{}}
-	held := &HeldChecks{Head: "head", Line: `CI settled at head: "ci" failed`}
+	held := &HeldChecks{Head: "head"}
 	inTx(t, st, func(tx pgx.Tx) {
 		must(t, records.PutIssue(ctx, tx, issue))
 		must(t, records.PutPullRequest(ctx, tx, pr))
