@@ -716,10 +716,10 @@ func mergeForwardMessageOf(issue record.Issue, pr record.PullRequest, role claim
 // (addressRoles), and the ready of each launch of that claim asks it again (askAgainAtLaunch).
 // Nor does a tree that waits on a person (PushHold) tell a worker that pushes (pushesTo): the ask
 // is not sent while it waits, so the hold would name a merge nobody is doing, and the end of the
-// wait sends the ask and the hold together (resumePushes). A worker that pushes nothing, the
-// reviewer, is held as ever, as mergeForward holds it. workers is the issue's phases rows where
-// the caller read them, nil for none, which the hold then reads only where it would hold a worker
-// (holdOf), and addresses the worker from.
+// wait sends the hold, and sends the ask where the asked role has a live launch (resumePushes).
+// A worker that pushes nothing, the reviewer, is held as ever, as mergeForward holds it. workers
+// is the issue's phases rows where the caller read them, nil for none, which the hold then reads
+// only where it would hold a worker (holdOf), and addresses the worker from.
 func (e *Engine) holdStartedWorker(ctx context.Context, tx pgx.Tx, issue record.Issue, pr *record.PullRequest, workers *stepWorkers) error {
 	if pr == nil {
 		return nil

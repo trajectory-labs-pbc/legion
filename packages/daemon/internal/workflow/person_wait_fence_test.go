@@ -103,10 +103,10 @@ func TestARowQueuedBeforeThePersonsWaitEndsUndelivered(t *testing.T) {
 
 // While the tree waits on a person, a worker the daemon relaunches while another role's merge
 // forward is owed is not held (holdStartedWorker): the hold names a merge the wait keeps anyone
-// from making, and the end of the wait sends the ask and the hold together (resumePushes). On the
-// default steps the implementer is asked in testing and the tester held; the question opens; the
-// ready of the tester's launch 2 queues no hold and logs one held line naming the question. The
-// control, with no question open, holds the tester again.
+// from making, and the end of the wait sends the hold, and sends the ask where the asked role has
+// a live launch (resumePushes). On the default steps the implementer is asked in testing and the
+// tester held; the question opens; the ready of the tester's launch 2 queues no hold and logs one
+// held line naming the question. The control, with no question open, holds the tester again.
 func TestAPersonsWaitHoldsNoWorkerForAMergeForward(t *testing.T) {
 	t.Parallel()
 	for _, waits := range []bool{true, false} {
