@@ -252,6 +252,8 @@ describe("below 1280 px, upstream's 44 px floor", () => {
   const UPSTREAM = parseCss(readFileSync(join(UPSTREAM_WEB, "styles.css"), "utf8")).declarations;
   const FRAME = parseCss(FRAME_CSS).declarations;
   const COMPACT = `@media ${COMPACT_VIEWPORT_QUERY}`;
+  /** Upstream's floor holds only where a pointer of the device is coarse. */
+  const FLOOR = `${COMPACT} and (any-pointer: coarse)`;
 
   /** The specificity of the heaviest selector in `media` that sets `element`'s min-height; -1
    *  with none. */
@@ -283,10 +285,20 @@ describe("below 1280 px, upstream's 44 px floor", () => {
     ["a button in the navigation", "data-slot", "nav-surface", "button"],
     ["a link in the panel's top row", "data-testid", "panel-header", "a"],
     ["a button in the panel's top row", "data-testid", "panel-header", "button"],
-  ])("under a mouse, gives way to %s", (_name, attribute, value, tag) => {
+    ["a link in the Inbox's reading pane", "data-inbox-pane", "", "a"],
+    ["a button in the Inbox's reading pane", "data-inbox-pane", "", "button"],
+  ])("under a mouse beside a touch screen, gives way to %s", (_name, attribute, value, tag) => {
     const add = sheetAt(1024, "");
     const element = add(tag, { role: "menuitem" }, add("div", { [attribute]: value }));
-    const floor = heaviest(UPSTREAM, COMPACT, element);
+    const floor = heaviest(UPSTREAM, FLOOR, element);
+    expect(floor).toBeGreaterThan(-1);
+    const own = heaviest(FRAME, `${COMPACT} and (pointer: fine)`, element);
+    expect(own).toBeGreaterThanOrEqual(floor);
+  });
+
+  test("under a mouse beside a touch screen, gives way to a list row's button", () => {
+    const element = sheetAt(1024, "")("button", { "data-slot": "list-row-content" });
+    const floor = heaviest(UPSTREAM, FLOOR, element);
     expect(floor).toBeGreaterThan(-1);
     const own = heaviest(FRAME, `${COMPACT} and (pointer: fine)`, element);
     expect(own).toBeGreaterThanOrEqual(floor);
