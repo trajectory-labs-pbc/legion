@@ -97,7 +97,7 @@ export function RecordFacts({
             </Heading>
             <blockquote
               className={textVariants({
-                className: "mt-1 border-l-2 border-border pl-3 whitespace-pre-wrap",
+                className: "mt-1 border-l border-border pl-3 whitespace-pre-wrap",
               })}
             >
               {record.reason}
