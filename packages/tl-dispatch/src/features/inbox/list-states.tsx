@@ -66,7 +66,7 @@ export type HeldRead<T> =
 
 /**
  * The list's read as the list shows it. A loading list draws nothing for 200 ms, then its
- * skeleton, held as rule ES4 says; the read stays loading while the skeleton is held, so what
+ * skeleton, held as rule ES7 says; the read stays loading while the skeleton is held, so what
  * reads the list, such as the reading pane's selection, sees no row the list has not drawn.
  */
 export function useHeldInboxList<T>(read: Read<T>): HeldRead<T> {

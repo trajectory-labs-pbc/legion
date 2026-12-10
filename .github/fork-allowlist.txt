@@ -83,14 +83,9 @@ packages/daemon/internal/prompts/roles/merger.md
 packages/daemon/internal/record/record.go
 packages/daemon/internal/record/store.go
 packages/daemon/internal/record/store_test.go
-packages/daemon/internal/store/migration_20261201223437_test.go
-packages/daemon/internal/store/migration_20261201223438_test.go
-packages/daemon/internal/store/migration_20261202160500_test.go
 packages/daemon/internal/store/migration_20261208120000_test.go
 packages/daemon/internal/store/migration_upgrade_from_main_test.go
 packages/daemon/internal/store/migrations/20261208120000_pull_request_held_checks.up.sql
-packages/daemon/internal/store/store_test.go
-packages/daemon/internal/store/verifying_schema_test.go
 packages/daemon/internal/textcheck/held_checks_way_back_doc_test.go
 packages/daemon/internal/textcheck/person_wait_skill_statements_test.go
 packages/daemon/internal/textcheck/pull_request_readers_test.go

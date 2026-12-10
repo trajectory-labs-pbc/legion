@@ -13,7 +13,7 @@
 // Beside it: a Tab walk over each region but those with `tabStops: "skip"`, with the same scope,
 // in light and in dark, that goes round the page back to its first stop and finds FO1's outline at
 // every stop in the region; and the width check, which reads each page in `forkPages` and in
-// `signedOutRegions` as FR4's Check says. The walk reads the marks as the scan does: an element
+// `signedOutRegions` at the widths FR4 names. The walk reads the marks as the scan does: an element
 // is upstream's when its nearest mark is a `data-upstream-view` one, and the fork's under a nearer
 // `data-fork-view` mark or under none.
 // It also probes the pointer target of each small control on the machine login page (PT2).
@@ -298,7 +298,7 @@ async function hideLeftOut(page: Page, region: Region): Promise<void> {
 
 /** Each box that scrolls (`overflow-x: auto` or `scroll`) or clips with `overflow-x: clip`
  *  content wider than itself. A box whose `overflow-x` is `hidden`, as cut text (`truncate`) is,
- *  is not read. FR4 lets a table's, a board's or a code block's own box, and a field, be wider
+ *  is not read. FR4 and FR19 let a table's, a board's or a code block's own box, and a field, be wider
  *  inside; the pages read here draw only a table and fields: packages/ui's Table scrolls a table
  *  wider than its column in its own box, and Chrome clips (`input`) or scrolls (`textarea`) a
  *  field around its own value. */
@@ -640,15 +640,15 @@ test("content wider than the window fails the width check at each width", async 
   }
 });
 
-// The pointer targets (PT2); `targetFaults` says what breaks one. The four slots are PT2's controls
-// other than IE1's glyphs; the app draws two today: cut text, and a sign-in's consent checkboxes.
+// The pointer targets (PT2); `targetFaults` says what breaks one. The four slots are PT2's controls;
+// the app draws two today: cut text, and a sign-in's consent checkboxes.
 const SMALL_CONTROLS = [
   '[data-slot="checkbox"]',
   '[data-slot="radio-group-item"]',
   '[data-slot="slider-thumb"]',
   'button[data-slot="truncated-text"]',
 ].join(", ");
-/** The side of a small control's square, and the height of cut text's band (PT2). */
+/** The side of a small control's square, and the height of cut text's band (PT3). */
 const TARGET = 24;
 const NATIVE_CONTROLS = "button, input, select, textarea, summary";
 /** Every control a pointer can use: a link, a native control, an element with one of these roles,
@@ -671,7 +671,7 @@ const CONTROLS = [
   "[role=treeitem]",
   '[tabindex]:not([tabindex="-1"])',
 ].join(", ");
-/** PT2's holders (keyboard-and-feedback.md). An option is none: it holds no control. HTML lets a
+/** PT5's holders (keyboard-and-feedback.md). An option is none: it holds no control (PT7). HTML lets a
  *  `button` take the link or tree row role, not the row, region, group or tab panel role, so
  *  those four, like a focusable element with no role, hold only on an element with no native
  *  control tag. */
@@ -719,7 +719,7 @@ async function machineLoginRows(
 const cutRows = (page: Page) =>
   machineLoginRows(page, [cutLogin("cred-cut-1"), cutLogin("cred-cut-2")], 2);
 
-/** What breaks PT2 at `control`. `misses`: each probe of its target, a 5 by 5 grid from edge to
+/** What breaks PT2 to PT6 at `control`. `misses`: each probe of its target, a 5 by 5 grid from edge to
  *  edge, that the pointer does not reach it at. `meets`: each control that holds it and is not in
  *  HOLDERS, drawn or not, visible or not, and each other control that does not hold it whose
  *  target meets its target. Left out: what the control holds, an element 1 px or less on a side
@@ -731,8 +731,8 @@ async function targetFaults(control: Locator): Promise<{ misses: string[]; meets
   await control.scrollIntoViewIfNeeded();
   return control.evaluate(
     (element, { controls, holders, small, side }) => {
-      // A small control's target is its square, or for cut text the band PT2 names, as wide as
-      // the text. Below 1280 px upstream's floor makes that button 44 px tall, but its target, for
+      // A small control's target is its square, or for cut text the band PT3 names, as wide as
+      // the text. Upstream's touch floor makes that button 44 px tall, but its target, for
       // misses and meets alike, stays the 24 px band. Any other control's target, and a control
       // not drawn, is its box.
       const drawn = (box: DOMRect) => box.width > 1 && box.height > 1;
@@ -762,8 +762,8 @@ async function targetFaults(control: Locator): Promise<{ misses: string[]; meets
         })
       );
       const slider = element.closest('[data-slot="slider"]');
-      // Base UI gives its hidden inputs a 1 px box, but below 1280 px upstream's stylesheet floors
-      // an input at 44 px, so the drawn test alone does not drop them. Only an input: a visible
+      // Base UI gives its hidden inputs a 1 px box, but upstream's touch floor makes an input
+      // 44 px, so the drawn test alone does not drop them. Only an input: a visible
       // button can carry the same two attributes.
       const others = document.querySelectorAll(
         `:is(${controls}, ${small}):not(input[aria-hidden="true"][tabindex="-1"])`
@@ -868,17 +868,23 @@ test('a control whose box sits in a small control\'s target meets it, unless it 
   });
 });
 
-test("Base UI's hidden input meets no target, even at upstream's 44 px floor", async ({ page }) => {
-  await page.setViewportSize({ width: 1000, height: 720 });
-  const control = (await cutRows(page)).first();
-  await drawBelow(
-    control,
-    -EDGE + 1,
-    '<input aria-hidden="true" tabindex="-1" style="position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%)">'
-  );
-  const input = page.locator('input[aria-hidden="true"]').last();
-  expect(await input.evaluate((at) => [at.clientWidth, at.clientHeight])).toEqual([44, 44]);
-  expect(await targetFaults(control)).toEqual({ misses: [], meets: [] });
+test.describe("with touch", () => {
+  test.use({ hasTouch: true });
+
+  test("Base UI's hidden input meets no target, even at upstream's 44 px floor", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1000, height: 720 });
+    const control = (await cutRows(page)).first();
+    await drawBelow(
+      control,
+      -EDGE + 1,
+      '<input aria-hidden="true" tabindex="-1" style="position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%)">'
+    );
+    const input = page.locator('input[aria-hidden="true"]').last();
+    expect(await input.evaluate((at) => [at.clientWidth, at.clientHeight])).toEqual([44, 44]);
+    expect(await targetFaults(control)).toEqual({ misses: [], meets: [] });
+  });
 });
 
 test('an element at tabindex="-1" that is no link and no native control meets a small control\'s target only by its role', async ({
@@ -914,7 +920,7 @@ test("a region, a group, a tab panel, a link, a tree row or a grid row holds a s
 }) => {
   const checkbox = '<span data-slot="checkbox" role="checkbox" aria-checked="false"></span>';
   // Each case is a holder (`null`) or the start of the meet it must report. An option holds no
-  // control (PT2). The first button, the summary and the select sit at tabindex 0, and the next
+  // control (PT7). The first button, the summary and the select sit at tabindex 0, and the next
   // two buttons have the group and row roles, so only the native-control guard in HOLDERS keeps
   // each from being a holder. The last two `role="button"` divs, one not drawn and one not
   // visible, show that a control holding one is judged before the drawn and visibility skips.

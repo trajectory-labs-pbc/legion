@@ -22,6 +22,12 @@ const ZERO = /^0(px)?$/;
 export const colouredLeft = (property: string, value: string) =>
   (LEFT_SHORTHAND.test(property) || LEFT_COLOUR.test(property)) && colouredEdge(property, value);
 
+/** Whether a left edge is wider than one border, as `border-l-2` draws, whatever its colour. */
+export const wideLeft = (property: string, value: string) =>
+  LEFT_WIDTH.test(property) &&
+  !ZERO.test(value) &&
+  !/^(var\(--border-width\)|1px|thin)$/.test(value);
+
 /** Whether an edge's colour, or a border shorthand's, is other than a neutral border or none. A
  *  shorthand's `*-width` token is its width, as `var(--border-width)` is. */
 function colouredEdge(property: string, value: string): boolean {

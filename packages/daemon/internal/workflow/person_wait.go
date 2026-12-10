@@ -199,18 +199,28 @@ func (e *Engine) resumePushes(ctx context.Context, tx pgx.Tx, root record.Issue,
 		brought = append(brought, issue.Key)
 		asked, owed := record.OwedMergeForward(pr, record.StandsAt(issue))
 		if owed {
-			launch, err := e.launchOf(ctx, tx, issue, asked.Asked())
+			// The ask goes to the claim of the worker on the asked role's step (record.WorkerClaim),
+			// as a launch's ready sends it (askAgainAtLaunch), read once for the ask and the hold.
+			workers, err := e.workersOf(ctx, tx, issue)
 			if err != nil {
 				return err
 			}
-			sent, err := askAgain(ctx, e.store, tx, hold, issue, asked.Asked(), launch, e.now())
+			token, err := workers.of(asked.Asked())
+			if err != nil {
+				return err
+			}
+			launch, err := e.tokenLaunch(ctx, tx, token)
+			if err != nil {
+				return err
+			}
+			sent, err := askAgain(ctx, e.store, tx, hold, issue, asked.Asked(), token, launch, e.now(), &workers)
 			if err != nil {
 				return err
 			}
 			// The wait held the hold of a worker that pushes (holdStartedWorker), and the reviewer,
 			// which pushes nothing, was held as the ask was recorded (mergeForward).
 			if worker, holds := heldWorker(issue, pr); holds && pushesTo(worker) {
-				if err := e.holdStartedWorker(ctx, tx, issue, &pr); err != nil {
+				if err := e.holdStartedWorker(ctx, tx, issue, &pr, &workers); err != nil {
 					return err
 				}
 			}
@@ -358,15 +368,6 @@ func (e *Engine) tellMissedWaitEndAt(ctx context.Context, tx pgx.Tx, repo string
 		return err
 	}
 	return e.tellMissedWaitEnd(ctx, tx, *issue, pr)
-}
-
-// launchOf is the launch of issue's role claim as the claim store holds it (tokenLaunch).
-func (e *Engine) launchOf(ctx context.Context, tx pgx.Tx, issue record.Issue, role claim.Role) (uint64, error) {
-	token, err := stepClaim(issue, issue.Key, role)
-	if err != nil {
-		return 0, err
-	}
-	return e.tokenLaunch(ctx, tx, token)
 }
 
 // tokenLaunch is the launch of the claim of token as the claim store holds it

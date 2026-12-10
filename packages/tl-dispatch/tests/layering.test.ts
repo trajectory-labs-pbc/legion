@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { filesUnder, type SourceFile } from "@legion/ui/test/source";
+import { join, posix } from "node:path";
+import { filesUnder, type SourceFile, TEST } from "@legion/ui/test/source";
 import {
   againstBreaks,
   eagerProblems,
@@ -22,11 +22,50 @@ const rulesOf = (files: SourceFile[]) =>
 
 const file = (path: string, text = "export {};"): SourceFile => ({ path, text });
 
+/** The tests of a feature or a part that mock a module of `src/data`: the data layer's seams are
+ *  its fakes, and a module mock outlives its file. */
+const dataMocks = (files: readonly SourceFile[]) =>
+  files
+    .filter(
+      ({ path, text }) =>
+        TEST.test(path) &&
+        /^src\/(features|parts)\//.test(path) &&
+        [...text.matchAll(/mock\.module\(\s*["'`]([^"'`]+)/g)].some(
+          ([, spec = ""]) =>
+            /^@\/data(\/|$)/.test(spec) ||
+            /^src\/data(\/|$)/.test(posix.join(posix.dirname(path), spec))
+        )
+    )
+    .map((mock) => mock.path);
+
+const FILES = layeringFiles();
+
 describe("layers", () => {
   test("each import of the app and its tests that breaks a rule is in today's breaks", () => {
-    const { unlisted, stale } = againstBreaks(layerViolations(layeringFiles()), BREAKS);
+    const { unlisted, stale } = againstBreaks(layerViolations(FILES), BREAKS);
     expect(unlisted).toEqual([]);
     expect(stale).toEqual([]);
+  });
+
+  test("no test of a feature or a part mocks a module of the data layer", () => {
+    expect(dataMocks(FILES)).toEqual([]);
+    const mock = (spec: string) => `mock.module("${spec}", () => ({}));`;
+    expect(
+      dataMocks([
+        file("src/features/inbox/list.test.tsx", mock("@/data/inbox/list")),
+        file("src/parts/flags/flagged.test.tsx", mock("../../data/session")),
+        file("src/parts/flags/index.test.tsx", mock("../../data")),
+        file("src/features/inbox/all.test.tsx", mock("@/data")),
+        file("src/data/inbox/list.test.ts", mock("@/data/session")),
+        file("src/features/inbox/view.test.tsx", mock("react-router-dom")),
+        file("src/features/inbox/list.tsx", mock("@/data/inbox/list")),
+      ])
+    ).toEqual([
+      "src/features/inbox/list.test.tsx",
+      "src/parts/flags/flagged.test.tsx",
+      "src/parts/flags/index.test.tsx",
+      "src/features/inbox/all.test.tsx",
+    ]);
   });
 
   test("no file of e2e/ or scripts/ loads upstream's app", () => {
@@ -37,7 +76,7 @@ describe("layers", () => {
   });
 
   test("each page EAGER names exists and its route imports it statically, with a reason", () => {
-    expect(eagerProblems(layeringFiles(), EAGER)).toEqual([]);
+    expect(eagerProblems(FILES, EAGER)).toEqual([]);
   });
 
   test("an EAGER entry fails without a file, a reason or its route's static import", () => {

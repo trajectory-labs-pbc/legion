@@ -786,6 +786,13 @@ const REFUSED: readonly RefusedControl[] = [
   ["tsx", '<p className="md:-mx-[3px]">', "spacing scale"],
   ["tsx", "<button>x</button>", "no `<button>`"],
   ["tsx", "<select />", "no `<button>`"],
+  ["tsx", '<p className="border-l-2 border-border">', "one border wide"],
+  ["tsx", '<p className="border-s-4 border-border">', "one border wide"],
+  ["tsx", '<p className="border-l-[3px] border-border">', "one border wide"],
+  ["tsx", '<p className="border-x-4 border-border">', "one border wide"],
+  ["tsx", '<input className="focus-visible:border-primary" />', "focus token"],
+  ["tsx", "<div onKeyDown={go} />", "a key press"],
+  ["ts", 'document.addEventListener("keydown", go);', "a key press"],
 ];
 
 const ALLOWED: readonly AllowedControl[] = [
@@ -865,14 +872,14 @@ const ALLOWED: readonly AllowedControl[] = [
   // A stylesheet answers upstream's markup, so it may set type; a class may not.
   ["css", ".x { font-size: 13px; font-weight: 500; }"],
   // A left edge in the neutral colour, a whole box in a colour, and a left edge of no width.
-  ["tsx", '<p className="border-l-2 border-border border-l-transparent">'],
+  ["tsx", '<p className="border-l border-border border-l-transparent">'],
   ["tsx", '<p className="border border-primary">'],
   ["tsx", '<p className="border-l-0 border-primary">'],
   // An important declaration beats a normal one for the same edge: `!border-l-0` takes the
   // width away, `!border-l-transparent` the colour, and `transparent !important` every colour.
   ["tsx", '<p className="border !border-l-0 border-primary">'],
-  ["tsx", '<p className="border-l-4 !border-l-0 border-primary">'],
-  ["tsx", '<p className="border-l-4 !border-l-transparent border-primary">'],
+  ["tsx", '<p className="border-l !border-l-0 border-primary">'],
+  ["tsx", '<p className="border-l !border-l-transparent border-primary">'],
   ["css", ".row { border: 1px solid var(--primary); border-left-width: 0 !important; }"],
   ["css", ".a { border-left-width: 4px; border-color: transparent !important; }"],
   [
@@ -889,7 +896,7 @@ const ALLOWED: readonly AllowedControl[] = [
     "css",
     ".row { border-left-width: 4px; border-color: var(--primary); border-left-color: var(--border); }",
   ],
-  ["tsx", '<p className="border-l-4 !border-l-border !border-primary">'],
+  ["tsx", '<p className="border-l !border-l-border !border-primary">'],
   [
     "css",
     ".a { border-left-width: 4px; border-color: var(--primary) !important; border-left-color: var(--border) !important; }",
@@ -908,7 +915,7 @@ const ALLOWED: readonly AllowedControl[] = [
   ["tsx", '<p className="in-[.group]:!border-l-0">'],
   // A `border` shorthand that beats a left width gives every edge one width: Tailwind puts an
   // arbitrary `border` after its variant's utilities, and a stylesheet's later declaration wins.
-  ["tsx", 'const ROW = "border-l-4 [border:solid_var(--primary)]";'],
+  ["tsx", 'const ROW = "border-l [border:solid_var(--primary)]";'],
   ["css", ".a { border-left-width: 4px; border: 1px solid var(--primary); }"],
   [
     "css",
@@ -916,17 +923,17 @@ const ALLOWED: readonly AllowedControl[] = [
   ],
   // Dividers between children, a coloured box whose left edge is neutral, a neutral shorthand.
   ["tsx", '<div className="flex divide-x border border-primary">'],
-  ["tsx", '<div className="flex divide-y divide-primary border-l-2 border-border">'],
-  ["tsx", '<p className="border-l-4 border-primary border-l-border">'],
-  ["tsx", '<p className={cn("border-l-2", on && "border-border")} />'],
+  ["tsx", '<div className="flex divide-y divide-primary border-l border-border">'],
+  ["tsx", '<p className="border-l border-primary border-l-border">'],
+  ["tsx", '<p className={cn("border-l", on && "border-border")} />'],
   ["css", ".row { border-left: 1px solid var(--border); }"],
   // A neutral left edge, half of an element's classes in a constant, the theme's width token in a
   // shorthand, a coloured whole box, and a neutral left colour of the width's own variant.
-  ["tsx", '<p className="border-l-2 border-border">'],
-  ["tsx", 'const EDGE = "border-l-2";'],
+  ["tsx", '<p className="border-l border-border">'],
+  ["tsx", 'const EDGE = "border-l";'],
   ["css", ".row { border-left: var(--border-width) solid var(--border); }"],
   ["css", ".box { border-width: var(--border-width); border-color: var(--primary); }"],
-  ["tsx", '<p className="md:border-l-4 md:border-l-border border-primary">'],
+  ["tsx", '<p className="md:border-l md:border-l-border border-primary">'],
   // A tab parts a left shorthand's tokens, so its zero width is read.
   ["css", ".r { border-color: var(--primary); border-left: 0\tsolid; }"],
   // A later neutral box colour sets the left edge too, as CSS has it.
@@ -940,27 +947,26 @@ const ALLOWED: readonly AllowedControl[] = [
   // A left shorthand with no style draws no edge.
   ["css", ".r { border-color: var(--primary); border-left: 4px; }"],
   // A reset outside any condition counts.
-  ["tsx", '<p className={cn("border-l-4 border-primary", c && "pl-2", "!border-l-0")} />'],
+  ["tsx", '<p className={cn("border-l border-primary", c && "pl-2", "!border-l-0")} />'],
   // A string constant gives all its words.
-  ["tsx", 'const OFF = "!border-l-0";\n<p className={cn("border-l-4 border-primary", OFF)} />;'],
+  ["tsx", 'const OFF = "!border-l-0";\n<p className={cn("border-l border-primary", OFF)} />;'],
   [
     "tsx",
-    'const OFF = "!border-l-0" as const;\n<p className={cn("border-l-4 border-primary", OFF)} />;',
+    'const OFF = "!border-l-0" as const;\n<p className={cn("border-l border-primary", OFF)} />;',
   ],
   // An array that `cn()` takes whole gives every value.
-  ["tsx", '<p className={cn(["border-l-4 border-primary", "!border-l-0"])} />'],
+  ["tsx", '<p className={cn(["border-l border-primary", "!border-l-0"])} />'],
   // A class call inside a class call adds what it holds.
-  [
-    "tsx",
-    'const OFF = "!border-l-0";\n<p className={cn("border-l-4 border-primary", cn(OFF))} />;',
-  ],
+  ["tsx", 'const OFF = "!border-l-0";\n<p className={cn("border-l border-primary", cn(OFF))} />;'],
   // Parentheses, `as`, `<T>`, `satisfies` and `!` add what they hold.
-  ["tsx", '<p className={cn("border-l-4 border-primary", ("!border-l-0"))} />;'],
-  ["tsx", '<p className={cn("border-l-4 border-primary", "!border-l-0" as const)} />;'],
-  ["tsx", '<p className={cn("border-l-4 border-primary", "!border-l-0" satisfies string)} />;'],
-  ["ts", 'cn("border-l-4 border-primary", <string>"!border-l-0");'],
-  ["tsx", 'const OFF = "!border-l-0";\n<p className={cn("border-l-4 border-primary", OFF!)} />;'],
-  ["jsx", 'const OFF = "!border-l-0";\n<p className={cn("border-l-4 border-primary", OFF)} />;'],
+  ["tsx", '<p className={cn("border-l border-primary", ("!border-l-0"))} />;'],
+  ["tsx", '<p className={cn("border-l border-primary", "!border-l-0" as const)} />;'],
+  ["tsx", '<p className={cn("border-l border-primary", "!border-l-0" satisfies string)} />;'],
+  ["ts", 'cn("border-l border-primary", <string>"!border-l-0");'],
+  ["tsx", 'const OFF = "!border-l-0";\n<p className={cn("border-l border-primary", OFF!)} />;'],
+  ["jsx", 'const OFF = "!border-l-0";\n<p className={cn("border-l border-primary", OFF)} />;'],
+  // A left edge one border wide, and the children's edges `divide-x` draws.
+  ["tsx", '<div className="divide-x border-l border-border">'],
 ];
 
 /** Controls whose path decides: each file, its text, and the rules it breaks, none if allowed. */

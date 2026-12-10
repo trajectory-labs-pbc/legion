@@ -53,7 +53,7 @@ describe("CompactHeader", () => {
     const header = mount(
       <CompactHeader navigationOpen={false} onInbox onOpenNavigation={() => {}} />
     ).querySelector("header");
-    expect(header?.className).toContain("h-11");
+    expect(header?.className).toContain("h-bar");
     expect(header?.className).not.toContain("wrap");
   });
 

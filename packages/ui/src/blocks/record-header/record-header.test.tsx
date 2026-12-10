@@ -22,7 +22,7 @@ describe("RecordHeader", () => {
     );
     const header = container.querySelector("header");
     const bar = header?.firstElementChild;
-    expect(classes(bar)).toEqual(expect.arrayContaining(["h-11", "border-b"]));
+    expect(classes(bar)).toEqual(expect.arrayContaining(["h-bar", "border-b"]));
     expect(bar?.textContent).toBe("MachinesMore");
     expect(classes(screen.getByRole("button", { name: "More" }).parentElement)).toContain(
       "ml-auto"
@@ -37,8 +37,8 @@ describe("RecordHeader", () => {
       <RecordHeader end={<button type="button">More</button>} title="planner" />
     );
     const header = container.querySelector("header");
-    expect(classes(header)).toEqual(expect.arrayContaining(["min-h-11", "border-b"]));
-    expect(classes(header)).not.toContain("h-11");
+    expect(classes(header)).toEqual(expect.arrayContaining(["min-h-bar", "border-b"]));
+    expect(classes(header)).not.toContain("h-bar");
     expect(header?.children).toHaveLength(2);
     expect(header?.firstElementChild?.contains(screen.getByRole("heading", { level: 1 }))).toBe(
       true
