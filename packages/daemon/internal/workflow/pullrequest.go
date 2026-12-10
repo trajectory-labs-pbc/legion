@@ -41,11 +41,11 @@ import (
 // fourth record what reached a merge forward's ask: the launch it was last told
 // (record.MergeForward.SentLaunch: recordAskEnd, from MergeForwardAskEnded), which the daemon's
 // outbox executor writes at the delivered end of an ask's row, and the first row of an ask queued
-// (record.MergeForward.Unsent: queueAsk), which clears the mark of an ask no row of which was ever
-// queued. Each writes with record.Store.PutPullRequest and no engine, and each changes the merge
-// forward alone, a field the test below leaves out. A new write site that only records a read or a
-// delivery belongs with those four; every write that changes what the record knows of the pull
-// request belongs here.
+// (record.MergeForward.Unsent: markAskSent, from queueAsk), which clears the mark of an ask no row
+// of which was ever queued. Each writes with record.Store.PutPullRequest and no engine, and each
+// changes the merge forward alone, a field the test below leaves out. A new write site that only
+// records a read or a delivery belongs with those four; every write that changes what the record
+// knows of the pull request belongs here.
 //
 // The row the write replaces is read first, by its own key in the caller's transaction
 // (record.Store.PullRequestRowOnBranch), so the test has both sides. That read is the cost of

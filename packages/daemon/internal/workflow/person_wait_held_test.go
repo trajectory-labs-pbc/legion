@@ -651,3 +651,44 @@ func TestAWaitEndedByTheGateResetIsToldAtTheNextSettlementOrReady(t *testing.T) 
 		})
 	}
 }
+
+// The re-send of a conflict notice at a launch's ready (tellConflictAgain) decides by the role the
+// notice is for, as the executor's fence does (holdsNotice), never by the slot of the claim on that
+// role's step, which can name another agent (record.WorkerClaim). The reviewer's notice, delivered
+// to the tester's claim on the reviewer's step, is sent again to that claim's next launch while the
+// tree waits on a person: the reviewer pushes nothing. The implementer's notice, delivered to the
+// reviewer's claim on the implementer's step before the wait, is not sent again while the tree
+// waits: the implementer pushes, and the end of the wait tells it (resumePushes).
+func TestTheResendOfAConflictNoticeAtALaunchReadsTheRecipientsRole(t *testing.T) {
+	t.Parallel()
+	green := &record.BaseRules{Required: []string{"ci"}}
+	t.Run("the reviewer's step worked by the tester's claim: sent again during the wait", func(t *testing.T) {
+		t.Parallel()
+		pool := seedConflictIssue(t, phase.Reviewing, PhaseStatus(phase.Reviewing), settledGreen("ci"))
+		worker := acceptAgentToken(t, "tester")
+		acceptStepWorkedBy(t, pool, claim.RoleReviewer, worker, 3)
+		waitsOnThePerson(t, pool)
+		confirmsConflict(t, pool, green)
+		conflictNoticeRowDelivered(t, pool, readsAfter(2*conflictConfirmWait))
+		applyRefusingNothing(t, pool, readsAfter(3*conflictConfirmWait), intake.ClaimReady{Issue: "LEGION-208",
+			Role: claim.RoleReviewer, Launch: 2})
+		if notices := conflictNotices(t, pool); !reflect.DeepEqual(notices, []string{string(worker)}) {
+			t.Fatalf("conflict notices to %v after the reviewer's launch 2 is ready while the tree waits on a person, want one to %s: the reviewer pushes nothing",
+				notices, worker)
+		}
+	})
+	t.Run("the implementer's step worked by the reviewer's claim: not sent again during the wait", func(t *testing.T) {
+		t.Parallel()
+		pool := seedConflictIssue(t, phase.Implementing, "in_progress", settledGreen("ci"))
+		worker := acceptAgentToken(t, "reviewer")
+		acceptStepWorkedBy(t, pool, claim.RoleImplementer, worker, 1)
+		confirmsConflict(t, pool, green)
+		conflictNoticeRowDelivered(t, pool, readsAfter(2*conflictConfirmWait))
+		waitsOnThePerson(t, pool)
+		applyRefusingNothing(t, pool, readsAfter(3*conflictConfirmWait), implementerReady(2))
+		if notices := conflictNotices(t, pool); len(notices) != 0 {
+			t.Fatalf("conflict notices to %v after the implementer's launch 2 is ready while the tree waits on a person, want none: the implementer pushes",
+				notices)
+		}
+	})
+}

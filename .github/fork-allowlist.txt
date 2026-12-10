@@ -89,6 +89,7 @@ packages/daemon/internal/store/migrations/20261208120000_pull_request_held_check
 packages/daemon/internal/textcheck/held_checks_way_back_doc_test.go
 packages/daemon/internal/textcheck/person_wait_skill_statements_test.go
 packages/daemon/internal/textcheck/pull_request_readers_test.go
+packages/daemon/internal/textcheck/role_for_readers_test.go
 packages/daemon/internal/workflow/ask_mirror.go
 packages/daemon/internal/workflow/catch_up.go
 packages/daemon/internal/workflow/conflict_notice.go
@@ -99,6 +100,7 @@ packages/daemon/internal/workflow/merge_forward.go
 packages/daemon/internal/workflow/merge_forward_sent_launch_test.go
 packages/daemon/internal/workflow/merge_forward_task_rows_test.go
 packages/daemon/internal/workflow/person_wait.go
+packages/daemon/internal/workflow/person_wait_e8_accept_test.go
 packages/daemon/internal/workflow/person_wait_end_test.go
 packages/daemon/internal/workflow/person_wait_fence_test.go
 packages/daemon/internal/workflow/person_wait_held_test.go
