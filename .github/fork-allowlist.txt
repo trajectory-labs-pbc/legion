@@ -100,11 +100,11 @@ packages/daemon/internal/workflow/merge_forward.go
 packages/daemon/internal/workflow/merge_forward_sent_launch_test.go
 packages/daemon/internal/workflow/merge_forward_task_rows_test.go
 packages/daemon/internal/workflow/person_wait.go
-packages/daemon/internal/workflow/person_wait_e8_accept_test.go
 packages/daemon/internal/workflow/person_wait_end_test.go
 packages/daemon/internal/workflow/person_wait_fence_test.go
 packages/daemon/internal/workflow/person_wait_held_test.go
 packages/daemon/internal/workflow/person_wait_settlement_end_test.go
+packages/daemon/internal/workflow/person_wait_step_claim_test.go
 packages/daemon/internal/workflow/person_wait_test.go
 packages/daemon/internal/workflow/person_wait_unsent_ask_test.go
 packages/daemon/internal/workflow/person_wait_withdraw_test.go

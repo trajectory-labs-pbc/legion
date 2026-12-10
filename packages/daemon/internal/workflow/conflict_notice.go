@@ -112,7 +112,8 @@ func ConflictNoticeAt(ctx context.Context, records record.Store, tx pgx.Tx, hold
 // for: the worker of that phase (RoleFor), or the architect where the phase has none or is the
 // architect's own. The notice is addressed to the claim on that role's step (addressRoles,
 // record.WorkerClaim), whose token can name another agent (`…-tester` on the reviewer's step, or
-// `…-reviewer-2`), so every decision about the notice reads this role, never the token's slot.
+// `…-reviewer-2`), so the hold of the notice (holdsNotice) reads this role, never the token's
+// slot.
 func conflictNoticeRole(at phase.Phase) claim.Role {
 	if role := RoleFor(at); role != "" && role != claim.RoleArchitect {
 		return role

@@ -17,9 +17,9 @@ import (
 	"github.com/sjawhar/legion/daemon/internal/supervise"
 )
 
-// acceptAgentToken is the claim token of LEGION-208's agent named agent (claim.AgentToken), which
-// can be no role (`implementer-2`).
-func acceptAgentToken(t *testing.T, agent string) claim.Token {
+// agentToken is the claim token of LEGION-208's agent named agent (claim.AgentToken), which can
+// be no role (`implementer-2`).
+func agentToken(t *testing.T, agent string) claim.Token {
 	t.Helper()
 	token, err := claim.AgentToken(wakeProjectToken(t), "LEGION-208", claim.Agent(agent))
 	if err != nil {
@@ -28,16 +28,16 @@ func acceptAgentToken(t *testing.T, agent string) claim.Token {
 	return token
 }
 
-// acceptStepWorkedBy records that role's step of LEGION-208 is worked by the claim token, as a plan's
+// stepWorkedBy records that role's step of LEGION-208 is worked by the claim token, as a plan's
 // step names the agent that runs it (record.WorkerClaim reads the row's claim while it runs a step).
-func acceptStepWorkedBy(t *testing.T, pool *pgxpool.Pool, role claim.Role, token claim.Token, place int) {
+func stepWorkedBy(t *testing.T, pool *pgxpool.Pool, role claim.Role, token claim.Token, place int) {
 	t.Helper()
 	seedPhase(t, pool, record.PhaseRow{Issue: "LEGION-208", Role: role, Claim: token, StepTask: "a", StepPlace: place, Entry: 1})
 }
 
-// acceptConflictNoticeDelivers is whether the executor's fence of the queued conflict notice
+// conflictNoticeFenceDelivers is whether the executor's fence of the queued conflict notice
 // (ConflictNoticeAt) lets the row deliver now.
-func acceptConflictNoticeDelivers(t *testing.T, pool *pgxpool.Pool) bool {
+func conflictNoticeFenceDelivers(t *testing.T, pool *pgxpool.Pool) bool {
 	t.Helper()
 	notice := queuedConflictNotice(t, pool)
 	var issue *record.Issue
@@ -51,13 +51,13 @@ func acceptConflictNoticeDelivers(t *testing.T, pool *pgxpool.Pool) bool {
 
 // The executor's fence of a conflict notice holds the notice by its recipient's role, as the
 // workflow decided it when it queued the row (tellConfirmedConflict, pushesTo), never by the slot
-// of the claim the row is addressed to: on main's claim model a role's step can be worked by
-// another agent's claim (record.WorkerClaim), whose token names that agent, not the role.
+// of the claim the row is addressed to: a role's step can be worked by another agent's claim
+// (record.WorkerClaim), whose token names that agent, not the role.
 //   - The reviewer, which pushes nothing, is told while the tree waits on a person, whichever
 //     claim works its step: the tester's (an agent of a key) or a second reviewer agent's.
 //   - The implementer, which pushes, is held while the tree waits even where the reviewer's claim
 //     works its step: a notice queued before the wait ends undelivered at the fence.
-func TestAcceptE8TheConflictNoticeFenceReadsTheRecipientsRoleNotTheClaimsSlot(t *testing.T) {
+func TestTheConflictNoticeFenceReadsTheRecipientsRoleNotTheClaimsSlot(t *testing.T) {
 	t.Parallel()
 	green := &record.BaseRules{Required: []string{"ci"}}
 	for _, tc := range []struct {
@@ -70,14 +70,14 @@ func TestAcceptE8TheConflictNoticeFenceReadsTheRecipientsRoleNotTheClaimsSlot(t 
 		t.Run(tc.name+": told during the wait", func(t *testing.T) {
 			t.Parallel()
 			pool := seedConflictIssue(t, phase.Reviewing, PhaseStatus(phase.Reviewing), settledGreen("ci"))
-			worker := acceptAgentToken(t, tc.agent)
-			acceptStepWorkedBy(t, pool, claim.RoleReviewer, worker, 3)
+			worker := agentToken(t, tc.agent)
+			stepWorkedBy(t, pool, claim.RoleReviewer, worker, 3)
 			waitsOnThePerson(t, pool)
 			confirmsConflict(t, pool, green)
 			if notices := conflictNotices(t, pool); !reflect.DeepEqual(notices, []string{string(worker)}) {
 				t.Fatalf("conflict notices to %v, want the one to the claim on the reviewer's step, %s", notices, worker)
 			}
-			if !acceptConflictNoticeDelivers(t, pool) {
+			if !conflictNoticeFenceDelivers(t, pool) {
 				t.Fatalf("the fence holds the reviewer's conflict notice to %s while the tree waits on a person, want it delivered: the reviewer pushes nothing", worker)
 			}
 		})
@@ -85,29 +85,28 @@ func TestAcceptE8TheConflictNoticeFenceReadsTheRecipientsRoleNotTheClaimsSlot(t 
 	t.Run("the implementer's step worked by the reviewer's claim: held at the fence", func(t *testing.T) {
 		t.Parallel()
 		pool := seedConflictIssue(t, phase.Implementing, "in_progress", settledGreen("ci"))
-		worker := acceptAgentToken(t, "reviewer")
-		acceptStepWorkedBy(t, pool, claim.RoleImplementer, worker, 1)
+		worker := agentToken(t, "reviewer")
+		stepWorkedBy(t, pool, claim.RoleImplementer, worker, 1)
 		confirmsConflict(t, pool, green)
 		if notices := conflictNotices(t, pool); !reflect.DeepEqual(notices, []string{string(worker)}) {
 			t.Fatalf("conflict notices to %v, want the one to the claim on the implementer's step, %s", notices, worker)
 		}
 		waitsOnThePerson(t, pool)
-		if acceptConflictNoticeDelivers(t, pool) {
+		if conflictNoticeFenceDelivers(t, pool) {
 			t.Fatalf("the fence delivers the implementer's conflict notice to %s while the tree waits on a person, want it held: the implementer pushes", worker)
 		}
 	})
 }
 
-// On main's claim model, a second implementer agent (`…-implementer-2`) that works the
-// implementer's step is held as the implementer's own claim is: during the wait the confirmed
-// conflict asks nobody, the red settlement tells it nothing, and its ready asks nothing again. The
-// wait's end sends the ask once and tells it the held settlement once; the implementer's own claim
-// is told nothing.
-func TestAcceptE8ASecondImplementerAgentIsHeldAndToldAtTheEnd(t *testing.T) {
+// A second implementer agent (`…-implementer-2`) that works the implementer's step is held as the
+// implementer's own claim is: during the wait the confirmed conflict asks nobody, the red
+// settlement tells it nothing, and its ready asks nothing again. The wait's end sends the ask once
+// and tells it the held settlement once; the implementer's own claim is told nothing.
+func TestASecondImplementerAgentIsHeldAndToldAtTheEnd(t *testing.T) {
 	t.Parallel()
 	pool := seedConflictIssue(t, phase.Implementing, "in_progress", settledGreen("lint"))
-	second := acceptAgentToken(t, "implementer-2")
-	acceptStepWorkedBy(t, pool, claim.RoleImplementer, second, 1)
+	second := agentToken(t, "implementer-2")
+	stepWorkedBy(t, pool, claim.RoleImplementer, second, 1)
 	if _, err := pool.Exec(t.Context(), `insert into claims (token, project, tree, issue, role, generation, session, session_file,
 		state, launch_failures, prompt_failures, prompt_retires, uncertain_streak)
 		values ($1, 'LEGION', 'LEGION-208', 'LEGION-208', 'implementer', 1, 'ses-implementer-2', '', 'working', 0, 0, 0, 0)`, string(second)); err != nil {
@@ -140,11 +139,11 @@ func TestAcceptE8ASecondImplementerAgentIsHeldAndToldAtTheEnd(t *testing.T) {
 	}
 }
 
-// On main's claim model, the move into merging asks the merger's launch the merge it owes
-// (askMergerAtEntry, through the merger's step claim). While the tree waits on a person the move
-// queues no ask; the wait's end sends it once to that launch. The control is the same move with no
-// question open, which asks at once.
-func TestAcceptE8TheMoveIntoMergingHoldsTheMergersAskDuringTheWait(t *testing.T) {
+// The move into merging asks the merger's launch the merge it owes (askMergerAtEntry, through the
+// merger's step claim). While the tree waits on a person the move queues no ask; the wait's end
+// sends it once to that launch. The control is the same move with no question open, which asks at
+// once.
+func TestTheMoveIntoMergingHoldsTheMergersAskDuringTheWait(t *testing.T) {
 	t.Parallel()
 	for _, waits := range []bool{true, false} {
 		name := "control: no question open"
@@ -172,18 +171,18 @@ func TestAcceptE8TheMoveIntoMergingHoldsTheMergersAskDuringTheWait(t *testing.T)
 // A released second implementer agent (`…-implementer-2`) that works the implementer's step is
 // woken by no settlement while the tree waits on a person, and is woken once at the wait's end
 // with the held settlement's task, with no role message beside it: the wake reads the step's claim
-// (wakeSettlementRoles, on main's workersOf), not the role's own token.
-func TestAcceptE8AReleasedSecondImplementerAgentIsWokenOnceAtTheWaitsEnd(t *testing.T) {
+// (wakeSettlementRoles, on workersOf), not the role's own token.
+func TestAReleasedSecondImplementerAgentIsWokenOnceAtTheWaitsEnd(t *testing.T) {
 	t.Parallel()
 	rig := newWakeRig(t)
-	second := acceptAgentToken(t, "implementer-2")
+	second := agentToken(t, "implementer-2")
 	if _, err := rig.pool.Exec(context.Background(), `insert into claims (token, project, tree, issue, role, generation,
 		session, session_file, state, suspended_by, serving_generation, launch_failures, prompt_failures, prompt_retires, uncertain_streak)
 		values ($1, $2, 'LEGION-208', 'LEGION-208', 'implementer', 1, 'session-implementer-2', '', 'suspended', 'released', $3, 0, 0, 0, 0)`,
 		string(second), wakeProjectToken(t), int64(wakeIssueGeneration)); err != nil {
 		t.Fatalf("seed the released second implementer agent: %v", err)
 	}
-	acceptStepWorkedBy(t, rig.pool, claim.RoleImplementer, second, 1)
+	stepWorkedBy(t, rig.pool, claim.RoleImplementer, second, 1)
 	waitsOnThePerson(t, rig.pool)
 	rig.apply("red during the wait", settlement("head1", "build"))
 	if starts := wakeStarts(t, rig.pool); len(starts) != 0 {
