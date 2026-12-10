@@ -732,7 +732,7 @@ async function targetFaults(control: Locator): Promise<{ misses: string[]; meets
   return control.evaluate(
     (element, { controls, holders, small, side }) => {
       // A small control's target is its square, or for cut text the band PT3 names, as wide as
-      // the text. Below 1280 px upstream's floor makes that button 44 px tall, but its target, for
+      // the text. Upstream's touch floor makes that button 44 px tall, but its target, for
       // misses and meets alike, stays the 24 px band. Any other control's target, and a control
       // not drawn, is its box.
       const drawn = (box: DOMRect) => box.width > 1 && box.height > 1;
@@ -762,8 +762,8 @@ async function targetFaults(control: Locator): Promise<{ misses: string[]; meets
         })
       );
       const slider = element.closest('[data-slot="slider"]');
-      // Base UI gives its hidden inputs a 1 px box, but below 1280 px upstream's stylesheet floors
-      // an input at 44 px, so the drawn test alone does not drop them. Only an input: a visible
+      // Base UI gives its hidden inputs a 1 px box, but upstream's touch floor makes an input
+      // 44 px, so the drawn test alone does not drop them. Only an input: a visible
       // button can carry the same two attributes.
       const others = document.querySelectorAll(
         `:is(${controls}, ${small}):not(input[aria-hidden="true"][tabindex="-1"])`
@@ -868,17 +868,23 @@ test('a control whose box sits in a small control\'s target meets it, unless it 
   });
 });
 
-test("Base UI's hidden input meets no target, even at upstream's 44 px floor", async ({ page }) => {
-  await page.setViewportSize({ width: 1000, height: 720 });
-  const control = (await cutRows(page)).first();
-  await drawBelow(
-    control,
-    -EDGE + 1,
-    '<input aria-hidden="true" tabindex="-1" style="position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%)">'
-  );
-  const input = page.locator('input[aria-hidden="true"]').last();
-  expect(await input.evaluate((at) => [at.clientWidth, at.clientHeight])).toEqual([44, 44]);
-  expect(await targetFaults(control)).toEqual({ misses: [], meets: [] });
+test.describe("with touch", () => {
+  test.use({ hasTouch: true });
+
+  test("Base UI's hidden input meets no target, even at upstream's 44 px floor", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1000, height: 720 });
+    const control = (await cutRows(page)).first();
+    await drawBelow(
+      control,
+      -EDGE + 1,
+      '<input aria-hidden="true" tabindex="-1" style="position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%)">'
+    );
+    const input = page.locator('input[aria-hidden="true"]').last();
+    expect(await input.evaluate((at) => [at.clientWidth, at.clientHeight])).toEqual([44, 44]);
+    expect(await targetFaults(control)).toEqual({ misses: [], meets: [] });
+  });
 });
 
 test('an element at tabindex="-1" that is no link and no native control meets a small control\'s target only by its role', async ({
