@@ -100,3 +100,49 @@ func TestEveryPushRuleOfThePersonsWaitKeepsTheWorkPreservingPush(t *testing.T) {
 		})
 	}
 }
+
+// The merge-forward messages a role that pushes still gets while its tree waits on a person are
+// those of a merge whose ask reached its role before the wait began (workflow's
+// record.MergeForward.Unsent false), since that role may be merging in the workspace the worker
+// shares: the hold (holdStartedWorker) and the landed message (landingReaches) to the worker of the
+// phase, and the withdrawal (withdrawalOwed) to the implementer, each only to the roles
+// record.MergeForwardReaches gives it. So every statement that the wait sends a role no
+// merge-forward message names the ones that role can still get, and no other.
+const (
+	everySentBeforeTheWaitWords  = "save the hold, the landed message and the withdrawal of a merge asked for before the wait began"
+	workerSentBeforeTheWaitWords = "save the hold and the landed message of a merge asked for before the wait began"
+	withdrawalSentBeforeTheWait  = "save the withdrawal of a merge asked for before the wait began"
+)
+
+// Each statement a role reads that the wait sends it no merge-forward message names the messages of
+// a merge asked for before the wait that it still gets: every role's statements
+// (go/worker-common.md) name all three, the merger's the hold and the landed message, and the
+// implementer's the withdrawal, as are sent it. internal/textcheck holds the worker skill's
+// statement to the same words.
+func TestEveryNoMergeForwardStatementOfTheWaitNamesTheMessagesOfAnEarlierAsk(t *testing.T) {
+	for _, tc := range []struct {
+		file, phrase, words string
+		read                func(t *testing.T) string
+	}{
+		{"go/worker-common.md", "when the daemon wakes and tells no role that pushes and sends no merge-forward message either",
+			everySentBeforeTheWaitWords, func(t *testing.T) string { return goPart(t, "worker-common.md") }},
+		{"go/worker-common.md", "While the tree waits on a person, the daemon sends none of these to a role that pushes",
+			withdrawalSentBeforeTheWait, func(t *testing.T) string { return goPart(t, "worker-common.md") }},
+		{"roles/merger.md", "While the wait lasts the daemon sends you no merge-forward message",
+			workerSentBeforeTheWaitWords, func(t *testing.T) string { return rolePart(t, "merger.md") }},
+		{"roles/core/implementer.md", "While the wait lasts the daemon sends you no merge-forward message",
+			withdrawalSentBeforeTheWait, func(t *testing.T) string { return rolePart(t, "core/implementer.md") }},
+	} {
+		t.Run(tc.file+" "+tc.words, func(t *testing.T) {
+			paragraph, found := paragraphHolding(tc.read(t), tc.phrase)
+			if !found {
+				t.Fatalf("%s holds no paragraph with %q: the statement moved, so read where it went and name it here", tc.file, tc.phrase)
+			}
+			for _, words := range []string{personWaitWords, tc.words} {
+				if !strings.Contains(paragraph, words) {
+					t.Errorf("%s states %q with no %q in its paragraph:\n%s", tc.file, tc.phrase, words, paragraph)
+				}
+			}
+		})
+	}
+}

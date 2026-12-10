@@ -3,6 +3,7 @@ package textcheck
 //ci:reads skills/legion-worker/references/conflicts-and-rewrites.md TestEverySkillStatementOfAHeldSendNamesThePersonsWait reads the daemon's-ask bullet
 //ci:reads skills/legion-architect/references/acceptance.md TestEverySkillStatementOfAHeldSendNamesThePersonsWait reads the conflicting-head paragraph and the squash bullet
 //ci:reads skills/legion-worker/references/conflicts-and-rewrites.md TestTheSkillsPushRuleOfThePersonsWaitKeepsTheWorkPreservingPush reads the wait's push rule
+//ci:reads skills/legion-worker/references/conflicts-and-rewrites.md TestTheSkillsNoMergeForwardStatementNamesTheMessagesOfAnEarlierAsk reads the wait's merge-forward statement
 
 import (
 	"os"
@@ -74,5 +75,22 @@ func TestTheSkillsPushRuleOfThePersonsWaitKeepsTheWorkPreservingPush(t *testing.
 	paragraph := skillParagraph(t, file, "While the tree waits on a person, no role merges the base forward")
 	if !strings.Contains(paragraph, workPreservingPushWords) {
 		t.Errorf("%s states the wait's push rule with no %q in its paragraph:\n%s", file, workPreservingPushWords, paragraph)
+	}
+}
+
+// sentBeforeTheWaitWords is the exception the worker skill's statement that the wait sends a role
+// that pushes no merge-forward message carries: the hold, the landed message and the withdrawal of a
+// merge whose ask reached its role before the wait began go as ever. internal/prompts holds every
+// role's statement in go/worker-common.md to the same words.
+const sentBeforeTheWaitWords = "save the hold, the landed message and the withdrawal of a merge asked for before the wait began"
+
+// The worker skill's statement that the daemon sends a role that pushes no merge-forward message
+// while the tree waits on a person names the ones it still sends, as internal/prompts holds the
+// role prompts' statements to.
+func TestTheSkillsNoMergeForwardStatementNamesTheMessagesOfAnEarlierAsk(t *testing.T) {
+	const file = "skills/legion-worker/references/conflicts-and-rewrites.md"
+	paragraph := skillParagraph(t, file, "The daemon sends no merge-forward message, conflict notice or CI message to a role that pushes")
+	if !strings.Contains(paragraph, sentBeforeTheWaitWords) {
+		t.Errorf("%s states the wait's merge-forward rule with no %q in its paragraph:\n%s", file, sentBeforeTheWaitWords, paragraph)
 	}
 }
