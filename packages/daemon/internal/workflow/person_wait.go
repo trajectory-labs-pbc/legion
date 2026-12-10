@@ -217,9 +217,11 @@ func (e *Engine) resumePushes(ctx context.Context, tx pgx.Tx, root record.Issue,
 			if err != nil {
 				return err
 			}
-			// The wait held the hold of a worker that pushes (holdStartedWorker), and the reviewer,
-			// which pushes nothing, was held as the ask was recorded (mergeForward).
-			if worker, holds := heldWorker(issue, pr); holds && pushesTo(worker) {
+			// The wait held the hold of a worker that pushes for an ask never sent (holdStartedWorker),
+			// so that hold goes out now. A worker held for an ask sent before the wait already holds
+			// it, and the reviewer, which pushes nothing, was held as the ask was recorded
+			// (mergeForward): a second hold would wake a released worker for a merge it knows of.
+			if worker, holds := heldWorker(issue, pr); holds && asked.Unsent && pushesTo(worker) {
 				if err := e.holdStartedWorker(ctx, tx, issue, &pr, &workers); err != nil {
 					return err
 				}
@@ -421,11 +423,13 @@ func markAskSent(ctx context.Context, store record.Store, tx pgx.Tx, pr record.P
 
 // heldUntilTheWaitEnds is what the worker-died notice adds to the worker it names held for the
 // merge owed (owedAskClause): while the tree waits on a person (treeWait), a worker that pushes
-// was sent no hold (holdStartedWorker), though the record's rule reads it as held (heldWorker), so
-// the clause says it is held once the wait ends, which is when resumePushes sends the hold. It is
-// "" for a worker that pushes nothing and for a tree that waits on nobody.
-func (e *Engine) heldUntilTheWaitEnds(ctx context.Context, tx pgx.Tx, issue record.Issue, worker claim.Role) (string, error) {
-	if !pushesTo(worker) {
+// was sent no hold of an ask no row of which was ever queued (asked.Unsent, holdStartedWorker),
+// though the record's rule reads it as held (heldWorker), so the clause says it is held once the
+// wait ends, which is when resumePushes sends the hold. It is "" for a worker that pushes nothing,
+// for an ask sent before the wait, which holds the worker during it, and for a tree that waits on
+// nobody.
+func (e *Engine) heldUntilTheWaitEnds(ctx context.Context, tx pgx.Tx, issue record.Issue, asked record.MergeForward, worker claim.Role) (string, error) {
+	if !asked.Unsent || !pushesTo(worker) {
 		return "", nil
 	}
 	_, waits, err := treeWait(ctx, e.store, tx, e.cfg.Steps, issue.Tree)

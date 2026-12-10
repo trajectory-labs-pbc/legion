@@ -101,43 +101,74 @@ func TestARowQueuedBeforeThePersonsWaitEndsUndelivered(t *testing.T) {
 	}
 }
 
-// While the tree waits on a person, a worker the daemon relaunches while another role's merge
-// forward is owed is not held (holdStartedWorker): the hold names a merge the wait keeps anyone
-// from making, and the end of the wait sends the hold, and sends the ask where the asked role has
-// a live launch (resumePushes). On the default steps the implementer is asked in testing and the
-// tester held; the question opens; the ready of the tester's launch 2 queues no hold and logs one
-// held line naming the question. The control, with no question open, holds the tester again.
-func TestAPersonsWaitHoldsNoWorkerForAMergeForward(t *testing.T) {
+// A worker the daemon relaunches while another role's merge forward is owed is held at its ready
+// (holdStartedWorker) unless the tree waits on a person and no row of the ask was ever queued
+// (record.MergeForward.Unsent): an ask that reached its role before the wait is a merge that may be
+// in progress in the shared workspace, so the new launch must stop writing it; an ask the wait kept
+// from ever being sent names a merge nobody is doing, and the end of the wait sends that hold
+// (resumePushes). On the default steps the implementer is asked in testing and the tester held.
+//   - The ask sent before the wait: the question opens, the ready of the tester's launch 2 holds it
+//     once, and the end of the wait sends no second hold, which would wake a released worker for a
+//     merge it already knows of.
+//   - The ask marked never sent: the ready holds nobody and logs one held line naming the question;
+//     the end of the wait sends the one hold.
+//   - The control, with no question open, holds the tester again at the ready.
+func TestARelaunchDuringThePersonsWaitIsHeldForAnAskSentBeforeIt(t *testing.T) {
 	t.Parallel()
-	for _, waits := range []bool{true, false} {
-		name := "control: no question open"
-		if waits {
-			name = "with the question open"
-		}
-		t.Run(name, func(t *testing.T) {
+	for _, tc := range []struct {
+		name                   string
+		waits, unsent          bool
+		atReady, atEnd, logged int
+	}{
+		{name: "the ask sent before the wait", waits: true, atReady: 1, atEnd: 0, logged: 0},
+		{name: "the ask never sent", waits: true, unsent: true, atReady: 0, atEnd: 1, logged: 1},
+		{name: "control: no question open", atReady: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			pool := testerHeldWhileTheImplementerMerges(t)
-			if waits {
+			if tc.unsent {
+				engine := readsAfter(2 * time.Minute)
+				onStored(t, pool, engine, "LEGION-208", func(ctx context.Context, tx pgx.Tx, issue record.Issue) error {
+					pr, err := engine.store.PullRequest(ctx, tx, issue.Key)
+					if err != nil || pr == nil {
+						return err
+					}
+					unsent := *pr.MergeForward
+					unsent.Unsent = true
+					pr.MergeForward = &unsent
+					return engine.store.PutPullRequest(ctx, tx, *pr)
+				})
+			}
+			if tc.waits {
 				waitsOnThePerson(t, pool)
+			}
+			testerHolds := func(from int) int {
+				held := 0
+				for _, message := range mergeForwardMessages(t, pool)[from:] {
+					if message.Step == record.MergeForwardHold && message.Role == claim.RoleTester {
+						held++
+					}
+				}
+				return held
 			}
 			before := len(mergeForwardMessages(t, pool))
 			var logged bytes.Buffer
 			applyRefusingNothing(t, pool, loggingEngine(3*time.Minute, &logged),
 				intake.ClaimReady{Issue: "LEGION-208", Role: claim.RoleTester, Launch: 2})
-			var held []string
-			for _, message := range mergeForwardMessages(t, pool)[before:] {
-				if message.Step == record.MergeForwardHold {
-					held = append(held, string(message.Role))
-				}
+			if got := testerHolds(before); got != tc.atReady {
+				t.Errorf("the ready of the tester's launch 2 queued %d holds of the tester, want %d", got, tc.atReady)
 			}
-			if waits && len(held) != 0 {
-				t.Fatalf("the tester's launch 2 was held %v while the tree waits on a person, want no hold", held)
+			if got := heldLines(t, &logged); got != tc.logged {
+				t.Errorf("log %s holds %d held sends at the ready, want %d", logged.String(), got, tc.logged)
 			}
-			if !waits && !reflect.DeepEqual(held, []string{string(claim.RoleTester)}) {
-				t.Fatalf("the tester's launch 2 was held %v with no question open, want the tester held once", held)
+			if !tc.waits {
+				return
 			}
-			if lines := heldLines(t, &logged); waits != (lines > 0) {
-				t.Fatalf("log %s holds %d sends, want a held line %t", logged.String(), lines, waits)
+			ended := len(mergeForwardMessages(t, pool))
+			closesTheQuestion(t, pool, readsAfter(4*time.Minute))
+			if got := testerHolds(ended); got != tc.atEnd {
+				t.Errorf("the end of the wait queued %d holds of the tester, want %d", got, tc.atEnd)
 			}
 		})
 	}

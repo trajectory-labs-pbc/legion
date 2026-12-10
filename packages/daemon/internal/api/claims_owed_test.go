@@ -320,7 +320,8 @@ func TestClaimOwedIsOwedOnlyWhereTheCompletionRouteTakesACompletion(t *testing.T
 
 	// The implementer's ask made in reviewing while the tree waited on a person was recorded never
 	// sent (record.MergeForward.Unsent) and carried into merging, and the merger, which pushes, was
-	// sent no hold: the wait holds the hold of a worker that pushes (workflow's holdStartedWorker).
+	// sent no hold: the wait holds the hold of a worker that pushes for an ask never sent
+	// (workflow's holdStartedWorker).
 	// The owed route reads the record's ask as any other (record.MergeForwardHolds reads no
 	// Unsent), so it answers that the merger owes nothing until the wait's end sends the hold, and
 	// the merge forward's fence does not refuse the merger's completion at the head the pull request
