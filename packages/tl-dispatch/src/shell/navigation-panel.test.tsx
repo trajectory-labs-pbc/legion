@@ -37,7 +37,7 @@ const ACCOUNT = "Dispatch, signed in as reader";
 /** The name row's icon buttons, the account's menu excepted. */
 function iconButtonsOf(container: HTMLElement) {
   const row = buttonNamed(container, "Search")?.parentElement;
-  expect(row?.className).toContain("h-11");
+  expect(row?.className).toContain("h-bar");
   return iconButtonNames(row, (button) => button.getAttribute("aria-label") === ACCOUNT);
 }
 

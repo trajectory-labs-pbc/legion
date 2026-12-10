@@ -21,6 +21,8 @@
           "spacing-control-sm": "calc(var(--spacing) * 7)",
           "spacing-list-row-1": "calc(var(--spacing) * 9)",
           "spacing-list-row-2": "calc(var(--spacing) * 14)",
+          "spacing-nav-row": "calc(var(--spacing) * 7)",
+          "spacing-bar": "calc(var(--spacing) * 11)",
           "default-border-width": "var(--border-width)",
           "z-index-raised": "var(--layer-raised)",
           "z-index-overlay": "var(--layer-overlay)",
