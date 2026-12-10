@@ -708,10 +708,11 @@ func mergeForwardMessageOf(issue record.Issue, pr record.PullRequest, role claim
 // undelivered, or reached in a session the new launch does not keep. The hold
 // (record.MergeForwardHold) names the phase the issue stands at and has the worker stop writing
 // the workspace, merge nothing where it is the merger, and wait for the landed message, which
-// mergeForwardLanded sends it as the worker of that phase. The record's ask is left as it is. A
-// tree that lingers tells nobody. Nor is a worker held whose claim is the asked role's, one agent
-// on both steps (oneAgent): the ask covers the hold, which would tell that agent to wait for a
-// merge that is its own to make, as mergeForward names that claim once, with the ask
+// mergeForwardLanded sends it as the worker of that phase. The record's ask is left as it is, but
+// for the mark of a hold that reached a worker that pushes while no row of the ask was queued
+// (markHoldTold). A tree that lingers tells nobody. Nor is a worker held whose claim is the asked
+// role's, one agent on both steps (oneAgent): the ask covers the hold, which would tell that agent
+// to wait for a merge that is its own to make, as mergeForward names that claim once, with the ask
 // (addressRoles), and the ready of each launch of that claim asks it again (askAgainAtLaunch).
 // Nor does a tree that waits on a person (PushHold) tell a worker that pushes (pushesTo): the ask
 // is not sent while it waits, so the hold would name a merge nobody is doing, and the end of the
@@ -742,6 +743,9 @@ func (e *Engine) holdStartedWorker(ctx context.Context, tx pgx.Tx, issue record.
 		}
 	}
 	if err := e.tellRole(ctx, tx, issue, pr, worker, record.MergeForwardHold, asked.Why, workers); err != nil {
+		return err
+	}
+	if err := e.markHoldTold(ctx, tx, pr, worker); err != nil {
 		return err
 	}
 	e.logOnCommit(ctx, "workflow: a worker waits for a merge forward another role was asked", "issue", issue.Key, "tree", issue.Tree,

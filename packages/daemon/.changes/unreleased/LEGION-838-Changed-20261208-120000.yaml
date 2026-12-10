@@ -14,24 +14,25 @@ body: |-
   by its head (`pull_requests.held_checks`, migration 20261208120000), so a restart keeps it, and
   a new generation of the issue or its tree resets the mark with the rest of the old run.
   A merge-forward ask or conflict notice queued before the wait began ends undelivered. A merge
-  forward that lands during the wait is told to no worker that pushes and that its ask never
-  reached, and the daemon logs the landing it dropped. The architect and the reviewer, which push
-  nothing, are told and woken as before. When the wait ends, by the person's answer or close of
-  the question or the settling of the approval request, the daemon brings each open pull request
-  of the tree current once: it sends a merge-forward ask still owed to the asked role's current
-  launch, with the hold of a phase worker that pushes, a conflict notice assigned and not yet
-  delivered to its owner's current launch, and each held role the CI settlement standing for the
-  head the wait held a settlement of, where the pull request still stands at that head: a
-  released role is woken with the settlement's wake, as the settlement would have woken it, and
-  every other role is sent the CI message. It clears the mark of every member's pull request,
-  told or not, a member that left the workflow during the wait included. A wait that ends where no
-  hook sees it, as the boot's reset of the design gates after an earlier release or a restart with
-  a changed list of gated steps can end it, is told at the next settlement of the pull request or
-  the next ready of a worker that pushes. It reads GitHub's merge state again only for a conflict
-  confirmed at the head with no ask owed, once in its base's batch for an issue in merging. The
-  role prompts and the worker and architect skill references tell each role that pushes to push
-  nothing while its tree waits on a person but the push an update message or a phase-ended
-  message asks for, and how to read the wait.
+  forward that lands is told to no worker that pushes and that neither its ask nor its hold
+  reached, and the daemon logs the landing it dropped; the pushing worker a hold of an ask never
+  sent reached is recorded on the ask (`merge_forward`'s `holdTold`) and told the landing. The
+  architect and the reviewer, which push nothing, are told and woken as before. When the wait
+  ends, by the person's answer or close of the question or the settling of the approval request,
+  the daemon brings each open pull request of the tree current once: it sends a merge-forward ask
+  still owed to the asked role's current launch, with the hold of a phase worker that pushes, a
+  conflict notice assigned and not yet delivered to its owner's current launch, and each held role
+  the CI settlement standing for the head the wait held a settlement of, where the pull request
+  still stands at that head: a released role is woken with the settlement's wake, as the
+  settlement would have woken it, and every other role is sent the CI message. It clears the mark
+  of every member's pull request, told or not, a member that left the workflow during the wait
+  included. A wait that ends where no hook sees it, as the boot's reset of the design gates after
+  an earlier release or a restart with a changed list of gated steps can end it, is told at the
+  next settlement of the pull request or the next ready of a worker that pushes. It reads GitHub's
+  merge state again only for a conflict confirmed at the head with no ask owed, once in its base's
+  batch for an issue in merging. The role prompts and the worker and architect skill references
+  tell each role that pushes to push nothing while its tree waits on a person but the push an
+  update message or a phase-ended message asks for, and how to read the wait.
 time: 2026-12-08T12:00:00Z
 custom:
   Issue: LEGION-838

@@ -138,6 +138,8 @@ var pullRequestReaders = map[readerSite]pullRequestReader{
 		test: "TestAnAskEndAndAConflictConfirmWriteOnlyTheirOwnTasksRow"},
 	{file: "internal/workflow/person_wait.go", fn: "markAskSent"}: {reads: []string{"PullRequestOnBranch"}, class: itsBranch, part: "P2",
 		test: "TestTheFirstRowOfAHeldAskMarksItSent"},
+	{file: "internal/workflow/person_wait.go", fn: "Engine.markHoldTold"}: {reads: []string{"PullRequestOnBranch"}, class: itsBranch, part: "P2",
+		test: "TestAWorkerHeldAtTheWaitsEndIsToldTheLanding"},
 	{file: "internal/workflow/plan_stop.go", fn: "Engine.restartTask"}: {reads: []string{"PullRequestRow"}, class: theIssues, part: "P7",
 		test: "TestAResumedStepNamesItsTasksPullRequest"},
 	{file: "internal/workflow/pullrequest.go", fn: "Engine.putPullRequest"}: {reads: []string{"PullRequestRowOnBranch"}, class: itsBranch, part: "P2",

@@ -528,6 +528,108 @@ func TestALandingDuringTheWaitTellsNoWorkerTheAskNeverReached(t *testing.T) {
 // ask never reached (mergeForwardLanded).
 const landedUntoldLine = "workflow: a landed merge forward is told to no worker its ask never reached"
 
+// The wait's end sends the hold of the worker an owed ask keeps waiting (resumePushes,
+// holdStartedWorker) even where the asked role has no live launch, so no row of the ask is queued
+// and the ask stays marked never sent (record.MergeForward.Unsent). The hold tells the worker to
+// wait for the landed message, so a merge that lands after the wait's end reaches that worker
+// (landingReaches, record.MergeForward.HoldTold). Here the implementer's ask, carried from
+// reviewing into merging, was recorded during the wait, the implementer has no claim, and the
+// merger is held at the wait's end; a person's forward merge then lands. The other side: while the
+// wait is still open no hold reaches the merger, and the landing is told to nobody.
+func TestAWorkerHeldAtTheWaitsEndIsToldTheLanding(t *testing.T) {
+	t.Parallel()
+	for _, ends := range []bool{true, false} {
+		name := "the wait still open: no hold, no landing"
+		if ends {
+			name = "held at the wait's end"
+		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			pool := seedConflictIssue(t, phase.Merging, PhaseStatus(phase.Merging), settledGreen("lint"))
+			waitsOnThePerson(t, pool)
+			engine := readsAfter(time.Minute)
+			onStored(t, pool, engine, "LEGION-208", func(ctx context.Context, tx pgx.Tx, issue record.Issue) error {
+				pr, err := engine.store.PullRequest(ctx, tx, issue.Key)
+				if err != nil || pr == nil {
+					return err
+				}
+				pr.MergeForward = &record.MergeForward{Head: conflictHead, Base: "main", Role: claim.RoleImplementer, Phase: phase.Reviewing,
+					Why: record.ConflictCheckNotGreen, AskedAt: firstConflictRead, Unsent: true}
+				return engine.store.PutPullRequest(ctx, tx, *pr)
+			})
+			want, told := 0, claim.Role("")
+			if ends {
+				closesTheQuestion(t, pool, readsAfter(2*time.Minute))
+				want, told = 1, claim.RoleMerger
+			}
+			steps := func() map[record.MergeForwardStep]int {
+				got := map[record.MergeForwardStep]int{}
+				for _, message := range mergeForwardMessages(t, pool) {
+					if message.Role == claim.RoleMerger {
+						got[message.Step]++
+					}
+				}
+				return got
+			}
+			if held := steps()[record.MergeForwardHold]; held != want {
+				t.Fatalf("premise: the merger holds %d hold rows, want %d", held, want)
+			}
+			applyRefusingNothing(t, pool, readsAfter(3*time.Minute), intake.PullRequestSynchronized{Repo: "sjawhar/legion",
+				Number: 42, Branch: "legion/LEGION-208", Base: "main", HeadSHA: forwardHead, Before: conflictHead, Sender: "a-person"})
+			if landed := steps()[record.MergeForwardLanded]; landed != want {
+				t.Fatalf("the merger holds %d landed messages after the landing, want %d: %+v", landed, want, mergeForwardMessages(t, pool))
+			}
+			if mf := recordedPR(t, pool, "LEGION-208").MergeForward; mf == nil || !mf.Unsent || mf.HoldTold != told || mf.Landed != forwardHead {
+				t.Fatalf("the record's merge forward = %+v, want the implementer's ask still unsent, its hold told to %q, landed at %s",
+					mf, told, forwardHead)
+			}
+		})
+	}
+}
+
+// The mark of the hold names the pushing worker the hold reached (record.MergeForward.HoldTold),
+// not that a hold reached somebody: a hold the wait's end sent the tester tells the merger of a
+// later phase nothing, so a landing while the merger was never held is told to nobody, while the
+// merger the mark names is told the landing.
+func TestALandingReachesOnlyThePushingWorkerTheHoldReached(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		told claim.Role
+		want int
+	}{{claim.RoleTester, 0}, {claim.RoleMerger, 1}} {
+		t.Run("the hold reached the "+string(tc.told), func(t *testing.T) {
+			t.Parallel()
+			pool := seedConflictIssue(t, phase.Merging, PhaseStatus(phase.Merging), settledGreen("lint"))
+			waitsOnThePerson(t, pool)
+			engine := readsAfter(time.Minute)
+			onStored(t, pool, engine, "LEGION-208", func(ctx context.Context, tx pgx.Tx, issue record.Issue) error {
+				pr, err := engine.store.PullRequest(ctx, tx, issue.Key)
+				if err != nil || pr == nil {
+					return err
+				}
+				pr.MergeForward = &record.MergeForward{Head: conflictHead, Base: "main", Role: claim.RoleImplementer, Phase: phase.Reviewing,
+					Why: record.ConflictCheckNotGreen, AskedAt: firstConflictRead, Unsent: true, HoldTold: tc.told}
+				return engine.store.PutPullRequest(ctx, tx, *pr)
+			})
+			var logged bytes.Buffer
+			applyRefusingNothing(t, pool, loggingEngine(3*time.Minute, &logged), intake.PullRequestSynchronized{Repo: "sjawhar/legion",
+				Number: 42, Branch: "legion/LEGION-208", Base: "main", HeadSHA: forwardHead, Before: conflictHead, Sender: "a-person"})
+			landed := 0
+			for _, message := range mergeForwardMessages(t, pool) {
+				if message.Role == claim.RoleMerger && message.Step == record.MergeForwardLanded {
+					landed++
+				}
+			}
+			if landed != tc.want {
+				t.Errorf("the merger holds %d landed messages after the landing, want %d", landed, tc.want)
+			}
+			if got := strings.Count(logged.String(), landedUntoldLine); got != 1-tc.want {
+				t.Errorf("the landing logged %d dropped landed messages, want %d", got, 1-tc.want)
+			}
+		})
+	}
+}
+
 // The worker-died notice of a role the merge is owed to names the worker held for it
 // (owedAskClause). While the tree waits on a person, a worker that pushes was sent no hold
 // (holdStartedWorker), so the notice says it is held once the wait ends, which is when
