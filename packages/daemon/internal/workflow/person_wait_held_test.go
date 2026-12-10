@@ -3,6 +3,7 @@ package workflow
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -474,6 +475,178 @@ func TestThePersonsWaitEndReadsOnlyAConflictItCouldHaveKept(t *testing.T) {
 			closesTheQuestion(t, pool, engine)
 			if !reflect.DeepEqual(reads, tc.want) {
 				t.Fatalf("the wait's end asked reads of %v, want %v", reads, tc.want)
+			}
+		})
+	}
+}
+
+// A merge forward that lands while the tree waits on a person is told to no worker that pushes and
+// that the ask never reached (mergeForwardLanded). In merging the merger asks itself, and the wait
+// keeps that ask unsent (record.MergeForward.Unsent), so a landing at a head someone else pushed
+// would tell the merger to merge a head it was never asked about, while the wait holds its CI news.
+// The record keeps the landed head, and the daemon logs the landed message it dropped. The control,
+// with no question open, asks the merger at the read and tells it the landing.
+func TestALandingDuringTheWaitTellsNoWorkerTheAskNeverReached(t *testing.T) {
+	t.Parallel()
+	ask := record.MergeForwardMessage{Role: claim.RoleMerger, Step: record.MergeForwardAsk, Head: conflictHead, Base: "main",
+		Phase: phase.Merging, PullRequest: 42, Why: record.ConflictMergeNext}
+	landed := ask
+	landed.Step, landed.Landed = record.MergeForwardLanded, forwardHead
+	for _, waits := range []bool{true, false} {
+		name := "control: no question open"
+		if waits {
+			name = "with the question open"
+		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			pool := seedConflictIssue(t, phase.Merging, PhaseStatus(phase.Merging), settledGreen("lint"))
+			if waits {
+				waitsOnThePerson(t, pool)
+			}
+			confirmsConflict(t, pool, &record.BaseRules{Required: []string{"ci"}})
+			var logged bytes.Buffer
+			applyRefusingNothing(t, pool, loggingEngine(3*time.Minute, &logged), intake.PullRequestSynchronized{Repo: "sjawhar/legion",
+				Number: 42, Branch: "legion/LEGION-208", Base: "main", HeadSHA: forwardHead, Before: conflictHead, Sender: "a-person"})
+			want, dropped := []record.MergeForwardMessage{ask, landed}, 0
+			if waits {
+				want, dropped = []record.MergeForwardMessage{}, 1
+			}
+			if got := mergeForwardMessages(t, pool); !reflect.DeepEqual(got, want) {
+				t.Errorf("merge-forward messages %+v after the head moved, want %+v", got, want)
+			}
+			if got := strings.Count(logged.String(), landedUntoldLine); got != dropped {
+				t.Errorf("the landing logged %d dropped landed messages, want %d", got, dropped)
+			}
+			if mf := recordedPR(t, pool, "LEGION-208").MergeForward; mf == nil || mf.Role != claim.RoleMerger || mf.Landed != forwardHead {
+				t.Fatalf("the record's merge forward = %+v, want the merger's, landed at %s", mf, forwardHead)
+			}
+		})
+	}
+}
+
+// landedUntoldLine is the line the daemon logs for a landed message it sends no worker that the
+// ask never reached (mergeForwardLanded).
+const landedUntoldLine = "workflow: a landed merge forward is told to no worker its ask never reached"
+
+// The worker-died notice of a role the merge is owed to names the worker held for it
+// (owedAskClause). While the tree waits on a person, a worker that pushes was sent no hold
+// (holdStartedWorker), so the notice says it is held once the wait ends, which is when
+// resumePushes sends the hold. The case is the implementer's ask carried from reviewing into
+// merging, recorded never sent as the wait leaves it, and the implementer's claim failing. The
+// control, with no question open, names the merger held.
+func TestTheWorkerDiedDuringTheWaitNamesTheWorkerHeldOnceItEnds(t *testing.T) {
+	t.Parallel()
+	for _, waits := range []bool{true, false} {
+		name := "control: no question open"
+		held := "; the merger is held for it"
+		if waits {
+			name = "with the question open"
+			held = "; the merger is held for it once the tree no longer waits on a person"
+		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			pool := seedConflictIssue(t, phase.Merging, PhaseStatus(phase.Merging), settledGreen("lint"))
+			if waits {
+				waitsOnThePerson(t, pool)
+			}
+			engine := readsAfter(time.Minute)
+			onStored(t, pool, engine, "LEGION-208", func(ctx context.Context, tx pgx.Tx, issue record.Issue) error {
+				pr, err := engine.store.PullRequest(ctx, tx, issue.Key)
+				if err != nil || pr == nil {
+					return err
+				}
+				pr.MergeForward = &record.MergeForward{Head: conflictHead, Base: "main", Role: claim.RoleImplementer, Phase: phase.Reviewing,
+					Why: record.ConflictCheckNotGreen, AskedAt: firstConflictRead, Unsent: waits}
+				return engine.store.PutPullRequest(ctx, tx, *pr)
+			})
+			applyRefusingNothing(t, pool, readsAfter(2*time.Minute), intake.ClaimFailed{Issue: "LEGION-208", Role: claim.RoleImplementer})
+			died := noticesOfKind(t, pool, "LEGION-208", "worker-died")
+			want := "the implementer does not work LEGION-208's phase merging; nothing is held. The merge of main forward onto head " +
+				conflictHead + " is owed to the implementer, and its ask is sent again when the implementer starts again" + held
+			if len(died) != 1 || died[0].Reason != want {
+				t.Fatalf("the worker-died notices are %+v, want one that reads %q", died, want)
+			}
+		})
+	}
+}
+
+// A wait can end with no hook to tell what it held: the boot's reset of the design gates after an
+// earlier release (record.ResetGatesAfterEarlierRelease) puts each row in version mode, where a spec
+// open on Dispatch's verdict while its approved version is below its latest reads closed. The spec
+// becomes the standing gate, so the approval request on the Verification document stops being what
+// the tree waits on, and the wait ends in the reset's own statements. The held settlement's mark
+// stays, and the next settlement at the pull request, or the next ready of a worker of the issue,
+// tells the held role the settlement standing for the head once (tellMissedWaitEnd). The control
+// keeps the wait: with no reset the tree still waits, so the settlement tells the implementer
+// nothing and the mark stays.
+func TestAWaitEndedByTheGateResetIsToldAtTheNextSettlementOrReady(t *testing.T) {
+	t.Parallel()
+	architect := treeRoleToken(t, "LEGION-208", claim.RoleArchitect)
+	skipOnly := func(generation int64) intake.PullRequestChecks {
+		fact := redSettlement
+		fact.Generation, fact.Snapshot = generation, fmt.Sprintf("red-and-skipped-%d", generation)
+		fact.CheckRuns = []record.AttemptRun{{Name: "lint", ID: 7}, skippedRun("large-pr-lanes", 8+generation)}
+		return fact
+	}
+	for _, tc := range []struct {
+		name  string
+		reset bool
+		next  func(t *testing.T, pool *pgxpool.Pool)
+		want  []string
+	}{
+		{"a settlement after the reset", true, func(t *testing.T, pool *pgxpool.Pool) {
+			applyRefusingNothing(t, pool, readsAfter(2*time.Minute), skipOnly(2))
+		}, []string{architect, implementerToken}},
+		{"a ready after the reset", true, func(t *testing.T, pool *pgxpool.Pool) {
+			applyRefusingNothing(t, pool, readsAfter(2*time.Minute), implementerReady(1))
+		}, []string{architect, implementerToken}},
+		{"control: a settlement while the tree still waits", false, func(t *testing.T, pool *pgxpool.Pool) {
+			applyRefusingNothing(t, pool, readsAfter(2*time.Minute), skipOnly(2))
+		}, []string{architect}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			pool := seedConflictIssue(t, phase.Implementing, "in_progress", settledGreen("lint"))
+			seedLaunch(t, pool, 1)
+			seedGate(t, pool, record.DesignGate{Issue: "LEGION-208", Step: record.DesignStepSpec, ArtifactID: "spec-208", LatestVersion: 3,
+				ApprovedVersion: new(2), ApprovedMark: record.EventMark{Seq: 2},
+				Verdict: &record.GateVerdict{Version: 3, Current: true, Mark: record.EventMark{Seq: 4}}, ToldOpen: new(true), EverOpened: true})
+			seedGate(t, pool, record.DesignGate{Issue: "LEGION-208", Step: record.DesignStepCriteria, ArtifactID: "criteria-208", LatestVersion: 1})
+			seedRecord(t, pool, func(tx pgx.Tx) error {
+				return record.NewStore().PutRootAsk(t.Context(), tx, record.RootAsk{Issue: "LEGION-208", Ask: "ask-criteria",
+					Kind: record.AskApproval, Artifact: "criteria-208", Open: true, WaitingOn: "human", WaitingOnSeq: 5, Seq: 5})
+			})
+			applyRefusingNothing(t, pool, readsAfter(0), redSettlement)
+			if got := checksMessages(t, pool); !reflect.DeepEqual(got, []string{architect}) {
+				t.Fatalf("the checks messages went to %v while the approval request waits, want the architect's one", got)
+			}
+			if tc.reset {
+				if _, err := pool.Exec(t.Context(), `insert into daemon_boot (project, started_at) values ('LEGION', $1)`, firstConflictRead); err != nil {
+					t.Fatalf("record the earlier release's boot: %v", err)
+				}
+				seedRecord(t, pool, func(tx pgx.Tx) error {
+					reset, err := record.ResetGatesAfterEarlierRelease(t.Context(), tx, record.NewStore(), "LEGION", readsAfter(0).cfg.Steps,
+						firstConflictRead.Add(time.Minute))
+					if err == nil && reset.Rows != 1 {
+						err = fmt.Errorf("the reset put %d rows in version mode, want the spec's one", reset.Rows)
+					}
+					return err
+				})
+			}
+			tc.next(t, pool)
+			if got := checksMessages(t, pool); !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("the checks messages went to %v, want %v", got, tc.want)
+			}
+			held := recordedPR(t, pool, "LEGION-208").HeldChecks
+			if tc.reset != (held == nil) {
+				t.Fatalf("the pull request's row holds the mark %+v, want it cleared only where the wait ended", held)
+			}
+			if !tc.reset {
+				return
+			}
+			applyRefusingNothing(t, pool, readsAfter(3*time.Minute), skipOnly(3))
+			if got := checksMessages(t, pool); !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("the checks messages went to %v after a later settlement, want %v: the held settlement is told once", got, tc.want)
 			}
 		})
 	}

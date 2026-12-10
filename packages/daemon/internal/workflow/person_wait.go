@@ -313,6 +313,53 @@ func (e *Engine) clearLeftMarks(ctx context.Context, tx pgx.Tx, members []record
 	return nil
 }
 
+// tellMissedWaitEnd tells a held settlement whose wait ended where no hook saw it end. The ends
+// resumePushes runs on are the person's close of the question (mirrorAsk) and a gate's move that
+// ends an approval wait (putGateTold). Others end it in statements that call nothing: the boot's
+// reset of the design gates after an earlier release (record.ResetGatesAfterEarlierRelease), whose
+// version mode can read a spec closed that read open on Dispatch's verdict, so an approval request
+// of a later step's document no longer counts, and a restart with a changed list of gated steps
+// (Config.Steps), which changes the standing gate. Where pr carries the wait's mark
+// (PullRequest.HeldChecks) and issue's tree no longer waits on a person (treeWait), the held roles
+// are told the settlement standing for the head (tellHeldChecks), as the wait's end would have
+// told them. The next settlement at pr calls it before that settlement applies, and so does the
+// ready of a worker that pushes; every other end still runs resumePushes. A mark of a pull request
+// that is not open, of an issue out of the workflow or awaiting its children, or of a tree that
+// lingers is cleared, telling nobody. A tree that still waits keeps its mark.
+func (e *Engine) tellMissedWaitEnd(ctx context.Context, tx pgx.Tx, issue record.Issue, pr *record.PullRequest) error {
+	if pr == nil || pr.HeldChecks == nil {
+		return nil
+	}
+	if _, waits, err := treeWait(ctx, e.store, tx, e.cfg.Steps, issue.Tree); err != nil || waits {
+		return err
+	}
+	lingers, err := record.TreeLingers(ctx, e.store, tx, issue.Tree)
+	if err != nil {
+		return err
+	}
+	if lingers || pr.State != record.PullRequestOpen || !record.InWorkflow(issue) || issue.Phase == phase.AwaitingChildren {
+		_, err := e.clearHeldChecks(ctx, tx, pr)
+		return err
+	}
+	e.logOnCommit(ctx, "workflow: a held settlement whose wait ended unseen is told", "issue", issue.Key, "tree", issue.Tree,
+		"pullRequest", pr.Number, "head", pr.HeldChecks.Head)
+	return e.tellHeldChecks(ctx, tx, issue, pr)
+}
+
+// tellMissedWaitEndAt is tellMissedWaitEnd for the pull request number of repo, which a settlement
+// names, and the issue it belongs to.
+func (e *Engine) tellMissedWaitEndAt(ctx context.Context, tx pgx.Tx, repo string, number int) error {
+	pr, err := e.pullRequest(ctx, tx, repo, number)
+	if err != nil || pr == nil || pr.HeldChecks == nil {
+		return err
+	}
+	issue, err := e.store.Issue(ctx, tx, pr.Issue)
+	if err != nil || issue == nil {
+		return err
+	}
+	return e.tellMissedWaitEnd(ctx, tx, *issue, pr)
+}
+
 // launchOf is the launch of issue's role claim as the claim store holds it (tokenLaunch).
 func (e *Engine) launchOf(ctx context.Context, tx pgx.Tx, issue record.Issue, role claim.Role) (uint64, error) {
 	token, err := stepClaim(issue, issue.Key, role)

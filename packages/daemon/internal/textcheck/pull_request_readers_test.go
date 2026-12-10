@@ -94,6 +94,8 @@ var pullRequestReaders = map[readerSite]pullRequestReader{
 		test: "TestParentWaitsHoldsEveryPhaseStart"},
 	{file: "internal/workflow/awaiting_children.go", fn: "Engine.ReturnFromChildren"}: {reads: []string{"PullRequestRow"}, class: theIssues, part: "P4",
 		test: "TestParentWaitsHoldsEveryPhaseStart"},
+	{file: "internal/workflow/catch_up.go", fn: "Engine.claimReady"}: {reads: []string{"PullRequest"}, class: theIssues, part: "P4",
+		test: "TestAConflictOfATaskThatDoesNotMergeIsAskedForItsOwnPullRequest"},
 	{file: "internal/workflow/conflict_notice.go", fn: "ConflictNoticeAt"}: {reads: []string{"PullRequestRow"}, class: theIssues, part: "P4",
 		test: "TestAConflictOfATaskThatDoesNotMergeIsAskedForItsOwnPullRequest"},
 	{file: "internal/workflow/conflict_notice.go", fn: "Engine.conflictNoticesAtLaunch"}: {reads: []string{"PullRequestRow"}, class: theIssues, part: "P4",

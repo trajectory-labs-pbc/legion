@@ -7,15 +7,19 @@
 # is still told the red settlement, and the daemon logs each send it held, naming the question.
 # When the person answers the question, the daemon logs the wait's end, asks the implementer once
 # to merge the base forward - the ask the record held, sent to its live launch - and tells it the
-# red settlement it held, once. The control, the same sequence with no question, asks the
-# implementer at the second read and holds nothing. The whole daemon is booted
+# red settlement it held, once. The approval's arm runs the same sequence while the spec step stands
+# closed and its approval request is with the person, and ends the wait with the person's approval
+# of the spec. The control, the same sequence with no question and no request, asks the implementer
+# at the second read and holds nothing. A question's wait that ends without the person's answer is
+# proven by unit tests alone (internal/workflow's
+# TestThePersonsWaitEndsOnlyWhenNothingIsWithThePerson). The whole daemon is booted
 # by the function `legion start` calls, over a real PostgreSQL and a real nats-server, and driven
 # only through Dispatch's and GitHub's envelopes on the ENVOY_NOTIFICATIONS stream, the daemon's
 # own HTTP routes and its worker stream
 # (packages/daemon/internal/daemon/conflict_person_wait_live_test.go, which this script builds
 # with `-tags e2e`). Each check prints `== <name>`, what it observed and `ok <name>`; the first
 # that fails ends the run non-zero, naming it. The proof waits out the minute between a conflict's
-# two reads twice, so a run takes more than two minutes.
+# two reads three times, so a run takes more than three minutes.
 #
 # Run it from a checkout on a Linux host with go, git, jj 0.38 or later (the daemon's boot refuses
 # to start without them), awk and python3, as
