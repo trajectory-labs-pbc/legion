@@ -116,9 +116,10 @@ const (
 
 // Each statement a role reads that the wait sends it no merge-forward message names the messages of
 // a merge asked for before the wait that it still gets: every role's statements
-// (go/worker-common.md) name all three, the merger's the hold and the landed message, and the
-// implementer's the withdrawal, as are sent it. internal/textcheck holds the worker skill's
-// statement to the same words.
+// (go/worker-common.md) name all three, the merger's (roles/merger.md and the Go daemon part
+// go/merger.md, composed into one prompt) the hold and the landed message, and the implementer's
+// the withdrawal, as are sent it. internal/textcheck holds the worker skill's statement to the same
+// words.
 func TestEveryNoMergeForwardStatementOfTheWaitNamesTheMessagesOfAnEarlierAsk(t *testing.T) {
 	for _, tc := range []struct {
 		file, phrase, words string
@@ -130,6 +131,8 @@ func TestEveryNoMergeForwardStatementOfTheWaitNamesTheMessagesOfAnEarlierAsk(t *
 			withdrawalSentBeforeTheWait, func(t *testing.T) string { return goPart(t, "worker-common.md") }},
 		{"roles/merger.md", "While the wait lasts the daemon sends you no merge-forward message",
 			workerSentBeforeTheWaitWords, func(t *testing.T) string { return rolePart(t, "merger.md") }},
+		{"go/merger.md", "While your tree waits on a person, the daemon sends you none of these",
+			workerSentBeforeTheWaitWords, func(t *testing.T) string { return goPart(t, "merger.md") }},
 		{"roles/core/implementer.md", "While the wait lasts the daemon sends you no merge-forward message",
 			withdrawalSentBeforeTheWait, func(t *testing.T) string { return rolePart(t, "core/implementer.md") }},
 	} {
