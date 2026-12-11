@@ -116,7 +116,7 @@ jobs:
       - name: Review with Claude
         id: claude
         if: steps.decide.outputs.decision == 'review'
-        uses: anthropics/claude-code-action@6fed3ca145920b639991cb756090506e1bcaf515 # v1.0.245
+        uses: anthropics/claude-code-action@ae68417a745a5df4b2124873632bd73a2255e6f6 # v1.0.259
         env:
           # Anthropic retries a refused request on the model it recommends for that category.
           CLAUDE_CODE_EXTRA_BODY: '{"fallbacks":"default"}'

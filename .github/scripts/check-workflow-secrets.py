@@ -342,7 +342,7 @@ ALLOWED["SYNC_APP_PRIVATE_KEY"] = {"upstream-sync"}
 # workflow's keys but jobs, and of the job, as YAML reads them, so a comment changes nothing.
 # The scripts the job runs from main are not in it: they get the review any change to main gets.
 FORK_REVIEW = (".github/workflows/fork-review.yaml", "model")
-FORK_REVIEW_SHA256 = "b1ea0e9bea4fe458af755cf58f1a3a04fda3d7337029a530ef964a21ce98e5a9"
+FORK_REVIEW_SHA256 = "806d5547b0af4577bd2b8a456bb696317b5976bcbcca852e403121c14ff97389"
 
 
 def fork_review_gap(document, job):
