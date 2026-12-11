@@ -7,7 +7,7 @@ import { isDrawn } from "#registry/legion/lib/utils";
  *  bottom, and the header and the body are the main column. Below 1024 px the panel is under the
  *  header, with a line and a 12 px gap under it. The document's order is the header, the panel,
  *  then the body, so Tab follows the order in which they are drawn below 1024 px. The body and the
- *  panel each scroll on their own (FR4). It fills its flex column. */
+ *  panel each scroll on their own (FR18). It fills its flex column. */
 function RecordView({
   header,
   panel,

@@ -289,7 +289,7 @@ refuses to start it on a folder with no build.
   With the same scope, a Tab walk finds the focus outline at each Tab stop of each region but the
   account menu and the key tooltip; a region that holds no control is walked too, and must have no
   stop. Each page in `forkPages` and in `signedOutRegions` (today the sign-in page) is read at
-  390, 768 and 1440 px as FR4's Check says
+  390, 768 and 1440 px, the widths FR4 names
   (`.agents/skills/ui-design-system/references/frame-and-lists.md`).
 - `bun run test:browser:deployed-local`: the deployed mode once, against a local stack that
   `e2e/local-stack.ts` starts as the local mode does and whose URL it prints, with a dev

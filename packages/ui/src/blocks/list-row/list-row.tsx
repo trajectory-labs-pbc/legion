@@ -22,7 +22,7 @@ interface ListRowProps extends Omit<ComponentProps<"div">, "children" | "title">
   end?: ReactNode;
   /** At the right of line two. */
   descriptionEnd?: ReactNode;
-  /** The row's content, which the whole row opens: a link or a button (LR4). */
+  /** The row's content, which the whole row opens: a link or a button (LR18). */
   render?: useRender.RenderProp;
 }
 

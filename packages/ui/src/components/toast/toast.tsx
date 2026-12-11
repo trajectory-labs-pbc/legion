@@ -21,7 +21,7 @@ type ToastObject = ToastPrimitive.Root.ToastObject<ToastData>;
  *  taken (TO1, TO3). It takes its content's width, from 256 px to 384 px, so a short toast
  *  leaves no gap before its action; the stack lines up on its right edge. The same 12 px space
  *  sits inside its left edge and inside its action's right edge, and a floating layer's
- *  elevation (SU1). Its `description` is its tooltip. `type: "danger"` is a failure, which the
+ *  elevation (SU9). Its `description` is its tooltip. `type: "danger"` is a failure, which the
  *  caller adds with `priority: "high"` so that it is announced at once. */
 function Toast({ toast }: { toast: ToastObject }) {
   const { icon, shortcut } = toast.data ?? {};

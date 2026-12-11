@@ -19,6 +19,7 @@ const rules = designRules({
     storage: /^src\/(stores\/|browser\/storage\.ts$)/,
     session: /^src\/(data\/session\.ts$|upstream\/)/,
     browser: /^src\/browser\//,
+    keys: /^src\/commands\//,
   },
   rows: /^src\/features\/[^/]+\/row(-[^/]+)?\.tsx$/,
 });
