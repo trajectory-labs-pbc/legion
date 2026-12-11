@@ -1899,6 +1899,15 @@ type PullRequest struct {
 	// names (workflow's ConflictNoticeAt); and the ready of a launch of that owner's claim
 	// (workflow's conflictNoticesAtLaunch).
 	ConflictNotice *ConflictNoticeState
+	// HeldChecks is the mark of a CI settlement the tree's wait on a person kept from a role that
+	// pushes to the pull request (workflow's PushHold): the head it settled on, nil where the wait
+	// held none. The CI message's hold (workflow's tellChecks) and the settlement wake's hold
+	// (wakeOnSettlement) write it, and the end of the wait (tellHeldChecks) tells each role that
+	// pushes the settlement then standing for that head, where the pull request still stands at it,
+	// and clears it. It is stored as pull_requests.held_checks (migration 20261208120000) and written
+	// apart from the rest of the row (Store.PutHeldChecks), so a write of the row keeps it, and a
+	// restart of the daemon keeps it with the row.
+	HeldChecks *HeldChecks
 	// MergeSHA is the merge commit GitHub reported for the pull request, which the production
 	// check's agent looks for in production: empty until the merge, and for a pull request merged
 	// before the column existed. Nothing fills it later — no compare is left to — so the check's
@@ -1956,11 +1965,20 @@ type ConflictRead struct {
 // it (workflow's MergeForwardAskEnded), since a claim that failed, that an operator stopped or
 // whose agent reported its own exit takes no row of the ask queued after it ended; and, to the
 // merger, at a move into merging (workflow's askMergerAtEntry), since a row of its ask that ended
-// while the issue stood outside merging reached no launch. It is
-// stored as the jsonb of pull_requests.merge_forward (migration
-// 20261119003157), null for nil;
-// the jsonb takes Earlier, Role, Withdrawn and SentLaunch with no migration of their own, and
-// leaves each out while it is empty, and a release before them reads the jsonb without them.
+// while the issue stood outside merging reached no launch. Unsent is whether no row of the ask was
+// ever queued: workflow's mergeForward sets it on an ask whose row the tree's wait on a person
+// holds (PushHold), and the first row of the ask queued clears it (workflow's queueAsk). An ask
+// never sent is withdrawn on the record alone, with no withdrawal sent (workflow's withdrawUnowed
+// and mergeForward's replacement of the implementer's ask by the merger's): its role was never
+// told to merge. A record with no mark reads as sent, as every ask of a release before it was.
+// HoldTold is the worker that pushes a hold of an ask never sent reached (workflow's markHoldTold):
+// the end of the tree's wait holds the worker of the phase even where the asked role has no live
+// launch, so no row of the ask is queued and Unsent stays, and the landed message of the merge
+// goes to that worker and to no other pushing worker (workflow's landingReaches). "" is no hold
+// told, as every ask of a release before it reads. It is stored as the jsonb of
+// pull_requests.merge_forward (migration 20261119003157), null for nil; the jsonb takes Earlier,
+// Role, Withdrawn, SentLaunch, Unsent and HoldTold with no migration of their own, and leaves each
+// out while it is empty, and a release before them reads the jsonb without them.
 type MergeForward struct {
 	Head       string               `json:"head"`
 	Base       string               `json:"base"`
@@ -1972,6 +1990,8 @@ type MergeForward struct {
 	Earlier    []LandedMergeForward `json:"earlier,omitempty"`
 	Withdrawn  bool                 `json:"withdrawn,omitempty"`
 	SentLaunch uint64               `json:"sentLaunch,omitempty"`
+	Unsent     bool                 `json:"unsent,omitempty"`
+	HoldTold   claim.Role           `json:"holdTold,omitempty"`
 }
 
 // Asked is the role the ask names: Role, or the implementer for an ask that names none, which a
@@ -2010,6 +2030,14 @@ type ConflictNoticeState struct {
 	Owner      claim.Token `json:"owner"`
 	Delivered  bool        `json:"delivered,omitempty"`
 	SentLaunch uint64      `json:"sentLaunch,omitempty"`
+}
+
+// HeldChecks is the mark of a CI settlement a tree's wait on a person kept from the roles that
+// push to the pull request (PullRequest.HeldChecks): Head is the head the settlement is of. The
+// end of the wait tells the settlement standing for that head, so the mark holds no line of its
+// own. It is stored as pull_requests.held_checks (migration 20261208120000), null for nil.
+type HeldChecks struct {
+	Head string `json:"head"`
 }
 
 // ConflictWhy is one of the reasons R0 acts on a confirmed conflict for (dispatch://INFRA-4374
@@ -3023,6 +3051,10 @@ type Store interface {
 	// or writing any other pull request of the issue. The number names the row, since two task rows
 	// of an issue can stand at the same head.
 	PutConflictNotice(ctx context.Context, tx pgx.Tx, issue string, number int, notice ConflictNoticeState) error
+	// PutHeldChecks writes held, nil to clear it, as the held settlement of issue's pull request
+	// numbered number (PullRequest.HeldChecks), under the fact lock, without reading or replacing
+	// the rest of the pull request or writing any other pull request of the issue.
+	PutHeldChecks(ctx context.Context, tx pgx.Tx, issue string, number int, held *HeldChecks) error
 	// SlottedIssues is the record of each issue of project that holds an admission slot, in slot
 	// order, in one read: another project's slot in the shared table, and every issue holding no
 	// slot, are left out of the read rather than of the caller's loop.

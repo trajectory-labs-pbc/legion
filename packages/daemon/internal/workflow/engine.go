@@ -352,6 +352,12 @@ func (e *Engine) apply(ctx context.Context, tx pgx.Tx, fact intake.Fact) (intake
 	case intake.BasePush:
 		return e.basePush(ctx, tx, fact)
 	case intake.PullRequestChecks:
+		// A settlement the wait held whose wait ended unseen is told first (tellMissedWaitEnd), so
+		// the held roles hear it before this settlement applies, as the wait's end would have told
+		// them.
+		if err := e.tellMissedWaitEndAt(ctx, tx, fact.Repo, fact.Number); err != nil {
+			return intake.Result{}, err
+		}
 		// A settlement on the head of a released pod's pull request wakes that pod before the
 		// settlement is applied, so the woken role's task names the settlement this very
 		// transaction records (wakeOnSettlement).

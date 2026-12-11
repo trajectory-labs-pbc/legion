@@ -1426,7 +1426,7 @@ const pullRequestColumns = `issue, ` + pullRequestPlan + `, repo, number, branch
 	generation, snapshot, statuses, pushes, head_moves, head_run, review_seen, review_seen_at, state,
 	checked_head, mergeability, merge_state, reviews_requested, head_checks, null_mergeable_reads, null_mergeable_since,
 	evidence_read_at, state_read_at,
-	conflicting_head, merge_sha, conflict_read, merge_forward, conflict_notice, merged_at, merged_into_issue_base`
+	conflicting_head, merge_sha, conflict_read, merge_forward, conflict_notice, held_checks, merged_at, merged_into_issue_base`
 
 // pullRequestPlan is the tasks of the plan of a pull_requests row's issue at the issue's
 // generation, each as its id, its branch, its needs, its state and its place, in task id order, as
@@ -2845,13 +2845,15 @@ func (s *Postgres) clearGeneration(ctx context.Context, tx pgx.Tx, where, key st
 		// it is GitHub's answer, and the second read that confirms or releases it is still owed.
 		// merge_forward goes (PullRequest.MergeForward): it is the old run's ask that a role
 		// merge the base forward, and the new generation decides afresh, on its own confirmed
-		// conflict, whether to ask again. What the pull request remembers of its settled heads
+		// conflict, whether to ask again. held_checks goes with it (PullRequest.HeldChecks): it is
+		// the old run's wait's mark, and a new run that read it would tell its roles a settlement
+		// nobody held from them. What the pull request remembers of its settled heads
 		// stays (PullRequest.SettledHeads, pull_request_settled_heads). Its head run's rows stay
 		// too, until the next write of the pull request deletes them: a record with no run open
 		// reads none of them (loadSettledHeads).
 		"update pull_requests set " +
 			"head_run = null, planned_red = false, checked_head = '', failing = '[]'::jsonb, cancelled = '[]'::jsonb, " +
-			"check_runs = '[]'::jsonb, statuses = '[]'::jsonb, merge_forward = null where " + where,
+			"check_runs = '[]'::jsonb, statuses = '[]'::jsonb, merge_forward = null, held_checks = null where " + where,
 		// The step goes from each row below, and a role keeps a row for each step it ran, the
 		// implementer one for its retro beside them, so the rows of one role fold first into the one
 		// PhaseRowOf picks, the first in phaseRowNowOrder: the highest entry, the number the role's
@@ -3081,7 +3083,7 @@ func (s *Postgres) clearGates(ctx context.Context, tx pgx.Tx, where, key, descri
 // (PullRequest.merges) from the same plan.
 func scanPullRequest(row scanner) (*PullRequest, error) {
 	var pr PullRequest
-	var tasks, failing, cancelled, checkRuns, statuses, pushes, moves, run, conflictRead, mergeForward, conflictNotice []byte
+	var tasks, failing, cancelled, checkRuns, statuses, pushes, moves, run, conflictRead, mergeForward, conflictNotice, heldChecks []byte
 	var mergedAt *time.Time
 	if err := row.Scan(&pr.Issue, &tasks, &pr.Repo, &pr.Number, &pr.Branch, &pr.Base, &pr.BaseMoved, &pr.HeadSHA, &pr.HeadUpdatedAt,
 		&failing, &cancelled, &checkRuns, &pr.Generation, &pr.Snapshot, &statuses,
@@ -3089,7 +3091,7 @@ func scanPullRequest(row scanner) (*PullRequest, error) {
 		&pr.CheckedHead, &pr.Mergeability, &pr.MergeState, &pr.ReviewsRequested, &pr.HeadChecks, &pr.NullMergeableReads,
 		&pr.NullMergeableSince, &pr.EvidenceReadAt,
 		&pr.StateReadAt, &pr.ConflictingHead, &pr.MergeSHA,
-		&conflictRead, &mergeForward, &conflictNotice, &mergedAt, &pr.MergedIntoIssueBase); err != nil {
+		&conflictRead, &mergeForward, &conflictNotice, &heldChecks, &mergedAt, &pr.MergedIntoIssueBase); err != nil {
 		return nil, err
 	}
 	if mergedAt != nil {
@@ -3155,6 +3157,11 @@ func scanPullRequest(row scanner) (*PullRequest, error) {
 	if conflictNotice != nil {
 		if err := json.Unmarshal(conflictNotice, &pr.ConflictNotice); err != nil {
 			return nil, fmt.Errorf("decode the conflict notice: %w", err)
+		}
+	}
+	if heldChecks != nil {
+		if err := json.Unmarshal(heldChecks, &pr.HeldChecks); err != nil {
+			return nil, fmt.Errorf("decode the held CI settlement: %w", err)
 		}
 	}
 	return &pr, nil
@@ -4640,6 +4647,18 @@ func (s *Postgres) PutConflictNotice(ctx context.Context, tx pgx.Tx, issue strin
 	}
 	if tag.RowsAffected() == 0 {
 		return fmt.Errorf("put the conflict notice of %s's pull request #%d: head %s is no longer recorded", issue, number, notice.Head)
+	}
+	return nil
+}
+
+// PutHeldChecks is Store.PutHeldChecks.
+func (s *Postgres) PutHeldChecks(ctx context.Context, tx pgx.Tx, issue string, number int, held *HeldChecks) error {
+	tag, err := tx.Exec(ctx, `update pull_requests set held_checks = $2 where issue = $1 and number = $3`, issue, held, number)
+	if err != nil {
+		return fmt.Errorf("put the held CI settlement of %s's pull request #%d: %w", issue, number, err)
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("put the held CI settlement of %s's pull request #%d: the pull request is not recorded", issue, number)
 	}
 	return nil
 }

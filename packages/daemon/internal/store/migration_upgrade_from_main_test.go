@@ -224,8 +224,10 @@ func TestADatabaseMainMigratedUpgradesWithEveryRowItHolds(t *testing.T) {
 // recorded none of the versions this map names, and the upgrade applies each of them whatever
 // main's newest version is: Store.apply asks each migration whether its own version is recorded.
 var thisBranchsMigrationsMainLacks = map[int]bool{
-	// The baseline predates the stacked merge record, which writes no kind list.
+	// The baseline predates the stacked merge record and the held CI settlement, which write no
+	// kind list.
 	mergedIntoIssueBaseVersion: true,
+	heldChecksVersion:          true,
 
 	// The outbox kinds write no kind list of the old kind; their table holds the last list.
 	migrations.OutboxKinds: true,

@@ -1,7 +1,7 @@
 # Acceptance, the merge and the close
 
-Read the section for your step of `skill://legion-architect`, sections 4 to 7.
-Where it says to ask a person, a child's own architect sends the question to the architect above it.
+Read your step's section of `skill://legion-architect`, sections 4 to 7.
+Where it says to ask a person, a child's own architect asks the architect above it.
 
 ## Retro's result
 
@@ -42,7 +42,7 @@ Read, against the goal, every check and every requirement:
 ## The last round
 
 A parent has a last round only where its task names `acceptance:owner`.
-Sign it off only on a head at which its checks pass.
+Sign it off only on a head whose checks pass.
 Each check needs a pass at that head; one in another repository needs a pass standing since the close of each child it needs, at a commit on the branch that issue's pull request merged into or on its default branch;
 a `default_branch` check needs the default branch.
 A criterion proven on a deployed system is proven after that child's deploy, as the repository's deploy skill says.
@@ -73,15 +73,15 @@ When the merger reports:
   open a `dispatch ask` naming the pull request, the head and GitHub's refusal, and never bypass a rule;
 
 - a required approving review that no reviewer step gave: open a `dispatch ask` naming the base rule.
-  Do not wait for a reviewer phase the task does not have;
+  Do not wait for a reviewer phase the task lacks;
 
 - a required check that fails on the base too:
   the change does not fail it, so send nothing back; the merger holds the merge with a `WAITING` line naming the check.
-  The base's fix is yours to track and to tell the merger of, as "A check that fails on the base" in acceptance-steps.md says.
+  Track the base's fix and tell the merger of it, as "A check that fails on the base" in acceptance-steps.md says.
 
 - a squash into a base other than the default branch:
   tell the implementer of each open pull request of the tree built on that branch whose issue is yours and still in `implementing` to merge that base forward.
-  Past `implementing`, the daemon asks for that merge itself (*A conflicting head*, below).
+  Past `implementing`, the daemon asks for that merge itself (*A conflicting head*, below), the ask held while the tree waits on a person.
 
 ## A conflicting head
 
@@ -92,6 +92,7 @@ Once every step has run, in `retro` or in `accepting` with no step after yours, 
 and a check the base's newer code breaks is the merger's to fix in that merge too.
 When it asks, the daemon tells you once by `checks-red`, naming the phase the issue stays in, the role asked, the head, the base and why; in `implementing` no notice comes.
 You start nothing for the merge.
+The ask waits while the tree waits on a person; its `checks-red` comes.
 
 A forward merge after the reviewer's approval asks no new review: in `accepting`, read the head it left and sign it off with no wait for a new approval, and the merger merges that head once the checks the repository requires pass.
 A reviewer step after yours reviews the new head when it runs.
