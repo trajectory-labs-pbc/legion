@@ -11,13 +11,14 @@ import {
 } from "@/commands/icons";
 import { useRegisterCommands } from "@/commands/use-register-commands";
 import { markedRow, paneSnooze, rowKeysReach, rowReferences } from "@/data/inbox/references";
+import { type ListedRow, listedRow } from "@/data/inbox/row";
 import { type RowWriteEnd, type RowWrites, useRowWrites } from "@/data/inbox/row-writes";
 import type { InboxListRow } from "@/data/inbox/selection";
 import { copyWithToast, type ToastRequest, usePageToasts } from "@/parts/toasts";
 
 /** The row the row keys act on, and whether it is the list's focused row. */
 interface RowInHand {
-  row: InboxListRow;
+  row: ListedRow;
   focused: boolean;
 }
 
@@ -151,8 +152,8 @@ export function InboxRowKeys({
     const active = document.activeElement;
     const row =
       !beside && listRef.current?.contains(active) === true ? markedRow(rows, active) : undefined;
-    if (row !== undefined) return { row, focused: true };
-    return subject === undefined ? undefined : { row: subject, focused: false };
+    if (row !== undefined) return { row: listedRow(row), focused: true };
+    return subject === undefined ? undefined : { row: listedRow(subject), focused: false };
   };
   const headSnooze = () => (beside ? paneSnooze(paneRef.current) : null);
   useRegisterCommands(appCatalog, "inbox-row", useRowActions({ inHand, open, writes, headSnooze }));

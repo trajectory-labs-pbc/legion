@@ -47,6 +47,11 @@ export const routes = {
     // An old address upstream keeps: it draws the Inbox, which reads nothing from it.
     credentials: routePath({ path: "/credentials/*" }),
   },
+  // The edits this browser keeps and cannot send, under the Inbox.
+  "unsent-edits": {
+    list: routePath({ path: "/unsent-edits" }),
+    document: routePath({ path: "/unsent-edits/:artifactId" }),
+  },
   agents: {
     list: routePath({ path: "/agents" }),
     broadcasts: routePath({ path: "/agents/broadcasts" }),

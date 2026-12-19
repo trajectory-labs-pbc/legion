@@ -1,15 +1,18 @@
-import { type QueryClient, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { askSignInAgain, isNoIdentity } from "@/upstream/api";
 import type { AuthenticatedUser } from "@/upstream/contract";
 import {
   draftStoresSignedIn,
   draftStoresSignedOut,
+  githubAccountQuery,
   liveViewsSignedIn,
   liveViewsSignedOut,
   SIGN_OUT_SETTLE_MS,
   SignInChannel,
+  setGitHubSnippetReader,
   type UnsentChange,
+  useGitHubAccountSharing,
 } from "@/upstream/data-hooks";
 import { useEventFeed } from "@/upstream/live";
 import { type Write, writesOf } from "@/upstream/writes";
@@ -68,12 +71,14 @@ export function useSignedInStores(session: Read<AuthenticatedUser>): string | un
   const signedOut = sessionEnded(session);
   useEffect(() => {
     if (!signedOut) return;
+    setGitHubSnippetReader("");
     forgetReads(queryClient);
   }, [queryClient, signedOut]);
   // Listens before the signed-in effect below, which can make the writes sign a person out.
   useEffect(
     () =>
       writesOf(queryClient).onSignedOut((person) => {
+        setGitHubSnippetReader("");
         liveViewsSignedOut(queryClient, person);
         draftStoresSignedOut(queryClient, person);
       }),
@@ -83,6 +88,8 @@ export function useSignedInStores(session: Read<AuthenticatedUser>): string | un
   const login = signedOut ? undefined : user?.login;
   const known = signedOut || user !== undefined;
   const [shellFor, setShellFor] = useState<string>();
+  // Even the same person signing back in waits for the stores to take them up again.
+  if (shellFor !== undefined && login !== shellFor) setShellFor(undefined);
   useEffect(() => {
     if (!known) return;
     writesOf(queryClient).signedIn(login);
@@ -94,13 +101,25 @@ export function useSignedInStores(session: Read<AuthenticatedUser>): string | un
   return shellFor;
 }
 
-/** Sends on, once, the writes of `login` a reload interrupted, then follows Dispatch's events. */
-export function useSignedInFeed(login: string): void {
+/**
+ * Sends on, once, the writes of the person a reload interrupted, then follows Dispatch's events.
+ * It also names the reader of GitHub snippets, whose answers each person reads apart.
+ */
+export function useSignedInFeed(user: AuthenticatedUser): void {
+  const { login, principal_key: principal } = user;
   const queryClient = useQueryClient();
   // Before any page writes.
   useEffect(() => {
     writesOf(queryClient).resume(login);
   }, [login, queryClient]);
+  const account = useQuery(githubAccountQuery(principal));
+  useGitHubAccountSharing(principal, account.data);
+  // Before child bodies paint; a failed account read still draws public snippets.
+  setGitHubSnippetReader(
+    login,
+    principal ?? "",
+    principal === undefined || account.isError ? null : (account.data ?? "pending")
+  );
   useEventFeed();
 }
 

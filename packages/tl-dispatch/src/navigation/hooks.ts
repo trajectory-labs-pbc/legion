@@ -1,7 +1,14 @@
 import { useMemo } from "react";
-import { useLocation, useMatch, useNavigate } from "react-router-dom";
+import {
+  NavigationType,
+  useLocation,
+  useMatch,
+  useNavigate,
+  useNavigationType,
+} from "react-router-dom";
 
 import type { InboxListAddress } from "@/data/inbox/list";
+import { continuesExpiredFollowing } from "@/upstream/routes";
 import { type PageAddress, type PageSearch, pageHref, type RoutePath } from "./page-route";
 import { isParamsOf, type ParamsProp, type PathParamName, type PathParams } from "./path";
 import { routerPath } from "./router-path";
@@ -85,4 +92,12 @@ export function useInboxFilter(): (next: InboxListAddress) => void {
 export function useAddress(): PageAddress {
   const { pathname, search } = useLocation();
   return useMemo(() => ({ pathname, search }), [pathname, search]);
+}
+
+/** The history entry the reader is at. A page's own replacement of its address that goes on
+ *  with a following whose landing had ended is no page change for focus (upstream's AppShell). */
+export function usePageEntry(): { key: string; continuesExpired: boolean } {
+  const location = useLocation();
+  const replaced = useNavigationType() === NavigationType.Replace;
+  return { key: location.key, continuesExpired: replaced && continuesExpiredFollowing(location) };
 }

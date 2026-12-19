@@ -124,6 +124,7 @@ const withProjects = (projects: readonly (typeof PROJECT)[]): SidebarData => ({
   destinations: [],
   pinnedAgents: readOf([]),
   inLiveView: false,
+  workspaceLink: false,
   pinnedIssues: readOf([]),
   projects: readOf(projects),
 });
@@ -155,6 +156,17 @@ describe("the sidebar", () => {
       ["Settings", "/settings"],
     ]);
     for (const { row } of rows) expect(row.className).toContain("h-nav-row");
+  });
+
+  test.each([
+    [true, ["/agents/workspace"]],
+    [false, []],
+  ])("with agents open off the workspace (%p), links to the agent workspace", (link, hrefs) => {
+    const container = mountView({ ...withProjects([]), workspaceLink: link });
+    const links = [...container.querySelectorAll("a")].filter(
+      (anchor) => anchor.textContent === "Agent workspace"
+    );
+    expect(links.map((anchor) => anchor.getAttribute("href"))).toEqual(hrefs);
   });
 
   test("shows no key at rest: a row's G chord is in its tooltip", async () => {
@@ -327,6 +339,7 @@ describe("the sidebar", () => {
       destinations: [],
       pinnedAgents: readOf([{ sessionId: "s-1", selected: true, unread: 0 }]),
       inLiveView: false,
+      workspaceLink: false,
       pinnedIssues: readOf([]),
       projects: readOf([]),
     });
@@ -348,6 +361,7 @@ describe("the sidebar", () => {
       destinations: [],
       pinnedAgents: readOf([{ sessionId: "s-1", selected: false, unread: 0 }]),
       inLiveView: false,
+      workspaceLink: false,
       pinnedIssues: readOf([]),
       projects: readOf([]),
     });
@@ -375,6 +389,7 @@ describe("the sidebar", () => {
       ],
       pinnedAgents: failedRead(failed("pinned agents")),
       inLiveView: false,
+      workspaceLink: false,
       pinnedIssues: failedRead(failed("pinned issues")),
       projects: failedRead(failed("projects")),
     });
@@ -417,6 +432,7 @@ describe("the sidebar", () => {
       destinations: [],
       pinnedAgents: OUT,
       inLiveView: false,
+      workspaceLink: false,
       pinnedIssues: OUT,
       projects: OUT,
     });
@@ -432,6 +448,7 @@ describe("the sidebar", () => {
       destinations: [],
       pinnedAgents: readOf([]),
       inLiveView: false,
+      workspaceLink: false,
       pinnedIssues: readOf([{ key: "CORE-1", text: "One", openAsks: 0, current: false }]),
       projects: readOf([PROJECT]),
     };
@@ -678,6 +695,7 @@ describe("the sidebar", () => {
       ],
       pinnedAgents: readOf([]),
       inLiveView: false,
+      workspaceLink: false,
       pinnedIssues: readOf([]),
       projects: readOf([{ key: "CORE", text: "Core", openAsks: 4, current: false }]),
     };

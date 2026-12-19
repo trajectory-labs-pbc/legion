@@ -1,12 +1,12 @@
+import { useContext } from "react";
 import {
   NAV_DESTINATIONS,
   NAV_NAMES,
   type NavDestination,
   type NavName,
 } from "@/commands/destinations";
-import { useContext } from "react";
 import type { CommandIcon } from "@/commands/schema";
-import { totalUnreadReplies, unreadRepliesLabel } from "@/data/agent-pins";
+import { totalUnreadReplies, unreadRepliesLabel, useHasOpenAgents } from "@/data/agent-pins";
 import type { ReadFault } from "@/data/read";
 import type { AuthenticatedUser } from "@/data/session";
 import type { ShellRead } from "@/data/shell-read";
@@ -90,6 +90,8 @@ export interface SidebarData {
   pinnedAgents: SectionRead<SidebarAgent>;
   /** An agent's view is open: a pinned agent's link replaces it rather than stacking on it. */
   inLiveView: boolean;
+  /** The reader has agents open and the workspace that shows them is not on screen. */
+  workspaceLink: boolean;
   pinnedIssues: SectionRead<SidebarItem>;
   projects: SectionRead<SidebarItem>;
 }
@@ -107,10 +109,12 @@ export function openOf(layout: PageLayout): {
 }
 
 /** The sidebar's rows: the destinations with their counts, the pinned agents and issues, the projects. */
-export function useSidebarData(user: Pick<AuthenticatedUser, "kind">): SidebarData {
+export function useSidebarData(user: Pick<AuthenticatedUser, "kind" | "login">): SidebarData {
   const { pathname } = useAddress();
   const open = openOf(useCurrentRoute().route?.layout ?? {});
-  const liveView = useContext(AgentWorkspaceNavigation)?.activeSession ?? undefined;
+  const workspace = useContext(AgentWorkspaceNavigation);
+  const liveView = workspace?.activeSession ?? undefined;
+  const hasOpenAgents = useHasOpenAgents(user.login);
   const counts: Partial<Record<NavName, RowCount>> = {
     inbox: useInboxRowCount(),
     agents: useAgentsRowCount(),
@@ -137,6 +141,7 @@ export function useSidebarData(user: Pick<AuthenticatedUser, "kind">): SidebarDa
       fault: undefined,
     },
     inLiveView: liveView !== undefined,
+    workspaceLink: workspace?.shown !== true && hasOpenAgents,
     pinnedIssues: sectionOf(pinnedIssues, (pinned) => ({
       key: pinned.key,
       text: pinned.title,

@@ -69,25 +69,16 @@ function failedEnd(
   return { kind: "unconfirmed", note: unconfirmed(error, held), tryAgain: held ? again : anew };
 }
 
-/** Says a row's press is out (`true`) or ended (`false`), so the list reads the row's move as the
- *  reader's own. */
-type Live = (on: boolean) => void;
-
-const noLive: Live = () => undefined;
-
 /** Makes the press `write` holds stopped, the one `wanted` names, again under its own key. */
 function againUnderKey<V>(
   write: {
     stopped: (wanted: (variables: V) => boolean) => { readonly variables: V } | undefined;
     again: (press: { readonly variables: V }) => boolean;
   },
-  variables: V,
-  live: Live
+  variables: V
 ): void {
   const press = write.stopped((held) => held === variables);
-  if (press === undefined) return;
-  live(true);
-  if (!write.again(press)) live(false);
+  if (press !== undefined) write.again(press);
 }
 
 const MARK_READ_METHOD = "PUT";
@@ -229,7 +220,7 @@ export function useRowWrites({
               method: MARK_READ_METHOD,
               stopped,
             }),
-          again: () => againUnderKey(markReadWrite, pressed, noLive),
+          again: () => againUnderKey(markReadWrite, pressed),
           anew: () => markReadWrite.mutate(pressed),
         })
       ),

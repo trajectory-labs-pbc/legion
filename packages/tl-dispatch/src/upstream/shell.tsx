@@ -10,18 +10,23 @@ export const ErrorBoundary = upstreamView(UpstreamErrorBoundary);
 // The control a page of upstream's draws to open the shell's navigation; only a test draws it here.
 export const ShellNavigationButton = upstreamView(UpstreamShellNavigationButton);
 
-// Draws only portals, into a root that upstream's markdown clears.
-export { TextAskBlockCard } from "@upstream-dispatch/features/doc/AskBlockCard";
+export { armHandOff } from "@upstream-dispatch/components/focus-place";
+export { armBarFor } from "@upstream-dispatch/components/narrow-bar";
 export {
   type AgentWorkspace,
+  hasPaneFocus,
   useAgentWorkspace,
 } from "@upstream-dispatch/features/agent-view/agent-workspace";
 export {
   clampColumnWidth,
   DEFAULT_COLUMN_WIDTH,
 } from "@upstream-dispatch/features/agent-view/workspace-width";
+// Draws only portals, into a root that upstream's markdown clears.
+export { TextAskBlockCard } from "@upstream-dispatch/features/doc/AskBlockCard";
 export { useInboxFillsViewport } from "@upstream-dispatch/features/inbox/fills-viewport";
 export { ISSUE_TAB_LABELS } from "@upstream-dispatch/features/issue/issue-tab-list";
+// Draws nothing: it holds main's height while the issue page swaps its frame in one entry.
+export { ChoiceSwapRange } from "@upstream-dispatch/features/issue-page/ChoiceSwapRange";
 export { useIssuePageChoice } from "@upstream-dispatch/features/issue-page/choice";
 export {
   type FocusFallback,
@@ -56,23 +61,28 @@ export { TextAskCard } from "@upstream-dispatch/features/refs/markdown-cards";
 export { isPlainClick } from "@upstream-dispatch/features/refs/picture-lightbox";
 export { NO_HOVER_PREVIEW_ATTRIBUTE } from "@upstream-dispatch/features/refs/ref-preview-card";
 export {
-  AgentWorkspaceNavigation,
-  useWorkspaceDocumentLinks,
-} from "@upstream-dispatch/features/refs/WorkspaceLink";
-export {
   NOTHING_PUBLISHED,
   type PublishedReferences,
   ReferenceNamesProvider,
   useKnownReferences,
   usePublishReferenceNames,
 } from "@upstream-dispatch/features/refs/reference-names";
+// Draws nothing: it sends a page's reference reads together.
+export {
+  PageReadTogether,
+  usePageReadsPending,
+} from "@upstream-dispatch/features/refs/reference-reads-together";
+export {
+  AgentWorkspaceNavigation,
+  useWorkspaceDocumentLinks,
+} from "@upstream-dispatch/features/refs/WorkspaceLink";
 export {
   importWhenOnline,
   installChunkFailureRecovery,
 } from "@upstream-dispatch/features/shell/DeploymentResilience";
 // The whole signed-in app is its child; its chord indicator is the one element it draws.
 export { KeymapProvider } from "@upstream-dispatch/features/shell/KeymapProvider";
-export { roveFocus } from "@upstream-dispatch/features/shell/roving";
+export { focusPageMain, roveFocus } from "@upstream-dispatch/features/shell/roving";
 export {
   type ShellNavigation,
   ShellNavigationContext,

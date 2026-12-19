@@ -134,7 +134,10 @@ describe("the Inbox's search", () => {
       now: NOW,
       nameAgent: () => "the agent",
     }).groups.flatMap((group) =>
-      group.rows.map((row) => (row.kind === "ask" ? row.ask.id : listedRow(row).thread.thread_id))
+      group.rows.map((row) => {
+        const listed = listedRow(row);
+        return listed.kind === "ask" ? listed.ask.id : listed.thread.thread_id;
+      })
     );
 
   test("INB-68 every typed word must match, in any order and any case; no text keeps every row", () => {

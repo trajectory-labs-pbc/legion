@@ -18,7 +18,7 @@ import { SignedInParts } from "./signed-in-parts";
 const SignInPage = lazyNamed(() => import("./sign-in-page"), "SignInPage");
 
 function AuthenticatedApp({ user }: { user: AuthenticatedUser }): ReactNode {
-  useSignedInFeed(user.login);
+  useSignedInFeed(user);
   return (
     <SignedInParts>
       <AppShell user={user} />

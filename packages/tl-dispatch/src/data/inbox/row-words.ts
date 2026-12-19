@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
 import { usePlainHeadline } from "@/upstream/data-hooks";
-import { EMPTY_CUT, type InboxListRow, WHOLE_TEXT } from "@/upstream/logic/inbox";
-import { type RowText, rowText } from "./row";
+import { EMPTY_CUT, WHOLE_TEXT } from "@/upstream/logic/inbox";
+import { type ListedRow, type RowText, rowText } from "./row";
 
 /**
  * A row's words, with its stored markdown read as plain words, as upstream reads a line that can
@@ -10,7 +10,7 @@ import { type RowText, rowText } from "./row";
  * reading answers, the line keeps its words as `rowText` gives them. `reads` draws nothing; the
  * row mounts it beside its line.
  */
-export function usePlainRowText(row: InboxListRow): RowText & { reads: ReactNode } {
+export function usePlainRowText(row: ListedRow): RowText & { reads: ReactNode } {
   const text = rowText(row);
   const { markdown } = text;
   const plain = usePlainHeadline(markdown.tree, markdown.markdown, {

@@ -38,6 +38,9 @@ export function useSnoozing(): ReadonlySet<string> {
 }
 
 const NONE: ReadonlySet<string> = new Set();
+// Module constants: upstream's selection lists drawUndrawnRow in an effect's dependencies.
+const DRAWS_NOTHING = () => () => undefined;
+const NEVER = () => false;
 
 /** Marks each ask while the Inbox's snooze, Assign to me or hand-on write of it is live, and
  *  ends the mark once it no longer is, read after each commit as upstream's Inbox reads them. */
@@ -179,17 +182,20 @@ export function useReadingPaneSelection({
   useAskWritesLive(mark);
   const snoozing = useSnoozing();
   const answered = useRef<string | null>(null);
+  const ownSendLanded = useCallback((id: string) => answered.current === id, []);
   const selection = usePaneSelection({
-    // The new Inbox has no bar Snooze, no windowed Done list and no unsent-answer hold.
+    // The new Inbox has no bar Snooze (bulkSnoozing, snoozeRefused), no windowed Done list
+    // (drawUndrawnRow, focusUndrawnRow) and no composer send to hold (ownSendHeld). Its own
+    // send is an answer: once it lands (onAnswered), its unsent text keeps the question no more.
     bulkSnoozing: NONE,
     candidates,
     columns: paneShown,
-    drawUndrawnRow: () => () => undefined,
-    focusUndrawnRow: () => false,
-    ownSendLanded: () => false,
-    ownSendHeld: () => false,
+    drawUndrawnRow: DRAWS_NOTHING,
+    focusUndrawnRow: NEVER,
+    ownSendLanded,
+    ownSendHeld: NEVER,
     region: listRef,
-    snoozeRefused: () => false,
+    snoozeRefused: NEVER,
     filter: { ...address, group: address.group === "needs-you" ? undefined : address.group },
     leftByReader: (id) => own.has(id) || answered.current === id,
     onOpenRowLeft,

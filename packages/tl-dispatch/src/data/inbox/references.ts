@@ -1,5 +1,4 @@
 import {
-  answeredReferenceRoute,
   askIssueKey,
   buildDispatchReference,
   type InboxListRow,
@@ -11,6 +10,7 @@ import {
   rowId,
   threadReferenceRoute,
 } from "@/upstream/logic/inbox";
+import type { ListedRow } from "./row";
 
 /** What a row's copy keys copy: its `dispatch://` reference, as upstream's Copy reference gives
  *  it, and its issue's key. An Agent row has neither, and a row on a document has no key. */
@@ -19,14 +19,7 @@ export interface RowReferences {
   issueKey: string | undefined;
 }
 
-export function rowReferences(row: InboxListRow): RowReferences {
-  if (row.kind === "answered") {
-    const route = answeredReferenceRoute(row.answered);
-    return {
-      reference: route === undefined ? undefined : buildDispatchReference(route),
-      issueKey: row.answered.entries[0].owner.issue?.key,
-    };
-  }
+export function rowReferences(row: ListedRow): RowReferences {
   if (row.kind === "ask") {
     const route = itemRoute("ask", row.ask, row.ask.document);
     return {

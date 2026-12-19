@@ -70,7 +70,6 @@ export { ROW_ATTRIBUTE, ROW_SELECTOR } from "@upstream-dispatch/features/inbox/i
 export { matchesInboxSearch } from "@upstream-dispatch/features/inbox/inbox-search";
 export type { InboxListRow } from "@upstream-dispatch/features/inbox/list-row";
 export {
-  answeredReferenceRoute,
   askProject,
   askWaitingOnPerson,
   rowAssignee,

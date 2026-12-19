@@ -1,6 +1,6 @@
 import { type ReactNode, type RefObject, useRef, useState } from "react";
 import { PageFallback } from "@/loading/page-skeleton";
-import { useAddress } from "@/navigation/hooks";
+import { useAddress, useInboxAddress, usePageEntry } from "@/navigation/hooks";
 import { routes } from "@/navigation/routes";
 import { useInboxFillsWindow } from "@/parts/split-view";
 import { useFlag } from "@/stores/flags";
@@ -25,6 +25,8 @@ import { type ShellPreferences, useShellPreferences } from "./use-shell-preferen
 /** The frame the current page gets on this viewport, with the reader's choices. */
 export interface ShellLayout {
   pathname: string;
+  /** The history entry's key. */
+  entry: string;
   preferences: ShellPreferences;
   /** Below 768 px: a top bar, the navigation in a drawer, and no room for the issue frame's rail. */
   compact: boolean;
@@ -109,7 +111,9 @@ export function useShellLayout(login: string): ShellLayout {
   // Upstream's Inbox also fills it below the reading pane's width while the reader has a row open.
   const upstreamInboxFills = useInboxFillsViewport();
   const newInboxFills = useInboxFillsWindow();
-  const newInbox = useFlag("new-inbox");
+  // Done is upstream's whole Inbox (features/inbox/page.tsx), so it fills by upstream's rule.
+  const doneShown = useInboxAddress().show === "done";
+  const newInbox = useFlag("new-inbox") && !doneShown;
   const detailsDrawer = useDetailsDrawer(issueFrame, layout.issue);
   const fillsViewport =
     layout.fillsViewport === true ||
@@ -118,9 +122,11 @@ export function useShellLayout(login: string): ShellLayout {
   useKeyboardFit(mainRef, fillsViewport);
   // Moving between agents in the workspace stays on one page.
   const identityPath = workspace.shown ? routes.agents.workspace.path : pathname;
-  useFocusMainOnPageChange(mainRef, pageIdentityOf(layout, identityPath));
+  const entry = usePageEntry();
+  useFocusMainOnPageChange(mainRef, pageIdentityOf(layout, identityPath), entry, workspace.shown);
   return {
     pathname,
+    entry: entry.key,
     preferences,
     compact,
     marginBeside,

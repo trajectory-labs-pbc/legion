@@ -52,7 +52,10 @@ export function SidebarRegion({
       data-testid="sidebar"
       ref={sidebarRef}
     >
-      <div className="sticky top-0 flex h-dvh flex-col overflow-y-auto p-2">{children}</div>
+      {/* Firefox makes a scrolling box that holds controls a Tab stop of its own. */}
+      <div className="sticky top-0 flex h-dvh flex-col overflow-y-auto p-2" tabIndex={-1}>
+        {children}
+      </div>
     </NavSurface>
   );
 }

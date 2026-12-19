@@ -165,6 +165,8 @@ const ADDRESSES = [
   "/credentials/abc",
   "/credentials/machine",
   "/credentials/machine/",
+  "/unsent-edits",
+  "/unsent-edits/a-1",
   "/agents",
   "/agents/s-1/live",
   "/agents/s-1/live/",

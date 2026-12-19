@@ -4,7 +4,7 @@ import { NAV_DESTINATIONS } from "@/commands/destinations";
 import { type ShortcutsSheetState, useShortcutsSheet } from "@/commands/use-shortcuts-sheet";
 import { usePageNavigate } from "@/navigation/hooks";
 import { routes } from "@/navigation/routes";
-import type { ShellNavigation } from "@/upstream/shell";
+import { armBarFor, armHandOff, type ShellNavigation } from "@/upstream/shell";
 import { useGlobalCommands } from "./global-commands";
 import type { ShellLayout } from "./use-shell-layout";
 
@@ -100,7 +100,15 @@ export function useShellOverlays(
           const folding = !preferences.sidebarHidden;
           // When the toggle removes the focused element, the focus moves to the toggle button it draws.
           const leaving = folding ? sidebarRef.current : openerRef.current;
-          const handOff = leaving?.contains(document.activeElement) === true;
+          const focused = document.activeElement;
+          const handOff = leaving?.contains(focused) === true;
+          const panes = shell.workspace.area.current?.parentElement;
+          // The fold can take the focused pane control away at the same viewport.
+          if (shell.workspace.shown && focused !== null && panes?.contains(focused)) {
+            armHandOff(focused, panes);
+          }
+          // A bar the fold narrows keeps its focused control in More.
+          armBarFor(focused);
           flushSync(() => preferences.setSidebarHidden(folding));
           if (handOff) (folding ? openerRef : closeButtonRef).current?.focus();
         }),
@@ -113,7 +121,12 @@ export function useShellOverlays(
             run: closing(() => detailsDrawer.setOpen(!detailsDrawer.open, "reader")),
           }
         : shell.marginBeside && shell.hasMargin
-          ? { run: closing(() => preferences.setMarginHidden(!preferences.marginHidden)) }
+          ? {
+              run: closing(() => {
+                armBarFor(document.activeElement);
+                preferences.setMarginHidden(!preferences.marginHidden);
+              }),
+            }
           : undefined,
   });
   return {

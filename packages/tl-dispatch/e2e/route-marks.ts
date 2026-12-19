@@ -14,6 +14,8 @@
 //
 // - `/`, `/replies`, `/credentials/*`: an open ask; the same (`createAsk`), retracted at the end.
 //   `/replies` lands on the Inbox's reply rows, and `/credentials/*` on the Inbox's own address.
+// - `/unsent-edits`, `/unsent-edits/:artifactId`: none; none, and the page heading, and on a
+//   document's address its link back to the list, which this browser draws for any id.
 // - `/answers`: an answered ask; none, and the page heading (an answer is a lasting record in the
 //   person's name).
 // - `/projects/:key`, `/projects/:key/issues`: a project and an issue; the same (`createProject`,
@@ -172,6 +174,14 @@ export function routeMarks(s: Seeded): Readonly<Record<string, RouteMark>> {
     // Drawn once the person's nodes load.
     "/people/:login": { href: `/people/${s.person}`, mark: region("Person") },
     "/settings": { href: "/settings", mark: heading("Settings") },
+    "/unsent-edits": {
+      href: "/unsent-edits",
+      mark: heading("Unsent edits that could not be sent"),
+    },
+    "/unsent-edits/:artifactId": {
+      href: "/unsent-edits/no-such-document",
+      mark: { role: "link", name: "All unsent edits" },
+    },
     "/delivery": { href: "/delivery", mark: heading("Delivery timeline") },
     "/pipeline": { href: "/pipeline", mark: heading("Pipeline") },
     "/*": { href: s.missingPage, mark: NOT_FOUND },

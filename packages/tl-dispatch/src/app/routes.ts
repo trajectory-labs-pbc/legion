@@ -10,12 +10,14 @@ import { people } from "@/features/people/route";
 import { priorities } from "@/features/priorities/route";
 import { project } from "@/features/project/route";
 import { settings } from "@/features/settings/route";
+import { unsentEdits } from "@/features/unsent-edits/route";
 import { type Page, upstreamLayout } from "@/navigation/page";
 import type { PageLayout } from "@/shell/page-layout";
 
 /** Each page of the app, from its route file. */
 const routeFiles = [
   inbox,
+  unsentEdits,
   agents,
   machines,
   issue,

@@ -49,10 +49,8 @@ export function resolvePackageDir(name: string, from: string): string {
 function resolveUpstream(name: string, from: string): string {
   try {
     return resolvePackageDir(name, from);
-  } catch (error) {
-    const e2e = join(from, "e2e/node_modules", name);
-    if (!existsSync(join(e2e, "package.json"))) throw error;
-    return realpathSync(e2e);
+  } catch {
+    return resolvePackageDir(name, join(from, "e2e"));
   }
 }
 

@@ -1,4 +1,5 @@
 import type { AuthenticatedUser } from "@/data/session";
+import { PageReadTogether } from "@/upstream/shell";
 
 import { CompactHeader } from "./compact-header";
 import { ContentPanel } from "./content-panel";
@@ -79,8 +80,10 @@ export function AppShell({ user }: { user: AuthenticatedUser }) {
           openerRef={overlays.openerRef}
           sidebarFolded={preferences.sidebarHidden && !shell.inDrawer}
         >
-          <MainRegion shell={shell} />
-          <MarginRegion pathname={shell.pathname} preferences={preferences} />
+          <PageReadTogether page={shell.pathname}>
+            <MainRegion shell={shell} />
+            <MarginRegion pathname={shell.pathname} preferences={preferences} />
+          </PageReadTogether>
         </ContentPanel>
         <ShellDialogs
           closeCreate={overlays.closeCreate}

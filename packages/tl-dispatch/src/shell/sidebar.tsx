@@ -35,7 +35,7 @@ function PinnedAgentRow({
   onNavigate: (() => void) | undefined;
   replace: boolean;
 }) {
-  const { name, viewState, unpin } = usePinnedAgent(agent.sessionId);
+  const { name, unpin } = usePinnedAgent(agent.sessionId);
   const unpinLabel = `Unpin ${name} from the sidebar`;
   const workspace = useContext(AgentWorkspaceNavigation);
   // A plain click opens the agent in the workspace's active pane, as upstream's link does.
@@ -66,9 +66,6 @@ function PinnedAgentRow({
           storedTitle={undefined}
         />
         <Count title={unreadRepliesLabel(agent.unread)} value={agent.unread} />
-        <span className={textVariants({ className: "shrink-0", size: "caption", tone: "muted" })}>
-          {viewState}
-        </span>
       </NavRow>
       <LabelIconButton aria-pressed label={unpinLabel} onClick={unpin} side="right" size="icon-xs">
         <PinnedIcon aria-hidden className="fill-current" />
@@ -257,6 +254,11 @@ export function SidebarView({
           </ul>
         )}
       </SidebarSection>
+      {data.workspaceLink ? (
+        <NavRow render={<PageLink onClick={onNavigate} page={routes.agents.workspace} />}>
+          Agent workspace
+        </NavRow>
+      ) : null}
       <SidebarSection heading="Pinned" noun="pinned issues" read={data.pinnedIssues}>
         {(items) => <IssueRows items={items} onNavigate={onNavigate} />}
       </SidebarSection>

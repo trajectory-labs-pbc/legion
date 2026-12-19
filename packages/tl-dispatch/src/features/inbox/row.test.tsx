@@ -25,8 +25,8 @@ const ASK: InboxRowFacts = {
 const thread = (unread: boolean): InboxRowFacts => ({
   ...base,
   kind: "thread",
-  type: "reply",
-  kindLabel: "Reply",
+  type: "comment",
+  kindLabel: "Comment",
   actor: { agent: false, id: "ana@example.com" },
   unread,
 });
@@ -120,7 +120,7 @@ describe("a row of the Inbox", () => {
     expect(screen.queryByText("A")).toBeNull();
     ask.unmount();
     draw(thread(false));
-    expect(screen.getByRole("img", { name: "Reply" })).toBeDefined();
+    expect(screen.getByRole("img", { name: "Comment" })).toBeDefined();
     expect(screen.getByText("A")).toBeDefined();
   });
 

@@ -365,18 +365,18 @@ describe("Display", () => {
   test("INB-91 sends the list's filters and read mark, and draws the rows read at once", async () => {
     const bodies: unknown[] = [];
     answerRequests(
-      http.post("/api/v1/me/inbox/read", async ({ request }) => {
+      http.post("/api/v1/me/inbox/read-by-type", async ({ request }) => {
         bodies.push(await request.json());
         return new Promise<Response>(() => {});
       })
     );
-    await draw("/?type=reply");
+    await draw("/?type=comment");
     expect(screen.getByRole("img", { name: "Unread" })).toBeDefined();
     settle(() => {
       expect(press(appKeymap, "u", { altKey: true })).toBe(true);
     });
     await waitFor(() => bodies.length === 1);
-    expect(bodies[0]).toMatchObject({ read_through: "2026-11-25T10:00:00Z", kind: ["reply"] });
+    expect(bodies[0]).toMatchObject({ read_through: "2026-11-25T10:00:00Z", type: ["comment"] });
     await waitFor(() => screen.queryByRole("img", { name: "Unread" }) === null);
   });
 

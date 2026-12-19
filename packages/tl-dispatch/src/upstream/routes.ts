@@ -7,6 +7,7 @@ export {
   PERSON_PATH,
 } from "@upstream-dispatch/app-route-paths";
 export { buildInboxPath, parseInboxSearch } from "@upstream-dispatch/features/inbox/inbox-route";
+export { continuesExpiredFollowing } from "@upstream-dispatch/features/issue-page/slots/following";
 export {
   parseIssuePath,
   parseProjectPath,
