@@ -3,17 +3,19 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 
 /**
- * The entry chunk's limit in bytes. Raise it in the change that needs it, saying why; a page
- * belongs in its own lazy chunk.
+ * What the fork's entry may hold beyond upstream's own entry budget: its shell, commands and
+ * theme, less the upstream modules it loads lazily. It measured 2,486,245 bytes against
+ * upstream's 2,371,505 on 2026-12-19, so 114,740, plus 1% of the entry for room. Raise it in
+ * the change that needs it, saying why; a page belongs in its own lazy chunk.
  */
-export const ENTRY_BUDGET_BYTES =
-  1_200_092 + // the package's first commit measured 1,142,944 on 2026-11-24, plus 5%
-  24_196 + // upstream's search palette, eager so the key typed after $mod+k is the palette's
-  140_000 - // the shared code the shell reads grew upstream (tool specs, write store, references)
-  7_000 + // the new-issue dialog left the entry for its own chunk
-  147_000 + // a sync grew upstream's Inbox, search palette and the contracts' tool specs
-  4_135 + // raised for the detail pass
-  1_002_577; // a sync grew upstream's own entry to 2,354,753 bytes (its budget: web/route-budgets.json)
+export const FORK_ENTRY_BYTES = 140_000;
+
+const upstreamBudgets = join(import.meta.dir, "../../dispatch/web/route-budgets.json");
+const upstreamEntry = (JSON.parse(readFileSync(upstreamBudgets, "utf8")) as { entry: number })
+  .entry;
+
+/** The entry chunk's limit in bytes: upstream's grows with each sync, the fork's share does not. */
+export const ENTRY_BUDGET_BYTES = upstreamEntry + FORK_ENTRY_BYTES;
 
 /** The entry chunk, read as the server reads it: the first script of `/assets/index-*.js`. */
 export function entryChunk(indexHtml: string): string {

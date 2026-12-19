@@ -181,15 +181,11 @@ const names: CensusGroup = {
   name: "names",
   async run(root) {
     const { paths, regular } = await trackedFiles(root);
+    const read = regular.filter((path) => !path.startsWith(forkApp));
     // `git grep` reads every tracked file in a process of its own while this one reads its
     // share; each takes about 2 s over the whole repository.
     const [imports, grep] = await Promise.all([
-      Promise.resolve().then(() =>
-        readImports(
-          root,
-          regular.filter((path) => !path.startsWith(forkApp))
-        )
-      ),
+      Promise.resolve().then(() => readImports(root, read)),
       git(["grep", "-z", "-l", "-F", "-e", oldName], root, [0, 1]),
     ]);
     const { hits } = imports;

@@ -378,7 +378,7 @@
     "commit": "b595a87ad3610d73e38d30fae30defaafbffa934",
     "sha256": "6dea4a884cc282f73514d7bdb72663b860a318069a7a2b52f8f5ab5788a544f8",
     "outcome": "ported",
-    "reason": "hiddenSourceMaps moves each source map to dist/source-maps, which the server never serves as a file, and rumSDK rewrites only the browser timings loader, which the fork does not import; both reach the fork build through mergeConfig; no fork change"
+    "reason": "hiddenSourceMaps moves each source map to dist/source-maps, which the server never serves as a file; rumSDK emits the RUM SDK chunk, which reaches the fork's build through upstream's Inbox (lib/browser-timings imports lib/rum), but the page neither loads nor preloads it and the fork never calls loadRum; both reach the fork build through mergeConfig; no fork change"
   },
   {
     "file": "packages/dispatch/web/vite.config.ts",
