@@ -1,12 +1,16 @@
-import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import {
+  AskAssignWritesContext,
+  AskHandOnWritesContext,
+  AskSnoozeContext,
   type InboxListRow,
   LATER_GROUP_KEY,
   PANE_SCROLLER_SELECTOR,
   type PlacedRow,
   ROW_ATTRIBUTE,
   sectionOf,
+  useInboxWrites,
   usePaneSelection,
   useReadingViewLanding,
 } from "@/upstream/logic/inbox";
@@ -25,22 +29,32 @@ export interface DrawnGroup {
 }
 
 /**
- * The asks whose own snooze write is out, and the pane's report of one. A folded group still
- * draws such a row and the selection stays on it, so "Snoozing…" and a refusal stay in view
- * (INB-62).
+ * The asks whose snooze write is out, from the Inbox's own snooze writes (`InboxAskWrites`). A
+ * folded group still draws such a row and the selection stays on it, so "Snoozing…" and a
+ * refusal stay in view (INB-62).
  */
-export function useSnoozing(): [ReadonlySet<string>, (askId: string, live: boolean) => void] {
-  const [snoozing, setSnoozing] = useState<ReadonlySet<string>>(() => new Set());
-  const onSnoozeLive = useCallback((askId: string, live: boolean) => {
-    setSnoozing((current) => {
-      if (current.has(askId) === live) return current;
-      const next = new Set(current);
-      if (live) next.add(askId);
-      else next.delete(askId);
-      return next;
-    });
-  }, []);
-  return [snoozing, onSnoozeLive];
+export function useSnoozing(): ReadonlySet<string> {
+  return useInboxWrites(AskSnoozeContext).out;
+}
+
+const NONE: ReadonlySet<string> = new Set();
+// Module constants: upstream's selection lists drawUndrawnRow in an effect's dependencies.
+const DRAWS_NOTHING = () => () => undefined;
+const NEVER = () => false;
+
+/** Marks each ask while the Inbox's snooze, Assign to me or hand-on write of it is live, and
+ *  ends the mark once it no longer is, read after each commit as upstream's Inbox reads them. */
+function useAskWritesLive(mark: (askId: string, live: boolean) => void): void {
+  const snoozes = useInboxWrites(AskSnoozeContext).live;
+  const assigns = useInboxWrites(AskAssignWritesContext).live;
+  const handOns = useInboxWrites(AskHandOnWritesContext).live;
+  const before = useRef<ReadonlySet<string>>(NONE);
+  useLayoutEffect(() => {
+    const live = new Set([...snoozes, ...assigns, ...handOns]);
+    for (const askId of live) mark(askId, true);
+    for (const askId of before.current) if (!live.has(askId)) mark(askId, false);
+    before.current = live;
+  }, [snoozes, assigns, handOns, mark]);
 }
 
 /**
@@ -109,10 +123,6 @@ export interface ReadingPaneSelection {
   subject: InboxListRow | undefined;
   /** For the pane: the reader's answer was recorded, so the selection moves on. */
   onAnswered: (askId: string) => void;
-  /** For the pane head: the reader's own Assign to me started or ended. */
-  onAssignWrite: (askId: string, live: boolean) => void;
-  /** For the pane head: the reader's own snooze started or ended. */
-  onSnoozeLive: (askId: string, live: boolean) => void;
   /** For the row keys: the reader's own write of a row started or ended. */
   onRowWrite: (id: string, live: boolean) => void;
 }
@@ -135,8 +145,6 @@ export function useReadingPaneSelection({
   paneRef,
   paneShown,
   rowsReady,
-  snoozing,
-  onSnoozeLive,
   onOpenRowLeft,
   openFoldedBand,
 }: {
@@ -152,9 +160,6 @@ export function useReadingPaneSelection({
   paneShown: boolean;
   /** The list holds every row it will draw: the asks' read and the threads' read have landed. */
   rowsReady: boolean;
-  snoozing: ReadonlySet<string>;
-  /** Counts an ask's snooze write as out or ended (`useSnoozing`). */
-  onSnoozeLive: (askId: string, live: boolean) => void;
   /** Below 1024 px, the row read in the list's place left the list by itself. */
   onOpenRowLeft: (id: string) => void;
   /** Opens a folded group, for an `?item=` naming one of its rows. */
@@ -174,19 +179,23 @@ export function useReadingPaneSelection({
   );
   const own = useOwnWrites();
   const { mark } = own;
-  // Stable, as the pane's head re-registers a live write on each new callback.
-  const markSnooze = useCallback(
-    (askId: string, live: boolean) => {
-      mark(askId, live);
-      onSnoozeLive(askId, live);
-    },
-    [mark, onSnoozeLive]
-  );
+  useAskWritesLive(mark);
+  const snoozing = useSnoozing();
   const answered = useRef<string | null>(null);
+  const ownSendLanded = useCallback((id: string) => answered.current === id, []);
   const selection = usePaneSelection({
-    bulkSnoozing: 0,
+    // The new Inbox has no bar Snooze (bulkSnoozing, snoozeRefused), no windowed Done list
+    // (drawUndrawnRow, focusUndrawnRow) and no composer send to hold (ownSendHeld). Its own
+    // send is an answer: once it lands (onAnswered), its unsent text keeps the question no more.
+    bulkSnoozing: NONE,
     candidates,
     columns: paneShown,
+    drawUndrawnRow: DRAWS_NOTHING,
+    focusUndrawnRow: NEVER,
+    ownSendLanded,
+    ownSendHeld: NEVER,
+    region: listRef,
+    snoozeRefused: NEVER,
     filter: { ...address, group: address.group === "needs-you" ? undefined : address.group },
     leftByReader: (id) => own.has(id) || answered.current === id,
     onOpenRowLeft,
@@ -211,7 +220,10 @@ export function useReadingPaneSelection({
     selectedId: selection.id,
     open,
     close: selection.close,
-    step: selection.step,
+    step: (delta) => {
+      const next = selection.neighbour(delta);
+      if (next !== undefined) selection.select(next);
+    },
     canStep: (delta) => selection.neighbour(delta) !== undefined,
     selectedRow: selection.selectedRow,
     subject: selection.showing(listed),
@@ -222,8 +234,6 @@ export function useReadingPaneSelection({
         selection.select(selection.nextAfterSelected());
       }
     },
-    onAssignWrite: mark,
-    onSnoozeLive: markSnooze,
     onRowWrite: mark,
   };
 }

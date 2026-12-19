@@ -25,6 +25,11 @@ registry.json
 .agents/skills/rebuilding-a-page/
 .agents/skills/ui-design-system/
 
+# Upstream's whole-tree checks leave out the fork's own packages and scripts, which the fork's
+# workflows test.
+bazel/test-inventory.sh
+packages/dispatch/web/scripts/census/groups/names.ts
+
 # The fork's checks.
 .github/fork-allowlist.txt
 .github/scripts/check-fork-allowlist.sh
@@ -53,9 +58,15 @@ packages/envoy/scripts/README.md
 .github/scripts/check-private-names-test-lib.sh
 .github/scripts/check-private-names.test.sh
 
+# The private-name check refuses a `key:` line in its term list, which no rule reads.
+.github/scripts/check-private-names.sh
+.github/scripts/check-private-names-terms.test.sh
+
 # A fix not yet upstream.
 packages/daemon/internal/ghbranch/ghbranch.go
 packages/daemon/internal/ghbranch/ghbranch_test.go
+packages/daemon/internal/ghbranch/reset.go
+packages/daemon/internal/ghbranch/reset_test.go
 
 # A secret request's Inbox row opens the broker's page in a new tab, and the broker walkthrough
 # films it there; proposed upstream too. Remove these lines when upstream merges it.
@@ -84,15 +95,15 @@ packages/dispatch/web/src/features/credentials/CredentialRequestsSection.tsx
 packages/dispatch/web/src/features/credentials/pending.test.tsx
 packages/dispatch/web/src/features/credentials/pending.ts
 
-# The new Inbox's row writes read each press's result from upstream's hooks: the dismiss and
-# snooze hooks report each press and hand back a stopped press to make again under its key, and
-# the snooze hook takes the ask per press. Each edit adds a result and changes no behaviour.
-packages/dispatch/web/src/features/inbox/useAskSnooze.ts
-packages/dispatch/web/src/features/inbox/useInboxDismiss.ts
-
-# The docs build names the repository the fork was forked from.
-.github/scripts/ci_filter_coverage.py
-.github/workflows/docs-site.yaml
+# CI's gate tests a head with no approving review: no one but their author approves this
+# fork's pull requests, and the ruleset requires the plain ci-ok.
+.github/ci-notes/ci-job-targets.md
+.github/scripts/ci-targets/gate.py
+.github/scripts/ci-targets/gate.test.sh
+.github/workflows/ci.yaml
+.legion/roles/implementer.md
+.legion/roles/tester.md
+CONTRIBUTING.md
 
 # The review of each pull request with upstream's reviewer rules.
 .github/fork-review/
@@ -100,8 +111,3 @@ packages/dispatch/web/src/features/inbox/useInboxDismiss.ts
 .github/scripts/fork-review.test.sh
 .github/workflows/fork-review.yaml
 .github/workflows/fork-review-test.yaml
-
-# The stored-secret check admits the sync App's key on upstream-sync, and fork-review.yaml's model
-# job, the fork's one pull-request job that reads the term list, in the form a person reviewed.
-.github/scripts/check-workflow-secrets.py
-.github/scripts/check-workflow-secrets.test.sh

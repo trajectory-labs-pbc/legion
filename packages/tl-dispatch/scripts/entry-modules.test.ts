@@ -2,9 +2,15 @@ import { describe, expect, test } from "bun:test";
 
 import { type Chunk, entryModules } from "./entry-modules";
 
-const chunk = (moduleIds: string[], imports: string[] = [], isEntry = false): Chunk => ({
+const chunk = (
+  moduleIds: string[],
+  imports: string[] = [],
+  isEntry = false,
+  facadeModuleId: string | null = isEntry ? "/repo/index.html" : null
+): Chunk => ({
   type: "chunk",
   isEntry,
+  facadeModuleId,
   imports,
   moduleIds,
 });
@@ -23,6 +29,14 @@ describe("the modules that load before first paint", () => {
   test("keep a virtual module's id", () => {
     const bundle = { "index.js": chunk(["\0vite/preload-helper.js"], [], true) };
     expect(entryModules(bundle, "/repo").modules).toEqual(["\0vite/preload-helper.js"]);
+  });
+
+  test("leave out an entry a plugin emits, such as the RUM SDK", () => {
+    const bundle = {
+      "index.js": chunk(["/repo/a.ts"], [], true),
+      "rum.js": chunk(["/repo/rum.ts"], [], true, "/repo/rum.ts"),
+    };
+    expect(entryModules(bundle, "/repo")).toEqual({ modules: ["a.ts"] });
   });
 
   test("refuse a build with no entry, or with two", () => {

@@ -76,6 +76,8 @@ const PAGE_VIEW_READERS: readonly Reader[] = [
 export const READERS: Readonly<Record<string, readonly Reader[]>> = {
   "src/upstream/contract.ts": ["data", "app"],
   "src/upstream/api.ts": ["data", "app"],
+  // Imported first, before any schema of the app is made.
+  "src/upstream/zod-jitless.ts": ["app"],
   "src/upstream/queries.ts": ["data", "app"],
   "src/upstream/live.ts": ["data", "app"],
   "src/upstream/writes.ts": ["data", "app"],

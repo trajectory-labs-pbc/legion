@@ -8,12 +8,9 @@ import { useNextPress } from "@/commands/use-next-press";
 import { credentialsHoldEmptyList } from "@/data/inbox/empty-list";
 import { useInboxList } from "@/data/inbox/list";
 import {
-  type CredentialPendingRow,
   type CredentialRequests,
   credentialRequestsOf,
-  type InboxRow,
   useCredentialRequests,
-  useInboxAsks,
 } from "@/data/inbox/reads";
 import {
   INBOX_PANE_PARTS,
@@ -43,49 +40,44 @@ const PANE_ID = "inbox-pane";
 
 const TABS = [
   { label: "Inbox", link: <PageLink page={routes.inbox.home} />, current: true },
-  { label: "Answered by you", link: <PageLink page={routes.inbox.answers} />, current: false },
+  {
+    label: "Done",
+    link: <PageLink page={routes.inbox.home} search={{ show: "done" }} />,
+    current: false,
+  },
 ];
 
 /** Upstream's parts that the new Inbox draws until it rebuilds them. The page hands them over,
  *  since only the page reads the seam's views. */
 export interface UpstreamInboxParts {
   CredentialRequestsSection: ComponentType<{ credentials: CredentialRequests }>;
-  BlockedOnYou: ComponentType<{
-    asks: readonly InboxRow[];
-    credentialRequests?: readonly CredentialPendingRow[];
-    viewer: string | undefined;
-  }>;
   ReadingPane: ComponentType<{
     onAnswered: (askId: string) => void;
-    onAssignWrite: (askId: string, live: boolean) => void;
-    onSnoozeLive: (askId: string, live: boolean) => void;
     row: InboxListRow;
     viewer: string | undefined;
   }>;
 }
 
 /**
- * The new Inbox, which the "New Inbox" flag draws: the header, upstream's credential requests and its
- * Blocked on you, the list of the address with its groups, and upstream's reading pane on the row
+ * The new Inbox, which the "New Inbox" flag draws: the header, upstream's credential requests,
+ * the list of the address with its groups, and upstream's reading pane on the row
  * a click opens: beside the list from 1024 px, at the share the reader drags it to, else in the
  * list's place, under a way back to the list. A row that leaves the reader's Inbox by itself while
- * it is read there brings the list back with the line "This item left your Inbox.". The Dismissed
- * view comes next. The pane has no Dismiss on a thread and
- * registers no hand-on with the list yet: the page gives upstream's `RowDismissContext` and
- * `AskHandOnLiveContext` with the parts that need them.
+ * it is read there brings the list back with the line "This item left your Inbox.". Done is
+ * upstream's whole Inbox (page.tsx). The pane has no Dismiss on a thread: the page gives no
+ * `RowDismissContext`. The page gives upstream's ask writes (`InboxAskWrites`).
  */
 export function InboxView({
-  parts: { CredentialRequestsSection, BlockedOnYou, ReadingPane },
+  parts: { CredentialRequestsSection, ReadingPane },
 }: {
   parts: UpstreamInboxParts;
 }): ReactNode {
   const address = useInboxAddress();
   const list = useHeldInboxList(useInboxList(address));
-  const asks = useInboxAsks();
   const requests = credentialRequestsOf(useCredentialRequests());
   const session = useSession();
-  const ready = list.state === "ready" && address.show !== "dismissed" ? list.data : undefined;
-  const [snoozing, onSnoozeLive] = useSnoozing();
+  const ready = list.state === "ready" ? list.data : undefined;
+  const snoozing = useSnoozing();
   const bands = useInboxBands(ready, address.group, snoozing);
   const listRef = useRef<HTMLDivElement>(null);
   const paneRef = useRef<HTMLElement>(null);
@@ -104,8 +96,6 @@ export function InboxView({
     paneRef,
     paneShown,
     rowsReady: ready !== undefined,
-    snoozing,
-    onSnoozeLive,
     // Not for a row that only left this list's filter, which is still in the Inbox.
     onOpenRowLeft: (id) => {
       if (list.state === "ready" && !list.data.inInbox(id)) setRowLeft(true);
@@ -115,13 +105,7 @@ export function InboxView({
   const viewer = session.state === "ready" ? session.data.login : undefined;
   const reading =
     pane.subject === undefined ? null : (
-      <ReadingPane
-        onAnswered={pane.onAnswered}
-        onAssignWrite={pane.onAssignWrite}
-        onSnoozeLive={pane.onSnoozeLive}
-        row={pane.subject}
-        viewer={viewer}
-      />
+      <ReadingPane onAnswered={pane.onAnswered} row={pane.subject} viewer={viewer} />
     );
   // Below 1024 px the open row takes the place of the list and its header.
   const { layout, listPane } = listSelection(pane, {
@@ -159,47 +143,38 @@ export function InboxView({
       hidden={layout === "in-place"}
       ref={listRef}
     >
-      {/* Hidden while neither part draws anything, so no empty gutter sits above the list. The
-            gap spaces them, not their own margins: their marks are `display: contents`. */}
-      <div className="flex flex-col gap-3 p-3 [&:not(:has(>[data-upstream-view]>*))]:hidden [&>[data-upstream-view]>*]:m-0">
+      {/* Hidden while the part draws nothing, so no empty gutter sits above the list. Its
+            mark is `display: contents`, so the part's own margin goes. */}
+      <div className="p-3 [&:not(:has(>[data-upstream-view]>*))]:hidden [&>[data-upstream-view]>*]:m-0">
         <CredentialRequestsSection credentials={requests} />
-        {address.agent === undefined && address.show !== "dismissed" ? (
-          <BlockedOnYou
-            asks={asks.state === "ready" ? asks.data : []}
-            credentialRequests={requests.requests}
-            viewer={viewer}
+      </div>
+      <InboxListBoundary
+        empty={
+          empty === undefined ? null : (
+            <EmptyState
+              action={
+                empty.clearsFilters ? (
+                  <CommandButton commandId="inbox-bar.clear-filters" size="sm" />
+                ) : undefined
+              }
+              description={empty.sentence}
+              icon={<InboxIcon />}
+              title={empty.title}
+            />
+          )
+        }
+        read={list}
+      >
+        {list.state === "ready" ? (
+          <InboxGroups
+            bands={bands}
+            grouping={address.group}
+            list={list.data}
+            pane={listPane}
+            selection={pane}
           />
         ) : null}
-      </div>
-      {address.show === "dismissed" ? null : (
-        <InboxListBoundary
-          empty={
-            empty === undefined ? null : (
-              <EmptyState
-                action={
-                  empty.clearsFilters ? (
-                    <CommandButton commandId="inbox-bar.clear-filters" size="sm" />
-                  ) : undefined
-                }
-                description={empty.sentence}
-                icon={<InboxIcon />}
-                title={empty.title}
-              />
-            )
-          }
-          read={list}
-        >
-          {list.state === "ready" ? (
-            <InboxGroups
-              bands={bands}
-              grouping={address.group}
-              list={list.data}
-              pane={listPane}
-              selection={pane}
-            />
-          ) : null}
-        </InboxListBoundary>
-      )}
+      </InboxListBoundary>
     </div>
   );
   return (
@@ -207,7 +182,6 @@ export function InboxView({
       <InboxRowKeys
         beside={paneShown}
         listRef={listRef}
-        onSnoozeLive={pane.onSnoozeLive}
         onWriteLive={pane.onRowWrite}
         open={pane.open}
         paneRef={paneRef}

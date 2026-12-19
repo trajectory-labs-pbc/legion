@@ -6,10 +6,11 @@ import {
   outsideAskCard,
   ROW_ATTRIBUTE,
   ROW_SELECTOR,
+  ROW_SNOOZE_SELECTOR,
   rowId,
-  SNOOZE_SELECTOR,
   threadReferenceRoute,
 } from "@/upstream/logic/inbox";
+import type { ListedRow } from "./row";
 
 /** What a row's copy keys copy: its `dispatch://` reference, as upstream's Copy reference gives
  *  it, and its issue's key. An Agent row has neither, and a row on a document has no key. */
@@ -18,7 +19,7 @@ export interface RowReferences {
   issueKey: string | undefined;
 }
 
-export function rowReferences(row: InboxListRow): RowReferences {
+export function rowReferences(row: ListedRow): RowReferences {
   if (row.kind === "ask") {
     const route = itemRoute("ask", row.ask, row.ask.document);
     return {
@@ -48,4 +49,4 @@ export const rowKeysReach: () => boolean = outsideAskCard;
 
 /** The Snooze of the pane's head, which `h` moves the focus to. */
 export const paneSnooze = (pane: HTMLElement | null): HTMLElement | null =>
-  pane?.querySelector<HTMLElement>(SNOOZE_SELECTOR) ?? null;
+  pane?.querySelector<HTMLElement>(ROW_SNOOZE_SELECTOR) ?? null;

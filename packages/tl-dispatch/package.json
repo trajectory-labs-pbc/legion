@@ -36,6 +36,7 @@
     "@axe-core/playwright",
     "@biomejs/biome",
     "@happy-dom/global-registrator",
+    "@legion/contracts",
     "@playwright/test",
     "@tailwindcss/vite",
     "@tanstack/react-query",
@@ -52,8 +53,7 @@
     "react-router-dom",
     "tailwindcss",
     "typescript",
-    "vite",
-    "yjs"
+    "vite"
   ],
   "uiPackages": [
     "@base-ui/react",

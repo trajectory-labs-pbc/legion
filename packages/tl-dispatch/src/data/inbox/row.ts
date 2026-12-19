@@ -5,7 +5,7 @@ import {
   dimensionValue,
   dimensionValueLabel,
   type InboxListRow,
-  type InboxRowType,
+  type InboxThreadType,
   inheritedPriorityWords,
   rowId,
   rowLastActivityAt,
@@ -36,7 +36,7 @@ export type RowActor = { agent: true } | { agent: false; id: string };
 
 interface RowBase {
   id: string;
-  type: InboxRowType;
+  type: InboxThreadType;
   /** The kind's name, as the Type filter gives it. */
   kindLabel: string;
   /** When the row was last written in. */
@@ -53,7 +53,18 @@ export type InboxRowFacts = RowBase &
 const actorOf = (author: { kind: string; id: string }): RowActor =>
   author.kind === "user" ? { agent: false, id: author.id } : { agent: true };
 
-export function rowFacts(row: InboxListRow): InboxRowFacts {
+/** A row of the new Inbox's list, which holds no answered ask: Done is upstream's whole Inbox
+ *  (page.tsx). */
+export type ListedRow = Exclude<InboxListRow, { kind: "answered" }>;
+
+/** Upstream's bands and selection hand a row back as any `InboxListRow`, so the view narrows
+ *  it here where it takes the row: its drawn rows and the row its keys act on. */
+export function listedRow(row: InboxListRow): ListedRow {
+  if (row.kind === "answered") throw new Error("the new Inbox lists no answered ask");
+  return row;
+}
+
+export function rowFacts(row: ListedRow): InboxRowFacts {
   const type = rowType(row);
   const { from, level } = rowPriority(row);
   // The viewer names only a row's assignee, never its priority.
@@ -115,7 +126,7 @@ const firstLine = (text: string) =>
  * An ask: its issue or document, and the question's first line. A thread: its owner, its subject,
  * and the last writer with the newest message's first line (INB-49).
  */
-export function rowText(row: InboxListRow): RowText {
+export function rowText(row: ListedRow): RowText {
   if (row.kind === "ask") {
     const { id, issue, issue_key, document, question, question_tree } = row.ask;
     const line = firstLine(question);

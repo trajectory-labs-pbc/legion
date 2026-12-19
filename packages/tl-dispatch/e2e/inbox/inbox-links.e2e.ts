@@ -2,7 +2,7 @@
 // the row that it names. INB-16 is not here: the fork changes the default grouping on purpose.
 import { randomUUID } from "node:crypto";
 
-import { inboxSearchBox } from "../../../dispatch/e2e/inbox-filter";
+import { inboxSearchBox, pressDone } from "../../../dispatch/e2e/inbox-filter";
 import { ROOT } from "../../../dispatch/e2e/threads-order";
 import { expectLoadSettled, watchApiRequests } from "../../../dispatch/e2e/traffic";
 import {
@@ -80,11 +80,14 @@ test("INB-3 /replies lands on the Inbox's reply rows, with no history entry of i
   await backToSettings(page);
 });
 
-test("INB-4 /answers opens Answered by you, with the reader's answers", async ({ inbox, page }) => {
+test("INB-4 /answers opens the Inbox's Done, with the reader's answers", async ({
+  inbox,
+  page,
+}) => {
   const answered = await inbox.answered("Ship the canary first?");
   await page.goto("/answers");
-  await expect(page.getByRole("heading", { level: 1, name: "Answered by you" })).toBeVisible();
-  await expect(main(page).getByRole("listitem").filter({ hasText: answered.text })).toBeVisible();
+  await expect.poll(() => search(page).get("show")).toBe("done");
+  await expect(main(page).getByText(answered.text).first()).toBeVisible();
 });
 
 test("INB-5 ?item= selects the ask it names and shows it in the reading pane", async ({
@@ -262,17 +265,17 @@ test("INB-13 ?assignee= lists the reader's own, a person's, everyone's or nobody
   expect(search(page).getAll("assignee")).toEqual([reader]);
 });
 
-test("INB-14 View › Show › Dismissed writes ?show=dismissed, and Inbox takes it away", async ({
+test("INB-14 Done writes ?show=done, and pressing it again takes it away", async ({
   inbox,
   page,
 }) => {
   const ask = await inbox.ask("withOptions", "Dismissed view?");
   await inbox.open();
   await expect(row(main(page), ask)).toBeVisible();
-  await chooseView(page, "Show", "Dismissed");
-  await expect.poll(() => search(page).get("show")).toBe("dismissed");
+  await pressDone(page, "done");
+  await expect.poll(() => search(page).get("show")).toBe("done");
   await expect(row(main(page), ask)).toHaveCount(0);
-  await chooseView(page, "Show", "Inbox");
+  await pressDone(page, "inbox");
   await expect.poll(() => search(page).has("show")).toBe(false);
   await expect(row(main(page), ask)).toBeVisible();
 });
@@ -333,9 +336,9 @@ test("INB-18 a search, sort, group or show change replaces the history entry", a
   await expect.poll(() => search(page).get("sort")).toBe("urgency");
   await chooseView(page, "Group by", "Type");
   await expect.poll(() => search(page).get("group")).toBe("type");
-  await chooseView(page, "Show", "Dismissed");
-  await expect.poll(() => search(page).get("show")).toBe("dismissed");
   await closeView(page);
+  await pressDone(page, "done");
+  await expect.poll(() => search(page).get("show")).toBe("done");
   await backToSettings(page);
 });
 

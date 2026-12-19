@@ -18,12 +18,14 @@ import {
 import type { InboxRowFacts, RowPriority, RowUrgency } from "@/data/inbox/row";
 import { PriorityBars } from "@/parts/priority";
 
+// A comment thread and an issue message thread are both a reply's.
 const KIND_ICONS: Record<InboxRowFacts["type"], IconComponent> = {
   agent: AgentKindIcon,
   approval: ApprovalKindIcon,
+  comment: ReplyKindIcon,
   decision: DecisionKindIcon,
+  message: ReplyKindIcon,
   question: QuestionKindIcon,
-  reply: ReplyKindIcon,
 };
 
 /** The writer's face, or the agent glyph, with the row's kind as a badge on its corner. */

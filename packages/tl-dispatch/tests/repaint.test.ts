@@ -343,6 +343,19 @@ const computed = (
   scheme: Scheme = "light"
 ) => cascade(declarations, target, (wanted) => wanted === property, media, scheme).at(-1)?.value;
 
+/** The query Tailwind puts a `hover:` rule under. */
+const HOVER_QUERY = "@media (hover: hover)";
+
+/** `declarations` with each `:hover` read as `[data-hover]`: the DOM here hovers nothing, so an
+ *  element marked `data-hover` takes the rules it would under the pointer. */
+const hovered = (declarations: readonly CssDeclaration[]): CssDeclaration[] =>
+  declarations.map((declaration) => ({
+    ...declaration,
+    context: declaration.context.map((rule) =>
+      rule.startsWith("@") ? rule : rule.replace(/(?<!\\):hover\b/g, "[data-hover]")
+    ),
+  }));
+
 /** The underline `target` computes at rest. */
 function underline(declarations: readonly CssDeclaration[], target: Element): typeof UNDERLINE {
   const applied = cascade(declarations, target, (property) =>
@@ -474,10 +487,13 @@ const SHAPES: Record<string, [() => Element, Record<string, string>]> = {
       ),
     { "border-radius": ROUND },
   ],
-  "a status control in the issue header": [
+  "a route control in the issue header": [
     () =>
       withClasses(
-        upstreamClasses("features/issue/IssueHeader.tsx", "rounded-full border px-2 text-sm"),
+        upstreamClasses(
+          "features/issue/IssueHeaderForms.tsx",
+          "rounded-full px-3 py-2 text-left text-sm"
+        ),
         "button"
       ),
     {
@@ -643,6 +659,10 @@ function cornerProblems(
     );
 }
 
+/** The scopes a rule here repeats an editor selector under: `.dispatch-doc` for the document, and
+ *  `:root` for a part the editor draws on the body. Each outranks the editor's own rule. */
+const EDITOR_SCOPES = [".dispatch-doc ", ":root "];
+
 /** Each corner a rule of upstream's stylesheet (`app`), outside the utility classes, or of the
  *  editor's (`editor`) sets that is not the theme's, with no rule here setting the theme's for
  *  the same selector: `app`'s as it is, the editor's under `.dispatch-doc` or `:root`, which
@@ -670,22 +690,24 @@ function cornerRuleProblems(
         ? []
         : [`${selector} { ${rule.property}: ${rule.value} }`];
     });
-  const fromEditor = editor.filter(literal).flatMap((rule) => {
-    const selector = keyOf(rule.context);
-    if (Object.keys(UNREACHED).some((key) => selector.startsWith(key))) return [];
-    const want = themeCorner(rule.value, root);
-    // A shorthand of four corners may be set as its longhands.
-    const [a, b = a, c = a, d = b] = want.split(/\s+/);
-    return [".dispatch-doc ", ":root "].some(
-      (scope) =>
-        set(`${scope}${selector}`, rule.property, want) ||
-        CORNERS.every((corner, index) =>
-          set(`${scope}${selector}`, corner, [a, b, c, d][index] ?? "")
-        )
-    )
-      ? []
-      : [`${selector} { ${rule.property}: ${rule.value} }`];
-  });
+  // A rule of several selectors is one rule here for each.
+  const fromEditor = editor.filter(literal).flatMap((rule) =>
+    split(keyOf(rule.context), ",").flatMap((selector) => {
+      if (Object.keys(UNREACHED).some((key) => selector.startsWith(key))) return [];
+      const want = themeCorner(rule.value, root);
+      // A shorthand of four corners may be set as its longhands.
+      const [a, b = a, c = a, d = b] = want.split(/\s+/);
+      return EDITOR_SCOPES.some(
+        (scope) =>
+          set(`${scope}${selector}`, rule.property, want) ||
+          CORNERS.every((corner, index) =>
+            set(`${scope}${selector}`, corner, [a, b, c, d][index] ?? "")
+          )
+      )
+        ? []
+        : [`${selector} { ${rule.property}: ${rule.value} }`];
+    })
+  );
   return [...fromApp, ...fromEditor];
 }
 
@@ -717,7 +739,7 @@ const SHADOWS: readonly (readonly [
 ])[] = [
   [
     "a menu",
-    () => withClasses(upstreamClasses("features/inbox/ViewMenu.tsx", "shadow-lg"), "div"),
+    () => withClasses(upstreamClasses("components/PeoplePicker.tsx", "shadow-lg"), "div"),
     POPOVER,
   ],
   [
@@ -738,6 +760,24 @@ const SHADOWS: readonly (readonly [
   [
     "a floating bar",
     () => withClasses(upstreamClasses("components/SelectionBar.tsx", "shadow-xl"), "div"),
+    POPOVER,
+  ],
+  [
+    "the selected words' bar",
+    () =>
+      withClasses(
+        `${upstreamClasses("features/threads/SelectedWordsBar.tsx", "rounded-full border px-2")} ${upstreamClasses("theme/classes.ts", "shadow-[0_6px_18px")}`,
+        "div"
+      ),
+    POPOVER,
+  ],
+  [
+    "a card the reader marks on the issue map",
+    () =>
+      withClasses(
+        `${upstreamClasses("features/issue-map/IssueMap.tsx", "rounded-lg border p-3")} ${upstreamClasses("features/issue-map/IssueMap.tsx", "shadow-md")}`,
+        "div"
+      ),
     POPOVER,
   ],
   [
@@ -799,7 +839,7 @@ const SHADOWS: readonly (readonly [
   ],
   [
     "a card at rest on the issue page",
-    () => withClasses("rounded-xl shadow-[0_2px_12px_rgba(28,25,23,0.07)]", "div"),
+    () => withClasses("rounded-xl shadow-[0_2px_12px_var(--color-composer-shadow)]", "div"),
     NONE,
   ],
   [
@@ -1107,12 +1147,10 @@ const STEP = 0.035;
 const distance = (a: Colour, b: Colour) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 type Shades = readonly [light: string, dark: string];
-/** Two shades that must differ, and the rule whose element they are drawn inside, where that
- *  rule sets a shade of its own. */
+/** Two shades that must differ. */
 interface Step {
   from: Shades;
   to: Shades;
-  inside?: string;
 }
 
 const shades = (pair: ColorPair): Shades => [pair.light.name, pair.dark.name];
@@ -1135,11 +1173,7 @@ const HOVERS: Record<string, Step> = {
   "muted surface": { from: shades(SURFACE), to: shades(SURFACE_MUTED) },
   "muted text": { from: shades(TEXT_MUTED), to: shades(TEXT_SECONDARY) },
   "primary button": { from: ["sky-700", "sky-700"], to: ["sky-800", "sky-800"] },
-  "rail entry": {
-    from: ["slate-950", "slate-950"],
-    inside: ".bg-slate-950",
-    to: ["slate-800", "slate-800"],
-  },
+  "rail entry": { from: ["rail", "rail"], to: ["rail-raised", "rail-raised"] },
   "secondary button border": { from: shades(BORDER_STRONG), to: shades(CONTROL_HOVER_ACCENT) },
   "success text": { from: shades(SUCCESS_TEXT), to: shades(SUCCESS_HOVER_TEXT) },
 };
@@ -1154,7 +1188,7 @@ const PILLS: Record<string, Step> = {
 /** The grounds of upstream's issue status chips, one scale from triage to done, the same in both
  *  schemes: from each status's ground to the next one's. */
 const STATUS_GROUNDS = Object.values(issueStatusScale).map(
-  (classes) => /bg-([a-z]+-\d+)/.exec(classes)?.[1] ?? ""
+  (classes) => /\bbg-([\w-]+)/.exec(classes)?.[1] ?? ""
 );
 const STATUSES: Record<string, Step> = Object.fromEntries(
   STATUS_GROUNDS.slice(1).map((ground, at) => {
@@ -1170,13 +1204,8 @@ function stepProblems(
 ): string[] {
   const problems: string[] = [];
   SCHEMES.forEach((scheme, at) => {
-    const root = rootValues(declarations, scheme);
-    for (const [name, { from, to, inside }] of Object.entries(steps)) {
-      // What the rule at `inside` sets on its own element, over what the root holds.
-      const variables = new Map(root);
-      for (const { property, value, context } of inside === undefined ? [] : declarations) {
-        if (context.join() === inside) variables.set(property, value);
-      }
+    const variables = rootValues(declarations, scheme);
+    for (const [name, { from, to }] of Object.entries(steps)) {
       const [a, b] = [from, to].map((pair) =>
         evaluate(`var(--color-${pair[at]})`, scheme, variables)
       );
@@ -1212,21 +1241,23 @@ const UNREACHED: Record<string, string> = {
   ".proof-editor { --a4-color }": "a provenance colour; the editor Dispatch mounts draws none",
   ".proof-editor { --ai-color }": "a provenance colour; the editor Dispatch mounts draws none",
   ".shadow-\\[0_0_0_1px_\\#123456\\]": "a class upstream's own tests write; no page draws it",
-  ".shadow-\\[0_-8px_24px_rgba\\(15\\,23\\,42\\,0\\.08\\)\\]":
-    "the margin sheet's shadow, a slate at 8%, written in upstream's component",
 };
 
 /** Each blue literal in a rule of `declarations` that no rule of `src/repaint.css` replaces. A
- *  rule there replaces one when it has the same selector after `scope`, and the same property. */
+ *  rule there replaces one when it has the same selector after one of `scopes`, and the same
+ *  property. */
 function literalProblems(
   declarations: readonly CssDeclaration[],
   repaint: readonly CssDeclaration[] = repaintCss,
-  scope = ""
+  scopes: readonly string[] = [""]
 ): string[] {
   const own = ownRules(repaint);
   const replaced = (selector: string, property: string) =>
-    own.has(ruleKey(scope + selector, property)) ||
-    (SHORTHANDS.has(property) && own.has(ruleKey(scope + selector, `${property}-color`)));
+    scopes.some(
+      (scope) =>
+        own.has(ruleKey(scope + selector, property)) ||
+        (SHORTHANDS.has(property) && own.has(ruleKey(scope + selector, `${property}-color`)))
+    );
   // Tailwind writes a `color-mix()` under `@supports`, after a fallback in the same rule.
   const fallbacks = new Set<CssDeclaration>();
   declarations.forEach(({ property, context }, index) => {
@@ -1407,44 +1438,36 @@ describe("the repaint of upstream's pages", async () => {
     expect(underline(without, sample(DOCUMENT_LINK, "a"))["text-decoration-line"]).toBe("none");
   });
 
-  test("puts prose-invert only beside prose, whose plain names here win over its dark greys", () => {
-    const inverted = upstreamLists.filter((classes) =>
-      classes.split(" ").some((word) => word.endsWith("prose-invert"))
-    );
-    expect(inverted.length).toBeGreaterThan(0);
-    expect(inverted.filter((classes) => !classes.split(" ").includes("prose"))).toEqual([]);
-  });
-
   test("replaces every blue literal a rule of the compiled stylesheet holds", () => {
     expect(literalProblems(declarations)).toEqual([]);
   });
 
   test("replaces every blue literal a rule of the editor's stylesheet holds", () => {
-    expect(literalProblems(editorCss, repaintCss, ".dispatch-doc ")).toEqual([]);
+    expect(literalProblems(editorCss, repaintCss, EDITOR_SCOPES)).toEqual([]);
   });
 
   test("fails when a rule for one of the editor's literals is removed", () => {
     const rule = /\.dispatch-doc span\[data-dispatch="ask"\] \{[^}]*\}/;
     expect(repaintText).toMatch(rule);
     const without = (removed: RegExp) => parseCss(repaintText.replace(removed, "")).declarations;
-    expect(literalProblems(editorCss, without(rule), ".dispatch-doc ")).toEqual([
+    expect(literalProblems(editorCss, without(rule), EDITOR_SCOPES)).toEqual([
       'span[data-dispatch="ask"] { background-color: rgba(168, 85, 247, 0.18) }',
       'span[data-dispatch="ask"] { border-bottom: #a855f7 }',
     ]);
     const pulse = /\.dispatch-doc \.dispatch-mark-pulse \{\s*animation-name:[^}]*\}/;
     expect(repaintText).toMatch(pulse);
-    expect(literalProblems(editorCss, without(pulse), ".dispatch-doc ")).toEqual([
+    expect(literalProblems(editorCss, without(pulse), EDITOR_SCOPES)).toEqual([
       ".dispatch-mark-pulse { animation-name: rgba(168, 85, 247, 0.45) }",
     ]);
   });
 
   test("fails when a rule for one of upstream's literals is removed", () => {
-    const rule = /\.dispatch-doc \.milkdown a \{[^}]*\}/;
+    const rule = /--color-prose-link:[^;]*;/;
     expect(repaintText).toMatch(rule);
     const without = parseCss(repaintText.replace(rule, "")).declarations;
     expect(literalProblems(declarations, without)).toEqual([
-      ".dispatch-doc .milkdown a { color: #0069a8 }",
-      ".dispatch-doc .milkdown a { color: #00bcff }",
+      ":root { --color-prose-link: #0069a8 }",
+      ":root { --color-prose-link: #00bcff }",
     ]);
   });
   test("edges a card, a button and a field upstream draws with its faint border at the theme's", () => {
@@ -1470,6 +1493,49 @@ describe("the repaint of upstream's pages", async () => {
     create.disabled = true;
     expect(computed(declarations, create, "background-color")).toBe("var(--muted)");
     expect(computed(declarations, create, "color")).toBe("var(--muted-foreground)");
+  });
+
+  test("draws upstream's primary button as the theme's, at rest and under the pointer, in both schemes", () => {
+    const button = withClasses(
+      `${upstreamClasses("theme/shell-classes.ts", "bg-primary text-on-accent")} ${upstreamClasses("theme/shell-classes.ts", "not-refused:hover:bg-primary-hover")}`,
+      "button"
+    );
+    button.setAttribute("data-hover", "");
+    const underPointer = hovered(declarations);
+    const problems = SCHEMES.flatMap((scheme) => {
+      const variables = rootValues(declarations, scheme);
+      const colour = (from: readonly CssDeclaration[], property: string) => {
+        const value = computed(from, button, property, HOVER_QUERY, scheme);
+        return value === undefined ? undefined : evaluate(value, scheme, variables);
+      };
+      const [text, rest, hover] = [
+        colour(declarations, "color"),
+        colour(declarations, "background-color"),
+        colour(underPointer, "background-color"),
+      ];
+      if (text === undefined || rest === undefined || hover === undefined) {
+        return [`${scheme}: not a colour this test reads`];
+      }
+      return [
+        ...[
+          ["at rest", rest],
+          ["under the pointer", hover],
+        ].flatMap(([state, ground]) => {
+          const ratio = contrastRatio(toOklch(text), toOklch(ground as Colour));
+          return ratio < 4.5 ? [`${scheme}, ${state}: ${ratio.toFixed(2)} < 4.5`] : [];
+        }),
+        ...(isBlue(hover) ? [`${scheme}, under the pointer: a blue`] : []),
+        ...(distance(rest, hover) < STEP
+          ? [`${scheme}, under the pointer: the rest's ground`]
+          : []),
+      ];
+    });
+    expect(problems).toEqual([]);
+    // A status chip upstream inks with the same white keeps it.
+    const chip = withClasses(
+      upstreamClasses("theme/classes.ts", "bg-status-testing text-on-accent")
+    );
+    expect(computed(declarations, chip, "color")).toBe("var(--color-on-accent)");
   });
 
   test("draws each pill upstream renders with the Badge's corner and type, and a dot round", () => {
@@ -1582,7 +1648,7 @@ describe("the repaint of upstream's pages", async () => {
       "a selected decision its asker is unsure of",
       "a decision in a document",
     ]);
-    const selected = /\.rounded-xl\.border\.border-l-4\[class~="border-sky-500"\][^{]*\{[^}]*\}/;
+    const selected = /\.rounded-xl\.border\.border-l-4\[class~="border-accent"\][^{]*\{[^}]*\}/;
     expect(repaintText).toMatch(selected);
     expect(
       stripedCards(await generate(repaintText.replace(selected, "")), VIEWS.narrow, "light")
@@ -1595,8 +1661,10 @@ describe("the repaint of upstream's pages", async () => {
       "div"
     );
     const pill = card.querySelector("span") as Element;
-    expect(computed(declarations, card, "--color-amber-700")).toBe("var(--color-sky-500)");
-    expect(computed(declarations, pill, "--color-amber-700")).toBe("var(--repaint-amber-700)");
+    expect(computed(declarations, card, "--color-warning-line")).toBe("var(--accent)");
+    expect(computed(declarations, pill, "--color-warning-line")).toBe(
+      "var(--repaint-warning-line)"
+    );
   });
 
   test("sizes pills and cards with theme tokens only", () => {

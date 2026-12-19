@@ -1,5 +1,4 @@
 import {
-  liveViewSessionOf,
   parseIssuePath,
   routeFillsViewport,
   routeHasMargin,
@@ -21,7 +20,6 @@ export function upstreamLayout({ pathname, search }: PageAddress) {
     project: routeProjectOf(pathname),
     newIssuePageOnly: unknownToShell(pathname),
     inbox,
-    liveView: liveViewSessionOf(pathname),
   };
 }
 

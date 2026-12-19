@@ -1,26 +1,197 @@
 [
   {
-    "file": "packages/dispatch/web/src/app.tsx",
+    "file": "packages/dispatch/web/src/inbox-page.tsx",
     "part": "InboxPage",
     "copy": "src/features/inbox/page.tsx",
-    "commit": "5631a6d7cd8a57d038a5eb2c7ddd641a8ebb3af3",
-    "sha256": "297430302470382190d730596951c58623f88b9f1fc37f45fbced3acd136a231",
+    "commit": "a1356b078de49cc923289070e3fc43d3d3479ef7",
+    "sha256": "cd9e0b741150b4fefd4311b3b0070779b2b4803d19abb978fd97624746711a0b",
+    "outcome": "closed",
+    "reason": "a1356b078 moves the page to inbox-page.tsx and draws KeptEditsLine above the Inbox, which opens the unsent edits page; the fork's page does not draw that line yet, though it serves the page"
+  },
+  {
+    "file": "packages/dispatch/web/src/inbox-page.tsx",
+    "part": "Inbox",
+    "copy": "src/features/inbox/page.tsx",
+    "commit": "a1356b078de49cc923289070e3fc43d3d3479ef7",
+    "sha256": "5096142f28773eeaf838ef57f77aac7d8c71e08fe95a86d912f7d38e4eca9dd1",
     "outcome": "ported",
-    "reason": "With the New Inbox flag off, the page sizes upstream's Inbox by useInboxFillsViewport, so a row opened below 1280 px scrolls in its own box. On a phone it draws no heading, because upstream's Inbox draws its own bar with the page's name and Answered by you, and it gives that bar upstream's inset: none above it and 20 px at its sides. The new Inbox keeps its own header and its layout below 1280 px."
+    "reason": "the page draws upstream's Inbox from the same module, as the fork's page does"
+  },
+  {
+    "file": "packages/dispatch/web/src/inbox-page.tsx",
+    "part": "useDocumentTitle",
+    "copy": "src/features/inbox/page.tsx",
+    "commit": "a1356b078de49cc923289070e3fc43d3d3479ef7",
+    "sha256": "b38637be150b440b92022f5236fa635bce2d92eda4e6c21f52f73ae80d9a9761",
+    "outcome": "ported",
+    "reason": "the page names the tab Inbox · Dispatch, as the fork's page does through the shell seam"
+  },
+  {
+    "file": "packages/dispatch/web/src/inbox-page.tsx",
+    "part": "useInboxFillsViewport",
+    "copy": "src/features/inbox/page.tsx",
+    "commit": "a1356b078de49cc923289070e3fc43d3d3479ef7",
+    "sha256": "969de04b933bf7c5fcb30ee96d8bbaae8955f37b72b40c84a6f55071b52163d9",
+    "outcome": "ported",
+    "reason": "the page sizes the Inbox by this hook, as the fork's page does through the shell seam"
+  },
+  {
+    "file": "packages/dispatch/web/src/inbox-page.tsx",
+    "part": "KeptEditsLine",
+    "copy": "src/features/inbox/page.tsx",
+    "commit": "a1356b078de49cc923289070e3fc43d3d3479ef7",
+    "sha256": "a462c59dbe265af7056dfcf7bfc9809cab598c925e4eb3c8a404c82448daacce",
+    "outcome": "closed",
+    "reason": "the line above the Inbox that opens the unsent edits page while this browser keeps edits it cannot send; the fork's Inbox page does not draw it yet"
+  },
+  {
+    "file": "packages/dispatch/web/src/route-redirect.tsx",
+    "part": "RouteRedirect",
+    "copy": "src/navigation/page-link.tsx",
+    "commit": "aa1abbba3447125fb0df8d310f0e78af2d6d028c",
+    "sha256": "a6606e4bb95026dcde5f3a5410848a02ed7b72905cf1c29d7319c902f9960f14",
+    "outcome": "ported",
+    "reason": "a redirect replaces its own address with its target, so Back skips it; the fork's Redirect replaces too"
+  },
+  {
+    "file": "packages/dispatch/web/src/route-redirect.tsx",
+    "part": "Navigate",
+    "copy": "src/navigation/page-link.tsx",
+    "commit": "aa1abbba3447125fb0df8d310f0e78af2d6d028c",
+    "sha256": "609dacc91a9b7af616cdea2405ca9759dbc58724cbba169348ec32b581dc6b7e",
+    "outcome": "ported",
+    "reason": "react-router's Navigate, which the fork's Redirect draws"
+  },
+  {
+    "file": "packages/dispatch/web/src/route-table.tsx",
+    "part": "ROUTE_COMPONENTS",
+    "copy": "src/app/routes.ts",
+    "also": [
+      "src/navigation/routes.ts"
+    ],
+    "commit": "d452b82d91668b4694e000ab141290feaab4d79b",
+    "sha256": "b58fa95c490f1b8d9367da0e638b437bc9da25255fa5e4912c33e24bdc15dceb",
+    "outcome": "ported",
+    "reason": "aa1abbba3 moves the routes out of app.tsx: route-data.ts lists each route's paths, and this record names the component each draws; the fork's route map serves each path with the same component, which tests/map/links.test.ts compares"
+  },
+  {
+    "file": "packages/dispatch/web/src/route-table.tsx",
+    "part": "ROUTE_LOADERS",
+    "copy": "src/features/issue/route.tsx",
+    "also": [
+      "src/features/agents/route.tsx",
+      "src/features/machines/route.tsx",
+      "src/features/priorities/route.tsx",
+      "src/features/project/route.tsx",
+      "src/features/document/route.tsx",
+      "src/features/settings/route.tsx",
+      "src/features/delivery/route.tsx",
+      "src/features/people/route.tsx",
+      "src/features/unsent-edits/route.tsx"
+    ],
+    "commit": "d452b82d91668b4694e000ab141290feaab4d79b",
+    "sha256": "cfad25c4d67eb1d66cfc46d3f6c925b681c62f53cca124ef0272b2e1f38c3885",
+    "outcome": "ported",
+    "reason": "each lazy page's loader is one dynamic import of its module, as each route file's lazyNamed import of its upstream view is; a1356b078 adds the unsent edits page, which src/features/unsent-edits serves"
+  },
+  {
+    "file": "packages/dispatch/web/src/route-table.tsx",
+    "part": "lazy",
+    "copy": "src/loading/lazy-named.ts",
+    "commit": "d452b82d91668b4694e000ab141290feaab4d79b",
+    "sha256": "3b271e94b5e6a3b7faaec217b3c8cd1bd7c0dc4fbd935c849b0c1be433d68727",
+    "outcome": "ported",
+    "reason": "the lazy pages load through React's lazy, as lazyNamed loads them"
+  },
+  {
+    "file": "packages/dispatch/web/src/route-table.tsx",
+    "part": "preloadableLazy",
+    "copy": "src/loading/lazy-named.ts",
+    "commit": "d452b82d91668b4694e000ab141290feaab4d79b",
+    "sha256": "673e6af2d6e629ea341ca84a2393bafcdc1af6abcbb61e8e3edad6200b28e759",
+    "outcome": "closed",
+    "reason": "d452b82d9 lets the entry start a lazy page's load beside the sign-in read (preloadRouteAt); the fork's pages load when the router first draws them"
+  },
+  {
+    "file": "packages/dispatch/web/src/route-table.tsx",
+    "part": "LAZY_ROUTES",
+    "copy": "src/loading/lazy-named.ts",
+    "commit": "d452b82d91668b4694e000ab141290feaab4d79b",
+    "sha256": "d883b54c9424258326b67ed7bbd56382f2301171c9b7e0e6e4084eca8d2e7e75",
+    "outcome": "closed",
+    "reason": "the record of preloadable lazy pages that preloadRouteAt starts; the fork keeps none, each route file holds its own lazy page"
+  },
+  {
+    "file": "packages/dispatch/web/src/route-table.tsx",
+    "part": "LAZY_ROUTE_COMPONENTS",
+    "copy": "src/loading/lazy-named.ts",
+    "commit": "d452b82d91668b4694e000ab141290feaab4d79b",
+    "sha256": "55898b665cf5b017bfc99f004ea7a45bc08327c17273195944bbae9db44ac4f7",
+    "outcome": "ported",
+    "reason": "the lazy component of each lazy page, which each route file of the fork makes with lazyNamed"
+  },
+  {
+    "file": "packages/dispatch/web/src/route-table.tsx",
+    "part": "InboxPage",
+    "copy": "src/features/inbox/route.tsx",
+    "commit": "d452b82d91668b4694e000ab141290feaab4d79b",
+    "sha256": "e64fbe16d51bbf6b97016ecc4b3c9c1cc27e84115b76642449bf10f7224a84a6",
+    "outcome": "ported",
+    "reason": "the Inbox page is an eager import from inbox-page.tsx, as the fork's inbox route imports its page statically"
+  },
+  {
+    "file": "packages/dispatch/web/src/route-table.tsx",
+    "part": "RouteRedirect",
+    "copy": "src/features/inbox/route.tsx",
+    "commit": "d452b82d91668b4694e000ab141290feaab4d79b",
+    "sha256": "492517c1493529d54a3caf5c176d61eb838ed8a97a7ac4d49219fddbe5a6966c",
+    "outcome": "ported",
+    "reason": "the answers and replies routes draw RouteRedirect to their redirectTo in ROUTES; the fork's inbox route writes each with Redirect, which OWN_ELEMENTS in tests/map/links.ts maps"
+  },
+  {
+    "file": "packages/dispatch/web/src/route-table.tsx",
+    "part": "LiveViewRoute",
+    "copy": "src/features/agents/route.tsx",
+    "commit": "d452b82d91668b4694e000ab141290feaab4d79b",
+    "sha256": "0daec4572cf024b6cca3d2d75ac146a6f0feede0d363cee24a5d26041a57010f",
+    "outcome": "ported",
+    "reason": "an eager import from features/agent-view/MountedLiveViews, which the fork's agents route draws for the live and workspace paths"
+  },
+  {
+    "file": "packages/dispatch/web/src/route-table.tsx",
+    "part": "MachineLoginRoute",
+    "copy": "src/features/machine-login/route.tsx",
+    "commit": "d452b82d91668b4694e000ab141290feaab4d79b",
+    "sha256": "cbda06bd6251a915234c8f70f2251c7421724852f471444d6e9f77f9b96b6908",
+    "outcome": "ported",
+    "reason": "an eager import from features/credentials/MachineLoginRoute; the fork serves the machine login page itself"
+  },
+  {
+    "file": "packages/dispatch/web/src/route-table.tsx",
+    "part": "NotFoundPage",
+    "copy": "src/features/not-found/route.tsx",
+    "commit": "d452b82d91668b4694e000ab141290feaab4d79b",
+    "sha256": "e2d7438193f555598c249258374bcf8136b4df8b6201d27c566f8d748b361db2",
+    "outcome": "ported",
+    "reason": "an eager import from features/shell/NotFoundPage; the fork serves its own not-found page, loaded with the entry"
   },
   {
     "file": "packages/dispatch/web/src/app.tsx",
     "part": "IssuePageFallback",
     "copy": "src/shell/page-fallbacks.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "90ad11dff39eb0354c4f9fa429ce38bd48eb110f045372dc006a899b50fef662"
+    "commit": "d452b82d91668b4694e000ab141290feaab4d79b",
+    "sha256": "995d3a021a47eade6a86d3d4d5fa6dc2f387bd347aba9d3be6d0a8c94770b052",
+    "outcome": "ported",
+    "reason": "the fallback pauses the page's reads (usePageReadsPending) while a document view can still mount, so they go together; the fork's fallback does, inside the shell's PageReadTogether"
   },
   {
     "file": "packages/dispatch/web/src/app.tsx",
     "part": "IssueFrameFallback",
     "copy": "src/shell/page-fallbacks.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "6913f6376916666799c2cf1bd6837d3a642ed177f8baf73d5b57db169ebc669c"
+    "commit": "d452b82d91668b4694e000ab141290feaab4d79b",
+    "sha256": "652c097f1c9bd8245c12805710ee7c435d1dfc6931c0fffdf6ee4541fcd876cf",
+    "outcome": "ported",
+    "reason": "the outline frame's fallback pauses the page's reads too, as IssuePageFallback does"
   },
   {
     "file": "packages/dispatch/web/src/app.tsx",
@@ -87,8 +258,10 @@
       "src/data/sign-ins.ts",
       "src/shell/shell-background.tsx"
     ],
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "8ad293a3407793cca7c2baff2ae50d57bf104536ce00eaffc20024971e3ef358"
+    "commit": "d452b82d91668b4694e000ab141290feaab4d79b",
+    "sha256": "19aa11f2547f33b2cf514b4fc7cedcab4ad7efc67fe2f7aeed48b42ead974cb7",
+    "outcome": "ported",
+    "reason": "the signed-in app reads the person's GitHub account and names them the GitHub snippet reader before child bodies paint, as useSignedInFeed does"
   },
   {
     "file": "packages/dispatch/web/src/app.tsx",
@@ -98,8 +271,10 @@
       "src/data/session.ts",
       "src/data/sign-ins.ts"
     ],
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "069d636f08f925e5d5425b2546812c3accb960c6caaa4ab6d1f91a2b6d6bd3fe"
+    "commit": "d452b82d91668b4694e000ab141290feaab4d79b",
+    "sha256": "a26b62ae347df8ee836b9c08ae7e899a3681a80aefa25e8789e64eb4063bd957",
+    "outcome": "ported",
+    "reason": "a sign-out names no GitHub snippet reader, and a shell drawn for a person is forgotten once another or no one is signed in, so the same person signing back in waits for the stores (src/data/sign-ins.ts); identifyBrowserUser is not ported: the fork sends no browser timings"
   },
   {
     "file": "packages/dispatch/web/src/app.tsx",
@@ -112,15 +287,19 @@
     "file": "packages/dispatch/web/src/app.tsx",
     "part": "NavigationContents",
     "copy": "src/shell/navigation-panel.tsx",
-    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
-    "sha256": "db12da4fb11ea43f25ce739ebe720f5c313ac7c856ef3b65eeda6f31ddb01bb9"
+    "commit": "d452b82d91668b4694e000ab141290feaab4d79b",
+    "sha256": "d5917c4ec8702d54651ed68dac1bdc9354f6ed070540e6bd7b696f52b93deca4",
+    "outcome": "ported",
+    "reason": "the Search button names only the platform's key, as the fork's search command already names it (src/commands)"
   },
   {
     "file": "packages/dispatch/web/src/app.tsx",
     "part": "ShellProviders",
     "copy": "src/shell/shell-providers.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "0d6a413b4a5e84b17bc93aa1568cb9ea1672d6439f15b4cb7854d7cb6cc6a624"
+    "commit": "d452b82d91668b4694e000ab141290feaab4d79b",
+    "sha256": "4cb065ec11d94945f87f7b3ff39a90e9a306a0ddd6bca9b8b61f4c42ebdf066c",
+    "outcome": "ported",
+    "reason": "the providers hand the agent workspace's navigation on (AgentWorkspaceNavigation), as the fork's shell providers do"
   },
   {
     "file": "packages/dispatch/web/src/app.tsx",
@@ -129,10 +308,10 @@
     "also": [
       "src/shell/shell-background.tsx"
     ],
-    "commit": "4a894450bea1c87991b3c8abd3b04977e1c0778e",
-    "sha256": "2cd89c234602d7b260030d779ed914e84fefd1bc6266d3ebc6ddbff5fbece423",
+    "commit": "d452b82d91668b4694e000ab141290feaab4d79b",
+    "sha256": "7108572d11e89281ab8b19f7fb413e1d11a8c27177ee4f8a2a494167e37a314f",
     "outcome": "ported",
-    "reason": "4a894450b: each global binding says what it does to the reader; the catalog declares each command's effect, schema.test compares each with upstream's shell binding, and the Details toggle's state gives upstream's toggle-details effect beside its label, which app-shell.test compares. a7aebde29 is not ported: upstream places its top bar, sidebar and rail by xl: classes so a 1280 px crossing draws no frame of the other layout; the fork's frame turns by md: classes while its top bar and sidebar follow the md media query's state, so it keeps that lag of a frame or two at 768 px, left to the shell's own work"
+    "reason": "the shell sends a page's reference reads together (PageReadTogether), holds main's height across a frame swap (ChoiceSwapRange), draws the bar over selected words, moves the focus to main only on a move to another entry and not out of an agent pane, and arms the bar hand-off on the sidebar and margin toggles; the browser timings visit is not ported: the fork sends none"
   },
   {
     "file": "packages/dispatch/web/src/main.tsx",
@@ -141,10 +320,10 @@
     "also": [
       "src/main.tsx"
     ],
-    "commit": "360165d121582066edc0f3de502309c08745e3e8",
-    "sha256": "982e1a2ab4007b5bd07233c9212a582cb76a0dd8dc07dc3cfcda419607b2913a",
+    "commit": "d452b82d91668b4694e000ab141290feaab4d79b",
+    "sha256": "30ce69c08b9032768ca23c36657893b22750409849aafbd29b1644e411ba91e2",
     "outcome": "ported",
-    "reason": "start.tsx builds the query client from upstream APP_QUERY_DEFAULTS (360165d12), with the fork's readRetry, which never asks a refused read again, in place of its retry; AppProviders wraps every screen in KeepNewIssuePage (8073eacc4, SHL-47); 3e02260fd changed only a comment, its search rule lives in DispatchQueryClient, which the fork uses"
+    "reason": "Zod parses jitless before any schema is made, and the query notifications of one task are told together (start.tsx); the entry's preload of the page at the address is not ported, the fork's pages load through their route files, nor are the browser timings, which the fork does not send"
   },
   {
     "file": "packages/dispatch/web/index.html",
@@ -157,8 +336,10 @@
     "file": "packages/dispatch/web/vite.config.ts",
     "part": "proofEditor",
     "copy": "vite.config.ts",
-    "commit": "d079920d94ff294516874c008228b088019af777",
-    "sha256": "773cabc14983c88df9b3b7d580e4bdcbc232bfa3c62f51a71e02adc209f9c21d"
+    "commit": "b595a87ad3610d73e38d30fae30defaafbffa934",
+    "sha256": "ae62ecde336f541af923dfe028a2f8adfb9c320ff6efc86902b208b70b3dbc98",
+    "outcome": "ported",
+    "reason": "the editor resolves through its package exports; it reaches the fork build through mergeConfig of upstream's config; no fork change"
   },
   {
     "file": "packages/dispatch/web/vite.config.ts",
@@ -194,17 +375,19 @@
     "file": "packages/dispatch/web/vite.config.ts",
     "part": "default.plugins",
     "copy": "vite.config.ts",
-    "commit": "6cc7414fbcd2c55911aac3a7e3349c5d9b0eaf3c",
-    "sha256": "190db67140dcad566514b7b4f1b32ab3b7a0613b96a3787a4e82d5db49cd429d",
+    "commit": "b595a87ad3610d73e38d30fae30defaafbffa934",
+    "sha256": "6dea4a884cc282f73514d7bdb72663b860a318069a7a2b52f8f5ab5788a544f8",
     "outcome": "ported",
-    "reason": "precompressedAssets reaches the fork build through mergeConfig, which concatenates plugin lists: it writes brotli and gzip copies into the fork dist/assets, which the image copies whole and the server sends by Accept-Encoding; no fork change"
+    "reason": "hiddenSourceMaps moves each source map to dist/source-maps, which the server never serves as a file, and rumSDK rewrites only the browser timings loader, which the fork does not import; both reach the fork build through mergeConfig; no fork change"
   },
   {
     "file": "packages/dispatch/web/vite.config.ts",
     "part": "default.worker",
     "copy": "vite.config.ts",
-    "commit": "d079920d94ff294516874c008228b088019af777",
-    "sha256": "0014ccd1d4e8dceff96b4b6f522611b1aac6dc30403bf72952428fb04e617da0"
+    "commit": "b595a87ad3610d73e38d30fae30defaafbffa934",
+    "sha256": "a2fa0af42cc76dd05326855ac86b95b557cb436329e87ee4d5bad3858abadb65",
+    "outcome": "ported",
+    "reason": "the worker's source maps name their sources from the repository root; this reaches the fork build through mergeConfig; no fork change"
   },
   {
     "file": "packages/dispatch/web/vite.config.ts",
@@ -217,17 +400,19 @@
     "file": "packages/dispatch/web/vite.config.ts",
     "part": "default.resolve",
     "copy": "vite.config.ts",
-    "commit": "a7aebde29477d3396e875298eb6d9c6b9174717b",
-    "sha256": "ee154590470f9608cf30ef2205f406baa8a6b24afade06f260d1d3c49e901f33",
+    "commit": "b595a87ad3610d73e38d30fae30defaafbffa934",
+    "sha256": "e4a36d5557b8ef39cdc3dfa0ba72578cde1175b2fe9aee0891dbc6b489406f2d",
     "outcome": "ported",
-    "reason": "a7aebde29 adds the @legion/proof-editor/raw-html alias ahead of the plain package; it reaches the fork build through mergeConfig of upstream config, after the fork's own aliases, which name no proof-editor path; no fork change"
+    "reason": "the workspace packages resolve through their package exports, so upstream keeps only the decoder alias; mergeConfig puts the fork's aliases first; no fork change"
   },
   {
     "file": "packages/dispatch/web/vite.config.ts",
     "part": "default.build",
     "copy": "vite.config.ts",
-    "commit": "d079920d94ff294516874c008228b088019af777",
-    "sha256": "f29bece8200e555f0c4c4ac7665649169b8c871380e77d23908aab381bb87806"
+    "commit": "b595a87ad3610d73e38d30fae30defaafbffa934",
+    "sha256": "d08ec77836720e9074e1e72ca0671eead3ac4b86e660fbf050a5f3f0eda9db59",
+    "outcome": "ported",
+    "reason": "hidden source maps and a 600 kB chunk warning reach the fork build through mergeConfig; no fork change"
   },
   {
     "file": "packages/dispatch/web/vite.config.ts",
@@ -235,235 +420,6 @@
     "copy": "vite.config.ts",
     "commit": "d079920d94ff294516874c008228b088019af777",
     "sha256": "b464fda1f51050127522965333aefcca56bcefdd2c42839a35e1c6a8b908960b"
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "ANSWERS_PATH",
-    "copy": "src/navigation/routes.ts",
-    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
-    "sha256": "e053a8908c5409ca62b9fe7a9e6fa77761a2e22dc073c81b3de383c8a8bf6478",
-    "outcome": "ported",
-    "reason": "95a0c9cc0 moves ANSWERS_PATH to features/refs/page-routes, which the seam's routes file now reads; the path is unchanged"
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "Inbox",
-    "copy": "src/features/inbox/page.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "5096142f28773eeaf838ef57f77aac7d8c71e08fe95a86d912f7d38e4eca9dd1"
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "Link",
-    "copy": "src/features/inbox/page.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "7c8c42396d418b4cd23028019818414dd5e870bda90041c558f91231422b0b9a"
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "useInboxFillsViewport",
-    "copy": "src/features/inbox/page.tsx",
-    "commit": "5631a6d7cd8a57d038a5eb2c7ddd641a8ebb3af3",
-    "sha256": "969de04b933bf7c5fcb30ee96d8bbaae8955f37b72b40c84a6f55071b52163d9",
-    "outcome": "ported",
-    "reason": "Upstream's Inbox page sizes itself by this hook in place of READING_PANE_QUERY: it fills the viewport from 1280 px, and below it while a row the reader opened is read in place of the list. The fork's page draws upstream's Inbox by the same hook."
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "PHONE_VIEWPORT_QUERY",
-    "copy": "src/features/inbox/page.tsx",
-    "commit": "5631a6d7cd8a57d038a5eb2c7ddd641a8ebb3af3",
-    "sha256": "a4585390ac78b4a7ea7cb748b65fb0d855754a4556dd32b52debb3594779f86e",
-    "outcome": "ported",
-    "reason": "Upstream's Inbox page draws no heading on a phone, where its Inbox draws its own bar. The fork's page reads the same query for it."
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "lazy",
-    "copy": "src/loading/lazy-named.ts",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "3b271e94b5e6a3b7faaec217b3c8cd1bd7c0dc4fbd935c849b0c1be433d68727"
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "linkHoverText",
-    "copy": "src/features/inbox/page.tsx",
-    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
-    "sha256": "2df56dde899c113057db7cfeb9c25de56951c9fdf9dc371bdcb9cc646eae91ec",
-    "outcome": "ported",
-    "reason": "95a0c9cc0 moves linkHoverText to theme/shell-classes; the fork page draws its links with packages/ui, so only the import moved"
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "linkText",
-    "copy": "src/features/inbox/page.tsx",
-    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
-    "sha256": "fd08372a1441f69398ca9990156afcf7f45bfafc9da30c984eea48ea6fb196d2",
-    "outcome": "ported",
-    "reason": "95a0c9cc0 moves linkText to theme/shell-classes; the fork page draws its links with packages/ui, so only the import moved"
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "useDocumentTitle",
-    "copy": "src/features/inbox/page.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "b38637be150b440b92022f5236fa635bce2d92eda4e6c21f52f73ae80d9a9761"
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "useMediaQuery",
-    "copy": "src/features/inbox/page.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "f05ea4a32c0a427e0dabac2a8e911f42a67ccf1e3add5c34d899c429a9b80c15"
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "AgentArtifactPage",
-    "copy": "src/features/agents/route.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "3e25ba61d5defbfe722f07df8cf3e14701538678128affba3648ee200feda64f"
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "AgentsPage",
-    "copy": "src/features/agents/route.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "98acb20792bccb763667ef3f3c03bbd74e00212bec47c07c8c02043681a952e4"
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "AnswersPage",
-    "copy": "src/features/inbox/route.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "2c3fb0158b83b663b64725f9b1a7600742bae4ca2c20a8c4d498d156ff5bbf56"
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "BroadcastPage",
-    "copy": "src/features/agents/route.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "618e2f5ac9f9d6dd36286557362531ab9cbad72825f68f8eda8f99641ba73379"
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "BroadcastsPage",
-    "copy": "src/features/agents/route.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "5b92d4d932ae4b202710820188cd92d63914ec98c5e49fd33f1792334e799564"
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "DeliveryPage",
-    "copy": "src/features/delivery/route.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "1cff68d6428b61fbc610aee8198d9c692428cc861673b3778eedc3c082574ef4"
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "DocumentPage",
-    "copy": "src/features/document/route.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "1e5ec50a267e12760e9dade7e10e6c40bd419dc008ac80c24f7b39b42448dc25"
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "IssuePage",
-    "copy": "src/features/issue/route.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "a4ff7772a088231089c1483435beb9ca628342a3efd7666a6bbe8de4dc1f90a7"
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "LiveViewRoute",
-    "copy": "src/features/agents/route.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "0daec4572cf024b6cca3d2d75ac146a6f0feede0d363cee24a5d26041a57010f"
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "MachineLoginRoute",
-    "copy": "src/features/machine-login/route.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "cbda06bd6251a915234c8f70f2251c7421724852f471444d6e9f77f9b96b6908"
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "MachinePage",
-    "copy": "src/features/machines/route.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "b571897874f2c08513c1904c03b286e1d5c18487a60a16f88599b5ef6743a86f"
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "MachinesPage",
-    "copy": "src/features/machines/route.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "def1ee8a75c6ecd05c6c9c87f4a83f514e1cf9d3bd01176d73b237ace2686f50"
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "Navigate",
-    "copy": "src/features/inbox/route.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "609dacc91a9b7af616cdea2405ca9759dbc58724cbba169348ec32b581dc6b7e"
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "NotFoundPage",
-    "copy": "src/features/not-found/route.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "e2d7438193f555598c249258374bcf8136b4df8b6201d27c566f8d748b361db2"
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "PipelinePage",
-    "copy": "src/features/delivery/route.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "2d66205d0a4c644257786b0044914f9bb10fc74b48e7b0d8077adafa887d3958"
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "PrioritiesPage",
-    "copy": "src/features/priorities/route.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "0eb6dc8052ac9ad08b886d43ce32d201e34b3c952e262c259c5237526d799ad2"
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "PriorityPage",
-    "copy": "src/features/priorities/route.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "e430b5fa5f2fb3dd575dc4012b7c33bb851cc96e666c4515d22241777e40c175"
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "ProjectPage",
-    "copy": "src/features/project/route.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "f6d42e774aacd0929e2eb52562fca8c27b6cb60a8284167eab4549e31dfbe935"
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "SettingsPage",
-    "copy": "src/features/settings/route.tsx",
-    "commit": "2bec2c65756d2170256166f56eb1743213c4aa1d",
-    "sha256": "70cee6fd6fc9ef905af1e449e73ee88b1560d2a7e3067dd6a404508ff5f82c08"
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "buildInboxPath",
-    "copy": "src/features/inbox/route.tsx",
-    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
-    "sha256": "89efc280fed8162e85402510ffcfdd89139716fe645c581f1fd85bcfa1988db0",
-    "outcome": "ported",
-    "reason": "95a0c9cc0 moves buildInboxPath to features/refs/page-routes, which the seam's routes file now reads; the function is unchanged"
-  },
-  {
-    "file": "packages/dispatch/web/src/app.tsx",
-    "part": "PersonPage",
-    "copy": "src/features/people/route.tsx",
-    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
-    "sha256": "476d4a15dbf62a778ab5b94ed35c3dcb038a8867f59c0077a3412ab36abe52ef"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/CredentialDecisionButtons.tsx",
@@ -487,10 +443,10 @@
     "file": "packages/dispatch/web/src/features/credentials/MachineLoginPage.tsx",
     "part": "*",
     "copy": "src/features/machine-login/machine-login-page.tsx",
-    "commit": "e03b44b994a69e7c550179c0ec635a6e31fe5b71",
-    "sha256": "407de1fa39e5667a1e8681c472c6b44f431deb05dde7d8560cd657eb7daa6a09",
-    "outcome": "ported",
-    "reason": "e03b44b99 a box-approve request sends approve alone when ticked, else no scope; its approval refreshes the sign-ins and its denial no list; its decision says what it did to the box sign-in (BoxApproveDecision, MLD-08, MLP-25, MLP-26)"
+    "commit": "f6b6c021dc37bfed277560ec4174251d3f064597",
+    "sha256": "d08a2cf0a1110f4d42c2c561b1d5dbf196938674d15a4deadc0d3dba742d1d29",
+    "outcome": "closed",
+    "reason": "f6b6c021d drops the page's own widths (max-w-4xl and max-w-2xl); the fork page keeps its own width (max-w-180), which holds its logins list"
   },
   {
     "file": "packages/dispatch/web/src/features/credentials/MachineLoginRoute.tsx",
@@ -526,8 +482,10 @@
     "also": [
       "src/data/inbox/reads.ts"
     ],
-    "commit": "d317f2181ba777fbfc136d441c06ab6ccb9a3806",
-    "sha256": "e98c84ce3987cb21a5abcd2408b81ff0e979d5961914a4d17c2ff774b4e4c0e9"
+    "commit": "92bd9c4934c9b13d01c50859b506438ba4ba66b7",
+    "sha256": "230e8d69a9756943c54c8e45b754b949b20add8db357939714e2a7dd64fb5d8e",
+    "outcome": "closed",
+    "reason": "upstream names its reading credentialRequestsOf, so the Inbox number reads the same list; the reading is unchanged, and src/data/inbox/reads.ts has its own credentialRequestsOf"
   },
   {
     "file": "packages/dispatch/web/src/features/delivery/lib/barScale.ts",
@@ -539,14 +497,17 @@
     "reason": "BarSeries in packages/ui copies the scale its two charts share, with empty points left out rather than passed as null and a top of 0 drawn on the floor"
   },
   {
-    "file": "packages/dispatch/web/src/features/inbox/BlockedOnYou.tsx",
-    "part": "useNeedsYouCount",
+    "file": "packages/dispatch/web/src/features/inbox/useInboxCount.ts",
+    "part": "useInboxCount",
     "copy": "src/data/inbox-count.ts",
     "also": [
-      "src/shell/inbox-count.ts"
+      "src/shell/inbox-count.ts",
+      "src/data/inbox/reads.ts"
     ],
-    "commit": "46d9b0b1228fbf1ac4ecf6a45300f93a5cf33966",
-    "sha256": "e4f1998d9e34ea4f3ea86ba03fe37bd3876a131d72ea1c5923ddcad1e320208b"
+    "commit": "d452b82d91668b4694e000ab141290feaab4d79b",
+    "sha256": "519eb7beb1f8f2d8ce1bf4dbf200cc8374273eb8d843545307ada2411aee8237",
+    "outcome": "ported",
+    "reason": "the Inbox number is useInboxCount now: the waiting count read, the credential requests and the unread total, with no number until all three answer; src/data/inbox-count.ts adds the same reads by inboxNumber, and src/data/inbox/reads.ts reads the unread total"
   },
   {
     "file": "packages/dispatch/web/src/features/shell/NotFoundPage.tsx",
@@ -566,28 +527,19 @@
       "src/data/sidebar.ts",
       "src/data/agent-pins.ts"
     ],
-    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
-    "sha256": "ec1fc8549d1cabda1060d896df139f77c5fee1569546b870ad9f47e8f7ff371e",
+    "commit": "f2d8e90f3d3315d99a94217613b54ef9488b4977",
+    "sha256": "7dbfa731d9881ded8d2b96a9aa040a07375f4857822977bc2150a9b2550ec95b",
     "outcome": "ported",
-    "reason": "95a0c9cc0 moves theme imports to theme/shell-classes and route imports to features/refs/page-routes, which the seam's routes file now reads; nothing else changed"
+    "reason": "the rail reads the Inbox number itself and waits only on its own lists, a pinned agent's row drops its view state word and opens the agent in the workspace, and an Agent workspace link shows while agents are open off the workspace; the fork's sidebar does each"
   },
   {
     "file": "packages/dispatch/web/src/hooks/useIsHuman.ts",
     "part": "useIsHuman",
     "copy": "src/data/session.ts",
-    "commit": "70d1e7d117a1caa04e5b39e9f2f73eb816a9cb11",
-    "sha256": "eb1c761b6b6e77a96e0f6f2e10f01dc7c3b6616b9f1c3b8879ac3770f3256ca1",
-    "outcome": "ported",
-    "reason": "isPerson in src/data/session.ts answers the same check for a session read, which the fork's data reads take"
-  },
-  {
-    "file": "packages/dispatch/web/src/features/inbox/useInboxCount.ts",
-    "part": "useUnreadThreadCount",
-    "copy": "src/data/inbox/reads.ts",
-    "commit": "cbedd441e29239a0381d2c9ba9046e3c5a6d6180",
-    "sha256": "e0418ea525539709400505eadcb567a262c24a74b3ef3547509f3685cc242ad3",
-    "outcome": "ported",
-    "reason": "useUnreadThreadTotal gives the same read as a Read, so a failed refresh keeps the number and says why"
+    "commit": "0b30557307ff6c8850be8b3fb3566dc7d9bc41ce",
+    "sha256": "b7d3f3b5f6afc6d9b2f837941ac403ed0323edc00a1fbfb678bb1e52d97d6285",
+    "outcome": "closed",
+    "reason": "adds a subscribed option, for a caller that reads the check without drawing again at its answer, and names isHuman; isPerson answers the same check"
   },
   {
     "file": "packages/dispatch/web/src/features/inbox/Inbox.tsx",
@@ -596,10 +548,10 @@
     "also": [
       "src/data/inbox/empty-list.ts"
     ],
-    "commit": "a1131b937962c962c88f5af30ea8e40f5fc91bdf",
-    "sha256": "f24e33200f3bd75aa83448b8711c80b67a71b9e7941ce7d49733fcecda285a7a",
+    "commit": "119e7ee128b46f05186ff571f4fc7c8d293a314b",
+    "sha256": "8017c2628624555a947fe26409c46fdde1cbd15d3d1f21c8db32973c424e114b",
     "outcome": "ported",
-    "reason": "The Inbox's empty list says what upstream's does, with the spec's sentence and action for each case, and a field filter also reads as a filter."
+    "reason": "The new Inbox drops its Dismissed case: Done is upstream's own Inbox, which words its own empty lists."
   },
   {
     "file": "packages/dispatch/web/src/features/inbox/InboxGroups.tsx",
@@ -625,43 +577,35 @@
     "reason": "upstream moved its theme import to shell-classes; the copies import their own classes, so nothing to port"
   },
   {
-    "file": "packages/dispatch/web/src/features/inbox/AssigneeFilter.tsx",
-    "part": "*",
+    "file": "packages/dispatch/web/src/features/inbox/Inbox.tsx",
+    "part": "InboxBody",
     "copy": "src/features/inbox/bar.tsx",
     "also": [
       "src/data/inbox/filters.ts",
-      "src/data/inbox/display.ts"
+      "src/data/inbox/display.ts",
+      "src/data/inbox/selection.ts"
     ],
-    "commit": "e709e226e1680d05c39ac341af8d91c0210230a3",
-    "sha256": "c1861b1f81ff584a5ec7e5967781a8e4cb1e415b183817fa722f8e58968d9075"
+    "commit": "119e7ee128b46f05186ff571f4fc7c8d293a314b",
+    "sha256": "8188dcf634bdf12f645ddb18f3bca4aa24985a437bcf05bdce967f785843acaf",
+    "outcome": "ported",
+    "reason": "The new Inbox's selection marks the live snooze, Assign to me and hand-on writes after each commit as InboxBody does (useAskWritesLive). InboxBody's one set of page controls, which replaces upstream's removed InboxBar, View menu and assignee filter, is not ported: the new Inbox keeps its own bar and filters."
   },
   {
-    "file": "packages/dispatch/web/src/features/inbox/InboxBar.tsx",
-    "part": "*",
-    "copy": "src/features/inbox/bar.tsx",
-    "also": [
-      "src/data/inbox/filters.ts",
-      "src/data/inbox/display.ts"
-    ],
-    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
-    "sha256": "a6a9e9711f82001287c3a49a3c3b8334810a25b3a636332d2db2d451de978549"
-  },
-  {
-    "file": "packages/dispatch/web/src/features/inbox/ViewMenu.tsx",
-    "part": "*",
-    "copy": "src/features/inbox/bar.tsx",
-    "also": [
-      "src/data/inbox/filters.ts",
-      "src/data/inbox/display.ts"
-    ],
-    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
-    "sha256": "2a4369f3fa8003f3a2e8d0fdc886765662ec89163a30ef2db0c07d7f9173fd74"
+    "file": "packages/dispatch/web/src/features/inbox/Inbox.tsx",
+    "part": "InboxAskWrites",
+    "copy": "src/data/inbox/ask-writes.tsx",
+    "commit": "119e7ee128b46f05186ff571f4fc7c8d293a314b",
+    "sha256": "c0d3337b95309e64fc9eeedbcf018fd8951cb999c4ddd6c44a643bdde689e588",
+    "outcome": "ported",
+    "reason": "The new Inbox holds upstream's ask writes the way upstream's Inbox does: the same providers, in one component, so a pane control's writes outlive the control."
   },
   {
     "file": "packages/dispatch/web/src/features/inbox/ThreadRowCard.tsx",
     "part": "*",
     "copy": "src/data/inbox/row-writes.ts",
-    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
-    "sha256": "8dac4e2d1e2781f4bb5efed0275709d9ff25b15f8e4470ba355407633a335008"
+    "commit": "119e7ee128b46f05186ff571f4fc7c8d293a314b",
+    "sha256": "ee8355485569369a2ea564c37e2369e2d2bcce64f337d1eb931e8c0f6eb4a284",
+    "outcome": "closed",
+    "reason": "Upstream moved the card's controls into ThreadCardControls for Done's answered card, added the approval mark, and holds Mark read while its write is out. The mark-read write the fork copies is the same, and the fork's Mark read is already off while its write is out."
   }
 ]

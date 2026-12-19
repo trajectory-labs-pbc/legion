@@ -10,5 +10,6 @@ import type { InboxGrouping } from "./list";
 export function useInboxFolds(
   grouping: InboxGrouping
 ): [ReadonlySet<string>, (key: string) => void] {
-  return useFoldedGroups(grouping === "needs-you" ? "urgency" : grouping);
+  const { folded, toggleFold } = useFoldedGroups(grouping === "needs-you" ? "urgency" : grouping);
+  return [folded, toggleFold];
 }
