@@ -310,8 +310,8 @@ while IFS= read -r term; do
       *) break ;;
     esac
   done
-  # An earlier version of this fork read a `key:<KEY>` line as an issue-key rule. Read as a term it
-  # matches nothing the key names, so it is refused, never kept.
+  # A `key:<KEY>` line is no rule: read as a term it matches nothing the key names, so it is
+  # refused, never kept.
   if [[ $term =~ ^key:[A-Z0-9]+$ ]]; then
     echo "::error::check-private-names: PRIVATE_NAME_TERMS holds a key: line, which no rule reads" \
       "now: write the key itself as a term" >&2

@@ -38,7 +38,8 @@ import (
 // package's contract holds for every caller: a create of this package publishes no ref name the
 // rules it is handed refuse to a public repository. A repository GitHub reports private or
 // internal takes any name, as a push or a gh call to it does (leakguard's scanThrough): its
-// visibility is read only when the rules refuse, and a read that fails counts as public.
+// visibility is read only when the rules refuse. A read that fails creates nothing and is the
+// error, which a retry may pass, and an answer that names no visibility counts as public.
 //
 // The rule pass alone runs, and no shared public leak check: a ref name is a branch name of the
 // daemon's own making, which can carry one of the deployment's private names and none of what the
@@ -86,10 +87,20 @@ func CreateAt(ctx context.Context, github githubrest.Client, repo ghrepo.Reposit
 // (Create, Reset); verb names the write in the error.
 func refOf(ctx context.Context, github githubrest.Client, repo ghrepo.Repository, branch string, rules *leakguard.RuleSet, verb string) (string, error) {
 	ref := "refs/heads/" + branch
-	if rules != nil {
-		if err := rules.Check(ctx, "the write", leakguard.RefRecord(ref)); err != nil && !notPublic(ctx, github) {
-			return "", fmt.Errorf("%s a branch of %s: %w", verb, repo, err)
-		}
+	if rules == nil {
+		return ref, nil
+	}
+	refused := rules.Check(ctx, "the write", leakguard.RefRecord(ref))
+	if refused == nil {
+		return ref, nil
+	}
+	private, err := notPublic(ctx, github)
+	if err != nil {
+		// Not the rules' refusal: that one is for good, and this read may pass on a retry.
+		return "", fmt.Errorf("%s a branch of %s: the rules refuse its name, and the repository's visibility could not be read: %w", verb, repo, err)
+	}
+	if !private {
+		return "", fmt.Errorf("%s a branch of %s: %w", verb, repo, refused)
 	}
 	return ref, nil
 }
@@ -148,15 +159,16 @@ func Read(ctx context.Context, github githubrest.Client, repo ghrepo.Repository)
 }
 
 // notPublic says whether GitHub reports the repository private or internal (`visibility` of
-// `GET /repos/{owner}/{repo}`). A read that fails, or names no visibility, counts as public.
-func notPublic(ctx context.Context, github githubrest.Client) bool {
+// `GET /repos/{owner}/{repo}`), or the read's error. An answer that names no visibility counts
+// as public.
+func notPublic(ctx context.Context, github githubrest.Client) (bool, error) {
 	var info struct {
 		Visibility leakguard.Visibility `json:"visibility"`
 	}
 	if err := github.Get(ctx, "", &info); err != nil {
-		return false
+		return false, err
 	}
-	return info.Visibility == leakguard.Private || info.Visibility == leakguard.Internal
+	return info.Visibility == leakguard.Private || info.Visibility == leakguard.Internal, nil
 }
 
 // alreadyExists says whether a 422's body is GitHub's answer to a ref it already has. GitHub answers

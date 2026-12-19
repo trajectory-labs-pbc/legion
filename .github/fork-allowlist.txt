@@ -53,7 +53,7 @@ packages/envoy/scripts/README.md
 .github/scripts/check-private-names-test-lib.sh
 .github/scripts/check-private-names.test.sh
 
-# The private-name check refuses a `key:` line, which the fork's old issue-key rule read.
+# The private-name check refuses a `key:` line in its term list, which no rule reads.
 .github/scripts/check-private-names.sh
 .github/scripts/check-private-names-terms.test.sh
 

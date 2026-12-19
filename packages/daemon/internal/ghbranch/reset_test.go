@@ -306,6 +306,16 @@ func TestResetRefusesABranchNameTheRulesMatch(t *testing.T) {
 	}
 	g.wantNoWrite(t)
 
+	t.Run("held when the visibility cannot be read", func(t *testing.T) {
+		g := &github{repoStatus: http.StatusInternalServerError, refs: map[string]string{"main": baseHead, branch: mergedCommit}}
+		api := g.serve(t)
+		_, err := Reset(context.Background(), widgets(api), graphQL(api), ghrepo.MustParse("acme/widgets"), branch, "main", "main", mergedCommit, rules)
+		if err == nil || errors.As(err, new(*leakguard.Refusal)) || errors.As(err, new(*Refusal)) {
+			t.Fatalf("Reset with no visibility = %v, want an error a retry may pass", err)
+		}
+		g.wantNoWrite(t)
+	})
+
 	for _, visibility := range []string{"private", "internal"} {
 		t.Run("moved on a "+visibility+" repository", func(t *testing.T) {
 			g := &github{visibility: visibility, refs: map[string]string{"main": baseHead, branch: mergedCommit}}

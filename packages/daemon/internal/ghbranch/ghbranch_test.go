@@ -479,15 +479,15 @@ func TestCreateRunsTheDeploymentsRules(t *testing.T) {
 		})
 	}
 
-	// A visibility GitHub does not answer counts as public: the rules refuse the name, and nothing
-	// is created.
-	t.Run("refused when the visibility cannot be read", func(t *testing.T) {
+	// A visibility read GitHub fails is no verdict: nothing is created, and the error is one a
+	// retry may pass, never the rules' refusal for good.
+	t.Run("held when the visibility cannot be read", func(t *testing.T) {
 		g := &github{repoStatus: http.StatusInternalServerError, refs: map[string]string{"main": baseCommit}, create: func() (int, string) { return http.StatusCreated, `{}` }}
 
 		err := Create(context.Background(), widgets(g.serve(t)), ghrepo.MustParse("acme/widgets"), branch, "main", rules)
 
-		if !errors.As(err, new(*leakguard.Refusal)) {
-			t.Fatalf("Create with no visibility = %v, want a leak guard refusal", err)
+		if err == nil || errors.As(err, new(*leakguard.Refusal)) || errors.As(err, new(*Refusal)) {
+			t.Fatalf("Create with no visibility = %v, want an error a retry may pass", err)
 		}
 		if len(g.creates) != 0 {
 			t.Errorf("created %v, want nothing", g.creates)
