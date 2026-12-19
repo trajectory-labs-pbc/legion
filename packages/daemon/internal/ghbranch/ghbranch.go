@@ -46,7 +46,7 @@ import (
 // of a ref and a sha.
 func Create(ctx context.Context, github githubrest.Client, repo ghrepo.Repository, branch, base string, rules *leakguard.RuleSet) (err error) {
 	defer func() { err = withRefusal(err) }()
-	ref, err := refOf(ctx, github, repo, branch, rules)
+	ref, err := refOf(ctx, github, repo, branch, rules, "create")
 	if err != nil {
 		return err
 	}
@@ -72,7 +72,7 @@ func Create(ctx context.Context, github githubrest.Client, repo ghrepo.Repositor
 // sent, and the ref name passes rules first, as Create's does.
 func CreateAt(ctx context.Context, github githubrest.Client, repo ghrepo.Repository, branch, commit string, rules *leakguard.RuleSet) (err error) {
 	defer func() { err = withRefusal(err) }()
-	ref, err := refOf(ctx, github, repo, branch, rules)
+	ref, err := refOf(ctx, github, repo, branch, rules, "create")
 	if err != nil {
 		return err
 	}
@@ -82,12 +82,13 @@ func CreateAt(ctx context.Context, github githubrest.Client, repo ghrepo.Reposit
 	return createRef(ctx, github, repo, ref, commit)
 }
 
-// refOf is branch's ref, refs/heads/<branch>, once rules pass it or the repository is not public (Create).
-func refOf(ctx context.Context, github githubrest.Client, repo ghrepo.Repository, branch string, rules *leakguard.RuleSet) (string, error) {
+// refOf is branch's ref, refs/heads/<branch>, once rules pass it or the repository is not public
+// (Create, Reset); verb names the write in the error.
+func refOf(ctx context.Context, github githubrest.Client, repo ghrepo.Repository, branch string, rules *leakguard.RuleSet, verb string) (string, error) {
 	ref := "refs/heads/" + branch
 	if rules != nil {
 		if err := rules.Check(ctx, "the write", leakguard.RefRecord(ref)); err != nil && !notPublic(ctx, github) {
-			return "", fmt.Errorf("create a branch of %s: %w", repo, err)
+			return "", fmt.Errorf("%s a branch of %s: %w", verb, repo, err)
 		}
 	}
 	return ref, nil

@@ -63,8 +63,9 @@ type Result struct {
 // the create of a ref that exists.
 //
 // The ref name passes the deployment's private-name rules first, rules, the set the daemon
-// compiled at boot, as Create's does (leakguard.RuleSet.Check), and nothing is read or written for
-// a name they refuse. Nil rules are a deployment that names no rule file.
+// compiled at boot, or the repository is private or internal, as Create's does (refOf). For a
+// name they refuse on a public repository, the repository's visibility is all that is read, and
+// nothing is written. Nil rules are a deployment that names no rule file.
 //
 // An error the same call meets again is a *Refusal naming its kind (refusalKind,
 // PermanentRefusal): GitHub's refusal of the mutation, a repository read that names no node id,
@@ -72,11 +73,9 @@ type Result struct {
 // retry and is returned as it was met.
 func Reset(ctx context.Context, github, graphql githubrest.Client, repo ghrepo.Repository, branch, base, fallback, mergedHead string, rules *leakguard.RuleSet) (_ Result, err error) {
 	defer func() { err = withRefusal(err) }()
-	ref := "refs/heads/" + branch
-	if rules != nil {
-		if err := rules.Check(ctx, "the write", leakguard.RefRecord(ref)); err != nil {
-			return Result{}, fmt.Errorf("reset a branch of %s: %w", repo, err)
-		}
+	ref, err := refOf(ctx, github, repo, branch, rules, "reset")
+	if err != nil {
+		return Result{}, err
 	}
 	result := Result{Base: base}
 	head, found, err := refCommit(ctx, github, repo, base)

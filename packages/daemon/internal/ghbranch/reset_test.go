@@ -285,22 +285,38 @@ func TestResetFallsBackToTheDefaultBranchForAGoneBase(t *testing.T) {
 	}
 }
 
-// A branch name the deployment's rules match is refused before anything is sent, as Create
-// refuses it.
+// A branch name the deployment's rules match is refused on a public repository before anything
+// but its visibility is read, as Create refuses it, and a private or internal repository takes
+// it, as Create's does.
 func TestResetRefusesABranchNameTheRulesMatch(t *testing.T) {
 	rules, err := leakguard.LoadRules([]byte(leakguardtest.Rules))
 	if err != nil {
 		t.Fatalf("compile the fixture rules: %v", err)
 	}
-	g := &github{refs: map[string]string{"main": baseHead}}
+	branch := "legion/" + leakguardtest.RulesHost
+	g := &github{visibility: "public", refs: map[string]string{"main": baseHead}}
 	api := g.serve(t)
-	_, err = Reset(context.Background(), widgets(api), graphQL(api), ghrepo.MustParse("acme/widgets"), "legion/"+leakguardtest.RulesHost, "main", "main", mergedCommit, rules)
+	_, err = Reset(context.Background(), widgets(api), graphQL(api), ghrepo.MustParse("acme/widgets"), branch, "main", "main", mergedCommit, rules)
 	var refused *leakguard.Refusal
 	if !errors.As(err, &refused) {
 		t.Fatalf("Reset of a branch the rules match = %v, want a leak guard refusal", err)
 	}
-	if len(g.reads()) != 0 {
-		t.Fatalf("GitHub was asked for %v, want nothing", g.reads())
+	if want := []string{"/repos/acme/widgets"}; !slices.Equal(g.reads(), want) {
+		t.Fatalf("GitHub was asked for %v, want the visibility read alone", g.reads())
 	}
 	g.wantNoWrite(t)
+
+	for _, visibility := range []string{"private", "internal"} {
+		t.Run("moved on a "+visibility+" repository", func(t *testing.T) {
+			g := &github{visibility: visibility, refs: map[string]string{"main": baseHead, branch: mergedCommit}}
+			api := g.serve(t)
+			got, err := Reset(context.Background(), widgets(api), graphQL(api), ghrepo.MustParse("acme/widgets"), branch, "main", "main", mergedCommit, rules)
+			if err != nil {
+				t.Fatalf("Reset on a %s repository: %v", visibility, err)
+			}
+			if got.Outcome != Moved {
+				t.Errorf("Reset on a %s repository = %+v, want the branch moved", visibility, got)
+			}
+		})
+	}
 }

@@ -21,6 +21,9 @@ The `AGENTS.md` at the root and beside most packages holds the rules for working
   So check each push yourself with the commands of the jobs it reaches, and review a head on its diff and those checks: CI's tests report one run after the approval, and the merge queue still needs them green.
   [The gate's notes](.github/ci-notes/ci-job-targets.md#the-pull-request-gate) give each case and why.
 
+- This fork tests a head with no approving review: no one but its author approves a pull request here.
+  The gate step of `.github/workflows/ci.yaml` sets `GATE_TESTS_UNAPPROVED: 'yes'`, so each push to a pull request that is not a draft and that the merge window does not hold runs its tests under the plain `ci-ok`.
+
 - Start no whole `ci.yaml` run by hand to recover work a pull request skips or to test a head again.
   To check a target locally, run `bazel test` on its label with the target's required configuration, within the pod's limits.
   For a measurement, dispatch only the job being measured using the `job` input; rerun failed jobs only after an infrastructure failure.

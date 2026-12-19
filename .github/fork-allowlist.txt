@@ -53,9 +53,15 @@ packages/envoy/scripts/README.md
 .github/scripts/check-private-names-test-lib.sh
 .github/scripts/check-private-names.test.sh
 
+# The private-name check refuses a `key:` line, which the fork's old issue-key rule read.
+.github/scripts/check-private-names.sh
+.github/scripts/check-private-names-terms.test.sh
+
 # A fix not yet upstream.
 packages/daemon/internal/ghbranch/ghbranch.go
 packages/daemon/internal/ghbranch/ghbranch_test.go
+packages/daemon/internal/ghbranch/reset.go
+packages/daemon/internal/ghbranch/reset_test.go
 
 # A secret request's Inbox row opens the broker's page in a new tab, and the broker walkthrough
 # films it there; proposed upstream too. Remove these lines when upstream merges it.
@@ -89,6 +95,7 @@ packages/dispatch/web/src/features/credentials/pending.ts
 .github/scripts/ci-targets/gate.py
 .github/scripts/ci-targets/gate.test.sh
 .github/workflows/ci.yaml
+CONTRIBUTING.md
 
 # The review of each pull request with upstream's reviewer rules.
 .github/fork-review/

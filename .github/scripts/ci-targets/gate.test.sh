@@ -309,7 +309,7 @@ class Decide(unittest.TestCase):
                  '    return [run["id"] for run in head_runs["runs"] if run["status"] != "completed" and (run["decision"] '
                  'not in CAN_PASS or state["review_decision"] == APPROVED)\n',
                  "a hold over a head whose tested-before run has not ended, unapproved"),
-                ('    if state["review_decision"] != APPROVED:\n        return ("unapproved"',
+                ('    if not approved and not tests_unapproved:\n        return ("unapproved"',
                  '    if False:\n        return ("unapproved"', "no approving review"),
                 # A push run reads no other run of its head and decides no hold's end: both guards at once.
                 ('    if kind == "held-label":\n', "    if True:\n",

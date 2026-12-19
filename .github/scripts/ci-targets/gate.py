@@ -181,7 +181,7 @@ def could_pass(head_runs, state):
             and (run["decision"] in CAN_PASS or run["decision"] is None)]
 
 
-def decide_run(kind, event_head, draft, state, head_runs):
+def decide_run(kind, event_head, draft, state, head_runs, tests_unapproved=False):
     """The gate's decision, (decision, check, head, run, why): the first row of "What a run does"
     in dispatch://INFRA-7964/spec ("The CI gate") that matches, with the approval gate of
     INFRA-6469 (dispatch://INFRA-6469/ask/22e20d53-124b-4d57-930a-a5d3e84e8ab8) as the row before
@@ -189,7 +189,8 @@ def decide_run(kind, event_head, draft, state, head_runs):
     ci-ok only where the run tests, re-posts the head's standing pass, or must fail it (an older
     head; a hold over a head whose ci-ok passed); else a name of its own, so no failed ci-ok stands
     for a head that was not tested. head is the pull request's current head (the event's where the
-    state is unread or the run is a draft's), run the run that the decision names."""
+    state is unread or the run is a draft's), run the run that the decision names. Where
+    tests_unapproved (GATE_TESTS_UNAPPROVED=yes), the approval row matches nothing."""
     if draft:
         return ("draft", NOT_TESTED["draft"], event_head, None, f"the pull request was a draft when this run's event "
                 "came; marking it ready starts the run that decides")
@@ -220,11 +221,14 @@ def decide_run(kind, event_head, draft, state, head_runs):
         if testing:
             return ("testing-now", f"ci-ok (run {testing[0]} tests this head)", head, testing[0],
                     f"run {testing[0]} tests {head} now, and its ci-ok is the head's verdict")
-    if state["review_decision"] != APPROVED:
+    approved = state["review_decision"] == APPROVED
+    if not approved and not tests_unapproved:
         return ("unapproved", NOT_TESTED["unapproved"], head, None, f"not tested: {head} needs an approving review. A "
                 "pull request's CI runs its test jobs once an approving review stands on it (GitHub's review decision "
                 f"reads {state['review_decision'] or 'none'} now); the approval re-runs this run, which then tests the head")
-    return ("test", CHECK, head, None, f"{head} is the pull request's head, an approving review stands, and no hold does")
+    review = ("an approving review stands" if approved
+              else "this repository tests a head with no approving review (GATE_TESTS_UNAPPROVED)")
+    return ("test", CHECK, head, None, f"{head} is the pull request's head, {review}, and no hold does")
 
 
 def decide(args):
@@ -233,11 +237,8 @@ def decide(args):
     head_runs = NO_RUNS
     if not draft and not state.get("unread") and (kind == "held-label" or HELD_LABEL in state["labels"]):
         head_runs = read_head_runs(args.head_runs)
-    decision, check, head, run, why = decide_run(kind, event_head, draft, state, head_runs)
-    if decision == "unapproved" and os.environ.get("GATE_TESTS_UNAPPROVED") == "yes":
-        decision, check, why = "test", CHECK, (f"{head} is the pull request's head and no hold stands; this "
-                                               "repository tests a head with no approving review "
-                                               "(GATE_TESTS_UNAPPROVED)")
+    decision, check, head, run, why = decide_run(kind, event_head, draft, state, head_runs,
+                                                 os.environ.get("GATE_TESTS_UNAPPROVED") == "yes")
     record = {"decision": decision, "check": check, "kind": kind, "head": head, "event_head": event_head, "run": run,
               "why": why, "read": not state.get("unread"), "run_id": os.environ.get("GITHUB_RUN_ID", ""),
               "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT", "")}

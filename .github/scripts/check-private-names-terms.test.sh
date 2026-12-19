@@ -498,6 +498,16 @@ run_check_as merge_group - "$root"
 unset PRIVATE_NAME_PUBLIC_ONLY
 check "PRIVATE_NAME_PUBLIC_ONLY=no on the merge queue with no list: exits 2, as unset does" "$(is "$status" 2)"
 
+echo "case: a key: line in the list fails before it scans, and prints no term"
+root=$(fixture terms-key-line)
+printf 'Ask the %s team.\n' "${planted^}" > "$root/docs/notes.md"
+run_check_as merge_group "$(printf '%s\nkey:WIDGETS\n' "$planted_terms")" "$root"
+check "a key: line: exits 2" "$(is "$status" 2)"
+check "says no rule reads a key: line" \
+  "$(contains "$out" '^::error::check-private-names: PRIVATE_NAME_TERMS holds a key: line')"
+check "reports no finding, having scanned nothing" "$(is "$(contains "$out" 'names a term')" false)"
+check "prints no spelling of the term" "$(is "$(names_planted "$out")" false)"
+
 echo "case: PRIVATE_NAME_SCAN_ROOT scans another tree with this checkout's script"
 # private-names.yaml's job checks the base branch out at trusted/ and the pull request's head at
 # candidate/, and runs trusted/'s script with PRIVATE_NAME_SCAN_ROOT naming candidate/: the head's
