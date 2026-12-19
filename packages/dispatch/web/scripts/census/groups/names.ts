@@ -35,7 +35,7 @@ import { isParsed, parsedImports, type WrittenImport, writtenImports } from "../
 
 const dispatchPackage = "packages/dispatch/";
 /** The fork's web app, outside the root workspaces, which reaches the harness by relative
- *  path; no count reads it. */
+ *  path: the import counts leave it out, and the old-name count still reads it. */
 const forkApp = "packages/tl-dispatch/";
 const webSource = "packages/dispatch/web/src/";
 const harness = "packages/dispatch/e2e";
@@ -127,7 +127,6 @@ function readImports(root: string, files: readonly string[]) {
   let brokerImports = 0;
   let filesRead = 0;
   for (const path of files) {
-    if (path.startsWith(forkApp)) continue;
     const outside = !path.startsWith(dispatchPackage);
     const production = isProductionSource(path);
     const inHarness = isIn(path, harness);
@@ -185,7 +184,12 @@ const names: CensusGroup = {
     // `git grep` reads every tracked file in a process of its own while this one reads its
     // share; each takes about 2 s over the whole repository.
     const [imports, grep] = await Promise.all([
-      Promise.resolve().then(() => readImports(root, regular)),
+      Promise.resolve().then(() =>
+        readImports(
+          root,
+          regular.filter((path) => !path.startsWith(forkApp))
+        )
+      ),
       git(["grep", "-z", "-l", "-F", "-e", oldName], root, [0, 1]),
     ]);
     const { hits } = imports;

@@ -43,7 +43,7 @@ The `AGENTS.md` at the root and beside most packages holds the rules for working
   [The lint notes](.github/ci-notes/ci-job-lint.md) describe the checks and the quality report.
 
 - A pull request labelled `priority` is enqueued once it is approved and its head's required `ci-ok` check has passed, without GitHub's jump option (`jump: true` on `enqueuePullRequest`), and the merger then sends a message with its URL and head on the Envoy topic `notifications.role._.owner-proxy`, which asks the owner's proxy, the agent that acts for the repository's owner, to jump it to the front of the queue.
-  GitHub refuses to enqueue a head whose required check has not passed, and under the pull-request test gate an approval is what starts the head's tests.
+  GitHub refuses to enqueue a head whose required check has not passed, and under the pull-request test gate the head's tests run before any approval in this fork (`GATE_TESTS_UNAPPROVED`).
   The message is a request, not a jump: the proxy decides by its own rule.
   When no live session holds the role, the pull request stays enqueued without the jump and the merger does nothing more.
   Only the proxy jumps a pull request, and only for P0 work, for an outage, or within a minute after a rebuild (a group ahead fails or its entry leaves, when the groups behind restart anyway), because each jump cancels and rebuilds every merge group behind it.

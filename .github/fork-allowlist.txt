@@ -102,6 +102,7 @@ packages/dispatch/web/src/features/credentials/pending.ts
 .github/scripts/ci-targets/gate.test.sh
 .github/workflows/ci.yaml
 .legion/roles/implementer.md
+.legion/roles/merger.md
 .legion/roles/tester.md
 CONTRIBUTING.md
 
