@@ -45,42 +45,6 @@ export function noteLines(note: string): { line: string; rest: string | undefine
   return { line: line.replace(/\.$/, ""), rest: rest === "" ? undefined : rest };
 }
 
-/** How a press that failed ended: refused, or unconfirmed where it ended stopped and Dispatch may
- *  have made it. Try again makes that press again under its key while Dispatch holds the key
- *  (`held`), else it is a new press. */
-function failedEnd(
-  error: Error,
-  {
-    refused,
-    unconfirmed,
-    again,
-    anew,
-  }: {
-    refused: string;
-    unconfirmed: (stopped: SendStoppedError, held: boolean) => string;
-    again: () => void;
-    anew: () => void;
-  }
-): RowWriteEnd {
-  if (!(error instanceof SendStoppedError)) {
-    return { kind: "refused", ...noteLines(refused), retry: anew };
-  }
-  const held = retriesUnderItsKey(error);
-  return { kind: "unconfirmed", note: unconfirmed(error, held), tryAgain: held ? again : anew };
-}
-
-/** Makes the press `write` holds stopped, the one `wanted` names, again under its own key. */
-function againUnderKey<V>(
-  write: {
-    stopped: (wanted: (variables: V) => boolean) => { readonly variables: V } | undefined;
-    again: (press: { readonly variables: V }) => boolean;
-  },
-  variables: V
-): void {
-  const press = write.stopped((held) => held === variables);
-  if (press !== undefined) write.again(press);
-}
-
 const MARK_READ_METHOD = "PUT";
 
 /** One row write: whether it applies to a row, and its press. */
@@ -214,19 +178,28 @@ export function useRowWrites({
       }
       return queryClient.invalidateQueries({ queryKey: myRepliesKey });
     },
-    onError: (error, pressed) =>
-      onEnd(
-        failedEnd(error, {
-          refused: refusedNote("mark this thread read", error),
-          unconfirmed: (stopped) =>
-            stoppedWriteNote("this thread's read mark", "saved", {
-              method: MARK_READ_METHOD,
-              stopped,
-            }),
-          again: () => againUnderKey(markReadWrite, pressed),
-          anew: () => markReadWrite.mutate(pressed),
-        })
-      ),
+    onError: (error, pressed) => {
+      const anew = () => markReadWrite.mutate(pressed);
+      if (!(error instanceof SendStoppedError)) {
+        const note = noteLines(refusedNote("mark this thread read", error));
+        onEnd({ kind: "refused", ...note, retry: anew });
+        return;
+      }
+      onEnd({
+        kind: "unconfirmed",
+        note: stoppedWriteNote("this thread's read mark", "saved", {
+          method: MARK_READ_METHOD,
+          stopped: error,
+        }),
+        // Dispatch may have saved it: while it holds the press's key, Try again sends that press.
+        tryAgain: retriesUnderItsKey(error)
+          ? () => {
+              const press = markReadWrite.stopped((held) => held === pressed);
+              if (press !== undefined) markReadWrite.again(press);
+            }
+          : anew,
+      });
+    },
   });
   return {
     dismiss: {

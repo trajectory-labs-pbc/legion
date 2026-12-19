@@ -1,4 +1,5 @@
 import { type RefObject, useEffect, useRef } from "react";
+import type { PageEntry } from "@/navigation/hooks";
 import { focusPageMain, hasPaneFocus } from "@/upstream/shell";
 
 import type { PageLayout } from "./page-layout";
@@ -6,12 +7,6 @@ import type { PageLayout } from "./page-layout";
 /** One page for focus: an issue's tabs are one page, and so are a project's views. */
 export function pageIdentityOf(layout: PageLayout, pathname: string): string {
   return layout.issue ?? layout.project ?? pathname;
-}
-
-/** The history entry the shell is at (`usePageEntry`). */
-export interface PageEntry {
-  key: string;
-  continuesExpired: boolean;
 }
 
 /**

@@ -1,6 +1,6 @@
 import { type ReactNode, type RefObject, useRef, useState } from "react";
 import { PageFallback } from "@/loading/page-skeleton";
-import { useAddress, useInboxAddress, usePageEntry } from "@/navigation/hooks";
+import { useAddress, useDoneShown, usePageEntry } from "@/navigation/hooks";
 import { routes } from "@/navigation/routes";
 import { useInboxFillsWindow } from "@/parts/split-view";
 import { useFlag } from "@/stores/flags";
@@ -111,8 +111,8 @@ export function useShellLayout(login: string): ShellLayout {
   // Upstream's Inbox also fills it below the reading pane's width while the reader has a row open.
   const upstreamInboxFills = useInboxFillsViewport();
   const newInboxFills = useInboxFillsWindow();
-  // Done is upstream's whole Inbox (features/inbox/page.tsx), so it fills by upstream's rule.
-  const doneShown = useInboxAddress().show === "done";
+  // Done is upstream's whole Inbox, so it fills by upstream's rule.
+  const doneShown = useDoneShown();
   const newInbox = useFlag("new-inbox") && !doneShown;
   const detailsDrawer = useDetailsDrawer(issueFrame, layout.issue);
   const fillsViewport =

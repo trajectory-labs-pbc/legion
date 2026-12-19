@@ -313,8 +313,8 @@ while IFS= read -r term; do
   # A `key:<KEY>` line is no rule: read as a term it matches nothing the key names, so it is
   # refused, never kept.
   if [[ $term =~ ^key:[A-Z0-9]+$ ]]; then
-    echo "::error::check-private-names: PRIVATE_NAME_TERMS holds a key: line, which no rule reads" \
-      "now: write the key itself as a term" >&2
+    echo "::error::check-private-names: PRIVATE_NAME_TERMS holds a key: line, which no rule reads:" \
+      "write the key itself as a term" >&2
     exit 2
   fi
   if [ -n "$term" ]; then

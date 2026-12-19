@@ -145,7 +145,7 @@ export function InboxView({
     >
       {/* Hidden while the part draws nothing, so no empty gutter sits above the list. Its
             mark is `display: contents`, so the part's own margin goes. */}
-      <div className="flex flex-col gap-3 p-3 [&:not(:has(>[data-upstream-view]>*))]:hidden [&>[data-upstream-view]>*]:m-0">
+      <div className="p-3 [&:not(:has(>[data-upstream-view]>*))]:hidden [&>[data-upstream-view]>*]:m-0">
         <CredentialRequestsSection credentials={requests} />
       </div>
       <InboxListBoundary

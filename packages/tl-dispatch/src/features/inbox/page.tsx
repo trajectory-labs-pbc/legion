@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { InboxAskWrites } from "@/data/inbox/ask-writes";
 import { lazyNamed } from "@/loading/lazy-named";
-import { useInboxAddress } from "@/navigation/hooks";
+import { useDoneShown } from "@/navigation/hooks";
 import { KeepInboxGroup } from "@/navigation/keep-inbox-group";
 import { Flagged } from "@/parts/flags";
 import { useDocumentTitle, useInboxFillsViewport } from "@/upstream/shell";
@@ -37,7 +37,7 @@ function UpstreamInboxPage(): ReactNode {
  *  Done is upstream's in both. */
 export function InboxPage(): ReactNode {
   useDocumentTitle("Inbox · Dispatch");
-  const done = useInboxAddress().show === "done";
+  const done = useDoneShown();
   return done ? (
     <UpstreamInboxPage />
   ) : (
