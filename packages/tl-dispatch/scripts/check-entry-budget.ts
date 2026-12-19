@@ -12,7 +12,8 @@ export const ENTRY_BUDGET_BYTES =
   140_000 - // the shared code the shell reads grew upstream (tool specs, write store, references)
   7_000 + // the new-issue dialog left the entry for its own chunk
   147_000 + // a sync grew upstream's Inbox, search palette and the contracts' tool specs
-  4_135; // raised for the detail pass
+  4_135 + // raised for the detail pass
+  1_002_577; // a sync grew upstream's own entry to 2,354,753 bytes (its budget: web/route-budgets.json)
 
 /** The entry chunk, read as the server reads it: the first script of `/assets/index-*.js`. */
 export function entryChunk(indexHtml: string): string {
