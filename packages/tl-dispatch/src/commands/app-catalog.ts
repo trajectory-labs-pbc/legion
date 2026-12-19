@@ -98,7 +98,7 @@ export const APP_CONTEXTS = [
       },
       {
         name: "go-answered",
-        label: "Open Answered by you",
+        label: "Open Done",
         effect: "moves the reader",
         icon: AnsweredIcon,
         group: COMMAND_GROUPS.navigation,

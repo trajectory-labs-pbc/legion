@@ -1,11 +1,12 @@
-import { useAgentPinWrite, useLiveViewPins, usePinsMigration } from "@/data/agent-pins";
+import { useAgentPinWrite, usePinsMigration } from "@/data/agent-pins";
 import { useRecordRecents } from "@/data/recents";
 import { AgentRegistryPoller } from "@/upstream/shell";
 import { InboxDrawer } from "@/upstream/widgets/inbox-drawer";
 import { RefPreviewHost } from "@/upstream/widgets/ref-preview";
+import { SelectedWordsBar } from "@/upstream/widgets/selected-words-bar";
 
 /** What runs behind every page: the recents, the pinned agents, the registry read, the inbox
- *  drawer and the reference previews. */
+ *  drawer, the reference previews and the bar over selected words. */
 export function ShellBackground({
   login,
   inboxDrawerOpen,
@@ -16,13 +17,13 @@ export function ShellBackground({
   closeInboxDrawer: () => void;
 }) {
   useRecordRecents();
-  useLiveViewPins();
   usePinsMigration(login, useAgentPinWrite());
   return (
     <>
       <AgentRegistryPoller />
       <InboxDrawer onClose={closeInboxDrawer} open={inboxDrawerOpen} />
       <RefPreviewHost surface="reference-hover-card" />
+      <SelectedWordsBar />
     </>
   );
 }

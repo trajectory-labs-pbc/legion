@@ -215,38 +215,27 @@ describe("the new Inbox's list", () => {
     expect(screen.queryByRole("button", { name: /^Show \d+ more/ })).toBeNull();
   });
 
-  test("upstream's credential requests and Blocked on you stand above the list", async () => {
+  test("upstream's credential requests stand above the list", async () => {
     await draw("/", ASKS, [], [PENDING_CREDENTIAL_REQUEST]);
     const requests = await screen.findByRole("heading", { name: "Credential requests" });
-    // The reader's own ask and the request: the thread and the others' asks wait on no decision.
-    const blocked = await screen.findByText(/^Blocked on you: 2 items/);
     const firstGroup = headers()[0];
     expect(firstGroup).toBeDefined();
-    for (const part of [requests, blocked]) {
-      expect(firstGroup !== undefined && follows(part, firstGroup)).toBe(true);
-    }
+    expect(firstGroup !== undefined && follows(requests, firstGroup)).toBe(true);
   });
 
-  test("the Dismissed view draws the credential requests and no Blocked on you", async () => {
-    await draw("/?show=dismissed", ASKS, [], [PENDING_CREDENTIAL_REQUEST]);
-    expect(await screen.findByRole("heading", { name: "Credential requests" })).toBeDefined();
-    expect(screen.queryByText(/^Blocked on you/)).toBeNull();
-  });
-
-  test("a list narrowed to an agent draws the credential requests and no Blocked on you", async () => {
-    // The agent's one ask waits on the agent, so the turn narrows it away and the list is empty.
+  test("a list narrowed to an agent draws the credential requests", async () => {
+    // The agent's one ask is in no project the address names, so the list is empty.
     const byAgent = ask("by-agent", "Which shard?", {
       author: { kind: "session", id: "agent-1", origin: { session_title: "Release planner" } },
       waiting_on: "agent",
     });
     await draw(
-      "/?agent=agent-1&section=needs-you",
+      "/?agent=agent-1&project=ELSEWHERE",
       [...ASKS, byAgent],
       [],
       [PENDING_CREDENTIAL_REQUEST]
     );
     expect(await screen.findByRole("heading", { name: "Credential requests" })).toBeDefined();
-    expect(screen.queryByText(/^Blocked on you/)).toBeNull();
     // Named as its ask wrote it, not by the address's id.
     expect(screen.getByText("No open asks from Release planner")).toBeDefined();
   });
@@ -450,8 +439,8 @@ describe("the reading pane", () => {
     answerRequests(http.put("/api/v1/me/asks/:id/snooze", () => new Promise<Response>(() => {})));
     await draw("/?item=mine");
     await screen.findAllByText("Which release path?");
-    const snooze = within(pane() as HTMLElement).getByRole("combobox", { name: /^Snooze/ });
-    await userEvent.selectOptions(snooze, "tomorrow");
+    await userEvent.click(within(pane() as HTMLElement).getByLabelText(/^Snooze /));
+    await userEvent.click(await screen.findByRole("option", { name: "Tomorrow" }));
     expect(fold(/^Later/).getAttribute("aria-expanded")).toBe("false");
     expect(rowButton("Which release path?")?.getAttribute("aria-current")).toBe("true");
     expect(
@@ -505,7 +494,7 @@ describe("the reading pane", () => {
     await draw("/");
     await screen.findAllByText("Which release path?");
     await waitFor(() => shown() === 0);
-    const snooze = () => within(pane() as HTMLElement).getByRole("combobox", { name: /^Snooze/ });
+    const snooze = () => within(pane() as HTMLElement).getByLabelText(/^Snooze /);
     settle(() => snooze().focus());
     key("Escape");
     expect(document.activeElement).toBe(rowFocus()[0] as HTMLElement);
@@ -668,10 +657,11 @@ describe("the reading pane", () => {
     expect(within(inPlace() as HTMLElement).getAllByText("Root").length).toBeGreaterThan(0);
   });
 
-  /** The reader's Inbox read again, as an event from the server has it read. */
+  /** The reader's Inbox read again, as an event from the server has it read. Only the Inbox's
+   *  read: the open ask's own read, which a test holds, would never answer. */
   const readAgain = (client: Awaited<ReturnType<typeof drawAnswered>>["client"]) =>
     act(async () => {
-      await client.invalidateQueries();
+      await client.invalidateQueries({ queryKey: inboxQuery().queryKey });
     });
   const rowLeftLine = () => document.querySelector("[data-inbox-row-left]")?.textContent;
   const share = () =>
@@ -742,8 +732,8 @@ describe("the reading pane", () => {
     await screen.findByText("Which release path?");
     await userEvent.click(rowButton("Which release path?") as HTMLElement);
     const opened = await screen.findByRole("region", { name: "Reading pane" });
-    const snooze = within(opened).getByRole("combobox", { name: /^Snooze/ });
-    await userEvent.selectOptions(snooze, "tomorrow");
+    await userEvent.click(within(opened).getByLabelText(/^Snooze /));
+    await userEvent.click(await screen.findByRole("option", { name: "Tomorrow" }));
     // The next row is the thread, whose view shows its head while its issue's read is held.
     await waitFor(() => within(inPlace() as HTMLElement).queryAllByText("Root").length > 0);
     expect(within(inPlace() as HTMLElement).queryAllByText("Which release path?")).toHaveLength(0);
@@ -907,14 +897,12 @@ describe("the search box", () => {
     expect(document.activeElement).not.toBeNull();
   });
 
-  test("INB-338 the search narrows only the rows: the credential requests and Blocked on you stay", async () => {
+  test("INB-338 the search narrows only the rows: the credential requests stay", async () => {
     await draw("/", ASKS, [], [PENDING_CREDENTIAL_REQUEST]);
     await screen.findByRole("heading", { name: "Credential requests" });
-    await screen.findByText(/^Blocked on you: 2 items/);
     await userEvent.click(box());
     await userEvent.keyboard("matches no row");
     await waitFor(() => document.querySelector("[data-inbox-row]") === null);
     expect(screen.getByRole("heading", { name: "Credential requests" })).toBeTruthy();
-    expect(screen.getByText(/^Blocked on you: 2 items/)).toBeTruthy();
   });
 });

@@ -70,7 +70,8 @@ describe("the Filter picker's values", () => {
       "question",
       "decision",
       "approval",
-      "reply",
+      "comment",
+      "message",
       "agent",
     ]);
     expect(values("project", { filters: { project: ["ZED"] } }).map(({ label }) => label)).toEqual([
@@ -130,8 +131,8 @@ describe("the chips", () => {
 
   test("INB-83 a chip shows only for a set filter, and names every value of its field", () => {
     expect(chips({})).toEqual([]);
-    expect(chips({ filters: { priority: ["P1", "P2"], type: ["reply"] } })).toEqual([
-      "Type | Reply",
+    expect(chips({ filters: { priority: ["P1", "P2"], type: ["comment", "message"] } })).toEqual([
+      "Type | Comment, Message",
       "Priority | P1, P2",
     ]);
     const [chip] = active({ filters: { priority: ["P1"] } });
@@ -156,7 +157,7 @@ describe("the chips", () => {
   });
 
   test("INB-85 Clear filters clears the agent, the turn, the four fields and the assignee, and keeps the order, the grouping, the view and the search", () => {
-    const kept = { group: "priority", sort: "urgency", show: "dismissed", q: "deploy" } as const;
+    const kept = { group: "priority", sort: "urgency", show: "done", q: "deploy" } as const;
     const cleared = withoutFilters(filters(), {
       ...kept,
       agent: "s-1",

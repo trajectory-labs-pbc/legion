@@ -32,6 +32,19 @@ describe("the root packages", () => {
     );
   });
 
+  test("resolve from upstream's browser-test package when the app has none", () => {
+    const root = makeDirectory();
+    const e2e = join(root, "packages/dispatch/e2e/node_modules/tests-only");
+    mkdirSync(e2e, { recursive: true });
+    writeFileSync(join(e2e, "package.json"), '{"version":"2.0.0"}');
+    expect(rootVersions(rootTargets(["tests-only"], join(root, "packages/dispatch")))).toEqual(
+      new Map([["tests-only", "2.0.0"]])
+    );
+    expect(() => rootTargets(["absent"], join(root, "packages/dispatch"))).toThrow(
+      /absent is not installed where/
+    );
+  });
+
   test("a lock that records another version of a root package is named", () => {
     const lock = '{\n  "packages": {\n    "react": ["react@19.3.1", "", {}, "sha512-x"],\n  }\n}\n';
     expect(lockVersionProblems(lock, new Map([["react", "19.2.8"]]))).toEqual([

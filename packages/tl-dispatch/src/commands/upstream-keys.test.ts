@@ -67,6 +67,25 @@ describe("upstream's key registrations", () => {
     expect(tree?.scope).toBe("issue");
   });
 
+  test("take the scopes of each call handed their table by name, and each side of a chosen scope", () => {
+    const written = `
+      const keys = [{ id: "x", keys: "x", label: "X", run }];
+      keys.push({ id: "y", keys: "y", label: "Y", run });
+      useKeymap("issue", listKeys(keys));
+      useKeymap(DIALOG_SCOPE, keys.map(wrap));
+      useKeymap(page ? "document" : "inbox", [{ id: "z", keys: "z", label: "Z", run }]);
+      const rows = [{ enabled: true, id: "w", keys: ["Tab"], label: "W" }];`;
+    const scopes = (id: string) =>
+      keyRegistrations("page.tsx", written)
+        .filter((binding) => binding.id === id)
+        .map((binding) => binding.scope);
+    expect(scopes("x")).toEqual(["issue", "dialog"]);
+    expect(scopes("y")).toEqual(["issue", "dialog"]);
+    expect(scopes("z")).toEqual(["document", "inbox"]);
+    // A row of upstream's `?` describes a key no keymap binds.
+    expect(scopes("w")).toEqual([]);
+  });
+
   test("clash with no key of the catalog", () => {
     expect(clashesWithUpstream(APP_CONTEXTS)).toEqual([]);
   });
@@ -153,22 +172,26 @@ describe("upstream's shell keys", () => {
 });
 
 /**
- * Upstream's files whose bindings are built in a table outside the registering call, so the
- * scanner reads no scope for them, with the scope that call names.
+ * Upstream's files with bindings the scanner reads no scope for, built where no registering call
+ * of their file takes them, with the scopes of the calls that register them.
  */
-const TABLE_SCOPES: Readonly<Record<string, string>> = {
-  "features/issue-page/useIssueKeymap.ts": "issue",
-  "features/issue-page/useTreeKeymap.ts": "issue",
-  "features/issue/IssuePage.tsx": "issue",
+const TABLE_SCOPES: Readonly<Record<string, readonly string[]>> = {
+  "features/issue-page/useTreeKeymap.ts": ["issue"],
+  "features/inbox/ask-card-keys.ts": ["ask"],
+  // The card's lead keys, which it hands to the card's own registration.
+  "features/inbox/Inbox.tsx": ["ask"],
+  // Define on an ask's words: the pages whose selection bar or list registers it.
+  "features/threads/quote-reply.ts": ["inbox", "issue", "document"],
+  "features/doc/document-define.tsx": ["document", "inbox"],
 };
 
 const upstreamFile = (file: string) => file.replace(/^\.\.\/dispatch\/web\/src\//, "");
-const scopeOf = (binding: KeyRegistration) =>
-  binding.scope ?? TABLE_SCOPES[upstreamFile(binding.file)];
+const scopesOf = (binding: KeyRegistration): readonly string[] =>
+  binding.scope === undefined ? (TABLE_SCOPES[upstreamFile(binding.file)] ?? []) : [binding.scope];
 
 describe("our labels for upstream's bindings", () => {
   test("every upstream binding has a scope: written, declared with a literal, or listed here", () => {
-    const unscoped = upstream.filter((binding) => scopeOf(binding) === undefined);
+    const unscoped = upstream.filter((binding) => scopesOf(binding).length === 0);
     expect(unscoped.map((binding) => `${upstreamFile(binding.file)}:${binding.line}`)).toEqual([]);
   });
 
@@ -178,7 +201,10 @@ describe("our labels for upstream's bindings", () => {
       const labels = [
         ...new Set(
           upstream
-            .filter((binding) => binding.id === id && scopeOf(binding) === scope)
+            .filter(
+              (binding) =>
+                binding.id === id && scope !== undefined && scopesOf(binding).includes(scope)
+            )
             .map((binding) => binding.label)
         ),
       ];
@@ -191,20 +217,17 @@ describe("our labels for upstream's bindings", () => {
 
   test("give every row the sheet can name by scope and id a label of four words at most", () => {
     // One id with two labels on two pages, or a label that is a condition: no one label fits.
-    const unkeyed = new Set([
-      "issue:tree-edit",
-      "issue:tree-link",
-      "inbox:dismiss",
-      "inbox:answer",
-    ]);
+    const unkeyed = new Set(["issue:tree-edit", "issue:tree-link", "inbox:dismiss"]);
     const ours = new Map(Object.entries(UPSTREAM_LABELS));
     const shown = [
       ...APP_CONTEXTS.flatMap((context) => context.commands.map((command) => command.label)),
-      ...upstream.flatMap((binding) => {
-        const key = `${scopeOf(binding)}:${binding.id}`;
-        if (binding.id === undefined || unkeyed.has(key)) return [];
-        return [ours.get(key)?.label ?? binding.label ?? ""];
-      }),
+      ...upstream.flatMap((binding) =>
+        scopesOf(binding).flatMap((scope) => {
+          const key = `${scope}:${binding.id}`;
+          if (binding.id === undefined || unkeyed.has(key)) return [];
+          return [ours.get(key)?.label ?? binding.label ?? ""];
+        })
+      ),
     ];
     const words = (label: string) => label.split(/\s+/).filter((word) => word !== "/").length;
     expect([...new Set(shown)].filter((label) => words(label) > 4)).toEqual([]);

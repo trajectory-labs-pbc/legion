@@ -1,4 +1,5 @@
 import type { AuthenticatedUser } from "@/data/session";
+import { PageReadTogether } from "@/upstream/shell";
 
 import { CompactHeader } from "./compact-header";
 import { ContentPanel } from "./content-panel";
@@ -20,7 +21,7 @@ import { useSignOut } from "./use-sign-out";
 /** The frame around every page: the layout's regions and the page outlet. */
 export function AppShell({ user }: { user: AuthenticatedUser }) {
   const signOut = useSignOut(user.login);
-  const shell = useShellLayout();
+  const shell = useShellLayout(user.login);
   const { preferences } = shell;
   const overlays = useShellOverlays(shell, signOut.pending ? undefined : signOut.start);
   const panel = (
@@ -33,6 +34,7 @@ export function AppShell({ user }: { user: AuthenticatedUser }) {
   );
   return (
     <ShellProviders
+      agentWorkspace={shell.workspace.navigation}
       drawer={shell.detailsDrawer}
       navigation={overlays.shellNavigation}
       openShortcuts={overlays.openShortcuts}
@@ -41,6 +43,7 @@ export function AppShell({ user }: { user: AuthenticatedUser }) {
         <StatusCorner signOut={signOut} />
         {shell.compact && !shell.issueFrame && !overlays.pageBar ? (
           <CompactHeader
+            agents={shell.workspace.shown ? shell.agents : undefined}
             navigationOpen={overlays.navigationOpen}
             onInbox={shell.onInbox}
             onOpenNavigation={overlays.openNavigation}
@@ -70,12 +73,17 @@ export function AppShell({ user }: { user: AuthenticatedUser }) {
         <ContentPanel
           fillsViewport={shell.fillsViewport}
           issueFrame={shell.issueFrame}
-          marginRail={shell.hasMargin && preferences.marginHidden}
+          marginRail={
+            (shell.hasMargin && preferences.marginHidden) ||
+            (shell.workspace.shown && shell.agents.hidden)
+          }
           openerRef={overlays.openerRef}
           sidebarFolded={preferences.sidebarHidden && !shell.inDrawer}
         >
-          <MainRegion shell={shell} />
-          <MarginRegion pathname={shell.pathname} preferences={preferences} />
+          <PageReadTogether page={shell.pathname}>
+            <MainRegion shell={shell} />
+            <MarginRegion pathname={shell.pathname} preferences={preferences} />
+          </PageReadTogether>
         </ContentPanel>
         <ShellDialogs
           closeCreate={overlays.closeCreate}

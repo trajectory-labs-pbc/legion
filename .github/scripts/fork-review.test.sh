@@ -223,7 +223,8 @@ decide review edited retarget
 check "a retarget is reviewed, with no lookup" "$(is "$(outvar decision):$(wc -c < "$work/gh.log")" review:0)"
 
 echo "scan"
-terms=$'acmecorp\nkey:ACME'
+# A project key is a term of its own: the list's terms match anywhere, so ACME holds ACME-12.
+terms=$'acmecorp\nACME'
 # scan_with <review JSON>: run scan over an execution file whose result holds it.
 scan_with() {
   jq -n --argjson review "$1" '[{type: "system"}, {type: "result", total_cost_usd: 0.5, structured_output: $review}]' > "$work/execution.json"

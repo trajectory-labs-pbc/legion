@@ -58,7 +58,7 @@ describe("a row's facts", () => {
 
   test("a thread has its unread mark and its author, and no urgency", () => {
     const facts = rowFacts({ kind: "thread", thread: UNREAD_THREAD });
-    expect(facts).toMatchObject({ kind: "thread", unread: true, kindLabel: "Reply" });
+    expect(facts).toMatchObject({ kind: "thread", unread: true, kindLabel: "Comment" });
     expect(facts.actor).toEqual({ agent: true });
     expect("urgency" in facts).toBe(false);
     const person = { ...UNREAD_THREAD.reply, author: { kind: "user", id: "ana@example.com" } };

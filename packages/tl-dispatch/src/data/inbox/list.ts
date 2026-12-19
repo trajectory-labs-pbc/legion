@@ -162,14 +162,17 @@ export function inboxList({
 
 /**
  * The Inbox's list for its address: the asks, and the reader's threads where the list holds
- * them. The Dismissed view, which is paged, comes with the list's paging.
+ * them. Done is upstream's whole Inbox (page.tsx).
  */
 export function useInboxList(address: InboxListAddress): Read<InboxList> {
   const session = useSession();
   const asks = useInboxAsks();
-  const agentText = useAgentText();
-  const threadsShown = isPerson(session) && address.show !== "dismissed" && !asksOnly(address);
+  const threadsShown = isPerson(session) && !asksOnly(address);
   const threads = useInboxThreads({ enabled: threadsShown });
+  const agentText = useAgentText(
+    asks.state === "ready" ? asks.data : undefined,
+    threads.state === "ready" ? threads.data : undefined
+  );
   const reads = threadsShown ? [session, asks, threads] : [session, asks];
   const failed = failedTogether(reads);
   if (failed !== undefined) return failed;

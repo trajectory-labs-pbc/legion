@@ -5,12 +5,13 @@ import { useState } from "react";
 import { NAV_DESTINATIONS, type NavName } from "@/commands/destinations";
 import { ErrorIcon } from "@/commands/icons";
 import type { AuthenticatedUser, InboxRow } from "@/upstream/contract";
-import { inboxQuery } from "@/upstream/queries";
+import { asksWaitingCountQuery } from "@/upstream/queries";
 import { pages, renderApp } from "../../tests/app";
 import { compiledDeclarations } from "../../tests/design-rules";
 import { INBOX_TWO_FOR_READER, inboxReads, type ReadAnswer, unasked } from "../../tests/inbox";
 import {
   answerShellReads,
+  holdReads,
   holdShellReads,
   json,
   readFailed,
@@ -25,7 +26,8 @@ import { Sidebar, SidebarView } from "./sidebar";
 import type { SectionRead, SidebarData } from "./sidebar-data";
 
 /** The key of the Inbox read the refusals answer. */
-const INBOX_KEY = inboxQuery().queryKey;
+// The Inbox count's own read: the inbox's asks that wait on the reader (`inboxReads`).
+const INBOX_KEY = asksWaitingCountQuery().queryKey;
 
 const mounted: { unmount(): void }[] = [];
 afterEach(() => {
@@ -122,6 +124,7 @@ const withProjects = (projects: readonly (typeof PROJECT)[]): SidebarData => ({
   destinations: [],
   pinnedAgents: readOf([]),
   inLiveView: false,
+  workspaceLink: false,
   pinnedIssues: readOf([]),
   projects: readOf(projects),
 });
@@ -132,8 +135,9 @@ const destination = (name: NavName, count?: SidebarData["destinations"][number][
 };
 
 function mountView(data: SidebarData) {
-  // A pinned agent's row reads the agents for its name.
+  // A pinned agent's row reads the agents' states for its name.
   holdShellReads();
+  holdReads("/api/v1/agents/states");
   const view = renderApp(<SidebarView data={data} onNavigate={undefined} peek={false} />);
   mounted.push(view);
   return view.container;
@@ -152,6 +156,17 @@ describe("the sidebar", () => {
       ["Settings", "/settings"],
     ]);
     for (const { row } of rows) expect(row.className).toContain("h-nav-row");
+  });
+
+  test.each([
+    [true, ["/agents/workspace"]],
+    [false, []],
+  ])("with agents open off the workspace (%p), links to the agent workspace", (link, hrefs) => {
+    const container = mountView({ ...withProjects([]), workspaceLink: link });
+    const links = [...container.querySelectorAll("a")].filter(
+      (anchor) => anchor.textContent === "Agent workspace"
+    );
+    expect(links.map((anchor) => anchor.getAttribute("href"))).toEqual(hrefs);
   });
 
   test("shows no key at rest: a row's G chord is in its tooltip", async () => {
@@ -324,6 +339,7 @@ describe("the sidebar", () => {
       destinations: [],
       pinnedAgents: readOf([{ sessionId: "s-1", selected: true, unread: 0 }]),
       inLiveView: false,
+      workspaceLink: false,
       pinnedIssues: readOf([]),
       projects: readOf([]),
     });
@@ -345,6 +361,7 @@ describe("the sidebar", () => {
       destinations: [],
       pinnedAgents: readOf([{ sessionId: "s-1", selected: false, unread: 0 }]),
       inLiveView: false,
+      workspaceLink: false,
       pinnedIssues: readOf([]),
       projects: readOf([]),
     });
@@ -372,6 +389,7 @@ describe("the sidebar", () => {
       ],
       pinnedAgents: failedRead(failed("pinned agents")),
       inLiveView: false,
+      workspaceLink: false,
       pinnedIssues: failedRead(failed("pinned issues")),
       projects: failedRead(failed("projects")),
     });
@@ -414,6 +432,7 @@ describe("the sidebar", () => {
       destinations: [],
       pinnedAgents: OUT,
       inLiveView: false,
+      workspaceLink: false,
       pinnedIssues: OUT,
       projects: OUT,
     });
@@ -429,6 +448,7 @@ describe("the sidebar", () => {
       destinations: [],
       pinnedAgents: readOf([]),
       inLiveView: false,
+      workspaceLink: false,
       pinnedIssues: readOf([{ key: "CORE-1", text: "One", openAsks: 0, current: false }]),
       projects: readOf([PROJECT]),
     };
@@ -523,7 +543,8 @@ describe("the sidebar", () => {
     const counted = () =>
       new Set(
         answered.filter(
-          (url) => url.endsWith("/api/v1/inbox") || url.includes("/api/v1/me/replies")
+          (url) =>
+            url.endsWith("/api/v1/me/asks/waiting-count") || url.includes("/api/v1/me/replies")
         )
       );
     await waitFor(() => counted().size === 2);
@@ -608,7 +629,7 @@ describe("the sidebar", () => {
     inbox = () => again.promise;
     const container = mount("/agents", { answer, client });
     const retry = () => container.querySelector(`[aria-label="${INBOX_RETRY}"]`);
-    await waitFor(() => answered.some((url) => url.endsWith("/api/v1/inbox")));
+    await waitFor(() => answered.some((url) => url.endsWith("/api/v1/me/asks/waiting-count")));
     await sleep(100);
     expect(retry()).toBeNull();
 
@@ -674,6 +695,7 @@ describe("the sidebar", () => {
       ],
       pinnedAgents: readOf([]),
       inLiveView: false,
+      workspaceLink: false,
       pinnedIssues: readOf([]),
       projects: readOf([{ key: "CORE", text: "Core", openAsks: 4, current: false }]),
     };

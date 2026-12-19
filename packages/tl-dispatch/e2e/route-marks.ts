@@ -14,6 +14,8 @@
 //
 // - `/`, `/replies`, `/credentials/*`: an open ask; the same (`createAsk`), retracted at the end.
 //   `/replies` lands on the Inbox's reply rows, and `/credentials/*` on the Inbox's own address.
+// - `/unsent-edits`, `/unsent-edits/:artifactId`: none; none, and the page heading, and on a
+//   document's address its link back to the list, which this browser draws for any id.
 // - `/answers`: an answered ask; none, and the page heading (an answer is a lasting record in the
 //   person's name).
 // - `/projects/:key`, `/projects/:key/issues`: a project and an issue; the same (`createProject`,
@@ -26,6 +28,7 @@
 // - `/priorities`, `/priorities/:id`: a priority; the same (`createPriority`), ended at the end.
 // - `/agents`: a live session in the fake Envoy; none, and the page heading.
 // - `/agents/:sessionId/live`: that session; none, and the heading of a session with no title.
+// - `/agents/workspace`: none; the session the live row opened, which the tab keeps.
 // - `/agents/:sessionId/artifacts/:slug`: a file in that session; the same (an upload to
 //   `POST /api/v1/agents/{id}/artifacts`).
 // - `/agents/broadcasts`: a broadcast to that session; none, and the page heading.
@@ -96,7 +99,12 @@ export function routeMarks(s: Seeded): Readonly<Record<string, RouteMark>> {
   const project = `/projects/${s.project}`;
   return {
     "/": { href: "/", mark: heading("Inbox") },
-    "/answers": { href: "/answers", mark: heading("Answered by you") },
+    // Redirects to the Inbox's Done.
+    "/answers": {
+      href: "/answers",
+      mark: heading("Inbox"),
+      lands: { pathname: "/", search: { show: "done" } },
+    },
     // Redirects to the Inbox's reply rows.
     "/replies": {
       href: "/replies",
@@ -127,6 +135,11 @@ export function routeMarks(s: Seeded): Readonly<Record<string, RouteMark>> {
     // the session after its state: by its title, else `session:` and its first 8 characters.
     "/agents/:sessionId/live": {
       href: `/agents/${s.session}/live`,
+      mark: heading(new RegExp(`(^|\\s)(session:)?${s.session.slice(0, 8)}`)),
+    },
+    // The tab keeps the panes it showed last, so the workspace opens the session the row above did.
+    "/agents/workspace": {
+      href: "/agents/workspace",
       mark: heading(new RegExp(`(^|\\s)(session:)?${s.session.slice(0, 8)}`)),
     },
     "/agents/:sessionId/artifacts/:slug": {
@@ -161,6 +174,14 @@ export function routeMarks(s: Seeded): Readonly<Record<string, RouteMark>> {
     // Drawn once the person's nodes load.
     "/people/:login": { href: `/people/${s.person}`, mark: region("Person") },
     "/settings": { href: "/settings", mark: heading("Settings") },
+    "/unsent-edits": {
+      href: "/unsent-edits",
+      mark: heading("Unsent edits that could not be sent"),
+    },
+    "/unsent-edits/:artifactId": {
+      href: "/unsent-edits/no-such-document",
+      mark: { role: "link", name: "All unsent edits" },
+    },
     "/delivery": { href: "/delivery", mark: heading("Delivery timeline") },
     "/pipeline": { href: "/pipeline", mark: heading("Pipeline") },
     "/*": { href: s.missingPage, mark: NOT_FOUND },

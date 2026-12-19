@@ -21,7 +21,12 @@ import {
 import { render, settle } from "../../tests/react";
 import { ShellProviders } from "./shell-providers";
 
-const drawer: MarginDrawer = { open: false, setOpen: () => {}, setPage: () => {} };
+const drawer: MarginDrawer = {
+  closedByReader: () => false,
+  open: false,
+  setOpen: () => {},
+  setPage: () => {},
+};
 const navigation: ShellNavigation = { hold: () => () => {}, open: false, onOpen: () => {} };
 
 const mounted: { unmount(): void }[] = [];
@@ -34,7 +39,12 @@ function mount(children: ReactNode, openShortcuts = () => {}): void {
   mounted.push(
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <ShellProviders drawer={drawer} navigation={navigation} openShortcuts={openShortcuts}>
+        <ShellProviders
+          agentWorkspace={null}
+          drawer={drawer}
+          navigation={navigation}
+          openShortcuts={openShortcuts}
+        >
           {children}
         </ShellProviders>
       </QueryClientProvider>

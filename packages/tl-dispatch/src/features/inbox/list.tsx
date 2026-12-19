@@ -10,7 +10,7 @@ import {
   type InboxList,
   NEEDS_YOU_GROUP_KEY,
 } from "@/data/inbox/list";
-import { type InboxRowFacts, rowFacts } from "@/data/inbox/row";
+import { type InboxRowFacts, type ListedRow, listedRow, rowFacts } from "@/data/inbox/row";
 import { usePlainRowText } from "@/data/inbox/row-words";
 import { type InboxListRow, type ReadingPaneSelection, rowMark } from "@/data/inbox/selection";
 import {
@@ -78,7 +78,7 @@ function PlainInboxRow({
   urgencyShown,
   selection,
 }: {
-  row: InboxGroup["rows"][number];
+  row: ListedRow;
   facts: InboxRowFacts;
   now: Date;
   urgencyShown: boolean;
@@ -164,7 +164,8 @@ export function InboxGroups({
             own={list.own}
           />
         ),
-      rows: drawn.map((row) => {
+      rows: drawn.map((drawnRow) => {
+        const row = listedRow(drawnRow);
         const facts = rowFacts(row);
         return {
           key: facts.id,
