@@ -17,23 +17,17 @@ import {
   DropdownMenuTrigger,
 } from "#registry/legion/ui/dropdown-menu";
 
-/** One field of the picker and its values. */
 interface FilterMenuField {
   id: string;
   label: string;
-  /** In the picker's order. */
   values: readonly FilterValue[];
   selected: readonly string[];
   onChange: (next: string[]) => void;
-  /** Said when no value matches the search, or while the values load. */
   emptyMessage: string;
-  /** Said in place of the values when they could not be read. */
   error?: string;
-  /** Runs when the field's values open, so a caller can read them only then. */
   onOpen?: () => void;
 }
 
-/** A field's values: the ones with no rows fold under one row, unless selected or searched for. */
 function FieldValues({ field }: { field: FilterMenuField }) {
   const [query, setQuery] = useState("");
   const [unfolded, setUnfolded] = useState(false);
@@ -97,13 +91,6 @@ function FieldValues({ field }: { field: FilterMenuField }) {
   );
 }
 
-/**
- * The one Filter picker (LR9): `trigger` opens a menu of the fields, with its own search. A hover,
- * a press or the right arrow on a field opens its values in a second menu, each with its count, and
- * Escape or the left arrow there goes back to the fields. Escape in the fields closes the picker
- * and gives the focus back to `trigger`, or to `returnFocusTo`'s element. The open state is the
- * caller's.
- */
 function FilterMenu({
   fields,
   open,
@@ -114,9 +101,7 @@ function FilterMenu({
   fields: readonly FilterMenuField[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The button that opens the picker. */
   trigger: ReactElement;
-  /** Where Escape puts the focus back; none gives it back to `trigger`. */
   returnFocusTo?: () => HTMLElement | null;
 }): ReactNode {
   return (

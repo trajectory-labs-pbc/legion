@@ -12,9 +12,6 @@ function textOf(children: ReactNode): string | null {
   return parts.length > 0 && isText ? parts.join("") : null;
 }
 
-/** A record's properties, a description list (IV1, IV6): rows from 1024 px, and a row of chips
- *  below 1024 px. `RecordView` places it. With `stacked`, as in a peek, it is rows at every
- *  width. A page that hides the panel does not draw it. */
 function PropertiesPanel({
   stacked = false,
   children,
@@ -35,10 +32,6 @@ function PropertiesPanel({
   );
 }
 
-/** One property: a 32 px row with its label at the left and its value at the right, or a chip of
- *  the two below 1024 px. A value of strings and numbers is one line of text, cut with its full
- *  text in a tooltip (LR1); a value that is a part of its own, such as a link or a picker, keeps to
- *  one line itself. */
 function Property({ label, children }: { label: string; children: ReactNode }) {
   const stacked = useContext(StackedContext);
   const text = textOf(children);

@@ -15,7 +15,6 @@ function DropdownMenuTrigger<Payload = unknown>(props: MenuPrimitive.Trigger.Pro
   return <MenuPrimitive.Trigger<Payload> data-slot="dropdown-menu-trigger" {...props} />;
 }
 
-/** Class names for a menu's popup, shared with the context menu. */
 const menuPopupClass = cn(
   "z-overlay max-h-(--available-height) min-w-[8rem] overflow-x-hidden overflow-y-auto rounded-md border bg-popover p-1 shadow-popover text-popover-foreground outline-hidden",
   popupMotion
@@ -177,7 +176,6 @@ function DropdownMenuSeparator({ className, ...props }: MenuPrimitive.Separator.
   );
 }
 
-/** A menu row's key at its end, drawn as the app draws every key. */
 function DropdownMenuShortcut({ className, steps }: { className?: string; steps: KeySteps }) {
   return <KbdSequence className={cn("ms-auto", className)} steps={steps} />;
 }
@@ -243,7 +241,6 @@ function DropdownMenuSubContent({
  *  items of its `DropdownMenuList`, and a submenu needs a provider of its own. */
 const DropdownMenuFilter = MenuPrimitive.FilterProvider;
 
-/** The search field at the top of a filterable menu; the arrows move through the items below. */
 function DropdownMenuInput({ className, ...props }: MenuPrimitive.Input.Props) {
   return (
     <MenuPrimitive.Input
@@ -257,12 +254,10 @@ function DropdownMenuInput({ className, ...props }: MenuPrimitive.Input.Props) {
   );
 }
 
-/** The items a filterable menu's input filters. */
 function DropdownMenuList(props: MenuPrimitive.List.Props) {
   return <MenuPrimitive.List data-slot="dropdown-menu-list" {...props} />;
 }
 
-/** What a filterable menu says when no item matches its input. */
 function DropdownMenuEmpty({ className, ...props }: MenuPrimitive.Empty.Props) {
   return (
     <MenuPrimitive.Empty

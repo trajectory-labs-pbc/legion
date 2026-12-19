@@ -1,7 +1,5 @@
-/** A layer token's variable prefix: `z-raised` reads `--layer-raised`. */
 export const LAYER = "--layer-";
 
-/** A fade length's variable prefix: `duration-popup` reads `--duration-popup`. */
 export const DURATION = "--duration-";
 
 /** What a `transition-*` class compiles its length to: the `duration-*` class's, or the default. */
@@ -30,22 +28,17 @@ function isThemeOnly(name: string): boolean {
   );
 }
 
-/** Whether a declaration sets a name the theme alone declares. `@property` gives a variable its
- *  initial value, so a theme token's is the theme's alone. */
+/** `@property` gives a variable its initial value, so a theme token's is the theme's alone. */
 export const setsThemeOnly = (property: string, context: readonly string[]) =>
   isThemeOnly(property) ||
   context.some((prelude) => isThemeOnly(/^@property (.+)$/.exec(prelude)?.[1] ?? ""));
 
-/** Whether `value` is `var(...)` of one of `names`, with no fallback and nothing around it. */
 export const namesOne = (value: string, names: ReadonlySet<string>) =>
   names.has(/^var\(\s*(--[\w-]+)\s*\)$/.exec(value)?.[1] ?? "");
 
-/** Whether a `z-index` names no layer token. */
 export const unnamedLayer = (property: string, value: string, layers: ReadonlySet<string>) =>
   property === "z-index" && !namesOne(value, layers);
 
-/** Whether a declaration is the `transition` shorthand, or sets a length that is neither the
- *  default nor a fade token. */
 export const unnamedDuration = (property: string, value: string, durations: ReadonlySet<string>) =>
   property === "transition" ||
   (/^(transition-duration|--tw-duration)$/.test(property) &&

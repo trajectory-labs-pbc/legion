@@ -46,7 +46,6 @@ export function MachineLoginRoute(): ReactNode {
   const capabilities = useQuery(credentialCapabilitiesQuery());
   const code = useQuery(pageCodeQuery);
   const queryClient = useQueryClient();
-  // The logins list loads beside the read.
   useEffect(() => {
     void queryClient.prefetchQuery(machineLoginsQuery());
   }, [queryClient]);
@@ -60,7 +59,6 @@ export function MachineLoginRoute(): ReactNode {
   // A failed code load is the page's error only where the page is served, and it shows at once.
   if (served && code.isError) throw code.error;
   if (skeleton) return <PageSkeleton />;
-  // A 404 of the page's own read: the server has no machine login page.
   if (fault?.refusal === "not-found") return <NotFound />;
   if (fault !== undefined) {
     return (

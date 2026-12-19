@@ -3,23 +3,18 @@ import { DIALOG_SCOPE, type KeymapScope, type ShortcutEffect } from "@/upstream/
 
 import { browserKeeps, clashChecker, malformed, wrongChordStart } from "./keys";
 
-/** A section of the shortcuts sheet. Declare each once: the sheet compares groups by id. */
 export interface CommandGroup {
   readonly id: string;
   readonly label: string;
 }
 
-/** How far a global command reaches under open overlays. */
 export type OverlayReach = "under-most" | "under-all";
 
-/** A surface that lists commands. A button names its command, so it reads no `hideFrom`. */
 type CommandCatalog = "palette" | "sheet";
 
 export type CommandIcon = ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
 
-/** A command as declared once: the fields that never change while it is mounted. */
 export interface CommandDefinition {
-  /** Unique in its context; the id is `<context>.<name>`. */
   name: string;
   label: string;
   /** What running it does to the reader's place, which upstream's page reads at a key press
@@ -29,23 +24,18 @@ export interface CommandDefinition {
   /** The key engine's syntax; the first is the one a tooltip shows. None: palette only. */
   keys?: readonly string[];
   icon?: CommandIcon;
-  /** The shortcuts sheet's section; none is `DEFAULT_GROUP`. */
   group?: CommandGroup;
   destructive?: boolean;
-  /** The catalogs that do not list the command; its keys still run. */
   hideFrom?: readonly CommandCatalog[];
   /** Fires while a control that takes typed text has focus; a key that types a character there
    *  still types it. */
   inEditable?: boolean;
-  /** A global command's reach under our overlays; none is `under-most`. */
   overlays?: OverlayReach;
 }
 
-/** A set of commands that is live together. Each context extends one parent, up to `global`. */
 export interface CommandContext {
   name: string;
   parent: string | null;
-  /** The key engine's scope these commands register in: `global`, or a page's. */
   scope: KeymapScope;
   commands: readonly CommandDefinition[];
 }
@@ -59,7 +49,6 @@ type ContextIds<C> = C extends {
     : never
   : never;
 
-/** Every command id of a catalog's contexts, `<context>.<name>`: a typo fails the type check. */
 export type CommandIdOf<Contexts extends readonly CommandContext[]> = ContextIds<Contexts[number]>;
 
 export interface CatalogCommand extends CommandDefinition {
@@ -70,7 +59,6 @@ export interface CatalogCommand extends CommandDefinition {
 export interface Catalog<Id extends string = string> {
   context(name: string): CommandContext;
   command(id: Id): CatalogCommand;
-  /** A command by an id read at run time, such as a key binding's. */
   find(id: string): CatalogCommand | undefined;
   commandsOf(context: string): readonly CatalogCommand[];
 }
@@ -105,10 +93,6 @@ function chainOf(contexts: ReadonlyMap<string, CommandContext>, name: string): s
   return chain;
 }
 
-/**
- * Each pair of a key of `held` and a key of `incoming` that clash, as the key engine matches
- * them. Two keys of one command clash only when one starts the other, which then never runs.
- */
 function clashesBetween(
   held: readonly CatalogKey[],
   incoming: readonly CatalogKey[],
@@ -121,7 +105,6 @@ function clashesBetween(
   );
 }
 
-/** Builds the catalog, or throws one error that names every problem. */
 export function createCatalog<const Contexts extends readonly CommandContext[]>(
   declared: Contexts
 ): Catalog<CommandIdOf<Contexts>> {
@@ -221,24 +204,19 @@ export function createCatalog<const Contexts extends readonly CommandContext[]>(
   };
 }
 
-/** A command with its live state: what keys, buttons, the palette and the sheet all read. */
 export interface CommandSpec {
   command: CatalogCommand;
   label: string;
   effect: ShortcutEffect;
   enabled: boolean;
-  /** The gate read at the press (`CommandState.when`). */
   when?: () => boolean;
   run: () => void;
 }
 
-/** A context's specs: each of its commands once, in the catalog's order. */
 export type CommandSpecs = readonly CommandSpec[];
 
-/** Whether the command can run now: its gate, then what the press shows. */
 export const canRun = (spec: CommandSpec): boolean => spec.enabled && spec.when?.() !== false;
 
-/** Runs the command unless its gate is shut. Every surface runs a command through this. */
 export function runCommand(spec: CommandSpec): boolean {
   if (!canRun(spec)) return false;
   spec.run();

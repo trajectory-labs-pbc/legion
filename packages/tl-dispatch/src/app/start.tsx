@@ -10,7 +10,6 @@ import { ErrorBoundary } from "@/upstream/shell";
 
 import { AppProviders } from "./providers";
 
-/** Draws the app in `root`. `stop` takes it down again. */
 export function start(root: HTMLElement): { stop(): void } {
   // Upstream's page client (its api/query-client.ts): never two requests in flight for one read,
   // and a search past the server's bound is sent again only when the reader asks. The defaults

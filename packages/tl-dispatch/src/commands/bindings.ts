@@ -9,21 +9,16 @@ import {
   type OverlayReach,
 } from "./schema";
 
-/** A global command's copy in the dialog scope ends in this, so the sheet shows it once. */
 export const UNDER_OVERLAY = ":under-overlay";
 
-/** The binding of a typing command's keys that type a character, which stay typing in a field. */
 const TYPED_KEYS = ":typed-keys";
 
-/** A key that types a character: `/`, `?`, `Shift+A`. */
 const typesCharacter = (keys: string) => /^(Shift\+)?.$/.test(keys);
 
-/** The catalog id a binding of ours stands for. */
 export function commandIdOf(bindingId: string): string {
   return bindingId.replace(UNDER_OVERLAY, "").replace(TYPED_KEYS, "");
 }
 
-/** A command's bindings: one, or for an `inEditable` command with a key a field types, two. */
 function bindingsOf(spec: CommandSpec, gate: () => boolean = () => true): KeyBinding[] {
   const { command } = spec;
   const keys = command.keys ?? [];
@@ -55,13 +50,10 @@ function bindingsOf(spec: CommandSpec, gate: () => boolean = () => true): KeyBin
 
 interface ContextBindings {
   scope: KeymapScope;
-  /** The context's own bindings, in its scope. */
   own: KeyBinding[];
-  /** A global context's keyed bindings again in the dialog scope, each with its reach. */
   underOverlays: { reach: OverlayReach; binding: KeyBinding }[];
 }
 
-/** What one context's specs register. */
 export function contextBindings(
   catalog: Catalog,
   context: string,

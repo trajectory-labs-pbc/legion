@@ -5,23 +5,17 @@ import { credentialGrantsQuery, machineLoginsQuery } from "@/upstream/queries";
 import { useKeyedWrite, useRefusalOfSubject, useSubmitGuard } from "@/upstream/writes";
 
 export interface Revoke {
-  /** Revokes the login; one revoke is out at a time. */
   send: (login: LauncherCredentialResp) => void;
-  /** The login whose revoke is out. */
   pending: LauncherCredentialResp | undefined;
-  /** The login whose revoke failed, while it is still listed. */
   refused: LauncherCredentialResp | undefined;
-  /** Why that revoke failed. */
   error: unknown;
 }
 
-/** Whether `login` is still in the list. */
 export const isListed = (
   listed: readonly LauncherCredentialResp[] | undefined,
   login: LauncherCredentialResp
 ) => listed?.some((other) => other.credential_id === login.credential_id) === true;
 
-/** Revokes one machine login at a time, and holds the failure while the login is listed. */
 export function useRevoke(listed: readonly LauncherCredentialResp[] | undefined): Revoke {
   const queryClient = useQueryClient();
   const submitGuard = useSubmitGuard();
@@ -36,7 +30,6 @@ export function useRevoke(listed: readonly LauncherCredentialResp[] | undefined)
     },
     write: (login, bounds) => api.revokeMachineLogin(login.credential_id, bounds),
   });
-  // The refusal goes once its login leaves the list.
   const refused = useRefusalOfSubject(mutation, (login) => isListed(listed, login));
   return {
     send: (login) => {

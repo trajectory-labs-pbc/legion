@@ -1,4 +1,3 @@
-/** Makes the browser ask before it leaves the page, until the returned function is called. */
 export function askBeforeLeaving(): () => void {
   const ask = (event: BeforeUnloadEvent) => {
     event.preventDefault();

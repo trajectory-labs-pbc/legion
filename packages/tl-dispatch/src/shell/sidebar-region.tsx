@@ -9,7 +9,6 @@ function IssueRail(props: Omit<ComponentProps<typeof IconRail>, "inboxCount">) {
   return <IconRail inboxCount={useInboxRowCount().count ?? 0} {...props} />;
 }
 
-/** The issue frame's icon rail or the sidebar; none in a drawer or while folded. */
 export function SidebarRegion({
   children,
   folded,
@@ -22,11 +21,8 @@ export function SidebarRegion({
   user,
 }: {
   children: ReactNode;
-  /** The reader folded the sidebar away; the content panel's top row shows it again. */
   folded: boolean;
-  /** The navigation is a drawer, so no sidebar is drawn. */
   inDrawer: boolean;
-  /** The issue frame's icon rail takes the sidebar's place. */
   issueRail: boolean;
   navigationOpen: boolean;
   onOpenNavigation: () => void;

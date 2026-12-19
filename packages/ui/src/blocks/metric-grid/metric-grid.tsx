@@ -5,15 +5,14 @@ import { textVariants } from "#registry/legion/lib/typography";
 import { cn, isDrawn } from "#registry/legion/lib/utils";
 import { Heading } from "#registry/legion/ui/heading";
 
-/** Metric cards in columns that follow the grid's own width, not the window's: one, then two,
- *  three or six where each card keeps 13.25rem (212 px) beside the 12 px gaps. */
+/** The columns follow the grid's own width, not the window's: one, then two, three or six where
+ *  each card keeps 13.25rem (212 px) beside the 12 px gaps. */
 function MetricGrid({
   label,
   className,
   children,
   ...props
 }: Omit<ComponentProps<"div">, "aria-label" | "role"> & {
-  /** Names the cards as one group, such as "KPI targets". */
   label?: string;
 }) {
   return (
@@ -30,8 +29,6 @@ function MetricGrid({
   );
 }
 
-/** One summary block (SU3): a region named by its title, with a one-line detail under it, a mark
- *  at its right, and its figures and bars below. */
 function MetricCard({
   title,
   detail,
@@ -41,9 +38,7 @@ function MetricCard({
   ...props
 }: Omit<ComponentProps<"section">, "title"> & {
   title: ReactNode;
-  /** One line under the title; cut to the card, in full in a tooltip. */
   detail?: string;
-  /** A mark at the title's right, such as a verdict badge. */
   end?: ReactNode;
 }) {
   const titleId = useId();
@@ -77,8 +72,6 @@ function MetricCard({
 
 const MUTED_CAPTION = textVariants({ size: "caption", tone: "muted" });
 
-/** A metric's number: its label, the value with its unit word, and a second line. Without a
- *  label (the card's title names the value) it draws the same lines with no term. */
 function MetricFigure({
   label,
   value,
@@ -87,9 +80,7 @@ function MetricFigure({
 }: {
   label?: ReactNode;
   value: ReactNode;
-  /** A word after the value, such as "median". */
   unit?: ReactNode;
-  /** A line under the value, such as a count or a second number. */
   secondary?: ReactNode;
 }) {
   const termed = isDrawn(label);

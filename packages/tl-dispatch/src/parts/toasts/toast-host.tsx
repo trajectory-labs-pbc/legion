@@ -11,8 +11,8 @@ const useToastActions = defineActions(appCatalog, "toasts", (press: (() => void)
   "press-action": { enabled: press !== undefined, run: () => press?.() },
 }));
 
-/** Reads the open toasts from Base UI's store, newest first: closes those past the limit, which
- *  Base UI only hides, and gives `Shift+Z` the newest action. */
+/** Closes the toasts past the limit, which Base UI only hides, and gives `Shift+Z` the newest
+ *  action. */
 function ToastKeys(): null {
   const { toasts, close } = useToastManager<AppToastData>();
   const open = toasts.filter((toast) => toast.transitionStatus !== "ending");
@@ -32,8 +32,6 @@ function ToastKeys(): null {
   return null;
 }
 
-/** The app's toasts, for the status corner to place, and the key that presses the newest
- *  action. Mounted once, in the shell; its toasts, and their actions, go with it. */
 export function ToastHost(): ReactNode {
   return (
     <ToastProvider limit={TOAST_LIMIT} toastManager={toastManager}>

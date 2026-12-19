@@ -1,9 +1,7 @@
 import type { ReactNode } from "react";
 
-/** Where a read is: under way, failed, done with nothing, or done with something to show. */
 type ReadState = "loading" | "failed" | "empty" | "ready";
 
-/** Draws the one part of a view that its read's state calls for. */
 function ReadBoundary({
   state,
   loading,

@@ -15,14 +15,11 @@ import {
 } from "@/upstream/writes";
 import type { WriteFailureText } from "./write-failure-note";
 
-/** One query a write's value stands in while it is out, and the change it makes there. */
 export interface Patch {
   readonly key: QueryKey;
-  /** Cancels the key's read in flight, then writes the value over what the key holds. */
   readonly apply: (client: QueryClient) => void;
 }
 
-/** The patch of `key`: `update` takes what the key holds and gives what stands in for it. */
 export function patch<TKey extends QueryKey>(
   key: TKey,
   update: (
@@ -32,61 +29,46 @@ export function patch<TKey extends QueryKey>(
   return { key, apply: (client) => void replaceQueryData(client, key, update) };
 }
 
-/** Each key a press patched, whether the patch gave it its first value, and the value it wrote. */
 type Patched = readonly {
   readonly key: QueryKey;
   readonly created: boolean;
   readonly written: unknown;
 }[];
 
-/**
- * Upstream's keyed write options, but the helper owns the optimistic value and its failure: the
- * caller gives `optimistic` and `text`, and no `onMutate`, `onError` or `holds`.
- */
 export type WriteOptions<TData, TVariables> = KeyedWriteOptions<TData, TVariables, Patched> & {
-  /** Whether the write's own place shows its failure, rather than upstream's indicator. */
   readonly inline: boolean | ((variables: TVariables) => boolean);
-  /** The queries the write's value stands in while it is out. */
   readonly optimistic?: (variables: TVariables) => readonly Patch[];
-  /** What a failure of the press says, in the reader's words; Retry makes the same press again. */
   readonly text: (variables: TVariables) => Omit<WriteFailureText, "anew">;
   readonly onMutate?: never;
   readonly onError?: never;
   readonly holds?: never;
 };
 
-/** A failed press as the toast shows it. */
 export interface WriteToast {
   readonly text: string;
-  /** Absent where trying again cannot land. */
   readonly retry: (() => void) | undefined;
 }
 
-/** A write of a record as a view uses it. */
 export interface RecordWrite<TVariables> {
   readonly run: (variables: TVariables) => void;
   /** Out, late ones included: upstream's store keeps trying a write with no verdict. */
   readonly pending: boolean;
-  /** Dispatch refused the newest press. */
   readonly refusal: Error | undefined;
-  /** The newest press ended with no verdict, so it may have been made. */
   readonly unconfirmed: SendStoppedError | undefined;
-  /** What the toast says of the newest press's failure. */
   readonly failure: WriteToast | undefined;
 }
 
-/** Whether trying again can land: not for a 403, a 404 or a conflict only the reader settles. */
 function curable(error: Error): boolean {
   const final = error instanceof ApiError && (error.status === 403 || error.status === 404);
   return !final && !isConflict(error);
 }
 
 /**
- * One write through upstream's keyed write. Its patches cancel their keys' reads in flight and
- * stand in while it is out; reads asked meanwhile wait (upstream's `holdBackReads`). Once it ends
- * either way its keys are read again, which puts the server's state back after a failure without
- * undoing another write of the same key; a key that held nothing before a failed press holds
- * nothing again, unless a newer press wrote it since.
+ * The patches cancel their keys' reads in flight and stand in while the write is out; reads asked
+ * meanwhile wait (upstream's `holdBackReads`). Once it ends either way its keys are read again,
+ * which puts the server's state back after a failure without undoing another write of the same
+ * key; a key that held nothing before a failed press holds nothing again, unless a newer press
+ * wrote it since.
  */
 export function useWrite<TData, TVariables = void>(
   options: WriteOptions<TData, TVariables>

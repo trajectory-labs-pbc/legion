@@ -4,20 +4,12 @@ import { focusedOverlays, type LayerSource, type OverlayLayer } from "./focused-
 import type { Catalog, CatalogCommand, OverlayReach } from "./schema";
 import { asTyped } from "./typed-key";
 
-/** What is open over the page, as last read. */
 export interface StackState {
-  /**
-   * Whether global commands of this reach run under what is open: overlays are open, each ours,
-   * and each lets them through. `under-most` runs under a `passthrough` overlay alone;
-   * `under-all` under every kind but an alert dialog, which waits for a decision.
-   */
   passes(reach: OverlayReach): boolean;
-  /** The scopes whose bindings can fire now, innermost last: `dialog` alone while one is open. */
   liveScopes(): readonly KeymapScope[];
 }
 
 export interface EngineStack {
-  /** Reads the overlays once, for every question asked of the answer. */
   now(): StackState;
   subscribe(listener: () => void): () => void;
 }
@@ -31,11 +23,11 @@ globalThis.__tlDispatchEngineStacks ??= new WeakMap();
 const trackers = globalThis.__tlDispatchEngineStacks;
 
 /**
- * Follows the key engine's scope stack and the overlays over the page. While an overlay of ours
- * is open, one dialog scope is on the engine's stack, so the page's keys and the global ones
- * stop under it. Every other push is a page's scope, upstream's or a fork page's context's
- * (`useRegisterCommands`), seen by wrapping the engine's `pushScope`, which both call through
- * upstream's hook. The wrap happens once per engine: a second call returns the first tracker.
+ * While an overlay of ours is open, one dialog scope is on the engine's stack, so the page's keys
+ * and the global ones stop under it. Every other push is a page's scope, upstream's or a fork
+ * page's context's (`useRegisterCommands`), seen by wrapping the engine's `pushScope`, which both
+ * call through upstream's hook. The wrap happens once per engine: a second call returns the first
+ * tracker.
  */
 export function trackEngineStack(keymap: Keymap, layers: LayerSource): EngineStack {
   const existing = trackers.get(keymap);
@@ -131,10 +123,6 @@ export function trackEngineStack(keymap: Keymap, layers: LayerSource): EngineSta
 /** The app's key engine, followed from the first import of the commands, before any dialog opens. */
 export const appStack = trackEngineStack(appKeymap, focusedOverlays);
 
-/**
- * Whether a command's keys run with the overlays open now: its scope is live, or it is a global
- * command whose copy reaches under them.
- */
 export function keysReach(catalog: Catalog, command: CatalogCommand, stack: EngineStack): boolean {
   const { scope } = catalog.context(command.context);
   const now = stack.now();

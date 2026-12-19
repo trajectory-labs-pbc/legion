@@ -1,5 +1,4 @@
-// Loads the CSS Tailwind generates for the document's classes, so a test reads a CSS-only rule
-// through the computed style. The spacing is inline: happy-dom ignores the theme's layer.
+// The spacing is inline: happy-dom ignores the theme's layer.
 // Preloaded (bunfig.toml), so its afterEach runs in every file.
 
 import { afterEach } from "bun:test";
@@ -11,7 +10,6 @@ afterEach(() => {
   for (const style of document.head.querySelectorAll("style[data-test-css]")) style.remove();
 });
 
-/** Loads the CSS for every class now in the document, until the test ends. */
 export async function loadDrawnCss(): Promise<void> {
   tailwind ??= compile('@theme inline { --spacing: 4px; }\n@import "tailwindcss/utilities";', {
     base: import.meta.dirname,

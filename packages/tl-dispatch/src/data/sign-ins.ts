@@ -23,14 +23,12 @@ export const signIns = new SignInChannel(
   typeof navigator === "undefined" ? undefined : (navigator.locks ?? undefined)
 );
 
-/** The writes of `login` a sign-out would discard here. */
 export function unsentChanges(rows: readonly Write[], login: string): UnsentChange[] {
   return rows
     .filter((row) => row.login === login && row.presentation !== "quiet" && row.status !== "made")
     .map((row) => ({ key: row.key, label: row.label }));
 }
 
-/** Settles the writes held for a tab that went while its sign-out was out: Dispatch decides. */
 export async function heldWritesOfGoneHolder(
   queryClient: QueryClient,
   login: string
@@ -56,9 +54,8 @@ export async function heldWritesOfGoneHolder(
 }
 
 /**
- * Tells the write store, the draft stores and the other tabs who the session names, once it
- * answered, and drops every read made for a person whose session ended. Gives the login the shell
- * may be drawn for: it is set only in the commit after the stores were told of them.
+ * Gives the login the shell may be drawn for: it is set only in the commit after the stores were
+ * told who the session names.
  */
 export function useSignedInStores(session: Read<AuthenticatedUser>): string | undefined {
   const queryClient = useQueryClient();
@@ -86,7 +83,6 @@ export function useSignedInStores(session: Read<AuthenticatedUser>): string | un
   return shellFor;
 }
 
-/** Sends on, once, the writes of `login` a reload interrupted, then follows Dispatch's events. */
 export function useSignedInFeed(login: string): void {
   const queryClient = useQueryClient();
   // Before any page writes.
@@ -96,7 +92,6 @@ export function useSignedInFeed(login: string): void {
   useEventFeed();
 }
 
-/** Lets the page leave for the sign-in with no question: its kept writes resume when it comes back. */
 export function useLeaveToSignIn(): () => void {
   const queryClient = useQueryClient();
   return () => writesOf(queryClient).leavingToSignIn();

@@ -35,7 +35,6 @@ function modifier(name: string): { mac: string; other: string; aria: string } {
   return found;
 }
 
-/** The caps of a key in the engine's syntax, by step: `⌘` `K` on a Mac, `Ctrl` `K` elsewhere. */
 export function chipsOf(keys: string, mac: boolean = IS_MAC): KeySteps {
   return keySteps(keys).map((step) => {
     const { modifiers, key } = splitStep(step);
@@ -44,7 +43,6 @@ export function chipsOf(keys: string, mac: boolean = IS_MAC): KeySteps {
   });
 }
 
-/** A row's keys as chip sequences; a run of three or more consecutive digits is one chip, `1–9`. */
 export function rowChips(keys: readonly string[], mac: boolean = IS_MAC): readonly KeySteps[] {
   const chips: KeySteps[] = [];
   let index = 0;
@@ -65,7 +63,7 @@ export function rowChips(keys: readonly string[], mac: boolean = IS_MAC): readon
   return chips;
 }
 
-/** The `aria-keyshortcuts` value of the single-press keys; a chord has no syntax there. */
+/** Single-press keys only: a chord has no syntax in `aria-keyshortcuts`. */
 export function ariaKeyShortcuts(
   keys: readonly string[],
   mac: boolean = IS_MAC

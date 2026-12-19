@@ -7,7 +7,6 @@ export function quietly<T>(act: () => T): T | undefined {
   }
 }
 
-/** One key of upstream's, by its parameter; a browser that refuses storage keeps nothing. */
 function storedKey<Param>(name: (param: Param) => string) {
   return {
     name,
@@ -22,6 +21,5 @@ function storedKey<Param>(name: (param: Param) => string) {
  * The fork's own state is in `src/stores`.
  */
 export const upstreamKeys = {
-  /** The agents a person pinned in this browser before pins moved to Dispatch, by login. */
   legacyPinnedAgents: storedKey((login: string) => `dispatch.agents.pinned:${login}`),
 } as const;

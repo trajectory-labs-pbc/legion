@@ -9,7 +9,6 @@ import {
   AlertDialogTitle,
 } from "@legion/ui/ui/alert-dialog";
 
-/** The question a sign-out asks before it discards unsent changes. */
 export function SignOutQuestionView({
   onConfirm,
   onDismiss,

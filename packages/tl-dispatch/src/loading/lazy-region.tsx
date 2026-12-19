@@ -4,11 +4,6 @@ import { ErrorBoundary } from "@/upstream/shell";
 
 import { loadNamed, type PropsOf } from "./lazy-named";
 
-/**
- * A module's component whose code is its own chunk, drawn as `fallback` (else nothing) until it
- * arrives. A chunk that fails offline loads again when the network returns. One that fails online
- * draws `failed` in its place, else the region's error; either way the rest of the app stays.
- */
 export function lazyRegion<Module, Name extends keyof Module>(
   region: string,
   load: () => Promise<Module>,
@@ -39,7 +34,6 @@ export function lazyRegion<Module, Name extends keyof Module>(
   };
 }
 
-/** A lazy region that loads the first time it opens and stays drawn for its close. */
 export function lazyOverlay<Module, Name extends keyof Module>(
   region: string,
   load: () => Promise<Module>,

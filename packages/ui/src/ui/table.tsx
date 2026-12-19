@@ -45,7 +45,6 @@ function TableRow({ className, ...props }: ComponentProps<"tr">) {
   );
 }
 
-/** `numeric` right-aligns a column of numbers in tabular figures: set it on its head and its cells. */
 type Numeric = { numeric?: boolean };
 
 const NUMERIC = "text-right tabular-nums";

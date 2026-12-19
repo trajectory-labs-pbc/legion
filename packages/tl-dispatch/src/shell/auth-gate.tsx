@@ -32,7 +32,6 @@ export function AuthGate(): ReactNode {
   const askSessionAgain = useAskSessionAgain();
   useSignInChannel();
 
-  // A check again of one that failed with nothing to show, a refused one included.
   if (session.state === "loading" || (session.state === "error" && session.retrying)) {
     return <ShellSkeleton />;
   }

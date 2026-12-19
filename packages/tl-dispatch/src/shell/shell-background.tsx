@@ -4,8 +4,6 @@ import { AgentRegistryPoller } from "@/upstream/shell";
 import { InboxDrawer } from "@/upstream/widgets/inbox-drawer";
 import { RefPreviewHost } from "@/upstream/widgets/ref-preview";
 
-/** What runs behind every page: the recents, the pinned agents, the registry read, the inbox
- *  drawer and the reference previews. */
 export function ShellBackground({
   login,
   inboxDrawerOpen,
