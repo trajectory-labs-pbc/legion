@@ -44,9 +44,21 @@ export function resolvePackageDir(name: string, from: string): string {
   );
 }
 
+/** The directory `name` resolves to from upstream's app `from`, or else from its browser
+ *  tests' package (`from`/e2e), which alone declares what only those tests use. */
+function resolveUpstream(name: string, from: string): string {
+  try {
+    return resolvePackageDir(name, from);
+  } catch (error) {
+    const e2e = join(from, "e2e/node_modules", name);
+    if (!existsSync(join(e2e, "package.json"))) throw error;
+    return realpathSync(e2e);
+  }
+}
+
 /** Each root package's directory, as the root install resolves it. */
 export function rootTargets(names: string[], from = upstreamApp): Map<string, string> {
-  return new Map(names.map((name) => [name, resolvePackageDir(name, from)]));
+  return new Map(names.map((name) => [name, resolveUpstream(name, from)]));
 }
 
 /** Each package's version, read from its directory. */

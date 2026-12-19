@@ -52,8 +52,7 @@
     "react-router-dom",
     "tailwindcss",
     "typescript",
-    "vite",
-    "yjs"
+    "vite"
   ],
   "uiPackages": [
     "@base-ui/react",
