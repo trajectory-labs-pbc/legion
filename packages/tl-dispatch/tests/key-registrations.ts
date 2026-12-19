@@ -4,12 +4,14 @@ import { calleeName, literal, parseScript } from "@legion/ui/test/typescript";
 import ts from "typescript";
 import { PACKAGE_ROOT, UPSTREAM_WEB } from "./source";
 
-/** A key binding written in source: an object literal with `keys` beside a `label` or a `run`. */
+/** A key binding written in source: an object literal with `keys` beside a `label` or a `run`,
+ *  less a row that describes one (`enabled`, as upstream's `?` lists a key no keymap binds). */
 export interface KeyRegistration {
   file: string;
   line: number;
-  /** The engine scope of the `useKeymap` or `register` call it is passed to, or of the table keymap
-   *  it sits in, when that is a literal. */
+  /** The engine scope of the `useKeymap` or `register` call it is passed to, written in it or
+   *  handed to it by the name of the table that holds it, or of the table keymap it sits in, when
+   *  that is a literal. A binding registered in several scopes is one registration in each. */
   scope: string | undefined;
   /** The binding's `id`, when it is a literal. */
   id: string | undefined;
@@ -87,23 +89,76 @@ function tableScope(node: ts.Node): string | undefined {
   return literal(scope);
 }
 
+function registers(node: ts.Node): node is ts.CallExpression {
+  if (!ts.isCallExpression(node)) return false;
+  const name = calleeName(node.expression);
+  return name === "useKeymap" || name === "register";
+}
+
 /**
- * The scope argument of the registering call the object sits in: a literal, `DIALOG_SCOPE`, or a
- * name declared with a literal, such as the inbox's `keymapScope = "inbox"`; else the scope of
- * the table keymap it sits in.
+ * The scopes a registering call's scope argument names: a literal, `DIALOG_SCOPE`, a name
+ * declared with a literal, such as the inbox's `keymapScope = "inbox"`, or a choice between them.
  */
-function scopeOf(node: ts.Node): string | undefined {
-  for (let at: ts.Node | undefined = node.parent; at !== undefined; at = at.parent) {
-    if (!ts.isCallExpression(at)) continue;
-    const name = calleeName(at.expression);
-    if (name !== "useKeymap" && name !== "register") continue;
-    const scope = at.arguments[0];
-    if (scope === undefined) return undefined;
-    if (ts.isIdentifier(scope) && scope.text === "DIALOG_SCOPE") return "dialog";
-    if (ts.isIdentifier(scope)) return declaredLiteral(scope);
-    return literal(scope);
+function argumentScopes(scope: ts.Expression | undefined): string[] {
+  if (scope === undefined) return [];
+  if (ts.isConditionalExpression(scope)) {
+    return [...argumentScopes(scope.whenTrue), ...argumentScopes(scope.whenFalse)];
   }
-  return tableScope(node);
+  if (ts.isIdentifier(scope) && scope.text === "DIALOG_SCOPE") return ["dialog"];
+  const text = ts.isIdentifier(scope) ? declaredLiteral(scope) : literal(scope);
+  return text === undefined ? [] : [text];
+}
+
+/** The name of the table a binding is kept in until a registering call takes it, as
+ *  `const keys = [...]` or `keys.push(...)` name it, within the function that builds it. */
+function tableName(node: ts.Node): string | undefined {
+  for (let at = node.parent; at !== undefined && !ts.isFunctionLike(at); at = at.parent) {
+    if (ts.isVariableDeclaration(at)) return ts.isIdentifier(at.name) ? at.name.text : undefined;
+    if (
+      ts.isCallExpression(at) &&
+      ts.isPropertyAccessExpression(at.expression) &&
+      at.expression.name.text === "push" &&
+      ts.isIdentifier(at.expression.expression)
+    ) {
+      return at.expression.expression.text;
+    }
+  }
+  return undefined;
+}
+
+/** Whether `node` reads the value `name` names; a property named so reads none. */
+function mentions(node: ts.Node, name: string): boolean {
+  if (ts.isIdentifier(node)) return node.text === name;
+  if (ts.isPropertyAssignment(node)) return mentions(node.initializer, name);
+  if (ts.isPropertyAccessExpression(node)) return mentions(node.expression, name);
+  return ts.forEachChild(node, (child) => mentions(child, name) || undefined) === true;
+}
+
+/** The scopes of each registering call of the file whose bindings name the table `name`. */
+function namedTableScopes(source: ts.SourceFile, name: string): string[] {
+  const scopes: string[] = [];
+  const visit = (node: ts.Node) => {
+    if (registers(node) && node.arguments.slice(1).some((binding) => mentions(binding, name))) {
+      scopes.push(...argumentScopes(node.arguments[0]));
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return [...new Set(scopes)];
+}
+
+/**
+ * The scopes of the registering call the object sits in (`argumentScopes`); else of the table
+ * keymap it sits in; else of each registering call handed the table it is kept in.
+ */
+function scopesOf(node: ts.Node): string[] {
+  for (let at: ts.Node | undefined = node.parent; at !== undefined; at = at.parent) {
+    if (registers(at)) return argumentScopes(at.arguments[0]);
+  }
+  const table = tableScope(node);
+  if (table !== undefined) return [table];
+  const name = tableName(node);
+  return name === undefined ? [] : namedTableScopes(node.getSourceFile(), name);
 }
 
 /** Every key binding with literal keys in one file. */
@@ -117,7 +172,8 @@ export function keyRegistrations(
   const visit = (node: ts.Node) => {
     if (
       ts.isObjectLiteralExpression(node) &&
-      (hasMember(node, "label") || hasMember(node, "run"))
+      (hasMember(node, "label") || hasMember(node, "run")) &&
+      !hasMember(node, "enabled")
     ) {
       const keys = property(node, "keys");
       const texts =
@@ -133,19 +189,22 @@ export function keyRegistrations(
       const where = `${file}:${line}`;
       const inEditable = literalBoolean(property(node, "inEditable"), where);
       const palette = literalBoolean(property(node, "palette"), where);
-      for (const text of texts) {
-        if (text !== undefined) {
-          found.push({
-            file,
-            line,
-            scope: scopeOf(node),
-            id,
-            label,
-            keys: text,
-            inEditable,
-            palette,
-            effect: literal(property(node, "effect")),
-          });
+      const scopes = scopesOf(node);
+      for (const scope of scopes.length === 0 ? [undefined] : scopes) {
+        for (const text of texts) {
+          if (text !== undefined) {
+            found.push({
+              file,
+              line,
+              scope,
+              id,
+              label,
+              keys: text,
+              inEditable,
+              palette,
+              effect: literal(property(node, "effect")),
+            });
+          }
         }
       }
     }
