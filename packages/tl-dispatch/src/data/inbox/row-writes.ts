@@ -158,6 +158,9 @@ export function useRowWrites({
   });
   // Upstream keeps a snoozed ask's moment only on the row, so the un-snooze keeps it for its Undo.
   const snoozes = useInboxWrites(AskSnoozeContext);
+  // A toast's Retry runs later: it retries the ask's newest press, not the one this render saw.
+  const latestSnoozes = useRef(snoozes);
+  latestSnoozes.current = snoozes;
   const snoozing = useRef(new Map<string, SnoozePress>());
   const sendSnooze = (askId: string, until: string | null, before: string | undefined) => {
     snoozing.current.set(askId, { until, before, seenOut: false });
@@ -177,7 +180,7 @@ export function useRowWrites({
           rest: write.error,
           retry: () => {
             snoozing.current.set(askId, { ...press, seenOut: false });
-            write.retry();
+            latestSnoozes.current.of(askId).retry();
           },
         });
       } else if (press.until === null && press.before !== undefined) {

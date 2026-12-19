@@ -40,4 +40,13 @@ describe("the Inbox page", () => {
     expect(bar.closest("section [data-inbox-phone-bar]")).not.toBeNull();
     expect(screen.getAllByRole("heading", { name: /^Inbox/ })).toHaveLength(1);
   });
+
+  test("with the New Inbox flag off, a wide page has one Inbox heading, upstream's own", async () => {
+    setWidth(1440);
+    answerReads(INBOX_READS, inboxReads());
+    mounted.push(renderApp(<InboxPage />, { client: signedInClient() }));
+    const heading = await screen.findByRole("heading", { level: 1, name: "Inbox" });
+    expect(heading.closest("[data-upstream-view]")).not.toBeNull();
+    expect(screen.getAllByRole("heading", { level: 1, name: "Inbox" })).toHaveLength(1);
+  });
 });

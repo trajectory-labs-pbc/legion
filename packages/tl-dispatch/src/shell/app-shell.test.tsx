@@ -7,11 +7,7 @@ import { http } from "msw";
 import { type ReactNode, useState } from "react";
 import { commandStore } from "@/commands/command-store";
 import { useFlags } from "@/stores/flags";
-import {
-  liveViewsSignedIn,
-  readRecents,
-  userPreferenceStorageKey,
-} from "@/upstream/data-hooks";
+import { liveViewsSignedIn, readRecents, userPreferenceStorageKey } from "@/upstream/data-hooks";
 import { appKeymap } from "@/upstream/keys";
 import { DOCUMENT_SCROLL_ATTRIBUTE, ShellNavigationButton } from "@/upstream/shell";
 import { renderApp } from "../../tests/app";
@@ -432,7 +428,9 @@ describe("AppShell", () => {
     // arrive. Today's issue page would preselect none, and the list would name the first, ZZ.
     await waitFor(() => {
       const form = document.body.querySelector<HTMLElement>('form[aria-label="Create issue"]');
-      return form !== null && within(form).queryByRole("button", { name: "Project AB · Alpha" }) !== null;
+      return (
+        form !== null && within(form).queryByRole("button", { name: "Project AB · Alpha" }) !== null
+      );
     });
   });
 

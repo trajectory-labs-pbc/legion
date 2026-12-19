@@ -587,8 +587,8 @@
     ],
     "commit": "119e7ee128b46f05186ff571f4fc7c8d293a314b",
     "sha256": "8188dcf634bdf12f645ddb18f3bca4aa24985a437bcf05bdce967f785843acaf",
-    "outcome": "closed",
-    "reason": "Upstream removed its InboxBar, View menu and assignee filter: one set of page controls in InboxBody draws search, sort, group and filters for every page. The new Inbox keeps its own bar and filters, so nothing is ported. InboxBody also marks the snooze, Assign to me and hand-on writes live after each commit, which the new Inbox's selection copies (useAskWritesLive)."
+    "outcome": "ported",
+    "reason": "The new Inbox's selection marks the live snooze, Assign to me and hand-on writes after each commit as InboxBody does (useAskWritesLive). InboxBody's one set of page controls, which replaces upstream's removed InboxBar, View menu and assignee filter, is not ported: the new Inbox keeps its own bar and filters."
   },
   {
     "file": "packages/dispatch/web/src/features/inbox/Inbox.tsx",
