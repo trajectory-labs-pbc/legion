@@ -154,7 +154,7 @@ class Decide(unittest.TestCase):
          head_runs([(7, "success")]), "stale", "ci-ok", None),
     ]
 
-    def run_decide(self, payload, read, runs=None, program=GATE):
+    def run_decide(self, payload, read, runs=None, program=GATE, extra_env=None):
         directory = Path(tempfile.mkdtemp(prefix="gate-decide-"))
         self.addCleanup(shutil.rmtree, directory, ignore_errors=True)
         (directory / "event.json").write_text(json.dumps(payload))
@@ -166,7 +166,8 @@ class Decide(unittest.TestCase):
                                  "--state", str(directory / "pr-state.json"), "--head-runs", str(directory / "head-runs.json"),
                                  "--out", str(directory / "record")],
                                 env={**os.environ, "GITHUB_OUTPUT": str(output), "GITHUB_RUN_ID": RUN_ID,
-                                     "GITHUB_RUN_ATTEMPT": "2", "GITHUB_STEP_SUMMARY": str(directory / "summary")},
+                                     "GITHUB_RUN_ATTEMPT": "2", "GITHUB_STEP_SUMMARY": str(directory / "summary"),
+                                     **(extra_env or {})},
                                 capture_output=True, text=True)
         record = json.loads((directory / "record/gate.json").read_text()) if result.returncode == 0 else None
         lines = dict(line.split("=", 1) for line in output.read_text().splitlines()) if output.exists() else {}
@@ -192,6 +193,17 @@ class Decide(unittest.TestCase):
         self.assertEqual((lines["decision"], lines["tests"], lines["check"]), ("test", "", "ci-ok"))
         result, record, lines = self.run_decide(event(), UNREAD)
         self.assertIs(record["read"], False)
+
+    def test_a_repository_that_tests_unapproved_heads(self):
+        # GATE_TESTS_UNAPPROVED=yes tests an unapproved head under the plain ci-ok and changes no
+        # other row: a draft is still a draft, and any other value keeps the approval gate.
+        on = {"GATE_TESTS_UNAPPROVED": "yes"}
+        _, _, lines = self.run_decide(event(), state(review="REVIEW_REQUIRED"), extra_env=on)
+        self.assertEqual((lines["decision"], lines["tests"], lines["check"]), ("test", "", "ci-ok"))
+        _, record, _ = self.run_decide(event(draft=True), state(review=None, draft=True), extra_env=on)
+        self.assertEqual(record["decision"], "draft")
+        _, record, _ = self.run_decide(event(), state(review=None), extra_env={"GATE_TESTS_UNAPPROVED": "no"})
+        self.assertEqual(record["decision"], "unapproved")
 
     def test_the_log_line_is_the_whole_record_and_comes_first(self):
         # GitHub deletes a re-run job's artifacts of the attempt before and keeps each attempt's

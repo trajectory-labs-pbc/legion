@@ -234,6 +234,10 @@ def decide(args):
     if not draft and not state.get("unread") and (kind == "held-label" or HELD_LABEL in state["labels"]):
         head_runs = read_head_runs(args.head_runs)
     decision, check, head, run, why = decide_run(kind, event_head, draft, state, head_runs)
+    if decision == "unapproved" and os.environ.get("GATE_TESTS_UNAPPROVED") == "yes":
+        decision, check, why = "test", CHECK, (f"{head} is the pull request's head and no hold stands; this "
+                                               "repository tests a head with no approving review "
+                                               "(GATE_TESTS_UNAPPROVED)")
     record = {"decision": decision, "check": check, "kind": kind, "head": head, "event_head": event_head, "run": run,
               "why": why, "read": not state.get("unread"), "run_id": os.environ.get("GITHUB_RUN_ID", ""),
               "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT", "")}
