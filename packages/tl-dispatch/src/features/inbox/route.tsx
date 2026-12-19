@@ -1,5 +1,4 @@
 import { prefetchOf } from "@/data/prefetch";
-import { lazyNamed } from "@/loading/lazy-named";
 import { Redirect } from "@/navigation/page-link";
 import { pageRoute } from "@/navigation/page-route";
 import { routes } from "@/navigation/routes";
@@ -7,8 +6,6 @@ import type { AppPage, PageLayout } from "@/shell/page-layout";
 import { inboxQuery } from "@/upstream/queries";
 // The home page draws at first paint (tests/layers.table.ts, EAGER).
 import { InboxPage } from "./page";
-
-const AnswersPage = lazyNamed(() => import("@/upstream/views/inbox/answers"), "AnswersPage");
 
 /** The Inbox fills the viewport while its reading pane shows, and its list meets the panel's
  *  edges; upstream's page pads itself. */
@@ -28,7 +25,11 @@ export const inbox = {
       layout: INBOX_LAYOUT,
       prefetch: () => [prefetchOf(inboxQuery())],
     }),
-    answers: pageRoute({ ...routes.inbox.answers, element: <AnswersPage /> }),
+    // The old Answers page is Done.
+    answers: pageRoute({
+      ...routes.inbox.answers,
+      element: <Redirect page={routes.inbox.home} search={{ show: "done" }} />,
+    }),
     // The old Replies page is the Inbox's reply rows.
     replies: pageRoute({
       ...routes.inbox.replies,
@@ -42,5 +43,5 @@ export const inbox = {
   },
   // The credentials folder holds the files no other page names: the machine login page and
   // Settings name theirs.
-  views: ["features/inbox/**", "features/answers/**", "features/credentials/**"],
+  views: ["features/inbox/**", "features/credentials/**"],
 } satisfies AppPage<typeof routes.inbox>;

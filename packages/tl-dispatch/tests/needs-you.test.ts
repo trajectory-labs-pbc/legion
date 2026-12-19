@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 
 import { sourceFiles } from "./source";
 
-// The Inbox count's reads follow upstream's needs-you count: tests/map/copies.json pins
-// `useNeedsYouCount` and `useCredentialRequests`, so a change to either fails there.
+// The Inbox count's reads follow upstream's Inbox number: tests/map/copies.json pins
+// `useInboxCount` and `useCredentialRequests`, so a change to either fails there.
 
 const scripts = sourceFiles().filter((file) => /\.[cm]?[jt]sx?$/.test(file.path));
 const naming = (pattern: RegExp) =>

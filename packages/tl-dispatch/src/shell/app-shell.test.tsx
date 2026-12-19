@@ -6,9 +6,12 @@ import { http } from "msw";
 import { type ReactNode, useState } from "react";
 import { commandStore } from "@/commands/command-store";
 import { useFlags } from "@/stores/flags";
-import { liveViewsOf, readRecents, userPreferenceStorageKey } from "@/upstream/data-hooks";
+import {
+  liveViewsSignedIn,
+  readRecents,
+  userPreferenceStorageKey,
+} from "@/upstream/data-hooks";
 import { appKeymap } from "@/upstream/keys";
-import { userAgentStateQuery } from "@/upstream/queries";
 import { DOCUMENT_SCROLL_ATTRIBUTE, ShellNavigationButton } from "@/upstream/shell";
 import { renderApp } from "../../tests/app";
 import { keyRegistrations } from "../../tests/key-registrations";
@@ -52,6 +55,8 @@ async function mount(
     inbox,
   }: { client?: QueryClient; move?: Move; inbox?: ReactNode } = {}
 ) {
+  // The sign-in gate tells the live views who is signed in; this test draws the shell alone.
+  liveViewsSignedIn(client, reader.login);
   const view = renderApp(
     <SignedInParts>
       <AppShell user={reader} />
@@ -497,20 +502,6 @@ describe("AppShell", () => {
     const view = await mount();
     expect(view.container.querySelector('[data-testid="margin-sheet"]')).not.toBeNull();
     expect(view.container.querySelector('[data-testid="error-boundary"]')).toBeNull();
-  });
-
-  test("SHL-13 the shell hands the live views the person's pins", async () => {
-    const client = signedInClient();
-    client.setQueryData(userAgentStateQuery().queryKey, {
-      pinned: { pinned_at: "2026-11-01T00:00:00Z", unread_replies: 0 },
-    });
-    await mount(undefined, { client });
-    // A draft written and then emptied leaves a view that only a pin keeps.
-    settle(() => {
-      liveViewsOf(client).setDraft("pinned", "Hi");
-      liveViewsOf(client).setDraft("pinned", "");
-    });
-    expect(Object.keys(window.__dispatchLiveViews?.views ?? {})).toEqual(["pinned"]);
   });
 
   test("SHL-15 the shell mounts its status corner", async () => {

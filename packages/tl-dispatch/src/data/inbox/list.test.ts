@@ -5,6 +5,7 @@ import { INBOX_ASKS, UNREAD_THREAD } from "../../../tests/inbox";
 import { agentRow, replyRow } from "../../../tests/upstream";
 import { reader } from "../../../tests/writes";
 import { groupShowsUrgency, type InboxListAddress, inboxList, NEEDS_YOU_GROUP_KEY } from "./list";
+import { listedRow } from "./row";
 
 const NOW = Date.parse("2026-11-25T12:00:00Z");
 const ask = (id: string, overrides: Partial<InboxRow>): InboxRow => ({
@@ -133,7 +134,7 @@ describe("the Inbox's search", () => {
       now: NOW,
       nameAgent: () => "the agent",
     }).groups.flatMap((group) =>
-      group.rows.map((row) => (row.kind === "ask" ? row.ask.id : row.thread.thread_id))
+      group.rows.map((row) => (row.kind === "ask" ? row.ask.id : listedRow(row).thread.thread_id))
     );
 
   test("INB-68 every typed word must match, in any order and any case; no text keeps every row", () => {

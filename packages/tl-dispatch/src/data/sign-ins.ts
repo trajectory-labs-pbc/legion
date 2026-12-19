@@ -5,6 +5,8 @@ import type { AuthenticatedUser } from "@/upstream/contract";
 import {
   draftStoresSignedIn,
   draftStoresSignedOut,
+  liveViewsSignedIn,
+  liveViewsSignedOut,
   SIGN_OUT_SETTLE_MS,
   SignInChannel,
   type UnsentChange,
@@ -56,9 +58,10 @@ export async function heldWritesOfGoneHolder(
 }
 
 /**
- * Tells the write store, the draft stores and the other tabs who the session names, once it
- * answered, and drops every read made for a person whose session ended. Gives the login the shell
- * may be drawn for: it is set only in the commit after the stores were told of them.
+ * Tells the write store, the live views, the draft stores and the other tabs who the session
+ * names, once it answered, and drops every read made for a person whose session ended. Gives the
+ * login the shell may be drawn for: it is set only in the commit after the stores were told of
+ * them.
  */
 export function useSignedInStores(session: Read<AuthenticatedUser>): string | undefined {
   const queryClient = useQueryClient();
@@ -69,7 +72,11 @@ export function useSignedInStores(session: Read<AuthenticatedUser>): string | un
   }, [queryClient, signedOut]);
   // Listens before the signed-in effect below, which can make the writes sign a person out.
   useEffect(
-    () => writesOf(queryClient).onSignedOut((person) => draftStoresSignedOut(queryClient, person)),
+    () =>
+      writesOf(queryClient).onSignedOut((person) => {
+        liveViewsSignedOut(queryClient, person);
+        draftStoresSignedOut(queryClient, person);
+      }),
     [queryClient]
   );
   const user = session.state === "ready" ? session.data : undefined;
@@ -79,6 +86,7 @@ export function useSignedInStores(session: Read<AuthenticatedUser>): string | un
   useEffect(() => {
     if (!known) return;
     writesOf(queryClient).signedIn(login);
+    liveViewsSignedIn(queryClient, login);
     draftStoresSignedIn(queryClient, login);
     signIns.signedIn(login ?? null);
     if (login !== undefined) setShellFor(login);

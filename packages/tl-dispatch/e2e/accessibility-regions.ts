@@ -135,7 +135,7 @@ const onInbox = {
 };
 // On a phone the Inbox draws upstream's own bar in place of the compact header (INB-391), so the
 // header and its drawer are read on another page of the shell.
-const onAnswers = { href: "/answers", ready: (page: Page) => [heading(page, "Answered by you")] };
+const onAgents = { href: "/agents", ready: (page: Page) => [heading(page, "Agents")] };
 const accountButton = (page: Page) => page.getByRole("button", ACCOUNT);
 async function signOutFromMenu(page: Page): Promise<void> {
   await accountButton(page).click();
@@ -216,9 +216,9 @@ export const regions: readonly Region[] = [
       await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
     },
   },
-  { ...onAnswers, name: "compact header", selector: `${SHELL} > header`, viewport: PHONE },
+  { ...onAgents, name: "compact header", selector: `${SHELL} > header`, viewport: PHONE },
   {
-    ...onAnswers,
+    ...onAgents,
     name: "navigation drawer",
     selector: '[role="dialog"]',
     viewport: PHONE,

@@ -2,6 +2,7 @@ import type { InboxListAddress } from "@/data/inbox/list";
 import {
   AGENT_ARTIFACT_PATH,
   AGENT_LIVE_PATH,
+  AGENT_WORKSPACE_PATH,
   ANSWERS_PATH,
   buildInboxPath,
   PERSON_PATH,
@@ -39,8 +40,8 @@ export function inboxHref(address: InboxListAddress): string {
  */
 export const routes = {
   inbox: {
-    // The key the old Replies address sets; the Inbox reads its other keys itself.
-    home: routePath({ path: "/", search: ["type"] }),
+    // The keys the old Replies and Answers addresses set; the Inbox reads its other keys itself.
+    home: routePath({ path: "/", search: ["type", "show"] }),
     answers: routePath({ path: ANSWERS_PATH }),
     replies: routePath({ path: "/replies" }),
     // An old address upstream keeps: it draws the Inbox, which reads nothing from it.
@@ -51,6 +52,7 @@ export const routes = {
     broadcasts: routePath({ path: "/agents/broadcasts" }),
     broadcast: routePath({ path: "/agents/broadcasts/:id" }),
     live: routePath({ path: AGENT_LIVE_PATH }),
+    workspace: routePath({ path: AGENT_WORKSPACE_PATH }),
     artifact: routePath({ path: AGENT_ARTIFACT_PATH }),
   },
   machines: {

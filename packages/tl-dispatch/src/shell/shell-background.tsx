@@ -1,4 +1,4 @@
-import { useAgentPinWrite, useLiveViewPins, usePinsMigration } from "@/data/agent-pins";
+import { useAgentPinWrite, usePinsMigration } from "@/data/agent-pins";
 import { useRecordRecents } from "@/data/recents";
 import { AgentRegistryPoller } from "@/upstream/shell";
 import { InboxDrawer } from "@/upstream/widgets/inbox-drawer";
@@ -16,7 +16,6 @@ export function ShellBackground({
   closeInboxDrawer: () => void;
 }) {
   useRecordRecents();
-  useLiveViewPins();
   usePinsMigration(login, useAgentPinWrite());
   return (
     <>

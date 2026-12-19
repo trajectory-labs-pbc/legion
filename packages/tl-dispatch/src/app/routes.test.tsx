@@ -11,7 +11,6 @@ import { routes } from "@/navigation/routes";
 import type { AppPage, PageLayout } from "@/shell/page-layout";
 import {
   buildInboxPath,
-  liveViewSessionOf,
   parseIssuePath,
   routeFillsViewport,
   routeHasMargin,
@@ -142,7 +141,6 @@ function upstreamLayout(pathname: string, search: string) {
     project: routeProjectOf(pathname),
     newIssuePageOnly: unknownToShell(pathname),
     inbox,
-    liveView: liveViewSessionOf(pathname),
   };
 }
 
@@ -156,7 +154,6 @@ function declaredLayout(pathname: string, search: string): ReturnType<typeof ups
     project: layout.project,
     newIssuePageOnly: layout.newIssuePageOnly ?? false,
     inbox: layout.inbox ?? false,
-    liveView: layout.liveView,
   };
 }
 
@@ -171,6 +168,7 @@ const ADDRESSES = [
   "/agents",
   "/agents/s-1/live",
   "/agents/s-1/live/",
+  "/agents/workspace",
   "/agents/broadcasts",
   "/agents/broadcasts/b-1",
   "/agents/s-1/artifacts/notes",

@@ -20,6 +20,7 @@ const SHELL_READS = [
   "/auth/whoami",
   "/api/v1/agents",
   "/api/v1/inbox",
+  "/api/v1/me/asks/waiting-count",
   "/api/v1/issues",
   "/api/v1/credential-requests",
   "/api/v1/me/agents/state",

@@ -1,21 +1,17 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import { api } from "@/upstream/api";
 import type { MyReplyRow, UserAgentState } from "@/upstream/contract";
 import {
-  type AskSnoozePress,
-  type AskSnoozeWrite,
-  dismissRefusalText,
+  AskSnoozeContext,
   dismissRow,
-  dismissStoppedText,
-  type InboxDismiss,
   type InboxDismissInput,
   inboxThreadRow,
   isSnoozed,
   storeAgentState,
-  useAskSnooze,
   useInboxDismiss,
+  useInboxWrites,
 } from "@/upstream/logic/inbox";
 import { myRepliesKey } from "@/upstream/queries";
 import {
@@ -48,12 +44,6 @@ export function noteLines(note: string): { line: string; rest: string | undefine
   const rest = cut === null ? undefined : note.slice(cut.index + cut[0].length).trim();
   return { line: line.replace(/\.$/, ""), rest: rest === "" ? undefined : rest };
 }
-
-/** A note's first sentence. */
-const firstSentence = (note: string) => {
-  const end = note.indexOf(". ");
-  return end === -1 ? note : note.slice(0, end + 1);
-};
 
 /** How a press that failed ended: refused, or unconfirmed where it ended stopped and Dispatch may
  *  have made it. Try again makes that press again under its key while Dispatch holds the key
@@ -100,53 +90,6 @@ function againUnderKey<V>(
   if (!write.again(press)) live(false);
 }
 
-/** One dismiss write's failure. Upstream's stopped note ends on a new write, so under a key
- *  Dispatch still holds it keeps its first sentence. */
-function dismissFailure(
-  write: InboxDismiss,
-  input: InboxDismissInput,
-  error: Error,
-  live: Live
-): RowWriteEnd {
-  const count = "rows" in input ? input.rows.length : 0;
-  const restore = input.restore === true;
-  return failedEnd(error, {
-    refused: dismissRefusalText(count, restore, error.message),
-    unconfirmed: (_stopped, held) => {
-      const note = dismissStoppedText(count, restore);
-      return held ? firstSentence(note) : note;
-    },
-    again: () => againUnderKey(write, input, live),
-    anew: () => {
-      live(true);
-      write.submit(input);
-    },
-  });
-}
-
-/** One snooze write's failure, an un-snooze's or its Undo's. */
-function snoozeFailure(
-  write: AskSnoozeWrite,
-  press: AskSnoozePress,
-  error: Error,
-  live: Live
-): RowWriteEnd {
-  const back = press.until === null;
-  return failedEnd(error, {
-    refused: refusedNote(back ? "un-snooze this ask" : "snooze this ask", error),
-    unconfirmed: (stopped) =>
-      stoppedWriteNote(back ? "the un-snooze" : "the snooze", "saved", {
-        method: back ? "DELETE" : "PUT",
-        stopped,
-      }),
-    again: () => againUnderKey(write, press, live),
-    anew: () => {
-      live(true);
-      write.submit(press.until, press.askId);
-    },
-  });
-}
-
 const MARK_READ_METHOD = "PUT";
 
 /** One row write: whether it applies to a row, and its press. */
@@ -163,74 +106,99 @@ export interface RowWrites {
   unsnooze: RowWrite;
 }
 
+/** A row key's un-snooze, or its Undo, until the Inbox's write of it ends. */
+interface SnoozePress {
+  readonly until: string | null;
+  /** The moment an un-snoozed ask was snoozed to, which its Undo snoozes it to again. */
+  readonly before: string | undefined;
+  /** Whether the write was seen out, so a render before it goes out does not end it. */
+  seenOut: boolean;
+}
+
+type RowsDismiss = Extract<InboxDismissInput, { rows: unknown }>;
+
 /**
- * The Inbox's row writes, each over upstream's hook, and mark read over upstream's request, which
- * no upstream hook sends. Each is `inline: true`, so it leaves the pending-writes indicator when it
- * ends, and `onEnd` says how each press ended. As upstream's pane head tells the list, `onLive`
- * hears a dismiss go out and end, and `onSnoozeLive` a snooze or un-snooze, so the selection reads
- * the row's move as the reader's own and keeps a snoozing row drawn.
+ * The Inbox's row writes: dismiss over upstream's hook, the un-snooze over the Inbox's own snooze
+ * writes (`InboxAskWrites`), and mark read over upstream's request, which no upstream hook sends.
+ * Each leaves the pending-writes indicator when it ends, and `onEnd` says how each press ended.
+ * `onLive` hears a dismiss go out and end, so the selection reads the row's move as the reader's
+ * own; the snooze writes say so themselves (`useReadingPaneSelection`).
  */
 export function useRowWrites({
   onEnd,
   onLive,
-  onSnoozeLive,
 }: {
   onEnd: (end: RowWriteEnd) => void;
   onLive: (id: string, live: boolean) => void;
-  onSnoozeLive: (askId: string, live: boolean) => void;
 }): RowWrites {
   const queryClient = useQueryClient();
-  // A restore takes no row out, so only a dismiss's rows are the reader's own move.
-  const dismissLive =
-    (input: InboxDismissInput): Live =>
-    (on) => {
-      if (input.restore !== true && "rows" in input) {
-        for (const named of input.rows) onLive(named.id, on);
-      }
-    };
-  const snoozeLive =
-    (askId: string): Live =>
-    (on) =>
-      onSnoozeLive(askId, on);
-  // One write for a dismiss and its Undo, a restore, whose success shows nothing.
+  // Upstream's dismiss settles a press by its rows' ids, so each press is kept by its first row.
+  const dismissing = useRef(new Map<string, RowsDismiss>());
+  const refused = useRef<RowsDismiss | undefined>(undefined);
   const dismissWrite = useInboxDismiss({
-    onSettled: (ids) => {
+    onSettled: (ids, wasRefused) => {
       for (const id of ids) onLive(id, false);
+      const first = ids[0];
+      const input = first === undefined ? undefined : dismissing.current.get(first);
+      if (first === undefined || input === undefined) return;
+      dismissing.current.delete(first);
+      if (wasRefused) refused.current = input;
+      else if (input.restore !== true) {
+        const back = { restore: true, rows: input.rows };
+        onEnd({ kind: "done", write: "dismiss", undo: () => sendDismiss(back) });
+      }
     },
-    onSucceeded: (input) => {
-      if (input.restore === true || !("rows" in input)) return;
-      const back = { restore: true, rows: input.rows };
-      onEnd({ kind: "done", write: "dismiss", undo: () => sendDismiss(back) });
-    },
-    onFailed: (input, error) =>
-      onEnd(dismissFailure(dismissWrite, input, error, dismissLive(input))),
   });
-  const sendDismiss = (input: InboxDismissInput) => {
-    dismissLive(input)(true);
+  const sendDismiss = (input: RowsDismiss) => {
+    const first = input.rows[0];
+    if (first === undefined) return;
+    dismissing.current.set(first.id, input);
+    // A restore takes no row out, so only a dismiss's rows are the reader's own move.
+    if (input.restore !== true) for (const row of input.rows) onLive(row.id, true);
     dismissWrite.submit(input);
   };
-  // One write for an un-snooze and its Undo, a snooze, whose success shows nothing. Each press
-  // names its ask, so the hook has none of its own. Upstream keeps a snoozed ask's moment only on
-  // the row, so the un-snooze keeps it for its Undo until it lands.
-  const snoozedUntil = useRef(new Map<string, string>());
-  const snoozeWrite = useAskSnooze("", {
-    onSucceeded: ({ askId, until }) => {
-      onSnoozeLive(askId, false);
-      if (until !== null) return;
-      const before = snoozedUntil.current.get(askId);
-      snoozedUntil.current.delete(askId);
-      if (before === undefined) return;
-      onEnd({ kind: "done", write: "unsnooze", undo: () => sendSnooze(askId, before) });
-    },
-    onFailed: (press, error) => {
-      onSnoozeLive(press.askId, false);
-      onEnd(snoozeFailure(snoozeWrite, press, error, snoozeLive(press.askId)));
-    },
+  // Upstream says a refused or stopped dismiss only in its `refusal`, set as the press settles.
+  const { refusal } = dismissWrite;
+  useEffect(() => {
+    const input = refused.current;
+    if (refusal === undefined || input === undefined) return;
+    refused.current = undefined;
+    onEnd({ kind: "refused", ...noteLines(refusal), retry: () => sendDismiss(input) });
   });
-  const sendSnooze = (askId: string, until: string | null) => {
-    onSnoozeLive(askId, true);
-    snoozeWrite.submit(until, askId);
+  // Upstream keeps a snoozed ask's moment only on the row, so the un-snooze keeps it for its Undo.
+  const snoozes = useInboxWrites(AskSnoozeContext);
+  const snoozing = useRef(new Map<string, SnoozePress>());
+  const sendSnooze = (askId: string, until: string | null, before: string | undefined) => {
+    snoozing.current.set(askId, { until, before, seenOut: false });
+    snoozes.of(askId).submit(until);
   };
+  useEffect(() => {
+    for (const [askId, press] of snoozing.current) {
+      if (snoozes.out.has(askId)) press.seenOut = true;
+      if (snoozes.out.has(askId) || !press.seenOut) continue;
+      snoozing.current.delete(askId);
+      const write = snoozes.of(askId);
+      if (write.failed) {
+        const what = press.until === null ? "un-snooze" : "snooze";
+        onEnd({
+          kind: "refused",
+          line: `Couldn't ${what} this ask`,
+          rest: write.error,
+          retry: () => {
+            snoozing.current.set(askId, { ...press, seenOut: false });
+            write.retry();
+          },
+        });
+      } else if (press.until === null && press.before !== undefined) {
+        const before = press.before;
+        onEnd({
+          kind: "done",
+          write: "unsnooze",
+          undo: () => sendSnooze(askId, before, undefined),
+        });
+      }
+    }
+  });
   // Upstream's mark read, local to `ThreadRowCard`: the press carries the row as it stood, and
   // an Agent row is read by its session's mark, any other row by its thread's (copies.json).
   const markReadWrite = useKeyedWrite<UserAgentState | undefined, MyReplyRow>({
@@ -289,9 +257,7 @@ export function useRowWrites({
       can: (row) => row.kind === "ask" && isSnoozed(row.ask),
       run: (row) => {
         if (row.kind !== "ask") return;
-        const until = row.ask.snoozed_until;
-        if (until !== null && until !== undefined) snoozedUntil.current.set(row.ask.id, until);
-        sendSnooze(row.ask.id, null);
+        sendSnooze(row.ask.id, null, row.ask.snoozed_until ?? undefined);
       },
     },
   };

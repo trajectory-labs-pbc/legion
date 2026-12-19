@@ -175,7 +175,7 @@ describe("a row dismiss", () => {
     expect(screen.queryByText("This item left your Inbox.")).toBeNull();
   });
 
-  test("INB-176 a late dismiss is pending in the indicator with no toast; stopped, it may have been made, and Try again keeps its key", async () => {
+  test("INB-176 a late dismiss is pending in the indicator with no toast; stopped, it may have been made, and Retry sends a new write", async () => {
     const dismissed = answerRoute<Answer>("POST", "/api/v1/me/inbox/dismiss");
     dismissed.mockRejectedValue(
       new NetworkError("/api/v1/me/inbox/dismiss", new TypeError("Failed to fetch"))
@@ -195,9 +195,9 @@ describe("a row dismiss", () => {
       await settle(async () => stop?.click());
       expect(openToasts()).toEqual([
         {
-          line: "It may have been made",
-          tooltip: "Dispatch has not confirmed the dismissal of 1 thread: it may have been made.",
-          action: "Try again",
+          line: "Dispatch has not confirmed the dismissal of 1 thread",
+          tooltip: "it may have been made. Dismissing it again sends a new write.",
+          action: "Retry",
         },
       ]);
       expect(indicator()).toBe("");
@@ -208,7 +208,7 @@ describe("a row dismiss", () => {
       await pressToastAction();
       await tick(0);
       await waitFor(() => keys().length > before);
-      expect(new Set(keys()).size).toBe(1);
+      expect(new Set(keys()).size).toBe(2);
     } finally {
       realClock();
     }

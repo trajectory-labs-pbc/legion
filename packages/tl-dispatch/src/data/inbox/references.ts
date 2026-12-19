@@ -1,4 +1,5 @@
 import {
+  answeredReferenceRoute,
   askIssueKey,
   buildDispatchReference,
   type InboxListRow,
@@ -6,8 +7,8 @@ import {
   outsideAskCard,
   ROW_ATTRIBUTE,
   ROW_SELECTOR,
+  ROW_SNOOZE_SELECTOR,
   rowId,
-  SNOOZE_SELECTOR,
   threadReferenceRoute,
 } from "@/upstream/logic/inbox";
 
@@ -19,6 +20,13 @@ export interface RowReferences {
 }
 
 export function rowReferences(row: InboxListRow): RowReferences {
+  if (row.kind === "answered") {
+    const route = answeredReferenceRoute(row.answered);
+    return {
+      reference: route === undefined ? undefined : buildDispatchReference(route),
+      issueKey: row.answered.entries[0].owner.issue?.key,
+    };
+  }
   if (row.kind === "ask") {
     const route = itemRoute("ask", row.ask, row.ask.document);
     return {
@@ -48,4 +56,4 @@ export const rowKeysReach: () => boolean = outsideAskCard;
 
 /** The Snooze of the pane's head, which `h` moves the focus to. */
 export const paneSnooze = (pane: HTMLElement | null): HTMLElement | null =>
-  pane?.querySelector<HTMLElement>(SNOOZE_SELECTOR) ?? null;
+  pane?.querySelector<HTMLElement>(ROW_SNOOZE_SELECTOR) ?? null;

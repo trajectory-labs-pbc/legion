@@ -4,6 +4,7 @@ import {
   type NavDestination,
   type NavName,
 } from "@/commands/destinations";
+import { useContext } from "react";
 import type { CommandIcon } from "@/commands/schema";
 import { totalUnreadReplies, unreadRepliesLabel } from "@/data/agent-pins";
 import type { ReadFault } from "@/data/read";
@@ -19,6 +20,7 @@ import {
 import { useAddress } from "@/navigation/hooks";
 import { pathUnder } from "@/navigation/path";
 import type { RoutePath } from "@/navigation/routes";
+import { AgentWorkspaceNavigation } from "@/upstream/shell";
 import { useInboxRowCount } from "./inbox-count";
 import { type PageLayout, useCurrentRoute } from "./page-layout";
 import type { RowCount } from "./row-count";
@@ -86,21 +88,19 @@ export interface SidebarAgent {
 export interface SidebarData {
   destinations: readonly SidebarDestination[];
   pinnedAgents: SectionRead<SidebarAgent>;
-  /** A live view is open: a pinned agent's link replaces it rather than stacking on it. */
+  /** An agent's view is open: a pinned agent's link replaces it rather than stacking on it. */
   inLiveView: boolean;
   pinnedIssues: SectionRead<SidebarItem>;
   projects: SectionRead<SidebarItem>;
 }
 
-/** What the page shows that a sidebar row can name: a live view, an issue, a project's own page. */
+/** What the page shows that a sidebar row can name: an issue, a project's own page. */
 export function openOf(layout: PageLayout): {
-  liveView: string | undefined;
   issue: string | undefined;
   project: string | undefined;
 } {
   // An issue's page belongs to its project, but the project's row stays unlit there.
   return {
-    liveView: layout.liveView,
     issue: layout.issue,
     project: layout.issue === undefined ? layout.project : undefined,
   };
@@ -110,6 +110,7 @@ export function openOf(layout: PageLayout): {
 export function useSidebarData(user: Pick<AuthenticatedUser, "kind">): SidebarData {
   const { pathname } = useAddress();
   const open = openOf(useCurrentRoute().route?.layout ?? {});
+  const liveView = useContext(AgentWorkspaceNavigation)?.activeSession ?? undefined;
   const counts: Partial<Record<NavName, RowCount>> = {
     inbox: useInboxRowCount(),
     agents: useAgentsRowCount(),
@@ -129,13 +130,13 @@ export function useSidebarData(user: Pick<AuthenticatedUser, "kind">): SidebarDa
     pinnedAgents: {
       rows: pinnedAgents?.map((agent) => ({
         ...agent,
-        selected: agent.sessionId === open.liveView,
+        selected: agent.sessionId === liveView,
       })),
       // The Agents row reads the same state, and its count's Retry reports a failure that can
       // clear; a refused state shows nothing in the sidebar.
       fault: undefined,
     },
-    inLiveView: open.liveView !== undefined,
+    inLiveView: liveView !== undefined,
     pinnedIssues: sectionOf(pinnedIssues, (pinned) => ({
       key: pinned.key,
       text: pinned.title,

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { useRegistryPolling } from "@/upstream/shell";
+import { useAgentRows } from "@/upstream/shell";
 
 import { renderApp } from "../../tests/app";
 import { answerShellReads, holdReads, holdShellReads, json, waitFor } from "../../tests/network";
@@ -31,12 +31,12 @@ function mount(children: ReactNode) {
 }
 
 describe("ShellBackground", () => {
-  test("SHL-9 a part that shows agents has the registry read", async () => {
+  test("SHL-9 a part that lists every agent has the registry read", async () => {
     const { asked } = answerShellReads((url) =>
       url.endsWith("/api/v1/agents") ? json([]) : undefined
     );
     function RegistryReader() {
-      useRegistryPolling(true);
+      useAgentRows();
       return null;
     }
     mount(<RegistryReader />);

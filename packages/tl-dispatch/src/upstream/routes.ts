@@ -2,10 +2,12 @@
 export {
   AGENT_ARTIFACT_PATH,
   AGENT_LIVE_PATH,
+  AGENT_WORKSPACE_PATH,
   ANSWERS_PATH,
-  buildInboxPath,
-  liveViewSessionOf,
   PERSON_PATH,
+} from "@upstream-dispatch/app-route-paths";
+export { buildInboxPath, parseInboxSearch } from "@upstream-dispatch/features/inbox/inbox-route";
+export {
   parseIssuePath,
   parseProjectPath,
   routeFillsViewport,
@@ -14,4 +16,3 @@ export {
   routeProjectOf,
   unknownToShell,
 } from "@upstream-dispatch/features/refs/page-routes";
-export { parseInboxSearch } from "@upstream-dispatch/features/refs/routes";

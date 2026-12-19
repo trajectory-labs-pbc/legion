@@ -87,7 +87,7 @@ export function useShellOverlays(
       routeProject === undefined
         ? undefined
         : closing(() => navigate(routes.project.documents, { params: { key: routeProject } })),
-    openAnswers: closing(() => navigate(routes.inbox.answers)),
+    openAnswers: closing(() => navigate(routes.inbox.home, { search: { show: "done" } })),
     // The page itself says when this deployment does not serve it.
     openMachineLogins: closing(() => navigate(routes["machine-login"].machine)),
     signOut: signOut && closing(signOut),
@@ -110,7 +110,7 @@ export function useShellOverlays(
             label: "Open or close Details",
             // Upstream's Details (`Margin.tsx`) takes the focus to its Close and gives it back.
             effect: "moves the reader",
-            run: closing(() => detailsDrawer.setOpen(!detailsDrawer.open)),
+            run: closing(() => detailsDrawer.setOpen(!detailsDrawer.open, "reader")),
           }
         : shell.marginBeside && shell.hasMargin
           ? { run: closing(() => preferences.setMarginHidden(!preferences.marginHidden)) }

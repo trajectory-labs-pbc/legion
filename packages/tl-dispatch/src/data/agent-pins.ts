@@ -5,8 +5,6 @@ import {
   useAgentPinWrite,
   useAgentText,
   useLiveViewState,
-  useLiveViews,
-  usePinnedAgents,
 } from "@/upstream/data-hooks";
 
 export {
@@ -17,22 +15,13 @@ export {
 
 export type PinWrite = (sessionId: string, pinned: boolean) => Promise<boolean>;
 
-/** Tells the live-view registry the whole pinned set, which the sidebar may not be on screen to say. */
-export function useLiveViewPins(): void {
-  const liveViews = useLiveViews();
-  const pinned = usePinnedAgents();
-  useEffect(() => {
-    liveViews.setPinned(pinned);
-  }, [liveViews, pinned]);
-}
-
 /** A pinned agent's name, its live view's state, and the way to unpin it. */
 export function usePinnedAgent(sessionId: string): {
   name: string;
   viewState: ReturnType<typeof useLiveViewState>;
   unpin: () => void;
 } {
-  const name = useAgentText().sessionText(sessionId, undefined);
+  const name = useAgentText(sessionId).sessionText(sessionId, undefined);
   const viewState = useLiveViewState(sessionId);
   const writePin = useAgentPinWrite();
   return { name, viewState, unpin: () => writePin(sessionId, false) };

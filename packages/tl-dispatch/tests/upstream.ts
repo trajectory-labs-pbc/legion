@@ -16,6 +16,7 @@ export { GrantsSection } from "@upstream-dispatch/features/credentials/GrantsSec
 export { DeliverySettingsForm } from "@upstream-dispatch/features/delivery/DeliverySettingsForm";
 export { answerDraft, setAnswerDraft } from "@upstream-dispatch/features/inbox/answer-drafts";
 export { isDecisionAsk } from "@upstream-dispatch/features/inbox/ask-decision";
+export { waitingOnYou } from "@upstream-dispatch/features/inbox/BlockedOnYou";
 export { createDraftStore, DRAFT_KEPT_UNITS } from "@upstream-dispatch/features/inbox/draft-store";
 export { issueAsk } from "@upstream-dispatch/features/inbox/inbox-fixture";
 export { UnreadDot } from "@upstream-dispatch/features/project/UnreadDot";

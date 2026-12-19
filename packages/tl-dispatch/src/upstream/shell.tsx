@@ -12,6 +12,14 @@ export const ShellNavigationButton = upstreamView(UpstreamShellNavigationButton)
 
 // Draws only portals, into a root that upstream's markdown clears.
 export { TextAskBlockCard } from "@upstream-dispatch/features/doc/AskBlockCard";
+export {
+  type AgentWorkspace,
+  useAgentWorkspace,
+} from "@upstream-dispatch/features/agent-view/agent-workspace";
+export {
+  clampColumnWidth,
+  DEFAULT_COLUMN_WIDTH,
+} from "@upstream-dispatch/features/agent-view/workspace-width";
 export { useInboxFillsViewport } from "@upstream-dispatch/features/inbox/fills-viewport";
 export { ISSUE_TAB_LABELS } from "@upstream-dispatch/features/issue/issue-tab-list";
 export { useIssuePageChoice } from "@upstream-dispatch/features/issue-page/choice";
@@ -26,6 +34,7 @@ export {
   MarginSlotProvider,
   useFillMarginSlot,
   useMarginDrawer,
+  useMarginDrawerState,
   useMarginDrawsSlot,
   useMarginSlotFill,
 } from "@upstream-dispatch/features/issue-page/margin-slot";
@@ -41,10 +50,15 @@ export { DEFAULT_MARGIN_WIDTH } from "@upstream-dispatch/features/margin/margin-
 // Draws nothing: it polls the registry of agents.
 export {
   AgentRegistryPoller,
-  useRegistryPolling,
+  useAgentRows,
 } from "@upstream-dispatch/features/refs/agent-registry";
 export { TextAskCard } from "@upstream-dispatch/features/refs/markdown-cards";
+export { isPlainClick } from "@upstream-dispatch/features/refs/picture-lightbox";
 export { NO_HOVER_PREVIEW_ATTRIBUTE } from "@upstream-dispatch/features/refs/ref-preview-card";
+export {
+  AgentWorkspaceNavigation,
+  useWorkspaceDocumentLinks,
+} from "@upstream-dispatch/features/refs/WorkspaceLink";
 export {
   NOTHING_PUBLISHED,
   type PublishedReferences,

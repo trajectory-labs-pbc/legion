@@ -1,15 +1,20 @@
-import { type ReactNode, type RefObject, useRef } from "react";
+import { type ReactNode, type RefObject, useRef, useState } from "react";
 import { PageFallback } from "@/loading/page-skeleton";
 import { useAddress } from "@/navigation/hooks";
+import { routes } from "@/navigation/routes";
 import { useInboxFillsWindow } from "@/parts/split-view";
 import { useFlag } from "@/stores/flags";
-import type { MarginDrawer } from "@/upstream/shell";
+import type { AgentWorkspace, MarginDrawer } from "@/upstream/shell";
 import {
+  clampColumnWidth,
+  DEFAULT_COLUMN_WIDTH,
   MD_VIEWPORT_QUERY,
   COMPACT_VIEWPORT_QUERY as UNDER_1280_QUERY,
+  useAgentWorkspace,
   useInboxFillsViewport,
   useKeyboardFit,
   useMediaQuery,
+  useWorkspaceDocumentLinks,
 } from "@/upstream/shell";
 import { IssueFrameFallback, IssuePageFallback } from "./page-fallbacks";
 import { useCurrentRoute } from "./page-layout";
@@ -38,10 +43,41 @@ export interface ShellLayout {
   hasMargin: boolean;
   onInbox: boolean;
   project: string | undefined;
-  liveView: string | undefined;
+  /** The agents' live views: the panes the address shows and the column of the open ones. */
+  workspace: AgentWorkspace;
+  agents: AgentColumn;
   /** The issue frame's Details drawer. */
   detailsDrawer: MarginDrawer | undefined;
   mainRef: RefObject<HTMLElement | null>;
+}
+
+/** The open agents' column beside the panes, or on a narrow screen the sheet the top bar opens. */
+export interface AgentColumn {
+  hidden: boolean;
+  setHidden: (hidden: boolean) => void;
+  width: number;
+  setWidth: (width: number) => void;
+  sheetOpen: boolean;
+  setSheetOpen: (open: boolean) => void;
+  sheetTrigger: RefObject<HTMLButtonElement | null>;
+}
+
+/** The column's width and fold, which last as long as the shell, and its sheet. */
+function useAgentColumn(workspace: AgentWorkspace, compact: boolean): AgentColumn {
+  const [hidden, setHidden] = useState(false);
+  const [width, setWidth] = useState<number>(DEFAULT_COLUMN_WIDTH);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const sheetTrigger = useRef<HTMLButtonElement>(null);
+  if (sheetOpen && (!workspace.shown || !compact)) setSheetOpen(false);
+  return {
+    hidden,
+    setHidden,
+    width,
+    setWidth: (next) => setWidth(clampColumnWidth(next)),
+    sheetOpen,
+    setSheetOpen,
+    sheetTrigger,
+  };
 }
 
 /**
@@ -58,7 +94,7 @@ export function pageFallbackOf(issueFrame: boolean, issue: string | undefined): 
  * The current page's layout on this viewport. It also fits main to the on-screen keyboard and
  * moves focus to main when another page opens.
  */
-export function useShellLayout(): ShellLayout {
+export function useShellLayout(login: string): ShellLayout {
   const { pathname } = useAddress();
   const { route, newIssuePage } = useCurrentRoute();
   const layout = route?.layout ?? {};
@@ -66,6 +102,10 @@ export function useShellLayout(): ShellLayout {
   const issueFrame = newIssuePage && layout.outlineFrame === true;
   const compact = !useMediaQuery(MD_VIEWPORT_QUERY);
   const marginBeside = !useMediaQuery(UNDER_1280_QUERY);
+  // Below 1280 px the workspace shows one pane, and its open agents in a sheet.
+  const workspace = useAgentWorkspace(login, !marginBeside);
+  useWorkspaceDocumentLinks(workspace.navigation);
+  const agents = useAgentColumn(workspace, !marginBeside);
   // Upstream's Inbox also fills it below the reading pane's width while the reader has a row open.
   const upstreamInboxFills = useInboxFillsViewport();
   const newInboxFills = useInboxFillsWindow();
@@ -76,7 +116,9 @@ export function useShellLayout(): ShellLayout {
     (layout.fillsViewport === "reading-pane" && (newInbox ? newInboxFills : upstreamInboxFills));
   const mainRef = useRef<HTMLElement | null>(null);
   useKeyboardFit(mainRef, fillsViewport);
-  useFocusMainOnPageChange(mainRef, pageIdentityOf(layout, pathname));
+  // Moving between agents in the workspace stays on one page.
+  const identityPath = workspace.shown ? routes.agents.workspace.path : pathname;
+  useFocusMainOnPageChange(mainRef, pageIdentityOf(layout, identityPath));
   return {
     pathname,
     preferences,
@@ -91,7 +133,8 @@ export function useShellLayout(): ShellLayout {
     hasMargin: layout.margin === true,
     onInbox: layout.inbox === true,
     project: layout.project,
-    liveView: layout.liveView,
+    workspace,
+    agents,
     detailsDrawer,
     mainRef,
   };

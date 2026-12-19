@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { usePlainHeadline } from "@/upstream/data-hooks";
-import type { InboxListRow } from "@/upstream/logic/inbox";
+import { EMPTY_CUT, type InboxListRow, WHOLE_TEXT } from "@/upstream/logic/inbox";
 import { type RowText, rowText } from "./row";
 
 /**
@@ -15,7 +15,9 @@ export function usePlainRowText(row: InboxListRow): RowText & { reads: ReactNode
   const { markdown } = text;
   const plain = usePlainHeadline(markdown.tree, markdown.markdown, {
     firstLine: true,
-    source: markdown.source,
+    ...(markdown.source === undefined ? {} : { source: markdown.source }),
+    // A thread's subject is the first line the server cut; an ask's question is whole.
+    taskComments: row.kind === "ask" ? WHOLE_TEXT : EMPTY_CUT,
   });
   const words = plain.text?.text;
   // An empty reading (a question that is only an image) stays empty: no syntax shows.

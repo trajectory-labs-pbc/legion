@@ -132,7 +132,6 @@ export function InboxRowKeys({
   beside,
   open,
   onWriteLive,
-  onSnoozeLive,
 }: {
   listRef: RefObject<HTMLElement | null>;
   paneRef: RefObject<HTMLElement | null>;
@@ -142,14 +141,11 @@ export function InboxRowKeys({
   open: (id: string) => void;
   /** Hears a row's dismiss go out and end, so its leaving is the reader's own move. */
   onWriteLive: (id: string, live: boolean) => void;
-  /** Hears a row's un-snooze go out and end, as the pane head's Snooze tells the list. */
-  onSnoozeLive: (askId: string, live: boolean) => void;
 }): null {
   const raise = usePageToasts();
   const writes = useRowWrites({
     onEnd: (end) => raise(rowWriteToast(end)),
     onLive: onWriteLive,
-    onSnoozeLive,
   });
   const inHand = (): RowInHand | undefined => {
     const active = document.activeElement;
