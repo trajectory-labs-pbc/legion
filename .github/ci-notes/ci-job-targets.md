@@ -74,6 +74,7 @@ Release and named runs are evidence for that workload, not full CI passes; runni
 ## The pull-request gate
 
 A pull request's run of ci.yaml runs its test jobs only on a head that asks to merge: one where an approving review stands and the merge window does not hold the pull request.
+In this fork the gate step sets `GATE_TESTS_UNAPPROVED: 'yes'`, so the `unapproved` row below never matches: each head that is not a draft and that the merge window does not hold is tested.
 `gate`, `targets`, `pr-title` and `ci-ok` run on every push; entering the merge queue still needs a full green run, and the merge group still runs every required test, so no check the merge relies on is weaker.
 It is two gates in one decision: the approval gate of INFRA-6469 (dispatch://INFRA-6469/ask/22e20d53-124b-4d57-930a-a5d3e84e8ab8, measured as 130,491 of the 330,821 runner-minutes a day of pull-request runs from 2026-12-10 to 12-16), and the merge window's hold of dispatch://INFRA-7964/spec#b-r-ci-gate, whose label `merge-window:held` Dispatch writes and whose switch it holds.
 

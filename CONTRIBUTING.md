@@ -23,6 +23,7 @@ The `AGENTS.md` at the root and beside most packages holds the rules for working
 
 - This fork does not wait for an approving review, as the item above says CI does: its pull requests seldom get one.
   The gate step of `.github/workflows/ci.yaml` sets `GATE_TESTS_UNAPPROVED: 'yes'`, so each push to a pull request that is not a draft and that the merge window does not hold runs its tests under the plain `ci-ok`.
+  Dispatch still takes no `ci-ok` run that started after `CIOKEvidenceEnd` (`packages/envoy/internal/contracts/ci_ok.go`) as a check's proof, so a Verification check of this repository names a test job, not `ci-ok`.
 
 - Start no whole `ci.yaml` run by hand to recover work a pull request skips or to test a head again.
   To check a target locally, run `bazel test` on its label with the target's required configuration, within the pod's limits.

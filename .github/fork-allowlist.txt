@@ -92,9 +92,12 @@ packages/dispatch/web/src/features/credentials/pending.ts
 
 # CI's gate tests a head with no approving review: no one but their author approves this
 # fork's pull requests, and the ruleset requires the plain ci-ok.
+.github/ci-notes/ci-job-targets.md
 .github/scripts/ci-targets/gate.py
 .github/scripts/ci-targets/gate.test.sh
 .github/workflows/ci.yaml
+.legion/roles/implementer.md
+.legion/roles/tester.md
 CONTRIBUTING.md
 
 # The review of each pull request with upstream's reviewer rules.

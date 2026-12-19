@@ -99,14 +99,14 @@ export function useAddress(): PageAddress {
   return useMemo(() => ({ pathname, search }), [pathname, search]);
 }
 
-/** The history entry the reader is at. A page's own replacement of its address that goes on
- *  with a following whose landing had ended is no page change for focus (upstream's AppShell). */
 /** The history entry the shell is at. */
 export interface PageEntry {
   key: string;
   continuesExpired: boolean;
 }
 
+/** The history entry the reader is at. A page's own replacement of its address that goes on
+ *  with a following whose landing had ended is no page change for focus (upstream's AppShell). */
 export function usePageEntry(): PageEntry {
   const location = useLocation();
   const replaced = useNavigationType() === NavigationType.Replace;
