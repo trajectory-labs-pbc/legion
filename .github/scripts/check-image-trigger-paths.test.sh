@@ -1217,7 +1217,7 @@ base_trigger "$root" ".github/workflows/image.yaml" "docker" ".github/workflows/
 run_check "$root"
 check "a deciding trigger that leaves out an input fails" "$(is "$status" 1)"
 check "  naming the trigger and the input" \
-  "$(contains "$out" ".github/workflows/base.yaml on.push.paths does not cover packages/app (docker/Dockerfile${colon}3): packages/app/[a-z/.]* and 2 more are built into .github/workflows/image.yaml's image")"
+  "$(contains "$out" ".github/workflows/base.yaml on.push.paths does not cover packages/app (docker/Dockerfile:3): packages/app/[a-z/.]* and 2 more are built into .github/workflows/image.yaml's image")"
 
 root=$(fixture base-trigger-other-job)
 base_workflow "$root" "**"

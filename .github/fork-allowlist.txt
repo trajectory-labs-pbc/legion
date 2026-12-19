@@ -25,6 +25,11 @@ registry.json
 .agents/skills/rebuilding-a-page/
 .agents/skills/ui-design-system/
 
+# Upstream's whole-tree checks leave out the fork's own packages and scripts, which the fork's
+# workflows test.
+bazel/test-inventory.sh
+packages/dispatch/web/scripts/census/groups/names.ts
+
 # The fork's checks.
 .github/fork-allowlist.txt
 .github/scripts/check-fork-allowlist.sh

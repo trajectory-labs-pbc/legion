@@ -34,6 +34,9 @@ import { git } from "../git";
 import { isParsed, parsedImports, type WrittenImport, writtenImports } from "../imports";
 
 const dispatchPackage = "packages/dispatch/";
+/** The fork's web app, outside the root workspaces, which reaches the harness by relative
+ *  path; no count reads it. */
+const forkApp = "packages/tl-dispatch/";
 const webSource = "packages/dispatch/web/src/";
 const harness = "packages/dispatch/e2e";
 const brokerClient = "packages/cipher-client/src";
@@ -124,6 +127,7 @@ function readImports(root: string, files: readonly string[]) {
   let brokerImports = 0;
   let filesRead = 0;
   for (const path of files) {
+    if (path.startsWith(forkApp)) continue;
     const outside = !path.startsWith(dispatchPackage);
     const production = isProductionSource(path);
     const inHarness = isIn(path, harness);
