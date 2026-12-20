@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
-import { openingOf, parseScript } from "@legion/ui/test/typescript";
+import { parseScript } from "@legion/ui/test/typescript";
 import ts from "typescript";
 import { pages } from "@/app/routes";
 import type { Page } from "@/navigation/page";
@@ -14,6 +14,7 @@ import {
   routeFile,
   tagName,
   upstreamAppFile,
+  upstreamRouteData,
   upstreamScripts,
 } from "./source";
 
@@ -52,54 +53,83 @@ function jsxText(source: ts.SourceFile, node: ts.Node): string {
   throw new Error(`${source.fileName}: a route element is not JSX: ${node.getText(source)}`);
 }
 
-/** Whitespace, or a JSX comment. */
-const isBlank = (child: ts.JsxChild): boolean =>
-  (ts.isJsxText(child) && child.text.trim() === "") ||
-  (ts.isJsxExpression(child) && child.expression === undefined);
+/** The fields of an entry of upstream's ROUTES the route map reads or may leave aside. */
+const ROUTE_FIELDS = new Set([
+  "id",
+  "paths",
+  "module",
+  "component",
+  "load",
+  "redirectTo",
+  "screen",
+]);
 
-/** Every `<Route>` of upstream's app, its path constants resolved. */
-export function upstreamRoutes(file = upstreamAppFile, text?: string): RouteEntry[] {
-  const source = parseScript(file, text);
-  const routes: RouteEntry[] = [];
-  const visit = (node: ts.Node): void => {
-    const opening = tagName(source, node) === "Route" ? openingOf(node) : undefined;
-    if (opening) {
-      let path: string | undefined;
-      let drawn: string | undefined;
-      for (const attribute of opening.attributes.properties) {
-        const name = ts.isJsxAttribute(attribute) ? attribute.name.getText(source) : "{...}";
-        if (!ts.isJsxAttribute(attribute) || !attribute.initializer) {
-          throw new Error(`${file}: a <Route> has ${name}, which the route map cannot hold`);
-        }
-        const value = attribute.initializer;
-        if (name === "path") {
-          path =
-            ts.isJsxExpression(value) && value.expression
-              ? stringValue(source, value.expression)
-              : stringValue(source, value as ts.StringLiteral);
-        } else if (name === "element") {
-          drawn = jsxText(source, value);
-        } else {
-          throw new Error(`${file}: a <Route> has ${name}, which the route map cannot hold`);
-        }
-      }
-      if (ts.isJsxElement(node) && node.children.some((child) => !isBlank(child))) {
-        throw new Error(`${file}: a <Route> has child routes, which the route map cannot hold`);
-      }
-      if (path === undefined || drawn === undefined) {
-        throw new Error(`${file}: a <Route> without a path or an element`);
-      }
-      routes.push({ path, element: drawn });
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
-  return routes;
+/** An expression without its `as const` and `satisfies` wrappers. */
+function bare(node: ts.Expression): ts.Expression {
+  if (ts.isAsExpression(node) || ts.isSatisfiesExpression(node)) return bare(node.expression);
+  return ts.isParenthesizedExpression(node) ? bare(node.expression) : node;
+}
+
+/** `jsx` in the form `canonical` gives. */
+function canonicalJsx(jsx: string): string {
+  const source = parseScript("element.tsx", `const element = ${jsx};`);
+  const [statement] = source.statements;
+  const value =
+    statement && ts.isVariableStatement(statement)
+      ? statement.declarationList.declarations[0]?.initializer
+      : undefined;
+  if (value === undefined) throw new Error(`cannot read ${jsx}`);
+  return canonical(value, source);
 }
 
 /**
- * Ways upstream's web app could route that `upstreamRoutes` would not read: a `useRoutes` call, a
- * child of `<Routes>` that is not a `<Route>`, or a `<Routes>` outside app.tsx.
+ * Every route of upstream's ROUTES, one per path: a page's element is its component, and a
+ * redirect's the `<Navigate>` its component draws (route-redirect.tsx).
+ */
+export function upstreamRoutes(file = upstreamRouteData, text?: string): RouteEntry[] {
+  const source = parseScript(file, text);
+  const list = constantOf(source, "ROUTES");
+  const entries = list && bare(list);
+  if (!entries || !ts.isArrayLiteralExpression(entries)) {
+    throw new Error(`${file}: ROUTES is not an array the route map can read`);
+  }
+  return entries.elements.flatMap((entry) => {
+    if (!ts.isObjectLiteralExpression(entry)) {
+      throw new Error(`${file}: a route is not an object: ${entry.getText(source).slice(0, 60)}`);
+    }
+    const fields = new Map<string, ts.Expression>();
+    for (const field of entry.properties) {
+      const name = ts.isSpreadAssignment(field) ? "{...}" : field.name.getText(source);
+      if (!ts.isPropertyAssignment(field) || !ROUTE_FIELDS.has(name)) {
+        throw new Error(`${file}: a route has ${name}, which the route map cannot hold`);
+      }
+      fields.set(name, field.initializer);
+    }
+    const paths = fields.get("paths");
+    const component = fields.get("component");
+    if (!paths || !ts.isArrayLiteralExpression(paths) || !component) {
+      throw new Error(`${file}: a route without paths or a component`);
+    }
+    const redirect = fields.get("redirectTo");
+    const element = canonicalJsx(
+      redirect === undefined
+        ? `<${stringValue(source, component)} />`
+        : `<Navigate replace to=${JSON.stringify(stringValue(source, redirect))} />`
+    );
+    return paths.elements.map((path) => ({ path: stringValue(source, path), element }));
+  });
+}
+
+/** Whether `node` is inside app.tsx's `DASHBOARD_ROUTES`, the routes it draws from ROUTES. */
+function inDashboardRoutes(source: ts.SourceFile, node: ts.Node): boolean {
+  const routes = constantOf(source, "DASHBOARD_ROUTES");
+  return routes !== undefined && node.pos >= routes.pos && node.end <= routes.end;
+}
+
+/**
+ * Ways upstream's web app could route that `upstreamRoutes` would not read: app.tsx's routes
+ * drawn from anything but ROUTES, or a `useRoutes` call, a `<Routes>` or a `<Route>` anywhere
+ * but those routes.
  */
 export function routingProblems(
   files: readonly { file: string; text: string }[] = upstreamScripts(UPSTREAM_WEB).map((file) => ({
@@ -111,27 +141,38 @@ export function routingProblems(
   for (const { file, text } of files) {
     const source = parseScript(file, text);
     const where = relative(UPSTREAM_WEB, file);
+    const app = file === upstreamAppFile;
+    if (app) {
+      const routes = constantOf(source, "DASHBOARD_ROUTES");
+      const [drawn] = routes && ts.isCallExpression(routes) ? routes.arguments : [];
+      if (
+        !drawn ||
+        !ts.isCallExpression(drawn) ||
+        drawn.expression.getText(source) !== "ROUTES.flatMap"
+      ) {
+        problems.push(
+          `${where}: DASHBOARD_ROUTES is not drawn from ROUTES, which the route map reads`
+        );
+      }
+    }
     const visit = (node: ts.Node): void => {
       if (
         ts.isCallExpression(node) &&
         ts.isIdentifier(node.expression) &&
-        node.expression.text === "useRoutes"
+        node.expression.text === "useRoutes" &&
+        !(
+          app &&
+          node.arguments.map((argument) => argument.getText(source)).join() === "DASHBOARD_ROUTES"
+        )
       ) {
         problems.push(`${where}: routes through useRoutes, which the route map does not read`);
       }
-      if (tagName(source, node) === "Routes") {
-        if (file !== upstreamAppFile) {
-          problems.push(`${where}: has a <Routes>, and the route map reads only app.tsx's`);
-        }
-        if (ts.isJsxElement(node)) {
-          for (const child of node.children) {
-            if (!isBlank(child) && tagName(source, child) !== "Route") {
-              problems.push(
-                `${where}: a child of <Routes> is not a <Route>: ${canonical(child, source).slice(0, 80)}`
-              );
-            }
-          }
-        }
+      const tag = tagName(source, node);
+      if (tag === "Routes") {
+        problems.push(`${where}: has a <Routes>, and the route map reads only ROUTES`);
+      }
+      if (tag === "Route" && !(app && inDashboardRoutes(source, node))) {
+        problems.push(`${where}: has a <Route> outside the routes app.tsx draws from ROUTES`);
       }
       ts.forEachChild(node, visit);
     };
@@ -235,10 +276,14 @@ function resolveHref(routes: readonly ForkRoute[], href: string): ForkRoute | un
  * `canonical` gives. A change to upstream's element reports the route.
  */
 export const OWN_ELEMENTS: Readonly<Record<string, { own: string; upstream: string }>> = {
+  "/answers": {
+    own: '< Redirect page = { routes . inbox . home } search = { { show : "done" } } / >',
+    upstream: '< Navigate replace to = "/?show=done" / >',
+  },
+  // Upstream's Inbox reads `type=reply` as its Comment and Message types (`parseInboxSearch`).
   "/replies": {
     own: '< Redirect page = { routes . inbox . home } search = { { type : "reply" } } / >',
-    upstream:
-      '< Navigate replace to = { buildInboxPath ( { filters : { type : [ "reply" ] } } ) } / >',
+    upstream: '< Navigate replace to = "/?type=comment%2Cmessage" / >',
   },
 };
 

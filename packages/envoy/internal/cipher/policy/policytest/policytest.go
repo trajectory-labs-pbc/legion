@@ -27,8 +27,9 @@ import (
 // Prefix is the namespace every Secret sits under.
 const Prefix = "example/agent-secrets/"
 
-// Secret is the namespace secret a session asks for as name (an environment-variable name such as
-// DEEL_API_KEY), tagged with owner and tier, holding value, on the agent-secrets key.
+// Secret is the namespace secret a session asks for as name (an uppercase name such as
+// DEEL_API_KEY, or a dotted name such as github.legion), tagged with owner and tier, holding
+// value, on the agent-secrets key.
 func Secret(name, owner, tier, value string) memory.Secret {
 	return memory.Secret{
 		Name:  ID(name),
@@ -98,9 +99,9 @@ func TypeSecret(name, owner, tier, secretType, value string) memory.Secret {
 // holding it: the policy reads and decodes each type secret's value (policy.Current), and refuses
 // one it cannot decode (policy.ReasonValueMalformed). A github-app value names App 123456 and a
 // private key made once for the test binary (fixtureAppKey), built at run time rather than written
-// here. A github-installations value holds a token of each account FixtureGitHubOwners names
-// (GitHubInstallationsValue). No field holds a credential. It panics for a type ParseValue reads no
-// value of, which is a test bug.
+// here. A github-app-kms value names App 123456 and FixtureKMSKeyVersion. A github-installations
+// value holds a token of each account FixtureGitHubOwners names (GitHubInstallationsValue). No
+// field holds a credential. It panics for a type ParseValue reads no value of, which is a test bug.
 func TypeValue(secretType string) string {
 	if secretType == policy.TypeGitHubInstallations {
 		return GitHubInstallationsValue()
@@ -110,6 +111,8 @@ func TypeValue(secretType string) string {
 	case policy.TypeGitHubApp:
 		fields["app_id"] = "123456"
 		fields["private_key"] = string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(fixtureAppKey())}))
+	case policy.TypeGitHubAppKMS:
+		fields["app_id"], fields["kms_key_version"] = "123456", FixtureKMSKeyVersion
 	case policy.TypeGoogleLogin:
 		fields["type"], fields["client_id"], fields["client_secret"], fields["refresh_token"] = "authorized_user", "client", "secret", "refresh"
 	case policy.TypeGoogleServiceAccount:
@@ -128,6 +131,9 @@ func TypeValue(secretType string) string {
 	}
 	return string(value)
 }
+
+// FixtureKMSKeyVersion is the Cloud KMS key version TypeValue's github-app-kms value names.
+const FixtureKMSKeyVersion = "projects/acme/locations/us-central1/keyRings/github-apps/cryptoKeys/widgets-app/cryptoKeyVersions/1"
 
 // GitHubInstallationsValue is a github-installations value as a minter outside the broker writes
 // one, at shapeVersion 1: for each account FixtureGitHubOwners names, acme and ada, its
@@ -257,8 +263,8 @@ func ProfiledCurrent(t testing.TB, store secretstore.Store, file string, service
 }
 
 // AppProfile is the profile that serves the github-app secret name by its own name, as the
-// broker serves every App it releases (policy.ReasonGitHubAppNoProfile refuses one no profile
-// names): a github block on the accounts TypeSecret's github-owners tag names
+// broker serves every uppercase App it releases (policy.ReasonGitHubAppByName refuses one no
+// profile names): a github block on the accounts TypeSecret's github-owners tag names
 // (FixtureGitHubOwners), with the metadata read GitHub gives every App, and no proxy block.
 func AppProfile(name string) string {
 	return `{"name": "` + name + `", "github": {"accounts": ["acme", "ada"], "permissions": {"metadata": "read"}}}`
@@ -296,6 +302,17 @@ func KindsFile(profiles ...string) string {
 // JSON list of kinds, after them on the line they end on.
 func KindsFileOf(kinds string, profiles ...string) string {
 	return `{"profiles": [` + strings.Join(profiles, ", ") + `], "kinds": ` + kinds + `}`
+}
+
+// Declaring is file, a profiles file's text as ProfilesFile, KindsFile and KindsFileOf write it,
+// one JSON object, with namespaces declared in its namespaces list, as a deployment declares the
+// namespaces that are its own and no person's.
+func Declaring(file string, namespaces ...string) string {
+	quoted := make([]string, len(namespaces))
+	for i, namespace := range namespaces {
+		quoted[i] = fmt.Sprintf("%q", namespace)
+	}
+	return `{"namespaces": [` + strings.Join(quoted, ", ") + `], ` + strings.TrimPrefix(file, "{")
 }
 
 // Proxied is s with a proxy tag naming kind (policy.TagProxy), which puts it behind Cipher's proxy

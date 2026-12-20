@@ -10,9 +10,11 @@ import {
   e2eAgentToken,
   sessionCookie,
 } from "../../dispatch/e2e/api";
+import { pickFromList } from "../../dispatch/e2e/filters";
 import { pendingWrites } from "../../dispatch/e2e/keyed-writes";
 import { type HeldPatches, holdIssuePatches } from "../../dispatch/e2e/pick-writes";
 import type { Traffic } from "../../dispatch/e2e/traffic";
+import { statusText } from "../../dispatch/web/src/features/project/board-model";
 import { deployedSettings, storageCookies } from "./modes";
 import { deployed, expect, runName } from "./test";
 
@@ -122,7 +124,7 @@ export async function heldStatusChange(
   // A page with an unsent write asks before it unloads.
   page.on("dialog", (dialog) => void dialog.accept());
   await page.goto(`/issues/${issue}`);
-  await page.getByLabel("Status").selectOption(HELD_STATUS);
+  await pickFromList(page.getByLabel("Status"), statusText(HELD_STATUS));
   await expect(pendingWrites(page)).toBeVisible();
   return { held, issue };
 }

@@ -129,6 +129,19 @@
   --color-blue-900: var(--color-sky-900);
   --color-blue-950: var(--color-sky-950);
 
+  /* Neutral is upstream's selection bar, the same in both schemes; here it is the slate scale. */
+  --color-neutral-50: var(--color-slate-50);
+  --color-neutral-100: var(--color-slate-100);
+  --color-neutral-200: var(--color-slate-200);
+  --color-neutral-300: var(--color-slate-300);
+  --color-neutral-400: var(--color-slate-400);
+  --color-neutral-500: var(--color-slate-500);
+  --color-neutral-600: var(--color-slate-600);
+  --color-neutral-700: var(--color-slate-700);
+  --color-neutral-800: var(--color-slate-800);
+  --color-neutral-900: var(--color-slate-900);
+  --color-neutral-950: var(--color-slate-950);
+
   /* A state's scale: its tint and border are the grounds, its own token the text, a dot or a
      bar. The theme swaps each token with the scheme, so the scale runs the other way in dark.
      Text under the pointer (900 in light, 300 in dark) is the token a step toward the foreground.
@@ -198,7 +211,7 @@
   --color-rose-700: color-mix(in oklab, var(--danger) var(--repaint-light), var(--danger-border));
   --color-rose-800: color-mix(
     in oklab,
-    color-mix(in oklab, var(--danger) 85%, var(--foreground)) var(--repaint-light),
+    color-mix(in oklab, var(--danger) 70%, var(--foreground)) var(--repaint-light),
     var(--danger-border)
   );
   --color-rose-900: color-mix(
@@ -358,12 +371,55 @@
     var(--color-slate-700) var(--repaint-light),
     var(--accent)
   );
-}
 
-/* A rail is dark in both schemes. In light its ground is the foreground, which slate-800 is one
-   faint step from, so an entry under the pointer takes slate-700 there. */
-.bg-slate-950 {
-  --color-slate-800: color-mix(in oklab, var(--color-slate-700) var(--repaint-light), var(--muted));
+  /* The rail is dark in both schemes. In light its ground is the foreground, which slate-800 is
+     one faint step from, so an entry under the pointer takes slate-700 there. */
+  --color-rail-raised: color-mix(
+    in oklab,
+    var(--color-slate-700) var(--repaint-light),
+    var(--muted)
+  );
+
+  /* The colours upstream's own rules read, which it declares as literals. */
+  --color-root-ink: var(--foreground);
+  --color-root-canvas: var(--background);
+  --color-prose-link: color-mix(in oklab, var(--foreground) 55%, var(--muted-foreground));
+  --color-editor-code-bg: var(--muted);
+  --color-editor-pre-bg: color-mix(in oklab, var(--foreground) var(--repaint-light), var(--card));
+  --color-editor-quote-line: var(--repaint-rule);
+  --color-editor-quote-ink: var(--muted-foreground);
+  --color-editor-table-head-bg: var(--muted);
+  --color-doc-active-mark: var(--primary);
+  --color-block-meta-ink: var(--muted-foreground);
+  --color-block-badge-ink: var(--muted-foreground);
+  --color-sheet-shadow: var(--shadow-tint);
+
+  /* The theme's `--primary` is upstream's primary ground; its hover is the theme button's 90%. */
+  --color-primary-hover: color-mix(in oklab, var(--primary) 90%, var(--background));
+
+  /* A script reads these off the root for a canvas or a collaborator, which parse no
+     `color-mix()`, so each names one hex token. */
+  --color-chart-axis: var(--track);
+  --color-chart-label: var(--muted-foreground);
+  --color-chart-split: var(--border);
+  --color-chart-outline: var(--card);
+  --color-series-1: var(--chart-3);
+  --color-series-2: var(--chart-1);
+  --color-series-3: var(--success);
+  --color-series-4: var(--chart-4);
+  --color-series-5: var(--danger);
+  --color-series-6: var(--warning);
+  --color-series-7: var(--success-faint);
+  --color-series-8: var(--chart-5);
+  --color-series-9: var(--danger-faint);
+  --color-series-10: var(--chart-2);
+  --color-series-placeholder: var(--track);
+  --color-presence-1: var(--chart-3);
+  --color-presence-2: var(--success);
+  --color-presence-3: var(--danger);
+  --color-presence-4: var(--warning);
+  --color-presence-5: var(--chart-1);
+  --color-presence-6: var(--chart-2);
 }
 
 /* The rules below repeat a selector of upstream's stylesheet that sets a blue literal. Each has
@@ -443,11 +499,14 @@
 /* The editor's corners take the nearest theme step, and a pill's (999px) the Badge's. The mark
    popover and its touch strip are drawn on the body, so their rules sit under `:root`. */
 .dispatch-doc .milkdown code,
-.dispatch-doc .dispatch-mark-pulse {
+.dispatch-doc .dispatch-mark-pulse,
+.dispatch-doc .proof-editor-menu [role="menuitem"] {
   border-radius: var(--radius-sm);
 }
 
 .dispatch-doc .milkdown pre,
+.dispatch-doc .proof-editor-menu-trigger,
+.dispatch-doc .proof-editor-menu,
 :root .mark-popover-actions button,
 :root .mark-popover-entry,
 :root .mark-popover-textarea {
@@ -474,6 +533,21 @@
   border-bottom-left-radius: 0;
 }
 
+/* The link box is drawn on the body, where the editor's own colours do not reach: a popover's. */
+:root .proof-link-box {
+  border-color: var(--input);
+  border-radius: var(--radius-lg);
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--shadow-popover);
+}
+
+:root .proof-link-box input,
+:root .proof-link-box button {
+  border-color: var(--input);
+  border-radius: var(--radius-sm);
+}
+
 .dispatch-doc .dispatch-action-bar,
 .dispatch-doc .dispatch-action-bar button:hover,
 :root .mark-mobile-strip-actions button,
@@ -484,8 +558,9 @@
   border-radius: var(--radius-badge);
 }
 
-/* The action bar floats over the document, as a popover does. */
-.dispatch-doc .dispatch-action-bar {
+/* The action bar and the block menu float over the document, as a popover does. */
+.dispatch-doc .dispatch-action-bar,
+.dispatch-doc .proof-editor-menu {
   box-shadow: var(--shadow-popover);
 }
 
@@ -559,13 +634,10 @@
   --tw-prose-td-borders: var(--border);
 }
 
-/* Upstream edges cards, dialogs, tables and buttons with slate-200 and, in dark, slate-800, which
+/* Upstream edges cards, dialogs, tables and buttons with `border-line`, slate-800 in dark, which
    is the muted fill there and faint on the panel. Each takes the theme's border, except while a
    hover or a focus border of its own applies. */
-[class~="dark:border-slate-800"]:not(
-  [class*="hover:border-"]:hover,
-  [class*="focus:border-"]:focus
-) {
+[class~="border-line"]:not([class*="hover:border-"]:hover, [class*="focus:border-"]:focus) {
   border-color: var(--border);
 }
 
@@ -576,16 +648,22 @@ button[class~="disabled:opacity-40"]:disabled {
   color: var(--faint-foreground);
 }
 
+/* Upstream inks its primary button with white, which the theme's light primary in dark would
+   swallow: it takes the theme's text on that ground. A status chip keeps upstream's white. */
+[class~="bg-primary"][class~="text-on-accent"] {
+  color: var(--primary-foreground);
+}
+
 /* Upstream's refused primary button is a strong grey, brighter in dark than the outlined button
    beside it. It takes the muted fill and text. */
-[class~="refused:bg-slate-300"]:is(:disabled, [aria-disabled="true"]) {
+[class~="refused:bg-line-strong"]:is(:disabled, [aria-disabled="true"]) {
   background-color: var(--muted);
   color: var(--muted-foreground);
 }
 
-/* A field upstream edges with the faint slate-200 (`borderDefault`, slate-800 in dark) takes the
-   theme's field edge, which holds 3:1 on the ground, except while a focus border of its own applies. */
-:is(input, textarea, select)[class~="border-slate-200"]:not([class*="focus:border-"]:focus) {
+/* A field upstream edges with the faint `border-line` (`borderDefault`) takes the theme's field
+   edge, which holds 3:1 on the ground, except while a focus border of its own applies. */
+:is(input, textarea, select)[class~="border-line"]:not([class*="focus:border-"]:focus) {
   border-color: var(--input);
 }
 
@@ -649,6 +727,16 @@ button[class~="disabled:opacity-40"]:disabled {
   border-bottom-left-radius: var(--radius-sm);
 }
 
+.rounded-l-\[7px\] {
+  border-top-left-radius: var(--radius-md);
+  border-bottom-left-radius: var(--radius-md);
+}
+
+.rounded-r-\[7px\] {
+  border-top-right-radius: var(--radius-md);
+  border-bottom-right-radius: var(--radius-md);
+}
+
 /* A corner the element sets at a width: there it outranks the rules above, as upstream's does. */
 @media (width < 901px) {
   .max-\[901px\]\:rounded-none {
@@ -700,15 +788,18 @@ button[class~="disabled:opacity-40"]:disabled {
   border-radius: var(--radius-md);
 }
 
-/* Upstream's shadows, by what casts them, not by their size. A menu, a popover, a toast or a
-   floating bar or button takes the theme's popover shadow. A dialog or a drawer takes the
-   dialog's: upstream's `shadow-2xl`, a modal `shadow-xl`, and the margin's and the contents'
-   sheets. A surface at rest casts none: a card keeps its edge, the waiting ask its ring and the
+/* Upstream's shadows, by what casts them, not by their size. A menu, a popover, a toast, a
+   floating bar or button, or a card marked on the issue map takes the theme's popover shadow. A
+   dialog or a drawer takes the dialog's: upstream's `shadow-2xl`, a modal `shadow-xl`, and the
+   margin's and the contents' sheets. A surface at rest casts none: a card keeps its edge, the waiting ask its ring and the
    stuck header its bottom line, in the theme's edge width. Nor does a switch's thumb. */
-:is(.shadow-lg, .shadow-xl, [class~="shadow-[0_12px_30px_rgba(28,25,23,0.18)]"]):not(
-  [aria-modal],
-  [class*=":shadow-"]
-) {
+:is(
+  .shadow-md,
+  .shadow-lg,
+  .shadow-xl,
+  [class~="shadow-[0_12px_30px_var(--color-menu-shadow)]"],
+  [class~="shadow-[0_6px_18px_var(--color-contents-shadow)]"]
+):not([aria-modal], [class*=":shadow-"]) {
   --tw-shadow: var(--shadow-popover);
 }
 
@@ -716,18 +807,18 @@ button[class~="disabled:opacity-40"]:disabled {
    sheet's rule below. */
 :is(
   .shadow-2xl,
-  [class~="shadow-[-12px_0_30px_rgba(28,25,23,0.14)]"],
-  [class~="shadow-[0_-8px_24px_rgba(15,23,42,0.08)]"],
-  [class~="shadow-[0_-10px_30px_rgba(0,0,0,0.2)]"]
+  [class~="shadow-[-12px_0_30px_var(--color-margin-shadow)]"],
+  [class~="shadow-[0_-8px_24px_var(--color-sheet-shadow)]"],
+  [class~="shadow-[0_-10px_30px_var(--color-contents-shadow)]"]
 ),
 .shadow-xl[aria-modal] {
   --tw-shadow: var(--shadow-dialog);
 }
 
 /* The composer that answers a waiting ask also carries the resting card's shadow: its ring wins. */
-:is(.shadow-sm, [class~="shadow-[0_2px_12px_rgba(28,25,23,0.07)]"]):not(
+:is(.shadow-sm, [class~="shadow-[0_2px_12px_var(--color-composer-shadow)]"]):not(
   [class*=":shadow-"],
-  [class~="shadow-[0_0_0_1px_var(--color-page-waiting),0_2px_12px_rgba(28,25,23,0.07)]"]
+  [class~="shadow-[0_0_0_1px_var(--color-page-waiting),0_2px_12px_var(--color-composer-shadow)]"]
 ),
 [role="switch"] .shadow-lg {
   --tw-shadow: initial;
@@ -753,12 +844,12 @@ button[class~="disabled:opacity-40"]:disabled {
   }
 }
 
-[class~="shadow-[0_0_0_1px_var(--color-page-waiting),0_2px_12px_rgba(28,25,23,0.07)]"] {
+[class~="shadow-[0_0_0_1px_var(--color-page-waiting),0_2px_12px_var(--color-composer-shadow)]"] {
   --tw-shadow: 0 0 0 var(--border-width) var(--warning);
 }
 
 [class~="shadow-[0_1px_0_var(--color-page-line)]"],
-[class~="shadow-[0_1px_0_var(--color-page-line),0_6px_14px_rgba(28,25,23,0.06)]"] {
+[class~="shadow-[0_1px_0_var(--color-page-line),0_6px_14px_var(--color-header-shadow)]"] {
   --tw-shadow: 0 var(--border-width) 0 var(--border);
 }
 
@@ -776,25 +867,22 @@ button[class~="disabled:opacity-40"]:disabled {
 
 /* A bordered card's left side takes the colour of its other three: the theme's edge, or, on a
    selected decision, the selection's, which its stripe's own colour then names. */
-.rounded-xl.border.border-l-4:not([class~="border-sky-500"]) {
+.rounded-xl.border.border-l-4:not([class~="border-accent"]) {
   border-left-color: var(--border);
 }
 
 /* The design rules let a colour here name only the theme's tokens, so the card redefines the
-   stripe's shades, and its children take them back: a pill inside keeps its own colour. */
+   stripe's token, and its children take it back: a pill inside keeps its own colour. */
 :root {
-  --repaint-amber-700: var(--color-amber-700);
-  --repaint-amber-400: var(--color-amber-400);
+  --repaint-warning-line: var(--color-warning-line);
 }
 
-.rounded-xl.border.border-l-4[class~="border-sky-500"][class~="border-l-amber-700"] {
-  --color-amber-700: var(--color-sky-500);
-  --color-amber-400: var(--color-sky-400);
+.rounded-xl.border.border-l-4[class~="border-accent"][class~="border-l-warning-line"] {
+  --color-warning-line: var(--accent);
 }
 
-.rounded-xl.border.border-l-4[class~="border-sky-500"][class~="border-l-amber-700"] > * {
-  --color-amber-700: var(--repaint-amber-700);
-  --color-amber-400: var(--repaint-amber-400);
+.rounded-xl.border.border-l-4[class~="border-accent"][class~="border-l-warning-line"] > * {
+  --color-warning-line: var(--repaint-warning-line);
 }
 
 /* The plan's and the verification's rows mark a step or a statement with a stripe too, which

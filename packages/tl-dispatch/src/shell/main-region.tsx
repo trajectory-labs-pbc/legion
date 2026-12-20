@@ -3,26 +3,21 @@ import { Suspense } from "react";
 import { PageRoutes } from "@/navigation/route-tree";
 import { ForkView } from "@/upstream/mark";
 import {
+  ChoiceSwapRange,
   DOCUMENT_SCROLL_ATTRIBUTE,
   ErrorBoundary,
   NO_HOVER_PREVIEW_ATTRIBUTE,
 } from "@/upstream/shell";
 import { MountedLiveViews } from "@/upstream/widgets/live-views";
 
+import { AgentsButton } from "./agents-button";
 import type { ShellLayout } from "./use-shell-layout";
 
 /** Main: the page outlet, and the live views that outlive the route that opened them. */
 export function MainRegion({ shell }: { shell: ShellLayout }) {
-  const {
-    fillsViewport,
-    flush,
-    issueFrame,
-    liveView,
-    mainRef,
-    pageFallback: Fallback,
-    pathname,
-  } = shell;
+  const { fillsViewport, flush, issueFrame, mainRef, pageFallback: Fallback, pathname } = shell;
   const { marginHidden, sidebarHidden } = shell.preferences;
+  const agentsCompact = !shell.marginBeside;
   // The page takes the width of the frame: no sidebar and no margin column beside it.
   const fullWidth = issueFrame || (sidebarHidden && !(shell.hasMargin && !marginHidden));
   return (
@@ -44,6 +39,7 @@ export function MainRegion({ shell }: { shell: ShellLayout }) {
       ref={mainRef}
       tabIndex={-1}
     >
+      <ChoiceSwapRange entry={shell.entry} frame={issueFrame} main={mainRef} />
       <ErrorBoundary region="this page" resetKey={pathname}>
         <ForkView>
           <Suspense fallback={<Fallback />}>
@@ -51,7 +47,23 @@ export function MainRegion({ shell }: { shell: ShellLayout }) {
           </Suspense>
         </ForkView>
       </ErrorBoundary>
-      <MountedLiveViews front={liveView ?? null} />
+      {/* Below 768 px the top bar holds this control. */}
+      {shell.workspace.shown && agentsCompact && !shell.compact ? (
+        <div className="flex shrink-0 justify-end">
+          <AgentsButton agents={shell.agents} />
+        </div>
+      ) : null}
+      <MountedLiveViews
+        collapsed={shell.agents.hidden}
+        compact={agentsCompact}
+        onCollapsedChange={shell.agents.setHidden}
+        onSheetClose={() => shell.agents.setSheetOpen(false)}
+        onWidthChange={shell.agents.setWidth}
+        sheetOpen={shell.agents.sheetOpen}
+        sheetTriggerRef={shell.agents.sheetTrigger}
+        width={shell.agents.width}
+        workspace={shell.workspace}
+      />
     </main>
   );
 }

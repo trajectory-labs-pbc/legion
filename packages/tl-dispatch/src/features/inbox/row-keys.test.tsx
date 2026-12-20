@@ -104,9 +104,10 @@ describe("the row copy keys, with no pane beside the list", () => {
     act(() => row(OTHER_ASK.question).focus());
     expect(await pressKey("Y", { shiftKey: true })).toBe(true);
     expect(await pressKey(".", { ctrlKey: true, code: "Period" })).toBe(true);
-    // Windows and Linux report the character with Shift; a Mac, with Cmd held, without it.
+    // Windows and Linux report the character with Shift; a Mac, with Cmd held, without it. The
+    // test runs away from a Mac, where $mod is Ctrl, so the Mac's report holds Ctrl here.
     expect(await pressKey("<", { ctrlKey: true, shiftKey: true, code: "Comma" })).toBe(true);
-    expect(await pressKey(",", { metaKey: true, shiftKey: true, code: "Comma" })).toBe(true);
+    expect(await pressKey(",", { ctrlKey: true, shiftKey: true, code: "Comma" })).toBe(true);
     // Cmd and comma alone is the browser's.
     expect(await pressKey(",", { metaKey: true, code: "Comma" })).toBe(false);
     expect(copied).toEqual([

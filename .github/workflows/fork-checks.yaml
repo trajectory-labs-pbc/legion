@@ -122,16 +122,17 @@ jobs:
         working-directory: packages/envoy
         env:
           GOPROXY: https://proxy.golang.org|direct
-      # Upstream's pgvector row in .github/ci-images.yaml, so the job follows upstream's pin. The
+      # Upstream's pgvector-textsearch row in .github/ci-images.yaml, the image upstream's browser
+      # jobs run (Dispatch's migrations need pg_textsearch), so the job follows upstream's pin. The
       # harness's own `docker run` fetches it: check-ci-images.sh cannot read an image this step
       # would pull by variable.
       - name: Name the Postgres image upstream's browser jobs run
         working-directory: .
         run: |
           registry=$(sed -n 's/^registry: //p' .github/ci-images.yaml)
-          digest=$(awk '/^ *tag: pgvector-/ { row = 1; next } row && /^ *digest:/ { print $2; exit }' .github/ci-images.yaml)
+          digest=$(awk '/^ *tag: pgvector-textsearch-/ { row = 1; next } row && /^ *digest:/ { print $2; exit }' .github/ci-images.yaml)
           if [ -z "$registry" ] || [ -z "$digest" ]; then
-            echo "::error file=.github/ci-images.yaml::no registry or pgvector digest" >&2
+            echo "::error file=.github/ci-images.yaml::no registry or pgvector-textsearch digest" >&2
             exit 1
           fi
           echo "DISPATCH_E2E_PG_IMAGE=$registry@$digest" >> "$GITHUB_ENV"

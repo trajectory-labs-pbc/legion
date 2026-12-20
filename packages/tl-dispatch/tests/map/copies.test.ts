@@ -19,15 +19,16 @@ import {
 } from "./copies";
 import { routeTargets } from "./source";
 
-const APP = "packages/dispatch/web/src/app.tsx";
-const appText = () => readFileSync(join(REPO_ROOT, APP), "utf8");
-const pin = (part: string) => {
-  const found = readPins().find((entry) => entry.file === APP && entry.part === part);
-  if (!found) throw new Error(`no pin for ${part}`);
+const TABLE = "packages/dispatch/web/src/route-table.tsx";
+const INBOX_PAGE = "packages/dispatch/web/src/inbox-page.tsx";
+const textOf = (file: string) => readFileSync(join(REPO_ROOT, file), "utf8");
+const pin = (file: string, part: string) => {
+  const found = readPins().find((entry) => entry.file === file && entry.part === part);
+  if (!found) throw new Error(`no pin for ${part} of ${file}`);
   return found;
 };
-const problemsWith = (text: string, part: string) =>
-  copyProblems([pin(part)], (file, name) => partText(file, name, text));
+const problemsWith = (file: string, text: string, part: string) =>
+  copyProblems([pin(file, part)], (pinned, name) => partText(pinned, name, text));
 
 describe("copied upstream code", () => {
   test("upstream has not changed a part this app copies", () => {
@@ -74,73 +75,78 @@ describe("copied upstream code", () => {
 
   test("an update pins the one part it names and leaves the others stale", () => {
     const stale = readPins()
-      .filter((entry) => entry.file === APP)
+      .filter((entry) => entry.file === TABLE)
       .slice(0, 2)
       .map((entry) => ({ ...entry, commit: "old", sha256: "0".repeat(64) }));
     const [first, second] = stale;
     if (!first || !second) throw new Error("fewer than two pins");
-    const pinned = repin(stale, APP, first.part, {}, partText, () => "new");
+    const pinned = repin(stale, TABLE, first.part, {}, partText, () => "new");
     expect(pinned).toEqual([
-      { ...first, commit: "new", sha256: hash(partText(APP, first.part) ?? "") },
+      { ...first, commit: "new", sha256: hash(partText(TABLE, first.part) ?? "") },
       second,
     ]);
     expect(copyProblems(pinned)).toHaveLength(1);
-    expect(() => repin(stale, APP, "NoSuchPart")).toThrow("no pin for NoSuchPart");
+    expect(() => repin(stale, TABLE, "NoSuchPart")).toThrow("no pin for NoSuchPart");
   });
 
   test("a reformat of upstream's file trips no pin", () => {
-    const reformatted = appText()
+    const reformatted = textOf(TABLE)
       .replace(/from "([^"]+)"/g, "from '$1'")
       .replace(/\n(const|function|export) /g, "\n// moved\n$1 ")
       .replace(/;\n/g, "\n")
       .replace(/\n/g, "\n  ")
       .replace(/\(\) =>\n\s*import/g, "() => import");
-    expect(reformatted).not.toEqual(appText());
-    const pins = readPins().filter((entry) => entry.file === APP);
+    expect(reformatted).not.toEqual(textOf(TABLE));
+    const pins = readPins().filter((entry) => entry.file === TABLE);
+    expect(pins.length).toBeGreaterThan(5);
     expect(copyProblems(pins, (file, part) => partText(file, part, reformatted))).toEqual([]);
   });
 
-  test("pins every name a route element of app.tsx refers to", () => {
+  test("pins every part a route's component refers to", () => {
     expect(unpinnedRouteTargets()).toEqual([]);
   });
 
   test("names a route target no pin covers", () => {
-    expect(unpinnedRouteTargets([], ["IssuePage"])).toEqual([
-      `${APP}: a route element refers to IssuePage, itself or through a part it names, which copies.json does not pin: add {"file": "${APP}", "part": "IssuePage", "copy": <the file of this app that holds its copy>} and run \`bun tests/map/copies.ts --update ${APP} IssuePage\``,
+    expect(unpinnedRouteTargets([], [{ file: TABLE, part: "ROUTE_LOADERS" }])).toEqual([
+      `${TABLE}: a route's component refers to ROUTE_LOADERS, itself or through a part it names, which copies.json does not pin: add {"file": "${TABLE}", "part": "ROUTE_LOADERS", "copy": <the file of this app that holds its copy>} and run \`bun tests/map/copies.ts --update ${TABLE} ROUTE_LOADERS\``,
     ]);
+    // A pin of the same part of another file does not cover it.
+    expect(
+      unpinnedRouteTargets([pin(INBOX_PAGE, "InboxPage")], [{ file: TABLE, part: "InboxPage" }])
+    ).toHaveLength(1);
   });
 
   test("an import a copied page's body draws is a route target, and moving it trips its pin", () => {
-    expect(routeTargets()).toContain("Inbox");
-    const moved = appText().replace(
+    expect(routeTargets()).toContainEqual({ file: INBOX_PAGE, part: "Inbox" });
+    const moved = textOf(INBOX_PAGE).replace(
       'import { Inbox } from "./features/inbox/Inbox"',
       'import { Inbox } from "./features/inbox/InboxV2"'
     );
-    expect(moved).not.toEqual(appText());
-    expect(problemsWith(moved, "InboxPage")).toEqual([]);
-    expect(problemsWith(moved, "Inbox")).toHaveLength(1);
+    expect(moved).not.toEqual(textOf(INBOX_PAGE));
+    expect(problemsWith(INBOX_PAGE, moved, "InboxPage")).toEqual([]);
+    expect(problemsWith(INBOX_PAGE, moved, "Inbox")).toHaveLength(1);
   });
 
   test("a type a copied page names is no route target", () => {
-    expect(routeTargets()).not.toContain("ReactNode");
+    expect(routeTargets().map((target) => target.part)).not.toContain("ReactNode");
   });
 
   test("a page's lazy that loads another module trips its pin", () => {
-    const moved = appText().replace(
+    const moved = textOf(TABLE).replace(
       '"./features/issue-page/IssuePage"',
       '"./features/issue-page/IssuePageV2"'
     );
-    expect(moved).not.toEqual(appText());
-    expect(problemsWith(moved, "IssuePage")).toHaveLength(1);
+    expect(moved).not.toEqual(textOf(TABLE));
+    expect(problemsWith(TABLE, moved, "ROUTE_LOADERS")).toHaveLength(1);
   });
 
   test("a route import from another module trips its pin", () => {
-    const moved = appText().replace(
+    const moved = textOf(TABLE).replace(
       'import { NotFoundPage } from "./features/shell/NotFoundPage"',
       'import { NotFoundPage } from "./features/shell/Missing"'
     );
-    expect(moved).not.toEqual(appText());
-    expect(problemsWith(moved, "NotFoundPage")).toHaveLength(1);
+    expect(moved).not.toEqual(textOf(TABLE));
+    expect(problemsWith(TABLE, moved, "NotFoundPage")).toHaveLength(1);
   });
 });
 

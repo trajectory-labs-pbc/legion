@@ -1,11 +1,20 @@
 // Upstream's Inbox logic, unchanged. Only src/data/inbox reads it, and no file of the Inbox, the
 // parts or the Inbox's data declares one of these names (tests/inbox-copies.test.ts).
 
-export { awaitsDecision, inboxThreadRow } from "@legion/contracts/dispatch-api-constants";
+export {
+  awaitsDecision,
+  INBOX_THREAD_TYPES,
+  inboxThreadRow,
+} from "@legion/contracts/dispatch-api-constants";
 export { SEARCH_QUERY_MAX } from "@legion/contracts/dispatch-tools-constants";
+export type { InboxThreadType } from "@upstream-dispatch/api/types";
 export { searchWords } from "@upstream-dispatch/features/agents/agent-search";
 export { storeAgentState } from "@upstream-dispatch/features/agents/unread";
 export type { CredentialRequests } from "@upstream-dispatch/features/credentials/pending";
+export {
+  AskAssignWritesContext,
+  AskAssignWritesProvider,
+} from "@upstream-dispatch/features/inbox/AssignToMe";
 export { answerAskInput } from "@upstream-dispatch/features/inbox/answer-ask";
 export {
   answerDraft,
@@ -27,6 +36,7 @@ export {
   markPendingAskThreadsOnIssue,
 } from "@upstream-dispatch/features/inbox/ask-thread-freshness";
 export { askUrgency, URGENCY_LABELS } from "@upstream-dispatch/features/inbox/ask-urgency";
+export { useInboxWrites } from "@upstream-dispatch/features/inbox/ask-writes";
 export type {
   DraftStore,
   NotKeptReason,
@@ -55,16 +65,13 @@ export {
   TYPE_LABELS,
 } from "@upstream-dispatch/features/inbox/grouping";
 export { GROUP_PAGE } from "@upstream-dispatch/features/inbox/InboxGroups";
+export type { InboxRoute } from "@upstream-dispatch/features/inbox/inbox-route";
 export { ROW_ATTRIBUTE, ROW_SELECTOR } from "@upstream-dispatch/features/inbox/inbox-row";
 export { matchesInboxSearch } from "@upstream-dispatch/features/inbox/inbox-search";
-export type {
-  InboxListRow,
-  InboxRowType,
-} from "@upstream-dispatch/features/inbox/list-row";
+export type { InboxListRow } from "@upstream-dispatch/features/inbox/list-row";
 export {
   askProject,
   askWaitingOnPerson,
-  INBOX_ROW_TYPES,
   rowAssignee,
   rowId,
   rowLastActivityAt,
@@ -86,14 +93,12 @@ export {
   useMarkAllRead,
 } from "@upstream-dispatch/features/inbox/mark-all";
 export { useMotionHold } from "@upstream-dispatch/features/inbox/motion-hold";
-export type {
-  AskPress,
-  OutstandingAnswerWriteOptions,
-} from "@upstream-dispatch/features/inbox/outstanding-answers";
 export {
-  answerOutstanding,
-  markAnswerOutstanding,
-  useOutstandingAnswerWrite,
+  AskAnswerWritesContext,
+  AskClarificationWritesContext,
+  AskDeclineWritesContext,
+  AskReplyWritesContext,
+  useOutstandingAnswerWrites,
 } from "@upstream-dispatch/features/inbox/outstanding-answers";
 export { invalidateOwnerReads } from "@upstream-dispatch/features/inbox/owner-reads";
 export {
@@ -112,7 +117,6 @@ export { usePaneSelection } from "@upstream-dispatch/features/inbox/pane-selecti
 export { useFoldedGroups } from "@upstream-dispatch/features/inbox/preferences";
 export {
   PANE_SCROLLER_SELECTOR,
-  SNOOZE_SELECTOR,
   useReadingViewLanding,
 } from "@upstream-dispatch/features/inbox/ReadingView";
 export {
@@ -123,6 +127,7 @@ export {
   setReplyDraft,
   useReplyDraft,
 } from "@upstream-dispatch/features/inbox/reply-drafts";
+export { ROW_SNOOZE_SELECTOR } from "@upstream-dispatch/features/inbox/SnoozeControl";
 export type { InboxSection } from "@upstream-dispatch/features/inbox/sections";
 export {
   EVERYONE_FILTER_VALUE,
@@ -144,21 +149,21 @@ export {
 } from "@upstream-dispatch/features/inbox/snooze";
 export { useAskAnswerForm } from "@upstream-dispatch/features/inbox/useAskAnswerForm";
 export type { AskHandOnWrite } from "@upstream-dispatch/features/inbox/useAskHandOn";
-export { useAskHandOn } from "@upstream-dispatch/features/inbox/useAskHandOn";
+export {
+  AskHandOnWritesContext,
+  useAskHandOn,
+  useAskHandOnWrites,
+} from "@upstream-dispatch/features/inbox/useAskHandOn";
 export type {
   AskSnoozeFailure,
   AskSnoozeManyWrite,
-  AskSnoozePress,
-  AskSnoozeWrite,
 } from "@upstream-dispatch/features/inbox/useAskSnooze";
 export {
-  useAskSnooze,
+  AskSnoozeContext,
+  AskSnoozeWritesProvider,
   useAskSnoozeMany,
 } from "@upstream-dispatch/features/inbox/useAskSnooze";
-export {
-  useInboxCount,
-  useUnreadThreadCount,
-} from "@upstream-dispatch/features/inbox/useInboxCount";
+export { useInboxCount } from "@upstream-dispatch/features/inbox/useInboxCount";
 export type {
   InboxDismiss,
   InboxDismissInput,
@@ -182,10 +187,9 @@ export {
   inboxWriteScope,
   inWriteScope,
   sameWriteScope,
-  scopeKinds,
 } from "@upstream-dispatch/features/inbox/write-scope";
 export { inheritedPriorityWords } from "@upstream-dispatch/features/issue/issue-priority";
-export type { InboxFilterField, InboxRoute } from "@upstream-dispatch/features/refs/page-routes";
+export type { InboxFilterField } from "@upstream-dispatch/features/refs/page-routes";
 export { INBOX_FILTER_FIELDS } from "@upstream-dispatch/features/refs/page-routes";
 export type { InboxGroupBy, InboxShow, InboxSort } from "@upstream-dispatch/features/refs/routes";
 export {
@@ -194,11 +198,11 @@ export {
   INBOX_PRIORITY_VALUES,
   INBOX_SHOWS,
   INBOX_SORTS,
-  INBOX_TYPE_VALUES,
   INBOX_URGENCY_VALUES,
   itemRoute,
   NO_FILTER_VALUE,
 } from "@upstream-dispatch/features/refs/routes";
+export { EMPTY_CUT, WHOLE_TEXT } from "@upstream-dispatch/features/refs/task-comments";
 export type { TextSource } from "@upstream-dispatch/features/refs/text-references";
 export {
   textSourceKind,
@@ -210,4 +214,4 @@ export {
   THREAD_ORDERS,
   useThreadOrder,
 } from "@upstream-dispatch/features/threads/thread-order";
-export { capSearchQuery } from "@upstream-dispatch/lib/query-param";
+export { capSearchQuery } from "@upstream-dispatch/lib/page-address";

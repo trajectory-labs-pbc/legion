@@ -3,7 +3,7 @@
 // test ID, so one test reads upstream's view and the fork's.
 import type { Disposable, Locator } from "@playwright/test";
 
-import { expandedState } from "../../../dispatch/e2e/settled";
+import { openDisplayMenu, shutDisplayMenu } from "../../../dispatch/e2e/filters";
 import { controlName } from "../../../dispatch/web/src/features/inbox/ask-name";
 import { expect, type Page } from "../test";
 import type { Seeded } from "./seed";
@@ -73,17 +73,8 @@ export async function focusPage(page: Page): Promise<void> {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 }
 
-const viewButton = (page: Page): Locator => page.getByRole("button", { exact: true, name: "View" });
-
-/** Opens the View menu, unless its button says it is open already, and answers it. */
-export async function openView(page: Page): Promise<Locator> {
-  const menu = page.getByRole("menu", { name: "View" });
-  if ((await expandedState("the View menu", viewButton(page))) === "shut") {
-    await viewButton(page).click();
-  }
-  await expect(menu).toHaveCount(1);
-  return menu;
-}
+/** Opens the View menu, unless it is open already, and answers it. */
+export const openView = (page: Page): Promise<Locator> => openDisplayMenu(page);
 
 /** Picks `choice` in the View menu's `section`. */
 export async function chooseView(page: Page, section: string, choice: string): Promise<void> {
@@ -91,10 +82,7 @@ export async function chooseView(page: Page, section: string, choice: string): P
   await menu.getByRole("group", { name: section }).getByRole("radio", { name: choice }).check();
 }
 
-export async function closeView(page: Page): Promise<void> {
-  await viewButton(page).click();
-  await expect(page.getByRole("menu", { name: "View" })).toHaveCount(0);
-}
+export const closeView = (page: Page): Promise<void> => shutDisplayMenu(page);
 
 /** The top of `locator`'s box, which must be drawn. */
 export async function topOf(locator: Locator): Promise<number> {
