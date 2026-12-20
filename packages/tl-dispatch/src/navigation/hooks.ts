@@ -1,7 +1,14 @@
 import { useMemo } from "react";
-import { useLocation, useMatch, useNavigate } from "react-router-dom";
+import {
+  NavigationType,
+  useLocation,
+  useMatch,
+  useNavigate,
+  useNavigationType,
+} from "react-router-dom";
 
 import type { InboxListAddress } from "@/data/inbox/list";
+import { continuesExpiredFollowing } from "@/upstream/routes";
 import { type PageAddress, type PageSearch, pageHref, type RoutePath } from "./page-route";
 import { isParamsOf, type ParamsProp, type PathParamName, type PathParams } from "./path";
 import { routerPath } from "./router-path";
@@ -67,6 +74,11 @@ export function useInboxAddress(): InboxListAddress {
   return useMemo(() => inboxAddress(search), [search]);
 }
 
+/** Whether the Inbox shows Done, which is upstream's whole Inbox under either flag. */
+export function useDoneShown(): boolean {
+  return useInboxAddress().show === "done";
+}
+
 /**
  * Narrows the Inbox to `next`, as upstream's does: in place of the history entry, so trying
  * filters leaves no trail for Back, and with the entry's state while the row stays the same.
@@ -85,4 +97,18 @@ export function useInboxFilter(): (next: InboxListAddress) => void {
 export function useAddress(): PageAddress {
   const { pathname, search } = useLocation();
   return useMemo(() => ({ pathname, search }), [pathname, search]);
+}
+
+/** The history entry the shell is at. */
+export interface PageEntry {
+  key: string;
+  continuesExpired: boolean;
+}
+
+/** The history entry the reader is at. A page's own replacement of its address that goes on
+ *  with a following whose landing had ended is no page change for focus (upstream's AppShell). */
+export function usePageEntry(): PageEntry {
+  const location = useLocation();
+  const replaced = useNavigationType() === NavigationType.Replace;
+  return { key: location.key, continuesExpired: replaced && continuesExpiredFollowing(location) };
 }

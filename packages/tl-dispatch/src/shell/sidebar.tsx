@@ -2,7 +2,7 @@ import { Count } from "@legion/ui/components/count";
 import { NavRow } from "@legion/ui/components/nav";
 import { textVariants } from "@legion/ui/lib/typography";
 import { cn } from "@legion/ui/lib/utils";
-import type { ReactNode } from "react";
+import { type MouseEvent, type ReactNode, useContext } from "react";
 import { navCommandName } from "@/commands/destinations";
 import { HotkeyTooltip, LabelIconButton, LabelTooltip } from "@/commands/hotkey-tooltip";
 import { PinnedIcon } from "@/commands/icons";
@@ -12,6 +12,7 @@ import { ReadFailure } from "@/data/read-failure";
 import type { AuthenticatedUser } from "@/data/session";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
+import { AgentWorkspaceNavigation, isPlainClick } from "@/upstream/shell";
 import { AgentName } from "@/upstream/widgets/agent-name";
 import { FoldSection } from "./fold-section";
 import { PeekButton } from "./peek-button";
@@ -34,8 +35,16 @@ function PinnedAgentRow({
   onNavigate: (() => void) | undefined;
   replace: boolean;
 }) {
-  const { name, viewState, unpin } = usePinnedAgent(agent.sessionId);
+  const { name, unpin } = usePinnedAgent(agent.sessionId);
   const unpinLabel = `Unpin ${name} from the sidebar`;
+  const workspace = useContext(AgentWorkspaceNavigation);
+  // A plain click opens the agent in the workspace's active pane, as upstream's link does.
+  const open = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (isPlainClick(event.nativeEvent) && workspace?.open(agent.sessionId, event.currentTarget)) {
+      event.preventDefault();
+    }
+    onNavigate?.();
+  };
   return (
     <li className="flex items-center gap-1">
       <NavRow
@@ -43,7 +52,7 @@ function PinnedAgentRow({
         className="min-w-0 flex-1"
         render={
           <PageLink
-            onClick={onNavigate}
+            onClick={open}
             page={routes.agents.live}
             params={{ sessionId: agent.sessionId }}
             replace={replace}
@@ -57,9 +66,6 @@ function PinnedAgentRow({
           storedTitle={undefined}
         />
         <Count title={unreadRepliesLabel(agent.unread)} value={agent.unread} />
-        <span className={textVariants({ className: "shrink-0", size: "caption", tone: "muted" })}>
-          {viewState}
-        </span>
       </NavRow>
       <LabelIconButton aria-pressed label={unpinLabel} onClick={unpin} side="right" size="icon-xs">
         <PinnedIcon aria-hidden className="fill-current" />
@@ -248,6 +254,11 @@ export function SidebarView({
           </ul>
         )}
       </SidebarSection>
+      {data.workspaceLink ? (
+        <NavRow render={<PageLink onClick={onNavigate} page={routes.agents.workspace} />}>
+          Agent workspace
+        </NavRow>
+      ) : null}
       <SidebarSection heading="Pinned" noun="pinned issues" read={data.pinnedIssues}>
         {(items) => <IssueRows items={items} onNavigate={onNavigate} />}
       </SidebarSection>

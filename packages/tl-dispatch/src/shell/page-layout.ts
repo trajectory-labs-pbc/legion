@@ -32,8 +32,6 @@ export interface PageLayout {
   readonly newIssuePageOnly?: boolean;
   /** The page is the Inbox, so the inbox drawer has nothing to add. */
   readonly inbox?: boolean;
-  /** The session whose live view the page brings to the front. */
-  readonly liveView?: string;
 }
 
 type Routes = typeof routes;

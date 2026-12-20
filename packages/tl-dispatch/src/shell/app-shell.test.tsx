@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import type { QueryClient } from "@tanstack/react-query";
+import { within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 import { type ReactNode, useState } from "react";
 import { commandStore } from "@/commands/command-store";
 import { useFlags } from "@/stores/flags";
-import { liveViewsOf, readRecents, userPreferenceStorageKey } from "@/upstream/data-hooks";
+import { liveViewsSignedIn, readRecents, userPreferenceStorageKey } from "@/upstream/data-hooks";
 import { appKeymap } from "@/upstream/keys";
-import { userAgentStateQuery } from "@/upstream/queries";
 import { DOCUMENT_SCROLL_ATTRIBUTE, ShellNavigationButton } from "@/upstream/shell";
 import { renderApp } from "../../tests/app";
 import { keyRegistrations } from "../../tests/key-registrations";
@@ -52,6 +52,8 @@ async function mount(
     inbox,
   }: { client?: QueryClient; move?: Move; inbox?: ReactNode } = {}
 ) {
+  // The sign-in gate tells the live views who is signed in; this test draws the shell alone.
+  liveViewsSignedIn(client, reader.login);
   const view = renderApp(
     <SignedInParts>
       <AppShell user={reader} />
@@ -422,13 +424,14 @@ describe("AppShell", () => {
     await mount("/issues/AB-1/threads");
     await issuePageArrives();
     settle(() => commandStore.run("global.create"));
-    const project = () =>
-      document.body.querySelector<HTMLSelectElement>('form[aria-label="Create issue"] select')
-        ?.value ?? "";
-    // The dialog's code loads when it first opens, and its select is empty until projects arrive.
-    await waitFor(() => project() !== "");
-    // Today's issue page would preselect none, and the select would show the first project, ZZ.
-    expect(project()).toBe("AB");
+    // The dialog's code loads when it first opens, and its list names no project until projects
+    // arrive. Today's issue page would preselect none, and the list would name the first, ZZ.
+    await waitFor(() => {
+      const form = document.body.querySelector<HTMLElement>('form[aria-label="Create issue"]');
+      return (
+        form !== null && within(form).queryByRole("button", { name: "Project AB · Alpha" }) !== null
+      );
+    });
   });
 
   test("SHL-45 on the Inbox on a phone, the page's own control takes the top bar's place while it is drawn, and opens the navigation", async () => {
@@ -492,25 +495,26 @@ describe("AppShell", () => {
     }
   );
 
+  test.each([
+    ["/", false],
+    ["/?show=done", true],
+  ])(
+    "SHL-48 with the new Inbox on at 1100 px, %s scrolls as one document: %p",
+    async (path, document) => {
+      // The new Inbox's split view fills the window from 1024 px; Done is upstream's whole
+      // Inbox, whose list scrolls with the window below 1280 px with no row open.
+      useFlags.getState().turn("new-inbox", true);
+      setWidth(1100);
+      const view = await mount(path, { inbox: <div /> });
+      expect(scrollsAsDocument(view.container)).toBe(document);
+    }
+  );
+
   // Each part's duty has its own test; these say only that the shell mounts the part.
   test("SHL-3 the shell gives its pages their contexts: the margin draws in them", async () => {
     const view = await mount();
     expect(view.container.querySelector('[data-testid="margin-sheet"]')).not.toBeNull();
     expect(view.container.querySelector('[data-testid="error-boundary"]')).toBeNull();
-  });
-
-  test("SHL-13 the shell hands the live views the person's pins", async () => {
-    const client = signedInClient();
-    client.setQueryData(userAgentStateQuery().queryKey, {
-      pinned: { pinned_at: "2026-11-01T00:00:00Z", unread_replies: 0 },
-    });
-    await mount(undefined, { client });
-    // A draft written and then emptied leaves a view that only a pin keeps.
-    settle(() => {
-      liveViewsOf(client).setDraft("pinned", "Hi");
-      liveViewsOf(client).setDraft("pinned", "");
-    });
-    expect(Object.keys(window.__dispatchLiveViews?.views ?? {})).toEqual(["pinned"]);
   });
 
   test("SHL-15 the shell mounts its status corner", async () => {

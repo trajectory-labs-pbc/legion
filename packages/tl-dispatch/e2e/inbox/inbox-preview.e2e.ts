@@ -30,6 +30,14 @@ async function keep(page: Page, testInfo: TestInfo, name: string) {
 
 const newView = (page: Page) => page.getByRole("navigation", { name: "Inbox views" });
 
+/** The row whose words match `words`: the pane's Snooze is a button named after its ask too. */
+const rowNamed = (page: Page, words: RegExp) =>
+  main(page).locator('[data-slot="list-row-content"]').filter({ hasText: words });
+
+/** `words` as the pane shows them: its Snooze names the ask in a hidden label too. */
+const shown = (scope: Locator, words: RegExp) =>
+  scope.getByText(words).filter({ visible: true }).first();
+
 /** The palette's Actions, after typing `words` into its search. */
 async function paletteActions(page: Page, words: string) {
   await page.keyboard.press("Control+k");
@@ -94,10 +102,10 @@ test("the New Inbox flag turns the new Inbox on, which stays after a reload, and
   // From 1024 px the first row is selected at once, and a click shows another in the reading pane.
   const pane = page.getByRole("complementary", { name: "Reading pane" });
   await expect(main(page).locator('[aria-current="true"]')).toHaveCount(1);
-  const migration = main(page).getByRole("button", { name: /Migration notes/ });
+  const migration = rowNamed(page, /Migration notes/);
   await migration.click();
   await expect(migration).toHaveAttribute("aria-current", "true");
-  await expect(pane.getByText(/Who reviews the migration notes\?/).first()).toBeVisible();
+  await expect(shown(pane, /Who reviews the migration notes\?/)).toBeVisible();
   if (credential)
     await expect(
       main(page)
@@ -114,10 +122,8 @@ test("the New Inbox flag turns the new Inbox on, which stays after a reload, and
     await expect(sidebar.getByRole("link", { name: /^Agents/ })).toBeVisible();
     await sidebar.getByRole("link", { name: /^Agents/ }).click({ trial: true });
     await expect(pane).toBeVisible();
-    await main(page)
-      .getByRole("button", { name: /Which release path/ })
-      .click();
-    await expect(pane.getByText(/Which release path for the train\?/).first()).toBeVisible();
+    await rowNamed(page, /Which release path/).click();
+    await expect(shown(pane, /Which release path for the train\?/)).toBeVisible();
     await migration.click();
   }
   await page.setViewportSize({ height: 900, width: 1440 });
@@ -226,10 +232,9 @@ test("the new Inbox's j, k and arrows move the pane's row from 1024 px, and the 
   await page.setViewportSize({ height: 900, width: 1440 });
   await inbox.open();
   await expect(newView(page)).toBeVisible();
-  const rowNamed = (words: RegExp) => main(page).getByRole("button", { name: words });
-  const week = rowNamed(/Which week freezes the branch/);
-  const runner = rowNamed(/Which runner builds the image/);
-  const region = rowNamed(/Which region takes the first wave/);
+  const week = rowNamed(page, /Which week freezes the branch/);
+  const runner = rowNamed(page, /Which runner builds the image/);
+  const region = rowNamed(page, /Which region takes the first wave/);
   await expect(week).toHaveAttribute("aria-current", "true");
 
   // Beside the pane, j and k move the pane's row and its address, and the focus stays put.
@@ -285,10 +290,8 @@ test("below 1024 px a row is read in the list's place, under a way back to it, a
   await inbox.ask("withOptions", "Which runner builds the image?");
   await turnOnNewInbox(page);
   const inPlace = page.getByRole("region", { name: "Reading pane" });
-  const rowOf = (text: RegExp) =>
-    main(page).locator('[data-slot="list-row-content"]').filter({ hasText: text });
-  const runner = () => rowOf(/Which runner builds the image/);
-  const region = () => rowOf(/Which region takes the first wave/);
+  const runner = () => rowNamed(page, /Which runner builds the image/);
+  const region = () => rowNamed(page, /Which region takes the first wave/);
   const back = inPlace.getByRole("button", { name: "Back to the Inbox list" });
 
   // A phone: the row takes the list's place, and the address names it.

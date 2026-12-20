@@ -33,8 +33,8 @@ Pinned by name: none.
 | --- | --- | --- | --- | --- |
 | INB-1 | Routes and URL | `/` opens the Inbox page. | | |
 | INB-2 | Routes and URL | `/credentials/<anything>` opens the Inbox page too (an address kept from the deleted credential record page); `/credentials/machine` is its own page and wins over that splat. | | |
-| INB-3 | Routes and URL | `/replies` replaces itself with `/?type=reply` (the old Replies page is the Inbox's Reply rows). | | |
-| INB-4 | Routes and URL | `/answers` opens the Answered by you page. | | |
+| INB-3 | Routes and URL | `/replies` replaces itself with `/?type=comment,message` (the old Replies page is the Inbox's comment and message rows). | | |
+| INB-4 | Routes and URL | `/answers` replaces itself with `/?show=done`, the Inbox's Done. | | |
 | INB-5 | Routes and URL | `?item=<id>` selects that row and shows it in the reading pane; the id is an ask id, `reply:<thread id>` or `agent:<thread id>`. | | |
 | INB-6 | Routes and URL | An `?item=` the list does not hold selects the first row and rewrites the address to it. | | |
 | INB-7 | Routes and URL | An `?item=` that names a row in the folded Later band opens that band and selects the row. | | |
@@ -44,13 +44,13 @@ Pinned by name: none.
 | INB-11 | Routes and URL | `?section=needs-you` keeps only asks waiting on a person, not snoozed, and hides thread rows. | | |
 | INB-12 | Routes and URL | `?q=<text>` is the search box's text; the list filters by the first 1000 characters, while the box shows the address as it is. | | |
 | INB-13 | Routes and URL | No `?assignee=` means the reader's own list; repeated `?assignee=<email>` lists those people; `?assignee=everyone` lists everyone; `?assignee=unassigned` lists what nobody holds. Values are trimmed, lowercased and de-duplicated. | | |
-| INB-14 | Routes and URL | `?show=dismissed` shows the Dismissed view; absent is the Inbox. | | |
+| INB-14 | Routes and URL | `?show=done` shows Done; absent is the Inbox. | | |
 | INB-15 | Routes and URL | `?sort=` takes `priority`, `urgency`, `type`, `project` or `assignee`; `newest` is the default and is left out. | | |
 | INB-16 | Routes and URL | `?group=` takes `urgency`, `type`, `project`, `assignee`, `waiting-on` or `none`; `priority` is the default and is left out. | changed | The default is the spec's grouping of R3, "Needs you" first. A link with no `?group=` shows it, and `?group=priority` shows upstream's Priority bands. |
 | INB-17 | Routes and URL | `?priority=`, `?urgency=`, `?type=` and `?project=` are comma lists; repeated parameters also read; unknown values are dropped (project takes any word); an empty field is left out. | | |
 | INB-18 | Routes and URL | Every filter, sort, group, show and search change replaces the history entry instead of pushing one. The agent chip's clear is the exception: it is a link with no `replace`, so it pushes an entry. | | |
 | INB-19 | Routes and URL | A plain `/` is the Inbox as it opens: every field at its default is absent from the address. | | |
-| INB-20 | Routes and URL | Answered by you rows link to each ask's own page (`row.ref`); owner links use the owner's page. | | |
+| INB-20 | Routes and URL | A Done row's owner link opens the owner's page; the reading pane's Open page opens the ask's own page (`row.ref`). | | |
 | INB-329 | Routes and URL | `?item=` naming a thread row whose read lands after the asks' selects that row, not the first. While a pointer moves over the list, it keeps that row until the pointer settles, and then selects it. Below 1280 px, a reload onto such a row opens it, with its way back. | | |
 
 ## 2. Page frame, title and counts

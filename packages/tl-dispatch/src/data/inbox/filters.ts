@@ -7,7 +7,7 @@ import {
   EVERYONE_FILTER_VALUE,
   filterCounts,
   INBOX_PRIORITY_VALUES,
-  INBOX_TYPE_VALUES,
+  INBOX_THREAD_TYPES,
   INBOX_URGENCY_VALUES,
   type InboxFilterField,
   type InboxListRow,
@@ -97,7 +97,7 @@ export const inboxPickerFilters = (
   viewer: string,
   people: readonly string[] = []
 ): InboxPickerFilter[] => [
-  fieldFilter("type", viewer, () => INBOX_TYPE_VALUES),
+  fieldFilter("type", viewer, () => INBOX_THREAD_TYPES),
   fieldFilter("priority", viewer, () => INBOX_PRIORITY_VALUES),
   fieldFilter("urgency", viewer, () => INBOX_URGENCY_VALUES),
   fieldFilter("project", viewer, (rows) => projects(rows, viewer)),

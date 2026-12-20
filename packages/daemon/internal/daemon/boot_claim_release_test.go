@@ -12,6 +12,7 @@ import (
 
 	"github.com/sjawhar/legion/daemon/internal/claim"
 	"github.com/sjawhar/legion/daemon/internal/dispatch"
+	"github.com/sjawhar/legion/daemon/internal/dispatch/dispatchtest"
 	"github.com/sjawhar/legion/daemon/internal/ghrepo"
 	"github.com/sjawhar/legion/daemon/internal/intake"
 	"github.com/sjawhar/legion/daemon/internal/phase"
@@ -116,6 +117,12 @@ func (d *bootClaimDispatch) ListIssues(context.Context, string, []string) ([]dis
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return slices.Clone(d.listing), nil
+}
+
+func (d *bootClaimDispatch) ListChildren(_ context.Context, parent string) ([]dispatch.IssueSummary, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return childrenIn(d.listing, parent), nil
 }
 
 func (d *bootClaimDispatch) IssueRow(_ context.Context, key string) (dispatch.Issue, error) {
@@ -223,6 +230,14 @@ func newBootClaimRig(t *testing.T, fixtures []bootClaimFixture, answer func(int)
 // notification stream's target and the Dispatch consumer's position from.
 func bootClaimConsumers(t *testing.T, pool *store.Pool) *intake.Consumers {
 	t.Helper()
+	consumers, _ := bootClaimConsumersOn(t, pool)
+	return consumers
+}
+
+// bootClaimConsumersOn is bootClaimConsumers with the JetStream handle of its NATS server, for a
+// test that puts a message on the notification stream that no consumer has read.
+func bootClaimConsumersOn(t *testing.T, pool *store.Pool) (*intake.Consumers, jetstream.JetStream) {
+	t.Helper()
 	conn := testnats.Connect(t, workflowNATS(t))
 	js, err := jetstream.New(conn)
 	if err != nil {
@@ -230,12 +245,13 @@ func bootClaimConsumers(t *testing.T, pool *store.Pool) *intake.Consumers {
 	}
 	consumers, err := intake.OpenConsumers(context.Background(), js, pool, intake.ConsumerSpec{
 		Project: "CAPTURE", Repositories: []ghrepo.Repository{ghrepo.MustParse("acme/widgets")},
-		AckWait: time.Second, NakDelay: time.Millisecond, Logger: quietLogger(),
+		AckWait: time.Second, NakDelay: time.Millisecond, Logger: quietLogger(), ReadDispatchEvent: dispatchtest.NoStoredEventsReader(t, "bootClaimConsumers"),
+		ReadDispatchProjectEvent: dispatchtest.NoStoredProjectEventsReader(t, "bootClaimConsumers"),
 	})
 	if err != nil {
 		t.Fatalf("OpenConsumers: %v", err)
 	}
-	return consumers
+	return consumers, js
 }
 
 // boot runs the daemon's boot reconcile over the fixtures' listing.
@@ -377,7 +393,7 @@ func testTheRecoveryStartsNoClaimReleasePass(t *testing.T) {
 	fixtures := bootClaimListing()
 	rig := newBootClaimRig(t, fixtures, nil)
 	keep := func(map[string]*record.Issue, dispatch.IssueSummary) bool { return true }
-	if _, err := rig.w.reconcileListing(context.Background(), rig.client.listing, keep, false); err != nil {
+	if _, _, err := rig.w.reconcileListing(context.Background(), rig.client.listing, keep, false, nil); err != nil {
 		t.Fatalf("recovery reconcile: %v", err)
 	}
 	if got := rig.queued(); len(got) != 0 {

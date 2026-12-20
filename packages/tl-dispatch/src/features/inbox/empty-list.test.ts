@@ -14,7 +14,7 @@ describe("what an empty Inbox list says", () => {
       title: "Nothing matches this text",
       sentence: "No row holds the text in the search box.",
     };
-    expect(say({ show: "dismissed" }, true, ["deploy"])).toEqual({
+    expect(say({}, true, ["deploy"])).toEqual({
       ...text,
       clearsFilters: false,
     });
@@ -25,14 +25,6 @@ describe("what an empty Inbox list says", () => {
     expect(say({ agent: "s1" }, false, ["deploy"])).toEqual({ ...text, clearsFilters: true });
     expect(say({ assignees: ["other@example.com"] }, false, ["deploy"])?.clearsFilters).toBe(true);
     expect(say({ assignees: [VIEWER] }, false, ["deploy"])?.clearsFilters).toBe(false);
-  });
-
-  test("INB-31 the Dismissed view says so, with no action", () => {
-    expect(say({ show: "dismissed", agent: "s1" }, true)).toEqual({
-      title: "Nothing dismissed",
-      sentence: "Threads that you dismiss show here.",
-      clearsFilters: false,
-    });
   });
 
   test("INB-32 an agent's list names the agent in plain text and offers Clear filters", () => {

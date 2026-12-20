@@ -12,6 +12,7 @@ export {
   NetworkError,
   RequestTimeoutError,
 } from "@upstream-dispatch/api/client";
+export { oneTaskNotifications } from "@upstream-dispatch/api/notify-scheduler";
 export {
   APP_QUERY_DEFAULTS,
   askSignInAgain,

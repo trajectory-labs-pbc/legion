@@ -11,7 +11,6 @@ import { routes } from "@/navigation/routes";
 import type { AppPage, PageLayout } from "@/shell/page-layout";
 import {
   buildInboxPath,
-  liveViewSessionOf,
   parseIssuePath,
   routeFillsViewport,
   routeHasMargin,
@@ -69,7 +68,7 @@ describe("the route map", () => {
     expect(document.body.textContent).toContain("not found");
   });
 
-  test("SHL-42 the old Replies address replaces itself with the Inbox's reply rows", () => {
+  test("SHL-42 the old Replies address replaces itself with the Inbox's comment and message rows", () => {
     const Address = () => {
       const { pathname, search } = useAddress();
       return <p>{pathname + search}</p>;
@@ -83,7 +82,7 @@ describe("the route map", () => {
       </MemoryNavigationProvider>
     );
     mounted.push(view);
-    expect(view.container.textContent).toBe("/?type=reply");
+    expect(view.container.textContent).toBe("/?type=comment%2Cmessage");
   });
 });
 
@@ -122,8 +121,8 @@ describe("the route tree", () => {
   });
 
   test("SHL-42 the old Replies address lands where upstream's builder sends it", () => {
-    expect(pageHref(inbox.routes.home, {}, { type: "reply" })).toBe(
-      buildInboxPath({ filters: { type: ["reply"] } })
+    expect(pageHref(inbox.routes.home, {}, { type: "comment,message" })).toBe(
+      buildInboxPath({ filters: { type: ["comment", "message"] } })
     );
   });
 });
@@ -142,7 +141,6 @@ function upstreamLayout(pathname: string, search: string) {
     project: routeProjectOf(pathname),
     newIssuePageOnly: unknownToShell(pathname),
     inbox,
-    liveView: liveViewSessionOf(pathname),
   };
 }
 
@@ -156,7 +154,6 @@ function declaredLayout(pathname: string, search: string): ReturnType<typeof ups
     project: layout.project,
     newIssuePageOnly: layout.newIssuePageOnly ?? false,
     inbox: layout.inbox ?? false,
-    liveView: layout.liveView,
   };
 }
 
@@ -168,9 +165,12 @@ const ADDRESSES = [
   "/credentials/abc",
   "/credentials/machine",
   "/credentials/machine/",
+  "/unsent-edits",
+  "/unsent-edits/a-1",
   "/agents",
   "/agents/s-1/live",
   "/agents/s-1/live/",
+  "/agents/workspace",
   "/agents/broadcasts",
   "/agents/broadcasts/b-1",
   "/agents/s-1/artifacts/notes",

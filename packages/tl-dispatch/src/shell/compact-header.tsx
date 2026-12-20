@@ -4,22 +4,27 @@ import { NavigationPanelIcon } from "@/commands/icons";
 import { ReadFailure } from "@/data/read-failure";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
+import { AgentsButton } from "./agents-button";
 import { AppName } from "./app-name";
 import { useInboxRowCount } from "./inbox-count";
 import { PeekButton } from "./peek-button";
 import { RowCountMark, retryableFaultOf } from "./row-count";
 import { useAgentsRowCount } from "./sidebar-data";
+import type { AgentColumn } from "./use-shell-layout";
 
 /**
  * The narrow screen's top bar, one 44 px row: the name, the Inbox and unread agents, and the menu.
  * A failed Inbox count says so on a line below it, since the row has no room for the sentence;
- * a refused one draws nothing.
+ * a refused one draws nothing. In the agents' workspace it also opens the open agents' sheet.
  */
 export function CompactHeader({
+  agents,
   navigationOpen,
   onInbox,
   onOpenNavigation,
 }: {
+  /** The open agents, in the workspace only. */
+  agents?: AgentColumn;
   navigationOpen: boolean;
   onInbox: boolean;
   onOpenNavigation: () => void;
@@ -53,6 +58,7 @@ export function CompactHeader({
         )}
         <div className="ml-auto flex items-center gap-1">
           {onInbox ? null : <PeekButton />}
+          {agents === undefined ? null : <AgentsButton agents={agents} />}
           <LabelIconButton
             aria-expanded={navigationOpen}
             label="Menu"
