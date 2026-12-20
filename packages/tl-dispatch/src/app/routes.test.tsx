@@ -68,7 +68,7 @@ describe("the route map", () => {
     expect(document.body.textContent).toContain("not found");
   });
 
-  test("SHL-42 the old Replies address replaces itself with the Inbox's reply rows", () => {
+  test("SHL-42 the old Replies address replaces itself with the Inbox's comment and message rows", () => {
     const Address = () => {
       const { pathname, search } = useAddress();
       return <p>{pathname + search}</p>;
@@ -82,7 +82,7 @@ describe("the route map", () => {
       </MemoryNavigationProvider>
     );
     mounted.push(view);
-    expect(view.container.textContent).toBe("/?type=reply");
+    expect(view.container.textContent).toBe("/?type=comment%2Cmessage");
   });
 });
 
@@ -121,8 +121,8 @@ describe("the route tree", () => {
   });
 
   test("SHL-42 the old Replies address lands where upstream's builder sends it", () => {
-    expect(pageHref(inbox.routes.home, {}, { type: "reply" })).toBe(
-      buildInboxPath({ filters: { type: ["reply"] } })
+    expect(pageHref(inbox.routes.home, {}, { type: "comment,message" })).toBe(
+      buildInboxPath({ filters: { type: ["comment", "message"] } })
     );
   });
 });

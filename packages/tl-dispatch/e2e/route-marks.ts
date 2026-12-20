@@ -13,7 +13,8 @@
 // nothing.
 //
 // - `/`, `/replies`, `/credentials/*`: an open ask; the same (`createAsk`), retracted at the end.
-//   `/replies` lands on the Inbox's reply rows, and `/credentials/*` on the Inbox's own address.
+//   `/replies` lands on the Inbox's comment and message rows, and `/credentials/*` on the
+//   Inbox's own address.
 // - `/unsent-edits`, `/unsent-edits/:artifactId`: none; none, and the page heading, and on a
 //   document's address its link back to the list, which this browser draws for any id.
 // - `/answers`: an answered ask; none, and the page heading (an answer is a lasting record in the
@@ -105,11 +106,11 @@ export function routeMarks(s: Seeded): Readonly<Record<string, RouteMark>> {
       mark: heading("Inbox"),
       lands: { pathname: "/", search: { show: "done" } },
     },
-    // Redirects to the Inbox's reply rows.
+    // Redirects to the Inbox's comment and message rows.
     "/replies": {
       href: "/replies",
       mark: heading("Inbox"),
-      lands: { pathname: "/", search: { type: "reply" } },
+      lands: { pathname: "/", search: { type: "comment,message" } },
     },
     // An old address that draws the Inbox. Upstream's Inbox writes its own address, which
     // buildInboxPath puts on `/`, in place of this one as it loads.

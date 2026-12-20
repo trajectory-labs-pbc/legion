@@ -227,8 +227,18 @@ export const regions: readonly Region[] = [
       await expect(page.getByRole("dialog", { name: "Navigation" })).toBeVisible();
     },
   },
-  // The panel, and the page's heading row above upstream's Inbox.
-  { ...onInbox, name: "content panel", selector: '[data-testid="content-panel"]' },
+  // The panel's own row, which it draws with the sidebar folded: upstream's Inbox names the page.
+  {
+    ...onInbox,
+    name: "content panel",
+    selector: '[data-testid="content-panel"]',
+    open: async (page) => {
+      await page.locator(SIDEBAR).getByRole("button", { name: "Hide sidebar" }).click();
+      await expect(
+        page.locator('[data-testid="content-panel"]').getByRole("button", { name: "Show sidebar" })
+      ).toBeVisible();
+    },
+  },
   {
     ...onInbox,
     name: "shortcuts sheet",

@@ -30,10 +30,10 @@ export const inbox = {
       ...routes.inbox.answers,
       element: <Redirect page={routes.inbox.home} search={{ show: "done" }} />,
     }),
-    // The old Replies page is the Inbox's reply rows.
+    // The old Replies page is the Inbox's comment and message rows.
     replies: pageRoute({
       ...routes.inbox.replies,
-      element: <Redirect page={routes.inbox.home} search={{ type: "reply" }} />,
+      element: <Redirect page={routes.inbox.home} search={{ type: "comment,message" }} />,
     }),
     credentials: pageRoute({
       ...routes.inbox.credentials,

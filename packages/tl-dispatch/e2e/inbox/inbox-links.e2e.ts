@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 
 import { inboxSearchBox, pressDone } from "../../../dispatch/e2e/inbox-filter";
+import { inboxPane, inboxRow, selectRow } from "../../../dispatch/e2e/inbox-pane";
 import { ROOT } from "../../../dispatch/e2e/threads-order";
 import { expectLoadSettled, watchApiRequests } from "../../../dispatch/e2e/traffic";
 import {
@@ -59,7 +60,7 @@ test("INB-2 /credentials/<anything> opens the Inbox, and /credentials/machine it
   await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("Inbox");
 });
 
-test("INB-3 /replies lands on the Inbox's reply rows, with no history entry of its own", async ({
+test("INB-3 /replies lands on the Inbox's comment and message rows, with no history entry of its own", async ({
   inbox,
   page,
 }) => {
@@ -74,7 +75,7 @@ test("INB-3 /replies lands on the Inbox's reply rows, with no history entry of i
   await page.goto("/replies");
   await expect(row(main(page), thread)).toBeVisible();
   await expect(page).toHaveURL((url) => url.pathname === "/");
-  expect(search(page).get("type")).toBe("reply");
+  expect(search(page).get("type")).toBe("comment,message");
   await expectLoadSettled(traffic);
   await expect(row(main(page), ask)).toHaveCount(0);
   await backToSettings(page);
@@ -98,7 +99,11 @@ test("INB-5 ?item= selects the ask it names and shows it in the reading pane", a
   await inbox.open({ item: first.id });
   await expectOpen(page, first);
   await expect(
-    page.getByRole("region", { name: "Selected question" }).getByText(first.text).first()
+    page
+      .getByRole("region", { name: "Selected question" })
+      .getByText(first.text)
+      .filter({ visible: true })
+      .first()
   ).toBeVisible();
   expect(search(page).get("item")).toBe(first.id);
 });
@@ -357,18 +362,19 @@ test("INB-19 a plain / leaves every field at its default out of the address", as
   await expect.poll(fields).toEqual([]);
 });
 
-test("INB-20 an answer's row links to its ask's own page, and its owner to the owner's page", async ({
+test("INB-20 an answer's row links to its owner's page, and its pane to the ask's own page", async ({
   inbox,
   page,
 }) => {
   const answered = await inbox.answered("Answer and open?");
   await page.goto("/answers");
-  const answer = main(page).getByRole("listitem").filter({ hasText: answered.text });
-  await expect(answer.getByRole("link", { name: answered.issue })).toHaveAttribute(
+  const answer = inboxRow(page, answered.id);
+  await expect(answer.getByRole("link", { name: new RegExp(answered.issue) })).toHaveAttribute(
     "href",
     `/issues/${answered.issue}`
   );
-  await answer.getByRole("link", { exact: true, name: "Open" }).click();
+  await selectRow(page, answered.id);
+  await inboxPane(page).getByRole("link", { exact: true, name: "Open page" }).click();
   await expect(page).toHaveURL((url) => url.pathname.startsWith(`/issues/${answered.issue}/`));
   await expect(page).toHaveURL((url) => url.pathname.includes(answered.id));
 });
