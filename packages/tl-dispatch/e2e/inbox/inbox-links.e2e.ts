@@ -2,6 +2,7 @@
 // the row that it names. INB-16 is not here: the fork changes the default grouping on purpose.
 import { randomUUID } from "node:crypto";
 
+import { openDisplayMenu, shutDisplayMenu } from "../../../dispatch/e2e/filters";
 import { inboxSearchBox, pressDone } from "../../../dispatch/e2e/inbox-filter";
 import { inboxPane, inboxRow, selectRow } from "../../../dispatch/e2e/inbox-pane";
 import { ROOT } from "../../../dispatch/e2e/threads-order";
@@ -9,13 +10,11 @@ import { expectLoadSettled, watchApiRequests } from "../../../dispatch/e2e/traff
 import {
   backToSettings,
   chooseView,
-  closeView,
   expectOpen,
   focusPage,
   inboxHeading,
   main,
   openSettings,
-  openView,
   row,
   search,
 } from "./page";
@@ -299,11 +298,11 @@ test("INB-15 ?sort= takes each sort, and Newest first, the default, leaves the a
   };
   for (const [value, label] of Object.entries(sorts)) {
     await inbox.open({ sort: value });
-    const menu = await openView(page);
+    const menu = await openDisplayMenu(page);
     await expect(
       menu.getByRole("group", { name: "Sort by" }).getByRole("radio", { name: label })
     ).toBeChecked();
-    await closeView(page);
+    await shutDisplayMenu(page);
   }
   await chooseView(page, "Sort by", "Newest first");
   await expect.poll(() => search(page).has("sort")).toBe(false);
@@ -341,7 +340,7 @@ test("INB-18 a search, sort, group or show change replaces the history entry", a
   await expect.poll(() => search(page).get("sort")).toBe("urgency");
   await chooseView(page, "Group by", "Type");
   await expect.poll(() => search(page).get("group")).toBe("type");
-  await closeView(page);
+  await shutDisplayMenu(page);
   await pressDone(page, "done");
   await expect.poll(() => search(page).get("show")).toBe("done");
   await backToSettings(page);

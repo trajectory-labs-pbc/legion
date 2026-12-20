@@ -290,10 +290,8 @@ test("below 1024 px a row is read in the list's place, under a way back to it, a
   await inbox.ask("withOptions", "Which runner builds the image?");
   await turnOnNewInbox(page);
   const inPlace = page.getByRole("region", { name: "Reading pane" });
-  const rowOf = (text: RegExp) =>
-    main(page).locator('[data-slot="list-row-content"]').filter({ hasText: text });
-  const runner = () => rowOf(/Which runner builds the image/);
-  const region = () => rowOf(/Which region takes the first wave/);
+  const runner = () => rowNamed(page, /Which runner builds the image/);
+  const region = () => rowNamed(page, /Which region takes the first wave/);
   const back = inPlace.getByRole("button", { name: "Back to the Inbox list" });
 
   // A phone: the row takes the list's place, and the address names it.

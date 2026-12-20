@@ -29,7 +29,8 @@ describe("the entry chunk", () => {
     };
 
     test("is upstream's entry budget plus the fork's share", () => {
-      expect(entryBudget(budgets('{"entry": 1000}'))).toBeGreaterThan(1000);
+      // The fork's share is the figure the person approved: a change to it fails here.
+      expect(entryBudget(budgets('{"entry": 1000}'))).toBe(1000 + 140_000);
     });
 
     test("refuses a budgets file whose entry is missing or not whole bytes, never NaN", () => {

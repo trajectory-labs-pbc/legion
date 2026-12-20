@@ -1,16 +1,8 @@
 // Check `one-row-every-width`: the list and the split view. From 1280 px the list and the pane
 // each scroll in themselves under a header that stays, the walked row stays in view, the pane's
 // scroller takes the scrolling keys, and a thread opens at its first unread reply.
-import {
-  chooseView,
-  closeView,
-  expectOpen,
-  focusPage,
-  inboxHeading,
-  main,
-  questionBody,
-  row,
-} from "./page";
+import { shutDisplayMenu } from "../../../dispatch/e2e/filters";
+import { chooseView, expectOpen, focusPage, inboxHeading, main, questionBody, row } from "./page";
 import { expect, test } from "./seed";
 
 test("INB-23 from 1280 px the list scrolls under a header that stays; below, the document scrolls", async ({
@@ -74,7 +66,7 @@ test("INB-185 under Oldest first, the pane opens a long thread at its first unre
   const thread = await inbox.unreadThread(root, replies);
   await inbox.open();
   await chooseView(page, "Thread order", "Oldest first");
-  await closeView(page);
+  await shutDisplayMenu(page);
   await row(main(page), thread).getByRole("time").first().click();
   await expectOpen(page, thread);
   const unread = questionBody(page).getByText(replies[2]);

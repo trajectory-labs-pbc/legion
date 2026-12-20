@@ -280,9 +280,9 @@ export const OWN_ELEMENTS: Readonly<Record<string, { own: string; upstream: stri
     own: '< Redirect page = { routes . inbox . home } search = { { show : "done" } } / >',
     upstream: '< Navigate replace to = "/?show=done" / >',
   },
-  // Upstream's Inbox reads `type=reply` as its Comment and Message types (`parseInboxSearch`).
+  // The fork writes upstream's address with its own page helper.
   "/replies": {
-    own: '< Redirect page = { routes . inbox . home } search = { { type : "reply" } } / >',
+    own: '< Redirect page = { routes . inbox . home } search = { { type : "comment,message" } } / >',
     upstream: '< Navigate replace to = "/?type=comment%2Cmessage" / >',
   },
 };
