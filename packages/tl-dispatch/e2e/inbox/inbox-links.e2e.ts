@@ -2,14 +2,14 @@
 // the row that it names. INB-16 is not here: the fork changes the default grouping on purpose.
 import { randomUUID } from "node:crypto";
 
-import { openDisplayMenu, shutDisplayMenu } from "../../../dispatch/e2e/filters";
+import { displayChoice, openDisplayMenu, shutDisplayMenu } from "../../../dispatch/e2e/filters";
 import { inboxSearchBox, pressDone } from "../../../dispatch/e2e/inbox-filter";
 import { inboxPane, inboxRow, selectRow } from "../../../dispatch/e2e/inbox-pane";
+import { chooseView } from "../../../dispatch/e2e/inbox-view";
 import { ROOT } from "../../../dispatch/e2e/threads-order";
 import { expectLoadSettled, watchApiRequests } from "../../../dispatch/e2e/traffic";
 import {
   backToSettings,
-  chooseView,
   expectOpen,
   focusPage,
   inboxHeading,
@@ -264,7 +264,7 @@ test("INB-13 ?assignee= lists the reader's own, a person's, everyone's or nobody
   await listed([`nobody-${randomUUID()}@example.com`], false);
   // A repeated value is one: any change writes the address with it once.
   await listed([reader, reader], true);
-  await chooseView(page, "Sort by", "Urgency");
+  await chooseView(page, "Sort by", "urgency");
   await expect.poll(() => search(page).get("sort")).toBe("urgency");
   expect(search(page).getAll("assignee")).toEqual([reader]);
 });
@@ -289,22 +289,13 @@ test("INB-15 ?sort= takes each sort, and Newest first, the default, leaves the a
   page,
 }) => {
   await inbox.ask("withOptions", "Sort the queue?");
-  const sorts = {
-    assignee: "Assignee",
-    priority: "Priority",
-    project: "Project",
-    type: "Type",
-    urgency: "Urgency",
-  };
-  for (const [value, label] of Object.entries(sorts)) {
+  for (const value of ["assignee", "priority", "project", "type", "urgency"]) {
     await inbox.open({ sort: value });
     const menu = await openDisplayMenu(page);
-    await expect(
-      menu.getByRole("group", { name: "Sort by" }).getByRole("radio", { name: label })
-    ).toBeChecked();
+    await expect(displayChoice(menu, "Sort by", value)).toBeChecked();
     await shutDisplayMenu(page);
   }
-  await chooseView(page, "Sort by", "Newest first");
+  await chooseView(page, "Sort by", "newest");
   await expect.poll(() => search(page).has("sort")).toBe(false);
 });
 
@@ -317,7 +308,7 @@ test("INB-17 the filter lists read comma lists and repeats, drop unknown words, 
   await page.goto(`/?project=${project}&priority=P1,bogus&priority=P0&urgency=&type=question`);
   await expect(inboxHeading(page)).toBeVisible();
   // Any change writes the whole address again.
-  await chooseView(page, "Sort by", "Urgency");
+  await chooseView(page, "Sort by", "urgency");
   await expect.poll(() => search(page).get("sort")).toBe("urgency");
   expect(search(page).get("priority")).toBe("P1,P0");
   expect(search(page).getAll("priority")).toHaveLength(1);
@@ -336,9 +327,9 @@ test("INB-18 a search, sort, group or show change replaces the history entry", a
   await expect(inboxHeading(page)).toBeVisible();
   await inboxSearchBox(page).fill("queue");
   await expect.poll(() => search(page).get("q")).toBe("queue");
-  await chooseView(page, "Sort by", "Urgency");
+  await chooseView(page, "Sort by", "urgency");
   await expect.poll(() => search(page).get("sort")).toBe("urgency");
-  await chooseView(page, "Group by", "Type");
+  await chooseView(page, "Group by", "type");
   await expect.poll(() => search(page).get("group")).toBe("type");
   await shutDisplayMenu(page);
   await pressDone(page, "done");
@@ -355,9 +346,9 @@ test("INB-19 a plain / leaves every field at its default out of the address", as
   await page.goto("/");
   await expect(row(main(page), ask)).toBeVisible();
   expect(fields()).toEqual([]);
-  await chooseView(page, "Sort by", "Urgency");
+  await chooseView(page, "Sort by", "urgency");
   await expect.poll(fields).toEqual(["sort"]);
-  await chooseView(page, "Sort by", "Newest first");
+  await chooseView(page, "Sort by", "newest");
   await expect.poll(fields).toEqual([]);
 });
 

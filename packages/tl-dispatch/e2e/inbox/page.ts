@@ -1,9 +1,7 @@
 // What the Inbox's browser tests read on the page, and the New Inbox flag they set before it
-// loads. This module's reads go by role, label or text, so one test reads upstream's view and
-// the fork's; the View dialog opens through upstream's helpers, which read its `data-*` hooks.
+// loads. Each read goes by role, label or text, so one test reads upstream's view and the fork's.
 import type { Disposable, Locator } from "@playwright/test";
 
-import { openDisplayMenu } from "../../../dispatch/e2e/filters";
 import { controlName } from "../../../dispatch/web/src/features/inbox/ask-name";
 import { expect, type Page } from "../test";
 import type { Seeded } from "./seed";
@@ -71,13 +69,6 @@ export const search = (page: Page): URLSearchParams => new URL(page.url()).searc
 /** Takes the focus off whatever holds it, so the Inbox's keys act. */
 export async function focusPage(page: Page): Promise<void> {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-}
-
-/** Picks `choice` in the View dialog's `section` by its label (upstream's `chooseDisplay` takes
- *  the value). */
-export async function chooseView(page: Page, section: string, choice: string): Promise<void> {
-  const menu = await openDisplayMenu(page);
-  await menu.getByRole("group", { name: section }).getByRole("radio", { name: choice }).check();
 }
 
 /** The top of `locator`'s box, which must be drawn. */
