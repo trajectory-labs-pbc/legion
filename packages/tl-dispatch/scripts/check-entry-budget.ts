@@ -1,21 +1,29 @@
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
 /**
  * What the fork's entry may hold beyond upstream's own entry budget: its shell, commands and
  * theme, less the upstream modules it loads lazily. It measured 2,486,245 bytes against
- * upstream's 2,371,505 on 2026-12-19, so 114,740, plus 1% of the entry for room. Raise it in
- * the change that needs it, saying why; a page belongs in its own lazy chunk.
+ * upstream's 2,371,505, so 114,740, plus 1% of the entry for room. Raise it in the change that
+ * needs it, saying why; a page belongs in its own lazy chunk.
  */
 export const FORK_ENTRY_BYTES = 140_000;
 
-const upstreamBudgets = join(import.meta.dir, "../../dispatch/web/route-budgets.json");
-const upstreamEntry = (JSON.parse(readFileSync(upstreamBudgets, "utf8")) as { entry: number })
-  .entry;
-
-/** The entry chunk's limit in bytes: upstream's grows with each sync, the fork's share does not. */
-export const ENTRY_BUDGET_BYTES = upstreamEntry + FORK_ENTRY_BYTES;
+/**
+ * The entry chunk's limit in bytes: upstream's own entry budget, which each sync moves, plus the
+ * fork's share. Read on call: the browser tests load this module under Node, for `entryChunk`.
+ */
+export function entryBudget(
+  file = fileURLToPath(new URL("../../dispatch/web/route-budgets.json", import.meta.url))
+): number {
+  const { entry } = JSON.parse(readFileSync(file, "utf8")) as { entry?: unknown };
+  if (typeof entry !== "number" || !Number.isSafeInteger(entry) || entry <= 0) {
+    throw new Error(`${file} names no entry budget in whole bytes`);
+  }
+  return entry + FORK_ENTRY_BYTES;
+}
 
 /** The entry chunk, read as the server reads it: the first script of `/assets/index-*.js`. */
 export function entryChunk(indexHtml: string): string {
@@ -58,8 +66,9 @@ export function measureEntry(dist: string): EntrySize {
 if (import.meta.main) {
   const dist = join(import.meta.dir, "..", "dist");
   const entry = measureEntry(dist);
-  const line = `${entry.path}: ${entry.bytes} bytes (${entry.gzipBytes} gzip); budget ${ENTRY_BUDGET_BYTES}`;
-  if (entry.bytes > ENTRY_BUDGET_BYTES) {
+  const budget = entryBudget();
+  const line = `${entry.path}: ${entry.bytes} bytes (${entry.gzipBytes} gzip); budget ${budget}`;
+  if (entry.bytes > budget) {
     console.error(`over budget: ${line}`);
     process.exit(1);
   }

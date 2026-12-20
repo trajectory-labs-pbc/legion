@@ -266,7 +266,8 @@ refuses to start it on a folder with no build.
   a Postgres and its fakes, and each test starts from an emptied database and a context signed
   in at dev sign-in. It builds the contracts and this app first, and needs Go,
   `bunx playwright install chromium`, and a Postgres: `DISPATCH_E2E_PG_IMAGE` (an image with
-  `vector`, run by Docker) or `DISPATCH_E2E_PG_BIN`. It refuses to start while `DATABASE_URL` is
+  `vector` and a preloaded `pg_textsearch`, such as the pgvector-textsearch row of
+  `.github/ci-images.yaml`, run by Docker) or `DISPATCH_E2E_PG_BIN`. It refuses to start while `DATABASE_URL` is
   set, because upstream's harness would empty that database, unless `DISPATCH_E2E_REUSE_SERVERS=1`
   reuses a stack upstream's `harness-up.ts` started, or `E2E_LOCAL_DATABASE=throwaway` says the
   database may be emptied (a Postgres you started with its CPU and memory capped, for example).
