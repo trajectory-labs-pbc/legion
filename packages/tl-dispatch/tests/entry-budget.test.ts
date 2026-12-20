@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { entryChunk, measureEntry } from "../scripts/check-entry-budget";
+import { entryBudget, entryChunk, measureEntry } from "../scripts/check-entry-budget";
 
 describe("the entry chunk", () => {
   test("is the first /assets/index-*.js script, as the server reads it", () => {
@@ -14,6 +14,29 @@ describe("the entry chunk", () => {
 
   test("a build with no entry script is refused", () => {
     expect(() => entryChunk('<script src="/assets/vendor-a1.js"></script>')).toThrow("names no");
+  });
+
+  describe("budget", () => {
+    let dir = "";
+    beforeEach(() => {
+      dir = mkdtempSync(join(tmpdir(), "budgets-"));
+    });
+    afterEach(() => rmSync(dir, { recursive: true }));
+    const budgets = (text: string) => {
+      const file = join(dir, "route-budgets.json");
+      writeFileSync(file, text);
+      return file;
+    };
+
+    test("is upstream's entry budget plus the fork's share", () => {
+      expect(entryBudget(budgets('{"entry": 1000}'))).toBeGreaterThan(1000);
+    });
+
+    test("refuses a budgets file whose entry is missing or not whole bytes, never NaN", () => {
+      for (const text of ['{"other": 1}', '{"entry": "1000"}', '{"entry": 1.5}', '{"entry": 0}']) {
+        expect(() => entryBudget(budgets(text))).toThrow("names no entry budget");
+      }
+    });
   });
 
   describe("measured", () => {

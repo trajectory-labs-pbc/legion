@@ -9,7 +9,7 @@ import { gzipSync } from "node:zlib";
  * upstream's 2,371,505, so 114,740, plus 1% of the entry for room. Raise it in the change that
  * needs it, saying why; a page belongs in its own lazy chunk.
  */
-export const FORK_ENTRY_BYTES = 140_000;
+const FORK_ENTRY_BYTES = 140_000;
 
 /**
  * The entry chunk's limit in bytes: upstream's own entry budget, which each sync moves, plus the
