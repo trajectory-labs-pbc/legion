@@ -22,6 +22,7 @@ enabledModels:
   - anthropic/claude-opus-4-8
   - anthropic/claude-opus-5
   - anthropic/claude-opus-5-5
+  - anthropic/claude-opus-5-6
   - anthropic/claude-sonnet-5
   - anthropic/claude-sonnet-5-5
 disabledProviders:
@@ -37,8 +38,13 @@ disabledProviders:
 # and not yet shown on the ServiceAccount-token gateway models.yml routes through, which answers an
 # id it does not serve with 404. Move a role once that gateway serves its model (README.md beside
 # this file, "Changing a role's model").
+#
+# default runs on claude-opus-5-6, which the gateway serves: on 2026-12-22 the pinned Oh My Pi answered
+# `omp -p --model @default "Reply ok."` through it on this file and models.yml, with a person's gateway
+# login in place of a pod's token. That Oh My Pi does not catalogue claude-opus-5-6, so its entry in
+# the models file is what makes it a model here.
 modelRoles:
-  default: anthropic/claude-fable-5-1:xhigh
+  default: anthropic/claude-opus-5-6:xhigh
   plan: anthropic/claude-fable-5-1:max
   slow: anthropic/claude-opus-5:xhigh
   smol: anthropic/claude-sonnet-5
