@@ -18,6 +18,10 @@ export {
   useItemLanding,
 } from "@upstream-dispatch/features/issue/useItemLanding";
 export {
+  type CheckStateReads,
+  checkStanding,
+} from "@upstream-dispatch/features/issue-page/statement-rules";
+export {
   type IssueHeaderWrites,
   useIssueHeaderWrites,
 } from "@upstream-dispatch/features/issue-page/useIssueHeaderWrites";

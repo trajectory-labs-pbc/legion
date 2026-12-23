@@ -1,5 +1,12 @@
 import { type Read, useRead } from "@/data/read";
-import { type PlannedStep, type StepTaskRows, stepTasks } from "@/upstream/logic/issue";
+import type { CheckBlock, CheckResult } from "@/upstream/contract";
+import {
+  type CheckStateReads,
+  checkStanding,
+  type PlannedStep,
+  type StepTaskRows,
+  stepTasks,
+} from "@/upstream/logic/issue";
 import { issueResultsQuery, issueStepsQuery } from "@/upstream/queries";
 
 export type { PlannedStep, StepTaskRows };
@@ -63,33 +70,46 @@ export interface Check {
   readonly id: string;
   readonly text: string;
   readonly state: StepState;
-  /** Why a recorded pass does not count now. */
+  /** Why its results do not count now. */
   readonly note: string | undefined;
 }
 
-type Results = Awaited<ReturnType<NonNullable<ReturnType<typeof issueResultsQuery>["queryFn"]>>>;
-type AnsweredCheck = NonNullable<Results["checks"]>[number];
-
 const ORDER: readonly StepState[] = ["failed", "running", "waiting", "passed"];
 
-type Result = NonNullable<AnsweredCheck["results"]>[number];
-
-/** Why a pass that Dispatch does not count is not enough. */
-function lapsedPass(result: Result): string {
-  if (result.check_words_moved === true) return "Passed before the check changed";
-  return result.commit_stands?.answer === "other_commit"
-    ? "Passed on another commit"
-    : "Passed, on a commit Dispatch cannot place";
+/** Why a result that no longer speaks for the work as it stands does not count. */
+function outOfDate(result: CheckResult | undefined): string {
+  if (result === undefined) return "Out of date";
+  const found = result.verdict === "pass" ? "Passed" : "Failed";
+  return result.check_words_moved === true
+    ? `${found} before the check changed`
+    : `${found} on another commit`;
 }
 
-/** Dispatch alone says whether a pass stands; the newest result says why none does. */
-export function checkOf(check: AnsweredCheck): Check {
-  const row = { id: check.block_id, note: undefined, text: check.text };
-  if (check.pass_stands.answer === "yes") return { ...row, state: "passed" };
-  const newest = check.results?.find((result) => result.retracted === undefined);
-  if (newest?.verdict === "fail") return { ...row, state: "failed" };
-  return { ...row, note: newest === undefined ? undefined : lapsedPass(newest), state: "waiting" };
+/** Where a check stands, by upstream's one reading of its results. */
+function standingOf(check: CheckStateReads): Pick<Check, "note" | "state"> {
+  const { state, stands } = checkStanding(check);
+  switch (state) {
+    case "passed":
+    case "failed":
+      return { note: undefined, state };
+    case "no-result":
+      return { note: undefined, state: "waiting" };
+    case "older":
+      return { note: outOfDate(stands), state: "waiting" };
+    case "retracted":
+      return { note: "Result retracted", state: "waiting" };
+    case "unmarked":
+      return { note: "Dispatch cannot tell whether it passes", state: "waiting" };
+    case "unreadable":
+      return { note: "Could not read whether it passes", state: "waiting" };
+  }
 }
+
+export const checkOf = (check: CheckStateReads & Pick<CheckBlock, "block_id" | "text">): Check => ({
+  id: check.block_id,
+  text: check.text,
+  ...standingOf(check),
+});
 
 /** The issue's checks, those that failed first. */
 export const useIssueChecks = (key: string): Read<readonly Check[]> =>

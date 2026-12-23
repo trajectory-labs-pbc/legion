@@ -502,3 +502,31 @@ test("ISS-26 Reopen pressed twice sends one write", async ({ page }) => {
   expect(sent).toBe(1);
   expect((await getIssue(key)).status).toBe("backlog");
 });
+
+test("ISS-27 a check that failed after it passed at the same commit shows as failed", async ({
+  page,
+}) => {
+  const { key } = await seedIssue();
+  // The local stack reads no repository, so no result of its own stands at a commit.
+  await page.route(`**/api/v*/issues/${key}/results*`, async (route) => {
+    const response = await route.fetch();
+    const read = await response.json();
+    const [check] = read.checks;
+    const [pass] = check.results;
+    const at = (verdict: string, created_at: string) => ({
+      ...pass,
+      commit_stands: { answer: "at_basis" },
+      created_at,
+      id: crypto.randomUUID(),
+      verdict,
+    });
+    check.pass_stands = { answer: "yes" };
+    check.results = [at("fail", "2026-12-02T00:00:00Z"), at("pass", "2026-12-01T00:00:00Z")];
+    await route.fulfill({ json: read, response });
+  });
+  await openIssue(page, `${key}/verification`);
+  const check = part(page, "Checks")
+    .getByRole("listitem")
+    .filter({ hasText: "Three presses under a 30 second delay" });
+  await expect(check.getByText("Failed")).toBeVisible();
+});

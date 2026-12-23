@@ -5,6 +5,8 @@ export type {
   AskAnswerWithTrees,
   AskUrgency,
   AuthenticatedUser,
+  CheckBlock,
+  CheckResult,
   CredentialPendingResponse,
   CredentialPendingRow,
   DecisionResponse,

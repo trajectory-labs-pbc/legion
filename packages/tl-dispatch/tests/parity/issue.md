@@ -43,3 +43,4 @@ No region is marked rebuilt: each still draws upstream parts (the document edito
 | ISS-24 | Overview | Decisions that do not load say so | |  |
 | ISS-25 | Properties | Done picked while the title is still being saved closes the issue after it | changed | Upstream turns Close off until the title is saved |
 | ISS-26 | Properties | Reopen pressed twice sends one write | |  |
+| ISS-27 | Progress | A check that failed after it passed at the same commit shows as failed | |  |
