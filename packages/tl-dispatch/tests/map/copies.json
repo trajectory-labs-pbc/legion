@@ -663,5 +663,23 @@
     "copy": "src/data/inbox/row-writes.ts",
     "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
     "sha256": "8dac4e2d1e2781f4bb5efed0275709d9ff25b15f8e4470ba355407633a335008"
+  },
+  {
+    "file": "packages/dispatch/web/src/features/issue/IssueLabels.tsx",
+    "part": "ownRepoLabelKey",
+    "copy": "src/data/issue/writes.ts",
+    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
+    "sha256": "656f7519434425b38a9e492448f7e8bd986a301dc2009bbcf346880d9fed0999",
+    "outcome": "ported",
+    "reason": "The issue page leaves an imported issue's own repo: label out of the count of its labels, by this rule. Upstream does not export it."
+  },
+  {
+    "file": "packages/dispatch/web/src/features/issue/IssueLabels.tsx",
+    "part": "githubIssueURL",
+    "copy": "src/data/issue/writes.ts",
+    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
+    "sha256": "d0bf50778e12ad5bfe6d8986776ede9e104c3375c8f88bc7a1fa1029b6e1164d",
+    "outcome": "ported",
+    "reason": "The issue page leaves an imported issue's own repo: label out of the count of its labels, by this rule. Upstream does not export it."
   }
 ]
