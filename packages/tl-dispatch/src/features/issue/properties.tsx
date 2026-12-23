@@ -21,12 +21,12 @@ import {
   holderOf,
   isPriorityValue,
   issueStatuses,
+  PRIORITY_LEVELS,
   PRIORITY_VALUES,
-  type PriorityValue,
   priorityName,
+  priorityValueOf,
   statusText,
 } from "@/data/issues/fields";
-import type { IssuePriority } from "@/data/priority";
 import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
 import { HolderMark } from "@/parts/issue-row";
@@ -93,18 +93,8 @@ function StatusProperty({
   );
 }
 
-const LEVELS: Record<PriorityValue, IssuePriority | null> = {
-  none: null,
-  p0: 0,
-  p1: 1,
-  p2: 2,
-  p3: 3,
-};
-const priorityValueOf = (level: IssuePriority | null): PriorityValue =>
-  level === null ? "none" : PRIORITY_VALUES[level];
-
 const PRIORITY_OPTIONS = PRIORITY_VALUES.map((value) => ({
-  glyph: <PriorityBars label={priorityName(value)} rank={{ priority: LEVELS[value] }} />,
+  glyph: <PriorityBars label={priorityName(value)} rank={{ priority: PRIORITY_LEVELS[value] }} />,
   label: priorityName(value),
   value,
 }));
@@ -126,7 +116,7 @@ function PriorityProperty({
       inherited={field.from !== null}
       label="Priority"
       onPick={(picked) => {
-        if (isPriorityValue(picked)) field.set(LEVELS[picked]);
+        if (isPriorityValue(picked)) field.set(PRIORITY_LEVELS[picked]);
       }}
       options={PRIORITY_OPTIONS}
       value={value}

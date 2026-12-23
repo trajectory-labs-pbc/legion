@@ -8,7 +8,7 @@ import { cn } from "@legion/ui/lib/utils";
 import type { ReactNode } from "react";
 
 import { PipelineIcon } from "@/commands/icons";
-import { issueDocuments } from "@/data/issue/issue";
+import { type Artifact, issueDocuments } from "@/data/issue/issue";
 import {
   type Check,
   type PlannedTask,
@@ -16,9 +16,11 @@ import {
   useIssueChecks,
   useIssueTasks,
 } from "@/data/issue/progress";
+import { documentHref, useOpenIssuePart, useOpenVersion } from "@/navigation/issue-address";
+import { AddressRedirect } from "@/navigation/page-link";
 import { StepsTab } from "@/upstream/widgets/steps";
 import { IssueDocument } from "./document";
-import { Fold, useOneFold } from "./fold";
+import { Fold } from "./fold";
 import { SectionRead } from "./states";
 import type { IssueViewProps } from "./view";
 
@@ -110,22 +112,31 @@ function CheckRow({ check }: { check: Check }): ReactNode {
   );
 }
 
-/** The document that opens with each part of the view. */
-const DOCUMENT_OF: Partial<Record<string, "plan" | "verification">> = {
-  checks: "verification",
-  plan: "plan",
-};
-
 /** How the work goes: each task of the plan with its steps, then each check with those that failed
  *  first. The plan and the verification document, which say why, open under them. */
-export function ProgressView({ arrival, issue, place, shown }: IssueViewProps): ReactNode {
+export function ProgressView({ issue, place, route, shown }: IssueViewProps): ReactNode {
   const tasks = useIssueTasks(issue.key);
   const checks = useIssueChecks(issue.key);
-  const fold = useOneFold(DOCUMENT_OF[place.section ?? "tasks"], arrival);
   const { drawn } = issueDocuments({ key: issue.key, kind: "issue" }, issue);
   const plan = tasks.state === "ready" ? tasks.data : [];
   const listed = checks.state === "ready" ? checks.data : [];
   const unchecked = checks.state === "ready" && listed.length === 0;
+  const openVersion = useOpenVersion();
+  const openPart = useOpenIssuePart(issue.key);
+  // A document is open while the address is its own, since the comments beside it follow the address.
+  const reading = (role: "plan" | "verification", document: Artifact) => ({
+    onOpenChange: (open: boolean) => (open ? openVersion(document, null) : openPart("steps")),
+    open: shown && place.section === role,
+  });
+  const version = route.kind === "artifact" ? route.version : undefined;
+  // The plan's tab address goes on to the plan, and the checks' to the verification with no check
+  // to show.
+  const asked =
+    route.kind === "plan"
+      ? drawn.plan
+      : route.kind === "verification" && unchecked
+        ? drawn.verification
+        : undefined;
   const nothing =
     tasks.state === "ready" &&
     checks.state === "ready" &&
@@ -143,6 +154,7 @@ export function ProgressView({ arrival, issue, place, shown }: IssueViewProps): 
   }
   return (
     <>
+      {asked === undefined ? null : <AddressRedirect to={documentHref(asked)} />}
       <RecordSection
         id="tasks"
         meta={
@@ -194,21 +206,21 @@ export function ProgressView({ arrival, issue, place, shown }: IssueViewProps): 
       )}
       <RecordSection title="Documents">
         {drawn.plan === undefined ? null : (
-          <Fold id="plan" opening={fold("plan")} title="Plan">
+          <Fold id="plan" opening={reading("plan", drawn.plan)} title="Plan">
             <IssueDocument
               artifact={drawn.plan}
               id="plan-document"
               issue={issue}
               shown={shown}
               title="Plan"
+              version={version}
             />
           </Fold>
         )}
         {drawn.verification === undefined ? null : (
-          // With no checks of its own to land on, the address of the checks lands here.
           <Fold
-            id={unchecked ? "checks" : "verification"}
-            opening={fold("verification")}
+            id="verification"
+            opening={reading("verification", drawn.verification)}
             title="Verification"
           >
             <IssueDocument
@@ -217,6 +229,7 @@ export function ProgressView({ arrival, issue, place, shown }: IssueViewProps): 
               issue={issue}
               shown={shown}
               title="Verification"
+              version={version}
             />
           </Fold>
         )}

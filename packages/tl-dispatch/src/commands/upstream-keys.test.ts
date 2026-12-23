@@ -16,6 +16,15 @@ const upstream = upstreamKeyRegistrations();
 
 const UPSTREAM_INBOX = "../dispatch/web/src/features/inbox/Inbox.tsx";
 
+/** The files of upstream's two issue pages that bind a key the fork's issue page binds. */
+const UPSTREAM_ISSUE: ReadonlySet<string> = new Set([
+  "../dispatch/web/src/features/issue/IssuePage.tsx",
+  "../dispatch/web/src/features/issue-page/details-more.tsx",
+  "../dispatch/web/src/features/issue-page/slots/details.tsx",
+  "../dispatch/web/src/features/issue-page/useHeaderKeys.ts",
+  "../dispatch/web/src/features/issue-page/useTreeKeymap.ts",
+]);
+
 /**
  * Each page the fork draws in place of upstream's while its flag is on, never beside it, so its
  * keys never meet the contexts only the fork's page registers.
@@ -27,9 +36,7 @@ const REPLACED: readonly { contexts: readonly string[]; theirs: (file: string) =
   },
   {
     contexts: ["issue"],
-    theirs: (file) =>
-      file === "../dispatch/web/src/features/issue/IssuePage.tsx" ||
-      file.startsWith("../dispatch/web/src/features/issue-page/"),
+    theirs: (file) => UPSTREAM_ISSUE.has(file),
   },
 ];
 

@@ -35,7 +35,7 @@ export function IssuePageFallback(): ReactNode {
 }
 
 /** The fork's own issue page while its code loads: the frame it opens in. */
-export function OwnIssueFallback(): ReactNode {
+export function ForkIssueFallback(): ReactNode {
   const boxes = useSkeleton(true);
   return <RecordSkeleton boxes={boxes} label="Loading the issue" panelWidth="discussion" />;
 }

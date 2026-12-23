@@ -32,3 +32,15 @@ export const showsApproval = (issue: IssueDetails, artifact: Artifact): boolean 
   artifact.approval !== undefined &&
   (artifact.approval.state !== "draft" ||
     (issue.open_asks ?? []).some((ask) => ask.kind === "approval"));
+
+/** A document that has a part of its own in a view of the issue. */
+export type DocumentRole = "spec" | "plan" | "verification";
+
+/** The role of the document `route` names; none for any other document, or where it names none. */
+export function documentRoleAt(route: IssueRoute, issue: IssueDetails): DocumentRole | undefined {
+  const { drawn, isPrimaryArtifactRoute } = issueDocuments(route, issue);
+  if (isPrimaryArtifactRoute) return "spec";
+  const named = drawn.artifacts?.id;
+  if (named === undefined) return undefined;
+  return (["plan", "verification"] as const).find((role) => drawn[role]?.id === named);
+}

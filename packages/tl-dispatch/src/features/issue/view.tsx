@@ -2,11 +2,11 @@ import { RecordSkeleton, RecordView } from "@legion/ui/blocks/record-view";
 import { type ReactNode, useRef } from "react";
 
 import {
+  documentRoleAt,
   type IssueDetails,
   type IssueRoute,
   isClosed,
   isItemRoute,
-  issueDocuments,
   type UserState,
   useIssue,
   useItemLanding,
@@ -17,7 +17,9 @@ import { failedTogether } from "@/data/read-join";
 import { NotFound } from "@/features/not-found";
 import { useSkeleton } from "@/loading/page-skeleton";
 import {
+  type DrawnRoute,
   type IssuePlace,
+  issueDiscussionHref,
   issuePlace,
   useArrival,
   useIssueRoute,
@@ -41,12 +43,15 @@ import { useViewPlace, ViewPane } from "./view-pane";
  *  comments. */
 export function IssueView(): ReactNode {
   const route = useIssueRoute();
-  if (route === undefined || route.kind === "threads") return <NotFound />;
+  if (route === undefined) return <NotFound />;
+  // Upstream's outline page lists the threads at an address of their own.
+  if (route.kind === "threads")
+    return <AddressRedirect to={issueDiscussionHref(route.key, false)} />;
   // Another issue starts afresh; another view of the same issue keeps what is drawn.
   return <IssueRead key={route.key} route={route} />;
 }
 
-function IssueRead({ route }: { route: IssueRoute }): ReactNode {
+function IssueRead({ route }: { route: DrawnRoute }): ReactNode {
   const issue = useIssue(route.key);
   const reader = useReaderState();
   const landing = useItemLanding(route, issue.state === "ready" ? issue.data : undefined);
@@ -99,11 +104,11 @@ function IssueRecord({
 }: {
   issue: IssueDetails;
   reader: UserState;
-  route: IssueRoute;
+  route: DrawnRoute;
 }): ReactNode {
   const body = useRef<HTMLDivElement>(null);
   const writes = useIssueWrites(issue, reader);
-  const place = issuePlace(route, issueDocuments(route, issue).isPrimaryArtifactRoute);
+  const place = issuePlace(route, documentRoleAt(route, issue));
   const { arrival, onItem } = useArrival();
   const drawer = useMarginDrawer();
   const editing = useIssueCommands({

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
-import type { Artifact, IssueRoute } from "@/data/issue/issue";
+import type { Artifact, DocumentRole, IssueRoute } from "@/data/issue/issue";
 import {
   buildIssuePath,
   buildReferencePath,
@@ -23,6 +23,7 @@ export type IssueSection =
   | "decisions"
   | "plan"
   | "checks"
+  | "verification"
   | "history"
   | "people";
 
@@ -31,6 +32,9 @@ export interface IssuePlace {
   readonly view: IssueView;
   readonly section?: IssueSection;
 }
+
+/** An address the page draws; it sends the threads' to the conversation. */
+export type DrawnRoute = Exclude<IssueRoute, { kind: "threads" }>;
 
 /** The page keeps upstream's addresses, so a link opens in either page and no old one breaks.
  *  Each one opens the view that holds what its tab showed. */
@@ -51,12 +55,22 @@ const PLACES = {
   spec: { section: "spec", view: "overview" },
   steps: { view: "progress" },
   verification: { section: "checks", view: "progress" },
-} as const satisfies Record<Exclude<IssueRoute["kind"], "artifact" | "threads">, IssuePlace>;
+} as const satisfies Record<Exclude<DrawnRoute["kind"], "artifact">, IssuePlace>;
 
-/** What `route` opens. The spec's own document address opens the spec, as upstream's does. */
-export function issuePlace(route: IssueRoute, opensSpec: boolean): IssuePlace {
-  if (route.kind === "artifact") return opensSpec ? PLACES.spec : PLACES.artifacts;
-  return route.kind === "threads" ? PLACES.conversation : PLACES[route.kind];
+/** Where each document with a part of its own in a view is read. */
+const DOCUMENT_PLACES = {
+  plan: PLACES.plan,
+  spec: PLACES.spec,
+  verification: { section: "verification", view: "progress" },
+} as const satisfies Record<DocumentRole, IssuePlace>;
+
+/** What `route` opens. The address of a document that has a `role` opens it in the view that holds
+ *  its part, so it is read in one place; any other document opens in Files. */
+export function issuePlace(route: DrawnRoute, role: DocumentRole | undefined): IssuePlace {
+  if (route.kind === "artifact") {
+    return role === undefined ? PLACES.artifacts : DOCUMENT_PLACES[role];
+  }
+  return PLACES[route.kind];
 }
 
 /** The address that opens each view from its tab. */
@@ -108,9 +122,12 @@ export function useDocumentItem() {
   }, [search]);
 }
 
+/** The address of a document, which upstream's comments take the document they are about from. */
+export const documentHref = (artifact: Artifact, version?: number): string =>
+  buildReferencePath(documentRoute(artifact, version));
+
 /** Opens a version of a document, or its current one for null. */
 export function useOpenVersion(): (artifact: Artifact, version: number | null) => void {
   const navigate = useNavigate();
-  return (artifact, version) =>
-    navigate(buildReferencePath(documentRoute(artifact, version ?? undefined)));
+  return (artifact, version) => navigate(documentHref(artifact, version ?? undefined));
 }

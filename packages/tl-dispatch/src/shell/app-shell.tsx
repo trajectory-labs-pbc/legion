@@ -75,7 +75,7 @@ export function AppShell({ user }: { user: AuthenticatedUser }) {
           sidebarFolded={preferences.sidebarHidden && !shell.inDrawer}
         >
           <MainRegion shell={shell} />
-          {shell.ownIssuePage ? null : (
+          {shell.forkIssuePage ? null : (
             <MarginRegion pathname={shell.pathname} preferences={preferences} />
           )}
         </ContentPanel>

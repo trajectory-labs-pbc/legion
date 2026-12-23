@@ -26,7 +26,7 @@ No region is marked rebuilt: each still draws upstream parts (the document edito
 | ISS-7 | Addresses | `t` and a letter open the part that upstream's tab of that letter held | |  |
 | ISS-8 | Overview | On a phone the whole record scrolls as one, and nothing scrolls sideways | |  |
 | ISS-9 | Addresses | With the flag off the page is upstream's | |  |
-| ISS-10 | Comments | A comment on the spec keeps working after another document of the issue was open, and a cancelled one leaves no mark | |  |
+| ISS-10 | Comments | A comment works on the spec, the plan and the verification, whichever was open before, and a cancelled one leaves no mark | changed | Upstream's Plan and Verification tabs open no comment box |
 | ISS-11 | Properties | A refused title says so with Retry, and Escape puts the saved one back | |  |
 | ISS-12 | Properties | A refused parent, message route or release says why | changed | Beside the field, or in a toast for the release; upstream says it under its header |
 | ISS-13 | Properties | A refused pick says so, whichever field was refused before it | |  |
@@ -37,3 +37,4 @@ No region is marked rebuilt: each still draws upstream parts (the document edito
 | ISS-18 | Addresses | An address followed again lands again | changed | A tab of upstream's holds one part, so it has nowhere to land |
 | ISS-19 | Overview | Back in a view, the reader is where they left it | |  |
 | ISS-20 | Progress | The checks' address opens the verification document where it marks no checks | |  |
+| ISS-21 | Addresses | The threads' address of upstream's outline page opens the conversation | changed | Discussion holds the threads |

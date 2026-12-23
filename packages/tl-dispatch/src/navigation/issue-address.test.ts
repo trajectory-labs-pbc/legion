@@ -3,10 +3,10 @@ import { describe, expect, test } from "bun:test";
 import { parseIssuePath } from "@/upstream/routes";
 import { ISSUE_VIEWS, issuePlace, issueViewHref } from "./issue-address";
 
-const placeOf = (path: string, opensSpec = false) => {
+const placeOf = (path: string, role?: Parameters<typeof issuePlace>[1]) => {
   const route = parseIssuePath(path);
-  if (route === undefined) throw new Error(`${path} names no issue`);
-  return issuePlace(route, opensSpec);
+  if (route === undefined || route.kind === "threads") throw new Error(`${path} draws no issue`);
+  return issuePlace(route, role);
 };
 
 describe("issuePlace", () => {
@@ -32,11 +32,12 @@ describe("issuePlace", () => {
     expect(placeOf(path)).toEqual(place as ReturnType<typeof placeOf>);
   });
 
-  test("opens the spec at the spec's own document address", () => {
-    expect(placeOf("/issues/PAY-1/artifacts/spec", true)).toEqual({
-      section: "spec",
-      view: "overview",
-    });
+  test.each([
+    ["spec", { section: "spec", view: "overview" }],
+    ["plan", { section: "plan", view: "progress" }],
+    ["verification", { section: "verification", view: "progress" }],
+  ] as const)("opens the %s's own document address in its part", (role, place) => {
+    expect(placeOf(`/issues/PAY-1/artifacts/${role}`, role)).toEqual(place);
   });
 
   test("each view's own address opens that view", () => {

@@ -1,4 +1,4 @@
-import { holderOf, type IssueHolder, issueStatuses } from "@/data/issues/fields";
+import { holderOf, type IssueHolder, issueStatuses, statusGroupOf } from "@/data/issues/fields";
 import type { IssueChild, IssueDetails } from "@/upstream/contract";
 import { isPullRequestLink } from "@/upstream/logic/issue";
 import { compareTimestamps } from "@/upstream/logic/timestamps";
@@ -17,7 +17,8 @@ export interface SubIssue {
   readonly status: string;
   readonly activeAt: Date;
   readonly holder: IssueHolder | undefined;
-  /** The open issues it waits on. */
+  /** The issues it waits on, less the finished ones among its siblings. The server names one outside
+   *  them by its key alone, so that one stays listed though it may be done. */
   readonly waitsOn: readonly string[];
   readonly pullRequests: readonly PullRequest[];
   /** Its own sub-issues, done of all; none when it has none. */
@@ -34,8 +35,6 @@ export interface SubIssues {
 }
 
 const DONE = "done";
-/** The statuses someone works in, which the meter draws as under way. */
-const UNDER_WAY: ReadonlySet<string> = new Set(["in_progress", "testing", "needs_review", "retro"]);
 const RANK = new Map<string, number>(issueStatuses.map((status, index) => [status, index]));
 
 /** The pull requests among an issue's links. */
@@ -83,7 +82,7 @@ export function subIssuesOf(children: readonly IssueChild[] | null | undefined):
   const row = (child: IssueChild) => subIssue(child, isDone);
   const open = all.filter((child) => child.status !== DONE);
   return {
-    active: open.filter((child) => UNDER_WAY.has(child.status)).length,
+    active: open.filter((child) => statusGroupOf(child.status)?.key === "in-flight").length,
     done: all
       .filter((child) => child.status === DONE)
       .sort(newestFirst)

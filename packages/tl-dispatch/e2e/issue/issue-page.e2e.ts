@@ -188,6 +188,39 @@ test("ISS-10 comments still work on the spec after another document was open", a
   await expect(marks).toHaveCount(1);
 });
 
+for (const [role, quote] of [
+  ["plan", "beside the basket"],
+  ["verification", "one charge"],
+] as const) {
+  test(`ISS-10 comments work on the ${role}, which Files opens in the same place`, async ({
+    page,
+  }) => {
+    const { key } = await seedIssue();
+    await openIssue(page, `${key}/steps`);
+    const views = page.getByRole("navigation", { name: "Issue views" });
+    const marks = documentEditor(page).locator("[data-proof=comment]");
+    const commentAndCancel = async () => {
+      await expect(currentView(page)).toHaveText("Progress");
+      await expect(documentEditor(page)).toHaveCount(1);
+      await expect(documentEditor(page)).toHaveAttribute("contenteditable", "true");
+      await selectEditorText(page, quote);
+      await barAction(page, "Comment");
+      await expect(marks).toHaveCount(1);
+      await composer(page).getByLabel("Comment").press("Escape");
+      await expect(composer(page)).toHaveCount(0);
+      await expect(marks).toHaveCount(0);
+    };
+    await page.getByRole("button", { name: new RegExp(`^${role}$`, "i") }).click();
+    await commentAndCancel();
+    await views.getByRole("link", { name: "Files" }).click();
+    await page
+      .getByRole("link", { name: new RegExp(`^${role}`) })
+      .first()
+      .click();
+    await commentAndCancel();
+  });
+}
+
 test("ISS-11 a refused title says so with Retry, and Escape puts the saved one back", async ({
   page,
 }) => {
@@ -359,4 +392,13 @@ test("ISS-20 the checks' address opens the verification where it marks no checks
   );
   await openIssue(page, `${key}/verification`);
   await expect(page.getByText("Read by hand.")).toBeInViewport();
+});
+
+test("ISS-21 the threads' address of upstream's outline page opens the conversation", async ({
+  page,
+}) => {
+  const { key } = await seedIssue();
+  await openIssue(page, `${key}/threads`);
+  await expect(currentView(page)).toHaveText("Discussion");
+  await expect(page.getByText("The key is stored with the basket.")).toBeVisible();
 });
