@@ -9,8 +9,6 @@ import {
 } from "@/upstream/logic/issue";
 import { issueResultsQuery, issueStepsQuery } from "@/upstream/queries";
 
-export type { PlannedStep, StepTaskRows };
-
 /** Where a task or one of its steps stands, as the page draws it. */
 export type StepState = "waiting" | "running" | "passed" | "failed";
 
@@ -22,8 +20,9 @@ export interface PlannedTask {
     readonly name: string;
     readonly place: number;
     readonly state: StepState;
+    /** The server's own word for a state this build does not know. */
+    readonly word: string | undefined;
   }[];
-  readonly runs: number;
 }
 
 function stepState(step: PlannedStep): StepState {
@@ -46,16 +45,16 @@ function taskState(states: readonly StepState[]): StepState {
   return states.length > 0 && states.every((state) => state === "passed") ? "passed" : "waiting";
 }
 
-export function plannedTask({ task, needs, planned, rows }: StepTaskRows): PlannedTask {
+function plannedTask({ task, needs, planned }: StepTaskRows): PlannedTask {
   const steps = planned.map((step) => ({
     name: step.name,
     place: step.step,
     state: stepState(step),
+    word: step.state === "other" ? step.result : undefined,
   }));
   return {
     name: task,
     needs: needs ?? [],
-    runs: rows.length,
     state: taskState(steps.map((step) => step.state)),
     steps,
   };

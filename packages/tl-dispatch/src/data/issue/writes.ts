@@ -2,8 +2,10 @@ import { type Read, useRead } from "@/data/read";
 import { writeFailureNote } from "@/data/write-failure-note";
 import type { IssueDetails, IssuePriority, UserState } from "@/upstream/contract";
 import {
+  ISSUE_LABEL_MAX,
   type IssueHeaderWrites,
   issuePriority,
+  MAX_ISSUE_LABELS,
   stateForIssue,
   useIssueAssignee,
   useIssueDueDate,
@@ -187,16 +189,20 @@ export function useIssueWrites(issue: IssueDetails, state: UserState | undefined
 export const useAssignableLogins = (): Read<readonly string[]> =>
   useRead(usersQuery(), { select: (users) => users.map((user) => user.login) });
 
-/** The labels the project's issues carry, to offer on this one. The project's own list of issues
- *  holds them, so it is read once the picker opens. */
+/** What Dispatch takes as an issue's labels. It does not count the `repo:` label of an issue
+ *  imported from GitHub, so the page stops one label early there. */
+export const LABEL_LIMITS = { maxCount: MAX_ISSUE_LABELS, maxLength: ISSUE_LABEL_MAX };
+
+/** The labels the project's issues carry, to offer on this one, less those Dispatch would refuse
+ *  on it. The project's own list of issues holds them, so it is read once the picker opens. */
 export function useProjectLabels(project: string, enabled: boolean): readonly string[] {
   const read = useRead(
     { ...projectIssuesQuery(project, []), enabled },
     {
       select: (issues) =>
-        [...new Set(issues.flatMap((issue) => issue.labels ?? []))].sort((a, b) =>
-          a.localeCompare(b)
-        ),
+        [...new Set(issues.flatMap((issue) => issue.labels ?? []))]
+          .filter((label) => label.length <= ISSUE_LABEL_MAX)
+          .sort((a, b) => a.localeCompare(b)),
     }
   );
   return read.state === "ready" ? read.data : [];

@@ -1,6 +1,10 @@
 // Upstream's logic of one issue: the document each address opens, where an item's address lands,
 // and the writes of the issue's fields with the rules they follow. Only src/data/issue reads it.
 export {
+  ISSUE_LABEL_MAX,
+  MAX_ISSUE_LABELS,
+} from "@legion/contracts/dispatch-api-constants";
+export {
   ASK_URGENCIES_ASCENDING,
   askUrgency,
 } from "@upstream-dispatch/features/inbox/ask-urgency";

@@ -38,4 +38,39 @@ describe("ValuesPicker", () => {
     await userEvent.keyboard("{Escape}");
     expect(onSave).not.toHaveBeenCalled();
   });
+
+  it("takes no value past the most it holds until one comes out", async () => {
+    const onSave = mock((_values: string[]) => {});
+    render(
+      <ValuesPicker
+        label="Labels"
+        maxCount={2}
+        onSave={onSave}
+        options={["api", "web", "ios"]}
+        values={["api", "web"]}
+      >
+        api, web
+      </ValuesPicker>
+    );
+    await userEvent.click(screen.getByRole("combobox", { name: "Labels: api, web" }));
+    await screen.findByText(/^2 at most/);
+    await userEvent.type(screen.getByPlaceholderText("Labels…"), "ios{Enter}");
+    await userEvent.clear(screen.getByPlaceholderText("Labels…"));
+    await userEvent.click(await screen.findByRole("option", { name: "web" }));
+    expect(screen.queryByText(/at most/)).toBeNull();
+    await userEvent.click(screen.getByRole("option", { name: "ios" }));
+    await userEvent.keyboard("{Escape}");
+    expect(onSave.mock.calls).toEqual([[["api", "ios"]]]);
+  });
+
+  it("offers once a value that others write in another case", async () => {
+    render(
+      <ValuesPicker label="Labels" onSave={() => {}} options={["API", "web"]} values={["api"]}>
+        api
+      </ValuesPicker>
+    );
+    await userEvent.click(screen.getByRole("combobox", { name: "Labels: api" }));
+    const options = await screen.findAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual(["api", "web"]);
+  });
 });

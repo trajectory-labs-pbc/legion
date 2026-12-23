@@ -1,5 +1,6 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 
+import { Text } from "#registry/legion/components/text";
 import { cn } from "#registry/legion/lib/utils";
 import { Button } from "#registry/legion/ui/button";
 import {
@@ -17,15 +18,26 @@ const sameWords = (left: string, right: string) => left.toLowerCase() === right.
 const sameSet = (left: readonly string[], right: readonly string[]) =>
   left.length === right.length && left.every((value) => right.includes(value));
 
+/** Each value once, as it is first written: two that differ in case alone are one. */
+function distinct(values: readonly string[]): string[] {
+  const byWords = new Map<string, string>();
+  for (const value of values) {
+    const words = value.toLowerCase();
+    if (!byWords.has(words)) byWords.set(words, value);
+  }
+  return [...byWords.values()];
+}
+
 /** A property that holds several values, such as labels, as the button that opens the list of them
  *  (SP5, IE). Each press puts one in or out, words no value has offer themselves as a new one, and
- *  the set is saved once, as the list closes. */
+ *  the set is saved once, as the list closes. At `maxCount` it says so, and values only come out. */
 function ValuesPicker({
   label,
   values,
   options,
   onSave,
   maxLength,
+  maxCount = Number.POSITIVE_INFINITY,
   disabled = false,
   open: heldOpen,
   onOpenChange,
@@ -40,6 +52,8 @@ function ValuesPicker({
   onSave: (values: string[]) => void;
   /** The longest new value, in characters. */
   maxLength?: number;
+  /** The most values the property holds. */
+  maxCount?: number;
   disabled?: boolean;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -52,7 +66,9 @@ function ValuesPicker({
   const [draft, setDraft] = useState<string[] | null>(null);
   const [typed, setTyped] = useState("");
   const chosen = draft ?? [...values];
-  const known = [...new Set([...values, ...options, ...chosen])];
+  const known = distinct([...values, ...options, ...chosen]);
+  const full = chosen.length >= maxCount;
+  const fullNote = useId();
   const words = typed.trim();
   const isNew = words !== "" && !known.some((value) => sameWords(value, words));
   const changeOpen = (next: boolean) => {
@@ -91,15 +107,27 @@ function ValuesPicker({
       </ComboboxTrigger>
       <ComboboxContent align="start" className="w-56">
         <ComboboxInput
+          aria-describedby={full ? fullNote : undefined}
           aria-label={`Filter or add ${label.toLowerCase()}`}
           maxLength={maxLength}
           placeholder={`${label}…`}
           showTrigger={false}
         />
+        {full ? (
+          <Text
+            className="block px-3 py-1.5"
+            id={fullNote}
+            role="status"
+            size="caption"
+            tone="muted"
+          >
+            {maxCount} at most. Take one out first.
+          </Text>
+        ) : null}
         <ComboboxEmpty>Type to add one</ComboboxEmpty>
         <ComboboxList>
           {(value: string) => (
-            <ComboboxItem key={value} value={value}>
+            <ComboboxItem disabled={full && !chosen.includes(value)} key={value} value={value}>
               <span className="truncate">
                 {isNew && value === words ? `Create “${value}”` : value}
               </span>

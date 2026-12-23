@@ -14,6 +14,7 @@ import {
   type FieldFailure,
   type IssueField,
   type IssueWrites,
+  LABEL_LIMITS,
   useAssignableLogins,
   useProjectLabels,
 } from "@/data/issue/writes";
@@ -185,9 +186,6 @@ function DueDateProperty({
   );
 }
 
-/** The longest label Dispatch takes. */
-const LABEL_LENGTH = 40;
-
 function LabelsProperty({
   field,
   project,
@@ -203,10 +201,10 @@ function LabelsProperty({
   return (
     <ValuesPicker
       {...opening}
+      {...LABEL_LIMITS}
       className="h-auto min-h-control-sm flex-wrap gap-1 py-1"
       disabled={disabled}
       label="Labels"
-      maxLength={LABEL_LENGTH}
       onSave={field.set}
       options={options}
       values={field.value}

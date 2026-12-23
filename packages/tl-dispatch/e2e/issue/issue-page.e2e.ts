@@ -530,3 +530,35 @@ test("ISS-27 a check that failed after it passed at the same commit shows as fai
     .filter({ hasText: "Three presses under a 30 second delay" });
   await expect(check.getByText("Failed")).toBeVisible();
 });
+
+test("ISS-28 an issue that holds the most labels takes no other, and says why", async ({
+  page,
+}) => {
+  await seedIssue();
+  const labels = Array.from({ length: 20 }, (_, index) => `area-${index + 1}`);
+  const { key } = await createIssue(
+    { labels, project: "PAY", title: "Full of labels" },
+    { as: "agent" }
+  );
+  await openIssue(page, key);
+  let sent = 0;
+  await page.route(`**/api/v1/issues/${key}`, (route) => {
+    if (route.request().method() === "PATCH") sent += 1;
+    return route.fallback();
+  });
+  await page.getByRole("combobox", { name: /^Labels:/ }).click();
+  await expect(page.getByText("20 at most. Take one out first.")).toBeVisible();
+  await page.getByPlaceholder("Labels…").fill("one more");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  expect(sent).toBe(0);
+  await page.getByRole("combobox", { name: /^Labels:/ }).click();
+  await page.getByRole("option", { exact: true, name: "area-1" }).click();
+  await page.getByPlaceholder("Labels…").fill("one more");
+  await page.getByRole("option", { name: "Create “one more”" }).click();
+  await page.keyboard.press("Escape");
+  await expect
+    .poll(async () => [...((await getIssue(key)).labels ?? [])].sort())
+    .toEqual([...labels.slice(1), "one more"].sort());
+});

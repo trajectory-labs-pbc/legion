@@ -41,7 +41,7 @@ const StateMark = ({
   label = STATES[state].label,
 }: {
   state: StepState;
-  label?: string;
+  label?: string | undefined;
 }) => <StateGlyph label={label} shape={STATES[state].shape} />;
 
 const count = (states: readonly { state: StepState }[], state: StepState) =>
@@ -62,7 +62,7 @@ function Steps({ task }: { task: PlannedTask }): ReactNode {
           )}
           key={step.place}
         >
-          <StateMark state={step.state} />
+          <StateMark label={step.word} state={step.state} />
           {step.name}
         </li>
       ))}

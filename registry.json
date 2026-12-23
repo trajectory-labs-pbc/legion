@@ -2882,6 +2882,16 @@
           "target": "@components/blocks/value-picker/values-picker.tsx"
         },
         {
+          "path": "packages/ui/src/components/text/index.ts",
+          "type": "registry:component",
+          "target": "@components/text/index.ts"
+        },
+        {
+          "path": "packages/ui/src/components/text/text.tsx",
+          "type": "registry:component",
+          "target": "@components/text/text.tsx"
+        },
+        {
           "path": "packages/ui/src/lib/cn-tables.ts",
           "type": "registry:lib",
           "target": "@lib/cn-tables.ts"
