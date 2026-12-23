@@ -28,6 +28,12 @@ export interface IssueField<Value> {
   readonly failure: FieldFailure | undefined;
 }
 
+/** A move of the issue to one status, off while the status shown says it is made. */
+interface StatusMove {
+  readonly enabled: boolean;
+  readonly run: () => void;
+}
+
 /** Every write of the issue page, each under upstream's own rules. */
 export interface IssueWrites {
   readonly status: IssueField<string>;
@@ -46,8 +52,8 @@ export interface IssueWrites {
     readonly failure: FieldFailure | undefined;
   };
   readonly pin: { readonly pinned: boolean; readonly saving: boolean; readonly toggle: () => void };
-  readonly close: () => void;
-  readonly reopen: () => void;
+  readonly close: StatusMove;
+  readonly reopen: StatusMove;
   /** The drafts of the route and the parent, for upstream's editors of them. */
   readonly drafts: {
     readonly drafts: IssueHeaderWrites["drafts"];
@@ -111,13 +117,15 @@ export function useIssueWrites(issue: IssueDetails, state: UserState | undefined
   const dueDate = useIssueDueDate(issue.key, issue.due_date);
   const { drafts } = header;
   const failures = draftFailures(header);
+  // A pick shows from its press, so a second press finds its move made and sends nothing.
+  const status = header.pendingStatus ?? issue.status;
   return {
     assignee: {
       failure: failureOf(assignee, assignee.error),
       set: assignee.submit,
       value: assignee.shown,
     },
-    close: () => header.pickStatus("done"),
+    close: { enabled: status !== "done", run: () => header.pickStatus("done") },
     drafts: { drafts, failures, saving: header.updateIssue.isPending },
     dueDate: {
       failure: failureOf(dueDate, dueDate.stopped ?? dueDate.error),
@@ -164,11 +172,11 @@ export function useIssueWrites(issue: IssueDetails, state: UserState | undefined
     // Close, Reopen and a pick are one write. It waits behind a title still being saved, where
     // upstream's `requestStatus` would drop the press. A refused status shows in upstream's
     // pending-writes indicator, with its Retry.
-    reopen: () => header.pickStatus("backlog"),
+    reopen: { enabled: status === "done", run: () => header.pickStatus("backlog") },
     status: {
       failure: undefined,
       set: header.pickStatus,
-      value: header.pendingStatus ?? issue.status,
+      value: status,
     },
     statusMove: header.statusMove,
     title: { ...drafts, failure: failures.title },

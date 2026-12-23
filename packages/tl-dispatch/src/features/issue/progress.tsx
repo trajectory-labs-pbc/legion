@@ -8,7 +8,12 @@ import { cn } from "@legion/ui/lib/utils";
 import type { ReactNode } from "react";
 
 import { PipelineIcon } from "@/commands/icons";
-import { type Artifact, issueDocuments } from "@/data/issue/issue";
+import {
+  type Artifact,
+  issueDocuments,
+  PROGRESS_DOCUMENTS,
+  type ProgressDocument,
+} from "@/data/issue/issue";
 import {
   type Check,
   type PlannedTask,
@@ -112,12 +117,10 @@ function CheckRow({ check }: { check: Check }): ReactNode {
   );
 }
 
-/** The documents that say why, in the order they are read. */
-const DOCUMENTS = [
-  { role: "plan", title: "Plan" },
-  { role: "verification", title: "Verification" },
-] as const;
-type DocumentRole = (typeof DOCUMENTS)[number]["role"];
+const DOCUMENT_TITLES: Record<ProgressDocument, string> = {
+  plan: "Plan",
+  verification: "Verification",
+};
 
 /** How the work goes: each task of the plan with its steps, then each check with those that failed
  *  first. The plan and the verification document, which say why, open under them. */
@@ -131,7 +134,7 @@ export function ProgressView({ issue, place, route, shown }: IssueViewProps): Re
   const openVersion = useOpenVersion();
   const openPart = useOpenIssuePart(issue.key);
   // A document is open while the address is its own, since the comments beside it follow the address.
-  const reading = (role: DocumentRole, document: Artifact) => ({
+  const reading = (role: ProgressDocument, document: Artifact) => ({
     onOpenChange: (open: boolean) => (open ? openVersion(document, null) : openPart("steps")),
     open: shown && place.section === role,
   });
@@ -212,7 +215,8 @@ export function ProgressView({ issue, place, route, shown }: IssueViewProps): Re
         </RecordSection>
       )}
       <RecordSection title="Documents">
-        {DOCUMENTS.map(({ role, title }) => {
+        {PROGRESS_DOCUMENTS.map((role) => {
+          const title = DOCUMENT_TITLES[role];
           const document = drawn[role];
           return document === undefined ? null : (
             <Fold id={role} key={role} opening={reading(role, document)} title={title}>

@@ -156,7 +156,12 @@ export function IssueHeader({
           <Alert className="items-center" size="compact">
             <AlertTitle>This issue is closed.</AlertTitle>
             <AlertAction>
-              <Button onClick={writes.reopen} size="sm" variant="outline">
+              <Button
+                disabled={!writes.reopen.enabled}
+                onClick={writes.reopen.run}
+                size="sm"
+                variant="outline"
+              >
                 Reopen
               </Button>
             </AlertAction>

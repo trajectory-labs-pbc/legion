@@ -43,7 +43,7 @@ const useIssueActions = defineActions(
     });
     const opening = (part: IssuePartName) => ({ run: () => openPart(part) });
     return {
-      close: { enabled: !closed, run: writes.close },
+      close: writes.close,
       "edit-title": editing("title"),
       labels: editing("labels"),
       "open-activity": opening("activity"),
@@ -69,7 +69,7 @@ const useIssueActions = defineActions(
         when: outsideQuestions,
       },
       priority: editing("priority"),
-      reopen: { enabled: closed, run: writes.reopen },
+      reopen: writes.reopen,
       "set-p0": setPriority(0),
       "set-p1": setPriority(1),
       "set-p2": setPriority(2),

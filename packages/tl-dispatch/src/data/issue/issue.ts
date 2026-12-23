@@ -33,8 +33,12 @@ export const showsApproval = (issue: IssueDetails, artifact: Artifact): boolean 
   (artifact.approval.state !== "draft" ||
     (issue.open_asks ?? []).some((ask) => ask.kind === "approval"));
 
+/** The documents that open in Progress, in the order they are read. */
+export const PROGRESS_DOCUMENTS = ["plan", "verification"] as const;
+export type ProgressDocument = (typeof PROGRESS_DOCUMENTS)[number];
+
 /** A document that has a part of its own in a view of the issue. */
-export type DocumentRole = "spec" | "plan" | "verification";
+export type DocumentRole = "spec" | ProgressDocument;
 
 /** The role of the document `route` names; none for any other document, or where it names none. */
 export function documentRoleAt(route: IssueRoute, issue: IssueDetails): DocumentRole | undefined {
@@ -42,5 +46,5 @@ export function documentRoleAt(route: IssueRoute, issue: IssueDetails): Document
   if (isPrimaryArtifactRoute) return "spec";
   const named = drawn.artifacts?.id;
   if (named === undefined) return undefined;
-  return (["plan", "verification"] as const).find((role) => drawn[role]?.id === named);
+  return PROGRESS_DOCUMENTS.find((role) => drawn[role]?.id === named);
 }

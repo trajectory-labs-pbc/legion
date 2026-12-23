@@ -472,3 +472,33 @@ test("ISS-25 Done picked while the title is still being saved closes the issue a
   const { status, title } = await getIssue(key);
   expect({ status, title }).toEqual({ status: "done", title: "Charge once" });
 });
+
+test("ISS-26 Reopen pressed twice sends one write", async ({ page }) => {
+  await seedIssue();
+  const { key } = await createIssue({ project: "PAY", title: "On its own" }, { as: "agent" });
+  await openIssue(page, key);
+  await page.keyboard.press("s");
+  await page.getByRole("option", { name: "Done" }).click();
+  const reopen = page.getByRole("button", { name: "Reopen" });
+  await expect(reopen).toBeEnabled();
+  let sent = 0;
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route(`**/api/v1/issues/${key}`, async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    sent += 1;
+    await held;
+    return route.fallback();
+  });
+  // The presses of a fast double click: with no time between them no render could turn it off.
+  await reopen.dblclick({ delay: 40 });
+  answer();
+  await expect(page.getByText("This issue is closed.")).toHaveCount(0);
+  // A second write would wait for the first, and go out as it lands.
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(500);
+  expect(sent).toBe(1);
+  expect((await getIssue(key)).status).toBe("backlog");
+});
