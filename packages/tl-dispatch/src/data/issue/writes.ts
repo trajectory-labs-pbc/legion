@@ -189,9 +189,25 @@ export function useIssueWrites(issue: IssueDetails, state: UserState | undefined
 export const useAssignableLogins = (): Read<readonly string[]> =>
   useRead(usersQuery(), { select: (users) => users.map((user) => user.login) });
 
-/** What Dispatch takes as an issue's labels. It does not count the `repo:` label of an issue
- *  imported from GitHub, so the page stops one label early there. */
+/** What Dispatch takes as an issue's labels, beside its `ownRepoLabel`. */
 export const LABEL_LIMITS = { maxCount: MAX_ISSUE_LABELS, maxLength: ISSUE_LABEL_MAX };
+
+const GITHUB_ISSUE = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/issues\/\d+$/;
+
+/** The `repo:` label Dispatch wrote on an issue it imported from GitHub, which it does not count:
+ *  the one that names the repository of an issue it links to. */
+export function ownRepoLabel({
+  external_links,
+  labels,
+}: Pick<IssueDetails, "external_links" | "labels">): string | undefined {
+  const own = new Set(
+    (external_links ?? []).flatMap(({ url }) => {
+      const repo = GITHUB_ISSUE.exec(url)?.[1];
+      return repo === undefined ? [] : [`repo:${repo}`.toLowerCase()];
+    })
+  );
+  return labels?.find((label) => own.has(label.toLowerCase()));
+}
 
 /** The labels the project's issues carry, to offer on this one, less those Dispatch would refuse
  *  on it. The project's own list of issues holds them, so it is read once the picker opens. */

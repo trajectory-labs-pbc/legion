@@ -73,4 +73,38 @@ describe("ValuesPicker", () => {
     const options = await screen.findAllByRole("option");
     expect(options.map((option) => option.textContent)).toEqual(["api", "web"]);
   });
+
+  it("keeps a new value chosen when the options come later in another case", async () => {
+    const picker = (options: string[]) => (
+      <ValuesPicker label="Labels" onSave={() => {}} options={options} values={["api"]}>
+        api
+      </ValuesPicker>
+    );
+    const { rerender } = render(picker([]));
+    await userEvent.click(screen.getByRole("combobox", { name: "Labels: api" }));
+    await userEvent.type(screen.getByPlaceholderText("Labels…"), "Web");
+    await userEvent.click(await screen.findByRole("option", { name: "Create “Web”" }));
+    rerender(picker(["web"]));
+    const option = await screen.findByRole("option", { name: "Web" });
+    expect(option.getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByRole("option", { name: "web" })).toBeNull();
+  });
+
+  it("does not count the one value it may hold beside the most", async () => {
+    render(
+      <ValuesPicker
+        label="Labels"
+        maxCount={1}
+        onSave={() => {}}
+        options={["web"]}
+        uncounted="api"
+        values={["api"]}
+      >
+        api
+      </ValuesPicker>
+    );
+    await userEvent.click(screen.getByRole("combobox", { name: "Labels: api" }));
+    await userEvent.click(await screen.findByRole("option", { name: "web" }));
+    await screen.findByText(/^1 at most/);
+  });
 });

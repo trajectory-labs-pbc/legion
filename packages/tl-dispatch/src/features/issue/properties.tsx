@@ -15,6 +15,7 @@ import {
   type IssueField,
   type IssueWrites,
   LABEL_LIMITS,
+  ownRepoLabel,
   useAssignableLogins,
   useProjectLabels,
 } from "@/data/issue/writes";
@@ -188,16 +189,16 @@ function DueDateProperty({
 
 function LabelsProperty({
   field,
-  project,
+  issue,
   disabled,
   opening,
 }: {
   field: IssueField<readonly string[]>;
-  project: string;
+  issue: IssueDetails;
   disabled: boolean;
   opening: Opening;
 }) {
-  const options = useProjectLabels(project, opening.open);
+  const options = useProjectLabels(issue.project, opening.open);
   return (
     <ValuesPicker
       {...opening}
@@ -207,6 +208,7 @@ function LabelsProperty({
       label="Labels"
       onSave={field.set}
       options={options}
+      uncounted={ownRepoLabel(issue)}
       values={field.value}
     >
       {field.value.length === 0 ? (
@@ -332,8 +334,8 @@ export function IssueProperties({
           <LabelsProperty
             disabled={closed}
             field={writes.labels}
+            issue={issue}
             opening={editing("labels")}
-            project={issue.project}
           />
         </Property>
       </PropertiesPanel>

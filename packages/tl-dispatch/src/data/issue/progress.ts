@@ -25,16 +25,19 @@ export interface PlannedTask {
   }[];
 }
 
-function stepState(step: PlannedStep): StepState {
+/** A step's state, with the server's own word for one this build does not know. */
+function stepStanding(step: PlannedStep): { state: StepState; word: string | undefined } {
   switch (step.state) {
     case "running":
     case "passed":
-      return step.state;
+      return { state: step.state, word: undefined };
     case "failed":
     case "stopped":
-      return "failed";
-    default:
-      return "waiting";
+      return { state: "failed", word: undefined };
+    case "not started":
+      return { state: "waiting", word: undefined };
+    case "other":
+      return { state: "waiting", word: step.result };
   }
 }
 
@@ -49,8 +52,7 @@ function plannedTask({ task, needs, planned }: StepTaskRows): PlannedTask {
   const steps = planned.map((step) => ({
     name: step.name,
     place: step.step,
-    state: stepState(step),
-    word: step.state === "other" ? step.result : undefined,
+    ...stepStanding(step),
   }));
   return {
     name: task,

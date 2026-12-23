@@ -38,6 +38,7 @@ function ValuesPicker({
   onSave,
   maxLength,
   maxCount = Number.POSITIVE_INFINITY,
+  uncounted,
   disabled = false,
   open: heldOpen,
   onOpenChange,
@@ -54,6 +55,8 @@ function ValuesPicker({
   maxLength?: number;
   /** The most values the property holds. */
   maxCount?: number;
+  /** A value it may hold beside those. */
+  uncounted?: string | undefined;
   disabled?: boolean;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -66,8 +69,8 @@ function ValuesPicker({
   const [draft, setDraft] = useState<string[] | null>(null);
   const [typed, setTyped] = useState("");
   const chosen = draft ?? [...values];
-  const known = distinct([...values, ...options, ...chosen]);
-  const full = chosen.length >= maxCount;
+  const known = distinct([...values, ...chosen, ...options]);
+  const full = chosen.filter((value) => value !== uncounted).length >= maxCount;
   const fullNote = useId();
   const words = typed.trim();
   const isNew = words !== "" && !known.some((value) => sameWords(value, words));
