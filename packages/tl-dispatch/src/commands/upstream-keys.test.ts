@@ -22,6 +22,7 @@ const UPSTREAM_ISSUE: ReadonlySet<string> = new Set([
   "../dispatch/web/src/features/issue-page/details-more.tsx",
   "../dispatch/web/src/features/issue-page/slots/details.tsx",
   "../dispatch/web/src/features/issue-page/useHeaderKeys.ts",
+  "../dispatch/web/src/features/issue-page/useIssueKeymap.ts",
   "../dispatch/web/src/features/issue-page/useTreeKeymap.ts",
 ]);
 

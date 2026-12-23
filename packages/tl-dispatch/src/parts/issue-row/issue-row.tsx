@@ -18,7 +18,7 @@ export interface IssueRowFacts {
 }
 
 /** One issue as one line (LR1, LR2): its status, its key and its title, then what its list adds
- *  (`facts`), who holds it and when it last moved. The whole row opens the issue. */
+ *  (`facts`, whose links take `relative`), who holds it and when it last moved. The whole row opens the issue. */
 export function IssueRow({
   issue,
   facts,
@@ -31,8 +31,7 @@ export function IssueRow({
   const { holder } = issue;
   return (
     <ListRow
-      className="rounded-md hover:bg-secondary"
-      end={
+      aside={
         <>
           {facts}
           {/* The place stays, so the times line up down the list. */}
@@ -46,6 +45,7 @@ export function IssueRow({
           </span>
         </>
       }
+      className="rounded-md hover:bg-secondary"
       leading={<StatusGlyph status={issue.status} />}
       render={<PageLink page={routes.issue.issue} params={{ key: issue.key }} />}
       title={

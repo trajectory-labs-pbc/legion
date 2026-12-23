@@ -19,12 +19,16 @@ export function OverviewView({ issue, place, route, shown }: IssueViewProps): Re
   const { drawn, isPrimaryArtifactRoute } = issueDocuments(route, issue);
   const questions = useReaderQuestions(issue);
   const decisions = useDecisionsHeld(issue.key);
+  const requirements = useRequirementCount(issue.key);
   // The list draws open questions too. Those that wait on the reader already stand at the top.
   const decides =
     decisions.state === "ready" &&
     (decisions.data.decided > 0 ||
       decisions.data.open.some((id) => questions.every((ask) => ask.id !== id)));
-  const requirements = useRequirementCount(issue.key);
+  // A failed read is no empty one: the part is drawn, and says so itself.
+  const showsDecisions = decides || decisions.state === "error" || place.section === "decisions";
+  const showsRequirements =
+    requirements.state === "error" || (requirements.state === "ready" && requirements.data > 0);
   return (
     <>
       <Questions questions={questions} />
@@ -38,12 +42,10 @@ export function OverviewView({ issue, place, route, shown }: IssueViewProps): Re
           title="Spec"
           version={isPrimaryArtifactRoute && route.kind === "artifact" ? route.version : undefined}
         >
-          {requirements.state === "ready" && requirements.data > 0 ? (
-            <SpecRequirements issueKey={issue.key} />
-          ) : null}
+          {showsRequirements ? <SpecRequirements issueKey={issue.key} /> : null}
         </IssueDocument>
       )}
-      {decides || place.section === "decisions" ? (
+      {showsDecisions ? (
         <RecordSection id="decisions" title="Decisions">
           <DecisionsPanel
             artifacts={issue.artifacts ?? []}

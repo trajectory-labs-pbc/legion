@@ -1,5 +1,5 @@
 import { type Read, useRead } from "@/data/read";
-import { api } from "@/upstream/api";
+import { issueDecisionsQuery } from "@/upstream/queries";
 
 /** What upstream's list of an issue's decisions holds. */
 export interface DecisionsHeld {
@@ -8,14 +8,11 @@ export interface DecisionsHeld {
   readonly open: readonly string[];
 }
 
-/** What the issue decided and has yet to, under the key upstream's list of them reads. */
+/** What the issue decided and has yet to, from the read of upstream's list of them. */
 export const useDecisionsHeld = (issueKey: string): Read<DecisionsHeld> =>
-  useRead(
-    { queryFn: () => api.getIssueDecisions(issueKey), queryKey: ["decisions", issueKey] },
-    {
-      select: ({ decisions, open_questions }) => ({
-        decided: decisions?.length ?? 0,
-        open: (open_questions ?? []).map((ask) => ask.id),
-      }),
-    }
-  );
+  useRead(issueDecisionsQuery(issueKey, true), {
+    select: ({ decisions, open_questions }) => ({
+      decided: decisions?.length ?? 0,
+      open: (open_questions ?? []).map((ask) => ask.id),
+    }),
+  });

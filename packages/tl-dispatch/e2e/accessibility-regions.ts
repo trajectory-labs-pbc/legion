@@ -211,7 +211,7 @@ const issuePage = (name: string, address = ""): Region => ({
   prepare: issuePageOn,
   ready: (page) => [
     page.getByRole("navigation", { name: "Issue views" }),
-    page.getByRole("tab", { name: "Properties" }),
+    page.getByRole("combobox", { name: /^Status:/ }),
   ],
   selector: MAIN,
 });
@@ -420,6 +420,8 @@ export const signedOutRegions: readonly Region[] = [
  */
 export const forkPages: readonly Region[] = [
   { ...onInbox, name: "Inbox's frame", selector: SHELL },
+  issuePage("issue page, Overview"),
+  issuePage("issue page, Progress", "/steps"),
   machineLoginListed,
   signInLookedUp,
   notFoundPage,

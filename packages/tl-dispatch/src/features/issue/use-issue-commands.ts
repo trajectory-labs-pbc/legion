@@ -32,8 +32,9 @@ const useIssueActions = defineActions(
   appCatalog,
   "issue",
   ({ closed, writes, edit, openPart, showProperties }: IssueActions) => {
+    // A closed issue's status alone still changes, which reopens it.
     const editing = (field: EditedField) => ({
-      enabled: !closed,
+      enabled: !closed || field === "status",
       run: () => {
         if (field !== "title") showProperties();
         edit(field);
@@ -59,10 +60,12 @@ const useIssueActions = defineActions(
         },
       },
       "open-conversation": opening("conversation"),
+      "open-dashboard": opening("dashboard"),
       "open-decisions": opening("decisions"),
       "open-plan": opening("plan"),
       "open-spec": opening("spec"),
       "open-steps": opening("steps"),
+      "open-threads": opening("conversation"),
       "open-verification": opening("verification"),
       pin: {
         label: writes.pin.pinned ? "Unpin issue" : "Pin issue",

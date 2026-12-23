@@ -69,19 +69,10 @@ const STATUS_OPTIONS = issueStatuses.map((status) => ({
   value: status,
 }));
 
-function StatusProperty({
-  field,
-  disabled,
-  opening,
-}: {
-  field: IssueField<string>;
-  disabled: boolean;
-  opening: Opening;
-}) {
+function StatusProperty({ field, opening }: { field: IssueField<string>; opening: Opening }) {
   return (
     <ValuePicker
       {...opening}
-      disabled={disabled}
       label="Status"
       onPick={field.set}
       options={STATUS_OPTIONS}
@@ -333,7 +324,7 @@ export function IssueProperties({
         }
       >
         <Property label="Status">
-          <StatusProperty disabled={closed} field={writes.status} opening={opening("status")} />
+          <StatusProperty field={writes.status} opening={opening("status")} />
         </Property>
         <Property label="Priority">
           <PriorityProperty

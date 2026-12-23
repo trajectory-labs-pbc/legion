@@ -1,10 +1,11 @@
 import { useSession } from "@/data/session";
 import type { IssueDetails } from "@/upstream/contract";
+import { ASK_URGENCIES_ASCENDING, askUrgency } from "@/upstream/logic/issue";
 import { actorName } from "@/upstream/logic/issues";
 
 export type OpenAsk = NonNullable<IssueDetails["open_asks"]>[number];
 
-const URGENCY = ["blocking", "high", "med", "low"];
+const urgencyOf = (ask: OpenAsk) => ASK_URGENCIES_ASCENDING.indexOf(askUrgency(ask.urgency));
 
 /** The issue's open questions that wait on `viewer`, the most urgent first, then the oldest. */
 export function questionsFor(
@@ -14,11 +15,7 @@ export function questionsFor(
   if (viewer === undefined) return [];
   return (asks ?? [])
     .filter((ask) => ask.waiting_on === "human" && ask.waiting_on_person === viewer)
-    .sort(
-      (a, b) =>
-        URGENCY.indexOf(a.urgency) - URGENCY.indexOf(b.urgency) ||
-        a.created_at.localeCompare(b.created_at)
-    );
+    .sort((a, b) => urgencyOf(b) - urgencyOf(a) || a.created_at.localeCompare(b.created_at));
 }
 
 /** The issue's open questions that wait on the person signed in. */

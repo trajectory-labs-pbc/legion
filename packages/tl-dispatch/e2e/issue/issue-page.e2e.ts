@@ -402,3 +402,43 @@ test("ISS-21 the threads' address of upstream's outline page opens the conversat
   await expect(currentView(page)).toHaveText("Discussion");
   await expect(page.getByText("The key is stored with the basket.")).toBeVisible();
 });
+
+test("ISS-22 a pull request in a sub-issue's row opens the pull request", async ({
+  context,
+  page,
+}) => {
+  await context.route("https://github.com/**", (route) => route.fulfill({ body: "Pull request" }));
+  const { key } = await seedIssue();
+  await openIssue(page, key);
+  const opened = page.waitForEvent("popup");
+  await part(page, "Sub-issues").getByRole("link", { name: "#431" }).click();
+  await expect(await opened).toHaveURL("https://github.com/acme/checkout/pull/431");
+  await expect(page).toHaveURL(new RegExp(`/issues/${key}$`));
+  // The row's own link covers its words, so the press goes to the place, not to the element.
+  await part(page, "Sub-issues").getByText("Waits on PAY-4").click({ force: true });
+  await expect(page).toHaveURL(/\/issues\/PAY-3$/);
+});
+
+test("ISS-23 Done closes the issue, and a status picked on a closed one reopens it", async ({
+  page,
+}) => {
+  await seedIssue();
+  const { key } = await createIssue({ project: "PAY", title: "On its own" }, { as: "agent" });
+  await openIssue(page, key);
+  await page.keyboard.press("s");
+  await page.getByRole("option", { name: "Done" }).click();
+  await expect(page.getByText("This issue is closed.").first()).toBeVisible();
+  await page.getByRole("combobox", { name: "Status: Done" }).click();
+  await page.getByRole("option", { name: "Todo" }).click();
+  await expect(page.getByText("This issue is closed.")).toHaveCount(0);
+  await expect.poll(async () => (await getIssue(key)).status).toBe("todo");
+});
+
+test("ISS-24 decisions that do not load say so", async ({ page }) => {
+  const { key } = await seedIssue();
+  await page.route(`**/api/v*/issues/${key}/decisions*`, (route) =>
+    route.fulfill({ json: { code: "INPUT", error: "No." }, status: 400 })
+  );
+  await openIssue(page, key);
+  await expect(part(page, "Decisions").getByRole("button", { name: /retry/i })).toBeVisible();
+});

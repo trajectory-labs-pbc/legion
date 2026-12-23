@@ -38,3 +38,6 @@ No region is marked rebuilt: each still draws upstream parts (the document edito
 | ISS-19 | Overview | Back in a view, the reader is where they left it | |  |
 | ISS-20 | Progress | The checks' address opens the verification document where it marks no checks | |  |
 | ISS-21 | Addresses | The threads' address of upstream's outline page opens the conversation | changed | Discussion holds the threads |
+| ISS-22 | Overview | A pull request in a sub-issue's row opens the pull request, and the rest of the row the sub-issue | |  |
+| ISS-23 | Properties | Done closes the issue, and a status picked on a closed one reopens it | changed | Upstream closes with a button and leaves Done out of the list |
+| ISS-24 | Overview | Decisions that do not load say so | |  |
