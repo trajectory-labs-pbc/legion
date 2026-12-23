@@ -37,18 +37,23 @@ export interface SubIssues {
 const DONE = "done";
 const RANK = new Map<string, number>(issueStatuses.map((status, index) => [status, index]));
 
+type Links = IssueDetails["external_links"];
+type Link = NonNullable<Links>[number];
+
+/** The number of the pull request `link` opens, or undefined for any other link. */
+const pullRequestNumber = (link: Link): string | undefined =>
+  isPullRequestLink(link) ? /\/pull\/(\d+)\/?$/.exec(link.url)?.[1] : undefined;
+
 /** The pull requests among an issue's links. */
-export function pullRequestsOf(
-  links: readonly { url: string; kind?: string }[] | null | undefined
-): readonly PullRequest[] {
-  return (links ?? [])
-    .filter((link) => isPullRequestLink({ kind: "url", ...link }))
-    .map(({ url }) => ({ name: `#${url.replace(/\/+$/, "").split("/").at(-1)}`, url }));
-}
+export const pullRequestsOf = (links: Links | undefined): readonly PullRequest[] =>
+  (links ?? []).flatMap((link) => {
+    const number = pullRequestNumber(link);
+    return number === undefined ? [] : [{ name: `#${number}`, url: link.url }];
+  });
 
 /** An issue's other links: a document, a run, the GitHub issue it came from. */
-export const otherLinksOf = (links: IssueDetails["external_links"]) =>
-  (links ?? []).filter((link) => !isPullRequestLink(link));
+export const otherLinksOf = (links: Links | undefined): readonly Link[] =>
+  (links ?? []).filter((link) => pullRequestNumber(link) === undefined);
 
 /** The server counts a sub-issue in its own tree, so a leaf answers one of one: taken out here. */
 function belowOf(child: IssueChild): SubIssue["below"] {

@@ -1,20 +1,16 @@
-import { useState } from "react";
-
 import { defineActions } from "@/commands/actions";
 import { appCatalog } from "@/commands/app-catalog";
 import { useRegisterCommands } from "@/commands/use-register-commands";
 import type { IssueWrites } from "@/data/issue/writes";
 import type { IssuePriority } from "@/data/priority";
 import type { IssuePartName } from "@/navigation/issue-parts";
+import { type Opening, useOneOpen } from "./one-open";
 
 /** The fields a key opens to change. */
 export type EditedField = "title" | "status" | "priority" | "labels";
 
-/** The one field open to change, and how its editor opens and closes it. */
-export interface FieldEditing {
-  readonly isOpen: (field: EditedField) => boolean;
-  readonly change: (field: EditedField, open: boolean) => void;
-}
+/** Each field's editor, of which one at most is open. */
+export type FieldEditing = (field: EditedField) => Opening;
 
 interface IssueActions {
   closed: boolean;
@@ -86,10 +82,8 @@ const useIssueActions = defineActions(
 /** Registers the page's commands, and holds which field is open to change, so a key and a press on
  *  the field open the same editor. */
 export function useIssueCommands(actions: Omit<IssueActions, "edit">): FieldEditing {
-  const [open, setOpen] = useState<EditedField | undefined>(undefined);
-  useRegisterCommands(appCatalog, "issue", useIssueActions({ ...actions, edit: setOpen }));
-  return {
-    change: (field, next) => setOpen((held) => (next ? field : held === field ? undefined : held)),
-    isOpen: (field) => open === field,
-  };
+  const editing = useOneOpen<EditedField>();
+  const edit = (field: EditedField) => editing(field).onOpenChange(true);
+  useRegisterCommands(appCatalog, "issue", useIssueActions({ ...actions, edit }));
+  return editing;
 }

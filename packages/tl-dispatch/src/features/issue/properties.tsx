@@ -34,7 +34,8 @@ import { PriorityBars } from "@/parts/priority";
 import { StatusGlyph } from "@/parts/status";
 import { usePageToasts } from "@/parts/toasts";
 import { IssueStatusNotes } from "@/upstream/widgets/issue-fields";
-import type { EditedField, FieldEditing } from "./use-issue-commands";
+import type { Opening } from "./one-open";
+import type { FieldEditing } from "./use-issue-commands";
 
 const LINK = cn(
   textVariants(),
@@ -55,12 +56,6 @@ function useFailureToast({ failure }: { readonly failure: FieldFailure | undefin
     });
     // One toast for each failure: `retry` is made anew on each render.
   }, [raise, text]);
-}
-
-/** What opens and closes a field's list, which a key does too. */
-interface Opening {
-  readonly open: boolean;
-  readonly onOpenChange: (open: boolean) => void;
 }
 
 const STATUS_OPTIONS = issueStatuses.map((status) => ({
@@ -263,10 +258,6 @@ export function IssueProperties({
   useFailureToast(writes.assignee);
   useFailureToast(writes.dueDate);
   useFailureToast(writes.release);
-  const opening = (field: EditedField): Opening => ({
-    onOpenChange: (open) => editing.change(field, open),
-    open: editing.isOpen(field),
-  });
   const holder = holderOf({ assignee: null, claim: issue.claim });
   const pulls = pullRequestsOf(issue.external_links);
   const waitsOn = issue.blocked_by ?? [];
@@ -324,13 +315,13 @@ export function IssueProperties({
         }
       >
         <Property label="Status">
-          <StatusProperty field={writes.status} opening={opening("status")} />
+          <StatusProperty field={writes.status} opening={editing("status")} />
         </Property>
         <Property label="Priority">
           <PriorityProperty
             disabled={closed}
             field={writes.priority}
-            opening={opening("priority")}
+            opening={editing("priority")}
           />
         </Property>
         <Property label="Assignee">
@@ -343,7 +334,7 @@ export function IssueProperties({
           <LabelsProperty
             disabled={closed}
             field={writes.labels}
-            opening={opening("labels")}
+            opening={editing("labels")}
             project={issue.project}
           />
         </Property>

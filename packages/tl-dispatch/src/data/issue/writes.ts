@@ -111,14 +111,13 @@ export function useIssueWrites(issue: IssueDetails, state: UserState | undefined
   const dueDate = useIssueDueDate(issue.key, issue.due_date);
   const { drafts } = header;
   const failures = draftFailures(header);
-  const close = () => header.requestStatus("done");
   return {
     assignee: {
       failure: failureOf(assignee, assignee.error),
       set: assignee.submit,
       value: assignee.shown,
     },
-    close,
+    close: () => header.pickStatus("done"),
     drafts: { drafts, failures, saving: header.updateIssue.isPending },
     dueDate: {
       failure: failureOf(dueDate, dueDate.stopped ?? dueDate.error),
@@ -162,12 +161,13 @@ export function useIssueWrites(issue: IssueDetails, state: UserState | undefined
       set: priority.submit,
       value: priority.shown.level,
     },
-    reopen: () => header.requestStatus("backlog"),
-    // A refused status shows in upstream's pending-writes indicator, with its Retry. Upstream offers
-    // no Done to an open issue, which its Close alone writes: here Done is that Close.
+    // Close, Reopen and a pick are one write. It waits behind a title still being saved, where
+    // upstream's `requestStatus` would drop the press. A refused status shows in upstream's
+    // pending-writes indicator, with its Retry.
+    reopen: () => header.pickStatus("backlog"),
     status: {
       failure: undefined,
-      set: (status) => (status === "done" ? close() : header.pickStatus(status)),
+      set: header.pickStatus,
       value: header.pendingStatus ?? issue.status,
     },
     statusMove: header.statusMove,

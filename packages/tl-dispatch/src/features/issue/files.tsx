@@ -1,26 +1,24 @@
-import { type ComponentProps, type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 
-import { isClosed, issueDocuments } from "@/data/issue/issue";
-import { useDocumentItem, useOpenVersion } from "@/navigation/issue-address";
+import { issueDocuments } from "@/data/issue/issue";
 import { ArtifactRoutePanel } from "@/upstream/widgets/artifact-panel";
-import { HeldDocument } from "./held-document";
+import { HeldDocument, useIssueDocument } from "./held-document";
 import type { IssueViewProps } from "./view";
 
 /** The issue's documents and uploads, or the one the address names. */
 export function FilesView({ issue, route, shown }: IssueViewProps): ReactNode {
   const { drawn, isPrimaryArtifactRoute } = issueDocuments(route, issue);
-  const [showDiff, setShowDiff] = useState(false);
-  const [toolbar, setToolbar] =
-    useState<ComponentProps<typeof ArtifactRoutePanel>["toolbar"]>(undefined);
-  const openVersion = useOpenVersion();
   const artifactRoute = route.kind === "artifact" ? route : undefined;
-  const document = drawn.artifacts;
-  const item = useDocumentItem();
-  const closed = isClosed(issue);
+  const artifact = drawn.artifacts;
+  const { closed, document, setShowDiff, showDiff, toolbar } = useIssueDocument(
+    issue,
+    artifact,
+    artifactRoute?.version
+  );
   return (
     <ArtifactRoutePanel
       active={shown}
-      artifact={document}
+      artifact={artifact}
       artifactRoute={artifactRoute}
       isClosed={closed}
       isPrimaryArtifactRoute={isPrimaryArtifactRoute}
@@ -30,21 +28,8 @@ export function FilesView({ issue, route, shown }: IssueViewProps): ReactNode {
       showDiff={showDiff}
       toolbar={toolbar}
     >
-      {document?.kind === "doc" ? (
-        <HeldDocument
-          artifact={document}
-          isClosed={closed}
-          onToolbarChange={setToolbar}
-          onVersionChange={(version) => {
-            setShowDiff(false);
-            openVersion(document, version);
-          }}
-          owner={{ key: issue.key, kind: "issue" }}
-          showDiff={showDiff}
-          shown={shown}
-          version={artifactRoute?.version}
-          {...item}
-        />
+      {artifact?.kind === "doc" ? (
+        <HeldDocument artifact={artifact} shown={shown} {...document} />
       ) : null}
     </ArtifactRoutePanel>
   );

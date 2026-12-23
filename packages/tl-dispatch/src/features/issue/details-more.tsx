@@ -1,5 +1,5 @@
 import { PropertiesPanel, PropertyBlock } from "@legion/ui/blocks/properties-panel";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 
 import { type IssueDetails, isClosed } from "@/data/issue/issue";
 import { otherLinksOf } from "@/data/issue/sub-issues";
@@ -16,6 +16,7 @@ import {
   UnreachableRouteMarker,
 } from "@/upstream/widgets/issue-fields";
 import { Fold, useOneFold } from "./fold";
+import { useOneOpen } from "./one-open";
 import { WriteFailure } from "./write-failure";
 
 /** The facts a reader seldom needs, under the ones they do: folded, in upstream's own editors. */
@@ -34,17 +35,17 @@ export function IssueDetailsMore({
   const people = useOneFold(asksPeople ? "people" : undefined, arrival);
   const closed = isClosed(issue);
   const links = otherLinksOf(issue.external_links);
-  const [edited, setEdited] = useState<"parent" | "route" | undefined>(undefined);
+  const opening = useOneOpen<"parent" | "route">();
   const editor = (field: "parent" | "route") => ({
     drafts: writes.drafts.drafts,
-    editing: edited === field,
+    editing: opening(field).open,
     isClosed: closed,
     onCancel: () => {
       if (field === "parent") writes.drafts.drafts.discardParent();
       else writes.drafts.drafts.discardRoute();
-      setEdited(undefined);
+      opening(field).onOpenChange(false);
     },
-    onEditingChange: (open: boolean) => setEdited(open ? field : undefined),
+    onEditingChange: opening(field).onOpenChange,
     saving: writes.drafts.saving,
   });
   return (

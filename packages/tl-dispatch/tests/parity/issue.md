@@ -41,3 +41,4 @@ No region is marked rebuilt: each still draws upstream parts (the document edito
 | ISS-22 | Overview | A pull request in a sub-issue's row opens the pull request, and the rest of the row the sub-issue | |  |
 | ISS-23 | Properties | Done closes the issue, and a status picked on a closed one reopens it | changed | Upstream closes with a button and leaves Done out of the list |
 | ISS-24 | Overview | Decisions that do not load say so | |  |
+| ISS-25 | Properties | Done picked while the title is still being saved closes the issue after it | changed | Upstream turns Close off until the title is saved |

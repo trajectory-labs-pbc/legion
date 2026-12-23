@@ -134,12 +134,7 @@ export function IssueHeader({
         }
         note={<IssueTitleNote write={writes.title} />}
         title={
-          <IssueTitle
-            closed={isClosed(issue)}
-            editing={editing.isOpen("title")}
-            onEditingChange={(open) => editing.change("title", open)}
-            write={writes.title}
-          />
+          <IssueTitle closed={isClosed(issue)} opening={editing("title")} write={writes.title} />
         }
         views={
           <nav aria-label="Issue views" className="-ml-2 flex items-center gap-1 pb-2">

@@ -2,29 +2,28 @@ import { InlineEdit } from "@legion/ui/components/inline-edit";
 import type { ReactNode } from "react";
 
 import type { IssueWrites } from "@/data/issue/writes";
+import type { Opening } from "./one-open";
 import { WriteFailure } from "./write-failure";
 
 /** The issue's title, edited in place while the issue is open. */
 export function IssueTitle({
   closed,
-  editing,
-  onEditingChange,
+  opening,
   write,
 }: {
   closed: boolean;
-  editing: boolean;
-  onEditingChange: (editing: boolean) => void;
+  opening: Opening;
   write: IssueWrites["title"];
 }): ReactNode {
   if (closed) return write.title;
   return (
     <InlineEdit
-      editing={editing}
+      editing={opening.open}
       invalid={write.titleError !== null || write.failure !== undefined}
       label="Issue title"
       onChange={write.writeTitle}
       onDiscard={write.discardTitle}
-      onEditingChange={onEditingChange}
+      onEditingChange={opening.onOpenChange}
       onSave={write.requestTitleSubmit}
       value={write.title}
     />

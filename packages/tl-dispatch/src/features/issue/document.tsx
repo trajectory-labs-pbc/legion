@@ -1,12 +1,10 @@
 import { RecordSection } from "@legion/ui/blocks/record-section";
-import { type ReactNode, useCallback, useState } from "react";
+import type { ReactNode } from "react";
 
-import type { DocumentToolbar } from "@/data/issue/document";
-import { type Artifact, type IssueDetails, isClosed, showsApproval } from "@/data/issue/issue";
-import { useDocumentItem, useOpenVersion } from "@/navigation/issue-address";
+import { type Artifact, type IssueDetails, showsApproval } from "@/data/issue/issue";
 import { ApprovalChip } from "@/upstream/widgets/issue-fields";
 import { DocumentMenu } from "./document-menu";
-import { HeldDocument } from "./held-document";
+import { HeldDocument, useIssueDocument } from "./held-document";
 
 /** A document of the issue as one section of a view, in upstream's editor: its name, then its
  *  approval, and its menu at the right. */
@@ -29,19 +27,11 @@ export function IssueDocument({
   /** After the document, such as what its requirements lack. */
   children?: ReactNode;
 }): ReactNode {
-  const [toolbar, setToolbar] = useState<DocumentToolbar | undefined>(undefined);
-  const [showDiff, setShowDiff] = useState(false);
-  const openVersion = useOpenVersion();
-  const item = useDocumentItem();
-  const onToolbarChange = useCallback((next: DocumentToolbar | undefined) => {
-    setToolbar(next);
-    if (next === undefined) setShowDiff(false);
-  }, []);
-  const onVersionChange = (next: number | null) => {
-    setShowDiff(false);
-    openVersion(artifact, next);
-  };
-  const closed = isClosed(issue);
+  const { closed, document, onVersionChange, setShowDiff, showDiff, toolbar } = useIssueDocument(
+    issue,
+    artifact,
+    version
+  );
   return (
     <RecordSection
       end={
@@ -65,17 +55,7 @@ export function IssueDocument({
       }
       title={title}
     >
-      <HeldDocument
-        artifact={artifact}
-        isClosed={closed}
-        onToolbarChange={onToolbarChange}
-        onVersionChange={onVersionChange}
-        owner={{ key: issue.key, kind: "issue" }}
-        showDiff={showDiff}
-        shown={shown}
-        version={version}
-        {...item}
-      />
+      <HeldDocument artifact={artifact} shown={shown} {...document} />
       {children}
     </RecordSection>
   );

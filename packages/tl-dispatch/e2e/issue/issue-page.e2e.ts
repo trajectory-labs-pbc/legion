@@ -442,3 +442,33 @@ test("ISS-24 decisions that do not load say so", async ({ page }) => {
   await openIssue(page, key);
   await expect(part(page, "Decisions").getByRole("button", { name: /retry/i })).toBeVisible();
 });
+
+test("ISS-25 Done picked while the title is still being saved closes the issue after it", async ({
+  page,
+}) => {
+  await seedIssue();
+  const { key } = await createIssue({ project: "PAY", title: "On its own" }, { as: "agent" });
+  await openIssue(page, key);
+  const saved: string[] = [];
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route(`**/api/v1/issues/${key}`, async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    const input: { title?: string } = route.request().postDataJSON();
+    saved.push(Object.keys(input).join());
+    if (input.title !== undefined) await held;
+    return route.fallback();
+  });
+  await page.keyboard.press("e");
+  await page.getByLabel("Issue title").fill("Charge once");
+  await page.getByRole("combobox", { name: /^Status:/ }).click();
+  await expect.poll(() => saved).toEqual(["title"]);
+  await page.getByRole("option", { name: "Done" }).click();
+  await expect(page.getByRole("combobox", { name: "Status: Done" })).toBeVisible();
+  answer();
+  await expect(page.getByText("This issue is closed.").first()).toBeVisible();
+  const { status, title } = await getIssue(key);
+  expect({ status, title }).toEqual({ status: "done", title: "Charge once" });
+});

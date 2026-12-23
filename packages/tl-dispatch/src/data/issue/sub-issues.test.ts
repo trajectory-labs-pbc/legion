@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import type { IssueChild } from "@/upstream/contract";
-import { pullRequestsOf, subIssuesOf } from "./sub-issues";
+import { otherLinksOf, pullRequestsOf, subIssuesOf } from "./sub-issues";
 
 const child = (key: string, status: string, more: Partial<IssueChild> = {}): IssueChild => ({
   active_at: "2026-12-01T00:00:00Z",
@@ -68,9 +68,17 @@ describe("subIssuesOf", () => {
 
 describe("pullRequestsOf", () => {
   test("names each GitHub pull request by its number and leaves out other links", () => {
-    const pull = "https://github.com/acme/checkout/pull/431";
-    expect(
-      pullRequestsOf([{ url: pull }, { url: "https://github.com/acme/checkout/issues/9" }])
-    ).toEqual([{ name: "#431", url: pull }]);
+    // An owner may be named "pull", and an address may end in a slash.
+    const pulls = [
+      "https://github.com/acme/checkout/pull/431",
+      "https://github.com/pull/1/pull/5/",
+    ];
+    const issue = { url: "https://github.com/acme/checkout/issues/9" };
+    const links = [...pulls.map((url) => ({ url })), issue];
+    expect(pullRequestsOf(links)).toEqual([
+      { name: "#431", url: pulls[0] },
+      { name: "#5", url: pulls[1] },
+    ]);
+    expect(otherLinksOf(links)).toEqual([issue]);
   });
 });

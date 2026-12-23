@@ -112,6 +112,13 @@ function CheckRow({ check }: { check: Check }): ReactNode {
   );
 }
 
+/** The documents that say why, in the order they are read. */
+const DOCUMENTS = [
+  { role: "plan", title: "Plan" },
+  { role: "verification", title: "Verification" },
+] as const;
+type DocumentRole = (typeof DOCUMENTS)[number]["role"];
+
 /** How the work goes: each task of the plan with its steps, then each check with those that failed
  *  first. The plan and the verification document, which say why, open under them. */
 export function ProgressView({ issue, place, route, shown }: IssueViewProps): ReactNode {
@@ -124,7 +131,7 @@ export function ProgressView({ issue, place, route, shown }: IssueViewProps): Re
   const openVersion = useOpenVersion();
   const openPart = useOpenIssuePart(issue.key);
   // A document is open while the address is its own, since the comments beside it follow the address.
-  const reading = (role: "plan" | "verification", document: Artifact) => ({
+  const reading = (role: DocumentRole, document: Artifact) => ({
     onOpenChange: (open: boolean) => (open ? openVersion(document, null) : openPart("steps")),
     open: shown && place.section === role,
   });
@@ -205,34 +212,21 @@ export function ProgressView({ issue, place, route, shown }: IssueViewProps): Re
         </RecordSection>
       )}
       <RecordSection title="Documents">
-        {drawn.plan === undefined ? null : (
-          <Fold id="plan" opening={reading("plan", drawn.plan)} title="Plan">
-            <IssueDocument
-              artifact={drawn.plan}
-              id="plan-document"
-              issue={issue}
-              shown={shown}
-              title="Plan"
-              version={version}
-            />
-          </Fold>
-        )}
-        {drawn.verification === undefined ? null : (
-          <Fold
-            id="verification"
-            opening={reading("verification", drawn.verification)}
-            title="Verification"
-          >
-            <IssueDocument
-              artifact={drawn.verification}
-              id="verification-document"
-              issue={issue}
-              shown={shown}
-              title="Verification"
-              version={version}
-            />
-          </Fold>
-        )}
+        {DOCUMENTS.map(({ role, title }) => {
+          const document = drawn[role];
+          return document === undefined ? null : (
+            <Fold id={role} key={role} opening={reading(role, document)} title={title}>
+              <IssueDocument
+                artifact={document}
+                id={`${role}-document`}
+                issue={issue}
+                shown={shown}
+                title={title}
+                version={version}
+              />
+            </Fold>
+          );
+        })}
       </RecordSection>
     </>
   );
