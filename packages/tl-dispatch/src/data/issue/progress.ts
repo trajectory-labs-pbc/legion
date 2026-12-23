@@ -78,11 +78,10 @@ const ORDER: readonly StepState[] = ["failed", "running", "waiting", "passed"];
 
 /** Why a result that no longer speaks for the work as it stands does not count. */
 function outOfDate(result: CheckResult | undefined): string {
-  if (result === undefined) return "Out of date";
-  const found = result.verdict === "pass" ? "Passed" : "Failed";
-  return result.check_words_moved === true
-    ? `${found} before the check changed`
-    : `${found} on another commit`;
+  const found = result?.verdict === "pass" ? "Passed" : "Failed";
+  if (result?.check_words_moved === true) return `${found} before the check changed`;
+  if (result?.commit_stands?.answer === "other_commit") return `${found} on another commit`;
+  return "Out of date";
 }
 
 /** Where a check stands, by upstream's one reading of its results. */

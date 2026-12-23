@@ -41,6 +41,14 @@ describe("checkOf", () => {
     });
   });
 
+  test("a pass recorded before the check's words changed says so", () => {
+    const results = [{ ...result("pass", 1, "at_basis"), check_words_moved: true }];
+    expect(stands({ ...check, pass_stands: no, results })).toEqual({
+      note: "Passed before the check changed",
+      state: "waiting",
+    });
+  });
+
   test("a server that does not say whether a pass stands is not a failed read", () => {
     const results = [result("pass", 1, "unknown")];
     expect(stands({ ...check, results })).toEqual({
