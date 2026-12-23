@@ -8,6 +8,8 @@ import { setLauncherCredentials, setMachineLogins } from "../../dispatch/e2e/fak
 import { withIssuePage } from "../../dispatch/e2e/issue-page-option";
 import type { RecordResponse } from "../../dispatch/web/src/api/types";
 import { ACCOUNT, AGENT, heldStatusChange, runIssue } from "./flows";
+import { issuePageOn } from "./issue/page";
+import { seedIssue } from "./issue/seed";
 import { SIGN_OUT } from "./modes";
 import { expect, type Page, runName } from "./test";
 
@@ -202,7 +204,21 @@ const connectionErrorPage: Region = {
   ready: (page) => [page.getByRole("alert").filter({ hasText: "Could not reach Dispatch." })],
 };
 
+/** The fork's issue page on the seeded issue, at `address` under it. */
+const issuePage = (name: string, address = ""): Region => ({
+  name,
+  href: async () => `/issues/${(await seedIssue()).key}${address}`,
+  prepare: issuePageOn,
+  ready: (page) => [
+    page.getByRole("navigation", { name: "Issue views" }),
+    page.getByRole("tab", { name: "Properties" }),
+  ],
+  selector: MAIN,
+});
+
 export const regions: readonly Region[] = [
+  issuePage("issue page, Overview"),
+  issuePage("issue page, Progress", "/steps"),
   // The skip link, the status corner and the content panel's frame.
   { ...onInbox, name: "frame", selector: SHELL, exclude: [MAIN, SIDEBAR] },
   { ...onInbox, name: "sidebar", selector: SIDEBAR },

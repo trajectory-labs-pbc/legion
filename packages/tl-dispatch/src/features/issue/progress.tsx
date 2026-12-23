@@ -1,0 +1,226 @@
+import { RecordSection } from "@legion/ui/blocks/record-section";
+import { EmptyState } from "@legion/ui/blocks/states";
+import { ProgressMeter } from "@legion/ui/components/progress-meter";
+import { StateGlyph, type StateShape } from "@legion/ui/components/state-glyph";
+import { Text } from "@legion/ui/components/text";
+import { textVariants } from "@legion/ui/lib/typography";
+import { cn } from "@legion/ui/lib/utils";
+import type { ReactNode } from "react";
+
+import { PipelineIcon } from "@/commands/icons";
+import { issueDocuments } from "@/data/issue/issue";
+import {
+  type Check,
+  type PlannedTask,
+  type StepState,
+  useIssueChecks,
+  useIssueTasks,
+} from "@/data/issue/progress";
+import { StepsTab } from "@/upstream/widgets/steps";
+import { IssueDocument } from "./document";
+import { Fold, useOneFold } from "./fold";
+import { SectionRead } from "./states";
+import type { IssueViewProps } from "./view";
+
+const STATES: Record<StepState, { shape: StateShape; label: string }> = {
+  failed: { label: "Failed", shape: { kind: "cross" } },
+  passed: { label: "Passed", shape: { kind: "check" } },
+  running: { label: "Running", shape: { kind: "pie", level: 2 } },
+  waiting: { label: "Not started", shape: { kind: "empty" } },
+};
+
+const StateMark = ({
+  state,
+  label = STATES[state].label,
+}: {
+  state: StepState;
+  label?: string;
+}) => <StateGlyph label={label} shape={STATES[state].shape} />;
+
+const count = (states: readonly { state: StepState }[], state: StepState) =>
+  states.filter((each) => each.state === state).length;
+
+/** A task's steps in their order, each a glyph and its name, joined by a line. */
+function Steps({ task }: { task: PlannedTask }): ReactNode {
+  return (
+    <ol aria-label={`Steps of ${task.name}`} className="flex flex-wrap items-center gap-y-1">
+      {task.steps.map((step) => (
+        <li
+          className={cn(
+            textVariants({
+              size: "caption",
+              tone: step.state === "running" ? "default" : "muted",
+            }),
+            "flex items-center gap-1.5 not-first:before:mr-0.5 not-first:before:ml-2 not-first:before:h-px not-first:before:w-3 not-first:before:bg-border"
+          )}
+          key={step.place}
+        >
+          <StateMark state={step.state} />
+          {step.name}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Task({ task }: { task: PlannedTask }): ReactNode {
+  return (
+    <li className="flex gap-3 border-b border-border py-3 last:border-b-0">
+      <span className="flex h-lh items-center">
+        <StateMark state={task.state} />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <span className={cn(textVariants({ weight: "medium" }), "wrap-anywhere")}>
+            {task.name}
+          </span>
+          {task.state === "waiting" && task.needs.length > 0 ? (
+            <Text size="caption" tone="muted">
+              After {task.needs.join(", ")}
+            </Text>
+          ) : null}
+        </div>
+        <Steps task={task} />
+      </div>
+    </li>
+  );
+}
+
+function CheckRow({ check }: { check: Check }): ReactNode {
+  return (
+    <li className="flex items-baseline gap-3 border-b border-border py-2 last:border-b-0">
+      <span className="flex h-lh items-center self-start">
+        <StateMark
+          state={check.state}
+          {...(check.state === "waiting" ? { label: "Not passed" } : {})}
+        />
+      </span>
+      <Text className="min-w-0 flex-1 wrap-anywhere">{check.text}</Text>
+      {check.state === "failed" ? (
+        <Text className="shrink-0 text-danger" size="caption">
+          Failed
+        </Text>
+      ) : null}
+      {check.note === undefined ? null : (
+        <Text className="shrink-0" size="caption" tone="muted">
+          {check.note}
+        </Text>
+      )}
+    </li>
+  );
+}
+
+/** The document that opens with each part of the view. */
+const DOCUMENT_OF: Partial<Record<string, "plan" | "verification">> = {
+  checks: "verification",
+  plan: "plan",
+};
+
+/** How the work goes: each task of the plan with its steps, then each check with those that failed
+ *  first. The plan and the verification document, which say why, open under them. */
+export function ProgressView({ arrival, issue, place, shown }: IssueViewProps): ReactNode {
+  const tasks = useIssueTasks(issue.key);
+  const checks = useIssueChecks(issue.key);
+  const fold = useOneFold(DOCUMENT_OF[place.section ?? "tasks"], arrival);
+  const { drawn } = issueDocuments({ key: issue.key, kind: "issue" }, issue);
+  const plan = tasks.state === "ready" ? tasks.data : [];
+  const listed = checks.state === "ready" ? checks.data : [];
+  const unchecked = checks.state === "ready" && listed.length === 0;
+  const nothing =
+    tasks.state === "ready" &&
+    checks.state === "ready" &&
+    plan.length + listed.length === 0 &&
+    drawn.plan === undefined &&
+    drawn.verification === undefined;
+  if (nothing) {
+    return (
+      <EmptyState
+        description="Its tasks and checks show here once it has a plan."
+        icon={<PipelineIcon />}
+        title="No work planned yet"
+      />
+    );
+  }
+  return (
+    <>
+      <RecordSection
+        id="tasks"
+        meta={
+          <ProgressMeter
+            active={count(plan, "running")}
+            done={count(plan, "passed")}
+            total={plan.length}
+          />
+        }
+        title="Tasks"
+      >
+        <SectionRead noun="the tasks" read={tasks}>
+          {(rows) =>
+            rows.length === 0 ? (
+              <Text tone="muted">The plan has no tasks yet.</Text>
+            ) : (
+              <>
+                <ul>
+                  {rows.map((task) => (
+                    <Task key={task.name} task={task} />
+                  ))}
+                </ul>
+                <Fold title="Every run">
+                  <StepsTab active={shown} issueKey={issue.key} />
+                </Fold>
+              </>
+            )
+          }
+        </SectionRead>
+      </RecordSection>
+      {unchecked ? null : (
+        <RecordSection
+          id="checks"
+          meta={
+            <ProgressMeter done={count(listed, "passed")} total={listed.length} word="passed" />
+          }
+          title="Checks"
+        >
+          <SectionRead noun="the checks" read={checks}>
+            {(rows) => (
+              <ul>
+                {rows.map((check) => (
+                  <CheckRow check={check} key={check.id} />
+                ))}
+              </ul>
+            )}
+          </SectionRead>
+        </RecordSection>
+      )}
+      <RecordSection title="Documents">
+        {drawn.plan === undefined ? null : (
+          <Fold id="plan" opening={fold("plan")} title="Plan">
+            <IssueDocument
+              artifact={drawn.plan}
+              id="plan-document"
+              issue={issue}
+              shown={shown}
+              title="Plan"
+            />
+          </Fold>
+        )}
+        {drawn.verification === undefined ? null : (
+          // With no checks of its own to land on, the address of the checks lands here.
+          <Fold
+            id={unchecked ? "checks" : "verification"}
+            opening={fold("verification")}
+            title="Verification"
+          >
+            <IssueDocument
+              artifact={drawn.verification}
+              id="verification-document"
+              issue={issue}
+              shown={shown}
+              title="Verification"
+            />
+          </Fold>
+        )}
+      </RecordSection>
+    </>
+  );
+}

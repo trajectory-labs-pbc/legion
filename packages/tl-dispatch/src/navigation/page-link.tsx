@@ -113,6 +113,16 @@ export function PageLink<Path extends string, Search extends string>({
   );
 }
 
+/** A link to an address upstream's builders made, such as a view of an issue. */
+export function HrefLink({ href, ...rest }: Omit<ComponentProps<"a">, "href"> & { href: string }) {
+  return <Link {...rest} to={href} />;
+}
+
+/** Replaces the address with one upstream built, such as the document an item stands on. */
+export function AddressRedirect({ to }: { to: string }) {
+  return <Navigate replace to={to} />;
+}
+
 /** Replaces the address with the page's, as a route's element. */
 export function Redirect<Path extends string, Search extends string>({
   page,

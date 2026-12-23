@@ -2,13 +2,18 @@
 export {
   inboxQuery,
   inboxThreadsQuery,
+  issueCoverageQuery,
   issueQuery,
+  issueResultsQuery,
+  issueStepsQuery,
   myRepliesCountQuery,
   myRepliesKey,
   prioritiesQuery,
   prioritySummaryQuery,
+  projectIssuesQuery,
   projectsQuery,
   userAgentStateQuery,
+  userStateQuery,
   usersQuery,
   whoAmIQuery,
 } from "@upstream-dispatch/api/queries";

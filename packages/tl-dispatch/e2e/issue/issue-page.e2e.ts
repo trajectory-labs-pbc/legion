@@ -1,0 +1,362 @@
+// The issue page with its flag on (tests/parity/issue.md). The seed writes the daemon's step records,
+// which only the local stack takes.
+import { createIssue, createIssueArtifact, getIssue } from "../../../dispatch/e2e/api";
+import {
+  barAction,
+  composer,
+  documentEditor,
+  selectEditorText,
+} from "../../../dispatch/e2e/editor";
+import { deployed, expect, type Page, test } from "../test";
+import { currentView, openIssue, part } from "./page";
+import { seedIssue } from "./seed";
+
+test.skip(deployed, "the seed writes step records, which a deployed Dispatch refuses");
+
+/** The keys of the sub-issues that show, from the top. */
+const subIssues = (page: Page) =>
+  part(page, "Sub-issues")
+    .getByRole("link", { name: /PAY-\d/ })
+    .evaluateAll((links) => links.map((link) => /PAY-\d+/.exec(link.textContent ?? "")?.[0]));
+
+test("ISS-1 the open sub-issues come first, nearest their end at the top, and the done ones fold", async ({
+  page,
+}) => {
+  const { key } = await seedIssue();
+  await openIssue(page, key);
+  await expect(part(page, "Sub-issues")).toContainText("2 of 7 done");
+  expect(await subIssues(page)).toEqual(["PAY-5", "PAY-8", "PAY-4", "PAY-3", "PAY-7"]);
+  await part(page, "Sub-issues").getByRole("button", { name: /Done/ }).click();
+  await expect.poll(() => subIssues(page)).toHaveLength(7);
+});
+
+test("ISS-2 a question that waits on the reader is answered where it stands, and leaves", async ({
+  page,
+}) => {
+  const { key } = await seedIssue();
+  await openIssue(page, key);
+  const questions = part(page, "Questions for you");
+  await questions.getByRole("button", { name: /How long should a payment key/ }).click();
+  await questions.getByText("24 hours").click();
+  await questions.getByRole("button", { exact: true, name: "Answer" }).click();
+  await expect(questions.getByText("How long should a payment key")).toHaveCount(0);
+  await expect(questions.getByText("Who signs off")).toBeVisible();
+});
+
+test("ISS-3 each property is changed in its row, and stays changed", async ({ page }) => {
+  const { key } = await seedIssue();
+  await openIssue(page, key);
+  await page.getByRole("combobox", { name: /^Priority:/ }).click();
+  await page.getByRole("option", { name: "P0" }).click();
+  await page.getByRole("button", { name: "Add due date" }).click();
+  await page.getByLabel("Due date", { exact: true }).fill("2031-10-14");
+  await page.keyboard.press("Enter");
+  await page.getByRole("combobox", { name: /^Labels:/ }).click();
+  await page.getByPlaceholder("Labels…").fill("payments");
+  await page.getByRole("option", { name: "Create “payments”" }).click();
+  await page.keyboard.press("Escape");
+  await expect
+    .poll(async () => {
+      const { priority, due_date, labels } = await getIssue(key);
+      return { due_date, labels: [...(labels ?? [])].sort(), priority };
+    })
+    .toEqual({
+      due_date: "2031-10-14",
+      labels: ["checkout", "payments", "reliability"],
+      priority: 0,
+    });
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "Priority: P0" })).toBeVisible();
+});
+
+test("ISS-4 E edits the title in place: Escape puts it back, Enter saves it", async ({ page }) => {
+  const { key } = await seedIssue();
+  await openIssue(page, key);
+  // The spec's own heading is an h1 too.
+  const title = page.getByRole("heading", { level: 1 }).first();
+  await page.keyboard.press("e");
+  await page.getByLabel("Issue title").fill("Never");
+  await page.keyboard.press("Escape");
+  await expect(title).toHaveText("Retry card payments without charging twice");
+  await page.keyboard.press("e");
+  await page.getByLabel("Issue title").fill("Charge once");
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => (await getIssue(key)).title).toBe("Charge once");
+  await expect(title).toHaveText("Charge once");
+});
+
+test("ISS-5 a press on a highlighted passage opens its comments in the panel", async ({ page }) => {
+  const { key } = await seedIssue();
+  await openIssue(page, `${key}/spec`);
+  await expect(page.getByRole("tab", { name: "Properties" })).toHaveAttribute(
+    "aria-selected",
+    "true"
+  );
+  await part(page, "Spec").locator("[data-mark-kind=comment]").click();
+  // Upstream's comments draw a Comments tab of their own under the panel's.
+  await expect(page.getByRole("tab", { name: "Comments" }).first()).toHaveAttribute(
+    "aria-selected",
+    "true"
+  );
+  await expect(page.getByText("Does this also cover a second browser tab?")).toBeVisible();
+});
+
+for (const [address, view, name] of [
+  ["children", "Overview", "Sub-issues"],
+  ["spec", "Overview", "Spec"],
+  ["steps", "Progress", "Tasks"],
+  ["verification", "Progress", "Checks"],
+] as const) {
+  test(`ISS-6 upstream's /${address} opens ${view} at ${name}`, async ({ page }) => {
+    const { key } = await seedIssue();
+    await openIssue(page, `${key}/${address}`);
+    await expect(currentView(page)).toHaveText(view);
+    await expect(part(page, name).getByRole("heading", { exact: true, name })).toBeInViewport();
+  });
+}
+
+test("ISS-7 T and a letter open the part upstream's tab held", async ({ page }) => {
+  const { key } = await seedIssue();
+  await openIssue(page, key);
+  await page.keyboard.press("t");
+  await page.keyboard.press("e");
+  await expect(currentView(page)).toHaveText("Progress");
+  await page.keyboard.press("t");
+  await page.keyboard.press("h");
+  await expect(currentView(page)).toHaveText("Overview");
+  await expect(page).toHaveURL(new RegExp(`/issues/${key}/children$`));
+});
+
+test("ISS-8 on a phone the whole record scrolls as one, and nothing scrolls sideways", async ({
+  page,
+}) => {
+  await page.setViewportSize({ height: 844, width: 390 });
+  const { key } = await seedIssue();
+  await openIssue(page, key);
+  await part(page, "Spec").getByText("How we know it works").scrollIntoViewIfNeeded();
+  await expect(page.getByRole("navigation", { name: "Issue views" })).not.toBeInViewport();
+  const sideways = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+  );
+  expect(sideways).toBe(0);
+});
+
+test("ISS-9 with the flag off the page is upstream's", async ({ page }) => {
+  const { key } = await seedIssue();
+  await page.goto(`/issues/${key}/children`);
+  await expect(page.getByTestId("issue-header")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Issue views" })).toHaveCount(0);
+});
+
+/** Dispatch refuses each `method` write of `path` from here on. */
+async function refuse(page: Page, method: string, path: string, error: string): Promise<void> {
+  await page.route(`**/api/v1/${path}`, (route) =>
+    route.request().method() === method
+      ? route.fulfill({ json: { code: "INPUT", error }, status: 400 })
+      : route.fallback()
+  );
+}
+
+test("ISS-10 comments still work on the spec after another document was open", async ({ page }) => {
+  const { key } = await seedIssue();
+  const marks = part(page, "Spec").locator("[data-proof=comment]");
+  await openIssue(page, key);
+  await expect(marks).toHaveCount(1);
+  const views = page.getByRole("navigation", { name: "Issue views" });
+  await views.getByRole("link", { name: "Files" }).click();
+  await page
+    .getByRole("link", { name: /timeouts/ })
+    .first()
+    .click();
+  await expect(documentEditor(page)).toContainText("The slowest bank answers");
+  await views.getByRole("link", { name: "Progress" }).click();
+  await page.getByRole("button", { name: "Plan" }).click();
+  await expect(documentEditor(page)).toContainText("Store the key beside the basket");
+  await page.getByRole("button", { name: "Verification" }).click();
+  await expect(documentEditor(page)).toHaveCount(1);
+  await expect(documentEditor(page)).toContainText("Three presses");
+  await views.getByRole("link", { name: "Overview" }).click();
+  await expect(marks).toHaveCount(1);
+  await expect(documentEditor(page)).toHaveAttribute("contenteditable", "true");
+  // Near the top of the spec: the selection focuses the editor, which scrolls its top into view.
+  await selectEditorText(page, "presses Pay again");
+  await barAction(page, "Comment");
+  await expect(composer(page)).toBeVisible();
+  await expect(marks).toHaveCount(2);
+  await composer(page).getByLabel("Comment").press("Escape");
+  await expect(composer(page)).toHaveCount(0);
+  await expect(marks).toHaveCount(1);
+});
+
+test("ISS-11 a refused title says so with Retry, and Escape puts the saved one back", async ({
+  page,
+}) => {
+  const { key } = await seedIssue();
+  await openIssue(page, key);
+  await refuse(page, "PATCH", `issues/${key}`, "No.");
+  await page.keyboard.press("e");
+  await page.getByLabel("Issue title").fill("Charge once");
+  await page.keyboard.press("Enter");
+  const alert = page.getByRole("alert").filter({ hasText: "Could not save the title." });
+  await expect(alert.getByRole("button", { name: "Retry" })).toBeVisible();
+  await page.keyboard.press("e");
+  await page.keyboard.press("Escape");
+  await expect(alert).toHaveCount(0);
+  await page.keyboard.press("e");
+  await page.getByLabel("Issue title").fill("Charge once");
+  await page.keyboard.press("Enter");
+  await expect(alert).toBeVisible();
+  await page.unroute(`**/api/v1/issues/${key}`);
+  await alert.getByRole("button", { name: "Retry" }).click();
+  await expect.poll(async () => (await getIssue(key)).title).toBe("Charge once");
+  await expect(alert).toHaveCount(0);
+});
+
+test("ISS-12 a refused parent, route or release says why", async ({ page }) => {
+  const { key } = await seedIssue();
+  await openIssue(page, key);
+  await refuse(page, "PATCH", `issues/${key}`, "That parent is its own sub-issue.");
+  await refuse(page, "DELETE", `issues/${key}/claim`, "No.");
+  await page.getByRole("button", { name: "More properties" }).click();
+  await page.getByRole("button", { name: "None, set parent issue" }).click();
+  await page.getByLabel("Parent", { exact: true }).fill("PAY-4");
+  await page.getByRole("button", { name: "Save parent" }).click();
+  await expect(page.getByRole("alert")).toContainText("That parent is its own sub-issue.");
+  await page.getByRole("button", { name: /^Messages default to/ }).click();
+  await page.getByLabel("Message route").fill("role:payments");
+  await page.getByRole("button", { name: "Save route" }).click();
+  await expect(page.getByRole("alert")).toContainText("Could not save the message route.");
+  await page.getByRole("button", { name: "Release" }).click();
+  await expect(page.getByText("Could not release the issue.").first()).toBeVisible();
+});
+
+test("ISS-13 a refused pick says so though another field was refused before it", async ({
+  page,
+}) => {
+  const { key } = await seedIssue();
+  await openIssue(page, key);
+  await page.route("**/api/v1/issues/**", (route) =>
+    route.request().method() === "GET"
+      ? route.fallback()
+      : route.fulfill({ json: { code: "INPUT", error: "Not that person." }, status: 400 })
+  );
+  await page.getByRole("combobox", { name: /^Priority:/ }).click();
+  await page.getByRole("option", { name: "P0" }).click();
+  await expect(page.getByText("Could not save the priority.").first()).toBeVisible();
+  await page.getByRole("combobox", { name: /^Assignee:/ }).click();
+  await page.getByRole("option", { name: "No assignee" }).click();
+  await expect(page.getByText("Not that person.").first()).toBeVisible();
+});
+
+test("ISS-14 a field's key puts the properties back in the panel, and so does T O", async ({
+  page,
+}) => {
+  const { key } = await seedIssue();
+  await openIssue(page, key);
+  const comments = page.getByRole("tab", { name: "Comments" }).first();
+  const properties = page.getByRole("tab", { name: "Properties" });
+  await comments.click();
+  await expect(comments).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Escape");
+  await part(page, "Sub-issues").getByRole("heading", { name: "Sub-issues" }).click();
+  await page.keyboard.press("s");
+  await expect(properties).toHaveAttribute("aria-selected", "true");
+  const list = await page.getByRole("listbox").boundingBox();
+  const trigger = await page.getByRole("combobox", { name: /^Status:/ }).boundingBox();
+  expect(Math.abs((list?.x ?? 0) - (trigger?.x ?? 0))).toBeLessThan(24);
+  await page.keyboard.press("Escape");
+  await comments.click();
+  await part(page, "Sub-issues").getByRole("heading", { name: "Sub-issues" }).click();
+  await page.keyboard.press("t");
+  await page.keyboard.press("o");
+  await expect(page.getByRole("button", { name: "People" })).toHaveAttribute(
+    "aria-expanded",
+    "true"
+  );
+  await expect(page.getByRole("button", { name: "People" })).toBeInViewport();
+});
+
+test("ISS-15 an inherited priority is made the issue's own at the same level", async ({ page }) => {
+  const { children } = await seedIssue();
+  const child = children[2] as string;
+  await openIssue(page, child);
+  await page.getByRole("combobox", { name: "Priority: P1" }).click();
+  await page.getByRole("option", { name: "P1" }).click();
+  await expect.poll(async () => (await getIssue(child)).priority).toBe(1);
+});
+
+test("ISS-16 a slow issue shows its frame, then boxes", async ({ page }) => {
+  const { key } = await seedIssue();
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route(`**/api/v1/issues/${key}`, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  const opened = openIssue(page, key);
+  const loading = page.getByRole("heading", { level: 1, name: `Loading ${key}` });
+  await expect(loading).toBeAttached();
+  await expect(page.locator("main [data-slot=skeleton]").first()).toBeVisible();
+  answer();
+  await opened;
+  await expect(loading).toHaveCount(0);
+});
+
+test("ISS-17 the decisions' address shows the decisions, with none made yet", async ({ page }) => {
+  const { key } = await seedIssue();
+  await openIssue(page, key);
+  await expect(part(page, "Decisions")).toHaveCount(0);
+  await page.keyboard.press("t");
+  await page.keyboard.press("d");
+  await expect(part(page, "Decisions")).toBeInViewport();
+});
+
+test("ISS-18 an address followed again lands again", async ({ page }) => {
+  const { key } = await seedIssue();
+  await openIssue(page, `${key}/children`);
+  const heading = part(page, "Sub-issues").getByRole("heading", { name: "Sub-issues" });
+  await expect(heading).toBeInViewport();
+  await part(page, "Spec").getByText("How we know it works").hover();
+  await page.mouse.wheel(0, 3000);
+  await expect(heading).not.toBeInViewport();
+  await page.keyboard.press("t");
+  await page.keyboard.press("h");
+  await expect(heading).toBeInViewport();
+});
+
+test("ISS-19 back in a view, the reader is where they left it", async ({ page }) => {
+  await page.setViewportSize({ height: 500, width: 1280 });
+  const { key } = await seedIssue();
+  await openIssue(page, key);
+  const last = part(page, "Spec").getByText("Run the bank simulator");
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+  const views = page.getByRole("navigation", { name: "Issue views" });
+  await views.getByRole("link", { name: "Files" }).click();
+  await page
+    .getByRole("link", { name: /timeouts/ })
+    .first()
+    .click();
+  await expect(documentEditor(page)).toContainText("The slowest bank answers");
+  await views.getByRole("link", { name: "Overview" }).click();
+  await expect(last).toBeInViewport();
+});
+
+test("ISS-20 the checks' address opens the verification where it marks no checks", async ({
+  page,
+}) => {
+  await seedIssue();
+  const { key } = await createIssue(
+    { project: "PAY", spec: "# Spec", title: "No checks" },
+    { as: "agent" }
+  );
+  await createIssueArtifact(
+    key,
+    { content: "# Verification\n\nRead by hand.\n", name: "verification.md" },
+    { as: "agent" }
+  );
+  await openIssue(page, `${key}/verification`);
+  await expect(page.getByText("Read by hand.")).toBeInViewport();
+});

@@ -1,5 +1,7 @@
+import { RecordSkeleton } from "@legion/ui/blocks/record-view";
 import { Skeleton } from "@legion/ui/ui/skeleton";
 import type { ReactNode } from "react";
+import { useSkeleton } from "@/loading/page-skeleton";
 import { ISSUE_TAB_LABELS } from "@/upstream/shell";
 
 const ROWS = [0, 1, 2, 3];
@@ -30,6 +32,12 @@ export function IssuePageFallback(): ReactNode {
       <Rows />
     </div>
   );
+}
+
+/** The fork's own issue page while its code loads: the frame it opens in. */
+export function OwnIssueFallback(): ReactNode {
+  const boxes = useSkeleton(true);
+  return <RecordSkeleton boxes={boxes} label="Loading the issue" panelWidth="discussion" />;
 }
 
 /** The outline issue page's loading frame: boxes with no words in them. */

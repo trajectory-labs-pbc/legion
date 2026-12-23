@@ -1,6 +1,7 @@
 // The types of upstream's server contract that the fork reads.
 export type {
   ApproverGrantResp,
+  Artifact,
   AskAnswerWithTrees,
   AskUrgency,
   AuthenticatedUser,
@@ -10,6 +11,8 @@ export type {
   DispatchEvent,
   DisplayTree,
   InboxRow,
+  IssueChild,
+  IssueDetails,
   IssuePriority,
   IssueSummary,
   LauncherCredentialResp,
@@ -20,4 +23,5 @@ export type {
   StateResponse,
   UserAgentState,
   UserAgentStates,
+  UserState,
 } from "@upstream-dispatch/api/types";

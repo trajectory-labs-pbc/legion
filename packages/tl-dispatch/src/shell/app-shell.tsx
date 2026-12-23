@@ -75,7 +75,9 @@ export function AppShell({ user }: { user: AuthenticatedUser }) {
           sidebarFolded={preferences.sidebarHidden && !shell.inDrawer}
         >
           <MainRegion shell={shell} />
-          <MarginRegion pathname={shell.pathname} preferences={preferences} />
+          {shell.ownIssuePage ? null : (
+            <MarginRegion pathname={shell.pathname} preferences={preferences} />
+          )}
         </ContentPanel>
         <ShellDialogs
           closeCreate={overlays.closeCreate}

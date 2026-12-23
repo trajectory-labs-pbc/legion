@@ -1655,6 +1655,33 @@
       ]
     },
     {
+      "name": "inline-edit",
+      "type": "registry:component",
+      "dependencies": ["cn@0.2.6"],
+      "files": [
+        {
+          "path": "packages/ui/src/components/inline-edit/index.ts",
+          "type": "registry:component",
+          "target": "@components/inline-edit/index.ts"
+        },
+        {
+          "path": "packages/ui/src/components/inline-edit/inline-edit.tsx",
+          "type": "registry:component",
+          "target": "@components/inline-edit/inline-edit.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-tables.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-tables.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
+        }
+      ]
+    },
+    {
       "name": "nav",
       "type": "registry:component",
       "dependencies": ["@base-ui/react@1.9.0", "cn@0.2.6"],
@@ -1673,6 +1700,38 @@
           "path": "packages/ui/src/lib/cn-tables.ts",
           "type": "registry:lib",
           "target": "@lib/cn-tables.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
+        }
+      ]
+    },
+    {
+      "name": "progress-meter",
+      "type": "registry:component",
+      "dependencies": ["class-variance-authority@0.7.1", "cn@0.2.6"],
+      "files": [
+        {
+          "path": "packages/ui/src/components/progress-meter/index.ts",
+          "type": "registry:component",
+          "target": "@components/progress-meter/index.ts"
+        },
+        {
+          "path": "packages/ui/src/components/progress-meter/progress-meter.tsx",
+          "type": "registry:component",
+          "target": "@components/progress-meter/progress-meter.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-tables.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-tables.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/typography.ts",
+          "type": "registry:lib",
+          "target": "@lib/typography.ts"
         },
         {
           "path": "packages/ui/src/lib/utils.ts",
@@ -2437,6 +2496,48 @@
           "target": "@lib/header-styles.ts"
         },
         {
+          "path": "packages/ui/src/lib/record-column.ts",
+          "type": "registry:lib",
+          "target": "@lib/record-column.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/typography.ts",
+          "type": "registry:lib",
+          "target": "@lib/typography.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
+        },
+        {
+          "path": "packages/ui/src/ui/heading.tsx",
+          "type": "registry:ui",
+          "target": "@ui/heading.tsx"
+        }
+      ]
+    },
+    {
+      "name": "record-section",
+      "type": "registry:block",
+      "dependencies": ["class-variance-authority@0.7.1", "cn@0.2.6"],
+      "files": [
+        {
+          "path": "packages/ui/src/blocks/record-section/index.ts",
+          "type": "registry:component",
+          "target": "@components/blocks/record-section/index.ts"
+        },
+        {
+          "path": "packages/ui/src/blocks/record-section/record-section.tsx",
+          "type": "registry:component",
+          "target": "@components/blocks/record-section/record-section.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-tables.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-tables.ts"
+        },
+        {
           "path": "packages/ui/src/lib/typography.ts",
           "type": "registry:lib",
           "target": "@lib/typography.ts"
@@ -2456,12 +2557,27 @@
     {
       "name": "record-view",
       "type": "registry:block",
-      "dependencies": ["cn@0.2.6"],
+      "dependencies": ["class-variance-authority@0.7.1", "cn@0.2.6"],
       "files": [
         {
           "path": "packages/ui/src/blocks/record-view/index.ts",
           "type": "registry:component",
           "target": "@components/blocks/record-view/index.ts"
+        },
+        {
+          "path": "packages/ui/src/blocks/record-header/index.ts",
+          "type": "registry:component",
+          "target": "@components/blocks/record-header/index.ts"
+        },
+        {
+          "path": "packages/ui/src/blocks/record-header/record-header.tsx",
+          "type": "registry:component",
+          "target": "@components/blocks/record-header/record-header.tsx"
+        },
+        {
+          "path": "packages/ui/src/blocks/record-view/record-skeleton.tsx",
+          "type": "registry:component",
+          "target": "@components/blocks/record-view/record-skeleton.tsx"
         },
         {
           "path": "packages/ui/src/blocks/record-view/record-view.tsx",
@@ -2474,9 +2590,34 @@
           "target": "@lib/cn-tables.ts"
         },
         {
+          "path": "packages/ui/src/lib/header-styles.ts",
+          "type": "registry:lib",
+          "target": "@lib/header-styles.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/record-column.ts",
+          "type": "registry:lib",
+          "target": "@lib/record-column.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/typography.ts",
+          "type": "registry:lib",
+          "target": "@lib/typography.ts"
+        },
+        {
           "path": "packages/ui/src/lib/utils.ts",
           "type": "registry:lib",
           "target": "@lib/utils.ts"
+        },
+        {
+          "path": "packages/ui/src/ui/heading.tsx",
+          "type": "registry:ui",
+          "target": "@ui/heading.tsx"
+        },
+        {
+          "path": "packages/ui/src/ui/skeleton.tsx",
+          "type": "registry:ui",
+          "target": "@ui/skeleton.tsx"
         }
       ]
     },
@@ -2702,6 +2843,108 @@
           "path": "packages/ui/src/ui/heading.tsx",
           "type": "registry:ui",
           "target": "@ui/heading.tsx"
+        }
+      ]
+    },
+    {
+      "name": "value-picker",
+      "type": "registry:block",
+      "dependencies": [
+        "@base-ui/react@1.9.0",
+        "class-variance-authority@0.7.1",
+        "cn@0.2.6",
+        "lucide-react@1.70.0"
+      ],
+      "files": [
+        {
+          "path": "packages/ui/src/blocks/value-picker/index.ts",
+          "type": "registry:component",
+          "target": "@components/blocks/value-picker/index.ts"
+        },
+        {
+          "path": "packages/ui/src/blocks/value-picker/day-picker.tsx",
+          "type": "registry:component",
+          "target": "@components/blocks/value-picker/day-picker.tsx"
+        },
+        {
+          "path": "packages/ui/src/blocks/value-picker/value-picker.tsx",
+          "type": "registry:component",
+          "target": "@components/blocks/value-picker/value-picker.tsx"
+        },
+        {
+          "path": "packages/ui/src/blocks/value-picker/value-trigger.ts",
+          "type": "registry:component",
+          "target": "@components/blocks/value-picker/value-trigger.ts"
+        },
+        {
+          "path": "packages/ui/src/blocks/value-picker/values-picker.tsx",
+          "type": "registry:component",
+          "target": "@components/blocks/value-picker/values-picker.tsx"
+        },
+        {
+          "path": "packages/ui/src/lib/cn-tables.ts",
+          "type": "registry:lib",
+          "target": "@lib/cn-tables.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/modal-surface-context.ts",
+          "type": "registry:lib",
+          "target": "@lib/modal-surface-context.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/overlay-styles.ts",
+          "type": "registry:lib",
+          "target": "@lib/overlay-styles.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/typography.ts",
+          "type": "registry:lib",
+          "target": "@lib/typography.ts"
+        },
+        {
+          "path": "packages/ui/src/lib/utils.ts",
+          "type": "registry:lib",
+          "target": "@lib/utils.ts"
+        },
+        {
+          "path": "packages/ui/src/ui/button.tsx",
+          "type": "registry:ui",
+          "target": "@ui/button.tsx"
+        },
+        {
+          "path": "packages/ui/src/ui/combobox.tsx",
+          "type": "registry:ui",
+          "target": "@ui/combobox.tsx"
+        },
+        {
+          "path": "packages/ui/src/ui/heading.tsx",
+          "type": "registry:ui",
+          "target": "@ui/heading.tsx"
+        },
+        {
+          "path": "packages/ui/src/ui/input-group.tsx",
+          "type": "registry:ui",
+          "target": "@ui/input-group.tsx"
+        },
+        {
+          "path": "packages/ui/src/ui/input.tsx",
+          "type": "registry:ui",
+          "target": "@ui/input.tsx"
+        },
+        {
+          "path": "packages/ui/src/ui/popover.tsx",
+          "type": "registry:ui",
+          "target": "@ui/popover.tsx"
+        },
+        {
+          "path": "packages/ui/src/ui/spinner.tsx",
+          "type": "registry:ui",
+          "target": "@ui/spinner.tsx"
+        },
+        {
+          "path": "packages/ui/src/ui/textarea.tsx",
+          "type": "registry:ui",
+          "target": "@ui/textarea.tsx"
         }
       ]
     },

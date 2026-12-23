@@ -11,7 +11,7 @@ import {
   useKeyboardFit,
   useMediaQuery,
 } from "@/upstream/shell";
-import { IssueFrameFallback, IssuePageFallback } from "./page-fallbacks";
+import { IssueFrameFallback, IssuePageFallback, OwnIssueFallback } from "./page-fallbacks";
 import { useCurrentRoute } from "./page-layout";
 import { useDetailsDrawer } from "./use-details-drawer";
 import { pageIdentityOf, useFocusMainOnPageChange } from "./use-focus-main";
@@ -29,6 +29,8 @@ export interface ShellLayout {
   newIssuePage: boolean;
   /** The outline issue page frames itself. */
   issueFrame: boolean;
+  /** The fork's own issue page, which draws the margin in its panel (the "New issue page" flag). */
+  ownIssuePage: boolean;
   /** What main shows while the page's code loads. */
   pageFallback: () => ReactNode;
   /** The navigation is a drawer, not a sidebar. */
@@ -63,15 +65,17 @@ export function useShellLayout(): ShellLayout {
   const { route, newIssuePage } = useCurrentRoute();
   const layout = route?.layout ?? {};
   const preferences = useShellPreferences();
-  const issueFrame = newIssuePage && layout.outlineFrame === true;
+  const ownIssuePage = useFlag("new-issue-page") && layout.issue !== undefined;
+  const issueFrame = !ownIssuePage && newIssuePage && layout.outlineFrame === true;
   const compact = !useMediaQuery(MD_VIEWPORT_QUERY);
   const marginBeside = !useMediaQuery(UNDER_1280_QUERY);
   // Upstream's Inbox also fills it below the reading pane's width while the reader has a row open.
   const upstreamInboxFills = useInboxFillsViewport();
   const newInboxFills = useInboxFillsWindow();
   const newInbox = useFlag("new-inbox");
-  const detailsDrawer = useDetailsDrawer(issueFrame, layout.issue);
+  const detailsDrawer = useDetailsDrawer(issueFrame || ownIssuePage, layout.issue);
   const fillsViewport =
+    ownIssuePage ||
     layout.fillsViewport === true ||
     (layout.fillsViewport === "reading-pane" && (newInbox ? newInboxFills : upstreamInboxFills));
   const mainRef = useRef<HTMLElement | null>(null);
@@ -82,13 +86,14 @@ export function useShellLayout(): ShellLayout {
     preferences,
     compact,
     marginBeside,
-    newIssuePage,
+    newIssuePage: newIssuePage && !ownIssuePage,
     issueFrame,
-    pageFallback: pageFallbackOf(issueFrame, layout.issue),
+    ownIssuePage,
+    pageFallback: ownIssuePage ? OwnIssueFallback : pageFallbackOf(issueFrame, layout.issue),
     inDrawer: compact || issueFrame,
     fillsViewport,
-    flush: layout.flush === true,
-    hasMargin: layout.margin === true,
+    flush: ownIssuePage || layout.flush === true,
+    hasMargin: !ownIssuePage && layout.margin === true,
     onInbox: layout.inbox === true,
     project: layout.project,
     liveView: layout.liveView,

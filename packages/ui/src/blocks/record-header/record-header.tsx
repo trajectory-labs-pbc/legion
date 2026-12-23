@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { headerBarClass, headerEndClass } from "#registry/legion/lib/header-styles";
+import { recordColumnClass } from "#registry/legion/lib/record-column";
 import { headingVariants } from "#registry/legion/lib/typography";
 import { cn, isDrawn } from "#registry/legion/lib/utils";
 import { SurfaceTitle } from "#registry/legion/ui/heading";
@@ -14,6 +15,8 @@ function RecordHeader({
   title,
   leading,
   end,
+  note,
+  views,
 }: {
   /** The way back to the list, a `Breadcrumb`. */
   breadcrumb?: ReactNode;
@@ -23,6 +26,11 @@ function RecordHeader({
   leading?: ReactNode;
   /** The record's actions and its menu, at the right of the bar. */
   end?: ReactNode;
+  /** A line under the title and outside its name, such as why the title was not saved. Only under a
+   *  breadcrumb. */
+  note?: ReactNode;
+  /** The record's views, as links on the line under the title. Only under a breadcrumb. */
+  views?: ReactNode;
 }) {
   const heading = (
     <div className="flex min-w-0 items-start gap-2">
@@ -56,7 +64,13 @@ function RecordHeader({
         <div className="min-w-0">{breadcrumb}</div>
         {endPart}
       </div>
-      <div className="px-6 pt-6 pb-3">{heading}</div>
+      <div className={isDrawn(views) ? "border-b border-border" : undefined}>
+        <div className={cn(recordColumnClass, "pt-6", !isDrawn(views) && "pb-3")}>
+          {heading}
+          {note}
+          {isDrawn(views) ? <div className="mt-4">{views}</div> : null}
+        </div>
+      </div>
     </header>
   );
 }
