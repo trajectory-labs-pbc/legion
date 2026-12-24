@@ -45,3 +45,4 @@ No region is marked rebuilt: each still draws upstream parts (the document edito
 | ISS-26 | Properties | Reopen pressed twice sends one write | |  |
 | ISS-27 | Progress | A check that failed after it passed at the same commit shows as failed | |  |
 | ISS-28 | Properties | An issue that holds the most labels takes no other, and says why | |  |
+| ISS-29 | Properties | Closing an issue with open sub-issues asks what to do with them, with the comments open | |  |

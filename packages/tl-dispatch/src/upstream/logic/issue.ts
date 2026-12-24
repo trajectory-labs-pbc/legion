@@ -10,7 +10,6 @@ export {
 } from "@upstream-dispatch/features/inbox/ask-urgency";
 export { isPullRequestLink } from "@upstream-dispatch/features/issue/GitHubLink";
 export { issueDocuments } from "@upstream-dispatch/features/issue/issue-documents";
-export { issuePriority } from "@upstream-dispatch/features/issue/issue-priority";
 export { stateForIssue } from "@upstream-dispatch/features/issue/pins";
 export { useIssueAssignee } from "@upstream-dispatch/features/issue/useIssueAssignee";
 export { useIssueDueDate } from "@upstream-dispatch/features/issue/useIssueDueDate";

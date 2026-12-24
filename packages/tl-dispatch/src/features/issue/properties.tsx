@@ -35,7 +35,6 @@ import { HolderMark } from "@/parts/issue-row";
 import { PriorityBars } from "@/parts/priority";
 import { StatusGlyph } from "@/parts/status";
 import { usePageToasts } from "@/parts/toasts";
-import { IssueStatusNotes } from "@/upstream/widgets/issue-fields";
 import type { Opening } from "./one-open";
 import type { FieldEditing } from "./use-issue-commands";
 
@@ -264,86 +263,75 @@ export function IssueProperties({
   const holdsUp = issue.blocks ?? [];
   const related = [holder, pulls[0], waitsOn[0], holdsUp[0]].some((fact) => fact !== undefined);
   return (
-    <>
-      <PropertiesPanel
-        groups={
-          related ? (
-            <PropertyGroup title="Work">
-              {holder === undefined ? null : (
-                <Property label="Held by">
-                  <HolderMark holder={holder} />
-                  <span className="truncate">{holder.name}</span>
-                  <Button
-                    className="ml-auto text-muted-foreground"
-                    disabled={writes.release.saving}
-                    onClick={writes.release.run}
-                    size="sm"
-                    variant="ghost"
+    <PropertiesPanel
+      groups={
+        related ? (
+          <PropertyGroup title="Work">
+            {holder === undefined ? null : (
+              <Property label="Held by">
+                <HolderMark holder={holder} />
+                <span className="truncate">{holder.name}</span>
+                <Button
+                  className="ml-auto text-muted-foreground"
+                  disabled={writes.release.saving}
+                  onClick={writes.release.run}
+                  size="sm"
+                  variant="ghost"
+                >
+                  Release
+                </Button>
+              </Property>
+            )}
+            {pulls.length === 0 ? null : (
+              <Property label="Pull requests" wraps>
+                {pulls.map((pull) => (
+                  <a
+                    className={cn(LINK, "tabular-nums")}
+                    href={pull.url}
+                    key={pull.url}
+                    rel="noreferrer"
+                    target="_blank"
                   >
-                    Release
-                  </Button>
-                </Property>
-              )}
-              {pulls.length === 0 ? null : (
-                <Property label="Pull requests" wraps>
-                  {pulls.map((pull) => (
-                    <a
-                      className={cn(LINK, "tabular-nums")}
-                      href={pull.url}
-                      key={pull.url}
-                      rel="noreferrer"
-                      target="_blank"
-                    >
-                      <PullRequestIcon aria-hidden className="size-4" />
-                      {pull.name}
-                    </a>
-                  ))}
-                </Property>
-              )}
-              {waitsOn.length === 0 ? null : (
-                <Property label="Waits on" wraps>
-                  <IssueLinks keys={waitsOn} />
-                </Property>
-              )}
-              {holdsUp.length === 0 ? null : (
-                <Property label="Holds up" wraps>
-                  <IssueLinks keys={holdsUp} />
-                </Property>
-              )}
-            </PropertyGroup>
-          ) : null
-        }
-      >
-        <Property label="Status">
-          <StatusProperty field={writes.status} opening={editing("status")} />
-        </Property>
-        <Property label="Priority">
-          <PriorityProperty
-            disabled={closed}
-            field={writes.priority}
-            opening={editing("priority")}
-          />
-        </Property>
-        <Property label="Assignee">
-          <AssigneeProperty disabled={closed} field={writes.assignee} />
-        </Property>
-        <Property label="Due date">
-          <DueDateProperty disabled={closed} field={writes.dueDate} />
-        </Property>
-        <Property label="Labels" wraps>
-          <LabelsProperty
-            disabled={closed}
-            field={writes.labels}
-            issue={issue}
-            opening={editing("labels")}
-          />
-        </Property>
-      </PropertiesPanel>
-      <IssueStatusNotes
-        issueKey={issue.key}
-        noteClassName={cn(textVariants(), "px-3 text-danger")}
-        statusMove={writes.statusMove}
-      />
-    </>
+                    <PullRequestIcon aria-hidden className="size-4" />
+                    {pull.name}
+                  </a>
+                ))}
+              </Property>
+            )}
+            {waitsOn.length === 0 ? null : (
+              <Property label="Waits on" wraps>
+                <IssueLinks keys={waitsOn} />
+              </Property>
+            )}
+            {holdsUp.length === 0 ? null : (
+              <Property label="Holds up" wraps>
+                <IssueLinks keys={holdsUp} />
+              </Property>
+            )}
+          </PropertyGroup>
+        ) : null
+      }
+    >
+      <Property label="Status">
+        <StatusProperty field={writes.status} opening={editing("status")} />
+      </Property>
+      <Property label="Priority">
+        <PriorityProperty disabled={closed} field={writes.priority} opening={editing("priority")} />
+      </Property>
+      <Property label="Assignee">
+        <AssigneeProperty disabled={closed} field={writes.assignee} />
+      </Property>
+      <Property label="Due date">
+        <DueDateProperty disabled={closed} field={writes.dueDate} />
+      </Property>
+      <Property label="Labels" wraps>
+        <LabelsProperty
+          disabled={closed}
+          field={writes.labels}
+          issue={issue}
+          opening={editing("labels")}
+        />
+      </Property>
+    </PropertiesPanel>
   );
 }

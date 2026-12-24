@@ -1,4 +1,5 @@
 import { headerBarClass } from "@legion/ui/lib/header-styles";
+import { textVariants } from "@legion/ui/lib/typography";
 import { cn } from "@legion/ui/lib/utils";
 import { Tabs, TabsList, TabsTrigger } from "@legion/ui/ui/tabs";
 import { type ReactNode, useEffect } from "react";
@@ -13,6 +14,7 @@ import {
   useMarginDrawer,
   useMediaQuery,
 } from "@/upstream/shell";
+import { IssueStatusNotes } from "@/upstream/widgets/issue-fields";
 import { MarginColumn } from "@/upstream/widgets/margin-column";
 import { IssueDetailsMore } from "./details-more";
 import { IssueProperties } from "./properties";
@@ -76,6 +78,12 @@ export function IssuePanel({
           <TabsTrigger value="comments">Comments</TabsTrigger>
         </TabsList>
       </Tabs>
+      {/* Outside the tabs, since a key or the page's Reopen moves the status whichever one shows. */}
+      <IssueStatusNotes
+        issueKey={issue.key}
+        noteClassName={cn(textVariants(), "px-6 py-2 text-danger lg:px-3")}
+        statusMove={writes.statusMove}
+      />
       <div className={cn("min-h-0 lg:overflow-y-auto", comments && "lg:hidden")}>
         <IssueProperties editing={editing} issue={issue} writes={writes} />
         <IssueDetailsMore

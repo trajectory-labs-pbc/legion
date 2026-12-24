@@ -4,7 +4,6 @@ import type { IssueDetails, IssuePriority, UserState } from "@/upstream/contract
 import {
   ISSUE_LABEL_MAX,
   type IssueHeaderWrites,
-  issuePriority,
   MAX_ISSUE_LABELS,
   stateForIssue,
   useIssueAssignee,
@@ -12,6 +11,7 @@ import {
   useIssueHeaderWrites,
   useIssuePriority,
 } from "@/upstream/logic/issue";
+import { issuePriority } from "@/upstream/logic/issues";
 import { projectIssuesQuery, usersQuery } from "@/upstream/queries";
 
 export type { IssueHeaderWrites };

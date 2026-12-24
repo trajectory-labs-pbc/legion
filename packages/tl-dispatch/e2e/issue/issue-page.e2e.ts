@@ -562,3 +562,21 @@ test("ISS-28 an issue that holds the most labels takes no other, and says why", 
     .poll(async () => [...((await getIssue(key)).labels ?? [])].sort())
     .toEqual([...labels.slice(1), "one more"].sort());
 });
+
+test("ISS-29 closing an issue with open sub-issues asks what to do with them, with the comments open", async ({
+  page,
+}) => {
+  const { key } = await seedIssue();
+  await openIssue(page, key);
+  const comments = page.getByRole("tab", { name: "Comments" }).first();
+  await comments.click();
+  await expect(comments).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Control+k");
+  await page.getByRole("combobox", { name: "Search" }).fill("close issue");
+  await page.getByRole("option", { name: /^Close issue/ }).click();
+  const question = page.getByRole("dialog", { name: `Move ${key} to Done?` });
+  await expect(question).toBeVisible();
+  await question.getByRole("button", { exact: true, name: "Cancel" }).click();
+  await expect(question).toHaveCount(0);
+  expect((await getIssue(key)).status).toBe("in_progress");
+});
