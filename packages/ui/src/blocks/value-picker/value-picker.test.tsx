@@ -53,6 +53,22 @@ describe("ValuePicker", () => {
     expect(onPick.mock.calls).toEqual([["todo"]]);
   });
 
+  it("picks null, which is a value like any other", async () => {
+    const onPick = mock((_value: 0 | null) => {});
+    const options = [
+      { label: "P0", value: 0 as const },
+      { label: "No priority", value: null },
+    ];
+    render(
+      <ValuePicker label="Priority" onPick={onPick} options={options} value={0}>
+        P0
+      </ValuePicker>
+    );
+    await userEvent.click(screen.getByRole("combobox", { name: "Priority: P0" }));
+    await userEvent.click(await screen.findByRole("option", { name: "No priority" }));
+    expect(onPick.mock.calls).toEqual([[null]]);
+  });
+
   it("opens nothing while disabled", async () => {
     picker(() => {}, true);
     await userEvent.click(screen.getByRole("combobox", { name: "Status: Todo" }));

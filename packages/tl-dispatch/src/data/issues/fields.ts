@@ -57,23 +57,19 @@ const PRIORITY_NAMES: Readonly<Record<PriorityValue, string>> = {
 export const isPriorityValue = (value: string): value is PriorityValue =>
   PRIORITY_VALUES.some((held) => held === value);
 
-/** The level each value writes; none unsets it. */
-export const PRIORITY_LEVELS: Readonly<Record<PriorityValue, IssuePriority | null>> = {
-  p0: 0,
-  p1: 1,
-  p2: 2,
-  p3: 3,
-  none: null,
+export const priorityValue = (issue: IssueSummary): PriorityValue => {
+  const level = priorityOf(issue);
+  return level === null ? "none" : PRIORITY_VALUES[level];
 };
-
-export const priorityValueOf = (level: IssuePriority | null): PriorityValue =>
-  level === null ? "none" : PRIORITY_VALUES[level];
-
-export const priorityValue = (issue: IssueSummary): PriorityValue =>
-  priorityValueOf(priorityOf(issue));
 
 export const priorityName = (value: string): string =>
   isPriorityValue(value) ? PRIORITY_NAMES[value] : value;
+
+/** Every level a priority can take, the most urgent first; null is no priority. */
+export const PRIORITY_LEVELS: readonly (IssuePriority | null)[] = [0, 1, 2, 3, null];
+
+export const priorityLevelName = (level: IssuePriority | null): string =>
+  PRIORITY_NAMES[level === null ? "none" : PRIORITY_VALUES[level]];
 
 /** Who works the issue: the claim's holder, of any actor kind, else the assignee. */
 export interface IssueHolder {

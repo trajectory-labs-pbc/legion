@@ -21,12 +21,9 @@ import {
 } from "@/data/issue/writes";
 import {
   holderOf,
-  isPriorityValue,
   issueStatuses,
   PRIORITY_LEVELS,
-  PRIORITY_VALUES,
-  priorityName,
-  priorityValueOf,
+  priorityLevelName,
   statusText,
 } from "@/data/issues/fields";
 import { PageLink } from "@/navigation/page-link";
@@ -80,10 +77,10 @@ function StatusProperty({ field, opening }: { field: IssueField<string>; opening
   );
 }
 
-const PRIORITY_OPTIONS = PRIORITY_VALUES.map((value) => ({
-  glyph: <PriorityBars label={priorityName(value)} rank={{ priority: PRIORITY_LEVELS[value] }} />,
-  label: priorityName(value),
-  value,
+const PRIORITY_OPTIONS = PRIORITY_LEVELS.map((level) => ({
+  glyph: <PriorityBars label={priorityLevelName(level)} rank={{ priority: level }} />,
+  label: priorityLevelName(level),
+  value: level,
 }));
 
 function PriorityProperty({
@@ -95,26 +92,20 @@ function PriorityProperty({
   disabled: boolean;
   opening: Opening;
 }) {
-  const value = priorityValueOf(field.value);
+  const name = priorityLevelName(field.value);
   return (
     <ValuePicker
       {...opening}
       disabled={disabled}
       inherited={field.from !== null}
       label="Priority"
-      onPick={(picked) => {
-        if (isPriorityValue(picked)) field.set(PRIORITY_LEVELS[picked]);
-      }}
+      onPick={field.set}
       options={PRIORITY_OPTIONS}
-      value={value}
+      value={field.value}
     >
-      <PriorityBars
-        className="size-4"
-        label={priorityName(value)}
-        rank={{ priority: field.value }}
-      />
+      <PriorityBars className="size-4" label={name} rank={{ priority: field.value }} />
       <span className="truncate">
-        {priorityName(value)}
+        {name}
         {field.from === null ? null : (
           <span className="text-muted-foreground"> from {field.from}</span>
         )}
@@ -122,8 +113,6 @@ function PriorityProperty({
     </ValuePicker>
   );
 }
-
-const NOBODY = "";
 
 function AssigneeProperty({
   field,
@@ -139,7 +128,7 @@ function AssigneeProperty({
     // The person who holds it stays a choice, though the list no longer names them.
     const logins = login === null || known.includes(login) ? known : [login, ...known];
     return [
-      { glyph: <PersonIcon aria-hidden />, label: "No assignee", value: NOBODY },
+      { glyph: <PersonIcon aria-hidden />, label: "No assignee", value: null },
       ...logins.map((each) => ({
         glyph: <HolderMark holder={{ kind: "assignee", name: each }} />,
         label: each,
@@ -151,9 +140,9 @@ function AssigneeProperty({
     <ValuePicker
       disabled={disabled}
       label="Assignee"
-      onPick={(picked) => field.set(picked === NOBODY ? null : picked)}
+      onPick={field.set}
       options={options}
-      value={login ?? NOBODY}
+      value={login}
     >
       {login === null ? (
         <span className="text-muted-foreground">Add assignee</span>

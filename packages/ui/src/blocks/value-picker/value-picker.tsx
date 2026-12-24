@@ -13,9 +13,12 @@ import {
 } from "#registry/legion/ui/combobox";
 import { valueTriggerClass } from "./value-trigger";
 
+/** What a picker chooses between: a value two options can be told apart by. */
+type PickedValue = string | number | null;
+
 /** One value a picker offers. */
-interface ValuePickerOption {
-  value: string;
+interface ValuePickerOption<Value extends PickedValue> {
+  value: Value;
   /** What the option reads, which typing filters by. */
   label: string;
   glyph?: ReactNode;
@@ -24,7 +27,7 @@ interface ValuePickerOption {
 /** A property's value that opens the list of the values it can take (SP5, IE): the value is the
  *  button, typing filters the list, and the current value is checked. A pick closes it. With
  *  `disabled` the value shows as it is and opens nothing. */
-function ValuePicker({
+function ValuePicker<Value extends PickedValue>({
   label,
   value,
   inherited = false,
@@ -38,12 +41,12 @@ function ValuePicker({
 }: {
   /** The property, such as "Status": the button is named by it and its value. */
   label: string;
-  value: string;
+  value: Value;
   /** The value comes from another record, not this one: no option is checked, and a pick of the same
    *  value makes it this one's own. */
   inherited?: boolean;
-  options: readonly ValuePickerOption[];
-  onPick: (value: string) => void;
+  options: readonly ValuePickerOption<Value>[];
+  onPick: (value: Value) => void;
   disabled?: boolean;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -53,7 +56,7 @@ function ValuePicker({
 }) {
   const current = options.find((option) => option.value === value) ?? null;
   return (
-    <Combobox<ValuePickerOption>
+    <Combobox<ValuePickerOption<Value>>
       autoHighlight
       items={options}
       onValueChange={(picked) => {
@@ -79,8 +82,8 @@ function ValuePicker({
         />
         <ComboboxEmpty>No match</ComboboxEmpty>
         <ComboboxList>
-          {(option: ValuePickerOption) => (
-            <ComboboxItem key={option.value} value={option}>
+          {(option: ValuePickerOption<Value>) => (
+            <ComboboxItem key={JSON.stringify(option.value)} value={option}>
               {option.glyph}
               <span className="truncate">{option.label}</span>
             </ComboboxItem>

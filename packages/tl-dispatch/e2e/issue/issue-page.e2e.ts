@@ -580,3 +580,11 @@ test("ISS-29 closing an issue with open sub-issues asks what to do with them, wi
   await expect(question).toHaveCount(0);
   expect((await getIssue(key)).status).toBe("in_progress");
 });
+
+test("ISS-30 on a narrow window the button that opens the comments says so", async ({ page }) => {
+  await page.setViewportSize({ height: 844, width: 900 });
+  const { key } = await seedIssue();
+  await openIssue(page, key);
+  await page.getByRole("button", { name: "Open or close comments" }).click();
+  await expect(page.getByRole("complementary", { name: "Comments" })).toBeVisible();
+});
