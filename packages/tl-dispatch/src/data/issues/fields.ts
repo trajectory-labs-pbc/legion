@@ -6,13 +6,23 @@ import {
   issuePriority,
   issueProject,
   issueStatuses,
+  laneLabel,
+  priorityLanes,
   statusLabel,
   statusText,
 } from "@/upstream/logic/issues";
 import { compareTimestamps } from "@/upstream/logic/timestamps";
 
 export type { IssuePriority, IssueStatus, IssueSummary };
-export { isIssueStatus, issueProject, issueStatuses, statusLabel, statusText };
+export {
+  isIssueStatus,
+  issueProject,
+  issueStatuses,
+  laneLabel,
+  priorityLanes,
+  statusLabel,
+  statusText,
+};
 
 /** A status group (SP8): the statuses it holds, in lifecycle order. */
 export interface StatusGroup {
@@ -64,12 +74,6 @@ export const priorityValue = (issue: IssueSummary): PriorityValue => {
 
 export const priorityName = (value: string): string =>
   isPriorityValue(value) ? PRIORITY_NAMES[value] : value;
-
-/** Every level a priority can take, the most urgent first; null is no priority. */
-export const PRIORITY_LEVELS: readonly (IssuePriority | null)[] = [0, 1, 2, 3, null];
-
-export const priorityLevelName = (level: IssuePriority | null): string =>
-  PRIORITY_NAMES[level === null ? "none" : PRIORITY_VALUES[level]];
 
 /** Who works the issue: the claim's holder, of any actor kind, else the assignee. */
 export interface IssueHolder {

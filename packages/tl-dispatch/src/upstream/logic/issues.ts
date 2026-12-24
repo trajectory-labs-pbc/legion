@@ -6,6 +6,8 @@ export {
   type IssueStatus,
   isIssueStatus,
   issueStatuses,
+  laneLabel,
+  priorityLanes,
   statusLabel,
   statusText,
 } from "@upstream-dispatch/features/project/board-model";

@@ -22,8 +22,8 @@ import {
 import {
   holderOf,
   issueStatuses,
-  PRIORITY_LEVELS,
-  priorityLevelName,
+  laneLabel,
+  priorityLanes,
   statusText,
 } from "@/data/issues/fields";
 import { PageLink } from "@/navigation/page-link";
@@ -77,9 +77,9 @@ function StatusProperty({ field, opening }: { field: IssueField<string>; opening
   );
 }
 
-const PRIORITY_OPTIONS = PRIORITY_LEVELS.map((level) => ({
-  glyph: <PriorityBars label={priorityLevelName(level)} rank={{ priority: level }} />,
-  label: priorityLevelName(level),
+const PRIORITY_OPTIONS = priorityLanes.map((level) => ({
+  glyph: <PriorityBars label={laneLabel(level)} rank={{ priority: level }} />,
+  label: laneLabel(level),
   value: level,
 }));
 
@@ -92,7 +92,7 @@ function PriorityProperty({
   disabled: boolean;
   opening: Opening;
 }) {
-  const name = priorityLevelName(field.value);
+  const name = laneLabel(field.value);
   return (
     <ValuePicker
       {...opening}
