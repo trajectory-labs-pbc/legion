@@ -47,7 +47,7 @@ Only a test imports a file of `tests/`, or any other file of the package outside
 ## One row: the layers that do not import each other (`one-row`)
 
 The folders of one row do not import each other.
-`src/commands`, `src/navigation` and `src/loading` are one row, with two exceptions for `src/commands`: it imports `src/loading`, and the one file `src/navigation/routes.ts`, which holds the route paths.
+`src/commands`, `src/navigation` and `src/loading` are one row, with these exceptions for `src/commands`: it imports `src/loading`, and the two files of `src/navigation` that are tables alone, `routes.ts`, which holds the route paths, and `issue-parts.ts`, which holds the parts of an issue that a key opens.
 A command takes callbacks named for what it does, so it needs no router; `src/navigation` imports neither of the other two.
 `src/stores` shares the seam's row: a store imports only `src/browser`, the seam never imports a store, and each layer below them may import both.
 

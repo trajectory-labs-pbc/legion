@@ -55,3 +55,16 @@ const instantFormat = new Intl.DateTimeFormat(undefined, {
 export function formatInstant(at: Date): string {
   return isInstant(at) ? instantFormat.format(at) : NO_INSTANT;
 }
+
+const CALENDAR_DAY = { day: "numeric", month: "short" } as const;
+const dayFormat = new Intl.DateTimeFormat(undefined, CALENDAR_DAY);
+const dayAndYearFormat = new Intl.DateTimeFormat(undefined, { ...CALENDAR_DAY, year: "numeric" });
+
+/** A day of the calendar, written `YYYY-MM-DD`, as "Oct 14", with its year where it is not the
+ *  year of `now`. A day has no time zone, so it is the same day for every reader. */
+export function formatDay(day: string, now: Date): string {
+  const [year = Number.NaN, month = Number.NaN, date = Number.NaN] = day.split("-").map(Number);
+  const instant = new Date(year, month - 1, date);
+  if (!isInstant(instant)) return day;
+  return (year === now.getFullYear() ? dayFormat : dayAndYearFormat).format(instant);
+}

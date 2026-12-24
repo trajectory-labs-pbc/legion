@@ -14,13 +14,35 @@ import { UPSTREAM_LABELS } from "./upstream-labels";
 
 const upstream = upstreamKeyRegistrations();
 
-/**
- * Upstream's Inbox, which the Inbox page draws in place of the new one (the "New Inbox" flag in
- * `src/features/inbox/page.tsx`), never beside it, so its keys never meet the contexts only the
- * new one registers.
- */
 const UPSTREAM_INBOX = "../dispatch/web/src/features/inbox/Inbox.tsx";
-const NEW_INBOX_CONTEXTS = new Set(["inbox", "inbox-row", "inbox-bar", "split-view"]);
+
+/** The files of upstream's two issue pages that bind a key the fork's issue page binds. */
+const UPSTREAM_ISSUE: ReadonlySet<string> = new Set([
+  "../dispatch/web/src/features/issue/IssuePage.tsx",
+  "../dispatch/web/src/features/issue-page/details-more.tsx",
+  "../dispatch/web/src/features/issue-page/slots/details.tsx",
+  "../dispatch/web/src/features/issue-page/useHeaderKeys.ts",
+  "../dispatch/web/src/features/issue-page/useIssueKeymap.ts",
+  "../dispatch/web/src/features/issue-page/useTreeKeymap.ts",
+]);
+
+/**
+ * Each page the fork draws in place of upstream's while its flag is on, never beside it, so its
+ * keys never meet the contexts only the fork's page registers.
+ */
+const REPLACED: readonly { contexts: readonly string[]; theirs: (file: string) => boolean }[] = [
+  {
+    contexts: ["inbox", "inbox-row", "inbox-bar", "split-view"],
+    theirs: (file) => file === UPSTREAM_INBOX,
+  },
+  {
+    contexts: ["issue"],
+    theirs: (file) => UPSTREAM_ISSUE.has(file),
+  },
+];
+
+const neverMeet = (context: string, file: string) =>
+  REPLACED.some(({ contexts, theirs }) => contexts.includes(context) && theirs(file));
 
 /**
  * Each catalog key that clashes with a key an upstream page binds: one starts the other, which
@@ -40,7 +62,7 @@ function clashesWithUpstream(
           const sameScope =
             theirs.scope === context.scope &&
             theirs.scope !== "dialog" &&
-            !(NEW_INBOX_CONTEXTS.has(context.name) && theirs.file === UPSTREAM_INBOX);
+            !neverMeet(context.name, theirs.file);
           if (refuses(checker, theirs.keys) || (sameScope && clashes(checker, theirs.keys))) {
             found.push(
               `${context.name}.${command.name} (${keys}) and ${theirs.file}:${theirs.line} (${theirs.keys})`

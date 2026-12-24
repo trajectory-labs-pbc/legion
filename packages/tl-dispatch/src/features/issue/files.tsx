@@ -1,0 +1,36 @@
+import type { ReactNode } from "react";
+
+import { issueDocuments } from "@/data/issue/issue";
+import { ArtifactRoutePanel } from "@/upstream/widgets/artifact-panel";
+import { HeldDocument, useIssueDocument } from "./held-document";
+import type { IssueViewProps } from "./view";
+
+/** The issue's documents and uploads, or the one the address names. */
+export function FilesView({ issue, route, shown }: IssueViewProps): ReactNode {
+  const { drawn, isPrimaryArtifactRoute } = issueDocuments(route, issue);
+  const artifactRoute = route.kind === "artifact" ? route : undefined;
+  const artifact = drawn.artifacts;
+  const { closed, document, setShowDiff, showDiff, toolbar } = useIssueDocument(
+    issue,
+    artifact,
+    artifactRoute?.version
+  );
+  return (
+    <ArtifactRoutePanel
+      active={shown}
+      artifact={artifact}
+      artifactRoute={artifactRoute}
+      isClosed={closed}
+      isPrimaryArtifactRoute={isPrimaryArtifactRoute}
+      mounted
+      onShowDiffChange={setShowDiff}
+      route={route}
+      showDiff={showDiff}
+      toolbar={toolbar}
+    >
+      {artifact?.kind === "doc" ? (
+        <HeldDocument artifact={artifact} shown={shown} {...document} />
+      ) : null}
+    </ArtifactRoutePanel>
+  );
+}

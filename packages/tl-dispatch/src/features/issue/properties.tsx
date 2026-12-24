@@ -1,0 +1,326 @@
+import { PropertiesPanel, Property, PropertyGroup } from "@legion/ui/blocks/properties-panel";
+import { DayPicker, ValuePicker, ValuesPicker } from "@legion/ui/blocks/value-picker";
+import { formatDay } from "@legion/ui/lib/format";
+import { textVariants } from "@legion/ui/lib/typography";
+import { cn } from "@legion/ui/lib/utils";
+import { Badge } from "@legion/ui/ui/badge";
+import { Button } from "@legion/ui/ui/button";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
+
+import { PersonIcon, PullRequestIcon } from "@/commands/icons";
+import { type IssueDetails, isClosed } from "@/data/issue/issue";
+import { pullRequestsOf } from "@/data/issue/sub-issues";
+import {
+  type FieldFailure,
+  type IssueField,
+  type IssueWrites,
+  LABEL_LIMITS,
+  ownRepoLabel,
+  useAssignableLogins,
+  useProjectLabels,
+} from "@/data/issue/writes";
+import {
+  holderOf,
+  issueStatuses,
+  laneLabel,
+  priorityLanes,
+  statusText,
+} from "@/data/issues/fields";
+import { PageLink } from "@/navigation/page-link";
+import { routes } from "@/navigation/routes";
+import { HolderMark } from "@/parts/issue-row";
+import { PriorityBars } from "@/parts/priority";
+import { StatusGlyph } from "@/parts/status";
+import { usePageToasts } from "@/parts/toasts";
+import type { Opening } from "./one-open";
+import type { FieldEditing } from "./use-issue-commands";
+
+const LINK = cn(
+  textVariants(),
+  "flex min-w-0 items-center gap-1.5 rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+);
+
+/** A write of a field that failed says why in a toast, with its Retry where trying again can work. */
+function useFailureToast({ failure }: { readonly failure: FieldFailure | undefined }): void {
+  const raise = usePageToasts();
+  const text = failure?.text;
+  const retry = failure?.retry;
+  useEffect(() => {
+    if (text === undefined) return;
+    raise({
+      failure: true,
+      title: text,
+      ...(retry === undefined ? {} : { action: { label: "Retry", run: retry } }),
+    });
+    // One toast for each failure: `retry` is made anew on each render.
+  }, [raise, text]);
+}
+
+const STATUS_OPTIONS = issueStatuses.map((status) => ({
+  glyph: <StatusGlyph status={status} />,
+  label: statusText(status),
+  value: status,
+}));
+
+function StatusProperty({ field, opening }: { field: IssueField<string>; opening: Opening }) {
+  return (
+    <ValuePicker
+      {...opening}
+      label="Status"
+      onPick={field.set}
+      options={STATUS_OPTIONS}
+      value={field.value}
+    >
+      <StatusGlyph className="size-4" status={field.value} />
+      <span className="truncate">{statusText(field.value)}</span>
+    </ValuePicker>
+  );
+}
+
+const PRIORITY_OPTIONS = priorityLanes.map((level) => ({
+  glyph: <PriorityBars label={laneLabel(level)} rank={{ priority: level }} />,
+  label: laneLabel(level),
+  value: level,
+}));
+
+function PriorityProperty({
+  field,
+  disabled,
+  opening,
+}: {
+  field: IssueWrites["priority"];
+  disabled: boolean;
+  opening: Opening;
+}) {
+  const name = laneLabel(field.value);
+  return (
+    <ValuePicker
+      {...opening}
+      disabled={disabled}
+      inherited={field.from !== null}
+      label="Priority"
+      onPick={field.set}
+      options={PRIORITY_OPTIONS}
+      value={field.value}
+    >
+      <PriorityBars className="size-4" label={name} rank={{ priority: field.value }} />
+      <span className="truncate">
+        {name}
+        {field.from === null ? null : (
+          <span className="text-muted-foreground"> from {field.from}</span>
+        )}
+      </span>
+    </ValuePicker>
+  );
+}
+
+function AssigneeProperty({
+  field,
+  disabled,
+}: {
+  field: IssueField<string | null>;
+  disabled: boolean;
+}) {
+  const people = useAssignableLogins();
+  const login = field.value;
+  const options = useMemo(() => {
+    const known = people.state === "ready" ? people.data : [];
+    // The person who holds it stays a choice, though the list no longer names them.
+    const logins = login === null || known.includes(login) ? known : [login, ...known];
+    return [
+      { glyph: <PersonIcon aria-hidden />, label: "No assignee", value: null },
+      ...logins.map((each) => ({
+        glyph: <HolderMark holder={{ kind: "assignee", name: each }} />,
+        label: each,
+        value: each,
+      })),
+    ];
+  }, [people, login]);
+  return (
+    <ValuePicker
+      disabled={disabled}
+      label="Assignee"
+      onPick={field.set}
+      options={options}
+      value={login}
+    >
+      {login === null ? (
+        <span className="text-muted-foreground">Add assignee</span>
+      ) : (
+        <>
+          <HolderMark holder={{ kind: "assignee", name: login }} />
+          <span className="truncate">{login}</span>
+        </>
+      )}
+    </ValuePicker>
+  );
+}
+
+function DueDateProperty({
+  field,
+  disabled,
+}: {
+  field: IssueField<string | null>;
+  disabled: boolean;
+}) {
+  const [now] = useState(() => new Date());
+  return (
+    <DayPicker disabled={disabled} label="Due date" onPick={field.set} value={field.value}>
+      {field.value === null ? (
+        <span className="text-muted-foreground">Add due date</span>
+      ) : (
+        <span className="tabular-nums">{formatDay(field.value, now)}</span>
+      )}
+    </DayPicker>
+  );
+}
+
+function LabelsProperty({
+  field,
+  issue,
+  disabled,
+  opening,
+}: {
+  field: IssueField<readonly string[]>;
+  issue: IssueDetails;
+  disabled: boolean;
+  opening: Opening;
+}) {
+  const options = useProjectLabels(issue.project, opening.open);
+  return (
+    <ValuesPicker
+      {...opening}
+      {...LABEL_LIMITS}
+      className="h-auto min-h-control-sm flex-wrap gap-1 py-1"
+      disabled={disabled}
+      label="Labels"
+      onSave={field.set}
+      options={options}
+      uncounted={ownRepoLabel(issue)}
+      values={field.value}
+    >
+      {field.value.length === 0 ? (
+        <span className="text-muted-foreground">Add labels</span>
+      ) : (
+        field.value.map((label) => (
+          <Badge className="max-w-full" key={label} variant="outline">
+            <span className="truncate">{label}</span>
+          </Badge>
+        ))
+      )}
+    </ValuesPicker>
+  );
+}
+
+/** Issues by their keys, each a link. */
+function IssueLinks({ keys }: { keys: readonly string[] }): ReactNode {
+  return (
+    <span className="flex min-w-0 flex-wrap gap-x-2">
+      {keys.map((key) => (
+        <PageLink
+          className={cn(LINK, "tabular-nums")}
+          key={key}
+          page={routes.issue.issue}
+          params={{ key }}
+        >
+          {key}
+        </PageLink>
+      ))}
+    </span>
+  );
+}
+
+/** The issue's facts, each changed where it stands. A relation with nothing in it is not drawn; a
+ *  fact a reader sets shows how to add it. */
+export function IssueProperties({
+  editing,
+  issue,
+  writes,
+}: {
+  editing: FieldEditing;
+  issue: IssueDetails;
+  writes: IssueWrites;
+}): ReactNode {
+  const closed = isClosed(issue);
+  useFailureToast(writes.priority);
+  useFailureToast(writes.assignee);
+  useFailureToast(writes.dueDate);
+  useFailureToast(writes.release);
+  const holder = holderOf({ assignee: null, claim: issue.claim });
+  const pulls = pullRequestsOf(issue.external_links);
+  const waitsOn = issue.blocked_by ?? [];
+  const holdsUp = issue.blocks ?? [];
+  const related = [holder, pulls[0], waitsOn[0], holdsUp[0]].some((fact) => fact !== undefined);
+  return (
+    <PropertiesPanel
+      groups={
+        related ? (
+          <PropertyGroup title="Work">
+            {holder === undefined ? null : (
+              <Property label="Held by">
+                <HolderMark holder={holder} />
+                <span className="truncate">{holder.name}</span>
+                <Button
+                  className="ml-auto text-muted-foreground"
+                  disabled={writes.release.saving}
+                  onClick={writes.release.run}
+                  size="sm"
+                  variant="ghost"
+                >
+                  Release
+                </Button>
+              </Property>
+            )}
+            {pulls.length === 0 ? null : (
+              <Property label="Pull requests" wraps>
+                {pulls.map((pull) => (
+                  <a
+                    className={cn(LINK, "tabular-nums")}
+                    href={pull.url}
+                    key={pull.url}
+                    rel="noreferrer"
+                    target="_blank"
+                  >
+                    <PullRequestIcon aria-hidden className="size-4" />
+                    {pull.name}
+                  </a>
+                ))}
+              </Property>
+            )}
+            {waitsOn.length === 0 ? null : (
+              <Property label="Waits on" wraps>
+                <IssueLinks keys={waitsOn} />
+              </Property>
+            )}
+            {holdsUp.length === 0 ? null : (
+              <Property label="Holds up" wraps>
+                <IssueLinks keys={holdsUp} />
+              </Property>
+            )}
+          </PropertyGroup>
+        ) : null
+      }
+    >
+      <Property label="Status">
+        <StatusProperty field={writes.status} opening={editing("status")} />
+      </Property>
+      <Property label="Priority">
+        <PriorityProperty disabled={closed} field={writes.priority} opening={editing("priority")} />
+      </Property>
+      <Property label="Assignee">
+        <AssigneeProperty disabled={closed} field={writes.assignee} />
+      </Property>
+      <Property label="Due date">
+        <DueDateProperty disabled={closed} field={writes.dueDate} />
+      </Property>
+      <Property label="Labels" wraps>
+        <LabelsProperty
+          disabled={closed}
+          field={writes.labels}
+          issue={issue}
+          opening={editing("labels")}
+        />
+      </Property>
+    </PropertiesPanel>
+  );
+}

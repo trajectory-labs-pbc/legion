@@ -55,10 +55,13 @@ describe("RecordView", () => {
     );
   });
 
-  it("scrolls the body on its own", () => {
+  it("scrolls the body on its own from 1024 px, and the whole record below it", () => {
     const { container } = view(true);
     expect(classes(container.querySelector("[data-slot=record-view-body]"))).toEqual(
-      expect.arrayContaining(["min-h-0", "overflow-y-auto"])
+      expect.arrayContaining(["min-h-0", "lg:overflow-y-auto"])
+    );
+    expect(classes(container.querySelector("[data-slot=record-view]"))).toContain(
+      "max-lg:overflow-y-auto"
     );
   });
 

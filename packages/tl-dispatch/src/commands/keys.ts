@@ -1,7 +1,7 @@
 import { createKeymap, type Keymap } from "@/upstream/keys";
 
-/** The first step of every chord: G jumps, N opens a create form. O alone opens a row's page. */
-const CHORD_PREFIXES = ["g", "n"] as const;
+/** The first step of every chord: G jumps, N opens a create form, T opens a part of an issue. O alone opens a row's page. */
+const CHORD_PREFIXES = ["g", "n", "t"] as const;
 
 /** Keys the browser keeps. */
 const BROWSER_KEYS = [
@@ -118,7 +118,9 @@ export function wrongChordStart(keys: string): string | undefined {
   if (rest.length === 0 || CHORD_PREFIXES.some((prefix) => prefix === first?.toLowerCase())) {
     return undefined;
   }
-  const allowed = CHORD_PREFIXES.map((prefix) => prefix.toUpperCase()).join(" nor ");
+  const allowed = CHORD_PREFIXES.map((prefix) => prefix.toUpperCase())
+    .join(", ")
+    .replace(/, (?=[^,]*$)/, " nor ");
   return `the chord "${keys}" starts with neither ${allowed} (O alone opens a row's page)`;
 }
 
