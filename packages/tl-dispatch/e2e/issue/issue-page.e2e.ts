@@ -1,6 +1,7 @@
 // The issue page with its flag on (tests/parity/issue.md). The seed writes the daemon's step records,
 // which only the local stack takes.
 import {
+  createAsk,
   createComment,
   createIssue,
   createIssueArtifact,
@@ -676,3 +677,43 @@ for (const [window, width] of [
     ).toBeInViewport();
   });
 }
+
+test("ISS-35 in the column the comments keep the line under the questions, and lose the drawer's handle", async ({
+  page,
+}) => {
+  const { key } = await seedIssue();
+  await createAsk(
+    key,
+    {
+      anchor: { artifact: "spec", quote: "Refunds keep their own flow" },
+      question: "Do refunds stay out?",
+    },
+    { as: "agent" }
+  );
+  await openIssue(page, key);
+  await page.getByRole("tab", { name: "Comments" }).first().click();
+  const comments = page.getByRole("complementary", { name: "Comments" });
+  await expect(comments.getByText("Do refunds stay out?")).toBeVisible();
+  await expect(comments.locator("hr:not([aria-label])")).toBeVisible();
+  await expect(comments.locator('hr[aria-label="Resize margin"]')).toBeHidden();
+});
+
+test("ISS-36 the first sub-issue done on a page left open stays folded while others are open", async ({
+  page,
+}) => {
+  await seedIssue();
+  const { key } = await createIssue({ project: "PAY", title: "Split me" }, { as: "agent" });
+  await openIssue(page, key);
+  await expect(part(page, "Sub-issues")).toHaveCount(0);
+  const add = (title: string) =>
+    createIssue({ parent: key, project: "PAY", title }, { as: "agent" });
+  const first = await add("Finish first");
+  await add("Finish later");
+  await expect(part(page, "Sub-issues")).toContainText("0 of 2 done");
+  await patchIssue(first.key, { status: "done" }, { as: "agent" });
+  await expect(part(page, "Sub-issues")).toContainText("1 of 2 done");
+  await expect(part(page, "Sub-issues").getByRole("button", { name: /Done/ })).toHaveAttribute(
+    "aria-expanded",
+    "false"
+  );
+});

@@ -70,7 +70,7 @@ function Rows({ rows, now }: { rows: readonly SubIssue[]; now: Date }): ReactNod
 export function SubIssuesSection({ subIssues }: { subIssues: SubIssues }): ReactNode {
   const { open, done, active } = subIssues;
   const now = new Date();
-  const doneFold = useAskedFold(open.length === 0 ? "all done" : undefined);
+  const doneFold = useAskedFold(open.length === 0 && done.length > 0 ? "all done" : undefined);
   const total = open.length + done.length;
   if (total === 0) return null;
   return (

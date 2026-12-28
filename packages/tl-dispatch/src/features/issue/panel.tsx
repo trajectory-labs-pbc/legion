@@ -23,7 +23,8 @@ import type { FieldEditing } from "./use-issue-commands";
 const WHOLE_MARGIN: MarginFill = (content) => content;
 
 /** What upstream's drawer asks of the page: the comment an address lands on, and the words of the
- *  head it draws over the comments, which `chrome` marks. */
+ *  head it draws over the comments. Upstream gives that head no name of its own, so `chrome`, which
+ *  it puts on the head's words, marks it for the column to hide. */
 const COMMENTS_DRAWER: MarginDrawerPage = {
   chrome: { "data-comments-head": "" },
   leaveFocusOnNextOpen: () => {},
@@ -90,12 +91,12 @@ export function IssuePanel({
         />
       </div>
       {/* In the column the drawer, which upstream fixes to the window's edge, fills this box:
-          `contain-layout` makes the box what it is fixed to. The tabs name the comments there, so
-          the drawer's own head goes. */}
+          `contain-layout` makes the box what it is fixed to. The tabs name the comments there and
+          the page sets the width, so the drawer's own head and resize handle go. */}
       <div
         className={
           comments
-            ? "lg:relative lg:min-h-0 lg:flex-1 lg:overflow-hidden lg:contain-layout lg:[&_hr]:hidden lg:[&_:has(>[data-comments-head])]:hidden"
+            ? "lg:relative lg:min-h-0 lg:flex-1 lg:overflow-hidden lg:contain-layout lg:[&_[aria-label='Resize_margin']]:hidden lg:[&_:has(>[data-comments-head])]:hidden"
             : "contents"
         }
       >

@@ -6,9 +6,9 @@ export interface Opening {
   readonly onOpenChange: (open: boolean) => void;
 }
 
-/** Things of which one at most is open, `first` to begin with: each by its name. */
-export function useOneOpen<Name extends string>(first?: Name): (name: Name) => Opening {
-  const [open, setOpen] = useState(first);
+/** Things of which one at most is open, each by its name. */
+export function useOneOpen<Name extends string>(): (name: Name) => Opening {
+  const [open, setOpen] = useState<Name | undefined>(undefined);
   return (name) => ({
     onOpenChange: (next) => setOpen((held) => (next ? name : held === name ? undefined : held)),
     open: open === name,
