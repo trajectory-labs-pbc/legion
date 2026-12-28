@@ -3,6 +3,7 @@ import { writeFailureNote } from "@/data/write-failure-note";
 import type { IssueDetails, IssuePriority, UserState } from "@/upstream/contract";
 import {
   ISSUE_LABEL_MAX,
+  ISSUE_TITLE_MAX,
   type IssueHeaderWrites,
   MAX_ISSUE_LABELS,
   stateForIssue,
@@ -188,6 +189,9 @@ export function useIssueWrites(issue: IssueDetails, state: UserState | undefined
     },
   };
 }
+
+/** The longest title Dispatch takes, in characters. */
+export const TITLE_MAX_LENGTH = ISSUE_TITLE_MAX;
 
 /** The people an issue can be assigned to, by login. */
 export const useAssignableLogins = (): Read<readonly string[]> =>

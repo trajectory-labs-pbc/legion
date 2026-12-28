@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { issueDocuments } from "@/data/issue/issue";
 import { ArtifactRoutePanel } from "@/upstream/widgets/artifact-panel";
 import { HeldDocument, useIssueDocument } from "./held-document";
-import type { IssueViewProps } from "./view";
+import type { IssueViewProps } from "./view-props";
 
 /** The issue's documents and uploads, or the one the address names. */
 export function FilesView({ issue, route, shown }: IssueViewProps): ReactNode {

@@ -11,6 +11,7 @@ function InlineEdit({
   value,
   editing,
   invalid = false,
+  maxLength,
   onEditingChange,
   onChange,
   onSave,
@@ -22,6 +23,8 @@ function InlineEdit({
   value: string;
   editing: boolean;
   invalid?: boolean;
+  /** The longest text, in characters. */
+  maxLength?: number;
   onEditingChange: (editing: boolean) => void;
   onChange: (value: string) => void;
   onSave: () => void;
@@ -54,6 +57,7 @@ function InlineEdit({
         className
       )}
       data-slot="inline-edit-field"
+      maxLength={maxLength}
       onBlur={() => {
         if (discarded.current) onDiscard();
         else onSave();

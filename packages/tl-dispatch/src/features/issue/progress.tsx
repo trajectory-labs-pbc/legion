@@ -27,7 +27,7 @@ import { StepsTab } from "@/upstream/widgets/steps";
 import { IssueDocument } from "./document";
 import { Fold } from "./fold";
 import { SectionRead } from "./states";
-import type { IssueViewProps } from "./view";
+import type { IssueViewProps } from "./view-props";
 
 const STATES: Record<StepState, { shape: StateShape; label: string }> = {
   failed: { label: "Failed", shape: { kind: "cross" } },

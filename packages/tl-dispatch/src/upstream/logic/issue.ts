@@ -2,6 +2,7 @@
 // and the writes of the issue's fields with the rules they follow. Only src/data/issue reads it.
 export {
   ISSUE_LABEL_MAX,
+  ISSUE_TITLE_MAX,
   MAX_ISSUE_LABELS,
 } from "@legion/contracts/dispatch-api-constants";
 export {

@@ -4,7 +4,6 @@ import { type ReactNode, useRef, useState } from "react";
 import {
   documentRoleAt,
   type IssueDetails,
-  type IssueRoute,
   isClosed,
   isItemRoute,
   type UserState,
@@ -40,6 +39,7 @@ import { ProgressView } from "./progress";
 import { ItemMissing, ReadFailed } from "./states";
 import { useIssueCommands } from "./use-issue-commands";
 import { useViewPlace, ViewPane } from "./view-pane";
+import type { IssueViewProps } from "./view-props";
 
 /** The new issue page: the header with its four views, the view, and the panel of properties and
  *  comments. */
@@ -64,7 +64,9 @@ function useLanded(route: DrawnRoute, landing: ReturnType<typeof useItemLanding>
   const here = useArrival();
   const [landed, setLanded] = useState<Landed | undefined>(undefined);
   const opens = landing === undefined || landing.kind === "turn";
-  if (opens && landed?.arrival !== here.arrival) setLanded({ ...here, route });
+  // Two arrivals can share a name: a load and an address pushed with no key are both "default".
+  const isNew = landed?.arrival !== here.arrival || landed.route !== route;
+  if (opens && isNew) setLanded({ ...here, route });
   return landed;
 }
 
@@ -112,14 +114,6 @@ function IssueRead({ route }: { route: DrawnRoute }): ReactNode {
       )}
     </>
   );
-}
-
-/** What each view takes: the issue, and what the address opens. */
-export interface IssueViewProps {
-  readonly issue: IssueDetails;
-  readonly route: IssueRoute;
-  readonly place: IssuePlace;
-  readonly shown: boolean;
 }
 
 function IssueRecord({

@@ -6,8 +6,8 @@ import { HrefLink } from "@/navigation/page-link";
 import { ViewTabLink } from "@/parts/view-header";
 import { ActivityTab } from "@/upstream/widgets/activity";
 import { ConversationTab } from "@/upstream/widgets/conversation";
-import type { IssueViewProps } from "./view";
 import { ViewPane } from "./view-pane";
+import type { IssueViewProps } from "./view-props";
 
 /** What an address of one item, or of one handoff, opens the conversation at. */
 function focusOf(route: IssueViewProps["route"]): string | undefined {

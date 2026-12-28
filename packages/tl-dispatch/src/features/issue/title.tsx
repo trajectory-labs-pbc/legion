@@ -1,7 +1,7 @@
 import { InlineEdit } from "@legion/ui/components/inline-edit";
 import type { ReactNode } from "react";
 
-import type { IssueWrites } from "@/data/issue/writes";
+import { type IssueWrites, TITLE_MAX_LENGTH } from "@/data/issue/writes";
 import type { Opening } from "./one-open";
 import { WriteFailure } from "./write-failure";
 
@@ -21,6 +21,7 @@ export function IssueTitle({
       editing={opening.open}
       invalid={write.titleError !== null || write.failure !== undefined}
       label="Issue title"
+      maxLength={TITLE_MAX_LENGTH}
       onChange={write.writeTitle}
       onDiscard={write.discardTitle}
       onEditingChange={opening.onOpenChange}

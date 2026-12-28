@@ -13,6 +13,7 @@ import {
   documentEditor,
   selectEditorText,
 } from "../../../dispatch/e2e/editor";
+import { navigateInApp } from "../../../dispatch/e2e/sends";
 import { deployed, expect, type Page, test } from "../test";
 import { currentView, openIssue, part } from "./page";
 import { seedIssue } from "./seed";
@@ -611,11 +612,7 @@ test("ISS-31 the address of a comment keeps what is open while it finds its plac
     await answer.promise;
     await route.continue();
   });
-  // As a link in the page opens it, with no load.
-  await page.evaluate((path) => {
-    history.pushState({ key: "followed" }, "", path);
-    dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
-  }, `/issues/${key}/comments/${comment.id}`);
+  await navigateInApp(page, `/issues/${key}/comments/${comment.id}`);
   await asked.promise;
   await expect(more).toBeVisible();
   await expect(currentView(page)).toHaveText("Overview");

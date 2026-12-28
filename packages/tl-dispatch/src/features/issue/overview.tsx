@@ -10,7 +10,7 @@ import { SpecRequirements } from "@/upstream/widgets/spec-requirements";
 import { IssueDocument } from "./document";
 import { Questions } from "./questions";
 import { SubIssuesSection } from "./sub-issues";
-import type { IssueViewProps } from "./view";
+import type { IssueViewProps } from "./view-props";
 
 /** The issue at a glance, in the order a reader asks: what needs me, what is left, what are we
  *  building, and what did we decide. A part with nothing in it is not drawn, unless the address

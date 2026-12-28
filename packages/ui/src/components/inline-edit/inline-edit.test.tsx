@@ -16,6 +16,7 @@ function draw() {
         <InlineEdit
           editing={editing}
           label="Title"
+          maxLength={12}
           onChange={setValue}
           onDiscard={() => setValue(saved)}
           onEditingChange={setEditing}
@@ -58,6 +59,12 @@ describe("InlineEdit", () => {
     await edit("New title{Escape}");
     expect(onSave).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Old title" })).toBeDefined();
+  });
+
+  it("takes no more than its longest text", async () => {
+    const onSave = draw();
+    await edit("New title, longer{Enter}");
+    expect(onSave.mock.calls).toEqual([["New title, l"]]);
   });
 
   it("keeps an empty text in its field, which takes the next words whole", async () => {
