@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { BlockedIcon, PullRequestIcon } from "@/commands/icons";
 import type { SubIssue, SubIssues } from "@/data/issue/sub-issues";
 import { IssueRow } from "@/parts/issue-row";
-import { Fold, useOneFold } from "./fold";
+import { Fold, useAskedFold } from "./fold";
 
 const FACT = cn(
   textVariants({ size: "caption", tone: "muted" }),
@@ -70,7 +70,7 @@ function Rows({ rows, now }: { rows: readonly SubIssue[]; now: Date }): ReactNod
 export function SubIssuesSection({ subIssues }: { subIssues: SubIssues }): ReactNode {
   const { open, done, active } = subIssues;
   const now = new Date();
-  const fold = useOneFold(open.length === 0 ? "done" : undefined, "all done");
+  const doneFold = useAskedFold(open.length === 0 ? "all done" : undefined);
   const total = open.length + done.length;
   if (total === 0) return null;
   return (
@@ -81,7 +81,7 @@ export function SubIssuesSection({ subIssues }: { subIssues: SubIssues }): React
     >
       <Rows now={now} rows={open} />
       {done.length === 0 ? null : (
-        <Fold count={done.length} opening={fold("done")} title="Done">
+        <Fold count={done.length} opening={doneFold} title="Done">
           <Rows now={now} rows={done} />
         </Fold>
       )}

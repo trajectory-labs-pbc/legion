@@ -15,7 +15,7 @@ import {
   RepoControl,
   UnreachableRouteMarker,
 } from "@/upstream/widgets/issue-fields";
-import { Fold, useOneFold } from "./fold";
+import { Fold, useAskedFold } from "./fold";
 import { useOneOpen } from "./one-open";
 import { WriteFailure } from "./write-failure";
 
@@ -32,7 +32,7 @@ export function IssueDetailsMore({
   arrival: string;
   writes: IssueWrites;
 }): ReactNode {
-  const people = useOneFold(asksPeople ? "people" : undefined, arrival);
+  const people = useAskedFold(asksPeople ? arrival : undefined);
   const closed = isClosed(issue);
   const links = otherLinksOf(issue.external_links);
   const opening = useOneOpen<"parent" | "route">();
@@ -96,7 +96,7 @@ export function IssueDetailsMore({
           </PropertiesPanel>
         </div>
       </Fold>
-      <Fold opening={people("people")} title="People">
+      <Fold opening={people} title="People">
         <Collaborators issueKey={issue.key} />
       </Fold>
     </div>

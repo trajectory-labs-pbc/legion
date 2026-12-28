@@ -4,22 +4,18 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@legion/ui/
 import { type ReactNode, useState } from "react";
 
 import { FoldMark } from "./fold-mark";
-import { type Opening, useOneOpen } from "./one-open";
+import type { Opening } from "./one-open";
 
-/** Folds of which one at most is open. `asked` names one to open: it opens each time it comes to be
- *  asked for, and at each new `occasion` while it is, so an address followed again opens it again. */
-export function useOneFold<Name extends string>(
-  asked: Name | undefined,
-  occasion: string
-): (name: Name) => Opening {
-  const asking = asked === undefined ? undefined : occasion;
-  const fold = useOneOpen(asked);
-  const [answered, setAnswered] = useState(asking);
-  if (asking !== answered) {
-    setAnswered(asking);
-    if (asked !== undefined) fold(asked).onOpenChange(true);
+/** A fold that the page can ask to open. `request` names what asks, while something does: each new
+ *  one opens it, and the reader is free to close it again. */
+export function useAskedFold(request: string | undefined): Opening {
+  const [open, onOpenChange] = useState(request !== undefined);
+  const [answered, setAnswered] = useState(request);
+  if (request !== answered) {
+    setAnswered(request);
+    if (request !== undefined) onOpenChange(true);
   }
-  return fold;
+  return { onOpenChange, open };
 }
 
 /** Detail a reader asks for, folded under its name in one list-row line; `count` sums it up. It
