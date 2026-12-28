@@ -178,7 +178,7 @@ echo 'RUN curl -fsSL https://github.com/sjawhar/tool/releases/download/v1/tool.t
 echo "FROM $REGISTRY@sha256:9f8e7d6c5b4a30219f8e7d6c5b4a30219f8e7d6c5b4a30219f8e7d6c5b4a3021" >> "$root/packages/envoy/docker/merge-window.Dockerfile"
 run "$root" apply
 check "apply fails" "$(is "$status" 1)"
-check "names the release download" "$(contains "$out" 'packages/envoy/docker/Dockerfile:2: RUN curl')"
+check "names the release download" "$(contains "$out" 'packages/envoy/docker/Dockerfile[:]2: RUN curl')"
 check "names the digest no row holds" "$(contains "$out" 'is no row of .github/ci-images.yaml')"
 
 echo "case: apply refuses each other form of an account read, in a manifest it only reads"

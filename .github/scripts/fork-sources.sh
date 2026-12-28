@@ -9,13 +9,13 @@
 #                           (write access)
 #
 # The rules, for a repository whose owner is not one of those accounts (upstream is left as it is):
-#   * an image of upstream's CI package (the `registry:` of .github/ci-images.yaml) is read from
+#   * an image of upstream's CI package (the registry .github/ci-images.yaml names) is read from
 #     its row's `upstream:` origin at the row's digest, so the bytes are the ones upstream copied;
 #     a row upstream builds itself has no origin, and is read from ghcr.io/<owner>/legion/ci;
 #   * a `github:<account>/<repo>@<version>` tool pin is read from <owner>/<repo>, the owner's fork,
 #     whose release v<version> must hold the source release's files (the Dockerfile checks each
 #     archive's sha256, and reads licences at the tag);
-#   * a `github:<account>/<repo>#<commit>` Bun dependency is read from the owner's fork at the same
+#   * a Bun dependency github:<account>/<repo>#<commit> is read from the owner's fork at the same
 #     commit; Bun's integrity is the sha512 of GitHub's tarball, whose top folder names the owner,
 #     so the lock entry gets the fork tarball's folder and integrity (the commit pins the files);
 #     GitHub serves any commit of the fork network from the fork's URL, so the fork must hold the
