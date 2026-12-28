@@ -47,3 +47,6 @@ No region is marked rebuilt: each still draws upstream parts (the document edito
 | ISS-28 | Properties | An issue that holds the most labels takes no other, and says why | |  |
 | ISS-29 | Properties | Closing an issue with open sub-issues asks what to do with them, with the comments open | |  |
 | ISS-30 | Properties | On a narrow window the button that opens the comments says so | changed | Upstream's button opens Details, which holds the properties too |
+| ISS-31 | Addresses | The address of a comment keeps what is open while it finds its place | |  |
+| ISS-32 | Overview | A sub-issue's age counts to now on a page left open | |  |
+| ISS-33 | Properties | An emptied title is refused in its field, which stays to be filled | |  |

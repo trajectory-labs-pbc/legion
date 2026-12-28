@@ -1,6 +1,6 @@
 import { type ReactNode, useRef, useState } from "react";
 
-import { cn } from "#registry/legion/lib/utils";
+import { formatDay } from "#registry/legion/lib/format";
 import { Button } from "#registry/legion/ui/button";
 import { Input } from "#registry/legion/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "#registry/legion/ui/popover";
@@ -14,9 +14,6 @@ function DayPicker({
   value,
   onPick,
   disabled = false,
-  open: heldOpen,
-  onOpenChange,
-  className,
   children,
 }: {
   /** The property, such as "Due date". */
@@ -25,20 +22,16 @@ function DayPicker({
   value: string | null;
   onPick: (day: string | null) => void;
   disabled?: boolean;
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-  className?: string;
   /** The day as the row draws it. */
   children: ReactNode;
 }) {
-  const [ownOpen, setOwnOpen] = useState(false);
+  const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const close = (picked: string | null) => {
     if (picked !== value) onPick(picked);
     setDraft(null);
-    setOwnOpen(false);
-    onOpenChange?.(false);
+    setOpen(false);
   };
   /** The day typed; the day it had where only a part of one is typed. */
   const typedDay = () => {
@@ -48,18 +41,18 @@ function DayPicker({
   return (
     <Popover
       onOpenChange={(next, details) => {
-        if (!next) {
-          close(details.reason === "escape-key" ? value : typedDay());
-          return;
-        }
-        setOwnOpen(true);
-        onOpenChange?.(true);
+        if (next) setOpen(true);
+        else close(details.reason === "escape-key" ? value : typedDay());
       }}
-      open={heldOpen ?? ownOpen}
+      open={open}
     >
       <PopoverTrigger
-        aria-label={value === null ? `Add ${label.toLowerCase()}` : `${label}: ${value}`}
-        className={cn(valueTriggerClass, className)}
+        aria-label={
+          value === null
+            ? `Add ${label.toLowerCase()}`
+            : `${label}: ${formatDay(value, new Date())}`
+        }
+        className={valueTriggerClass}
         disabled={disabled}
         render={<Button size="sm" variant="ghost" />}
       >

@@ -30,6 +30,7 @@ interface ValuePickerOption<Value extends PickedValue> {
 function ValuePicker<Value extends PickedValue>({
   label,
   value,
+  valueText,
   inherited = false,
   options,
   onPick,
@@ -42,6 +43,8 @@ function ValuePicker<Value extends PickedValue>({
   /** The property, such as "Status": the button is named by it and its value. */
   label: string;
   value: Value;
+  /** The value in words, where the row says more than its option, such as whose it is. */
+  valueText?: string;
   /** The value comes from another record, not this one: no option is checked, and a pick of the same
    *  value makes it this one's own. */
   inherited?: boolean;
@@ -69,7 +72,7 @@ function ValuePicker<Value extends PickedValue>({
       <ComboboxTrigger
         className={cn(valueTriggerClass, className)}
         disabled={disabled}
-        label={`${label}: ${current?.label ?? value}`}
+        label={`${label}: ${valueText ?? current?.label ?? value}`}
         render={<Button size="sm" variant="ghost" />}
       >
         {children}

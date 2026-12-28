@@ -52,7 +52,7 @@ export function IssueDetailsMore({
     <div className="px-6 pb-4 lg:px-3">
       <Fold title="More properties">
         <div className="-mx-3">
-          <PropertiesPanel stacked>
+          <PropertiesPanel label="More properties" stacked>
             <PropertyBlock label="Parent">
               <IssueParentDetails
                 {...editor("parent")}

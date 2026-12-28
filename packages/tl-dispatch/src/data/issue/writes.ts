@@ -14,8 +14,6 @@ import {
 import { issuePriority } from "@/upstream/logic/issues";
 import { projectIssuesQuery, usersQuery } from "@/upstream/queries";
 
-export type { IssueHeaderWrites };
-
 /** What went wrong with a write, and its Retry where trying again can work. */
 export interface FieldFailure {
   readonly text: string;
@@ -53,7 +51,7 @@ export interface IssueWrites {
     readonly run: () => void;
     readonly failure: FieldFailure | undefined;
   };
-  readonly pin: { readonly pinned: boolean; readonly saving: boolean; readonly toggle: () => void };
+  readonly pin: { readonly pinned: boolean; readonly toggle: () => void };
   readonly close: StatusMove;
   readonly reopen: StatusMove;
   /** The drafts of the route and the parent, for upstream's editors of them. */
@@ -159,7 +157,6 @@ export function useIssueWrites(issue: IssueDetails, state: UserState | undefined
     },
     pin: {
       pinned: readerState.pinned,
-      saving: header.pin.isPending,
       toggle: () =>
         header.pinGuard.guard(() =>
           header.pin.mutate({ issueKey: issue.key, pinned: !readerState.pinned })
@@ -181,7 +178,14 @@ export function useIssueWrites(issue: IssueDetails, state: UserState | undefined
       value: status,
     },
     statusMove: header.statusMove,
-    title: { ...drafts, failure: failures.title },
+    title: {
+      discardTitle: drafts.discardTitle,
+      failure: failures.title,
+      requestTitleSubmit: drafts.requestTitleSubmit,
+      title: drafts.title,
+      titleError: drafts.titleError,
+      writeTitle: drafts.writeTitle,
+    },
   };
 }
 

@@ -42,11 +42,18 @@ describe("ValuePicker", () => {
   it("takes a pick of an inherited value, which it does not check, as the record's own", async () => {
     const onPick = mock((_value: string) => {});
     render(
-      <ValuePicker inherited label="Status" onPick={onPick} options={OPTIONS} value="todo">
-        Todo
+      <ValuePicker
+        inherited
+        label="Status"
+        onPick={onPick}
+        options={OPTIONS}
+        value="todo"
+        valueText="Todo from ACME-1"
+      >
+        Todo from ACME-1
       </ValuePicker>
     );
-    await userEvent.click(screen.getByRole("combobox", { name: "Status: Todo" }));
+    await userEvent.click(screen.getByRole("combobox", { name: "Status: Todo from ACME-1" }));
     const own = await screen.findByRole("option", { name: "Todo" });
     expect(own.getAttribute("aria-selected")).toBe("false");
     await userEvent.click(own);

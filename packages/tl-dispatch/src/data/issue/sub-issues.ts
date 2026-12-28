@@ -65,8 +65,7 @@ function belowOf(child: IssueChild): SubIssue["below"] {
 const subIssue = (child: IssueChild, isDone: (key: string) => boolean): SubIssue => ({
   activeAt: new Date(child.active_at),
   below: belowOf(child),
-  holder:
-    child.status === DONE ? undefined : holderOf({ assignee: null, claim: child.claim ?? null }),
+  holder: child.status === DONE ? undefined : holderOf(child.claim),
   key: child.key,
   pullRequests: pullRequestsOf(child.external_links),
   status: child.status,

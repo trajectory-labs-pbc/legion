@@ -1,6 +1,12 @@
 // The issue page with its flag on (tests/parity/issue.md). The seed writes the daemon's step records,
 // which only the local stack takes.
-import { createIssue, createIssueArtifact, getIssue } from "../../../dispatch/e2e/api";
+import {
+  createComment,
+  createIssue,
+  createIssueArtifact,
+  getIssue,
+  patchIssue,
+} from "../../../dispatch/e2e/api";
 import {
   barAction,
   composer,
@@ -587,4 +593,58 @@ test("ISS-30 on a narrow window the button that opens the comments says so", asy
   await openIssue(page, key);
   await page.getByRole("button", { name: "Open or close comments" }).click();
   await expect(page.getByRole("complementary", { name: "Comments" })).toBeVisible();
+});
+
+test("ISS-31 the address of a comment keeps what is open while it finds its place", async ({
+  page,
+}) => {
+  const { key } = await seedIssue();
+  const comment = await createComment(key, { body: "Ship it on Monday." }, { as: "agent" });
+  await openIssue(page, key);
+  await page.getByRole("button", { name: "More properties" }).click();
+  const more = page.getByRole("button", { name: "None, set parent issue" });
+  await expect(more).toBeVisible();
+  const asked = Promise.withResolvers<void>();
+  const answer = Promise.withResolvers<void>();
+  await page.route(`**/api/v1/comments/${comment.id}`, async (route) => {
+    asked.resolve();
+    await answer.promise;
+    await route.continue();
+  });
+  // As a link in the page opens it, with no load.
+  await page.evaluate((path) => {
+    history.pushState({ key: "followed" }, "", path);
+    dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+  }, `/issues/${key}/comments/${comment.id}`);
+  await asked.promise;
+  await expect(more).toBeVisible();
+  await expect(currentView(page)).toHaveText("Overview");
+  answer.resolve();
+  await expect(currentView(page)).toHaveText("Discussion");
+  await expect(more).toBeVisible();
+});
+
+test("ISS-32 a sub-issue's age counts to now on a page left open", async ({ page }) => {
+  const { children, key } = await seedIssue();
+  await openIssue(page, key);
+  const row = part(page, "Sub-issues").getByRole("listitem").filter({ hasText: children[5] });
+  await expect(row).toContainText("now");
+  await page.clock.setFixedTime(Date.now() + 200 * 60_000);
+  await patchIssue(children[5] ?? "", { status: "todo" }, { as: "agent" });
+  await expect(row).toContainText("3h");
+});
+
+test("ISS-33 an emptied title is refused in its field, which stays to be filled", async ({
+  page,
+}) => {
+  const { key } = await seedIssue();
+  await openIssue(page, key);
+  await page.keyboard.press("e");
+  const field = page.getByLabel("Issue title");
+  await field.fill("");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Title is required.")).toBeVisible();
+  await field.fill("Charge once");
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => (await getIssue(key)).title).toBe("Charge once");
 });

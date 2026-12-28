@@ -4,7 +4,7 @@ import { Time } from "@legion/ui/components/time";
 import { textVariants } from "@legion/ui/lib/typography";
 import { cn } from "@legion/ui/lib/utils";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@legion/ui/ui/collapsible";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 
 import { askerOf, type OpenAsk } from "@/data/issue/questions";
 import { NeedsYouMark } from "@/parts/needs-you";
@@ -37,8 +37,8 @@ function Question({ ask, now }: { ask: OpenAsk; now: Date }): ReactNode {
 /** The issue's questions that wait on the reader, each answered where it stands. It comes first,
  *  because the work under it may wait on the answer, and in the one box of the page. */
 export function Questions({ questions }: { questions: readonly OpenAsk[] }): ReactNode {
-  const [now] = useState(() => new Date());
   if (questions.length === 0) return null;
+  const now = new Date();
   return (
     <RecordSection
       id="questions"

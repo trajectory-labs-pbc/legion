@@ -2897,6 +2897,11 @@
           "target": "@lib/cn-tables.ts"
         },
         {
+          "path": "packages/ui/src/lib/format.ts",
+          "type": "registry:lib",
+          "target": "@lib/format.ts"
+        },
+        {
           "path": "packages/ui/src/lib/modal-surface-context.ts",
           "type": "registry:lib",
           "target": "@lib/modal-surface-context.ts"

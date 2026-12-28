@@ -1,7 +1,7 @@
 import { RecordSection } from "@legion/ui/blocks/record-section";
 import type { ReactNode } from "react";
 
-import { type Artifact, type IssueDetails, showsApproval } from "@/data/issue/issue";
+import type { Artifact, IssueDetails } from "@/data/issue/issue";
 import { ApprovalChip } from "@/upstream/widgets/issue-fields";
 import { DocumentMenu } from "./document-menu";
 import { HeldDocument, useIssueDocument } from "./held-document";
@@ -48,11 +48,7 @@ export function IssueDocument({
         )
       }
       id={id}
-      meta={
-        showsApproval(issue, artifact) ? (
-          <ApprovalChip artifact={artifact} layout="contents" showActions variant="header" />
-        ) : null
-      }
+      meta={<ApprovalChip artifact={artifact} layout="contents" variant="header" />}
       title={title}
     >
       <HeldDocument artifact={artifact} shown={shown} {...document} />

@@ -118,9 +118,7 @@ export function wrongChordStart(keys: string): string | undefined {
   if (rest.length === 0 || CHORD_PREFIXES.some((prefix) => prefix === first?.toLowerCase())) {
     return undefined;
   }
-  const allowed = CHORD_PREFIXES.map((prefix) => prefix.toUpperCase())
-    .join(", ")
-    .replace(/, (?=[^,]*$)/, " nor ");
+  const allowed = CHORD_PREFIXES.map((prefix) => prefix.toUpperCase()).join(" nor ");
   return `the chord "${keys}" starts with neither ${allowed} (O alone opens a row's page)`;
 }
 

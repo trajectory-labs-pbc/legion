@@ -59,4 +59,14 @@ describe("InlineEdit", () => {
     expect(onSave).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Old title" })).toBeDefined();
   });
+
+  it("keeps an empty text in its field, which takes the next words whole", async () => {
+    const onSave = draw();
+    await edit("{Backspace}{Enter}");
+    expect(screen.queryByRole("button")).toBeNull();
+    await userEvent.click(screen.getByRole("textbox", { name: "Title" }));
+    await userEvent.keyboard("New title{Enter}");
+    expect(onSave.mock.calls).toEqual([[""], ["New title"]]);
+    expect(screen.getByRole("button", { name: "New title" })).toBeDefined();
+  });
 });

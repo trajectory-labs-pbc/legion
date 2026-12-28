@@ -100,9 +100,15 @@ export function useIssueRoute(): IssueRoute | undefined {
   return useMemo(() => parseIssuePath(pathname, search), [pathname, search]);
 }
 
-/** An arrival at an address, named anew each time, so an address followed again lands again. One
- *  that names an item in a document (`onItem`) lands on the item, which upstream's editor does. */
-export function useArrival(): { readonly arrival: string; readonly onItem: boolean } {
+/** An arrival at an address. */
+export interface Arrival {
+  /** Its name, new each time, so an address followed again lands again. */
+  readonly arrival: string;
+  /** The address names an item in a document, which upstream's editor lands on. */
+  readonly onItem: boolean;
+}
+
+export function useArrival(): Arrival {
   const { hash, key, search } = useLocation();
   return { arrival: key, onItem: hash !== "" || itemFromSearch(search) !== undefined };
 }

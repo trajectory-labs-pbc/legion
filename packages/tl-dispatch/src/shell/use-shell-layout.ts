@@ -41,7 +41,7 @@ export interface ShellLayout {
   onInbox: boolean;
   project: string | undefined;
   liveView: string | undefined;
-  /** The issue frame's Details drawer. */
+  /** The drawer of an issue page: Details in the issue frame, the comments on the fork's page. */
   detailsDrawer: MarginDrawer | undefined;
   mainRef: RefObject<HTMLElement | null>;
 }

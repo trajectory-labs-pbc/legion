@@ -2,7 +2,7 @@ import { RecordSection } from "@legion/ui/blocks/record-section";
 import { ProgressMeter } from "@legion/ui/components/progress-meter";
 import { textVariants } from "@legion/ui/lib/typography";
 import { cn } from "@legion/ui/lib/utils";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 
 import { BlockedIcon, PullRequestIcon } from "@/commands/icons";
 import type { SubIssue, SubIssues } from "@/data/issue/sub-issues";
@@ -69,8 +69,7 @@ function Rows({ rows, now }: { rows: readonly SubIssue[]; now: Date }): ReactNod
  *  then the done ones folded under their count. All done, the fold opens. */
 export function SubIssuesSection({ subIssues }: { subIssues: SubIssues }): ReactNode {
   const { open, done, active } = subIssues;
-  // The rows' ages count to when the page was drawn, as a list's do between reads.
-  const [now] = useState(() => new Date());
+  const now = new Date();
   const fold = useOneFold(open.length === 0 ? "done" : undefined, "all done");
   const total = open.length + done.length;
   if (total === 0) return null;

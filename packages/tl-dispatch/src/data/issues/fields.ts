@@ -1,32 +1,20 @@
-import type { IssuePriority, IssueSummary } from "@/upstream/contract";
+import type { IssueSummary } from "@/upstream/contract";
 import {
   actorName,
   type IssueStatus,
   isIssueStatus,
-  issuePriority,
-  issueProject,
   issueStatuses,
   laneLabel,
   priorityLanes,
-  statusLabel,
   statusText,
 } from "@/upstream/logic/issues";
-import { compareTimestamps } from "@/upstream/logic/timestamps";
 
-export type { IssuePriority, IssueStatus, IssueSummary };
-export {
-  isIssueStatus,
-  issueProject,
-  issueStatuses,
-  laneLabel,
-  priorityLanes,
-  statusLabel,
-  statusText,
-};
+export type { IssueStatus };
+export { isIssueStatus, issueStatuses, laneLabel, priorityLanes, statusText };
 
 /** A status group (SP8): the statuses it holds, in lifecycle order. */
 export interface StatusGroup {
-  key: string;
+  key: "not-started" | "ready" | "in-flight" | "done";
   label: string;
   statuses: readonly [IssueStatus, ...IssueStatus[]];
 }
@@ -48,50 +36,14 @@ export function statusGroupOf(status: string): StatusGroup | undefined {
   return STATUS_GROUPS.find((group) => group.statuses.some((held) => held === status));
 }
 
-/** The priority the issue works at, its own or inherited, as the issue list reports it. */
-export function priorityOf(issue: IssueSummary): IssuePriority | null {
-  return issuePriority(issue).level;
-}
-
-export const PRIORITY_VALUES = ["p0", "p1", "p2", "p3", "none"] as const;
-export type PriorityValue = (typeof PRIORITY_VALUES)[number];
-
-const PRIORITY_NAMES: Readonly<Record<PriorityValue, string>> = {
-  p0: "P0",
-  p1: "P1",
-  p2: "P2",
-  p3: "P3",
-  none: "No priority",
-};
-
-export const isPriorityValue = (value: string): value is PriorityValue =>
-  PRIORITY_VALUES.some((held) => held === value);
-
-export const priorityValue = (issue: IssueSummary): PriorityValue => {
-  const level = priorityOf(issue);
-  return level === null ? "none" : PRIORITY_VALUES[level];
-};
-
-export const priorityName = (value: string): string =>
-  isPriorityValue(value) ? PRIORITY_NAMES[value] : value;
-
-/** Who works the issue: the claim's holder, of any actor kind, else the assignee. */
+/** Who an issue is with: the holder of its claim, of any actor kind, or its assignee. */
 export interface IssueHolder {
-  /** The claim's actor kind (`session`, `user`, ...), or `assignee` with no claim. */
+  /** The claim's actor kind (`session`, `user`, ...), or `assignee`. */
   kind: string;
   /** The holder as upstream names it: a session by its title, else its short id. */
   name: string;
 }
 
-export function holderOf(issue: Pick<IssueSummary, "assignee" | "claim">): IssueHolder | undefined {
-  const actor = issue.claim?.actor;
-  if (actor !== undefined) return { kind: actor.kind, name: actorName(actor) };
-  return issue.assignee === null ? undefined : { kind: "assignee", name: issue.assignee };
-}
-
-/** The issue's labels; a row of an older Dispatch may carry none. */
-export const labelsOf = (issue: IssueSummary): readonly string[] => issue.labels ?? [];
-
-/** Newest update first, to the microsecond Dispatch writes. */
-export const newestFirst = (a: IssueSummary, b: IssueSummary): number =>
-  compareTimestamps(b.updated_at, a.updated_at);
+/** Who works an issue now, by its claim; none where nobody holds it. */
+export const holderOf = (claim: IssueSummary["claim"] | undefined): IssueHolder | undefined =>
+  claim == null ? undefined : { kind: claim.actor.kind, name: actorName(claim.actor) };

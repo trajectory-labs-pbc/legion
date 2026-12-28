@@ -2,6 +2,7 @@ import { useSession } from "@/data/session";
 import type { IssueDetails } from "@/upstream/contract";
 import { ASK_URGENCIES_ASCENDING, askUrgency } from "@/upstream/logic/issue";
 import { actorName } from "@/upstream/logic/issues";
+import { compareTimestamps } from "@/upstream/logic/timestamps";
 
 export type OpenAsk = NonNullable<IssueDetails["open_asks"]>[number];
 
@@ -15,7 +16,7 @@ export function questionsFor(
   if (viewer === undefined) return [];
   return (asks ?? [])
     .filter((ask) => ask.waiting_on === "human" && ask.waiting_on_person === viewer)
-    .sort((a, b) => urgencyOf(b) - urgencyOf(a) || a.created_at.localeCompare(b.created_at));
+    .sort((a, b) => urgencyOf(b) - urgencyOf(a) || compareTimestamps(a.created_at, b.created_at));
 }
 
 /** The issue's open questions that wait on the person signed in. */

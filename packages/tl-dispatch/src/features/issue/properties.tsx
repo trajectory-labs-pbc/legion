@@ -5,7 +5,7 @@ import { textVariants } from "@legion/ui/lib/typography";
 import { cn } from "@legion/ui/lib/utils";
 import { Badge } from "@legion/ui/ui/badge";
 import { Button } from "@legion/ui/ui/button";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo } from "react";
 
 import { PersonIcon, PullRequestIcon } from "@/commands/icons";
 import { type IssueDetails, isClosed } from "@/data/issue/issue";
@@ -102,6 +102,7 @@ function PriorityProperty({
       onPick={field.set}
       options={PRIORITY_OPTIONS}
       value={field.value}
+      valueText={field.from === null ? name : `${name} from ${field.from}`}
     >
       <PriorityBars className="size-4" label={name} rank={{ priority: field.value }} />
       <span className="truncate">
@@ -163,13 +164,12 @@ function DueDateProperty({
   field: IssueField<string | null>;
   disabled: boolean;
 }) {
-  const [now] = useState(() => new Date());
   return (
     <DayPicker disabled={disabled} label="Due date" onPick={field.set} value={field.value}>
       {field.value === null ? (
         <span className="text-muted-foreground">Add due date</span>
       ) : (
-        <span className="tabular-nums">{formatDay(field.value, now)}</span>
+        <span className="tabular-nums">{formatDay(field.value, new Date())}</span>
       )}
     </DayPicker>
   );
@@ -246,7 +246,7 @@ export function IssueProperties({
   useFailureToast(writes.assignee);
   useFailureToast(writes.dueDate);
   useFailureToast(writes.release);
-  const holder = holderOf({ assignee: null, claim: issue.claim });
+  const holder = holderOf(issue.claim);
   const pulls = pullRequestsOf(issue.external_links);
   const waitsOn = issue.blocked_by ?? [];
   const holdsUp = issue.blocks ?? [];

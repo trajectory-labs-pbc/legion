@@ -20,10 +20,13 @@ function textOf(children: ReactNode): string | null {
  *  below 1024 px. `RecordView` places it. With `stacked`, as in a peek, it is rows at every
  *  width. A page that hides the panel does not draw it. */
 function PropertiesPanel({
+  label = "Properties",
   stacked = false,
   groups,
   children,
 }: {
+  /** The region's name, where a page draws more than one. */
+  label?: string;
   stacked?: boolean;
   /** `PropertyGroup`s, under the properties: each is a list of its own. */
   groups?: ReactNode;
@@ -31,7 +34,7 @@ function PropertiesPanel({
 }) {
   return (
     <section
-      aria-label="Properties"
+      aria-label={label}
       className={stacked ? "border-b border-border py-2" : "py-2 max-lg:px-6"}
       data-slot="properties-panel"
     >

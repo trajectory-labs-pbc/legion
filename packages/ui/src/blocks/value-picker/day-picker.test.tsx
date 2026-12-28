@@ -32,6 +32,15 @@ describe("DayPicker", () => {
     expect(onPick).not.toHaveBeenCalled();
   });
 
+  it("is named by the day as it reads", async () => {
+    render(
+      <DayPicker label="Due date" onPick={() => {}} value="2031-10-14">
+        Oct 14, 2031
+      </DayPicker>
+    );
+    expect(screen.getByRole("button", { name: "Due date: Oct 14, 2031" })).toBeDefined();
+  });
+
   it("clears the day", async () => {
     const { onPick } = await open("2026-10-14");
     await userEvent.click(screen.getByRole("button", { name: "Clear" }));

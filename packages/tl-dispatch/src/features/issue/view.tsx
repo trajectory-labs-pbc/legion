@@ -1,5 +1,5 @@
 import { RecordSkeleton, RecordView } from "@legion/ui/blocks/record-view";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 import {
   documentRoleAt,
@@ -9,6 +9,7 @@ import {
   isItemRoute,
   type UserState,
   useIssue,
+  useIssueFirstReads,
   useItemLanding,
   useReaderState,
 } from "@/data/issue/issue";
@@ -17,6 +18,7 @@ import { failedTogether } from "@/data/read-join";
 import { NotFound } from "@/features/not-found";
 import { useSkeleton } from "@/loading/page-skeleton";
 import {
+  type Arrival,
   type DrawnRoute,
   type IssuePlace,
   issueDiscussionHref,
@@ -51,14 +53,33 @@ export function IssueView(): ReactNode {
   return <IssueRead key={route.key} route={route} />;
 }
 
+/** An address that opened a place in the issue, at one arrival there. */
+interface Landed extends Arrival {
+  readonly route: DrawnRoute;
+}
+
+/** The last address that opened a place, which stays drawn while an item's address is looked up or
+ *  sent on to where the item stands. */
+function useLanded(route: DrawnRoute, landing: ReturnType<typeof useItemLanding>) {
+  const here = useArrival();
+  const [landed, setLanded] = useState<Landed | undefined>(undefined);
+  const opens = landing === undefined || landing.kind === "turn";
+  if (opens && landed?.arrival !== here.arrival) setLanded({ ...here, route });
+  return landed;
+}
+
 function IssueRead({ route }: { route: DrawnRoute }): ReactNode {
+  useIssueFirstReads(route.key);
   const issue = useIssue(route.key);
   const reader = useReaderState();
   const landing = useItemLanding(route, issue.state === "ready" ? issue.data : undefined);
+  const landed = useLanded(route, landing);
   const failed = failedTogether([issue, reader]);
   const waiting =
     failed === undefined &&
-    (issue.state !== "ready" || reader.state !== "ready" || landing?.kind === "pending");
+    (issue.state !== "ready" ||
+      reader.state !== "ready" ||
+      (landing?.kind === "pending" && landed === undefined));
   const skeleton = useSkeleton(waiting);
   // A failure waits out the skeleton as an answer does (ES8).
   if (failed !== undefined && !skeleton) return <ReadFailed fault={failed} noun={route.key} />;
@@ -72,9 +93,6 @@ function IssueRead({ route }: { route: DrawnRoute }): ReactNode {
       />
     );
   }
-  if (landing?.kind === "redirect" || landing?.kind === "rewrite") {
-    return <AddressRedirect to={landing.to} />;
-  }
   if (landing?.kind === "ambiguous" && isItemRoute(route)) {
     return <ItemMatchList candidates={landing.candidates} route={route} />;
   }
@@ -84,7 +102,16 @@ function IssueRead({ route }: { route: DrawnRoute }): ReactNode {
       <ReadFailed fault={{ retry: landing.retry, retrying: false }} noun={`this ${route.kind}`} />
     );
   }
-  return <IssueRecord issue={issue.data} reader={reader.data} route={route} />;
+  return (
+    <>
+      {landing?.kind === "redirect" || landing?.kind === "rewrite" ? (
+        <AddressRedirect to={landing.to} />
+      ) : null}
+      {landed === undefined ? null : (
+        <IssueRecord issue={issue.data} landed={landed} reader={reader.data} />
+      )}
+    </>
+  );
 }
 
 /** What each view takes: the issue, and what the address opens. */
@@ -92,24 +119,21 @@ export interface IssueViewProps {
   readonly issue: IssueDetails;
   readonly route: IssueRoute;
   readonly place: IssuePlace;
-  /** Names this arrival at the address, which opens what it asks for again. */
-  readonly arrival: string;
   readonly shown: boolean;
 }
 
 function IssueRecord({
   issue,
+  landed: { arrival, onItem, route },
   reader,
-  route,
 }: {
   issue: IssueDetails;
+  landed: Landed;
   reader: UserState;
-  route: DrawnRoute;
 }): ReactNode {
   const body = useRef<HTMLDivElement>(null);
   const writes = useIssueWrites(issue, reader);
   const place = issuePlace(route, documentRoleAt(route, issue));
-  const { arrival, onItem } = useArrival();
   const drawer = useMarginDrawer();
   const editing = useIssueCommands({
     closed: isClosed(issue),
@@ -120,7 +144,6 @@ function IssueRecord({
   useDocumentTitle(`${issue.key} · ${issue.title} · Dispatch`);
   useViewPlace(body, place.view, onItem ? undefined : place.section, arrival);
   const view = (name: IssuePlace["view"]): IssueViewProps => ({
-    arrival,
     issue,
     place,
     route,

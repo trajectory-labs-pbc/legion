@@ -4,7 +4,8 @@ import { cn } from "#registry/legion/lib/utils";
 
 /** A text that edits in place, in its own type and place (IE2): a press turns it into its field,
  *  Enter or leaving the field saves, and Escape puts the text back. The caller holds the draft, so
- *  a key can open the field too. */
+ *  a key can open the field too. An empty text stays in its field, since it leaves nothing to
+ *  press. */
 function InlineEdit({
   label,
   value,
@@ -44,7 +45,7 @@ function InlineEdit({
     discarded.current = event.key === "Escape";
     event.currentTarget.blur();
   };
-  return editing ? (
+  return editing || value.trim() === "" ? (
     <textarea
       aria-invalid={invalid}
       aria-label={label}
@@ -59,6 +60,9 @@ function InlineEdit({
         onEditingChange(false);
       }}
       onChange={(event) => onChange(event.target.value.replaceAll("\n", " "))}
+      onFocus={() => {
+        if (!editing) onEditingChange(true);
+      }}
       onKeyDown={onKeyDown}
       ref={field}
       rows={1}
