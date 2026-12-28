@@ -175,7 +175,13 @@ jobs:
       # A fork reads no build source from a person's account; the script says what it rewrites.
       - name: Read the build's sources from their owners
         id: sources
-        run: .github/scripts/fork-sources.sh apply
+        # A pull request's head from before the script reads upstream's sources, as it did then.
+        run: |
+          if [ ! -e .github/scripts/fork-sources.sh ]; then
+            echo "::warning::This head has no .github/scripts/fork-sources.sh, so the build reads upstream's sources"
+            exit 0
+          fi
+          .github/scripts/fork-sources.sh apply
 
       # The sha- tag alone: release.yaml's worker_image_release adds the legion version tag to this
       # image's digest once publish has released that version, so a version tag still means
