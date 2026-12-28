@@ -109,8 +109,13 @@ export interface Arrival {
 }
 
 export function useArrival(): Arrival {
-  const { hash, key, search } = useLocation();
-  return { arrival: key, onItem: hash !== "" || itemFromSearch(search) !== undefined };
+  const { hash, key, pathname, search } = useLocation();
+  return {
+    // The router names a page load and an address pushed with no key alike, so the address tells
+    // them apart.
+    arrival: `${key} ${pathname}${search}`,
+    onItem: hash !== "" || itemFromSearch(search) !== undefined,
+  };
 }
 
 /** How the address opens a document: the item beside it and the word to mark, in the
