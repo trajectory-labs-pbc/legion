@@ -93,7 +93,11 @@ def tarball_integrity(repository: str, commit: str) -> str:
 
 def apply(root: Path, owner: str) -> list[tuple[str, str]]:
     """Rewrites the build files under root; returns each (kind, source) they now read."""
-    document = yaml.safe_load((root / CI_IMAGES).read_text(encoding="utf-8"))
+    # Upstream later drops its CI package, and its build files name each origin themselves.
+    if (root / CI_IMAGES).is_file():
+        document = yaml.safe_load((root / CI_IMAGES).read_text(encoding="utf-8"))
+    else:
+        document = {"registry": "ghcr.io/cybermonklabs/legion/ci", "images": []}
     rows = {row["digest"]: row for row in document["images"]}
     image = re.compile(re.escape(document["registry"]) + r"@(sha256:[0-9a-f]{64})")
     reads: list[tuple[str, str]] = []

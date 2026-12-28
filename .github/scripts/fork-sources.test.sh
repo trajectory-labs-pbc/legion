@@ -195,6 +195,19 @@ for number in 1 2 3 4 5 6; do
 done
 check "and leaves that manifest as it is" "$(is "$(cat "$lock")" "$before")"
 
+echo "case: apply works on a tree without .github/ci-images.yaml"
+root=$(fixture no-ci-images)
+rm "$root/.github/ci-images.yaml"
+sed -i "s|$REGISTRY@$GOLANG|docker.io/library/golang:1.27.3-alpine@$GOLANG|; /AS tar/d" "$root/packages/daemon/docker/worker.Dockerfile"
+sed -i "s|$REGISTRY@$GOLANG|docker.io/library/golang:1.27.3-alpine@$GOLANG|" "$root/packages/envoy/docker/Dockerfile" "$root/packages/envoy/docker/merge-window.Dockerfile"
+sed -i "s|\"$REGISTRY@$NATS\"|\"docker.io/library/nats:2.15.3-alpine@$NATS\"|" "$root/packages/envoy/internal/testnats/nats.go"
+run "$root" apply
+check "apply passes" "$(is "$status" 0)"
+check "and still reads the tool from the owner's fork" "$(contains "$(cat "$root/packages/daemon/docker/worker.Dockerfile")" '^ARG JJ_TOOL=github:acme/jj@')"
+echo "FROM $REGISTRY@$TAR" >> "$root/packages/envoy/docker/merge-window.Dockerfile"
+run "$root" apply
+check "but refuses an image of upstream's package" "$(is "$status" 1)"
+
 echo "case: upstream reads its own sources"
 root=$(fixture upstream)
 before=$(cat "$root/packages/daemon/docker/worker.Dockerfile")
