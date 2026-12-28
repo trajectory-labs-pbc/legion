@@ -1,0 +1,41 @@
+name: Fork sources
+
+# This repository is a fork, and this file, which upstream does not have, checks what its image
+# builds read once .github/scripts/fork-sources.sh has rewritten their sources: no person's
+# account, and a copy of each source the owner holds. A daily sync that brings a source no rule
+# maps, or a tool release the owner's fork lacks, fails here and names it.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: fork-sources-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            .github
+            packages/daemon/docker
+            packages/envoy/docker
+            packages/envoy/internal/testnats
+          persist-credentials: false
+
+      - name: Test the script
+        run: .github/scripts/fork-sources.test.sh
+
+      - name: Check each source the image builds read
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/fork-sources.sh check
