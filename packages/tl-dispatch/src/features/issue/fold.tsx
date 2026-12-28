@@ -6,8 +6,8 @@ import { type ReactNode, useState } from "react";
 import { FoldMark } from "./fold-mark";
 import { type Opening, useOneOpen } from "./one-open";
 
-/** Folds of which one at most is open. `asked` names one to open, once for each `occasion`: an
- *  arrival at an address, say, so an address followed again opens it again. */
+/** Folds of which one at most is open. `asked` names one to open: it opens each time it comes to be
+ *  asked for, and at each new `occasion` while it is, so an address followed again opens it again. */
 export function useOneFold<Name extends string>(
   asked: Name | undefined,
   occasion: string
