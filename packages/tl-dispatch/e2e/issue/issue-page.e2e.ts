@@ -645,3 +645,34 @@ test("ISS-33 an emptied title is refused in its field, which stays to be filled"
   await page.keyboard.press("Enter");
   await expect.poll(async () => (await getIssue(key)).title).toBe("Charge once");
 });
+
+for (const [window, width] of [
+  ["a wide", 1440],
+  ["a narrow", 900],
+] as const) {
+  test(`ISS-34 the address of a comment on a document opens it beside its words, on ${window} window`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 844, width });
+    const { key } = await seedIssue();
+    const comment = await createComment(
+      key,
+      {
+        anchor: { artifact: "spec", quote: "keeps it until the basket changes" },
+        body: "Say what a change is.",
+      },
+      { as: "agent" }
+    );
+    await openIssue(page, `${key}/comments/${comment.id}`);
+    await expect(currentView(page)).toHaveText("Overview");
+    const comments = page.getByRole("complementary", { name: "Comments" });
+    const card = comments.locator(`[data-margin-item="${comment.id}"]`);
+    await expect(card).toBeInViewport();
+    await expect(card).toHaveAttribute("aria-current", "true");
+    // The tabs name the comments where the panel is a column; over the page they have a head.
+    await expect(comments.getByRole("button", { name: "Close" })).toHaveCount(width < 1024 ? 1 : 0);
+    await expect(
+      documentEditor(page).getByText("keeps it until the basket changes")
+    ).toBeInViewport();
+  });
+}

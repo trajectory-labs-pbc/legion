@@ -118,6 +118,12 @@ export function useArrival(): Arrival {
   };
 }
 
+/** The item an address names in the document it opens, in the form upstream's comments land on it. */
+export function itemBesideDocument(search: string) {
+  const item = itemFromSearch(search);
+  return item == null ? undefined : { besideDocument: true, id: item.id };
+}
+
 /** How the address opens a document: the item beside it and the word to mark, in the
  *  form upstream's document view takes them. */
 export function useDocumentItem() {

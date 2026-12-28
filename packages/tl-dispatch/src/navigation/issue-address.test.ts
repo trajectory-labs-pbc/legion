@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { parseIssuePath } from "@/upstream/routes";
-import { ISSUE_VIEWS, issuePlace, issueViewHref } from "./issue-address";
+import { ISSUE_VIEWS, issuePlace, issueViewHref, itemBesideDocument } from "./issue-address";
 
 const placeOf = (path: string, role?: Parameters<typeof issuePlace>[1]) => {
   const route = parseIssuePath(path);
@@ -45,4 +45,13 @@ describe("issuePlace", () => {
       ...ISSUE_VIEWS,
     ]);
   });
+});
+
+test.each([
+  ["?comment=c1", { besideDocument: true, id: "c1" }],
+  ["?v=2&ask=a1", { besideDocument: true, id: "a1" }],
+  ["?v=2", undefined],
+  ["?ask=a1&comment=c1", undefined],
+])("itemBesideDocument reads %s", (search, item) => {
+  expect(itemBesideDocument(search)).toEqual(item);
 });

@@ -50,3 +50,4 @@ No region is marked rebuilt: each still draws upstream parts (the document edito
 | ISS-31 | Addresses | The address of a comment keeps what is open while it finds its place | |  |
 | ISS-32 | Overview | A sub-issue's age counts to now on a page left open | |  |
 | ISS-33 | Properties | An emptied title is refused in its field, which stays to be filled | |  |
+| ISS-34 | Addresses | The address of a comment on a document opens it beside its words | |  |

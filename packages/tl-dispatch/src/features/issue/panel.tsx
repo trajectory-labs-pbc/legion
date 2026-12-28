@@ -6,13 +6,12 @@ import { type ReactNode, useEffect } from "react";
 
 import type { IssueDetails } from "@/data/issue/issue";
 import type { IssueWrites } from "@/data/issue/writes";
-import type { IssuePlace } from "@/navigation/issue-address";
+import { type IssuePlace, itemBesideDocument } from "@/navigation/issue-address";
 import {
   type MarginDrawerPage,
   type MarginFill,
   useFillMarginSlot,
   useMarginDrawer,
-  useMediaQuery,
 } from "@/upstream/shell";
 import { IssueStatusNotes } from "@/upstream/widgets/issue-fields";
 import { MarginColumn } from "@/upstream/widgets/margin-column";
@@ -20,17 +19,15 @@ import { IssueDetailsMore } from "./details-more";
 import { IssueProperties } from "./properties";
 import type { FieldEditing } from "./use-issue-commands";
 
-/** The panel is a column from here; below it the comments open over the page. */
-const PANEL_COLUMN_QUERY = "(min-width: 64rem)";
-
 /** The whole of upstream's margin, as it is. */
 const WHOLE_MARGIN: MarginFill = (content) => content;
 
-/** The head upstream draws over the comments where they cover the page: their name and Close. */
-const OVERLAY_HEAD: MarginDrawerPage = {
-  chrome: {},
+/** What upstream's drawer asks of the page: the comment an address lands on, and the words of the
+ *  head it draws over the comments, which `chrome` marks. */
+const COMMENTS_DRAWER: MarginDrawerPage = {
+  chrome: { "data-comments-head": "" },
   leaveFocusOnNextOpen: () => {},
-  routeItem: () => undefined,
+  routeItem: ({ search }) => itemBesideDocument(search),
   takesLeaveFocus: () => false,
   words: { close: "Close", details: "Comments" },
 };
@@ -55,13 +52,12 @@ export function IssuePanel({
   writes: IssueWrites;
 }): ReactNode {
   const drawer = useMarginDrawer();
-  const column = useMediaQuery(PANEL_COLUMN_QUERY);
   useFillMarginSlot(WHOLE_MARGIN);
   const setPage = drawer?.setPage;
   useEffect(() => {
-    setPage?.(column ? undefined : OVERLAY_HEAD);
+    setPage?.(COMMENTS_DRAWER);
     return () => setPage?.(undefined);
-  }, [column, setPage]);
+  }, [setPage]);
   const comments = drawer?.open === true;
   return (
     <div className="flex flex-col lg:h-full">
@@ -94,11 +90,12 @@ export function IssuePanel({
         />
       </div>
       {/* In the column the drawer, which upstream fixes to the window's edge, fills this box:
-          `contain-layout` makes the box what it is fixed to. */}
+          `contain-layout` makes the box what it is fixed to. The tabs name the comments there, so
+          the drawer's own head goes. */}
       <div
         className={
           comments
-            ? "lg:relative lg:min-h-0 lg:flex-1 lg:overflow-hidden lg:contain-layout lg:[&_hr]:hidden"
+            ? "lg:relative lg:min-h-0 lg:flex-1 lg:overflow-hidden lg:contain-layout lg:[&_hr]:hidden lg:[&_:has(>[data-comments-head])]:hidden"
             : "contents"
         }
       >
