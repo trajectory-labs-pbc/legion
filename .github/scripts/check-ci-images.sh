@@ -969,6 +969,12 @@ def judge(path: str, line: int, text: str, how: str) -> None:
         return
     host, repository, tag, digest = parts
     named = f"{host}/{repository}" if host else repository
+    # A buildx driver may read its row's origin at the row's digest: a fork's image builds read
+    # nothing from this package's account (.github/scripts/fork-sources.sh), and a workflow line
+    # is no file that script rewrites.
+    origin = by_digest.get(digest) if how == "this buildx driver's image" and digest else None
+    if origin is not None and origin.kind == UPSTREAM and upstream_parts(origin.source)[:2] == upstream_parts(text)[:2]:
+        return
     if named != REGISTRY:
         problems.append(
             f"{path}:{line}: {how} names {one_line(named)}, and every image a CI job fetches is "

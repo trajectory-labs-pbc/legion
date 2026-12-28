@@ -105,3 +105,13 @@ packages/dispatch/web/src/features/inbox/useInboxDismiss.ts
 # job, the fork's one pull-request job that reads the term list, in the form a person reviewed.
 .github/scripts/check-workflow-secrets.py
 .github/scripts/check-workflow-secrets.test.sh
+
+# The image builds read no source from a person's account: the script rewrites their build files in
+# the checkout, the builds run it first, the gate admits a buildx driver on its origin, and a check
+# names a source no rule maps.
+.github/scripts/fork-sources.sh
+.github/scripts/fork-sources.test.sh
+.github/workflows/fork-sources.yaml
+.github/workflows/worker-image.yaml
+.github/scripts/check-ci-images.sh
+.github/scripts/check-ci-images.test.sh
