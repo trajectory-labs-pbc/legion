@@ -59,6 +59,9 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # Before `names`, which reads the Bun image off the envoy Dockerfile.
+      - name: Read the build's sources from their owners
+        run: .github/scripts/fork-sources.sh apply
       - id: names
         env:
           GH_TOKEN: ${{ github.token }}
@@ -85,7 +88,7 @@ jobs:
         with:
           driver-opts: |
             provenance-add-gha=false
-            image=ghcr.io/cybermonklabs/legion/ci@sha256:cec9f139f45e93c5c69c60f8b07cfad9f43f4ef6b6a6cd917527fea5ff2e3dea
+            image=docker.io/moby/buildkit@sha256:cec9f139f45e93c5c69c60f8b07cfad9f43f4ef6b6a6cd917527fea5ff2e3dea
       # The smoke stage builds on the runner's platform and is never pushed (its checks are in the
       # Dockerfile).
       - name: Smoke check

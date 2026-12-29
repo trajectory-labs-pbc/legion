@@ -704,6 +704,38 @@ check "a docker.io reference fails" "$(is "$status" 1)"
 check "names the registry it found" "$(contains "$out" 'this string names docker.io/pgvector/pgvector')"
 check "and the one package" "$(contains "$out" "a copy in $REGISTRY")"
 
+# driver_on <root> <image>: a workflow whose buildx driver runs <image>.
+driver_on() {
+  cat > "$1/.github/workflows/image.yaml" <<YAML
+name: Image
+on: [push]
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: docker/setup-buildx-action@v4
+        with:
+          driver-opts: |
+            image=$2
+YAML
+}
+
+root=$(fixture driver-origin)
+driver_on "$root" "docker.io/nats@$NATS"
+run_check tree "$root"
+check "a buildx driver on its row's origin, at the row's digest, passes" "$(is "$status" 0)"
+
+root=$(fixture driver-origin-other-digest)
+driver_on "$root" "docker.io/library/nats@$BUN"
+run_check tree "$root"
+check "a buildx driver on an origin at another row's digest fails" "$(is "$status" 1)"
+check "names the registry it found" "$(contains "$out" "this buildx driver's image names docker.io/library/nats")"
+
+root=$(fixture driver-origin-no-row)
+driver_on "$root" "docker.io/library/nats@$UNKNOWN"
+run_check tree "$root"
+check "a buildx driver on an origin at a digest no row holds fails" "$(is "$status" 1)"
+
 echo "case: rule 5 — a reference that is not pinned by digest"
 root=$(fixture tag-not-digest)
 sed -i "s|image: $REGISTRY@$NATS|image: $REGISTRY:nats-2.10-0a1b2c3d|" "$root/.github/workflows/ci.yaml"
