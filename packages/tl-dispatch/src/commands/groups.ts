@@ -6,6 +6,7 @@ export const COMMAND_GROUPS = {
   navigation: { id: "navigation", label: "Navigation" },
   layout: { id: "layout", label: "Layout" },
   list: { id: "list", label: "List" },
+  issue: { id: "issue", label: "Issue" },
   help: { id: "help", label: "Help" },
 } as const satisfies Record<string, CommandGroup>;
 

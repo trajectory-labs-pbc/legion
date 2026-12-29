@@ -22,6 +22,10 @@ interface ListRowProps extends Omit<ComponentProps<"div">, "children" | "title">
   end?: ReactNode;
   /** At the right of line two. */
   descriptionEnd?: ReactNode;
+  /** At the row's right, beside its content and not in it, so a link here is never inside the row's
+   *  own. A press on it opens the row, except on a control with `relative`, which lifts it over the
+   *  row's click area. */
+  aside?: ReactNode;
   /** The row's content, which the whole row opens: a link or a button (LR18). */
   render?: useRender.RenderProp;
 }
@@ -52,6 +56,7 @@ function ListRow({
   selecting = false,
   end,
   descriptionEnd,
+  aside,
   render,
   className,
   ...props
@@ -115,6 +120,11 @@ function ListRow({
         </span>
       ) : null}
       {content}
+      {isDrawn(aside) ? (
+        <div className="flex shrink-0 items-center gap-2" data-slot="list-row-aside">
+          {aside}
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -48,6 +48,12 @@ describe("RecordHeader", () => {
     );
   });
 
+  it("draws a note under the title and outside its name", () => {
+    render(<RecordHeader breadcrumb={breadcrumb} note={<p>Not saved.</p>} title="build-07" />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("build-07");
+    expect(screen.getByText("Not saved.")).toBeDefined();
+  });
+
   it("wraps a long title at 20 px and never truncates it", () => {
     render(<RecordHeader title="A name long enough to need a second line" />);
     const title = classes(screen.getByRole("heading", { level: 1 }));

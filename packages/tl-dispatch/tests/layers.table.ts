@@ -55,7 +55,7 @@ type Reader = Layer | `src/${string}` | `tests/${string}`;
 
 /** Inside a row, what a layer may import of another layer of its row. */
 export const ONE_ROW: Partial<Record<Layer, readonly string[]>> = {
-  commands: ["src/loading", "src/navigation/routes.ts"],
+  commands: ["src/loading", "src/navigation/issue-parts.ts", "src/navigation/routes.ts"],
 };
 
 /** Files directly under src/ that are in no layer: the entry, the view map and the stylesheets. */

@@ -16,6 +16,22 @@ describe("ListRow", () => {
     expect(rowOf(container).textContent).toBe("One line3h");
   });
 
+  it("draws its aside beside the content, so a link there is not inside the row's", () => {
+    render(
+      <ListRow
+        aside={
+          <a className="relative" href="/pull">
+            #431
+          </a>
+        }
+        render={<a href="/issue" />}
+        title="Title"
+      />
+    );
+    const row = screen.getByRole("link", { name: "Title" });
+    expect(row.contains(screen.getByRole("link", { name: "#431" }))).toBe(false);
+  });
+
   it("is two 56 px lines, each with its own end", () => {
     const { container } = render(
       <ListRow

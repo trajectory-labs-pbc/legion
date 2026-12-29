@@ -4,7 +4,7 @@ A record is an issue, a document, an agent, a priority, a machine or a broadcast
 
 ## Record view and peek (IV)
 
-**IV1** A record's page (`RecordView`) has two columns: the main column (title, body, children, activity) and a properties panel at the right, 280 px wide, with a 1 px `border-border` edge. Below 1024 px the panel moves into the header as a row of property chips. Linear: the issue view. Pages: issue, document, agent, priority, machine. Check: `packages/ui/src/blocks/record-view/record-view.test.tsx`; reviewer.
+**IV1** A record's page (`RecordView`) is a main column (title, what waits on the reader, children, body, activity) and, at the right behind a 1 px edge, a properties panel, 280 px wide, or 352 px with comments. Below 1024 px the panel is property chips under the header. Pages: issue, document, agent, priority, machine. Check: `packages/ui/src/blocks/record-view/record-view.test.tsx`; reviewer.
 
 **IV2** The body text in the main column is at most 720 px wide (`max-w-180`) and centred in its column when the column is wider. A list, a board or a table uses the full width. Linear: the centred issue content. Pages: issue, document, broadcast. Check: reviewer.
 

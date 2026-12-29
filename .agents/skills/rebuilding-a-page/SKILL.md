@@ -7,7 +7,7 @@ description: "Use when you start, build or review the rebuild of one page of pac
 
 tl-dispatch shows upstream's page until the fork rebuilds it. A rebuild replaces the page one region at a time. A region is one part of the page that one pull request can replace, for example a list or a reading pane. Every page follows the same sequence and the same file shape, so several pages can be rebuilt at the same time.
 
-During its rebuild, a page has one element from its first pull request: the fork's parts, and upstream's part for each region that is not rebuilt yet. The Inbox is the one exception: until its last pull request, a palette command chooses between upstream's view and the fork's view. If another page cannot have one element, stop and ask the person who approves the page's spec.
+During its rebuild, a page has one element from its first pull request: the fork's parts, and upstream's part for each region that is not rebuilt yet. The Inbox and the issue page are the exceptions: until the last pull request of each, a flag (`src/stores/flags.ts`) chooses between upstream's view and the fork's view. The issue page has one because its four views cannot stand beside upstream's eleven tabs. If another page cannot have one element, stop and ask the person who approves the page's spec.
 
 ## What this skill assumes
 

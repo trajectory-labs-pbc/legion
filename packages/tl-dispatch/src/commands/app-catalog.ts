@@ -1,3 +1,4 @@
+import { ISSUE_PARTS } from "@/navigation/issue-parts";
 import { navCommandDefinitions } from "./destinations";
 import { COMMAND_GROUPS } from "./groups";
 import {
@@ -18,6 +19,7 @@ import {
   NextRowIcon,
   OpenRowIcon,
   PeekInboxIcon,
+  PinnedIcon,
   PreviousRowIcon,
   ProjectIcon,
   SearchIcon,
@@ -185,6 +187,77 @@ export const APP_CONTEXTS = [
         keys: ["Shift+Z"],
         hideFrom: ["palette"],
       },
+    ],
+  },
+  {
+    // The new issue page's commands, under upstream's keys for the same acts.
+    name: "issue",
+    parent: "global",
+    scope: "issue",
+    commands: [
+      {
+        name: "status",
+        label: "Change status",
+        effect: "moves the reader",
+        keys: ["s"],
+        group: COMMAND_GROUPS.issue,
+      },
+      {
+        name: "priority",
+        label: "Change priority",
+        effect: "moves the reader",
+        keys: ["p"],
+        group: COMMAND_GROUPS.issue,
+      },
+      ...(["0", "1", "2", "3"] as const).map((level) => ({
+        name: `set-p${level}` as const,
+        label: `Set priority P${level}`,
+        effect: "moves nothing" as const,
+        keys: [level],
+        group: COMMAND_GROUPS.issue,
+      })),
+      {
+        name: "labels",
+        label: "Edit labels",
+        effect: "moves the reader",
+        keys: ["l"],
+        group: COMMAND_GROUPS.issue,
+      },
+      {
+        name: "edit-title",
+        label: "Edit title",
+        effect: "moves the reader",
+        keys: ["e"],
+        group: COMMAND_GROUPS.issue,
+      },
+      {
+        name: "pin",
+        label: "Pin issue",
+        effect: "moves nothing",
+        keys: ["Shift+P"],
+        icon: PinnedIcon,
+        group: COMMAND_GROUPS.issue,
+      },
+      // Too costly for one key, so only the palette offers them.
+      {
+        name: "close",
+        label: "Close issue",
+        effect: "moves nothing",
+        group: COMMAND_GROUPS.issue,
+      },
+      {
+        name: "reopen",
+        label: "Reopen issue",
+        effect: "moves nothing",
+        group: COMMAND_GROUPS.issue,
+      },
+      ...ISSUE_PARTS.map(({ name, label, key }) => ({
+        name: `open-${name}` as const,
+        label: `Go to ${label}`,
+        effect: "moves the reader" as const,
+        keys: [`t ${key}`],
+        group: COMMAND_GROUPS.issue,
+      })),
     ],
   },
   {

@@ -55,7 +55,7 @@ export type WriteOptions<TData, TVariables> = KeyedWriteOptions<TData, TVariable
   readonly holds?: never;
 };
 
-/** A failed press as the toast shows it. */
+/** A failed press as the toast, or the note beside its field, shows it. */
 export interface WriteToast {
   readonly text: string;
   /** Absent where trying again cannot land. */

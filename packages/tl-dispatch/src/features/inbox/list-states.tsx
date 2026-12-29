@@ -1,12 +1,11 @@
 import { ReadBoundary } from "@legion/ui/blocks/read-boundary";
-import { ErrorState, LoadingState } from "@legion/ui/blocks/states";
+import { LoadingState } from "@legion/ui/blocks/states";
 import { isDrawn } from "@legion/ui/lib/utils";
-import { Button } from "@legion/ui/ui/button";
 import { Skeleton } from "@legion/ui/ui/skeleton";
 import type { ReactNode } from "react";
 
-import type { Read, ReadFault } from "@/data/read";
-import { lineOf, useFailureFocus } from "@/data/read-failure";
+import type { Read } from "@/data/read";
+import { ReadErrorState } from "@/data/read-failure";
 import { useSkeleton } from "@/loading/page-skeleton";
 
 const ROWS = [0, 1, 2, 3, 4, 5];
@@ -28,33 +27,6 @@ function InboxLoading(): ReactNode {
         </div>
       ))}
     </LoadingState>
-  );
-}
-
-/**
- * The list's failed read, announced, with its Retry when another read can help (INB-29). A refusal
- * that answers the Retry hands the focus the Retry had to the title.
- */
-function InboxFailed({ fault }: { fault: ReadFault }): ReactNode {
-  const { box, retry } = useFailureFocus<HTMLSpanElement>(fault, { inset: true });
-  return (
-    <ErrorState
-      action={
-        fault.retry === undefined ? undefined : (
-          <Button
-            loading={fault.retrying}
-            onClick={fault.retry}
-            ref={retry}
-            size="sm"
-            variant="outline"
-          >
-            Retry
-          </Button>
-        )
-      }
-      description="Dispatch did not send the list."
-      title={<span {...box}>{lineOf(fault, "your inbox")}</span>}
-    />
   );
 }
 
@@ -99,7 +71,16 @@ export function InboxListBoundary({
   return (
     <ReadBoundary
       empty={empty}
-      failed={read.state === "error" ? <InboxFailed fault={read} /> : null}
+      failed={
+        // Announced, with its Retry when another read can help (INB-29).
+        read.state === "error" ? (
+          <ReadErrorState
+            description="Dispatch did not send the list."
+            fault={read}
+            noun="your inbox"
+          />
+        ) : null
+      }
       loading={read.state === "loading" && read.skeleton ? <InboxLoading /> : null}
       state={state}
     >

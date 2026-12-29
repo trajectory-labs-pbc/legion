@@ -1,7 +1,7 @@
 import { createKeymap, type Keymap } from "@/upstream/keys";
 
-/** The first step of every chord: G jumps, N opens a create form. O alone opens a row's page. */
-const CHORD_PREFIXES = ["g", "n"] as const;
+/** The first step of every chord: G jumps, N opens a create form, T opens a part of an issue. O alone opens a row's page. */
+const CHORD_PREFIXES = ["g", "n", "t"] as const;
 
 /** Keys the browser keeps. */
 const BROWSER_KEYS = [

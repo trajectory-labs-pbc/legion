@@ -107,7 +107,8 @@ export function useShellOverlays(
     toggleMargin:
       detailsDrawer !== undefined
         ? {
-            label: "Open or close Details",
+            // The fork's issue page keeps its properties on the page: its drawer is the comments.
+            label: shell.forkIssuePage ? "Open or close comments" : "Open or close Details",
             // Upstream's Details (`Margin.tsx`) takes the focus to its Close and gives it back.
             effect: "moves the reader",
             run: closing(() => detailsDrawer.setOpen(!detailsDrawer.open)),
