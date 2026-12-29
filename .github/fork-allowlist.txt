@@ -115,3 +115,10 @@ packages/dispatch/web/src/features/inbox/useInboxDismiss.ts
 .github/workflows/worker-image.yaml
 .github/scripts/check-ci-images.sh
 .github/scripts/check-ci-images.test.sh
+
+# GNU tar from Ubuntu's 1.35+dfsg-4ubuntu0.5, picked from upstream's 77203f2c47 ahead of the sync
+# that brings it. That sync removes these lines.
+packages/daemon/.changes/unreleased/tar-ubuntu0-5-Fixed-20261213-103000.yaml
+packages/daemon/docker/tar/tar-options.sh
+packages/daemon/docker/worker.Dockerfile
+scripts/e2e/lib/worker-tar.test.ts
