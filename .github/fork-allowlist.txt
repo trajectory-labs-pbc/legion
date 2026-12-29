@@ -115,3 +115,7 @@ packages/dispatch/web/src/features/inbox/useInboxDismiss.ts
 .github/workflows/worker-image.yaml
 .github/scripts/check-ci-images.sh
 .github/scripts/check-ci-images.test.sh
+
+# The broker proof's calls of four client methods, taken from upstream's bcb16c49c1 ahead of the
+# sync that brings it. That sync removes this line.
+packages/daemon/internal/daemon/dispatch_broker_live_test.go
