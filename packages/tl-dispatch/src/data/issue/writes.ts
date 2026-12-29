@@ -26,6 +26,11 @@ export interface IssueField<Value> {
   /** The value to draw: a pick shows from its press. */
   readonly value: Value;
   readonly set: (value: Value) => void;
+}
+
+/** A write whose failure the page itself reports. Upstream's pending-writes indicator speaks for
+ *  the others. */
+interface ReportedWrite {
   readonly failure: FieldFailure | undefined;
 }
 
@@ -38,19 +43,19 @@ interface StatusMove {
 /** Every write of the issue page, each under upstream's own rules. */
 export interface IssueWrites {
   readonly status: IssueField<string>;
-  readonly priority: IssueField<IssuePriority | null> & {
-    /** The issue an inherited priority comes from. */
-    readonly from: string | null;
-  };
-  readonly assignee: IssueField<string | null>;
+  readonly priority: IssueField<IssuePriority | null> &
+    ReportedWrite & {
+      /** The issue an inherited priority comes from. */
+      readonly from: string | null;
+    };
+  readonly assignee: IssueField<string | null> & ReportedWrite;
   /** The day it is due, `YYYY-MM-DD`. */
-  readonly dueDate: IssueField<string | null>;
+  readonly dueDate: IssueField<string | null> & ReportedWrite;
   readonly labels: IssueField<readonly string[]>;
   /** Gives the issue up for the session that holds it. */
-  readonly release: {
+  readonly release: ReportedWrite & {
     readonly saving: boolean;
     readonly run: () => void;
-    readonly failure: FieldFailure | undefined;
   };
   readonly pin: { readonly pinned: boolean; readonly toggle: () => void };
   readonly close: StatusMove;
@@ -64,7 +69,8 @@ export interface IssueWrites {
   readonly title: Pick<
     IssueHeaderWrites["drafts"],
     "title" | "titleError" | "writeTitle" | "requestTitleSubmit" | "discardTitle"
-  > & { readonly failure: FieldFailure | undefined };
+  > &
+    ReportedWrite;
   /** The question Dispatch's parent rule asks of a status, for `IssueStatusNotes`. */
   readonly statusMove: IssueHeaderWrites["statusMove"];
 }
@@ -136,7 +142,6 @@ export function useIssueWrites(issue: IssueDetails, state: UserState | undefined
     },
     // Refused labels show in upstream's pending-writes indicator, with its Retry.
     labels: {
-      failure: undefined,
       set: (labels) => header.labels.mutate({ issueKey: issue.key, labels: [...labels] }),
       value: header.labels.isPending
         ? (header.labels.variables?.labels ?? issue.labels ?? [])
@@ -174,7 +179,6 @@ export function useIssueWrites(issue: IssueDetails, state: UserState | undefined
     // pending-writes indicator, with its Retry.
     reopen: { enabled: status === "done", run: () => header.pickStatus("backlog") },
     status: {
-      failure: undefined,
       set: header.pickStatus,
       value: status,
     },
