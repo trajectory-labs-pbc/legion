@@ -1,27 +1,21 @@
-/**
- * What an overlay does to the global commands under it: a `passthrough` one lets them run, an
- * `alert-dialog` stops every one, and any other stops all but those that reach under all.
- */
 export type OverlayKind = "passthrough" | "alert-dialog" | "overlay";
 
-/** One open overlay of ours: the same object for as long as it is open. */
+/** The same object for as long as the overlay is open. */
 export interface OverlayLayer {
   readonly kind: OverlayKind;
 }
 
-/** The overlays that are over the page, bottom first, and when they may have changed. */
 export interface LayerSource {
   get(): readonly OverlayLayer[];
   subscribe(listener: () => void): () => void;
 }
 
-/** An overlay with this attribute is `passthrough`, as the navigation drawer is. */
 export const GLOBAL_KEYS_ATTRIBUTE = "data-global-keys";
 
-/** The modal overlays of the UI package, by the `data-slot` of their popups. */
 const MODAL_SLOTS = ["dialog-content", "alert-dialog-content", "sheet-content", "drawer-content"];
 
-/** Its other overlays, which count while the focus is inside. A tooltip and a hover card are none. */
+/** The UI package's other overlays, which count while the focus is inside. A tooltip and a hover
+ *  card are none. */
 const FOCUSED_SLOTS = [
   "popover-content",
   "dropdown-menu-content",
@@ -40,7 +34,6 @@ const OPEN_MODALS = slots(MODAL_SLOTS, "[data-open]");
 
 const layers = new WeakMap<Element, OverlayLayer>();
 
-/** The layer of an overlay's popup, or undefined for an element that is none. */
 function overlayLayerOf(popup: Element): OverlayLayer | undefined {
   const known = layers.get(popup);
   if (known !== undefined) return known;
@@ -55,7 +48,6 @@ function overlayLayerOf(popup: Element): OverlayLayer | undefined {
   return layer;
 }
 
-/** The overlays `element` is inside, outermost first; none for an element of the page. */
 function overlaysAround(element: Element | null): OverlayLayer[] {
   const found: OverlayLayer[] = [];
   // An element taken out of the page is inside no overlay, whatever still names it as focused.
@@ -72,11 +64,7 @@ function overlaysAround(element: Element | null): OverlayLayer[] {
 
 const EVENTS = ["focusin", "focusout"] as const;
 
-/**
- * The overlays over the page, read from the DOM, bottom first: each open modal one, in the order
- * the page stacks them, then each other one the focus is inside, such as a menu or a popover. A
- * modal one counts from the moment it opens, a moment before it takes the focus.
- */
+/** A modal overlay counts from the moment it opens, a moment before it takes the focus. */
 export const focusedOverlays: LayerSource = {
   get() {
     const modals = [...document.querySelectorAll(OPEN_MODALS)]

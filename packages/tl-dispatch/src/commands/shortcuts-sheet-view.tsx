@@ -7,7 +7,6 @@ import { useMemo } from "react";
 import { rowChips } from "./key-chips";
 import type { ShortcutSection } from "./live-shortcuts";
 
-/** The sections as the sheet shows them: each key as its chips on this platform. */
 export function shownSections(sections: readonly ShortcutSection[], mac: boolean): ShownSection[] {
   return sections.map(({ group, rows }) => ({
     id: group.id,
@@ -20,11 +19,9 @@ export interface ShortcutsSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   sections: readonly ShortcutSection[];
-  /** The reader is on a Mac, which shows `⌘` where another platform shows `Ctrl`. */
   mac: boolean;
 }
 
-/** Every key that runs where `?` was pressed, grouped, with a filter. Loaded on the first `?`. */
 export function ShortcutsSheetView({ open, onOpenChange, sections, mac }: ShortcutsSheetProps) {
   const shown = useMemo(() => shownSections(sections, mac), [sections, mac]);
   return <ShortcutsSheet onOpenChange={onOpenChange} open={open} sections={shown} />;

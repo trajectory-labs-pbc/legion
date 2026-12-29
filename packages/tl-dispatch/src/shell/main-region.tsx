@@ -11,7 +11,6 @@ import { MountedLiveViews } from "@/upstream/widgets/live-views";
 
 import type { ShellLayout } from "./use-shell-layout";
 
-/** Main: the page outlet, and the live views that outlive the route that opened them. */
 export function MainRegion({ shell }: { shell: ShellLayout }) {
   const {
     fillsViewport,
@@ -23,7 +22,6 @@ export function MainRegion({ shell }: { shell: ShellLayout }) {
     pathname,
   } = shell;
   const { marginHidden, sidebarHidden } = shell.preferences;
-  // The page takes the width of the frame: no sidebar and no margin column beside it.
   const fullWidth = issueFrame || (sidebarHidden && !(shell.hasMargin && !marginHidden));
   return (
     <main

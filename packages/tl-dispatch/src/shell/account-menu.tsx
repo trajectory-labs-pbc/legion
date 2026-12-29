@@ -14,10 +14,9 @@ import { PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
 import { AppNameLabel } from "./app-name";
 
-/** The app's name at the sidebar's top, which opens the account's menu: who is signed in, the
- *  reader's own page, the flags, and Sign out. Sign out sits in the menu: two deliberate steps,
- *  never one stray click; it and Flags are the palette's commands, run as the palette runs them.
- *  Its own chunk: the menu's popup code is not needed for first paint. */
+/** Sign out sits in the menu: two deliberate steps, never one stray click; it and Flags are the
+ *  palette's commands, run as the palette runs them. Its own chunk: the menu's popup code is not
+ *  needed for first paint. */
 export function AccountMenu({
   login,
   onNavigate,

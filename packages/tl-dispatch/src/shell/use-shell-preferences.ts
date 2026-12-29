@@ -20,7 +20,6 @@ export interface ShellPreferences {
   setMarginWidth: (width: number) => void;
 }
 
-/** The layout choices the reader keeps across visits: the sidebar, the margin and its width. */
 export function useShellPreferences(): ShellPreferences {
   const [sidebarHidden, setSidebarHidden] = useUserPreference("shell.sidebar", ...hiddenOrShown);
   const [marginHidden, setMarginHidden] = useUserPreference("shell.margin", ...hiddenOrShown);

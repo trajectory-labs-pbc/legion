@@ -6,18 +6,13 @@ import { forgetReads, resetSession } from "./session";
 import { signIns, unsentChanges } from "./sign-ins";
 
 export interface SignOutWrite {
-  /** Ends the session of `login`, and tells the other tabs first. */
   send: () => void;
   pending: boolean;
-  /** Why the last sign-out failed, while it is this person's. */
   error: Error | null;
-  /** Puts the refusal away; the session stays. */
   clearError: () => void;
-  /** The changes of `login` this tab would discard. */
   unsentHere: () => UnsentChange[];
 }
 
-/** The write that signs `login` out; once it goes through, every read but who is here goes. */
 export function useSignOutWrite(login: string): SignOutWrite {
   const queryClient = useQueryClient();
   const write = useKeyedWrite({
@@ -40,7 +35,6 @@ export function useSignOutWrite(login: string): SignOutWrite {
           isNoIdentity(error) ? { ok: true as const } : Promise.reject(error)
         ),
   });
-  // A refusal belongs to the person who pressed sign-out.
   const refused = useRefusalOfSubject(write, (signingOut) => signingOut === login);
   return {
     send: () => {

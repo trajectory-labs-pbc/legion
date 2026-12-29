@@ -2,13 +2,11 @@ import type { ReactNode } from "react";
 import { textVariants } from "#registry/legion/lib/typography";
 import { SurfaceTitle } from "#registry/legion/ui/heading";
 
-/** A page that stands in for the app: who it is from, a title, and what to do next. */
 function MessagePage({
   eyebrow,
   title,
   children,
 }: {
-  /** The app's name, above the title. */
   eyebrow: ReactNode;
   title: ReactNode;
   children?: ReactNode;

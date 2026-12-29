@@ -26,7 +26,6 @@ export function useLiveViewPins(): void {
   }, [liveViews, pinned]);
 }
 
-/** A pinned agent's name, its live view's state, and the way to unpin it. */
 export function usePinnedAgent(sessionId: string): {
   name: string;
   viewState: ReturnType<typeof useLiveViewState>;
@@ -38,10 +37,6 @@ export function usePinnedAgent(sessionId: string): {
   return { name, viewState, unpin: () => writePin(sessionId, false) };
 }
 
-/**
- * Moves the pins this browser kept for `login` to Dispatch, one write at a time, once. A refused
- * write stops the move and keeps the browser's list for the next load.
- */
 export function usePinsMigration(login: string, writePin: PinWrite): void {
   const moving = useRef<string | null>(null);
   useEffect(() => {

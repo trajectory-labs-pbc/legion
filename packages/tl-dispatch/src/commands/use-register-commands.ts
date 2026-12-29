@@ -13,9 +13,8 @@ import { appStack, passing } from "./engine-stack";
 import type { Catalog, CommandSpecs } from "./schema";
 
 /**
- * Registers bindings with the app's key engine while mounted. The engine copies a binding's
- * label when it registers, so a new label registers the bindings again; runs, gates and effects
- * are read live, as upstream's `useKeymap` reads them.
+ * The engine copies a binding's label when it registers, so a new label registers the bindings
+ * again; runs, gates and effects are read live, as upstream's `useKeymap` reads them.
  */
 function useEngineBindings(scope: KeymapScope, bindings: readonly KeyBinding[]): void {
   const latest = useRef(bindings);
@@ -40,7 +39,6 @@ function useEngineBindings(scope: KeymapScope, bindings: readonly KeyBinding[]):
   }, [scope, signature]);
 }
 
-/** Holds the specs in the store while mounted, with the last commit's state. */
 function useStoredSpecs(store: CommandStore, specs: CommandSpecs): void {
   const latest = useRef(specs);
   useLayoutEffect(() => {
@@ -59,11 +57,6 @@ function useStoredSpecs(store: CommandStore, specs: CommandSpecs): void {
   });
 }
 
-/**
- * Registers a context's specs with the app's key engine and its command store while mounted, so
- * keys, buttons and the sheet read one spec. A page's context also makes its page's scope live,
- * as upstream's page does while it is drawn.
- */
 export function useRegisterCommands(catalog: Catalog, context: string, specs: CommandSpecs): void {
   const { scope, own, underOverlays } = contextBindings(catalog, context, specs, appStack);
   useKeymapScope(scope === "global" ? null : scope);

@@ -12,9 +12,7 @@ import { cn } from "#registry/legion/lib/utils";
 
 const TIME = cn(textVariants({ size: "caption", tone: "muted" }), "shrink-0 tabular-nums");
 
-/** A past instant as its age at `now` ("5m"), muted and tabular, named in words ("5 minutes ago"),
- *  with the instant itself in its title. It does not tick: the caller renders it again with a
- *  later `now`. An invalid instant shows a dash. */
+/** It does not tick: the caller renders it again with a later `now`. */
 function Time({
   className,
   value,
@@ -22,7 +20,6 @@ function Time({
   ...props
 }: Omit<ComponentProps<"time">, "aria-label" | "children" | "dateTime" | "title"> & {
   value: Date;
-  /** The instant the age is counted to. */
   now: Date;
 }) {
   const classes = cn(TIME, className);

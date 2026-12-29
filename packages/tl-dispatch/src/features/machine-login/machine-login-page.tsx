@@ -24,14 +24,11 @@ import { MachineLogins } from "./machine-logins";
 import { RecordFacts } from "./record-facts";
 import { isBoxApprove, useMachineLogin } from "./use-machine-login";
 
-/** A Dispatch sign-in's scopes: those it asked for, and those this page approved, null where it
- *  approved none here. */
 interface SignIn {
   readonly asked: readonly string[];
   readonly approved: readonly string[] | null;
 }
 
-/** A scope's box, described by what the scope allows. */
 function ScopeCheckbox({
   allows,
   checked,
@@ -60,8 +57,6 @@ function ScopeCheckbox({
   );
 }
 
-/** What a pending Dispatch sign-in asks its person to decide: a box for each scope it asked for,
- *  a scope the page does not know drawn as its word, and what an approval allows. */
 function SignInConsent({
   asked,
   onTickedChange,
@@ -110,7 +105,6 @@ function SignInConsent({
   );
 }
 
-/** What the page knows of a looked-up login's decision. */
 interface DecisionFacts {
   credentialId: string | null;
   event: string;
@@ -120,7 +114,6 @@ interface DecisionFacts {
   signIn: SignIn | null;
 }
 
-/** A machine login's decision. */
 function loginDecision({ event, host, service }: DecisionFacts): ReactNode {
   if (event !== "approved") {
     return (
@@ -145,14 +138,12 @@ function signInDecision(
       </>
     );
   }
-  // The reason tells two sign-ins of one host apart.
   const named = `${machineName({ host, service })}${reason === "" ? "" : ` (${reason})`}`;
   return signIn.approved === null
     ? `Approved. ${named} is signed in to Dispatch. It asked for ${signInScopesText(signIn.asked)}; Live logins below names the scopes approved.`
     : `Approved. ${named} is signed in to Dispatch with ${signInScopesText(signIn.approved)}.`;
 }
 
-/** The login's decision, in place of the buttons that decide it. */
 function Decision(facts: DecisionFacts): ReactNode {
   const { credentialId, signIn } = facts;
   return (
@@ -172,8 +163,6 @@ function Decision(facts: DecisionFacts): ReactNode {
   );
 }
 
-/** How a box-approve request ended, by its state. The box is signed in already: the decision
- *  says only whether its sign-in holds approve. */
 const BOX_APPROVE_ENDS: Readonly<Record<string, string>> = {
   approved:
     "Approved. This box sign-in was given approve, which it keeps until the sign-in is revoked in Settings.",
@@ -182,7 +171,6 @@ const BOX_APPROVE_ENDS: Readonly<Record<string, string>> = {
   revoked: "This box sign-in was revoked.",
 };
 
-/** A decision in place of the buttons; it takes the focus from the button that made it. */
 function Outcome({ children, ref }: { children: ReactNode; ref: Ref<HTMLDivElement> }): ReactNode {
   return (
     <div
@@ -195,13 +183,11 @@ function Outcome({ children, ref }: { children: ReactNode; ref: Ref<HTMLDivEleme
   );
 }
 
-/** The code form's failure line, which the code field names as its description. */
 const CODE_ERROR = "machine-code-error";
 
-/** The person types the code a machine printed, then approves or denies that machine's login.
- *  A Dispatch sign-in is decided here too: its boxes start ticked for the asked scopes the page
- *  knows but `p0`, and Approve sends only ticked scopes the record asked for. So is a box-approve
- *  request, whose one box, approve, starts unticked. */
+/** A Dispatch sign-in's boxes start ticked for the asked scopes the page knows but `p0`, and
+ *  Approve sends only ticked scopes the record asked for. A box-approve request's one box,
+ *  approve, starts unticked. */
 export function MachineLoginPage(): ReactNode {
   const {
     code,
@@ -249,7 +235,6 @@ export function MachineLoginPage(): ReactNode {
     if (at !== null && at !== document.body && !card.current?.contains(at)) return;
     (result.current ?? codeField.current)?.focus();
   }, [settled]);
-  // Approve takes the primary from Look up when it shows; after a decision, a new code does.
   const approvable =
     view?.decided === null && view.record.state === "pending" && view.record.service === null;
   const lookUpLeads = !approvable && (view === undefined || code !== "");

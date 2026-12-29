@@ -8,7 +8,6 @@ const View = lazyOverlay(
   "ShortcutsSheetView"
 );
 
-/** The shortcuts sheet, whose code loads the first time it opens and stays for its close. */
 export function ShortcutsSheet(props: Omit<ShortcutsSheetProps, "mac">) {
   return <View {...props} mac={IS_MAC} />;
 }

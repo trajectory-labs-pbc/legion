@@ -8,18 +8,13 @@ import type { ShellNavigation } from "@/upstream/shell";
 import { useGlobalCommands } from "./global-commands";
 import type { ShellLayout } from "./use-shell-layout";
 
-/** What opens over the page, and the global commands that open it. */
 interface ShellOverlays {
   navigationOpen: boolean;
   openNavigation: () => void;
   closeNavigation: () => void;
-  /** The control that puts the navigation away: the drawer focuses it when it opens. */
   closeButtonRef: RefObject<HTMLButtonElement | null>;
   sidebarRef: RefObject<HTMLElement | null>;
-  /** The folded sidebar's Show sidebar button. */
   openerRef: RefObject<HTMLButtonElement | null>;
-  /** A page's way to the navigation: the issue frame's where its icon rail does not fit, and the
-   *  Inbox's on a phone. */
   shellNavigation: ShellNavigation | undefined;
   /** The Inbox on a phone draws its own bar, whose control opens the navigation, in place of the
    *  shell's top bar. Until that bar is drawn (a load, a failed read, a fallback) the top bar stays. */
@@ -36,7 +31,6 @@ interface ShellOverlays {
   openShortcuts: () => void;
 }
 
-/** Holds the overlays' state and registers the global commands they feed. */
 export function useShellOverlays(
   shell: ShellLayout,
   signOut: (() => void) | undefined
@@ -55,7 +49,6 @@ export function useShellOverlays(
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const openerRef = useRef<HTMLButtonElement>(null);
-  // How many of the page's own controls that open the navigation are drawn now.
   const [pageControls, setPageControls] = useState(0);
   const hold = useCallback(() => {
     setPageControls((count) => count + 1);

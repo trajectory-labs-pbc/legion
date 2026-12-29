@@ -6,7 +6,6 @@ import { appStack } from "./engine-stack";
 import { liveShortcuts, type ShortcutSection } from "./live-shortcuts";
 import { UPSTREAM_LABELS } from "./upstream-labels";
 
-/** The keys that run now, below anything the sheet itself opens. */
 function readLiveShortcuts(): ShortcutSection[] {
   return liveShortcuts(
     appKeymap.describe(),
@@ -18,15 +17,14 @@ function readLiveShortcuts(): ShortcutSection[] {
 
 export interface ShortcutsSheetState {
   open: boolean;
-  /** The keys read when the sheet last opened. */
   sections: readonly ShortcutSection[];
   setOpen: (open: boolean) => void;
   toggle: () => void;
 }
 
 /**
- * The sheet's state. Opening reads the live keys at that moment, before the sheet's own layer
- * covers them: the engine evaluates each gate as it is read.
+ * Opening reads the live keys at that moment, before the sheet's own layer covers them: the
+ * engine evaluates each gate as it is read.
  */
 export function useShortcutsSheet(): ShortcutsSheetState {
   const [state, setState] = useState<{ open: boolean; sections: readonly ShortcutSection[] }>({

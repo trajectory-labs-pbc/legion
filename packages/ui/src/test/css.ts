@@ -1,16 +1,13 @@
 import postcss, { AtRule, type Node, Rule } from "postcss";
 
-/** A declaration, with the preludes of the blocks around it, outermost first. */
 export interface CssDeclaration {
   property: string;
-  /** The value without its important mark, which `important` holds. */
   value: string;
   important: boolean;
   context: readonly string[];
   line: number;
 }
 
-/** An at-rule that ends in `;` (`@import "x";`). */
 export interface CssStatement {
   name: string;
   prelude: string;
@@ -22,14 +19,12 @@ export interface ParsedCss {
   statements: CssStatement[];
 }
 
-/** An at-rule's prelude, its name in lower case; an `@property` name is read as a declaration's. */
 function atRulePrelude(at: AtRule): string {
   const name = at.name.toLowerCase();
   const params = name === "property" ? unescapeCss(at.params).toLowerCase() : at.params;
   return `@${name} ${params}`.trim();
 }
 
-/** The preludes of the blocks around a node, outermost first, with whitespace collapsed. */
 function contextOf(node: Node): string[] {
   const context: string[] = [];
   for (let at = node.parent; at !== undefined; at = at.parent) {
@@ -45,8 +40,8 @@ function contextOf(node: Node): string[] {
  *  not a newline, which CSS does not escape. */
 export const ESCAPE = String.raw`\\(?:([0-9a-fA-F]{1,6})\s?|([^\n\r\f]))`;
 
-/** A CSS identifier with its escapes read: `\6c ayer` gives `layer`. An escape that names no
- *  character (0, a surrogate, past U+10FFFF) gives U+FFFD, as CSS reads it. */
+/** An escape that names no character (0, a surrogate, past U+10FFFF) gives U+FFFD, as CSS reads
+ *  it. */
 export function unescapeCss(name: string): string {
   return name.replace(new RegExp(ESCAPE, "g"), (_, hex: string | undefined, character: string) => {
     if (hex === undefined) return character;
@@ -56,19 +51,15 @@ export function unescapeCss(name: string): string {
   });
 }
 
-/** A declaration as its stylesheet writes it, the important mark included. */
 export const declarationText = ({ property, value, important }: CssDeclaration) =>
   `${property}: ${value}${important ? " !important" : ""}`;
 
-/** A CSS property without its vendor prefix. */
 export const unprefixed = (property: string) => property.replace(/^-(webkit|moz|ms|epub)-/, "");
 
-/** The custom properties a value reads: `var(--a, var(--b))` gives `--a` and `--b`. */
 export function varNames(value: string): string[] {
   return [...value.matchAll(/var\(\s*(--[\w-]+)/g)].map((match) => match[1] as string);
 }
 
-/** Reads a stylesheet into its declarations and its at-rule statements, nesting included. */
 export function parseCss(text: string): ParsedCss {
   const root = postcss.parse(text);
   const declarations: CssDeclaration[] = [];
@@ -89,13 +80,11 @@ export function parseCss(text: string): ParsedCss {
   return { declarations, statements };
 }
 
-/** The string a CSS `@import`-like prelude names: `"x"`, `'x'` or `url(x)`. */
 export function importedPath(prelude: string): string | undefined {
   const match = /^(?:url\(\s*)?(["'])(.*?)\1|^url\(\s*([^)"'\s]+)\s*\)/.exec(prelude);
   return match === null ? undefined : (match[2] ?? match[3]);
 }
 
-/** The parts of `text` between top-level `separator`s. */
 export function split(text: string, separator: string): string[] {
   const parts: string[] = [];
   let depth = 0;

@@ -23,7 +23,6 @@ const badgeVariants = cva(
       },
       size: {
         default: "px-1.5 py-0.5",
-        // A number alone: a 20 px chip, at least as wide as it is high.
         count: "h-5 min-w-5 px-1 tabular-nums",
       },
     },

@@ -20,8 +20,6 @@ function Kbd({ className, ...props }: ComponentProps<"kbd">) {
  *  for a sequence. */
 type KeySteps = readonly (readonly string[])[];
 
-/** A key in steps: a combination's caps sit together, and a sequence puts a muted "then" between
- *  its steps. */
 function KbdSequence({ className, steps }: { className?: string; steps: KeySteps }) {
   if (steps.length === 0) return null;
   return (

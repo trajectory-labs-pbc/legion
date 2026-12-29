@@ -37,11 +37,6 @@ const useDividerActions = defineActions(
   }
 );
 
-/**
- * The list, and beside it the pane at the share the reader keeps for their browser, with the
- * line between them: a drag, the arrow keys and Enter on it move it, and a double-click puts it
- * back. Without a pane the list takes the width, and `inPlace` reads a row there instead.
- */
 export function ReadingSplit({
   list,
   pane,
@@ -50,7 +45,6 @@ export function ReadingSplit({
   className,
 }: {
   list: ReactNode;
-  /** The pane beside the list, or null; `paneId` is its id. */
   pane: ReactNode;
   paneId: string;
   inPlace: ReactNode;

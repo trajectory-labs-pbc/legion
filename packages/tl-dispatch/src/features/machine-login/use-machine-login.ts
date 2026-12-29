@@ -11,46 +11,31 @@ import {
 } from "@/upstream/writes";
 import { formatMachineCode } from "./format-machine-code";
 
-/** A keyed write as `useKeyedWrite` returns it. */
 export type KeyedWrite<TData, TVariables = void> = KeyedWriteResult<TData, TVariables, unknown>;
 
-/** What an Approve press sends: the record and the code it was looked up by, and the scopes
- *  ticked when it was pressed, null for a machine login, which sends none. */
 export interface ApprovalPress {
   readonly recordId: string;
   readonly code: string;
   readonly scopes: readonly string[] | null;
 }
 
-/** A looked-up login as the page shows it: its record, and its decision once one is made. */
 interface MachineLoginView {
   record: RecordResponse;
   decided: { credential_id: string | null; event: string } | null;
 }
 
 interface MachineLogin {
-  /** The code in the field, formatted; a decision on that code empties it for the next machine. */
   code: string;
   typeCode(typed: string): void;
-  /** Looks the field's code up, forgetting any decision made on the login shown before. */
   lookUp(): void;
   lookup: KeyedWrite<RecordResponse, string>;
-  /** How the field's code failed its lookup: the server refused that code, or the lookup failed
-   *  for a reason that says nothing of it. Null when the lookup did not fail, or the field holds
-   *  another code. */
   codeFailure: "refused" | "failed" | null;
-  /** The boxes the person ticked on the shown sign-in; undefined until they tick one, and again
-   *  after each lookup, so the page starts the ticks anew. */
   ticked: readonly string[] | undefined;
   tick(scopes: readonly string[]): void;
-  /** The approval, whose variables are the press that made it. */
   approve: KeyedWrite<DecisionResponse, ApprovalPress>;
-  /** Approves the shown login with `scopes`: a sign-in's ticked scopes, or null for a machine
-   *  login. */
   approveWith(scopes: readonly string[] | null): void;
   deny: KeyedWrite<StateResponse>;
   submitGuard: SubmitGuard;
-  /** The login the last lookup found, with a decision made here in place of the record's own. */
   view: MachineLoginView | undefined;
 }
 
@@ -62,7 +47,6 @@ const CODE_REFUSALS = new Set(["NO_SUCH_CODE"]);
 export const isBoxApprove = (record: RecordResponse): boolean =>
   record.kind === "person_signin_approve";
 
-/** The machine login page's state: the typed code, its lookup, and the two decisions. */
 export function useMachineLogin(): MachineLogin {
   const [code, setCode] = useState("");
   const [ticked, setTicked] = useState<readonly string[]>();
@@ -81,7 +65,6 @@ export function useMachineLogin(): MachineLogin {
   const boxApprove = record !== undefined && isBoxApprove(record);
   // The code the shown record was looked up by, not what the field holds now.
   const lookedUpCode = lookup.variables ?? "";
-  // A decision empties the field for the next machine, unless another code was typed meanwhile.
   const clearDecided = (decidedCode: string) =>
     setCode((typed) => (typed === decidedCode ? "" : typed));
   // A decision someone else made first is looked up again; the field empties once that shows.

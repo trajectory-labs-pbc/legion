@@ -17,7 +17,6 @@ import { useShellLayout } from "./use-shell-layout";
 import { useShellOverlays } from "./use-shell-overlays";
 import { useSignOut } from "./use-sign-out";
 
-/** The frame around every page: the layout's regions and the page outlet. */
 export function AppShell({ user }: { user: AuthenticatedUser }) {
   const signOut = useSignOut(user.login);
   const shell = useShellLayout();

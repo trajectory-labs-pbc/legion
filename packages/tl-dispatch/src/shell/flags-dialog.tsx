@@ -12,7 +12,6 @@ import { useRef } from "react";
 
 import { FLAG_IDS, FLAGS, type FlagId, useFlag, useFlags } from "@/stores/flags";
 
-/** One flag: its name and what it changes, and the switch that turns it on in this browser. */
 function FlagRow({ id }: { id: FlagId }) {
   const on = useFlag(id);
   const turn = useFlags((flags) => flags.turn);
@@ -26,8 +25,6 @@ function FlagRow({ id }: { id: FlagId }) {
   );
 }
 
-/** Every flag of the fork's app, each with its switch; the palette's Flags and the account menu
- *  open it. */
 export function FlagsDialog({
   open,
   onOpenChange,

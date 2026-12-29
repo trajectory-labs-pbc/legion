@@ -7,10 +7,8 @@ import { SearchPalette } from "@/upstream/widgets/search-palette";
 const loadCreate = () => import("@/upstream/widgets/create-issue");
 // Drawn only while open, so each open starts a fresh draft: a region, not an overlay.
 const CreateIssueDialog = lazyRegion("a new issue", loadCreate, "CreateIssueDialog");
-// Opened now and then, so its code loads the first time it opens.
 const FlagsDialog = lazyOverlay("the flags", () => import("./flags-dialog"), "FlagsDialog");
 
-/** Search, the shortcuts sheet, the flags and a new issue. */
 export function ShellDialogs({
   closeCreate,
   closeSearch,
@@ -25,7 +23,6 @@ export function ShellDialogs({
   closeSearch: () => void;
   createOpen: boolean;
   flagsOpen: boolean;
-  /** The reader draws the new issue page, which the new issue's project follows. */
   newIssuePage: boolean;
   setFlagsOpen: (open: boolean) => void;
   searchOpen: boolean;

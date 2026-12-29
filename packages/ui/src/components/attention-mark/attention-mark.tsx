@@ -3,7 +3,6 @@ import { cn } from "#registry/legion/lib/utils";
 
 import { badgeVariants } from "#registry/legion/ui/badge";
 
-/** The one warning-colour mark: a square chip holding a count, and the name a reader hears. */
 function AttentionMark({
   className,
   count,
