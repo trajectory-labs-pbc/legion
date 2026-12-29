@@ -11,11 +11,11 @@ import { PersonIcon, PullRequestIcon } from "@/commands/icons";
 import { type IssueDetails, isClosed } from "@/data/issue/issue";
 import { pullRequestsOf } from "@/data/issue/sub-issues";
 import {
-  type FieldFailure,
   type IssueField,
   type IssueWrites,
   LABEL_LIMITS,
   ownRepoLabel,
+  type ReportedWrite,
   useAssignableLogins,
   useProjectLabels,
 } from "@/data/issue/writes";
@@ -41,7 +41,7 @@ const LINK = cn(
 );
 
 /** A write of a field that failed says why in a toast, with its Retry where trying again can work. */
-function useFailureToast({ failure }: { readonly failure: FieldFailure | undefined }): void {
+function useFailureToast({ failure }: ReportedWrite): void {
   const raise = usePageToasts();
   const text = failure?.text;
   const retry = failure?.retry;

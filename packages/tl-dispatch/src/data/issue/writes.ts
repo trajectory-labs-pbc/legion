@@ -1,4 +1,5 @@
 import { type Read, useRead } from "@/data/read";
+import type { RecordWrite, WriteToast } from "@/data/write";
 import { writeFailureNote } from "@/data/write-failure-note";
 import type { IssueDetails, IssuePriority, UserState } from "@/upstream/contract";
 import {
@@ -15,12 +16,6 @@ import {
 import { issuePriority } from "@/upstream/logic/issues";
 import { projectIssuesQuery, usersQuery } from "@/upstream/queries";
 
-/** What went wrong with a write, and its Retry where trying again can work. */
-export interface FieldFailure {
-  readonly text: string;
-  readonly retry: (() => void) | undefined;
-}
-
 /** One field of an issue as its picker draws it. */
 export interface IssueField<Value> {
   /** The value to draw: a pick shows from its press. */
@@ -30,9 +25,7 @@ export interface IssueField<Value> {
 
 /** A write whose failure the page itself reports. Upstream's pending-writes indicator speaks for
  *  the others. */
-interface ReportedWrite {
-  readonly failure: FieldFailure | undefined;
-}
+export type ReportedWrite = Pick<RecordWrite<unknown>, "failure">;
 
 /** A move of the issue to one status, off while the status shown says it is made. */
 interface StatusMove {
@@ -81,7 +74,7 @@ const failureOf = (
 ) => (write.failed && text !== undefined ? { retry: write.retry, text } : undefined);
 
 /** A field the page holds a draft of: its refusal keeps the draft and is shown beside it. */
-type DraftFailures = Partial<Record<"title" | "parent" | "route", FieldFailure>>;
+type DraftFailures = Partial<Record<"title" | "parent" | "route", WriteToast>>;
 
 const NOT_SAVED = {
   route: { refused: "Could not save the message route.", what: "the new message route" },
