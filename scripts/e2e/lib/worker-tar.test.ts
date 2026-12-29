@@ -180,7 +180,7 @@ const seriesCall = (src: string, name: string, level = 1) =>
 const addedCall = (src: string, firstLine: string) => `-d ${src} -s -t -F 0 -N -p1|${firstLine}`;
 
 describe("apply-patches.sh applies Ubuntu's series", () => {
-  test("the fixture is the pinned series: 28 entries, with no option and no comment", () => {
+  test("the fixture is 1.35+dfsg-4ubuntu0.4's series: 28 entries, with no option and no comment", () => {
     expect(seriesNames).toHaveLength(28);
     expect(seriesNames[0]).toBe("pristine-tar.diff");
     expect(seriesNames.at(-1)).toBe("CVE-2026-5704-5.patch");
