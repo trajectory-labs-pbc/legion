@@ -25,6 +25,7 @@ bazel/test-inventory.sh
 
 # Upstream's rule against real-clock waits in tests leaves out the fork's own packages, as it does
 # upstream's Dispatch web app.
+docs/testing/a-bun-test-waits-for-its-fact-and-its-command-sets-its-one-guard.md
 packages/test-fixtures/sleep-rule/list.ts
 packages/test-fixtures/sleep-rule/sleep_rule.bzl
 

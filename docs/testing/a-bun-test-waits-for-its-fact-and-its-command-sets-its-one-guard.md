@@ -16,7 +16,7 @@
   It does not prove that the code did not end before that deadline, because holding one deadline stops no other real timer.
   A row that must show "not before" runs the code on the fake clock, moves it to `ms - 1` and reads the code there, then moves the last 1 ms (`atDeadline` in `packages/envoy-client/src/__tests__/nats-credential-deadlines.test.ts`).
 
-- Outside `packages/dispatch/e2e` and `packages/dispatch/web/src`, the sleep rule's Bazel tests (the test `sleep_rule` of each package that holds such a file, which `packages/test-fixtures/sleep-rule/sleep_rule.bzl` declares, and `//packages/test-fixtures/sleep-rule:policy`) report each real-clock sleep in a `*.test.ts`, `*.test.tsx` or `*.e2e.ts` file, with its file and line:
+- Outside `packages/dispatch/e2e`, `packages/dispatch/web/src` and the fork's `packages/tl-dispatch` and `packages/ui`, whose sleeps no check reports, the sleep rule's Bazel tests (the test `sleep_rule` of each package that holds such a file, which `packages/test-fixtures/sleep-rule/sleep_rule.bzl` declares, and `//packages/test-fixtures/sleep-rule:policy`) report each real-clock sleep in a `*.test.ts`, `*.test.tsx` or `*.e2e.ts` file, with its file and line:
   `Bun.sleep`, `Bun.sleepSync`, `realTime` of `@legion/test-fixtures/fake-clock`, `waitForTimeout`, and a promise that only waits for `setTimeout`.
   The rule reads the test file alone, so a sleep inside a helper of another module, such as `span` and `quiet` of `@legion/test-fixtures/wait`, is not reported where a test calls it.
   The comments of `packages/test-fixtures/sleep-rule/no-test-sleep.grit` describe each form.
