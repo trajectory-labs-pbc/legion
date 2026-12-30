@@ -42,8 +42,8 @@ from collections.abc import Sequence
 from pathlib import Path
 
 ACCOUNTS = ("cybermonklabs", "sjawhar")
-# What each image build reads; bun.lock is in both.
-BUILDS = {
+# The files a rule here maps, for each image build that reads them.
+MAPPED = {
     "worker": (
         Path("packages/daemon/docker/worker.Dockerfile"),
         Path(".omp-pin"),
@@ -51,6 +51,13 @@ BUILDS = {
         Path("packages/daemon/docker/omp-plugins/bun.lock"),
         # Where the build reads its tools' licences, at the pins above.
         Path("bazel/images/worker_notice_sources.bzl"),
+    ),
+    # The NATS server fork-envoy-image.yaml's smoke test starts beside the built image.
+    "envoy": (Path("packages/envoy/internal/testnats/nats.go"),),
+}
+# The other files each build reads, checked and never rewritten; bun.lock is in both.
+CHECKED = {
+    "worker": (
         Path("bun.lock"),
         Path("packages/daemon/docker/codegraph/bun.lock"),
         Path("packages/daemon/docker/language-servers/package-lock.json"),
@@ -58,8 +65,6 @@ BUILDS = {
         Path("packages/daemon/docker/claude-code-acp/package-lock.json"),
     ),
     "envoy": (
-        # The NATS server fork-envoy-image.yaml's smoke test starts beside the built image.
-        Path("packages/envoy/internal/testnats/nats.go"),
         Path("packages/envoy/docker/Dockerfile"),
         Path("bun.lock"),
         Path("packages/tl-dispatch/docker/Dockerfile"),
@@ -67,16 +72,6 @@ BUILDS = {
         Path("packages/ui/bun.lock"),
     ),
 }
-SOURCES = tuple(dict.fromkeys(name for names in BUILDS.values() for name in names))
-# The files a rule here maps; apply only checks the others.
-MAPPED = (
-    Path("packages/daemon/docker/worker.Dockerfile"),
-    Path(".omp-pin"),
-    Path("packages/daemon/docker/omp-plugins/package.json"),
-    Path("packages/daemon/docker/omp-plugins/bun.lock"),
-    Path("bazel/images/worker_notice_sources.bzl"),
-    Path("packages/envoy/internal/testnats/nats.go"),
-)
 ACCOUNT = "(?:" + "|".join(ACCOUNTS) + ")"
 PIN = re.compile(rf"github:{ACCOUNT}/([A-Za-z0-9._-]+)@([A-Za-z0-9._-]+)")
 COMMIT = re.compile(rf"github:{ACCOUNT}/([A-Za-z0-9._-]+)#([0-9a-f]{{7,40}})")
@@ -108,11 +103,12 @@ def tarball_integrity(repository: str, commit: str) -> str:
     return "sha512-" + base64.b64encode(hashlib.sha512(done.stdout).digest()).decode()
 
 
-def apply(root: Path, owner: str, names: Sequence[Path]) -> list[tuple[str, str]]:
-    """Rewrites the mapped files among names under root, and checks each name; returns each (kind, source) they now read."""
+def apply(root: Path, owner: str, builds: Sequence[str]) -> list[tuple[str, str]]:
+    """Rewrites and checks under root what builds read; returns each (kind, source) they now read."""
     reads: list[tuple[str, str]] = []
     problems: list[str] = []
-    for name in names:
+    rewritten = {name for build in builds for name in MAPPED[build]}
+    for name in sorted(rewritten.union(*(CHECKED[build] for build in builds))):
         path = root / name
 
         def from_fork(found: re.Match[str]) -> str:
@@ -137,7 +133,7 @@ def apply(root: Path, owner: str, names: Sequence[Path]) -> list[tuple[str, str]
                 return found.group(0)
             return f'"{owner}-{repo}-{short}", "{tarball_integrity(f"{owner}/{repo}", commit[0])}"'
 
-        if name in MAPPED:
+        if name in rewritten:
             text = TARBALL.sub(from_fork_tarball, text)
             text = COMMIT.sub(from_fork_commit, PIN.sub(from_fork, text))
             if official := OFFICIAL_IMAGE.search(text):
@@ -173,11 +169,11 @@ def planned_reads(owner: str) -> list[tuple[str, str]]:
     """What apply would read, worked out on a scratch copy so the checkout stays as it is."""
     with tempfile.TemporaryDirectory() as scratch:
         root = Path(scratch)
-        for name in SOURCES:
+        for name in {name for reads in (MAPPED, CHECKED) for names in reads.values() for name in names}:
             if name.is_file():
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(name, root / name)
-        return apply(root, owner, SOURCES)
+        return apply(root, owner, list(MAPPED))
 
 
 def missing_releases(reads: list[tuple[str, str]]) -> list[tuple[str, str, str]]:
@@ -248,14 +244,14 @@ def main(arguments: list[str]) -> None:
     owner = os.environ.get("GITHUB_REPOSITORY_OWNER") or os.environ.get("GITHUB_REPOSITORY", "").partition("/")[0]
     if not owner:
         fail("GITHUB_REPOSITORY_OWNER is unset")
-    if arguments not in (*(["apply", build] for build in BUILDS), ["check"], ["copy"]):
-        print(f"usage: fork-sources.sh apply {'|'.join(BUILDS)}, check or copy", file=sys.stderr)
+    if arguments not in (*(["apply", build] for build in MAPPED), ["check"], ["copy"]):
+        print(f"usage: fork-sources.sh apply {'|'.join(MAPPED)}, check or copy", file=sys.stderr)
         raise SystemExit(2)
     if owner in ACCOUNTS:
         print(f"{owner} reads its own sources; nothing to map")
         return
     if arguments[0] == "apply":
-        for kind, source in apply(Path("."), owner, BUILDS[arguments[1]]):
+        for kind, source in apply(Path("."), owner, arguments[1:]):
             print(f"{kind:8} {source}")
     elif arguments == ["check"]:
         check(owner)

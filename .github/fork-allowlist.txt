@@ -41,6 +41,9 @@ packages/test-fixtures/sleep-rule/sleep_rule.bzl
 .github/workflows/fork-sync.yaml
 .github/workflows/fork-sync-test.yaml
 
+# The code scanning that the ruleset of main requires, which upstream no longer runs.
+.github/workflows/fork-codeql.yaml
+
 # The images the fork's deployments run, built without upstream's numbered releases, and the
 # script that has them read no source from a person's account.
 .github/workflows/fork-envoy-image.yaml
