@@ -29,6 +29,7 @@ jobs:
             packages/daemon/docker
             packages/envoy/docker
             bazel/images
+            bazel/sh
           persist-credentials: false
 
       - name: Test the script
