@@ -23,7 +23,9 @@ jobs:
         with:
           fetch-depth: 0
           filter: blob:none
-          sparse-checkout: .github
+          sparse-checkout: |
+            .github
+            bazel/sh
           persist-credentials: false
 
       # The parent is read from the API, so no file of this fork names it.
@@ -45,9 +47,8 @@ jobs:
       - name: Check the fork's diff against the allowlist
         run: .github/scripts/check-fork-allowlist.sh FETCH_HEAD
 
-      # Reads only .github/scripts: the script, gh-read.sh and test-lib.sh.
-      - name: Test how the envoy image finds its base
-        run: bash .github/scripts/fork-envoy-base.test.sh
+      - name: Test the fork's leak-scan rules
+        run: .github/scripts/fork-private-names.test.sh
 
   tl-dispatch:
     runs-on: ubuntu-24.04
@@ -122,20 +123,19 @@ jobs:
         working-directory: packages/envoy
         env:
           GOPROXY: https://proxy.golang.org|direct
-      # Upstream's pgvector-textsearch row in .github/ci-images.yaml, the image upstream's browser
-      # jobs run (Dispatch's migrations need pg_textsearch), so the job follows upstream's pin. The
-      # harness's own `docker run` fetches it: check-ci-images.sh cannot read an image this step
-      # would pull by variable.
-      - name: Name the Postgres image upstream's browser jobs run
+      # The Postgres image upstream's browser tests run (Dispatch's migrations need pg_textsearch),
+      # so the job follows upstream's pin.
+      - name: Name the Postgres image upstream's browser tests run
         working-directory: .
         run: |
-          registry=$(sed -n 's/^registry: //p' .github/ci-images.yaml)
-          digest=$(awk '/^ *tag: pgvector-textsearch-/ { row = 1; next } row && /^ *digest:/ { print $2; exit }' .github/ci-images.yaml)
-          if [ -z "$registry" ] || [ -z "$digest" ]; then
-            echo "::error file=.github/ci-images.yaml::no registry or pgvector-textsearch digest" >&2
+          image=$(awk -F'"' '$2 == "ci_pgvector_textsearch" && /name =/ { row = 1 }
+            row && /digest =/ { digest = $2 }
+            row && /image =/ { print $2 "@" digest; exit }' bazel/images/images.MODULE.bazel)
+          if ! [[ $image =~ ^[^@]+@sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error file=bazel/images/images.MODULE.bazel::no ci_pgvector_textsearch image and digest" >&2
             exit 1
           fi
-          echo "DISPATCH_E2E_PG_IMAGE=$registry@$digest" >> "$GITHUB_ENV"
+          echo "DISPATCH_E2E_PG_IMAGE=$image" >> "$GITHUB_ENV"
       - name: Install Chromium
         timeout-minutes: 4
         run: bunx playwright install chromium

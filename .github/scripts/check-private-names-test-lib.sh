@@ -322,7 +322,7 @@ if [ "$1 $2" = "api graphql" ]; then
   fi
   number=$(jq -r '.number // empty' <<< "$variables")
   if [ "$operation" = PrText ] &&
-    { [ "$(jq -c '[.owner, .repo]' <<< "$variables")" != '["example","repo"]' ] || [ "$number" != 7 ]; }; then
+    { [ "$(jq -r '.owner + "/" + .repo' <<< "$variables")" != "$GITHUB_REPOSITORY" ] || [ "$number" != 7 ]; }; then
     echo '{"data": {"repository": null}, "errors": [{"type": "NOT_FOUND", "message": "Could not resolve to a PullRequest."}]}'
     echo 'gh: Could not resolve to a PullRequest.' >&2
     exit 1
@@ -484,7 +484,7 @@ run_pr_text() {
   if [ $# -gt 0 ]; then write_pr_text "$@"; fi
   : > "$work/calls"
   set +e
-  out=$(GITHUB_EVENT_PATH="$work/event.json" GITHUB_REPOSITORY=example/repo \
+  out=$(GITHUB_EVENT_PATH="$work/event.json" GITHUB_REPOSITORY="${PR_TEXT_TEST_REPO:-example/repo}" \
     GITHUB_SERVER_URL="file://$work/remote" PR_TEXT_TEST_DIR="$work" PATH="$work/bin:$PATH" \
     GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 "$pr_text_script" 2>&1)
   status=$?

@@ -57,6 +57,10 @@ packages/envoy/internal/dispatch/mdengine/host_lifetime_test.go the external edi
 packages/envoy/internal/catchup/loadrun/*_test.go no CI job runs it: the catch-up load workloads behind //go:build catchupload run with go test -tags catchupload in builds Jobs as a before-merge check
 packages/envoy/internal/storeaudit/release_test.go no CI job runs it: the release check of the store audit behind //go:build storerelease, whose runs watch each program for longer than the case cap of Bazel, runs with go test -tags storerelease in builds Jobs (docs/testing/the-store-audit.md)
 packages/envoy/internal/cipher/jws/recordproofs_test.go no job runs it today: the program behind //go:build recordproofs that writes synthetic proof serialization fixtures into the directory its -out flag names, which a developer runs by hand with go test -tags recordproofs -args -out <dir> (testdata/provenance.json)
+packages/tl-dispatch/* the web app of the fork, outside the root workspaces, whose tests .github/workflows/fork-checks.yaml runs
+packages/ui/* the UI package of the fork, outside the root workspaces, whose tests .github/workflows/fork-checks.yaml runs
+.github/scripts/check-fork-allowlist.test.sh the allowlist check of the fork, which .github/workflows/fork-checks.yaml runs
+.github/scripts/fork-*.test.sh the scripts of the fork, which its own fork-*.yaml workflows run
 EXCLUDED
 
 excluded() {
