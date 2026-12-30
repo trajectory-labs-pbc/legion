@@ -32,6 +32,7 @@ function CheckRow({ check }: { check: Check }): ReactNode {
   );
 }
 
+/** `useIssueChecks` lists the checks that failed first. */
 export function ChecksSection({ checks }: { checks: Read<readonly Check[]> }): ReactNode {
   const listed = checks.state === "ready" ? checks.data : [];
   return (

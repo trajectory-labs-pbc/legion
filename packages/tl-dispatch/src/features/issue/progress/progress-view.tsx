@@ -16,8 +16,6 @@ import { TasksSection } from "./tasks";
 const isKnownEmpty = (read: Read<readonly unknown[]>): boolean =>
   read.state === "ready" && read.data.length === 0;
 
-/** The document an address of a part goes on to: the plan's its plan, and the checks' the
- *  verification where there is no check to show. */
 function documentAsked(
   route: IssueRoute,
   drawn: DrawnDocuments,
@@ -28,8 +26,6 @@ function documentAsked(
   return undefined;
 }
 
-/** How the work goes: each task of the plan with its steps, then each check, then the documents
- *  that say why. */
 export function ProgressView(view: IssueViewProps): ReactNode {
   const { issue, route, shown } = view;
   const tasks = useIssueTasks(issue.key);
