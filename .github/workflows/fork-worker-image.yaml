@@ -49,7 +49,7 @@ jobs:
           filter: blob:none
           persist-credentials: false
       - name: Read the build's sources from their owners
-        run: .github/scripts/fork-sources.sh apply
+        run: .github/scripts/fork-sources.sh apply worker
       - uses: ./.github/actions/worker-notice-sources
         id: notices
         with:

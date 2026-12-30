@@ -3,9 +3,9 @@
 # two such accounts, so the fork's image builds run `apply` on their checkout first; the tree stays
 # upstream's, and a sync merges as it would without it.
 #
-#   fork-sources.sh apply [file...]
-#                           rewrites the build files in this checkout, and prints each source; given
-#                           files, it rewrites and checks those alone
+#   fork-sources.sh apply worker|envoy
+#                           rewrites the files that image's build reads in this checkout, and prints
+#                           each source
 #   fork-sources.sh check   applies to a scratch copy, then checks that each copy it reads exists
 #   fork-sources.sh copy    copies each missing tool release and commit tag into the owner's fork
 #                           (write access)
@@ -42,29 +42,41 @@ from collections.abc import Sequence
 from pathlib import Path
 
 ACCOUNTS = ("cybermonklabs", "sjawhar")
-BUILD_FILES = (
+# What each image build reads; bun.lock is in both.
+BUILDS = {
+    "worker": (
+        Path("packages/daemon/docker/worker.Dockerfile"),
+        Path(".omp-pin"),
+        Path("packages/daemon/docker/omp-plugins/package.json"),
+        Path("packages/daemon/docker/omp-plugins/bun.lock"),
+        # Where the build reads its tools' licences, at the pins above.
+        Path("bazel/images/worker_notice_sources.bzl"),
+        Path("bun.lock"),
+        Path("packages/daemon/docker/codegraph/bun.lock"),
+        Path("packages/daemon/docker/language-servers/package-lock.json"),
+        Path("packages/daemon/docker/claude-code/package-lock.json"),
+        Path("packages/daemon/docker/claude-code-acp/package-lock.json"),
+    ),
+    "envoy": (
+        # The NATS server fork-envoy-image.yaml's smoke test starts beside the built image.
+        Path("packages/envoy/internal/testnats/nats.go"),
+        Path("packages/envoy/docker/Dockerfile"),
+        Path("bun.lock"),
+        Path("packages/tl-dispatch/docker/Dockerfile"),
+        Path("packages/tl-dispatch/bun.lock"),
+        Path("packages/ui/bun.lock"),
+    ),
+}
+SOURCES = tuple(dict.fromkeys(name for names in BUILDS.values() for name in names))
+# The files a rule here maps; apply only checks the others.
+MAPPED = (
     Path("packages/daemon/docker/worker.Dockerfile"),
     Path(".omp-pin"),
     Path("packages/daemon/docker/omp-plugins/package.json"),
     Path("packages/daemon/docker/omp-plugins/bun.lock"),
-    # Where the worker build reads its tools' licences, at the pins above.
     Path("bazel/images/worker_notice_sources.bzl"),
-    # The NATS server fork-envoy-image.yaml's smoke test starts beside the built image.
     Path("packages/envoy/internal/testnats/nats.go"),
 )
-# Read for leftovers only, never rewritten: the envoy build's Dockerfiles and the manifests they
-# install from, and the other manifests the worker build installs from.
-SCANNED = (
-    Path("packages/envoy/docker/Dockerfile"),
-    Path("bun.lock"),
-    Path("packages/tl-dispatch/docker/Dockerfile"),
-    Path("packages/tl-dispatch/bun.lock"),
-    Path("packages/ui/bun.lock"),
-    Path("packages/daemon/docker/codegraph/bun.lock"),
-    Path("packages/daemon/docker/language-servers/package-lock.json"),
-    Path("packages/daemon/docker/claude-code/package-lock.json"),
-)
-SOURCES = (*BUILD_FILES, *SCANNED)
 ACCOUNT = "(?:" + "|".join(ACCOUNTS) + ")"
 PIN = re.compile(rf"github:{ACCOUNT}/([A-Za-z0-9._-]+)@([A-Za-z0-9._-]+)")
 COMMIT = re.compile(rf"github:{ACCOUNT}/([A-Za-z0-9._-]+)#([0-9a-f]{{7,40}})")
@@ -97,7 +109,7 @@ def tarball_integrity(repository: str, commit: str) -> str:
 
 
 def apply(root: Path, owner: str, names: Sequence[Path]) -> list[tuple[str, str]]:
-    """Rewrites the build files among names under root, and checks each name; returns each (kind, source) they now read."""
+    """Rewrites the mapped files among names under root, and checks each name; returns each (kind, source) they now read."""
     reads: list[tuple[str, str]] = []
     problems: list[str] = []
     for name in names:
@@ -125,7 +137,7 @@ def apply(root: Path, owner: str, names: Sequence[Path]) -> list[tuple[str, str]
                 return found.group(0)
             return f'"{owner}-{repo}-{short}", "{tarball_integrity(f"{owner}/{repo}", commit[0])}"'
 
-        if name in BUILD_FILES:
+        if name in MAPPED:
             text = TARBALL.sub(from_fork_tarball, text)
             text = COMMIT.sub(from_fork_commit, PIN.sub(from_fork, text))
             if official := OFFICIAL_IMAGE.search(text):
@@ -236,17 +248,14 @@ def main(arguments: list[str]) -> None:
     owner = os.environ.get("GITHUB_REPOSITORY_OWNER") or os.environ.get("GITHUB_REPOSITORY", "").partition("/")[0]
     if not owner:
         fail("GITHUB_REPOSITORY_OWNER is unset")
-    if arguments[:1] != ["apply"] and arguments not in (["check"], ["copy"]):
-        print("usage: fork-sources.sh apply [file...]|check|copy", file=sys.stderr)
+    if arguments not in (*(["apply", build] for build in BUILDS), ["check"], ["copy"]):
+        print(f"usage: fork-sources.sh apply {'|'.join(BUILDS)}, check or copy", file=sys.stderr)
         raise SystemExit(2)
     if owner in ACCOUNTS:
         print(f"{owner} reads its own sources; nothing to map")
         return
     if arguments[0] == "apply":
-        names = [Path(name) for name in arguments[1:]] or SOURCES
-        if unknown := [str(name) for name in names if name not in SOURCES]:
-            fail(f"no build reads {', '.join(unknown)} here: name a file of BUILD_FILES or SCANNED")
-        for kind, source in apply(Path("."), owner, names):
+        for kind, source in apply(Path("."), owner, BUILDS[arguments[1]]):
             print(f"{kind:8} {source}")
     elif arguments == ["check"]:
         check(owner)

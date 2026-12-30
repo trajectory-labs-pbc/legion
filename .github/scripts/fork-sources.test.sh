@@ -68,7 +68,7 @@ fixture() {
     "$root/bazel/images" "$root/packages/daemon/docker/omp-plugins" \
     "$root/packages/daemon/docker/codegraph" "$root/packages/daemon/docker/language-servers" \
     "$root/packages/daemon/docker/claude-code" "$root/packages/envoy/internal/testnats" \
-    "$root/packages/tl-dispatch/docker" "$root/packages/ui"
+    "$root/packages/tl-dispatch/docker" "$root/packages/ui" "$root/packages/daemon/docker/claude-code-acp"
   cat > "$root/packages/envoy/internal/testnats/nats.go" <<GO
 import "github.com/sjawhar/envoy/clock"
 
@@ -90,6 +90,7 @@ LOCK
   echo '{}' > "$root/packages/daemon/docker/codegraph/bun.lock"
   echo '{}' > "$root/packages/daemon/docker/language-servers/package-lock.json"
   echo '{}' > "$root/packages/daemon/docker/claude-code/package-lock.json"
+  echo '{}' > "$root/packages/daemon/docker/claude-code-acp/package-lock.json"
   echo '{}' > "$root/packages/tl-dispatch/bun.lock"
   echo '{}' > "$root/packages/ui/bun.lock"
   echo 'FROM envoy' > "$root/packages/tl-dispatch/docker/Dockerfile"
@@ -119,7 +120,7 @@ run() {
 
 echo "case: apply reads each source from its origin or the owner"
 root=$(fixture apply)
-run "$root" apply
+run "$root" apply worker
 worker=$(cat "$root/packages/daemon/docker/worker.Dockerfile")
 check "apply passes" "$(is "$status" 0)"
 check "a tool pin is read from the owner's fork" "$(contains "$worker" '^ARG JJ_TOOL=github:acme/jj@0.46.0-sami.1$')"
@@ -135,32 +136,35 @@ check "a Bun github: dependency is read from the owner's fork at its commit" \
 check "and its lock entry too" "$(contains "$lock" "@github:acme/pi-codegraph#${COMMIT:0:7}\"")"
 check "with the fork tarball's folder and integrity" \
   "$(contains "$lock" "\"acme-pi-codegraph-${COMMIT:0:7}\", \"${FORK_INTEGRITY//+/\\+}\"")"
+run "$root" apply envoy
 nats=$(cat "$root/packages/envoy/internal/testnats/nats.go")
 check "the smoke test's NATS server is the official image" "$(contains "$nats" "^const HubImage = \"$OFFICIAL_NATS\"$")"
 check "and its imports stay" "$(contains "$nats" 'github.com/sjawhar/envoy/clock')"
 check "prints the image" "$(contains "$out" "^image    $OFFICIAL_NATS$")"
 check "a workspace package's scope stays" "$(contains "$(cat "$root/bun.lock")" '@sjawhar/pi-envoy@workspace')"
 
-echo "case: apply given files rewrites and checks those alone"
-root=$(fixture limited)
-before=$(cat "$root/packages/daemon/docker/omp-plugins/bun.lock")
+echo "case: apply reads one image's sources alone"
+root=$(fixture one)
+lock=$root/packages/daemon/docker/omp-plugins/bun.lock
+before=$(cat "$lock")
 echo '"git+ssh://git@github.com/sjawhar/a.git#0123456"' > "$root/packages/daemon/docker/codegraph/bun.lock"
-OWNER=absent-org run "$root" apply packages/envoy/internal/testnats/nats.go packages/envoy/docker/Dockerfile
-check "another build's sources do not fail it" "$(is "$status" 0)"
-check "it prints the named files' sources alone" "$(is "$out" "image    $OFFICIAL_NATS")"
-check "the named file is rewritten" \
-  "$(contains "$(cat "$root/packages/envoy/internal/testnats/nats.go")" "^const HubImage = \"$OFFICIAL_NATS\"$")"
-check "and no other" "$(is "$(cat "$root/packages/daemon/docker/omp-plugins/bun.lock")" "$before")"
-echo 'RUN curl -fsSL https://github.com/sjawhar/tool/releases/download/v1/tool.tgz' >> "$root/packages/envoy/docker/Dockerfile"
-run "$root" apply packages/envoy/docker/Dockerfile
-check "an unmapped read in a named file fails" "$(is "$status" 1)"
-run "$root" apply packages/envoy/docker/Dockerfil
-check "a file no build reads fails" "$(is "$status" 1)"
-check "and is named" "$(contains "$out" 'no build reads packages/envoy/docker/Dockerfil here')"
+OWNER=absent-org run "$root" apply envoy
+check "a worker source does not fail the envoy image" "$(is "$status" 0)"
+check "it prints the envoy image's sources alone" "$(is "$out" "image    $OFFICIAL_NATS")"
+check "and leaves the worker's files" "$(is "$(cat "$lock")" "$before")"
+echo '{}' > "$root/packages/daemon/docker/codegraph/bun.lock"
+echo '"git+ssh://git@github.com/sjawhar/a.git#0123456"' > "$root/packages/tl-dispatch/bun.lock"
+run "$root" apply worker
+check "an envoy source does not fail the worker image" "$(is "$status" 0)"
+run "$root" apply envoy
+check "but fails the envoy image" "$(is "$status" 1)"
+check "and is named" "$(contains "$out" 'packages/tl-dispatch/bun.lock:1: ')"
+run "$root" apply
+check "apply with no image is refused" "$(is "$status" 2)"
 
 echo "case: apply refuses a Bun dependency the owner's fork cannot serve"
 root=$(fixture unserved)
-OWNER=absent-org run "$root" apply
+OWNER=absent-org run "$root" apply worker
 check "apply fails" "$(is "$status" 1)"
 check "names the fork and the commit" "$(contains "$out" "absent-org/pi-codegraph serves no tarball of $COMMIT")"
 
@@ -168,28 +172,28 @@ echo "case: apply refuses a lock entry whose full commit it cannot find"
 root=$(fixture absent)
 sed -i 's/f1b809366d890c4411e0424b174e958a9915ce9b/00000000absent0000000000000000000000000000/; s/#f1b8093/#00000000/; s/codegraph-f1b8093/codegraph-0000000/' \
   "$root/packages/daemon/docker/omp-plugins/bun.lock"
-run "$root" apply
+run "$root" apply worker
 check "apply fails" "$(is "$status" 1)"
 check "names the lock entry with no full commit" "$(contains "$out" 'has no one full commit in the file')"
 
 echo "case: apply fails when a build file is gone"
 root=$(fixture gone)
 rm "$root/packages/daemon/docker/omp-plugins/bun.lock"
-run "$root" apply
+run "$root" apply worker
 check "apply fails" "$(is "$status" 1)"
 check "names the file" "$(contains "$out" 'omp-plugins/bun.lock is gone')"
 
 echo "case: apply refuses a source no rule maps"
 root=$(fixture leftover)
 echo 'RUN curl -fsSL https://github.com/sjawhar/tool/releases/download/v1/tool.tgz' >> "$root/packages/envoy/docker/Dockerfile"
-run "$root" apply
+run "$root" apply envoy
 check "apply fails" "$(is "$status" 1)"
 check "names the release download" "$(contains "$out" 'packages/envoy/docker/Dockerfile[:]2: RUN curl')"
 
 echo "case: apply refuses the hub image when the file names no official image"
 root=$(fixture unofficial)
 sed -i 's|docker.io/library/nats|docker.io/other/nats|' "$root/packages/envoy/internal/testnats/nats.go"
-run "$root" apply
+run "$root" apply envoy
 check "apply fails" "$(is "$status" 1)"
 check "names the hub image" "$(contains "$out" 'testnats/nats.go:[0-9]*: const HubImage')"
 
@@ -200,7 +204,7 @@ printf '%s\n' '"resolved": "git+ssh://git@github.com/sjawhar/a.git#0123456"' \
   'https://codeload.github.com/cybermonklabs/b/tar.gz/v1' 'https://api.github.com/repos/sjawhar/c/tarball/v1' \
   '"sjawhar-d-0123456"' 'https://github.com/sjawhar/e/tarball/v1' 'git clone https://github.com/sjawhar/f.git' > "$lock"
 before=$(cat "$lock")
-run "$root" apply
+run "$root" apply worker
 check "apply fails" "$(is "$status" 1)"
 for number in 1 2 3 4 5 6; do
   check "names line $number" "$(contains "$out" "language-servers/package-lock.json:$number: ")"
@@ -210,7 +214,7 @@ check "and leaves that manifest as it is" "$(is "$(cat "$lock")" "$before")"
 echo "case: upstream reads its own sources"
 root=$(fixture upstream)
 before=$(cat "$root/packages/daemon/docker/worker.Dockerfile")
-OWNER=cybermonklabs run "$root" apply
+OWNER=cybermonklabs run "$root" apply worker
 check "apply passes" "$(is "$status" 0)"
 check "and changes nothing" "$(is "$(cat "$root/packages/daemon/docker/worker.Dockerfile")" "$before")"
 
