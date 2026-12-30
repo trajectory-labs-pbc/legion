@@ -11,8 +11,9 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { baseUrlOf, devSignInPath, sessionCookieFrom } from "../../dispatch/e2e/api";
+import { devSignInPath, sessionCookieFrom } from "../../dispatch/e2e/api";
 import { startStacks, stopStacks } from "../../dispatch/e2e/harness-pool";
+import { baseUrlOf } from "../../dispatch/e2e/harness-ports";
 import { serveDist } from "./server";
 
 const LOGIN = "alice";
