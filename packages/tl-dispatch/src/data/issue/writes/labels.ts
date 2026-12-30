@@ -4,7 +4,6 @@ import { ISSUE_LABEL_MAX, type IssueHeaderWrites, MAX_ISSUE_LABELS } from "@/ups
 import { projectIssuesQuery } from "@/upstream/queries";
 import type { IssueField } from "./field";
 
-/** The issue's labels, saved as one set. */
 export function labelsField(
   { labels }: Pick<IssueHeaderWrites, "labels">,
   issue: Pick<IssueDetails, "key" | "labels">

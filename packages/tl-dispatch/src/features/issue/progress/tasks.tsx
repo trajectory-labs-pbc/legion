@@ -58,7 +58,6 @@ function Task({ task }: { task: PlannedTask }): ReactNode {
   );
 }
 
-/** The plan's tasks, and under them every run of their steps. */
 export function TasksSection({
   issueKey,
   shown,

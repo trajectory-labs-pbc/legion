@@ -18,7 +18,6 @@ const DOCUMENT_TITLES: Record<ProgressDocument, string> = {
   verification: "Verification",
 };
 
-/** The documents an issue has, by their roles. */
 export type DrawnDocuments = Pick<ReturnType<typeof issueDocuments>["drawn"], ProgressDocument>;
 
 /** A document is open while the address is its own, since the comments beside it follow the
@@ -32,7 +31,6 @@ function useDocumentOpening({ issue, place, shown }: IssueViewProps) {
   });
 }
 
-/** The plan and the verification document, which say why, each folded under its name. */
 export function DocumentsSection({
   drawn,
   view,

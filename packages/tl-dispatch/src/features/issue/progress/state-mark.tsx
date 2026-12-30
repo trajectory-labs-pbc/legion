@@ -10,7 +10,6 @@ const STATES: Record<StepState, { shape: StateShape; label: string }> = {
   waiting: { label: "Not started", shape: { kind: "empty" } },
 };
 
-/** The state of a step, a task or a check. */
 export function StateMark({
   state,
   label = STATES[state].label,

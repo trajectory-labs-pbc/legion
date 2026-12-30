@@ -19,7 +19,6 @@ const LINK = cn(
   "flex min-w-0 items-center gap-1.5 rounded-sm tabular-nums hover:underline focus-visible:outline-2 focus-visible:outline-focus"
 );
 
-/** The session that works on the issue, and the way to take the issue from it. */
 function HeldBy({ holder, release }: { holder: IssueHolder; release: ReleaseWrite }): ReactNode {
   return (
     <Property label="Held by">
@@ -52,7 +51,6 @@ function PullRequests({ pulls }: { pulls: readonly PullRequest[] }): ReactNode {
   );
 }
 
-/** Issues this one is tied to, by their keys. */
 function RelatedIssues({ keys, label }: { keys: readonly string[]; label: string }): ReactNode {
   if (keys.length === 0) return null;
   return (
@@ -68,7 +66,7 @@ function RelatedIssues({ keys, label }: { keys: readonly string[]; label: string
   );
 }
 
-/** Who works on the issue and what it is tied to. Only what there is is drawn. */
+/** Who works on the issue and what it is tied to. */
 export function WorkProperties({
   issue,
   release,

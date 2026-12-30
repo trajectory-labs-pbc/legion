@@ -11,5 +11,4 @@ export interface IssueField<Value> {
  *  the others. */
 export type ReportedWrite = Pick<RecordWrite<unknown>, "failure">;
 
-/** A field that reports its own refused pick. */
 export type ReportedField<Value> = IssueField<Value> & ReportedWrite;

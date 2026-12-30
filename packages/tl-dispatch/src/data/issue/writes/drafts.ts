@@ -7,7 +7,6 @@ import type { ReportedWrite } from "./field";
 
 type Drafts = IssueHeaderWrites["drafts"];
 
-/** What the last save of a draft came to. */
 interface LastSave {
   readonly updateIssue: Pick<
     IssueHeaderWrites["updateIssue"],

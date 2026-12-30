@@ -12,7 +12,7 @@ import { ChecksSection } from "./checks";
 import { DocumentsSection, type DrawnDocuments } from "./documents";
 import { TasksSection } from "./tasks";
 
-/** Whether a list was read and holds nothing. While it loads or after it failed, nobody knows. */
+/** A list still loading, or one that failed to load, is not known to be empty. */
 const isKnownEmpty = (read: Read<readonly unknown[]>): boolean =>
   read.state === "ready" && read.data.length === 0;
 

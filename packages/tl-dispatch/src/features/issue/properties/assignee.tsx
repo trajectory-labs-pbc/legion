@@ -7,7 +7,6 @@ import { useAssignableLogins, useAssigneeField } from "@/data/issue/writes/picks
 import { HolderMark } from "@/parts/issue-row";
 import { useFailureToast } from "./use-failure-toast";
 
-/** Nobody, then each person the issue can go to. */
 function useAssigneeOptions(login: string | null) {
   const people = useAssignableLogins();
   return useMemo(() => {

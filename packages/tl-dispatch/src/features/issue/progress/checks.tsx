@@ -32,7 +32,6 @@ function CheckRow({ check }: { check: Check }): ReactNode {
   );
 }
 
-/** The checks of the verification document, those that failed first. */
 export function ChecksSection({ checks }: { checks: Read<readonly Check[]> }): ReactNode {
   const listed = checks.state === "ready" ? checks.data : [];
   return (
