@@ -1,7 +1,7 @@
 import { defineActions } from "@/commands/actions";
 import { appCatalog } from "@/commands/app-catalog";
 import { useRegisterCommands } from "@/commands/use-register-commands";
-import type { IssueWrites } from "@/data/issue/writes";
+import type { IssueWrites } from "@/data/issue/writes/use-issue-writes";
 import type { IssuePriority } from "@/data/priority";
 import type { IssuePartName } from "@/navigation/issue-parts";
 import { type Opening, useOneOpen } from "./one-open";
@@ -14,7 +14,7 @@ export type FieldEditing = (field: EditedField) => Opening;
 
 interface IssueActions {
   closed: boolean;
-  writes: IssueWrites;
+  writes: Pick<IssueWrites, "pin" | "priority" | "status">;
   edit: (field: EditedField) => void;
   /** Puts the properties in the panel, where most of the fields are. */
   showProperties: () => void;
@@ -43,7 +43,7 @@ const useIssueActions = defineActions(
     });
     const opening = (part: IssuePartName) => ({ run: () => openPart(part) });
     return {
-      close: writes.close,
+      close: writes.status.close,
       "edit-title": editing("title"),
       labels: editing("labels"),
       "open-activity": opening("activity"),
@@ -69,7 +69,7 @@ const useIssueActions = defineActions(
         when: outsideQuestions,
       },
       priority: editing("priority"),
-      reopen: writes.reopen,
+      reopen: writes.status.reopen,
       "set-p0": setPriority(0),
       "set-p1": setPriority(1),
       "set-p2": setPriority(2),

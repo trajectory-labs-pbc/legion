@@ -12,7 +12,7 @@ import {
   useItemLanding,
   useReaderState,
 } from "@/data/issue/issue";
-import { useIssueWrites } from "@/data/issue/writes";
+import { useIssueWrites } from "@/data/issue/writes/use-issue-writes";
 import { failedTogether } from "@/data/read-join";
 import { NotFound } from "@/features/not-found";
 import { useSkeleton } from "@/loading/page-skeleton";
@@ -20,7 +20,7 @@ import {
   type Arrival,
   type DrawnRoute,
   type IssuePlace,
-  issueDiscussionHref,
+  issuePartHref,
   issuePlace,
   useArrival,
   useIssueRoute,
@@ -35,7 +35,7 @@ import { IssueCrumbs, IssueHeader } from "./header";
 import { DocumentHolder } from "./held-document";
 import { OverviewView } from "./overview";
 import { IssuePanel } from "./panel";
-import { ProgressView } from "./progress";
+import { ProgressView } from "./progress/progress-view";
 import { ItemMissing, ReadFailed } from "./states";
 import { useIssueCommands } from "./use-issue-commands";
 import { useViewPlace, ViewPane } from "./view-pane";
@@ -48,7 +48,7 @@ export function IssueView(): ReactNode {
   if (route === undefined) return <NotFound />;
   // Upstream's outline page lists the threads at an address of their own.
   if (route.kind === "threads")
-    return <AddressRedirect to={issueDiscussionHref(route.key, false)} />;
+    return <AddressRedirect to={issuePartHref(route.key, "conversation")} />;
   // Another issue starts afresh; another view of the same issue keeps what is drawn.
   return <IssueRead key={route.key} route={route} />;
 }

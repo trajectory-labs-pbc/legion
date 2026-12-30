@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import { type IssueDetails, isClosed } from "@/data/issue/issue";
 import { otherLinksOf } from "@/data/issue/sub-issues";
-import type { IssueWrites } from "@/data/issue/writes";
+import type { RelationWrites } from "@/data/issue/writes/drafts";
 import {
   AgentName,
   Collaborators,
@@ -24,29 +24,29 @@ export function IssueDetailsMore({
   issue,
   asksPeople,
   arrival,
-  writes,
+  relations,
 }: {
   issue: IssueDetails;
   /** The address asks for who worked the issue. */
   asksPeople: boolean;
   arrival: string;
-  writes: IssueWrites;
+  relations: RelationWrites;
 }): ReactNode {
   const people = useAskedFold(asksPeople ? arrival : undefined);
   const closed = isClosed(issue);
   const links = otherLinksOf(issue.external_links);
   const opening = useOneOpen<"parent" | "route">();
   const editor = (field: "parent" | "route") => ({
-    drafts: writes.drafts.drafts,
+    drafts: relations.drafts,
     editing: opening(field).open,
     isClosed: closed,
     onCancel: () => {
-      if (field === "parent") writes.drafts.drafts.discardParent();
-      else writes.drafts.drafts.discardRoute();
+      if (field === "parent") relations.drafts.discardParent();
+      else relations.drafts.discardRoute();
       opening(field).onOpenChange(false);
     },
     onEditingChange: opening(field).onOpenChange,
-    saving: writes.drafts.saving,
+    saving: relations.saving,
   });
   return (
     <div className="px-6 pb-4 lg:px-3">
@@ -59,7 +59,7 @@ export function IssueDetailsMore({
                 parent={issue.parent}
                 project={issue.project}
               />
-              <WriteFailure failure={writes.drafts.failures.parent} />
+              <WriteFailure failure={relations.parent.failure} />
             </PropertyBlock>
             {links.length === 0 ? null : (
               <PropertyBlock label="Links">
@@ -86,7 +86,7 @@ export function IssueDetailsMore({
             <PropertyBlock label="Message route">
               <UnreachableRouteMarker issue={issue} showRoute />
               <IssueRouteDetails {...editor("route")} />
-              <WriteFailure failure={writes.drafts.failures.route} />
+              <WriteFailure failure={relations.route.failure} />
             </PropertyBlock>
             {issue.created_by == null ? null : (
               <PropertyBlock label="Opened by">
