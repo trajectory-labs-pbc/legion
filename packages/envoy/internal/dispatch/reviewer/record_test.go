@@ -65,7 +65,7 @@ func seedRecords(t *testing.T, database *store.Store) seeded {
 	version(s.handbook, 1, "# Handbook\n\nHow we work.\n", at(-24*time.Hour))
 
 	// An ask's row holds its options with no id, as every write of one stores them
-	// (api.validateAskOptions): an option's id is its part's, which a read attaches.
+	// (asks/routes): an option's id is its part's, which a read attaches.
 	s.ask = exec(`insert into asks (issue_key, author, question, options, created_at) values ('PRJ-1', $1, 'Which store do we keep?',
 		'[{"label":"One"},{"label":"Two","description":"Keep both"}]', $2) returning id`, writerActor, at(-3*time.Hour))
 	s.blockAsk = exec(`insert into asks (issue_key, author, question, options, block_id, block_artifact_id, created_at) values ('PRJ-1', $1, 'Which store?',
@@ -130,7 +130,6 @@ func TestBuildRecordReadsTheRecordBeforeTheText(t *testing.T) {
 		t.Errorf("record = %+v", record)
 	}
 	if want := []string{
-		"ask, the writer agent: Which store do we keep?\n- One\n- Two: Keep both",
 		"comment, person sami: What is a store?",
 		"comment, the writer agent: The store is the database.",
 	}; !reflect.DeepEqual(entriesOf(record.Thread), want) {
@@ -237,7 +236,7 @@ func TestBuildRecordReadsEachThread(t *testing.T) {
 	if record.Document == nil || record.Document.Name != "notes" || !record.Document.Holds || record.Document.Quote != "the quiet one" || record.IssueKey != "PRJ-1" {
 		t.Errorf("a reply's document = %+v on issue %q, want the notes its thread quotes", record.Document, record.IssueKey)
 	}
-	if !strings.Contains(record.input(extra{}), "The east region is the quiet one.") {
+	if !strings.Contains(record.message(extra{}), "The east region is the quiet one.") {
 		t.Error("a reply's input does not show the quoted place")
 	}
 
@@ -301,7 +300,7 @@ func TestBlockQuestionReadsTheDecisionBlocksMarkdown(t *testing.T) {
 		"unparseable":    {KindDecisionBlock, unreadable, "flip", "the row's question"},
 	} {
 		text := Text{Kind: test.kind, Body: "the row's question"}
-		blockQuestion(&text, test.markdown, test.blockID)
+		blockQuestion(&text, Document{Markdown: test.markdown, BlockID: test.blockID})
 		if text.Body != test.want {
 			t.Errorf("%s: the record's question is %q, want %q", name, text.Body, test.want)
 		}

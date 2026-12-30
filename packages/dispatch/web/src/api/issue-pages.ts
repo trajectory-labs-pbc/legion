@@ -1,17 +1,73 @@
-/**
- * How many issues the first page of the web app's paged issue reads asks for: the listings a
- * table reads in pages (`readsInPages`: the priority page's work and the priorities page's work
- * in flight under no priority, through `listingFirstPageQuery`), which draw that page while their
- * one whole read is out. It asks for no more rows than the route answers a page with
- * (`MAX_ISSUE_PAGE_LIMIT`).
- *
- * A module of its own, holding this alone and importing nothing, because the lab's check reads it
- * from the checkout it runs from: `packages/dispatch/e2e/acceptance/priority-page-lab.sh` sends
- * the in-flight fault list as the web app reads it, a first page of this many rows beside its
- * whole read. It cannot measure a checkout that does not export this name, but where the run
- * names the whole form (`READS_WHOLE=1`), as the check's control at the merge base, whose web app
- * reads the list whole, does. The production probe beside it, `priority-page-production.sh`,
- * reads the page's first-page request from a fixture of its own, which `issue-pages.test.ts` holds
- * equal to this count and to the request `advancesIssuePage` sends.
- */
+import { MAX_ISSUE_PAGE_LIMIT } from "@legion/contracts/dispatch-api-constants";
+
+import type { IssueSummary, IssueSummaryPage } from "./types";
+
 export const ISSUE_PAGE_ROWS = 200;
+
+const ISSUE_PAGES_IN_FLIGHT = 4;
+let pagesOut = 0;
+const waiting: (() => void)[] = [];
+
+async function withPageSlot(read: () => Promise<IssueSummaryPage>): Promise<IssueSummaryPage> {
+  if (pagesOut < ISSUE_PAGES_IN_FLIGHT) {
+    pagesOut += 1;
+  } else {
+    const place = Promise.withResolvers<void>();
+    waiting.push(place.resolve);
+    await place.promise;
+  }
+  try {
+    return await read();
+  } finally {
+    const next = waiting.shift();
+    if (next === undefined) pagesOut -= 1;
+    else next();
+  }
+}
+
+export async function everyIssue(
+  readPage: (page: { limit: number; offset: number }) => Promise<IssueSummaryPage>
+): Promise<IssueSummary[]> {
+  let failure: { error: unknown } | undefined;
+  const read = (offset: number) =>
+    withPageSlot(async () => {
+      if (failure !== undefined) throw failure.error;
+      try {
+        return await readPage({ limit: MAX_ISSUE_PAGE_LIMIT, offset });
+      } catch (error) {
+        failure ??= { error };
+        throw error;
+      }
+    });
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const first = await read(0);
+    const offsets: number[] = [];
+    for (
+      let offset = MAX_ISSUE_PAGE_LIMIT - 1;
+      offset + 1 < first.total;
+      offset += MAX_ISSUE_PAGE_LIMIT - 1
+    ) {
+      offsets.push(offset);
+    }
+    const pages = [first, ...(await Promise.all(offsets.map(read)))];
+    const issues = new Map<string, IssueSummary>();
+    for (const page of pages) {
+      for (const issue of page.issues ?? []) issues.set(issue.key, issue);
+    }
+    const consistent = pages.every((page, index) => {
+      if (page.total !== issues.size) return false;
+      if (index === 0) return true;
+      const before = pages[index - 1]?.issues?.at(-1);
+      const after = page.issues?.[0];
+      return (
+        before !== undefined &&
+        after !== undefined &&
+        before.key === after.key &&
+        before.status === after.status &&
+        before.rank === after.rank
+      );
+    });
+    if (consistent) return [...issues.values()];
+  }
+  throw new Error("The issues kept changing while they were read. Try again.");
+}

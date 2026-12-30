@@ -5,14 +5,14 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/sjawhar/envoy/commitid"
 	"github.com/sjawhar/envoy/internal/dispatch/api/apicode"
+	"github.com/sjawhar/envoy/internal/dispatch/api/core"
+	"github.com/sjawhar/envoy/internal/dispatch/githubapp"
 	"github.com/sjawhar/envoy/internal/dispatch/mergewindow/conflicts"
+	"github.com/sjawhar/envoy/internal/dispatch/reponame"
 	"github.com/sjawhar/envoy/internal/dispatch/text"
 )
-
-// ForwardMergeWorker is the conflict-worker client shared by the API and the merge window.
-// The route assembler passes this API dependency through without importing its implementation.
-type ForwardMergeWorker = conflicts.Client
 
 type forwardMergesQuery struct {
 	Base string `query:"base" required:"true"`
@@ -20,11 +20,6 @@ type forwardMergesQuery struct {
 	To   string `query:"to" required:"true"`
 }
 
-// forwardMergesResponse distinguishes a negative worker answer from a failed read. Base is the
-// immutable commit resolved for this request, never the supplied branch or a cached window head.
-// ForwardMergeOnly and BaseMergesOnly are the worker's two rules (conflicts.ForwardMergeAnswer);
-// a worker built before base_merges_only was added sends none, which reads as false.
-// A read answer always includes the worker's complete conflict inventory, even when it is empty.
 type forwardMergesResponse struct {
 	Read             bool     `json:"read"`
 	Base             string   `json:"base"`
@@ -37,21 +32,17 @@ type forwardMergesResponse struct {
 }
 
 func (s *server) getForwardMerges(w http.ResponseWriter, r *http.Request) {
-	if !s.requireAuthenticated(w, r) {
-		return
-	}
-	owner, repo, err := githubRepoPath(r)
+	owner, repo, err := reponame.Path(r.PathValue("owner"), r.PathValue("repo"))
 	if err != nil {
-		s.writeHandlerError(w, r, err)
+		s.WriteHandlerError(w, r, core.Errorf(apicode.InvalidRepository, "%v", err))
 		return
 	}
-	query := v2Query[forwardMergesQuery](r)
-	if strings.TrimSpace(query.Base) == "" || !resultCommitSHA.MatchString(query.From) || !resultCommitSHA.MatchString(query.To) {
-		writeError(w, r, apicode.InvalidQuery, "base must name a branch and from and to must each name a full lowercase 40-hex commit")
+	query := core.V2Query[forwardMergesQuery](r)
+	if strings.TrimSpace(query.Base) == "" || !commitid.Valid(query.From) || !commitid.Valid(query.To) {
+		core.WriteError(w, r, apicode.InvalidQuery, "base must name a branch and from and to must each name a commit of "+commitid.Words)
 		return
 	}
 	answer := forwardMergesResponse{From: query.From, To: query.To}
-	// No credential, including one a far side repeats in an error, enters the response.
 	var token string
 	scrub := func(msg string) string {
 		if token == "" {
@@ -61,24 +52,24 @@ func (s *server) getForwardMerges(w http.ResponseWriter, r *http.Request) {
 	}
 	notRead := func(reason string) {
 		answer.Reason = scrub(reason)
-		WriteJSON(w, http.StatusOK, answer)
+		core.WriteJSON(w, http.StatusOK, answer)
 	}
-	if s.deps.ConflictWorker == nil {
+	if s.Deps.ConflictWorker == nil {
 		notRead("the conflict worker is not configured")
 		return
 	}
-	token, _, err = s.deps.GitHub.RepositoryContentsToken(r.Context(), owner, repo)
+	token, _, err = s.Deps.GitHub.RepositoryContentsToken(r.Context(), owner, repo)
 	if err != nil {
-		notRead("Dispatch could not obtain repository contents access: " + gitHubReason(err))
+		notRead("Dispatch could not obtain repository contents access: " + githubapp.Reason(err))
 		return
 	}
-	answer.Base, err = s.deps.GitHub.Branch(r.Context(), token, owner, repo, query.Base)
+	answer.Base, err = s.Deps.GitHub.Branch(r.Context(), token, owner, repo, query.Base)
 	if err != nil {
-		notRead("Dispatch could not resolve the base branch: " + gitHubReason(err))
+		notRead("Dispatch could not resolve the base branch: " + githubapp.Reason(err))
 		return
 	}
 	pair := conflicts.ForwardMergePair{From: query.From, To: query.To}
-	response, err := s.deps.ConflictWorker.ForwardMerges(r.Context(), conflicts.ForwardMergeRequest{
+	response, err := s.Deps.ConflictWorker.ForwardMerges(r.Context(), conflicts.ForwardMergeRequest{
 		Repo: owner + "/" + repo, FetchToken: token, Base: answer.Base, Pairs: []conflicts.ForwardMergePair{pair},
 	})
 	if err != nil {
@@ -101,12 +92,11 @@ func (s *server) getForwardMerges(w http.ResponseWriter, r *http.Request) {
 	answer.ForwardMergeOnly = got.ForwardMergeOnly
 	answer.BaseMergesOnly = got.BaseMergesOnly
 	answer.ConflictMerges = got.ConflictMerges
-	WriteJSON(w, http.StatusOK, answer)
+	core.WriteJSON(w, http.StatusOK, answer)
 }
 
-// forwardMergeWorkerReason bounds an already scrubbed worker diagnostic at a whole character.
 func forwardMergeWorkerReason(reason string) string {
-	head, cut := text.HeadBytes(reason, gitHubReasonBytes)
+	head, cut := text.HeadBytes(reason, githubapp.ReasonBytes)
 	if !cut {
 		return reason
 	}

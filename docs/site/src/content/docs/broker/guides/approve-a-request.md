@@ -12,10 +12,10 @@ whose request waits in every member's Inbox until the first member to decide it 
 all of them; or anyone who signs in to the broker, for a shared secret. A
 shared secret's request waits in the Inbox of the person responsible for the agent that asked: the
 person whose session it is (their own `agent-secrets login`, the machine login they approved, or
-[their pod](/legion/broker/concepts/#a-persons-pod), when the broker's `BROKER_POD_OPERATORS` maps
-its account to them as the pod asks), the person a fleet machine's `BROKER_VM_EXCHANGE_ACCOUNTS`
-entry names, or the assignee of the Dispatch issue a Legion worker pod works on. Where none of these
-names a person, it waits in every person's Inbox, so no request waits where nobody sees it. Where
+[their pod](/legion/broker/concepts/#a-persons-pod), while it acts for them as it asks), the
+person a fleet machine's `BROKER_VM_EXCHANGE_ACCOUNTS` entry names, or the assignee of the
+Dispatch issue a Legion worker pod works on. Where none of these names a person, it waits in
+every person's Inbox, so no request waits where nobody sees it. Where
 that person may not see the request, because it belongs to a private project they are not on, it
 waits in the Inbox of everyone who may see it, for as long as Dispatch answers within the list's
 two seconds for such requests. Anyone signed in who may see it may still decide it from its page
@@ -61,11 +61,10 @@ to approve it on the secrets broker: <url>`.
 
 A **Secret request** row is a link to the request's page on the broker,
 `<broker>/approve/<record>`. Click it: the page opens in a new tab, and the Inbox stays where you
-left it. After you decide, close that tab; the row leaves the Inbox as you return to it (within
-15 seconds when the page opened in a window beside a visible Inbox). When you signed in to the
-broker within the last day (a sign-in lasts a day unless the deployment set it shorter) the page
-opens at once. Otherwise the
-broker sends you to sign in with your Workspace account and brings you back to the same request.
+left it. After you decide, go back to the Inbox's tab, which reads the list again and drops the
+row. When you signed in to the broker within the last day (a sign-in lasts a day unless the
+deployment set it shorter) the page opens at once. Otherwise the broker sends you to sign in with
+your Workspace account and brings you back to the same request.
 Signed in to that one Google account, you are asked nothing; signed in to several, Google shows
 its account chooser, and you choose the Workspace account.
 A **Secret request** row that is not a link, with nothing to open, comes from a broker older than

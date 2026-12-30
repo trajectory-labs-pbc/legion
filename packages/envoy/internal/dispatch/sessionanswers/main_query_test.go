@@ -1,11 +1,5 @@
 package sessionanswers
 
-// mainQuery is the whole text that query sent at commit cdb2baa0c3f9f6392aa3fb1aeb8cbb9c812af5b1,
-// before the read found the session's events through the index of their destinations, with
-// ownsAsk, declinedResolution and model.DeliveryTakenStatesSQL written out as they were at that
-// commit. It is the oracle of the tests that hold the read to main's rows, held letter for letter.
-// A text built from the package's own constants would move with them, and the two sides would then
-// agree however the read changed.
 const mainQuery = `
 	with reached as (
 		select e.type, e.payload->>'id' as id, e.payload->'resolution' as resolution
@@ -27,8 +21,8 @@ const mainQuery = `
 		where e.type = 'ask.answered' and e.payload->>'id' in (select id from answer_ids)
 	), decline_ids as (
 		-- A decline carries its own words, so the arm keeps the resolution the event recorded.
-		-- An ask holds at most one decline: a resolved ask is not resolved again (api's
-		-- transitionAskTx), and the only resolutions anything takes back are the retraction a
+		-- An ask holds at most one decline: a resolved ask is not resolved again
+		-- (usecases/asking), and the only resolutions anything takes back are the retraction a
 		-- document's settlement wrote when the block left (docs.settlementRetraction) and the
 		-- withdrawal an issue's close wrote, which its reopen undoes - never a decline. The
 		-- distinct on is what holds the list to one item per ask, the latest decline of it,

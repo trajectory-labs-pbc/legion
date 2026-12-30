@@ -1,5 +1,25 @@
 package main
 
+import (
+	"math"
+	"strconv"
+)
+
+func verdictAppID(env settingValues) (string, error) {
+	id, set, err := integerSetting(env, "DISPATCH_VERDICT_APP_ID")
+	if err != nil || !set {
+		return "", err
+	}
+	return strconv.FormatInt(id, 10), nil
+}
+
+const (
+	gitHubReadProfileSetting          = "DISPATCH_GITHUB_READ_BROKER_PROFILE"
+	gitHubReadRepositorySetting       = "DISPATCH_GITHUB_READ_REPOSITORY"
+	gitHubReadServiceSetting          = "DISPATCH_GITHUB_READ_BROKER_SERVICE"
+	mergeWindowContentsProfileSetting = "DISPATCH_MERGE_WINDOW_CONTENTS_BROKER_PROFILE"
+)
+
 var _ = declareSettingGroup(settingGroup{
 	Order: 80,
 	Settings: []setting{
@@ -10,14 +30,20 @@ var _ = declareSettingGroup(settingGroup{
 		{Name: "DISPATCH_APP_PEM_B64", Required: "no",
 			Description: "GitHub App private key. With `DISPATCH_APP_CLIENT_ID` set, Dispatch reads a value containing `-----BEGIN` as PEM and base64-decodes any other nonempty value. A bad key stops startup with an error naming the setting, never the key." +
 				" If the client ID is unset, Dispatch reads `app.json` from its data directory (by default `~/.local/share/dispatch`)." +
-				" Without an App key Dispatch still starts, but the GitHub proxy returns `503 GITHUB_TOKEN_UNAVAILABLE` and saving a project's architecture source returns `409 SOURCE_ACCESS` for the missing key. Architecture import, webhook redelivery and the CI reconcile pass cannot use the App without the key." +
+				" Without an App key Dispatch still starts, but the GitHub proxy returns `503 GITHUB_TOKEN_UNAVAILABLE` and saving a project's architecture source returns `409 SOURCE_ACCESS` for the missing key. Architecture import, webhook redelivery, legacy CI reconcile and verify, and CI-results repair cannot use the App without the key." +
 				" With `DISPATCH_DEV_SIGNIN=1`, use only a throwaway key from this setting and a loopback `DISPATCH_GITHUB_API_BASE`; a key in `app.json` is refused."},
-		{Name: "DISPATCH_APP_ID", Required: "no",
-			Description: "The GitHub App's numeric ID. Set the listener's `ENVOY_MERGE_WINDOW_APP_ID` to the same value. Only the listener may first mark this App's `merge-window` runs as the merge window's own. Every writer preserves the stored mark for the same `CheckRunID`, including an absent mark. A run first found by Dispatch stays ordinary. `redeliver-webhooks` records its App's rate limits under this App's own scope when it is set, so a run for another App than the server's own never holds the server's calls; a limit the server recorded still holds the run, since a run for the server's own App is limited with it. Unset, it shares the server's scope."},
-		{Name: "DISPATCH_VERDICT_APP_ID", Required: "no",
-			Description: "The verdict App's numeric ID, the App that writes the `legion-verdict` check run: the CI reconcile pass records a `tester` or `architect` check run only from that App and no `legion-verdict` run from any App, and leaves that App's check suites out of the record, as the listener does under `ENVOY_VERDICT_APP_ID`. Give it the listener's value so both programs accept `tester` and `architect` check runs from the same App. A value that is not a positive decimal number refuses startup. Unset or blank, the pass reads `DISPATCH_REVIEWER_APP_ID` in its place; with neither set, it records no verdict check run and leaves out no App's suites by this setting. Set or unset, the pass records only the check suites whose App can hold a head, GitHub Actions' or one naming no App."},
-		{Name: "DISPATCH_REVIEWER_APP_ID", Required: "no",
-			Description: "The verdict App's numeric ID under its former name, read only while `DISPATCH_VERDICT_APP_ID` is unset or blank. A value that is not a positive decimal number is logged at WARN and kept as it was set, which matches no App."},
+		{Name: gitHubReadProfileSetting, Required: "no",
+			Description: "Secrets broker profile for repository-scoped GitHub reads. Select a direct installations release with read permissions only: Metadata, Pull requests and Contents for check comparisons, plus Checks, Commit statuses and Actions for delivery and merge window reads that use those APIs. With `DISPATCH_MERGE_WINDOW_REPOS` set to this repository, Dispatch runs delivery intake and the merge window's reconciler and conflict checks without writing to GitHub. Requires `DISPATCH_AGENT_SECRETS_URL`, the repository and service settings, and a readable projected broker token file. Cannot be used with a GitHub App private key. Dispatch checks the local file at startup and asks the broker on the first read."},
+		{Name: gitHubReadRepositorySetting, Required: "when `DISPATCH_GITHUB_READ_BROKER_PROFILE` is set",
+			Description: "The one GitHub repository (`owner/name`) the broker-backed reader may read. Each grant is narrowed to this exact repository."},
+		{Name: gitHubReadServiceSetting, Required: "when `DISPATCH_GITHUB_READ_BROKER_PROFILE` is set",
+			Description: "The name `BROKER_SERVICE_LOGINS` assigns to Dispatch's projected Kubernetes service account. The broker verifies that account and pod before releasing a token."},
+		{Name: mergeWindowContentsProfileSetting, Required: "when the broker-backed GitHub reader runs a merge window",
+			Description: "Separate secrets broker profile for the conflict worker's Git fetches. Use a direct installations release restricted to Contents read and implicit Metadata read, for the repository the GitHub reader names. Dispatch gives the conflict worker only this profile's token."},
+		{Name: "DISPATCH_APP_ID", Required: "no", Integer: &integerRule{Min: 1, Max: math.MaxInt64, Expected: "the GitHub App's numeric ID"},
+			Description: "The GitHub App's numeric ID. Set the listener's `ENVOY_MERGE_WINDOW_APP_ID` to the same value. Only the listener marks this App's `merge-window` runs as the merge window's own. Dispatch's CI reconcile marks no run: it keeps this App's `merge-window` runs, and the `merge-bot` runs of the merge bot's App (5341240), out of a record's runs by App (`checks_by_app`). A record's newest run of a name keeps the mark it holds at every write of the same `CheckRunID`, an absent mark included, so such a run first found by Dispatch stays ordinary while it is the newest run of its name; an older run the record keeps beside it takes the mark from any copy that carries one. `redeliver-webhooks` records its App's rate limits under this App's own scope when it is set, so a run for another App than the server's own never holds the server's calls; a limit the server recorded still holds the run, since a run for the server's own App is limited with it. Unset, it shares the server's scope."},
+		{Name: "DISPATCH_VERDICT_APP_ID", Required: "no", Integer: verdictAppNumber,
+			Description: "The verdict App's numeric ID, the App that writes the `legion-verdict` check run: the merge window's view of a head's checks takes a `tester` or `architect` check run only from that App and no `legion-verdict` run from any App, as the listener does under `ENVOY_VERDICT_APP_ID`. Give it the listener's value so both programs accept `tester` and `architect` check runs from the same App. A value that is not a positive decimal number refuses startup. Unset or blank, the window takes no `tester` or `architect` run."},
 		{Name: "DISPATCH_APP_SLUG", Required: "no",
 			Description: "The GitHub App's slug."},
 		{Name: "DISPATCH_APP_NAME", Required: "no",
@@ -25,6 +51,7 @@ var _ = declareSettingGroup(settingGroup{
 		{Name: "DISPATCH_CANCEL_APP_CLIENT_ID", Required: "when `DISPATCH_MERGE_GROUP_CANCELS` or another `DISPATCH_CANCEL_APP_*` setting is set",
 			Description: "Client ID of the merge-group cancel's own GitHub App, a second App apart from the `DISPATCH_APP_*` one, which names it in the JWT its private key signs. Only the merge-group cancel calls GitHub as this App, each time with a token of one repository: Actions read and Contents read to read, Actions write alone to force-cancel. Set with some and not all of the three `DISPATCH_CANCEL_APP_*` settings, it refuses startup naming those left unset."},
 		{Name: "DISPATCH_CANCEL_APP_ID", Required: "when `DISPATCH_MERGE_GROUP_CANCELS` or another `DISPATCH_CANCEL_APP_*` setting is set",
+			Integer:     &integerRule{Min: 1, Max: math.MaxInt64, Expected: "the cancel App's numeric ID, a positive decimal number"},
 			Description: "The cancel App's numeric ID, a positive decimal number: the GitHub rate limits every process shares hold that App's own calls under `app:<ID>`, apart from the `DISPATCH_APP_*` App's. Any other value refuses startup."},
 		{Name: "DISPATCH_CANCEL_APP_PEM_B64", Required: "when `DISPATCH_MERGE_GROUP_CANCELS` or another `DISPATCH_CANCEL_APP_*` setting is set",
 			Description: "The cancel App's private key, as a PEM or the base64 of a PEM, read as `DISPATCH_APP_PEM_B64` is: a key that does not parse refuses startup, naming the variable and never the key. With `DISPATCH_DEV_SIGNIN=1` it must be a throwaway, and `DISPATCH_GITHUB_API_BASE` must name a loopback host."},

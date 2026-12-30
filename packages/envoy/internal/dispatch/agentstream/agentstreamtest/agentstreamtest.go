@@ -1,10 +1,11 @@
-// Package agentstreamtest provides a core NATS hub with real per-session grants.
 package agentstreamtest
 
 import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -14,10 +15,9 @@ import (
 	"github.com/sjawhar/envoy/internal/contracts"
 	"github.com/sjawhar/envoy/internal/testnats"
 	"github.com/sjawhar/envoy/natsgrant"
+	"github.com/sjawhar/envoy/testcheckout"
 )
 
-// Hub starts NATS with Dispatch's user and one natsgrant.Session user per ID.
-// It returns the URL, a connection as Dispatch, and the user seeds by session ID.
 func Hub(t *testing.T, sessions ...string) (string, *nats.Conn, map[string]string) {
 	t.Helper()
 	quote := func(subjects []string) string {
@@ -61,7 +61,6 @@ func Hub(t *testing.T, sessions ...string) (string, *nats.Conn, map[string]strin
 	return uri, dispatch, seeds
 }
 
-// StandIn publishes and replays its turn state and answers Stop without using an agent runtime.
 func StandIn(t *testing.T, uri, seed, sessionID, running string) {
 	t.Helper()
 	conn, err := testnats.ConnectSeed(t, uri, seed)
@@ -77,7 +76,6 @@ func StandIn(t *testing.T, uri, seed, sessionID, running string) {
 		Stoppable bool   `json:"stoppable"`
 		TurnID    string `json:"turnId,omitempty"`
 	}
-	// NATS runs this subscription's callbacks serially. They alone update the turn and its sequence.
 	seq := 0
 	nextTurn := func() turnFrame {
 		seq++
@@ -142,10 +140,11 @@ type StopCase struct {
 	Value json.RawMessage `json:"value"`
 }
 
-// StopCases reads the shared wire fixtures from the API and agentstream packages' directories.
 func StopCases(t *testing.T) (interrupts, answers []StopCase) {
 	t.Helper()
-	const path = "../../../../contracts/fixtures/agent-stream-stop.json"
+	// The packages that call this stand at different depths, so the path starts from this file.
+	_, here, _, _ := runtime.Caller(0)
+	path := testcheckout.Runfile(filepath.Join(filepath.Dir(here), "..", "..", "..", "..", "..", "contracts", "fixtures", "agent-stream-stop.json"))
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read %s: %v", path, err)

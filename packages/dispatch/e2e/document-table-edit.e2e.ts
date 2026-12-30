@@ -1,7 +1,4 @@
-/** These rows read the versions Dispatch saves after live table edits, including edits made
- *  offline by different readers. A recording cannot answer a new write or relay it to a peer.
- *
- *  @stack real each row saves a table edit and reads the version the server stores, some after
+/** @stack real each row saves a table edit and reads the version the server stores, some after
  *  a second reader's offline edit */
 import { readFile } from "node:fs/promises";
 import { blockNodeId } from "../web/src/features/issue-page/statement-rules";
@@ -83,7 +80,6 @@ async function tableGrid(page: Page) {
         Array.from((row as HTMLTableRowElement).cells, (cell) => {
           const paragraph = cell.querySelector("p");
           if (!paragraph) return undefined;
-          // Peer cursor labels are visible in the cell but are not part of its text.
           const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT, {
             acceptNode: (node) =>
               node.parentElement?.closest('[contenteditable="false"]')
@@ -132,6 +128,21 @@ async function openTableMenu(page: Page) {
   return menu;
 }
 
+async function expectOnlyColoured(page: Page, name: string) {
+  await expect
+    .poll(() =>
+      tableMenu(page)
+        .getByRole("menuitem")
+        .evaluateAll((rows) => {
+          const colours = rows.map((row) => getComputedStyle(row).backgroundColor);
+          return rows
+            .filter((_, at) => colours.filter((colour) => colour === colours[at]).length === 1)
+            .map((row) => row.textContent);
+        })
+    )
+    .toEqual([name]);
+}
+
 async function pickTableItem(page: Page, name: string) {
   await item(await openTableMenu(page), name).click();
   await expect(tableMenu(page)).toHaveCount(0);
@@ -149,7 +160,6 @@ for (const target of DOCUMENT_PAGES) {
     const document = await target.seed(paragraphs);
     await withDocumentPeer(browser, page, document, async (peer) => {
       await emptyLineAfter(page, before);
-      // The setup's empty paragraph is saved before the menu action, so Undo must restore it too.
       await expectSaved(page, document, paragraphsWithEmptyLine);
       await expect(table(page)).toHaveCount(0);
       await expect(insertMenu(page)).toHaveCount(0);
@@ -317,7 +327,6 @@ async function seedMarks(
   commentQuote: string,
   askQuote: string
 ): Promise<Mark[]> {
-  // Issue-owned documents take conversation writes on their issue, not on the artifact route.
   const comment = await createComment(document.owner.issue, {
     anchor: { artifact: document.slug, quote: commentQuote },
     body: "A comment on this cell.",
@@ -454,7 +463,7 @@ test("table menu: keyboard add and delete, Escape, header promotion and minimum 
 
   await tableChord(page);
   await page.keyboard.press("ArrowDown");
-  await expect(item(tableMenu(page), "Add row below")).toHaveAttribute("data-active", "");
+  await expectOnlyColoured(page, "Add row below");
   await page.keyboard.press("Enter");
   const added = add(rows, 3, emptyCells(3));
   await expectGrid(page, added);
@@ -464,7 +473,7 @@ test("table menu: keyboard add and delete, Escape, header promotion and minimum 
   await tableChord(page);
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
-  await expect(item(tableMenu(page), "Delete row")).toHaveAttribute("data-active", "");
+  await expectOnlyColoured(page, "Delete row");
   await page.keyboard.press("Enter");
   await expectGrid(page, rows);
   await expectSaved(page, document, specWithTable(rows, alignment));
@@ -495,7 +504,6 @@ test("table menu: keyboard add and delete, Escape, header promotion and minimum 
   await expectSaved(page, document, specWithTable([["A two"], ["C two"]], [centered]));
 });
 
-// @phone: Touch and the narrower gutter can put a press on the button instead of the cell text.
 // SLOW(>=2s): The live editor mounts a table before the row sends pointer input.
 test("table menu: a tap and a drag that start on the first cell's text reach the cell, not the button @phone", async ({
   page,
@@ -515,18 +523,14 @@ test("table menu: a tap and a drag that start on the first cell's text reach the
   const lastCell = cell(page, 2, 1);
   await expect(firstText).toBeVisible();
   await expect(lastCell).toBeVisible();
-  // The phone's fixed review-panel handle covers the bottom of the viewport.
   await table(page).evaluate((element) => element.scrollIntoView({ block: "center" }));
-  // The paragraph was waited for above, so it has a box at the start of its text.
   const start = await firstText.boundingBox();
-  // The destination cell was waited for above too, so it has a box at its centre.
   const end = await lastCell.boundingBox();
   if (!start || !end) throw new Error("the cells have no layout");
   const x = start.x + 5;
   const y = start.y + start.height / 2;
   if (testInfo.project.name === "iphone") {
     await page.touchscreen.tap(x, y);
-    // The caret was at the end of the text; a tap at its start must move it within that text.
     await expect
       .poll(() =>
         firstText.evaluate((paragraph) => {
@@ -549,6 +553,68 @@ test("table menu: a tap and a drag that start on the first cell's text reach the
   await page.mouse.up();
   await expect(table(page).locator(".selectedCell")).toHaveCount(4);
   await expect(tableMenu(page)).toHaveCount(0);
+});
+
+test("table menu: a window narrowed across 768 px keeps the button off the cell's text", async ({
+  page,
+}) => {
+  const document = await spec.seed(specWithTable(rows, alignment));
+  await page.setViewportSize({ height: 900, width: 800 });
+  await openDocument(page, document);
+  const text = cell(page, 1, 0).locator("p");
+  await placeCaret(page, "after", "A one");
+  const place = async () => {
+    const button = await tableButton(page).boundingBox();
+    const words = await text.boundingBox();
+    if (button === null || words === null) throw new Error("the button or the text has no layout");
+    const covered = Math.floor(button.x + button.width - words.x);
+    return { covers: Math.max(0, covered), width: button.width };
+  };
+  await expect.poll(place).toEqual({ covers: 0, width: 28 });
+  await page.setViewportSize({ height: 900, width: 760 });
+  await expect.poll(place).toEqual({ covers: 0, width: 36 });
+  const words = await text.boundingBox();
+  if (words === null) throw new Error("the text has no layout");
+  await page.mouse.click(words.x + 2, words.y + words.height / 2);
+  await expectCaretIn(cell(page, 1, 0));
+  await expect(tableMenu(page)).toHaveCount(0);
+});
+
+test.describe("with touch on", () => {
+  test.use({ hasTouch: true });
+
+  for (const [from, to] of [
+    [1300, 1260],
+    [1260, 1300],
+  ] as const) {
+    test(`table menu: a window that goes from ${from} to ${to} px keeps the button's press area off the cell's text`, async ({
+      page,
+    }) => {
+      const seeded = await spec.seed(specWithTable(rows, alignment));
+      await page.setViewportSize({ height: 900, width: from });
+      await openDocument(page, seeded);
+      const text = cell(page, 1, 0).locator("p");
+      await placeCaret(page, "after", "A one");
+      const button = async () => {
+        const box = await tableButton(page).boundingBox();
+        if (box === null) throw new Error("the button has no layout");
+        return box;
+      };
+      await expect.poll(async () => (await button()).width).toBe(from < 1280 ? 44 : 28);
+      await page.setViewportSize({ height: 900, width: to });
+      await expect.poll(async () => (await button()).width).toBe(to < 1280 ? 44 : 28);
+      const words = await text.boundingBox();
+      if (words === null) throw new Error("the text has no layout");
+      const { height, y } = await button();
+      await page.touchscreen.tap(words.x + 1, y + height / 2);
+      await expect
+        .poll(() => text.evaluate(() => document.getSelection()?.anchorOffset), {
+          message: "the tap moves the caret from the end of the text to its start",
+        })
+        .toBe(0);
+      await expect(tableMenu(page)).toHaveCount(0);
+    });
+  }
 });
 
 // SLOW(>=2s): Touch places the caret and picks an add and a delete, each with a saved version.
@@ -597,7 +663,6 @@ test("table menu: Undo after another reader types restores the deleted row and b
     await placeCaret(peer, "before", after);
     await peer.keyboard.type("Peerword ");
     const readers = [page, peer];
-    // The caret label can split this paragraph's DOM text, but is not part of what Bob typed.
     const wordLines = readers.map((reader) => documentEditor(reader).locator(":scope > p").last());
     await Promise.all([
       ...readers.map((reader) => expectGrid(reader, remove(rows, 2))),
@@ -618,8 +683,6 @@ test("table menu: Undo after another reader types restores the deleted row and b
 });
 
 async function whileBothOffline(page: Page, peer: Page, edit: () => Promise<void>) {
-  // Chromium's offline switch does not close all existing WebSockets. Hold new document
-  // sockets and close the old ones, so neither edit can reach the server before reconnecting.
   const contexts = [page.context(), peer.context()];
   const transports = await Promise.all([documentTransport(page), documentTransport(peer)]);
   await Promise.all([page.reload(), peer.reload()]);
@@ -656,16 +719,12 @@ test("two readers: deleting each remaining body row keeps a table that still sav
       await pickTableItem(peer, "Delete row");
       await expectGrid(peer, remove(twoBodies, 2));
     });
-    // Each reader then holds the other's deletion, so no repair can run any more.
     await expect(async () => {
       for (const grid of await Promise.all([tableGrid(page), tableGrid(peer)])) {
         expect(grid.length).toBeGreaterThan(1);
         expect(grid).toEqual([twoBodies[0], ...grid.slice(1).map(() => emptyCells(2))]);
       }
     }).toPass(withinFive);
-    // Both readers can repair at once and show only their own empty row for a moment, so equal
-    // grids are not yet the end state. Yjs delivers each reader's updates in order, so a word
-    // typed after a repair reaches the other reader after that repair.
     await placeCaret(peer, "before", after);
     await peer.keyboard.type("Peerword ");
     await expect(documentEditor(page)).toContainText("Peerword", withinFive);
@@ -729,7 +788,6 @@ test("two readers: promoting a header keeps its marks and typing in the next row
     });
     const promoted = [twoColumns[1], ["B one kept", "B two"], twoColumns[3]];
     await Promise.all([expectGrid(page, promoted), expectGrid(peer, promoted)]);
-    // Move the readers' caret labels out of the marked header before reading its highlights.
     await Promise.all([page, peer].map((reader) => placeCaret(reader, "after", after)));
     for (const reader of [page, peer]) {
       await expect(cell(reader, 0, 1)).toHaveAttribute("data-proof-text-align", "center");
@@ -743,8 +801,6 @@ test("two readers: promoting a header keeps its marks and typing in the next row
 });
 
 // SLOW(>=2s): A production-sized document is loaded and four saved table edits are read back.
-// Verification's k-real-table run reads version 1 of a recorded production document into
-// REAL_TABLE_MD; without it this row is skipped.
 test("real table: a new fifth column and eighth body row leave the other Markdown bytes alone", async ({
   page,
 }) => {

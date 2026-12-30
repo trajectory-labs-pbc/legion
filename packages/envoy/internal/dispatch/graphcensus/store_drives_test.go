@@ -2,9 +2,9 @@ package graphcensus
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"maps"
+	"os"
 	"os/exec"
 	"regexp"
 	"slices"
@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/sjawhar/envoy/internal/cmdtest"
+	"github.com/sjawhar/envoy/internal/dispatch/goingrun"
 	"github.com/sjawhar/envoy/internal/dispatch/graphstore"
 	"github.com/sjawhar/envoy/internal/dispatch/graphstore/graphstoretest"
 	"github.com/sjawhar/envoy/internal/dispatch/model"
@@ -23,6 +24,7 @@ import (
 	"github.com/sjawhar/envoy/internal/dispatch/store/storetest"
 	"github.com/sjawhar/envoy/internal/testwait"
 	"github.com/sjawhar/envoy/lockwaittest"
+	"github.com/sjawhar/envoy/pgdsn"
 )
 
 // StoredKind is one kind of tuple a writer of the store appends: the kind of the node the tuple is
@@ -340,91 +342,64 @@ func runAndCatalogueDrives(t *testing.T) []StoreDrive {
 	}}
 }
 
-// The drives of the boot step's ask passes (backfillAsks, backfillAskFollowers), each over the
-// rows a build before the store wrote.
-const (
-	askBatchDrive         = "graphcensus/backfill_asks.go#writeAskBatch"
-	askFollowerBatchDrive = "graphcensus/backfill_asks.go#writeAskFollowerBatch"
-)
-
-// askBackfillDrives are the drives of the boot step's two ask passes, over a database of their
-// own: an ask of ASKS-1 that a session asked and the person bob answered, written by a build
-// before the store, whose node the object pass writes first (backfillObjectNodes), as the boot
-// step's first phase runs it (BackfillAsks), and then a follow of it that build recorded. The asks
-// pass states who asked it, its answer and its answerer's node; the follower pass the follower's
-// node and its followed_by.
-func askBackfillDrives(t *testing.T) []StoreDrive {
+// commandBarRunDrives count creation and expiration separately. The sweep starts
+// with an existing node, so a missed expiration cannot look like a new write.
+func commandBarRunDrives(t *testing.T) []StoreDrive {
 	t.Helper()
 	database := storetest.Open(t)
-	ctx := context.Background()
-	var ask string
+	const (
+		id     = "00000000-0000-4000-8000-000000000188"
+		login  = "run-sizer"
+		create = "goingrun/interaction.go#writeGoingRunInteraction"
+		sweep  = "goingrun/interaction.go#sweepGoingConversation"
+	)
 	return []StoreDrive{{
-		Name: askBatchDrive, Sites: []string{askBatchDrive, "graphstore/write.go#Write"},
-		Database: database,
+		Name: create, Sites: []string{create}, Database: database,
 		Ready: func(t *testing.T) {
-			t.Helper()
-			text := "The node store."
-			answer, err := json.Marshal(model.AskAnswer{User: "bob", Selected: []string{}, Text: &text, At: time.Now().UTC()})
-			if err != nil {
-				t.Fatalf("encode bob's answer: %v", err)
-			}
-			if err := database.Pool.QueryRow(ctx, `
-				with project as (
-					insert into projects (key, name, default_assignee) values ('ASKS', 'Asks', 'bob') returning key
-				), issue as (
-					insert into issues (key, project_key, number, title, created_by, rank)
-					select 'ASKS-1', key, 1, 'Asked', '{"kind":"user","id":"bob"}', 'U' from project
-					returning key
-				)
-				insert into asks (issue_key, author, question, state, answer)
-				select key, '{"kind":"session","id":"ses_asked"}', 'Which store?', 'answered', $1::jsonb from issue
-				returning id::text
-			`, answer).Scan(&ask); err != nil {
-				t.Fatalf("write the answered ask a build before the store wrote: %v", err)
-			}
-			if _, err := backfillObjectNodes(ctx, database); err != nil {
-				t.Fatalf("write the nodes of ASKS-1 and its ask: %v", err)
+			if _, err := database.Pool.Exec(t.Context(), `
+				insert into projects (key, name, default_assignee) values ('RUNS', 'Run sizing', $1)
+			`, login); err != nil {
+				t.Fatalf("create the command-bar run's project: %v", err)
 			}
 		},
 		Drive: func(t *testing.T) {
-			if done, err := backfillAsks(ctx, database); err != nil || done.Rows != 1 {
-				t.Fatalf("backfill the ask (%d rows): %v", done.Rows, err)
+			ctx := t.Context()
+			if err := pgx.BeginFunc(ctx, database.Pool, func(tx pgx.Tx) error {
+				_, err := goingrun.Create(ctx, tx, goingrun.NewRun{
+					ID: id, Login: login, Words: "What changed?", Level: "standard", Mode: "ask",
+					Context: &goingrun.Context{Project: "RUNS"},
+				}, goingrun.Grant{Kind: "header", Login: login})
+				return err
+			}); err != nil {
+				t.Fatalf("create command-bar run: %v", err)
 			}
 		},
-		// Who asked the ask, which ask.opened states, the answer bob gave, and the nodes of the
-		// session that asked and of bob, each first recorded by this write.
 		Counts: map[StoredKind][]string{
-			{graphstore.KindAsk, graphstore.TupleAuthoredBy}:         {"ask_opened"},
-			{graphstore.KindAsk, graphstore.TupleAnswerState}:        {"answer"},
-			{graphstore.KindAsk, graphstore.TupleAnswer}:             {"answer"},
-			{graphstore.KindAsk, graphstore.TupleSelected}:           {"answer"},
-			{graphstore.KindAsk, graphstore.TupleAnsweredAt}:         {"answer"},
-			{graphstore.KindAsk, graphstore.TupleAnsweredBy}:         {"answer"},
-			{graphstore.KindAsk, graphstore.TupleDecidedBy}:          {"answer"},
-			{graphstore.KindPerson, graphstore.AttributeVisibility}:  {graphstore.KindPerson},
-			{graphstore.KindPerson, graphstore.AttributeState}:       {graphstore.KindPerson},
-			{graphstore.KindSession, graphstore.AttributeVisibility}: {graphstore.KindSession},
-			{graphstore.KindSession, graphstore.AttributeState}:      {graphstore.KindSession},
+			{graphstore.KindInteraction, graphstore.AttributeVisibility}:   {"command_bar_run"},
+			{graphstore.KindInteraction, graphstore.AttributeState}:        {"command_bar_run"},
+			{graphstore.KindInteraction, graphstore.AttributeProject}:      {"command_bar_run"},
+			{graphstore.KindInteraction, graphstore.AttributeSource}:       {"command_bar_run"},
+			{graphstore.KindInteraction, graphstore.AttributeConversation}: {"command_bar_run"},
+			{graphstore.KindInteraction, graphstore.TupleAuthoredBy}:       {"command_bar_run"},
+			{graphstore.KindPerson, graphstore.AttributeVisibility}:        {graphstore.KindPerson},
+			{graphstore.KindPerson, graphstore.AttributeState}:             {graphstore.KindPerson},
 		},
 	}, {
-		Name: askFollowerBatchDrive, Sites: []string{askFollowerBatchDrive, "graphstore/write.go#Write"},
-		Database: database,
+		Name: sweep, Sites: []string{sweep}, Database: database,
 		Ready: func(t *testing.T) {
-			t.Helper()
-			if _, err := database.Pool.Exec(ctx, `insert into ask_followers (ask_id, session_id) values ($1::uuid, 'ses_follows')`, ask); err != nil {
-				t.Fatalf("write the follow a build before the store recorded: %v", err)
+			aged, err := database.Pool.Exec(t.Context(), `
+				update going_runs set created_at = now() - interval '8 days' where id = $1
+			`, id)
+			if err != nil || aged.RowsAffected() != 1 {
+				t.Fatalf("age the command-bar run: %v, %v; want one row", aged, err)
 			}
 		},
 		Drive: func(t *testing.T) {
-			if done, err := backfillAskFollowers(ctx, database); err != nil || done.Rows != 1 {
-				t.Fatalf("backfill the follower (%d rows): %v", done.Rows, err)
+			if err := goingrun.Sweep(t.Context(), database.Pool); err != nil {
+				t.Fatalf("sweep the expired command-bar run: %v", err)
 			}
 		},
-		Counts: map[StoredKind][]string{
-			{graphstore.KindAsk, graphstore.TupleFollowedBy}:         {"ask_follower"},
-			{graphstore.KindSession, graphstore.AttributeVisibility}: {graphstore.KindSession},
-			{graphstore.KindSession, graphstore.AttributeState}:      {graphstore.KindSession},
-		},
+		Counts: map[StoredKind][]string{{graphstore.KindInteraction, graphstore.AttributeState}: {"command_bar_run"}},
 	}}
 }
 
@@ -521,8 +496,18 @@ func seedRunDrives(t *testing.T) []StoreDrive {
 		},
 		Drive: func(t *testing.T) {
 			t.Helper()
-			process = cmdtest.Start(t, "dispatch-seed", exec.Command(binary,
-				"--database-url", database.Pool.Config().ConnString(), "--scale", seedScale, "--no-migrate"))
+			bare, password, given, err := pgdsn.WithoutPassword(database.Pool.Config().ConnString())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, selected := os.LookupEnv("PGSERVICE"); given && selected {
+				t.Fatal("a URL password and PGSERVICE cannot be used together")
+			}
+			seed := exec.Command(binary, "--database-url", bare, "--scale", seedScale, "--no-migrate")
+			if given {
+				seed.Env = append(os.Environ(), "PGPASSWORD="+password)
+			}
+			process = cmdtest.Start(t, "dispatch-seed", seed)
 			queuedAt(t, asks, "asks", "insert into asks")
 		},
 		// The issues' nodes, which the seed writes before their documents, each document's node,

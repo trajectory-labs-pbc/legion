@@ -7,27 +7,25 @@ import (
 	"strings"
 
 	"github.com/sjawhar/envoy/internal/oidc"
+	"github.com/sjawhar/envoy/internal/redact"
 )
 
-// CallbackError describes the human-readable form of an authorization callback failure, the
-// issuer's `?error=` and `?error_description=`. `access_denied` is the common one (the person
-// cancelled).
 type CallbackError struct {
 	Code        string
 	Description string
 }
 
 func (e *CallbackError) Error() string {
-	if e.Description != "" {
-		return fmt.Sprintf("sign-in callback %s: %s", e.Code, e.Description)
+	code := redact.Code(e.Code)
+	switch {
+	case code == "":
+		return "sign-in callback: the sign-in server refused, and its error code is not printed"
+	case e.Description == "":
+		return "sign-in callback: " + code
 	}
-	return "sign-in callback: " + e.Code
+	return fmt.Sprintf("sign-in callback %s: %s", code, redact.Description(e.Description))
 }
 
-// ParseCallback extracts the code and state (or the error and its description) from an
-// `/auth/callback?...` query string. It returns a CallbackError for an issuer-side error and a
-// plain error for a malformed callback, one whose code is longer than oidc.MaxCallbackCode
-// included.
 func ParseCallback(req *http.Request) (code, state string, err error) {
 	q := req.URL.Query()
 	if errCode := q.Get("error"); errCode != "" {

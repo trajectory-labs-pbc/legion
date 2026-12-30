@@ -88,10 +88,12 @@ kept for you before are moved over once, the first time you load Dispatch in it.
 ## Sending to one agent
 
 Choose an agent's title to open its row. The row shows your recent exchanges with that agent and a
-message box.
+message box. A message sent to a role shows the role after its author's name.
 
 By default the message goes straight to the agent, on no issue. Choose **Choose issue** to file it
 on an open issue instead; it is then posted on that issue as a comment that mentions the agent.
+
+A picture you paste or drop into the message box shows inline, and any other file is attached.
 
 Press `Ctrl+Enter` (`⌘Enter` on a Mac) to send.
 
@@ -165,9 +167,12 @@ Such a session shows no conversation in the live view either.
 
 A message sent while a session is restarting or has briefly lost its connection is kept, and
 reaches the session once it is back.
-Envoy counts a message to a Claude Code session as delivered once the plugin has put it into the
-session's conversation: the row the mod added to the turn running, the prompt it submitted while
-the session was idle, or, in a Legion pane, the message the bridge handed over.
+Envoy counts a message to a Claude Code session as delivered once the agent's model has it: with the
+next request of the turn running, as the prompt of a new turn while the session was idle, or, in a
+Legion pane, once the bridge handed it over.
+A session that ends, or that `/clear` or `/resume` replaces, while a message still waits for the turn
+running gets it when it resumes.
+A Retry of a message that still waits adds no second copy.
 Envoy counts a message to a Codex CLI session as delivered once Codex has queued it for the
 session, which takes it as a new turn a few seconds later, or once the plugin has put it into the
 turn running at that turn's next tool call.
@@ -257,7 +262,8 @@ link at the top of the Agents page lists earlier broadcasts.
 When an agent replies to a message you sent it, the reply counts as unread. The count shows on the
 **Agents** entry in the sidebar, on that agent's row in the sidebar's pinned list, and on its row
 on this page. Opening the row, or the live view you are looking at, marks those replies read, on
-every device you are signed in on.
+every device you are signed in on. A live view that shows a subagent's transcript marks none until
+you go back to the conversation.
 
 When an agent with unread replies disconnects, it moves to a **Replied, no longer connected** group
 at the end of the page, so you can still read what it said: its name opens its live view.
@@ -360,19 +366,19 @@ If a different row holds focus, it keeps focus.
   window (5 minutes by default), so a session that stops without leaving the list can read **Live**
   for up to about 5 minutes and 20 seconds.
 - Everything else sits in one row under the message box: **Send as**, the machine the session runs
-  on, its directory, the model and thinking level, a ring showing how full the session's context
-  window is, and a **?**. On a phone that row scrolls sideways, with the ring and the **?** keeping
-  the right edge of the box.
+  on, its directory, the model and thinking level, and a ring showing how full the session's
+  context window is. Where the row is too narrow, such as on a phone, the facts wrap onto more
+  lines one group at a time (**Send as**; the machine and directory; the model and thinking
+  level), and the ring keeps the right edge of the box. A machine or directory too long for its
+  space ends in an ellipsis and shows in full on hover. Nothing scrolls sideways.
 - On a phone, while the keyboard is up, the page shows only the header, the conversation and the
   message box, which sits just above the keyboard. The row under the message box comes back when
   the keyboard goes down. The button beside **Send** puts the keyboard away and keeps what you
   wrote, and so does a tap on the conversation. A tap on the message box brings the keyboard back.
   While the box holds what you wrote, the same button also brings the keyboard back.
-- Choose **?** to see what the message box can do for this session.
-  The message box offers `!` for **Send** and **Aside** when the session advertises shell input.
-  A `/` at the start can run a command the session supports.
-  Dispatch relays the session's turns while the page is open and does not store them.
-  It keeps the messages you send through Dispatch and the replies to them.
+- **Keyboard shortcuts**, which `?` opens outside a text box, lists the message box's keys under
+  **Writing**, with the `/` and `!` marks it reads in what you type. The
+  [keyboard shortcuts](/legion/dispatch/keyboard/#writing) page lists them too.
 - The ring shows the share of its context window the session's conversation now fills; choosing it
   gives the tokens and the window in figures and says what a nearly full window means. From 80 per
   cent the ring and the share turn amber. The figures move while the session works: after each
@@ -430,8 +436,12 @@ If a different row holds focus, it keeps focus.
   sentence writes the bare name, `asd-ste100`, since naming a skill to the agent runs nothing.
   Use the arrow keys to choose, **Tab** or **Enter** to pick, and **Escape** to close the list.
   BTW offers no commands.
+  In every mode the list also offers the delivery modes the session takes. Picking one sets
+  **Send as** and writes nothing into the message.
 - On an Oh My Pi session that supports shell input, start a **Send** or an **Aside** with `!`
   to run the rest of the line as a shell command.
+  Dispatch does not run a `!` line itself: a session that does not support shell input gets the
+  line as text.
   Oh My Pi uses the shell and environment it gives its own commands, in the session's working directory.
   A few things differ from typing the same `!` line into Oh My Pi's own window.
   None of your own shell setup runs before your command: no login profile, no `~/.bashrc`, no
@@ -476,6 +486,23 @@ If a different row holds focus, it keeps focus.
   session did not answer. The turn may still stop."
   An older Dispatch build that does not say why it got no answer shows that same uncertain result.
   The uncertain result changes to "The turn has ended." when the session reports that the pressed turn ended.
+- **Activity** shows the session's whole to-do list and its subagents, if the session reports them.
+  The to-do list puts what is in progress first, then what is still open, then what is done or dropped.
+  A subagent shows its state, how long it has run, its tool calls and what it does now.
+  Those that ended are under **Finished**.
+  When the session sends a subagent's transcript, the subagent is a button.
+  Pressing it shows that transcript in place of the conversation, with a line that it is read-only, and the view reads the transcript again when the subagent's row changes, one read at a time, and once more when the subagent ends.
+  The arrow with the session's name, Escape, or the browser's Back return to the conversation at the place you were reading.
+  A reply from the session that arrives while you read a transcript stays unread until you go back to the conversation.
+  Where the session sends a transcript for another subagent, a subagent with none says that no transcript is recorded.
+  If a subagent leaves the list while you read its transcript, the view says so, and if the subagent was still running then, the view shows neither its state nor a clock.
+  A finished subagent leaves the list when the session starts a later turn, and a list open at that moment keeps its row, which still opens the transcript the session sent, until you close the list.
+  After that the subagent cannot be opened from here.
+
+  Where the conversation has at least 768 pixels, this is a pane beside it, and **Activity** in the header hides or shows the pane.
+  Dispatch remembers your choice in this browser.
+  With the pane hidden, or with less room, two buttons above the message box give the count of each list, and each opens its list.
+  Nothing shows until the session reports a to-do or a subagent.
 - **Not run** means a stop removed a queued message before the session ran it. The message keeps
   that mark when anyone opens the conversation again. **Send again** sends its text as a new
   message in the current **Send as** mode.
@@ -503,6 +530,19 @@ If a different row holds focus, it keeps focus.
   Messages sent through Dispatch and any unsent text stay in the view.
   If the session runs an older plugin, the view says it cannot send earlier turns.
   You can still send messages and see new replies.
+- A picture in an Oh My Pi session's own conversation shows in its turn.
+  A picture in a message shows below the message's text.
+  A picture that a tool read shows in the tool call's row when you open the row.
+  Dispatch reads the picture from the session when it shows it, and does not store it.
+  Dispatch shows a PNG, JPEG, GIF or WebP picture of up to 3,750,000 bytes.
+  For any other picture, it shows the type and the size.
+  If Dispatch cannot read a picture, the turn says so. Choose **Try again** to read it again.
+  If the session does not answer the read, for example because it is busy or Oh My Pi restarted, the view subscribes to the session once more.
+  Such a picture says that it cannot be shown, and has no button.
+  The view reads it again on each replay that follows, so it shows as soon as the session answers.
+  A turn shows up to 16 pictures.
+  If a turn has more, or has a picture the session cannot send, the turn shows how many pictures it does not show.
+  On a subagent's page, a picture does not show yet: it says that it cannot be shown, or gives its type and size.
 - The live views you open stay open behind you. The one you are looking at is live; the one you
   left stays live for 30 seconds, in case you come straight back; the rest sleep, holding nothing
   — no connection to the session, and no conversation drawn. Each keeps the text you have not sent
@@ -591,7 +631,7 @@ Ten things it shows differently, or cannot show at all:
   `allowManagedModsOnly` or `allowManagedHooksOnly` in managed settings).
 
 - **An image in the conversation.**
-  It shows as `[image]`, as it does for an Oh My Pi session.
+  It shows as `[image]`.
 
 - **A resumed session.**
   A Claude Code session that restarts with `claude --resume` replays the newest turns from its own transcript.

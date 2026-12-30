@@ -4,11 +4,15 @@ import (
 	"net/http"
 
 	"github.com/sjawhar/envoy/internal/dispatch/api/apicode"
+	"github.com/sjawhar/envoy/internal/dispatch/api/core"
+	"github.com/sjawhar/envoy/internal/dispatch/displaymodel"
+	"github.com/sjawhar/envoy/internal/dispatch/docs"
 )
 
-var _ = declareRow(func(s *server) routeRow {
-	return routeRow{
-		Method: http.MethodPost, Pattern: "/artifacts/{id}/edits", Auth: authAny, Versions: onlyV2,
+var _ = core.DeclareRow(func(s *core.Server) core.RouteRow {
+	return core.RouteRow{
+		Method: http.MethodPost, Pattern: "/artifacts/{id}/edits", Caller: core.CallerRule{Kind: core.CallerSignedInForAPI}, Versions: core.OnlyV2ForAPI,
+		Sight: core.SightPathForAPI,
 		Description: "Apply a batch of quote- and block-anchored edit ops to a document" +
 			", a bearer naming its session in actor: " +
 			"precondition holds the batch to the tokens " +
@@ -20,27 +24,27 @@ var _ = declareRow(func(s *server) routeRow {
 			"places, 409 ISSUE_CLOSED, 400 INVALID_OP, 400 REPLACE_FIELDS for a replace that names no with or carries a " +
 			"member a replace does not take, 400 FIND_CROSSES_SPAN for a find that would lose a span's text or a link, " +
 			"or cut a bold or italic span on a space, 400 INSERT_DOES_NOT_FIT for an insert's markdown or a moved block " +
-			"that the block holding its anchor cannot hold there, 400 NOT_DOCUMENT, 404 ARTIFACT_NOT_FOUND.",
-		Handler:  s.editArtifactV2,
-		Resource: "edits", Kind: kindCollection,
-		Body: requestBody{Kind: bodyJSON, Type: editArtifactInput{}},
-		Shape: routeShape{
-			Status: http.StatusOK, Response: editArtifactResponse{}, Advice: writeAdvice{},
-			// A document of no issue, or one whose issue advice could not be read, carries the
-			// document half alone (applyEdits, the withRawAdvice arm).
-			OtherAdvice: []any{documentWriteAdvice{}},
-			Refusals: []routeAnswer{
-				{Status: http.StatusConflict, Body: editPreconditionError{}},
-				{Status: http.StatusConflict, Body: editLostError{}},
-				{Status: http.StatusConflict, Body: ambiguousTargetError{}},
+			"that the block holding its anchor cannot hold there, 400 NOT_DOCUMENT, 404 ARTIFACT_NOT_FOUND. " +
+			editDecodeCapDescription + ": 413 REQUEST_TOO_LARGE, and it writes nothing.",
+		Handler:  (&server{Server: s}).editArtifactV2,
+		Resource: "edits", Kind: core.KindCollectionForAPI,
+		Body: core.RequestBodyForAPI{Kind: core.BodyJSONForAPI, Type: core.EditArtifactInput{}},
+		Shape: core.RouteShape{
+			Status: http.StatusOK, Response: core.EditArtifactResponse{}, Advice: displaymodel.WriteAdvice{},
+			OtherAdvice: []any{core.DocumentWriteAdvice{}},
+			Refusals: []core.RouteAnswer{
+				{Status: http.StatusConflict, Body: core.EditPreconditionError{}},
+				{Status: http.StatusConflict, Body: core.EditLostError{}},
+				{Status: http.StatusConflict, Body: core.AmbiguousTargetError{}},
 			},
 		},
-		Scope: scopeProject, ProjectOf: projectPathArtifact,
-		IDs: v2DocumentIDs(),
-		Refusals: documentRefusals(
-			undeclaredKeyRefusal, documentMissingRefusal, issueClosedRefusal, documentDeletedRefusal, artifactNotDocumentRefusal,
-			documentPreconditionRefusal, quoteAmbiguousRefusal, editLostRefusal, targetMissingRefusal,
-			askBlockRefusedRefusal, ciCheckRuleBrokenRefusal, checkBranchesInvalidRefusal, documentPastSizeBoundRefusal,
+		Scope: core.ScopeProjectForAPI, ProjectOf: core.ProjectPathArtifactForAPI,
+		WritesContent: true,
+		IDs:           v2DocumentIDs(),
+		Refusals: core.DocumentRefusals(
+			core.UndeclaredKeyRefusal, core.DocumentMissingRefusal, core.IssueClosedRefusal, core.DocumentDeletedRefusal, core.ArtifactNotDocumentRefusal,
+			core.DocumentPreconditionRefusal, core.QuoteAmbiguousRefusal, core.EditLostRefusal, core.TargetMissingRefusal, core.EarlierPageRefusedRefusal,
+			core.DeletedSinceReadRefusal, core.AskBlockRefusedRefusal, core.CiCheckRuleBrokenRefusal, core.CheckBranchesInvalidRefusal, core.DocumentPastSizeBoundRefusal,
 			apicode.Refusal{Condition: apicode.EditOpInvalid, Code: apicode.InvalidOp},
 			apicode.Refusal{Condition: apicode.ReplaceFieldsInvalid, Code: apicode.ReplaceFields},
 			apicode.Refusal{Condition: apicode.QuoteSpansBlocks, Code: apicode.TargetSpansBlocks},
@@ -52,3 +56,9 @@ var _ = declareRow(func(s *server) routeRow {
 		),
 	}
 })
+
+var editDecodeCapDescription = core.RouteDescriptionNumbers.Sprintf("A live document keeps the items its earlier versions "+
+	"deleted, so an edit can leave a live state past the %d items ygo decodes in one update even with small text. When "+
+	"no process may hold the document's room, Dispatch then replaces the stored history with a single update, keeps "+
+	"saved versions, block IDs, anchors and margin records, and applies the edit. When a process may hold the room, or "+
+	"another rebuild of the document runs, the edit is refused with the cause and the next step", docs.MaxUpdateItems())

@@ -3,7 +3,7 @@ package legion
 import (
 	"strings"
 
-	"github.com/sjawhar/envoy/internal/ciphertoken"
+	"github.com/sjawhar/envoy/cipheroauth"
 	"github.com/sjawhar/envoy/internal/legionclaim"
 )
 
@@ -23,7 +23,7 @@ const (
 )
 
 // SessionTitle is what a session's title says the session is: a role working one issue, one of
-// Legion's six or a role the deployment defines, or a project's controller.
+// Legion's six or a role the issue's plan defines, or a project's controller.
 type SessionTitle struct {
 	Role string
 	// Issue is the issue the role works; a root architect's is its tree's root.
@@ -35,7 +35,7 @@ type SessionTitle struct {
 }
 
 // ParseSessionTitle reads a session title as Legion writes it: `Legion <role> · <KEY>` for a root
-// architect, a phase worker or a role the deployment defines, and `Legion controller · <PROJECT>`
+// architect, a phase worker or a role the issue's plan defines, and `Legion controller · <PROJECT>`
 // for a controller. The role is a role of an issue by the one rule of Envoy (legionclaim.IsRole:
 // one of Legion's six, or a name of the role grammar but the controller's), so a deployment's
 // checker, or the owner's `acceptance`, is a Legion session as an implementer is. A title of any
@@ -95,11 +95,11 @@ func RoleSessionWorks(title, issue string) bool {
 }
 
 // DaemonSession is whether session is the one the Legion daemon of a project writes as,
-// `legion-daemon:<PROJECT>` (ciphertoken.LegionDaemonSessionPrefix). It has no title, so
+// `legion-daemon:<PROJECT>` (cipheroauth.LegionDaemonSessionPrefix). It has no title, so
 // WorkerTitle rejects it. A title read of it reads every event it wrote and answers nothing
 // (delivery.ResolveSessionTitles), so callers leave it out.
 func DaemonSession(session string) bool {
-	return strings.HasPrefix(session, ciphertoken.LegionDaemonSessionPrefix)
+	return strings.HasPrefix(session, cipheroauth.LegionDaemonSessionPrefix)
 }
 
 // OfProject is whether the session belongs to the project: a controller by the project it names

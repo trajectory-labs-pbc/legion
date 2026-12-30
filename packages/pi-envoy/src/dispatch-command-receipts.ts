@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { sessionDirectory, writeAtomically } from "@legion/envoy-client/dispatch-session-directory";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { sessionDirectory } from "@legion/envoy-client/dispatch-session-directory";
 import { hasErrnoCode } from "@legion/envoy-client/errors";
 import { handledAttemptKey } from "@legion/pi-shared/dispatch-user-turn";
 import { z } from "zod";
@@ -12,9 +12,9 @@ const address = z.object({
   session_id: z.string().min(1),
   message_id: z.string().min(1),
   attempt: z.number().int().positive(),
+  host_records: z.literal(true).optional(),
 });
 const markedReceipt = address.extend({
-  // The session stored this outcome after Dispatch confirmed the accept.
   command_outcome: z.enum(["not_sent", "refused"]).optional(),
   state: z.enum([
     "refuse",
@@ -46,7 +46,6 @@ export function commandReceipts(entries: readonly unknown[], session: string) {
     if (!("customType" in entry) || entry.customType !== COMMAND_RECEIPT_ENTRY) continue;
     if (!("data" in entry)) continue;
     const read = receipt.safeParse(entry.data);
-    // Forks copy custom entries, not authority to act for their parent.
     if (!read.success || read.data.session_id !== session) continue;
     const mark = read.data;
     const key = handledAttemptKey(mark.message_id, mark.attempt);
@@ -55,26 +54,18 @@ export function commandReceipts(entries: readonly unknown[], session: string) {
   return receipts;
 }
 
+export function startedReceipt(address: CommandAddress, kind: "shell" | "slash"): CommandReceipt {
+  return { ...address, state: kind === "shell" ? "shell-launching" : "spent", host_records: true };
+}
+
 const lateReceipt = markedReceipt.extend({
   state: z.enum(["refuse", "spent", "answered", "shell-too-late"]),
 });
 
-// Moved or expired commands and their answers go to the addressed session's private state,
-// even if its transcript is open. Pi also writes spent and answered markers here when their
-// transcript is closed. These markers cannot authorize execution and never hold command text.
 function lateReceiptFile(env: NodeJS.ProcessEnv, address: CommandAddress): string {
   const key = handledAttemptKey(address.message_id, address.attempt);
   const name = createHash("sha256").update(key).digest("hex");
   return join(sessionDirectory(env, address.session_id), "late-command-receipts", name);
-}
-
-export function recordLateCommandReceipt(
-  env: NodeJS.ProcessEnv,
-  mark: z.infer<typeof lateReceipt>
-): void {
-  const file = lateReceiptFile(env, mark);
-  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-  writeAtomically(file, `${JSON.stringify(mark)}\n`);
 }
 
 export function readLateCommandReceipt(env: NodeJS.ProcessEnv, want: CommandAddress) {

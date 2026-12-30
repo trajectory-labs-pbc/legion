@@ -3,9 +3,10 @@ package duty
 import (
 	"context"
 	"log/slog"
+	"sync/atomic"
 	"time"
 
-	"github.com/sjawhar/envoy/internal/clock"
+	"github.com/sjawhar/envoy/clock"
 	"github.com/sjawhar/envoy/internal/dispatch/retry"
 )
 
@@ -93,6 +94,11 @@ func RunWoken(ctx context.Context, loop WokenLoop) {
 	loop.run(ctx, Exclusive)
 }
 
+// RunWokenFenced is RunWoken with each pass of a leased loop under ExclusiveFenced.
+func RunWokenFenced(ctx context.Context, loop WokenLoop) {
+	loop.run(ctx, ExclusiveFenced)
+}
+
 // MergeWakes is the one wake a WokenLoop reads, signalled by any of wakes: a loop woken by more
 // than one channel (legionfacts.Run). It keeps the shape a pglisten.Hub
 // wake has: a buffer of one and a send that never blocks, so any number of changes collapse into
@@ -129,6 +135,35 @@ func MergeWakes(ctx context.Context, wakes ...<-chan struct{}) <-chan struct{} {
 		}()
 	}
 	return merged
+}
+
+// FlagOnWake is a wake signalled on each signal of wake, which sets every one of flags first, so
+// the pass the signal earns knows it came, whatever other wake it shares that pass with
+// (MergeWakes): the flags are stored before the signal is sent, so a pass that takes the signal
+// reads them set. It keeps a wake's shape: a buffer of one and a send that never blocks. A nil wake
+// answers nil. Its goroutine ends with ctx.
+func FlagOnWake(ctx context.Context, wake <-chan struct{}, flags ...*atomic.Bool) <-chan struct{} {
+	if wake == nil {
+		return nil
+	}
+	flagged := make(chan struct{}, 1)
+	go func() {
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-wake:
+				for _, flag := range flags {
+					flag.Store(true)
+				}
+				select {
+				case flagged <- struct{}{}:
+				default:
+				}
+			}
+		}
+	}()
+	return flagged
 }
 
 func (l WokenLoop) run(ctx context.Context, exclusive ExclusiveFunc) {

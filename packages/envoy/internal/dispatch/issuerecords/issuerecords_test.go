@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"maps"
 	"os"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,9 +23,6 @@ import (
 
 func TestMain(m *testing.M) { os.Exit(storetest.MainEager(m)) }
 
-// newFixture writes two projects, OPEN (public) and SHUT (private), each with issues: OPEN-1 with a
-// stage comment and a hand-off that names what it waits for, OPEN-2 with only its filing and its
-// move into done, and SHUT-1 with a hand-off; and a run of a Legion step of OPEN-1.
 func newFixture(t *testing.T) *store.Store {
 	t.Helper()
 	database := storetest.Open(t)
@@ -58,7 +57,7 @@ func newFixture(t *testing.T) *store.Store {
 	}
 	defer tx.Rollback(ctx)
 	started := time.Date(2026, 12, 17, 8, 30, 0, 0, time.UTC)
-	if _, err := workflowstore.PutStep(ctx, tx, workflowstore.StepWrite{
+	if _, _, err := workflowstore.PutStep(ctx, tx, workflowstore.StepWrite{
 		ID: uuid.NewString(), Issue: "OPEN-1", Task: new("default"), Place: new(1), Kind: new(workflowstore.StepKindStep),
 		Role: new("planner"), Type: new("planning"), Agent: new("legion-open-open-1-planner"), Generation: new(int64(1)),
 		Session: new("s-2"), StartedAt: new(started),
@@ -71,10 +70,8 @@ func newFixture(t *testing.T) *store.Store {
 	return database
 }
 
-// openHandoff is the id of OPEN-1's hand-off, which its handoff.recorded event names.
 const openHandoff = "3f1d6a52-8f6e-4b39-a1c3-5b2d7e0c9a41"
 
-// The ids of the rows tests add to the fixture.
 const (
 	daemonHandoff   = "9c2e4f60-1a3b-4c5d-8e7f-0a1b2c3d4e5f"
 	lateHandoff     = "4b5c6d7e-8f90-4a1b-9c2d-3e4f5a6b7c8d"
@@ -85,7 +82,6 @@ const (
 	editedMessage   = "3c4d5e6f-7081-4b92-8c3d-4e5f60718293"
 )
 
-// seed runs each statement on database, to add rows to the fixture.
 func seed(t *testing.T, database *store.Store, statements ...string) {
 	t.Helper()
 	for _, statement := range statements {
@@ -95,8 +91,6 @@ func seed(t *testing.T, database *store.Store, statements ...string) {
 	}
 }
 
-// putStep writes a run of a planner step of issue, of session, started at started, the write made
-// at written.
 func putStep(t *testing.T, database *store.Store, issue, session string, started, written time.Time) {
 	t.Helper()
 	ctx := context.Background()
@@ -105,7 +99,7 @@ func putStep(t *testing.T, database *store.Store, issue, session string, started
 		t.Fatal(err)
 	}
 	defer tx.Rollback(ctx)
-	if _, err := workflowstore.PutStep(ctx, tx, workflowstore.StepWrite{
+	if _, _, err := workflowstore.PutStep(ctx, tx, workflowstore.StepWrite{
 		ID: uuid.NewString(), Issue: issue, Task: new("default"), Place: new(1), Kind: new(workflowstore.StepKindStep),
 		Role: new("planner"), Type: new("planning"), Agent: new("legion-open-planner"), Generation: new(int64(1)),
 		Session: new(session), StartedAt: new(started),
@@ -117,7 +111,6 @@ func putStep(t *testing.T, database *store.Store, issue, session string, started
 	}
 }
 
-// line is one line Write wrote, with the members the tests read.
 type line struct {
 	Record     string `json:"record"`
 	ID         any    `json:"id"`
@@ -169,10 +162,6 @@ func issuesOf(lines []line) []string {
 	return issues
 }
 
-// Each record of each issue of the named project is one line: the project's, every event of each
-// issue in seq order, each hand-off with its body as stored, and each run of a step. An issue with
-// no stage record, OPEN-2, is read like any other, each of its events once, so a count of the
-// issues finished counts it.
 func TestEachRecordOfANamedProjectIsOneLine(t *testing.T) {
 	_, lines, counts := write(t, newFixture(t), Options{Projects: []string{"OPEN"}})
 	var events []string
@@ -217,8 +206,6 @@ func TestEachRecordOfANamedProjectIsOneLine(t *testing.T) {
 	}
 }
 
-// A hand-off line holds the body as stored, where a reader finds what the stage waits for, and comes
-// after the issue's events and before its step runs.
 func TestAHandOffIsPrintedWholeBetweenTheEventsAndTheSteps(t *testing.T) {
 	out, _, _ := write(t, newFixture(t), Options{Projects: []string{"OPEN"}})
 	want := `{"record":"handoff","id":"` + openHandoff + `","issue_key":"OPEN-1","phase":"architect","version":1,` +
@@ -233,9 +220,6 @@ func TestAHandOffIsPrintedWholeBetweenTheEventsAndTheSteps(t *testing.T) {
 	}
 }
 
-// A hand-off the Legion daemon wrote as itself carries the session of the step it reports, its one
-// link to the worker's session, and its check_states_serial, as every hand-off read of the API
-// carries them; a hand-off whose row holds neither, OPEN-1's, carries neither member.
 func TestADaemonHandOffCarriesItsStepSessionAndCheckStatesSerial(t *testing.T) {
 	database := newFixture(t)
 	seed(t, database, `insert into handoffs (id, issue_key, phase, version, body, author, created_at, check_states_serial, step_session)
@@ -249,9 +233,6 @@ func TestADaemonHandOffCarriesItsStepSessionAndCheckStatesSerial(t *testing.T) {
 	}
 }
 
-// Since keeps the issues updated at or after it: OPEN-3, last updated in November and with no
-// hand-off or run since, drops out with all its events, and the others keep all of theirs, the
-// older ones too.
 func TestSinceKeepsTheIssuesUpdatedSinceAndAllTheirEvents(t *testing.T) {
 	_, lines, _ := write(t, newFixture(t), Options{Projects: []string{"OPEN"}, Since: time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)})
 	if got := issuesOf(lines); !slices.Equal(got, []string{"OPEN-1", "OPEN-2"}) {
@@ -259,7 +240,6 @@ func TestSinceKeepsTheIssuesUpdatedSinceAndAllTheirEvents(t *testing.T) {
 	}
 }
 
-// The cut falls between OPEN-1's first event, at 08:00, and its second, at 08:10.
 func TestSinceKeepsTheEventsOfAKeptIssueFromBeforeIt(t *testing.T) {
 	_, lines, _ := write(t, newFixture(t), Options{Projects: []string{"OPEN"}, Since: time.Date(2026, 12, 17, 8, 5, 0, 0, time.UTC)})
 	var events []string
@@ -274,10 +254,6 @@ func TestSinceKeepsTheEventsOfAKeptIssueFromBeforeIt(t *testing.T) {
 	}
 }
 
-// Since also keeps an issue no event updated since it that has a write of a run of a step, or a
-// hand-off, at or after it: a run's write appends no event and so updates no issue. A run's write
-// counts from when it was made, whatever start it states. OPEN-3, last updated in November, is kept
-// with all its records; a run written before the cut keeps it out.
 func TestSinceKeepsAnIssueWithARunOrAHandOffSinceIt(t *testing.T) {
 	november, december := time.Date(2026, 11, 2, 9, 0, 0, 0, time.UTC), time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
 	for _, test := range []struct {
@@ -318,8 +294,6 @@ func TestSinceKeepsAnIssueWithARunOrAHandOffSinceIt(t *testing.T) {
 	}
 }
 
-// With no project named, the read takes every public project and no private one: SHUT's issue is
-// read only for a caller that names SHUT, and then with its visibility, private.
 func TestAPrivateProjectIsReadOnlyWhenNamed(t *testing.T) {
 	database := newFixture(t)
 	_, every, _ := write(t, database, Options{})
@@ -343,9 +317,72 @@ func TestAPrivateProjectIsReadOnlyWhenNamed(t *testing.T) {
 	}
 }
 
-// An edited comment's and an edited issue message's own events carry the time their author last
-// replaced the body, as every read of the event log gives them (refs.MarkEventPayload), beside the
-// body the event was written with.
+func TestAnEventNamesNoPrivateProjectTheReadDoesNotName(t *testing.T) {
+	t.Parallel()
+	database := newFixture(t)
+	stored := map[int]string{
+		3: `{"key":"OPEN-2","status":"done","reason":"private words","cause":{"kind":"status","issue":"SHUT-1"}}`,
+		4: `{"key":"OPEN-2","status":"todo","reason":"public words","cause":{"kind":"status","issue":"MORE-1"}}`,
+		5: `{"key":"OPEN-2","status":"todo","reason":"its own words","parent":"SHUT-1","needs":["SHUT-1","MORE-1"]}`,
+		6: `{"child_key":"SHUT-1","from":"todo","to":"done"}`,
+		7: `{"child_key":"MORE-1","from":"todo","to":"done"}`,
+		8: `{"id":"` + standingComment + `","body":"See it.","reply_block":{"node":"comment/x/block/y","text":"quoted","quote":"quo"}}`,
+	}
+	types := map[int]string{3: "issue.closed", 4: "issue.updated", 5: "issue.updated", 6: "child.status", 7: "child.status", 8: "comment.created"}
+	hidden := maps.Clone(stored)
+	hidden[3] = `{"key":"OPEN-2","status":"done"}`
+	hidden[5] = `{"key":"OPEN-2","status":"todo","reason":"its own words","parent":null,"needs":["MORE-1"]}`
+	delete(hidden, 6)
+	hidden[8] = `{"id":"` + standingComment + `","body":"See it.","reply_block":{"node":"comment/x/block/y","text":""}}`
+	seed(t, database, `insert into projects (key, name, default_assignee) values ('MORE', 'More', 'alice')`)
+	for seq, payload := range stored {
+		seed(t, database, `insert into events (issue_key, seq, type, actor, payload, notify, created_at)
+			values ('OPEN-2', `+strconv.Itoa(seq)+`, '`+types[seq]+`', '{"kind":"user","id":"alice"}', '`+payload+`', false, '2026-12-17T14:00:00Z')`)
+	}
+	for _, read := range []struct {
+		name     string
+		projects []string
+		want     map[int]string
+		counts   Counts
+	}{
+		{"with no project named", nil, hidden, Counts{Projects: 2, Issues: 3, Events: 11, Handoffs: 1, Steps: 1}},
+		{"with the public project named", []string{"OPEN"}, hidden, Counts{Projects: 1, Issues: 3, Events: 11, Handoffs: 1, Steps: 1}},
+		{"with both projects named", []string{"OPEN", "SHUT"}, stored, Counts{Projects: 2, Issues: 4, Events: 13, Handoffs: 2, Steps: 1}},
+	} {
+		t.Run(read.name, func(t *testing.T) {
+			out, _, counts := write(t, database, Options{Projects: read.projects})
+			got := map[int]any{}
+			for text := range strings.Lines(out) {
+				var event struct {
+					IssueKey string `json:"issue_key"`
+					Seq      int    `json:"seq"`
+					Payload  any    `json:"payload"`
+				}
+				if err := json.Unmarshal([]byte(text), &event); err != nil {
+					t.Fatalf("line %q is not JSON: %v", text, err)
+				}
+				if event.IssueKey == "OPEN-2" && event.Seq > 2 {
+					got[event.Seq] = event.Payload
+				}
+			}
+			want := map[int]any{}
+			for seq, payload := range read.want {
+				var decoded any
+				if err := json.Unmarshal([]byte(payload), &decoded); err != nil {
+					t.Fatal(err)
+				}
+				want[seq] = decoded
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("OPEN-2's events from 3 on have the payloads\n%v\nwant\n%v", got, want)
+			}
+			if counts != read.counts {
+				t.Errorf("counts %+v, want %+v", counts, read.counts)
+			}
+		})
+	}
+}
+
 func TestAnEditedPostsEventsCarryItsLastEdit(t *testing.T) {
 	database := newFixture(t)
 	lastEdit := time.Date(2026, 12, 17, 11, 0, 0, 0, time.UTC)
@@ -385,9 +422,6 @@ func TestAnEditedPostsEventsCarryItsLastEdit(t *testing.T) {
 	}
 }
 
-// A deleted comment's and a deleted issue message's own events carry none of their words and carry
-// the mark of the delete, as every read of the event log gives them (refs.MarkEventPayload); an
-// event of a comment that stands is printed as stored.
 func TestADeletedPostsWordsAreInNoLine(t *testing.T) {
 	database := newFixture(t)
 	seed(t, database,
@@ -433,7 +467,6 @@ func TestADeletedPostsWordsAreInNoLine(t *testing.T) {
 	}
 }
 
-// A key no project holds is refused before a line is written.
 func TestAnUnknownProjectIsRefused(t *testing.T) {
 	var out bytes.Buffer
 	_, err := Write(context.Background(), newFixture(t), Options{Projects: []string{"OPEN", "NONE"}}, &out)
@@ -445,7 +478,6 @@ func TestAnUnknownProjectIsRefused(t *testing.T) {
 	}
 }
 
-// The same records give the same bytes: a second read writes what the first wrote.
 func TestASecondReadWritesTheSameBytes(t *testing.T) {
 	database := newFixture(t)
 	first, _, _ := write(t, database, Options{Projects: []string{"OPEN", "SHUT"}})

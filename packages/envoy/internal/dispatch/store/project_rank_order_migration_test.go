@@ -2,14 +2,15 @@ package store
 
 import (
 	"context"
-	"errors"
 	"maps"
 	"slices"
 	"testing"
 	"testing/fstest"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgerrcode"
+
+	"github.com/sjawhar/envoy/internal/pgmigrate"
 )
 
 // The three migrations of a project's delivery-rank setting: the table project_rank_orders
@@ -36,6 +37,7 @@ var (
 		"migrations/20261212070554_delivery_rank_setting_trigger.up.sql",
 		"migrations/20261212070554_delivery_rank_setting_trigger.down.sql",
 	}
+	readRoleColumnsFiles = []string{"migrations/" + readerGrantFile}
 )
 
 // oneBoardOrderDown is the rollback script of oneBoardOrderVersion, which an operator runs by hand.
@@ -58,21 +60,15 @@ const rankOrderFirstText = "-- 20261201141645_project_rank_order.up.sql — the 
 	"  add column rank_order text\n" +
 	"  check (rank_order in ('priority_first', 'board_rank_alone'));\n"
 
-// openBeforeTheRankOrderSetting returns a store on a database of the test's own as a release that
-// does not hold this tree's migrations of the setting left it. It applies every embedded migration
-// but the carry's, the widening's and the delivery-rank setting trigger's
-// (rankRevisionSettingFiles), which need the table, and, of rankOrderVersion, either none (first
-// false), as production holds it, having never run that version though it ran versions after it,
-// or the first text (first true, rankOrderFirstText), as a database that ran the column holds it.
-// A test writes the rows that release wrote, then calls Migrate, as the next release's boot does.
-// The store is a clone of the template at the version before rankOrderVersion
-// (openMigratedTestStore), to which it applies that set. It fails t when the embedded set holds
-// no file of the migrations to leave out or replace, since a set made from it would not be the
-// one that release ran.
 func openBeforeTheRankOrderSetting(t *testing.T, first bool) *Store {
 	t.Helper()
-	set := migrationsThrough(t, latestVersion)
-	later := slices.Concat(rankOrderCarryFiles, oneBoardOrderFiles, rankRevisionSettingFiles)
+	set := migrationsThrough(t, readerGrantVersion)
+	for name, file := range set {
+		if pgmigrate.IsBaselineText(string(file.Data)) {
+			delete(set, name)
+		}
+	}
+	later := slices.Concat(rankOrderCarryFiles, oneBoardOrderFiles, rankRevisionSettingFiles, readRoleColumnsFiles)
 	every := slices.Concat(rankOrderFiles, later)
 	for _, name := range every {
 		if set[name] == nil {
@@ -156,9 +152,8 @@ func storeRankOrder(database *Store, project, value string) error {
 // requireRankOrderRefused fails t unless err is the refusal of project_rank_orders' check.
 func requireRankOrderRefused(t *testing.T, err error, what string) {
 	t.Helper()
-	var refusal *pgconn.PgError
-	if !errors.As(err, &refusal) || refusal.Code != "23514" || refusal.ConstraintName != "project_rank_orders_rank_order_check" {
-		t.Fatalf("%s: %v, want SQLSTATE 23514 from project_rank_orders_rank_order_check", what, err)
+	if refusal := ReadSQLState(err); !refusal.Is(pgerrcode.CheckViolation) || refusal.PgError().ConstraintName != "project_rank_orders_rank_order_check" {
+		t.Fatalf("%s: %v, want SQLSTATE %s from project_rank_orders_rank_order_check", what, err, pgerrcode.CheckViolation)
 	}
 }
 
@@ -268,8 +263,8 @@ func requireRankOrderTableShape(t *testing.T, database *Store, widened bool) {
 		}
 	}
 	for _, value := range refused {
-		if err := insert(value); !isSQLState(err, "23514") {
-			t.Errorf("project_rank_orders answered rank_order %q with %v, want its check to refuse it (SQLSTATE 23514)", value, err)
+		if err := insert(value); !ReadSQLState(err).Is(pgerrcode.CheckViolation) {
+			t.Errorf("project_rank_orders answered rank_order %q with %v, want its check to refuse it (SQLSTATE %s)", value, err, pgerrcode.CheckViolation)
 		}
 	}
 }
@@ -338,7 +333,7 @@ func TestTheProjectRankOrderMigrationsRunBesideAnExclusiveLockOnProjects(t *test
 	bounded, cancel := context.WithTimeout(ctx, deadline)
 	defer cancel()
 	started := time.Now()
-	if err := database.Migrate(bounded); err != nil {
+	if err := database.MigrateThrough(bounded, readerGrantVersion); err != nil {
 		t.Fatalf("migrate while session %d holds projects in EXCLUSIVE mode, within %s: %v", holder, deadline, err)
 	}
 	t.Logf("Migrate applied the three migrations of the setting in %s while session %d held projects in EXCLUSIVE mode", time.Since(started), holder)
@@ -391,7 +386,7 @@ func TestTheProjectRankOrderCarryKeepsEachSettingTheColumnHolds(t *testing.T) {
 	}
 	before := projectRowsAsStored(t, database)
 
-	if err := database.Migrate(ctx); err != nil {
+	if err := database.MigrateThrough(ctx, readerGrantVersion); err != nil {
 		t.Fatalf("migrate the database as the next release's boot does: %v", err)
 	}
 	requireRankOrderTableShape(t, database, true)

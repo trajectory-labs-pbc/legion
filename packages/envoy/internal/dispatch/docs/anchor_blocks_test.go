@@ -17,58 +17,41 @@ func TestBackfillAnchorBlocksPinsResolvableLegacyRowsOnce(t *testing.T) {
 	t.Parallel()
 	service, artifactID := newTestService(t)
 	seedServiceText(t, service, artifactID, "Introduction.\n\nTarget passage.\n")
-	askID := insertAnchoredAsk(t, service, artifactID, "Target passage")
 	commentID := insertAnchoredComment(t, service, artifactID, "Target passage")
 
 	first, err := service.BackfillAnchorBlocks(context.Background())
 	if err != nil {
 		t.Fatalf("backfill anchor blocks: %v", err)
 	}
-	if first.Asks != 1 || first.Comments != 1 || first.Skipped != 0 {
-		t.Fatalf("first backfill = %#v, want both rows updated", first)
+	if first.Comments != 1 || first.Skipped != 0 {
+		t.Fatalf("first backfill = %#v, want the comment updated", first)
 	}
 
 	wantBlockID, err := service.BlockForQuote(context.Background(), artifactID, "Target passage")
 	if err != nil {
 		t.Fatalf("resolve target block: %v", err)
 	}
-	for _, row := range []struct {
-		id    string
-		table string
-	}{{askID, "asks"}, {commentID, "comments"}} {
-		var encoded []byte
-		if err := service.store.Pool.QueryRow(context.Background(), "select anchor from "+row.table+" where id = $1", row.id).Scan(&encoded); err != nil {
-			t.Fatalf("load %s anchor: %v", row.table, err)
-		}
-		var anchor model.Anchor
-		if err := json.Unmarshal(encoded, &anchor); err != nil {
-			t.Fatalf("decode %s anchor: %v", row.table, err)
-		}
-		if anchor.BlockID == nil || *anchor.BlockID != wantBlockID {
-			t.Fatalf("%s block_id = %v, want %q", row.table, anchor.BlockID, wantBlockID)
-		}
+	var encoded []byte
+	if err := service.store.Pool.QueryRow(context.Background(), "select anchor from comments where id = $1", commentID).Scan(&encoded); err != nil {
+		t.Fatalf("load the comment's anchor: %v", err)
+	}
+	var anchor model.Anchor
+	if err := json.Unmarshal(encoded, &anchor); err != nil {
+		t.Fatalf("decode the comment's anchor: %v", err)
+	}
+	if anchor.BlockID == nil || *anchor.BlockID != wantBlockID {
+		t.Fatalf("the comment's block_id = %v, want %q", anchor.BlockID, wantBlockID)
 	}
 
 	second, err := service.BackfillAnchorBlocks(context.Background())
 	if err != nil {
 		t.Fatalf("repeat backfill anchor blocks: %v", err)
 	}
-	if second.Asks != 0 || second.Comments != 0 || second.Skipped != 0 {
+	if second.Comments != 0 || second.Skipped != 0 {
 		t.Fatalf("second backfill = %#v, want idempotent no-op", second)
 	}
 }
 
-// A settlement's anchor refresh owns two fields of an anchor, the quote and the orphan flag. It
-// reads each open row's anchor and writes it back, so a write of the whole column erases whatever
-// another writer put in that anchor after the refresh read it - here the block id the one-time
-// BackfillAnchorBlocks repair pins. The advisory lock holds the settlement in its update of the
-// asks, after it read the rows and before it updates the comments.
-//
-// Both writers take the row's owner lock - the settlement through its version write
-// (lockArtifactOwner), the backfill through refs.LockItemOwner - so the interleaving cannot happen
-// and the backfill parks on that lock until the settlement commits. What the test proves is that
-// they serialise on the owner and that both writes stand: the refresh clears the orphan flag, the
-// backfill pins the block, and the row carries both at the end.
 func TestAnchorRefreshAndBackfillSerialiseOnTheRowsOwner(t *testing.T) {
 	t.Parallel()
 	const holdKey = int64(4815162342)
@@ -78,9 +61,6 @@ func TestAnchorRefreshAndBackfillSerialiseOnTheRowsOwner(t *testing.T) {
 	askID := insertAnchoredAsk(t, service, artifactID, "Other passage")
 	commentID := insertAnchoredComment(t, service, artifactID, "Target passage")
 
-	// Both rows are stale: their marks are live but their anchors say orphaned, so the refresh
-	// has a reason to write each one. The ask's block is already pinned, which is what keeps the
-	// backfill off the row the settlement locks first.
 	if _, err := service.store.Pool.Exec(context.Background(), `
 		update asks
 		set anchor = jsonb_set(jsonb_set(anchor, '{orphaned}', to_jsonb(true)), '{block_id}', to_jsonb('already-pinned'::text), true)
@@ -121,8 +101,6 @@ func TestAnchorRefreshAndBackfillSerialiseOnTheRowsOwner(t *testing.T) {
 		_, _ = service.store.Pool.Exec(context.Background(), `drop function if exists dispatch_test_hold_anchor_refresh()`)
 	})
 
-	// A content change is what makes the settlement write a version, and a version write is what
-	// refreshes the anchors.
 	editLiveTree(t, service, artifactID, replaceRun("Introduction.", "Intro."))
 	settleCtx := testwait.Context(t)
 	if err := service.waitForPendingUpdates(settleCtx, artifactID); err != nil {
@@ -152,10 +130,6 @@ func TestAnchorRefreshAndBackfillSerialiseOnTheRowsOwner(t *testing.T) {
 	}()
 	waitForHeldAnchorRefresh(t, service, holdKey, settled)
 
-	// The backfill runs beside the held settlement, in a goroutine: it takes the comment's owner
-	// lock, which the settlement's version write holds (lockArtifactOwner, refs.LockItemOwner), so
-	// it parks there until the settlement commits. Its own wait is the proof, read off pg_locks
-	// rather than off a clock.
 	backfilled := make(chan backfillResult, 1)
 	go func() {
 		report, err := service.BackfillAnchorBlocks(context.Background())
@@ -173,7 +147,7 @@ func TestAnchorRefreshAndBackfillSerialiseOnTheRowsOwner(t *testing.T) {
 		t.Fatalf("backfill anchor blocks after the settlement: %v", result.err)
 	}
 	backfill := result.report
-	if backfill.Asks != 0 || backfill.Comments != 1 {
+	if backfill.Comments != 1 {
 		t.Fatalf("backfill after the settlement = %#v, want the comment alone", backfill)
 	}
 
@@ -193,11 +167,6 @@ func TestAnchorRefreshAndBackfillSerialiseOnTheRowsOwner(t *testing.T) {
 	}
 }
 
-// waitForHeldAnchorRefresh returns once the settlement is inside its anchor refresh, waiting on
-// the advisory lock the test holds. The lock's own wait queue is the settlement's observable
-// position; nothing here assumes how long a step takes. A closed settled means settleRoom
-// returned, which it cannot do while the test's lock holds it in the refresh, so the test fails
-// at once.
 func waitForHeldAnchorRefresh(t *testing.T, service *Service, key int64, settled <-chan struct{}) {
 	t.Helper()
 	testwait.Until(t, fmt.Sprintf("the settlement to reach its anchor refresh: a transaction waiting on the test's advisory lock %d", key), func() (int, bool) {
@@ -219,18 +188,11 @@ func waitForHeldAnchorRefresh(t *testing.T, service *Service, key int64, settled
 	})
 }
 
-// backfillResult is what a BackfillAnchorBlocks run on a goroutine of its own returned.
 type backfillResult struct {
 	report AnchorBlockBackfill
 	err    error
 }
 
-// waitForHeldOwnerLock returns once a transaction is waiting on owner's lock, which is where a
-// writer that takes it parks while another transaction holds it (store.LockOwner). The lock's own
-// wait queue is that writer's observable position, read as waitForHeldAnchorRefresh reads the
-// test's own key, so nothing here waits a fixed length for a step to happen. A value on returned
-// means the call under test returned before it waited on the lock, so the test fails at once with
-// that value.
 func waitForHeldOwnerLock[T any](t *testing.T, service *Service, owner store.Owner, returned <-chan T) {
 	t.Helper()
 	testwait.Until(t, fmt.Sprintf("a transaction to wait on %s %s's owner lock", owner.Kind, owner.Key), func() (int, bool) {

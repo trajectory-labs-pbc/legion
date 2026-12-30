@@ -3,7 +3,6 @@ package docs
 import (
 	"context"
 	"fmt"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -14,11 +13,6 @@ import (
 	"github.com/sjawhar/envoy/internal/dispatch/store"
 )
 
-// A block pasted in the browser keeps its source's id until a settlement stamps a new one, so the
-// live document can hold one id twice. Version 1 holds "Foo." twice, indexed as rows p1 and p2.
-// The live document holds p1, a paste of it that kept the id p1, and p2; in the edited case the
-// paste's text is "Bar.". refs.PlanBlocks indexes only the first holder of an id, so the
-// version's two "Foo." blocks take p1 and p2, each once.
 func TestClosedVersionBlocksCountsOnlyTheFirstHolderOfAnID(t *testing.T) {
 	t.Parallel()
 	for name, pasted := range map[string]string{"paste": "Foo.", "edited paste": "Bar."} {
@@ -31,7 +25,7 @@ func TestClosedVersionBlocksCountsOnlyTheFirstHolderOfAnID(t *testing.T) {
 			}
 			sum := refs.BlockTextSum(live[liveBlocks[0].From:liveBlocks[0].To])
 			indexed := []indexedBlock{{id: "p1", typ: "paragraph", sum: sum}, {id: "p2", typ: "paragraph", sum: sum}}
-			markdown, blocks, err := closedVersionBlocks("Foo.\n\nFoo.\n", live, liveBlocks, indexed)
+			markdown, blocks, err := closedVersionBlocks("Foo.\n\nFoo.\n", live, blockOffsetsOf(liveBlocks), indexed)
 			if err != nil {
 				t.Fatalf("match the version's blocks: %v", err)
 			}
@@ -49,11 +43,7 @@ func TestClosedVersionBlocksCountsOnlyTheFirstHolderOfAnID(t *testing.T) {
 	}
 }
 
-// heldBlocksOf is the rendering the window arm writes document artifactID's windows from while
-// its live text is ahead of its latest version (heldVersionBlocks), read as windowDocument reads
-// it: the live document as the server serves it, then, under the document's owner row, the latest
-// version's stored markdown and the index's rows.
-func heldBlocksOf(t *testing.T, service *Service, artifactID string) (string, []model.ArtifactBlock) {
+func heldBlocksOf(t *testing.T, service *Service, artifactID string) (string, []pmdoc.BlockOffset) {
 	t.Helper()
 	ctx := context.Background()
 	live, liveBlocks, err := service.TextWithBlocks(ctx, artifactID)
@@ -78,7 +68,7 @@ func heldBlocksOf(t *testing.T, service *Service, artifactID string) (string, []
 	if live == stored {
 		t.Fatalf("the live text of %s is its latest version's, want it ahead: %q", artifactID, live)
 	}
-	markdown, blocks, err := heldVersionBlocks(ctx, nil, tx, artifactID, stored, live, liveBlocks,
+	markdown, blocks, err := heldVersionBlocks(ctx, nil, tx, artifactID, stored, live, blockOffsetsOf(liveBlocks),
 		"test: cannot read back a document version")
 	if err != nil {
 		t.Fatalf("render the latest version of %s: %v", artifactID, err)
@@ -86,9 +76,7 @@ func heldBlocksOf(t *testing.T, service *Service, artifactID string) (string, []
 	return markdown, blocks
 }
 
-// heldParagraphs is the id and the text, as markdown holds it, of each paragraph of blocks, in
-// order.
-func heldParagraphs(markdown string, blocks []model.ArtifactBlock) (ids, texts []string) {
+func heldParagraphs(markdown string, blocks []pmdoc.BlockOffset) (ids, texts []string) {
 	for _, block := range blocks {
 		if block.Type == "paragraph" {
 			ids = append(ids, block.ID)
@@ -98,45 +86,31 @@ func heldParagraphs(markdown string, blocks []model.ArtifactBlock) (ids, texts [
 	return ids, texts
 }
 
-// paragraphNode is a paragraph of a document tree, with block id id and text body.
 func paragraphNode(id, body string) *pmdoc.Node {
 	return &pmdoc.Node{Type: "paragraph", Attrs: pmdoc.Attrs{BlockID: pmdoc.Some(id)}, Children: []*pmdoc.Node{{Type: "text", Text: body}}}
 }
 
-// closedSpec is a spec whose paragraph cites CORE-2, beside an ask block no settlement has indexed.
 const closedSpec = "Ship it after dispatch://CORE-2.\n\n:::ask{#region urgency=\"med\" multiple=\"false\"}\nWhich region?\n:::\n"
 
-// While another build serves (serveTwoBuilds), an issue's close, its final sweep and the repair
-// write ask blocks' states into the issue's documents and write no version, so such a document is
-// live ahead of its latest version until the settlement that saves those states writes the next
-// one. Meanwhile its windows are written from that version's own rendering (windowDocument), and a
-// version behind only in ask states is matched whole: every block of it takes the id the live
-// document gives it, an untyped block included, and the ask block holds the version's text of it,
-// not the state the sweep wrote.
 func TestHeldVersionBlocksMatchesEveryBlockOfAVersionBehindOnlyInAskStates(t *testing.T) {
 	t.Parallel()
 	database, service := blockIndexService(t)
-	serveTwoBuilds(t, database)
 	ctx := context.Background()
 	spec := createOwedDocument(t, database, service, "CORE-1", "", "spec", closedSpec, "")
+	settleCurrentGeneration(t, service, spec)
+	closer := model.Actor{Kind: "user", ID: "carol"}
+	region := blockAskOn(t, service, spec, "region")
 	if _, err := database.Pool.Exec(ctx, `update issues set closed_at = now() where key = 'CORE-1'`); err != nil {
 		t.Fatalf("close CORE-1: %v", err)
 	}
-	// The close's final sweep, as the repair runs it, under the issue's owner lock: it writes resolved
-	// the ask block no settlement has indexed.
-	var marked []BlockRef
-	if err := joinedWrite(service, func(ctx context.Context) (err error) {
+	if err := joinedWrite(service, func(ctx context.Context) error {
 		tx, _ := txFromContext(ctx)
 		if err := store.LockOwner(ctx, tx, store.IssueOwner("CORE-1")); err != nil {
 			return fmt.Errorf("lock the issue: %w", err)
 		}
-		marked, err = service.WriteIssueAskStates(ctx, "CORE-1", nil, model.Actor{Kind: "user", ID: "carol"}, true)
-		return err
+		return service.WriteIssueAskStates(ctx, "CORE-1", []model.Ask{withdrawnAsk(region, closer)}, closer, true)
 	}); err != nil {
 		t.Fatalf("write the closed issue's ask states: %v", err)
-	}
-	if want := []BlockRef{{ArtifactID: spec, BlockID: "region"}}; !reflect.DeepEqual(marked, want) {
-		t.Fatalf("the sweep marked %+v, want %+v", marked, want)
 	}
 	closeDocumentRoom(t, service, spec)
 	live, liveBlocks, err := service.TextWithBlocks(ctx, spec)
@@ -155,25 +129,20 @@ func TestHeldVersionBlocksMatchesEveryBlockOfAVersionBehindOnlyInAskStates(t *te
 	for _, block := range liveBlocks {
 		liveIDs[block.ID] = true
 	}
-	var region string
+	var held string
 	for _, block := range blocks {
 		if !liveIDs[block.ID] {
 			t.Fatalf("the version's block %s is under no live block's id: %#v", block.ID, liveBlocks)
 		}
 		if block.ID == "region" {
-			region = markdown[block.From:block.To]
+			held = markdown[block.From:block.To]
 		}
 	}
-	if !strings.Contains(region, "Which region?") || strings.Contains(region, `state="resolved"`) {
-		t.Fatalf("the ask block holds %q, want version 1's text of it, with no resolved state", region)
+	if !strings.Contains(held, "Which region?") || strings.Contains(held, `state="resolved"`) {
+		t.Fatalf("the ask block holds %q, want version 1's text of it, with no resolved state", held)
 	}
 }
 
-// A block an edit changed keeps its row, with the version's text. Version 1 holds two untyped
-// paragraphs, indexed at version 1. An edit no settlement has versioned yet then changes the
-// plain paragraph's text: the same block, with new text. The version's rendering gives each
-// paragraph the id of the row that holds version 1's text of it, so the edited paragraph keeps
-// its id with version 1's text, and no block holds the edit, which no version holds.
 func TestHeldVersionBlocksGivesAnEditedUntypedBlockItsRowWithTheVersionsText(t *testing.T) {
 	t.Parallel()
 	database, service := blockIndexService(t)
@@ -206,11 +175,6 @@ func TestHeldVersionBlocksGivesAnEditedUntypedBlockItsRowWithTheVersionsText(t *
 	}
 }
 
-// Identical paragraphs keep their own rows. Version 1 holds three "Same." paragraphs and an
-// "Other." one, indexed at version 1. An edit no settlement has versioned yet then inserts a new
-// "Same." paragraph after "Other.", before the third "Same.". Each paragraph of the version takes
-// the id of its own row, in version 1's order, and the inserted paragraph, which no version holds,
-// takes none.
 func TestHeldVersionBlocksGivesIdenticalParagraphsTheirOwnRows(t *testing.T) {
 	t.Parallel()
 	database, service := blockIndexService(t)
@@ -223,7 +187,7 @@ func TestHeldVersionBlocksGivesIdenticalParagraphsTheirOwnRows(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read the live document: %v", err)
 	}
-	held, _ := heldParagraphs(first, firstBlocks)
+	held, _ := heldParagraphs(first, blockOffsetsOf(firstBlocks))
 	if len(held) != 4 {
 		t.Fatalf("version 1's paragraphs %#v, want 4", firstBlocks)
 	}
@@ -244,7 +208,7 @@ func TestHeldVersionBlocksGivesIdenticalParagraphsTheirOwnRows(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read the live document: %v", err)
 	}
-	order, _ := heldParagraphs(live, liveBlocks)
+	order, _ := heldParagraphs(live, blockOffsetsOf(liveBlocks))
 	if want := []string{held[0], held[1], held[2], inserted, held[3]}; !slices.Equal(order, want) {
 		t.Fatalf("live paragraphs %v, want %v", order, want)
 	}
@@ -259,14 +223,6 @@ func TestHeldVersionBlocksGivesIdenticalParagraphsTheirOwnRows(t *testing.T) {
 	}
 }
 
-// With no row to name a block - a document none of whose blocks the index holds yet, as the
-// block index's deploy leaves one - a text held more than once is matched in order only when the
-// version and the live document hold the same number of copies of it. Otherwise no copy of it is
-// matched until a settlement versions them, so a copy typed since the version never takes an
-// original's id. Version 1 holds "Same." three times and "Other." once. In "counts differ" the
-// live document holds a fourth "Same.", typed before the version's third, and only "Other." is
-// matched. In "counts agree" a paragraph of new text is all that sets the live document apart,
-// and each paragraph of the version takes the id of its live copy, in order.
 func TestClosedVersionBlocksMatchesRepeatedTextWithNoRowOnlyWhenItsCountsAgree(t *testing.T) {
 	t.Parallel()
 	const stored = "Same.\n\nSame.\n\nOther.\n\nSame.\n"
@@ -299,7 +255,7 @@ func TestClosedVersionBlocksMatchesRepeatedTextWithNoRowOnlyWhenItsCountsAgree(t
 			if len(liveBlocks) != len(test.live) {
 				t.Fatalf("the live document renders blocks %#v, want %d", liveBlocks, len(test.live))
 			}
-			markdown, blocks, err := closedVersionBlocks(stored, live, liveBlocks, nil)
+			markdown, blocks, err := closedVersionBlocks(stored, live, blockOffsetsOf(liveBlocks), nil)
 			if err != nil {
 				t.Fatalf("match the version's blocks: %v", err)
 			}
@@ -311,20 +267,6 @@ func TestClosedVersionBlocksMatchesRepeatedTextWithNoRowOnlyWhenItsCountsAgree(t
 	}
 }
 
-// A version's blocks keep their rows when edits cross. Version 1 holds the paragraphs "Intro.",
-// "Moved.", "Same.", "Same.", "Retyped.", "Middle.", "Same." and "End.", indexed at version 1.
-// Edits no settlement has versioned yet then move "Moved." to the end, delete "Retyped." and type
-// in its place a paragraph of the same text under a new id, and type "Typed since the version."
-// under a new id after "Middle.". In mode rows the index holds version 1's rows; in mode deploy
-// it holds none, as migration 0121 leaves a database.
-//
-// In mode rows each paragraph of the version takes its own row's id with that row's text - the
-// moved paragraph, each "Same." and the deleted "Retyped." among them - and the retyped
-// paragraph, which no version holds under its id, takes none. In mode deploy text identity is all
-// there is: each paragraph of the version takes the id of the live paragraph holding its text,
-// the retyped one among them, and the moved paragraph, whose text is held once on each side, is
-// matched by that text across the blocks it moved past. In neither does the typed paragraph take
-// a block of the version.
 func TestHeldVersionBlocksMatchesAVersionAcrossCrossedEdits(t *testing.T) {
 	t.Parallel()
 	for _, mode := range []string{"rows", "deploy"} {
@@ -340,7 +282,7 @@ func TestHeldVersionBlocksMatchesAVersionAcrossCrossedEdits(t *testing.T) {
 			if err != nil {
 				t.Fatalf("read the live document: %v", err)
 			}
-			held, _ := heldParagraphs(first, firstBlocks)
+			held, _ := heldParagraphs(first, blockOffsetsOf(firstBlocks))
 			if len(held) != 8 {
 				t.Fatalf("version 1's paragraphs %#v, want 8", firstBlocks)
 			}
@@ -383,7 +325,6 @@ func TestHeldVersionBlocksMatchesAVersionAcrossCrossedEdits(t *testing.T) {
 			waitForLandedAppends(t, service, spec)
 			closeDocumentRoom(t, service, spec)
 			if mode == "deploy" {
-				// The document has no index at all, as migration 0121 leaves a database, and is owed.
 				for _, statement := range []string{
 					`delete from block_refs where artifact_id = $1`,
 					`delete from document_block_texts where artifact_id = $1`,
@@ -400,7 +341,7 @@ func TestHeldVersionBlocksMatchesAVersionAcrossCrossedEdits(t *testing.T) {
 			if err != nil {
 				t.Fatalf("read the live document: %v", err)
 			}
-			order, orderTexts := heldParagraphs(live, liveBlocks)
+			order, orderTexts := heldParagraphs(live, blockOffsetsOf(liveBlocks))
 			liveTexts := make(map[string]string, len(order))
 			for index, id := range order {
 				liveTexts[id] = orderTexts[index]

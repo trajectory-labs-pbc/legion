@@ -3,8 +3,9 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -12,16 +13,13 @@ import (
 
 	"github.com/sjawhar/envoy/consumernames"
 	"github.com/sjawhar/envoy/internal/bus"
-	"github.com/sjawhar/envoy/internal/clock"
+	"github.com/sjawhar/envoy/internal/bus/bustest"
 	"github.com/sjawhar/envoy/internal/contracts"
 	"github.com/sjawhar/envoy/internal/id"
 	"github.com/sjawhar/envoy/internal/testnats"
 	"github.com/sjawhar/envoy/internal/testwait"
 )
 
-// durableRig is a lone server with the stream, a listener client in the given naming mode with
-// options (an edge listener's, edgeGrant.connectOptions), the selection bucket with its sentinel
-// saying the cutover is done, and a plain connection.
 type durableRig struct {
 	uri     string
 	client  *bus.Client
@@ -39,48 +37,51 @@ func newDurableRig(t *testing.T, mode consumernames.Mode, options ...bus.Connect
 	t.Cleanup(client.Close)
 	conn := testnats.Connect(t, uri)
 	t.Cleanup(conn.Close)
-	if _, err := consumernames.CreateSessionBucket(context.Background(), conn, bus.ConnRequester{Conn: conn}, 1, consumernames.StoreState{Cutover: consumernames.CutoverDone, Boundary: 1}); err != nil {
+	if _, err := consumernames.CreateSessionBucket(testwait.Context(t), conn, bus.ConnRequester{Conn: conn}, 1, consumernames.StoreState{Cutover: consumernames.CutoverDone, Boundary: 1}); err != nil {
 		t.Fatal(err)
 	}
 	return &durableRig{uri: uri, client: client, conn: conn, durable: bus.ListenerDurable("durable-names-" + id.New())}
 }
 
-// bind binds the rig's durable as the listener's start and rebuild do, with a handler that acks
-// each message (bindWith).
 func (r *durableRig) bind(t *testing.T) *natsgo.Subscription {
 	t.Helper()
 	return r.bindWith(t, func(msg *natsgo.Msg) { _ = msg.Ack() })
 }
 
-// bindWith binds the rig's durable with handler as the listener's start and rebuild do, and waits
-// for the server to report it bound.
 func (r *durableRig) bindWith(t *testing.T, handler natsgo.MsgHandler) *natsgo.Subscription {
 	t.Helper()
-	sub, err := startListenerSubscription(t.Context(), r.client, r.durable, handler)
+	sub, err := startListenerSubscription(t.Context(), r.client, r.durable, handler, nil)
 	if err != nil {
 		t.Fatalf("bind %s: %v", r.durable, err)
 	}
 	t.Cleanup(func() { _ = sub.Unsubscribe() })
-	if err := awaitDurableBound(context.Background(), clock.Real(), r.client, r.durable, 25*time.Millisecond, 10*time.Second); err != nil {
-		t.Fatalf("wait for %s bound: %v", r.durable, err)
-	}
+	r.awaitBound(t)
 	return sub
 }
 
-// current is the durable's current as its record names it.
+func (r *durableRig) awaitBound(t *testing.T) {
+	t.Helper()
+	testwait.Until(t, "the server to report "+r.durable+" bound", func() (string, bool) {
+		info, err := listenerDurable(context.Background(), r.client, r.durable)
+		if err != nil || info == nil {
+			return fmt.Sprintf("read %v, %v", info, err), false
+		}
+		return fmt.Sprintf("%s push-bound %t", info.Name, info.PushBound), info.PushBound
+	})
+}
+
 func (r *durableRig) current(t *testing.T) string {
 	t.Helper()
-	record, _, err := r.client.SelectionStore().Read(context.Background(), consumernames.DurableKey(r.durable))
+	record, _, err := r.client.SelectionStore().Read(testwait.Context(t), consumernames.DurableKey(r.durable))
 	if err != nil {
 		t.Fatalf("read the record of %s: %v", r.durable, err)
 	}
 	return record.Current
 }
 
-// removeFromOutside deletes consumer name as the server's inactivity removal would.
 func (r *durableRig) removeFromOutside(t *testing.T, name string) {
 	t.Helper()
-	js, err := r.conn.JetStream()
+	js, err := r.conn.JetStream(testnats.MaxWait(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,66 +90,46 @@ func (r *durableRig) removeFromOutside(t *testing.T, name string) {
 	}
 }
 
-// rebuild runs the monitor's path for a durable its probe found gone: the probe, the create again
-// and the bound wait (rebuildListenerDependencies).
 func (r *durableRig) rebuild(t *testing.T) {
 	t.Helper()
-	probe := func() error { return durableProbe(context.Background(), r.client, r.durable) }
-	if err := rebuildListenerDependencies(context.Background(), r.client, nil, probe, r.durable, func(msg *natsgo.Msg) { _ = msg.Ack() }, nil); err != nil {
-		t.Fatalf("rebuild %s: %v", r.durable, err)
+	if info, err := listenerDurable(context.Background(), r.client, r.durable); err != nil || info != nil {
+		t.Fatalf("the probe's read of %s once it was removed = %v, %v; want no durable", r.durable, info, err)
 	}
+	r.bind(t)
 }
 
-// createSpy records the consumer names the server is asked to create on the stream.
-type createSpy struct {
-	mu      sync.Mutex
-	creates []string
-}
-
-func spyOnCreates(t *testing.T, uri string) (*createSpy, *natsgo.Conn) {
+func spyOnCreates(t *testing.T, uri string, publisher *natsgo.Conn) func() []string {
 	t.Helper()
 	conn := testnats.Connect(t, uri)
 	t.Cleanup(conn.Close)
-	spy := &createSpy{}
-	sub, err := conn.Subscribe("$JS.API.CONSUMER.>", func(msg *natsgo.Msg) {
-		tokens := strings.Split(msg.Subject, ".")
-		spy.mu.Lock()
-		defer spy.mu.Unlock()
-		switch {
-		case len(tokens) >= 6 && tokens[3] == "CREATE" && tokens[4] == bus.Stream:
-			spy.creates = append(spy.creates, tokens[5])
-		case len(tokens) >= 7 && tokens[3] == "DURABLE" && tokens[4] == "CREATE" && tokens[5] == bus.Stream:
-			spy.creates = append(spy.creates, tokens[6])
+	marker := "test.durable.create." + id.New()
+	heard := make(chan *natsgo.Msg, 128)
+	for _, subject := range []string{"$JS.API.CONSUMER.CREATE." + bus.Stream + ".>", "$JS.API.CONSUMER.DURABLE.CREATE." + bus.Stream + ".>", marker} {
+		if _, err := conn.ChanSubscribe(subject, heard); err != nil {
+			t.Fatalf("watch %s: %v", subject, err)
 		}
-	})
-	if err != nil {
+	}
+	if err := conn.FlushWithContext(testnats.Context(t)); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = sub.Unsubscribe() })
-	if err := conn.Flush(); err != nil {
-		t.Fatal(err)
+	return func() []string {
+		t.Helper()
+		if err := publisher.Publish(marker, nil); err != nil {
+			t.Fatalf("publish the create marker: %v", err)
+		}
+		var creates []string
+		for {
+			msg := testwait.Receive(t, "the marker after the durable create requests", heard)
+			if msg.Subject == marker {
+				return creates
+			}
+			_, name, _ := strings.Cut(msg.Subject, "."+bus.Stream+".")
+			name, _, _ = strings.Cut(name, ".")
+			creates = append(creates, name)
+		}
 	}
-	return spy, conn
 }
 
-// settled is every create name the spy heard, once the spy's own connection flushed and 50 ms more
-// passed for the server to route to the spy the creates other connections sent before the call. A
-// flush answers for the spy's connection alone, so a create routed later than that is not heard:
-// the tests that read the spy run alone, under no load from parallel tests, for that bound.
-func (s *createSpy) settled(t *testing.T, conn *natsgo.Conn) []string {
-	t.Helper()
-	if err := conn.Flush(); err != nil {
-		t.Fatal(err)
-	}
-	time.Sleep(50 * time.Millisecond)
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return append([]string(nil), s.creates...)
-}
-
-// createdTwice is the first name sent to create a second time with a consumer of it gone between,
-// which only a create after a delete or removal can be: nats.go sends the drift correction's update
-// as a create too, of a consumer that exists.
 func createdTwice(names []string, removed map[string]bool) string {
 	seen := map[string]bool{}
 	for _, name := range names {
@@ -160,57 +141,46 @@ func createdTwice(names []string, removed map[string]bool) string {
 	return ""
 }
 
-// TestNoConsumerNameIsCreatedTwice is the fixed-name spy for the listener's own durable: in the fresh
-// mode the start's bind and the monitor's rebuild after the server removed the durable create a fresh
-// <durable>~<random> each, and never the fixed name. Its control is the fixed mode's own rebuild, which
-// the spy sees create the fixed name again after its removal.
 func TestNoConsumerNameIsCreatedTwice(t *testing.T) {
-	// Not parallel: it holds a 50 ms wall-clock bound (createSpy.settled): the spy's callback must
-	// record every create the server answered within 50 ms of its flush, which the load of the
-	// parallel tests could make it miss.
-	t.Run("control: the fixed mode's rebuild", func(t *testing.T) {
-		r := newDurableRig(t, consumernames.ModeFixed)
-		spy, spyConn := spyOnCreates(t, r.uri)
-		r.bind(t)
-		r.removeFromOutside(t, r.durable)
+	t.Parallel()
+	if twice := createdTwice([]string{"removed", "other", "removed"}, map[string]bool{"removed": true}); twice != "removed" {
+		t.Fatalf("control: duplicate-create detection returned %q, want removed", twice)
+	}
+	if twice := createdTwice([]string{"retained", "retained", "fresh"}, map[string]bool{"fresh": true}); twice != "" {
+		t.Fatalf("control: duplicate-create detection returned %q for a name not removed", twice)
+	}
+	r := newDurableRig(t, consumernames.ModeFresh)
+	observed := spyOnCreates(t, r.uri, r.client.Connection())
+	r.bind(t)
+	removed := map[string]bool{}
+	for range 2 {
+		name := r.current(t)
+		if removed[name] {
+			t.Fatalf("the selection record reused removed name %s", name)
+		}
+		removed[name] = true
+		r.removeFromOutside(t, name)
 		r.rebuild(t)
-		if twice := createdTwice(spy.settled(t, spyConn), map[string]bool{r.durable: true}); twice != r.durable {
-			t.Fatalf("the spy saw %q created again after its removal; it cannot see the fixed mode's re-creation of %s", twice, r.durable)
+	}
+	creates := observed()
+	if twice := createdTwice(creates, removed); twice != "" {
+		t.Fatalf("the fresh mode created %s again after its removal: %v", twice, creates)
+	}
+	for _, name := range creates {
+		if !strings.HasPrefix(name, r.durable+"~") {
+			t.Fatalf("the fresh mode created %s, want only %s~<random> names: %v", name, r.durable, creates)
 		}
-	})
-	t.Run("the fresh mode", func(t *testing.T) {
-		r := newDurableRig(t, consumernames.ModeFresh)
-		spy, spyConn := spyOnCreates(t, r.uri)
-		r.bind(t)
-		removed := map[string]bool{}
-		for range 2 {
-			name := r.current(t)
-			removed[name] = true
-			r.removeFromOutside(t, name)
-			r.rebuild(t)
+	}
+	for name := range removed {
+		if !slices.Contains(creates, name) {
+			t.Fatalf("the spy heard %v, but missed the create for removed durable %s", creates, name)
 		}
-		creates := spy.settled(t, spyConn)
-		if twice := createdTwice(creates, removed); twice != "" {
-			t.Fatalf("the fresh mode created %s again after its removal: %v", twice, creates)
-		}
-		for _, name := range creates {
-			if name == r.durable || !strings.HasPrefix(name, r.durable+"~") {
-				t.Fatalf("the fresh mode created %s, want only %s~<random> names: %v", name, r.durable, creates)
-			}
-		}
-		if len(removed) != 2 || len(creates) < 3 {
-			t.Fatalf("the spy heard %v over %d removals: it heard too little to judge", creates, len(removed))
-		}
-	})
+	}
+	if name := r.current(t); removed[name] || !slices.Contains(creates, name) {
+		t.Fatalf("final durable %q must be newly created; removed %v, spy heard %v", name, removed, creates)
+	}
 }
 
-// TestAFreshDurableWithNoRecordIsCreatedAtDeliverPolicyNew: in the fresh mode a listener whose
-// durable has no record creates it at deliver policy new, as the fixed mode's create does
-// (ensureFixedDurable): a create happens only for a machine with no durable or one whose durable
-// was deleted, so every message the stream stored before it is one this listener never held, and
-// its handler never takes one. The first message the handler takes is the one stored after the
-// bind. The record saves the sequence after the stream's last at the reservation, the start a
-// recovery creates at, though the rig's cutover boundary is 1.
 func TestAFreshDurableWithNoRecordIsCreatedAtDeliverPolicyNew(t *testing.T) {
 	t.Parallel()
 	r := newDurableRig(t, consumernames.ModeFresh)
@@ -230,7 +200,7 @@ func TestAFreshDurableWithNoRecordIsCreatedAtDeliverPolicyNew(t *testing.T) {
 		}
 		_ = msg.Ack()
 	})
-	record, _, err := r.client.SelectionStore().Read(context.Background(), consumernames.DurableKey(r.durable))
+	record, _, err := r.client.SelectionStore().Read(testwait.Context(t), consumernames.DurableKey(r.durable))
 	if err != nil {
 		t.Fatalf("read the record of %s: %v", r.durable, err)
 	}
@@ -251,11 +221,6 @@ func TestAFreshDurableWithNoRecordIsCreatedAtDeliverPolicyNew(t *testing.T) {
 	}
 }
 
-// TestEveryReaderFindsTheCurrentName: after the durable was created again under a fresh name, every
-// reader of it (the start's check, the probe, the bound wait, /healthz's read through durableInfo)
-// reads the current its record names, and the session listing never takes it for a session. The
-// control is a reader of the fixed name, which finds nothing: a reader left on it would report the
-// durable gone.
 func TestEveryReaderFindsTheCurrentName(t *testing.T) {
 	t.Parallel()
 	r := newDurableRig(t, consumernames.ModeFresh)
@@ -268,30 +233,23 @@ func TestEveryReaderFindsTheCurrentName(t *testing.T) {
 		t.Fatalf("the rebuild selected %q after %q, want a fresh %s~<random>", current, first, r.durable)
 	}
 	ctx := context.Background()
-	// Control: the fixed name reads as no consumer.
 	if _, err := r.client.JS().ConsumerInfo(bus.Stream, r.durable); !errors.Is(err, natsgo.ErrConsumerNotFound) {
 		t.Fatalf("the fixed name %s read %v, want no consumer", r.durable, err)
 	}
-	if info, err := listenerDurable(t.Context(), r.client, r.durable); err != nil || info == nil || info.Name != current {
-		t.Fatalf("the start's check read %v, %v; want %s", info, err, current)
+	if info, err := listenerDurable(ctx, r.client, r.durable); err != nil || info == nil || info.Name != current || !info.PushBound {
+		t.Fatalf("the lease holder's read %v, %v; want %s, bound", info, err, current)
 	}
 	if info, err := durableInfo(ctx, r.client, r.durable); err != nil || info.Name != current {
 		t.Fatalf("durableInfo (/healthz's read) read %v, %v; want %s", info, err, current)
-	}
-	if err := durableProbe(ctx, r.client, r.durable); err != nil {
-		t.Fatalf("the probe of the bound current = %v, want nil", err)
-	}
-	if err := awaitDurableBound(ctx, clock.Real(), r.client, r.durable, 25*time.Millisecond, 5*time.Second); err != nil {
-		t.Fatalf("the bound wait = %v, want the current bound", err)
 	}
 	consumers, err := bus.ConnectSessionConsumers([]string{r.uri}, 0, nil, bus.WithConsumerNames(consumernames.ModeFresh))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(consumers.Close)
-	sets, err := consumers.SessionConsumerSets(ctx)
-	if err != nil {
-		t.Fatal(err)
+	sets, complete, err := consumers.SessionConsumerSets(ctx)
+	if err != nil || !complete {
+		t.Fatalf("list session consumer sets: complete=%t, err=%v", complete, err)
 	}
 	for sessionID, set := range sets {
 		for _, info := range set {
@@ -300,8 +258,6 @@ func TestEveryReaderFindsTheCurrentName(t *testing.T) {
 			}
 		}
 	}
-	// Control: a listing by envoy.logical alone holds the durable, so a sweep reading it would take
-	// the durable for a session and delete it.
 	var byLogical []string
 	for name := range r.client.JS().ConsumerNames(bus.Stream) {
 		info, err := r.client.JS().ConsumerInfo(bus.Stream, name)
@@ -312,4 +268,130 @@ func TestEveryReaderFindsTheCurrentName(t *testing.T) {
 	if !strings.Contains(" "+strings.Join(byLogical, " ")+" ", " "+current+" ") {
 		t.Fatalf("a listing by envoy.logical held %v, without the durable %s: the control cannot fail", byLogical, current)
 	}
+}
+
+func TestEachFreshBindWritesOneRecordOfItsJudgmentFromTheCurrentsRead(t *testing.T) {
+	t.Parallel()
+	ack := func(msg *natsgo.Msg) { _ = msg.Ack() }
+	startReceiver := func(t *testing.T, r *durableRig, bindings *bindEvidenceHolder) (*durableReceiver, <-chan struct{}) {
+		t.Helper()
+		receiver := newDurableReceiver(durableReceiverOptions{
+			client:    r.client,
+			consumer:  r.durable,
+			undecided: newUndecidedMessages(&firstReadiness{}),
+			handle:    func(_ context.Context, msg *natsgo.Msg) { ack(msg) },
+			refused:   func(err error) { t.Errorf("the receive loop refused the durable: %v", err) },
+			logger:    listenerRigLogger(t, "fresh bind receiver"),
+			timing:    testReceiveTiming(),
+			bindings:  bindings,
+		})
+		receiving := make(chan struct{})
+		receiver.Start(func(context.Context) []<-chan struct{} {
+			close(receiving)
+			return nil
+		})
+		t.Cleanup(func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			receiver.Stop(ctx)
+		})
+		return receiver, receiving
+	}
+	boundSubject := func(t *testing.T, r *durableRig, receiver *durableReceiver, current string) string {
+		t.Helper()
+		info := awaitDurableInfo(t, r.client, current, true)
+		if report := receiver.report(); !report.SubscriptionValid || report.Subject != info.Config.DeliverSubject {
+			t.Fatalf("receiver subject %q (valid %t), want the durable's subject %q", report.Subject, report.SubscriptionValid, info.Config.DeliverSubject)
+		}
+		return info.Config.DeliverSubject
+	}
+	heldByOld := func(t *testing.T, r *durableRig) (*bus.Client, string) {
+		t.Helper()
+		old, err := bus.ConnectOwningStream([]string{r.uri}, bus.WithConsumerNames(consumernames.ModeFresh))
+		if err != nil {
+			t.Fatalf("connect the old task: %v", err)
+		}
+		t.Cleanup(func() { bustest.Close(t, old) })
+		if _, err := startListenerSubscription(t.Context(), old, r.durable, ack, nil); err != nil {
+			t.Fatalf("bind the durable as the old task: %v", err)
+		}
+		return old, r.current(t)
+	}
+
+	t.Run("a first bind that created the current", func(t *testing.T) {
+		t.Parallel()
+		r := newDurableRig(t, consumernames.ModeFresh)
+		log, lines := newTestRelayLog(t)
+		holder := &bindEvidenceHolder{log: log}
+		start := serverNow(t, r.client)
+		holder.started(start)
+		from := serverNow(t, r.client)
+		receiver, receiving := startReceiver(t, r, holder)
+		testwait.Receive(t, "the receiver to start after creating the durable", receiving)
+		to := serverNow(t, r.client)
+		current := r.current(t)
+		if !strings.HasPrefix(current, r.durable+"~") {
+			t.Fatalf("the bind selected %q, want a fresh %s~<random>", current, r.durable)
+		}
+		binds := relayRecordsIn(lines.String(), relayEventBind, nil)
+		if len(binds) != 1 {
+			t.Fatalf("bind records %v, want one", binds)
+		}
+		requireBindRecord(t, log, binds[0], bindBranchNone, boundSubject(t, r, receiver, current), nil, start, from, to, bindReadStreamInfo)
+	})
+
+	t.Run("a first bind that found the current unbound", func(t *testing.T) {
+		t.Parallel()
+		r := newDurableRig(t, consumernames.ModeFresh)
+		old, current := heldByOld(t, r)
+		bustest.Close(t, old)
+		unbound := awaitDurableInfo(t, r.client, current, false)
+		log, lines := newTestRelayLog(t)
+		holder := &bindEvidenceHolder{log: log}
+		start := serverNow(t, r.client)
+		holder.started(start)
+		from := serverNow(t, r.client)
+		receiver, receiving := startReceiver(t, r, holder)
+		testwait.Receive(t, "the receiver to start on the unbound durable", receiving)
+		to := serverNow(t, r.client)
+		if again := r.current(t); again != current {
+			t.Fatalf("the bind selected %s, want the current %s it found", again, current)
+		}
+		binds := relayRecordsIn(lines.String(), relayEventBind, nil)
+		if len(binds) != 1 {
+			t.Fatalf("bind records %v, want one", binds)
+		}
+		requireBindRecord(t, log, binds[0], bindBranchNone, boundSubject(t, r, receiver, current), unbound, start, from, to, bindReadConsumerInfo)
+	})
+
+	t.Run("a bind that read a holder and bound once it let go", func(t *testing.T) {
+		t.Parallel()
+		r := newDurableRig(t, consumernames.ModeFresh)
+		old, current := heldByOld(t, r)
+		held := awaitDurableInfo(t, old, current, true)
+		log, lines := newTestRelayLog(t)
+		holder := &bindEvidenceHolder{log: log}
+		start := serverNow(t, r.client)
+		holder.started(start)
+		from := serverNow(t, r.client)
+		receiver, receiving := startReceiver(t, r, holder)
+		testwait.Until(t, "the receiver to wait on the old task's binding", func() (receiveState, bool) {
+			state := receiver.report().State
+			return state, state == receiveAwaitingBinding
+		})
+		to := serverNow(t, r.client)
+		if binds := relayRecordsIn(lines.String(), relayEventBind, nil); len(binds) != 0 {
+			t.Fatalf("waiting for the durable to become unbound wrote bind records %v", binds)
+		}
+		bustest.Close(t, old)
+		testwait.Receive(t, "the receiver to start after the old task released its binding", receiving)
+		binds := relayRecordsIn(lines.String(), relayEventBind, nil)
+		if len(binds) != 1 {
+			t.Fatalf("bind records %v, want one", binds)
+		}
+		requireBindRecord(t, log, binds[0], bindBranchHolder, boundSubject(t, r, receiver, current), held, start, from, to, bindReadConsumerInfo)
+		if evidence := holder.evidence(); evidence.branch() != bindBranchHolder {
+			t.Fatalf("the published evidence %+v judges otherwise than its record", evidence)
+		}
+	})
 }

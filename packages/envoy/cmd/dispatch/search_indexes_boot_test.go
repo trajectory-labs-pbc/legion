@@ -15,9 +15,6 @@ import (
 	"github.com/sjawhar/envoy/internal/dispatch/store/storetest"
 )
 
-// withoutSearchIndexesForBoot is a store at the head whose search indexes are dropped, as a
-// database that ran every migration and that no boot's build holds them in, which the clones of
-// storetest's template, built with them, are not.
 func withoutSearchIndexesForBoot(t *testing.T) *store.Store {
 	t.Helper()
 	database := storetest.Open(t)
@@ -31,7 +28,6 @@ func withoutSearchIndexesForBoot(t *testing.T) *store.Store {
 	return database
 }
 
-// requireBootSearchIndexesReady holds store.SearchIndexesReady to want.
 func requireBootSearchIndexesReady(t *testing.T, database *store.Store, want bool, when string) {
 	t.Helper()
 	ready, err := database.SearchIndexesReady(context.Background())
@@ -40,38 +36,25 @@ func requireBootSearchIndexesReady(t *testing.T, database *store.Store, want boo
 	}
 }
 
-// A boot on a search_items as small as every test's builds the search indexes before it serves
-// (buildSearchIndexesAtBoot): the process logs the build ahead of its listening line, starts no
-// background build, and once it is healthy every index is built. A boot that left them to the
-// background, as one does on a large table, would serve before the build and log the background
-// line instead.
+// If this test fails because it is brittle, delete it.
 func TestABootOnASmallSearchTableBuildsTheSearchIndexesBeforeItServes(t *testing.T) {
 	t.Parallel()
 	database := withoutSearchIndexesForBoot(t)
 	process := startDispatchProcessWith(t, database.Pool.Config().ConnString(), dispatchOptions{})
 	process.waitHealthy(t)
-	output := process.Output.String()
-	built := strings.Index(output, `msg="`+searchIndexesBeforeServingLine+`"`)
-	listening := strings.Index(output, process.listeningLine())
+	built := process.logIndex(logLine(searchIndexesBeforeServingLine))
+	listening := process.logIndex(process.listeningWant())
 	if built < 0 || listening < 0 || built > listening {
-		t.Fatalf("the boot's line %q is at %d of its output and its listening line at %d; want the build logged before the process listens:\n%s",
-			searchIndexesBeforeServingLine, built, listening, output)
+		t.Fatalf("the boot's line %q is line %d of its log and its listening line is line %d; want the build logged before the process listens:\n%s",
+			searchIndexesBeforeServingLine, built, listening, process.Output.String())
 	}
-	if lines := process.logLines(searchIndexesBackgroundLine); len(lines) != 0 {
-		t.Fatalf("a boot on a small table logged %q: %q; want the build before serving alone", searchIndexesBackgroundLine, lines)
+	if lines := process.linesMatching(logLine(searchIndexesBackgroundLine)); len(lines) != 0 {
+		t.Fatalf("a boot on a small table logged %q:\n%s\nwant the build before serving alone", searchIndexesBackgroundLine, rawLines(lines))
 	}
-	t.Log(process.logLines(searchIndexesBeforeServingLine)[0])
+	t.Log(process.linesMatching(logLine(searchIndexesBeforeServingLine))[0].Raw)
 	requireBootSearchIndexesReady(t, database, true, "once the process is healthy")
 }
 
-// A boot whose search_items reads as larger than searchIndexSyncLimit (the test hook
-// DISPATCH_TEST_SEARCH_INDEX_BACKGROUND, since no test can afford such a table) leaves the search
-// indexes to a background task and serves at once. The test holds the build's key on a session of
-// its own, as the backend of a process killed in mid-build holds it, so the task finds it held:
-// the process serves, logs that another session holds the key, and answers a search of the present
-// 200 from the indexes that are built, none, marked degraded indexes_building. Once the test lets
-// the key go, the task's next try, DISPATCH_TEST_SEARCH_INDEX_RETRY later, builds every index, and
-// the same search answers 200 unmarked.
 func TestABootOnALargeSearchTableBuildsTheSearchIndexesWhileItServes(t *testing.T) {
 	t.Parallel()
 	database := withoutSearchIndexesForBoot(t)
@@ -89,10 +72,10 @@ func TestABootOnALargeSearchTableBuildsTheSearchIndexesWhileItServes(t *testing.
 		"DISPATCH_TEST_SEARCH_INDEX_RETRY":      (200 * time.Millisecond).String(),
 	}})
 	process.waitHealthy(t)
-	if lines := process.logLines(searchIndexesBackgroundLine); len(lines) != 1 {
-		t.Fatalf("the boot logged %q %d times: %q; want once", searchIndexesBackgroundLine, len(lines), lines)
+	if lines := process.linesMatching(logLine(searchIndexesBackgroundLine)); len(lines) != 1 {
+		t.Fatalf("the boot logged %q %d times:\n%s\nwant once", searchIndexesBackgroundLine, len(lines), rawLines(lines))
 	}
-	process.waitForLog(t, 30*time.Second, `msg="dispatch: another session holds the search index build's advisory lock`)
+	process.waitForLoggedLine(t, 30*time.Second, logLineStarting("dispatch: another session holds the search index build's advisory lock"))
 	const search = "/api/v1/search?q=orrery&keywords_only=true"
 	answer := process.send(t, http.MethodGet, search, "", asUser(dispatchTestLogin))
 	var degraded struct{ Degraded string }
@@ -105,12 +88,111 @@ func TestABootOnALargeSearchTableBuildsTheSearchIndexesWhileItServes(t *testing.
 	if err := holder.QueryRow(ctx, "select pg_advisory_unlock($1)", store.SearchIndexLockKey).Scan(&freed); err != nil || !freed {
 		t.Fatalf("let the key go: %t, %v", freed, err)
 	}
-	process.waitForLog(t, 60*time.Second, `msg="dispatch: built the search indexes in the background`)
+	process.waitForLoggedLine(t, 60*time.Second, logLineStarting("dispatch: built the search indexes in the background"))
 	requireBootSearchIndexesReady(t, database, true, "once the background build logged its end")
 	answer = process.send(t, http.MethodGet, search, "", asUser(dispatchTestLogin))
 	degraded.Degraded = ""
 	_ = json.Unmarshal(answer.body, &degraded)
 	if answer.status != http.StatusOK || degraded.Degraded != "" {
 		t.Fatalf("GET %s after the background build answered %d %s; want 200 unmarked", search, answer.status, answer.body)
+	}
+}
+
+func TestABootWhoseRolesLackWorkerLeavesTheSearchIndexesToAWorkerProcess(t *testing.T) {
+	t.Parallel()
+	database := withoutSearchIndexesForBoot(t)
+	process := startDispatchProcessWith(t, database.Pool.Config().ConnString(), dispatchOptions{Env: map[string]string{
+		"DISPATCH_ROLES":                        "api,rooms",
+		"DISPATCH_TEST_SEARCH_INDEX_BACKGROUND": "1",
+	}})
+	process.waitHealthy(t)
+	if lines := process.linesMatching(logLine(searchIndexesWorkerBuildsLine)); len(lines) != 1 {
+		t.Fatalf("the boot logged %q %d times: %q; want once", searchIndexesWorkerBuildsLine, len(lines), rawLines(lines))
+	}
+	if lines := process.linesMatching(logLine(searchIndexesBackgroundLine)); len(lines) != 0 {
+		t.Fatalf("a process of roles api,rooms logged %q: %q; want a worker process named as the builder", searchIndexesBackgroundLine, rawLines(lines))
+	}
+	if jobs := process.linesMatching(logLine("dispatch: jobs")); len(jobs) != 1 || strings.Contains(jobs[0].Raw, "search index build") {
+		t.Fatalf("a process of roles api,rooms logged its jobs as %q; want one line without the search index build", rawLines(jobs))
+	}
+}
+
+const presentSearch = "/api/v1/search?q=orrery&keywords_only=true"
+
+func requireNoSearchIndexBuildLogged(t *testing.T, process *dispatchProcess, when string, messages ...string) {
+	t.Helper()
+	for _, message := range messages {
+		if lines := process.linesMatching(logLine(message)); len(lines) != 0 {
+			t.Fatalf("%s, the step-on process logged %q: %q; want no build of its own", when, message, rawLines(lines))
+		}
+	}
+}
+
+func TestMigrateOnASmallSearchTableBuildsTheSearchIndexesForAStepOnProcess(t *testing.T) {
+	t.Parallel()
+	database := withoutSearchIndexesForBoot(t)
+	env := stepEnvironment(t, database)
+	output := releaseResult(t, env, 0, "", "migrate")
+	requireBootSearchIndexesReady(t, database, true, "once migrate exited")
+	if !logLine(searchIndexesMigrateBuiltLine).in(output) {
+		t.Fatalf("migrate built the search indexes without its line %q:\n%s", searchIndexesMigrateBuiltLine, output)
+	}
+	process := stepProcess(t, database, env)
+	waitReadyz(t, process)
+	if answer := process.send(t, http.MethodGet, presentSearch, "", asUser(dispatchTestLogin)); answer.status != http.StatusOK {
+		t.Fatalf("GET %s once /readyz answered 200 answered %d %s; want 200", presentSearch, answer.status, answer.body)
+	}
+	requireNoSearchIndexBuildLogged(t, process, "once it was ready",
+		searchIndexesBeforeServingLine, searchIndexesBackgroundLine, "dispatch: building a search index", searchIndexesOnceReadyLine)
+}
+
+func TestAStepOnProcessBuildsTheSearchIndexesInTheBackgroundOnceReady(t *testing.T) {
+	t.Parallel()
+	database := withoutSearchIndexesForBoot(t)
+	ctx := context.Background()
+	holder, err := pgx.ConnectConfig(ctx, database.Pool.Config().ConnConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = holder.Close(context.Background()) })
+	if _, err := holder.Exec(ctx, "select pg_advisory_lock($1)", store.SearchIndexLockKey); err != nil {
+		t.Fatalf("hold the search index build's key: %v", err)
+	}
+	env := stepEnvironment(t, database)
+	env["DISPATCH_TEST_SEARCH_INDEX_BACKGROUND"] = "1"
+	env["DISPATCH_TEST_SEARCH_INDEX_RETRY"] = (200 * time.Millisecond).String()
+	output := releaseResult(t, env, 0, "", "migrate")
+	if !logLine(searchIndexesMigrateBackgroundLine).in(output) {
+		t.Fatalf("migrate with the table read as past the limit logged no line %q:\n%s", searchIndexesMigrateBackgroundLine, output)
+	}
+	if strings.Contains(output, searchIndexesMigrateBuiltLine) {
+		t.Fatalf("migrate with the table read as past the limit logged %q; want no build:\n%s", searchIndexesMigrateBuiltLine, output)
+	}
+	requireBootSearchIndexesReady(t, database, false, "once migrate exited")
+	process := stepProcess(t, database, env)
+	waitReadyz(t, process)
+	answer := process.send(t, http.MethodGet, presentSearch, "", asUser(dispatchTestLogin))
+	var degraded struct{ Degraded string }
+	_ = json.Unmarshal(answer.body, &degraded)
+	if answer.status != http.StatusOK || degraded.Degraded != contracts.SearchDegradedIndexesBuilding {
+		t.Fatalf("GET %s while the key holds the build off answered %d %s; want 200 marked degraded %s", presentSearch, answer.status, answer.body, contracts.SearchDegradedIndexesBuilding)
+	}
+	requireNoSearchIndexBuildLogged(t, process, "once it was ready", searchIndexesBeforeServingLine, searchIndexesBackgroundLine)
+	process.waitForLoggedLine(t, 30*time.Second, logLine(searchIndexesOnceReadyLine))
+	process.waitForLoggedLine(t, 30*time.Second, logLineStarting("dispatch: another session holds the search index build's advisory lock"))
+	requireBootSearchIndexesReady(t, database, false, "while the key holds the build off")
+	var freed bool
+	if err := holder.QueryRow(ctx, "select pg_advisory_unlock($1)", store.SearchIndexLockKey).Scan(&freed); err != nil || !freed {
+		t.Fatalf("let the key go: %t, %v", freed, err)
+	}
+	process.waitForLoggedLine(t, 60*time.Second, logLineStarting("dispatch: built the search indexes in the background"))
+	requireBootSearchIndexesReady(t, database, true, "once the background build logged its end")
+	answer = process.send(t, http.MethodGet, presentSearch, "", asUser(dispatchTestLogin))
+	var unmarked struct{ Degraded string }
+	if err := json.Unmarshal(answer.body, &unmarked); err != nil {
+		t.Fatalf("decode GET %s after the background build: %v; body %s", presentSearch, err, answer.body)
+	}
+	if answer.status != http.StatusOK || unmarked.Degraded != "" {
+		t.Fatalf("GET %s after the background build answered %d %s; want 200 unmarked", presentSearch, answer.status, answer.body)
 	}
 }

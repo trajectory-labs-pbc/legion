@@ -9,16 +9,6 @@ import (
 	"github.com/sjawhar/envoy/internal/dispatch/store/storetest"
 )
 
-// A retired document's node stays gone. The retirement states the node gone and keeps the row
-// (RetireDocument), so no reader of an artifacts row against its node may read that row as owed a
-// live node: the decisions step's first phase (graphcensus.BackfillAsks, which a tick runs where
-// graphcensus.AsksOwed says a row is owed) would otherwise state the node live again, and the
-// project census would name the row gone, a finding whose cure is that same backfill.
-//
-// An issue's decisions document, which a build before the store wrote and the first phase gave
-// its node, is retired as the decisions step's conversion retires one. Then, before a tick of the
-// step and after it, the store holds the document's node gone, AsksOwed reads nothing owed, and
-// the project census reads no artifacts row gone.
 func TestARetiredDocumentsNodeStaysGoneThroughTheDecisionsStep(t *testing.T) {
 	t.Parallel()
 	database := storetest.Open(t)
@@ -40,7 +30,7 @@ func TestARetiredDocumentsNodeStaysGoneThroughTheDecisionsStep(t *testing.T) {
 	`).Scan(&document, &refKey); err != nil {
 		t.Fatalf("write the decisions document of ACME-1: %v", err)
 	}
-	if _, err := graphcensus.BackfillAsks(ctx, database); err != nil {
+	if _, err := graphcensus.BackfillObjects(ctx, database); err != nil {
 		t.Fatalf("write the document's node as the first phase does: %v", err)
 	}
 	tx, err := database.Pool.Begin(ctx)
@@ -65,8 +55,8 @@ func TestARetiredDocumentsNodeStaysGoneThroughTheDecisionsStep(t *testing.T) {
 		if state != graphstore.StateGone {
 			t.Errorf("the node of the retired document %s is %s %s, want it gone as its retirement stated it", refKey, state, when)
 		}
-		if owed, err := graphcensus.AsksOwed(ctx, database); err != nil || owed {
-			t.Errorf("AsksOwed reads %v (%v) %s, want nothing owed: the retired document's row is owed no live node", owed, err, when)
+		if owed, err := graphcensus.ObjectsOwed(ctx, database); err != nil || owed {
+			t.Errorf("ObjectsOwed reads %v (%v) %s, want nothing owed: the retired document's row is owed no live node", owed, err, when)
 		}
 		reports, err := graphcensus.ProjectCensus(ctx, database.Pool)
 		if err != nil {

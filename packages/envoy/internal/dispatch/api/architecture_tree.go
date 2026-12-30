@@ -8,60 +8,51 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/sjawhar/envoy/internal/dispatch/api/apicode"
-	"github.com/sjawhar/envoy/internal/dispatch/displaymodel"
+	"github.com/sjawhar/envoy/internal/dispatch/api/core"
+
 	"github.com/sjawhar/envoy/internal/dispatch/model"
 	"github.com/sjawhar/envoy/internal/dispatch/refs"
+	"github.com/sjawhar/envoy/internal/dispatch/texttrees"
 )
 
-// getArchitectureTree answers the project's component model — every source's components
-// together — with the work attached to it: each source's sync bookkeeping, every component with
-// its source repository, counts and issue rows, and the issues no component counts —
-// unassigned, declared not architectural, or linked only to retired components. 404
-// SOURCE_NOT_FOUND when the project has no architecture source.
 func (s *server) getArchitectureTree(w http.ResponseWriter, r *http.Request) {
-	if !s.requireAuthenticated(w, r) {
-		return
-	}
 	project := r.PathValue("key")
-	pool := s.deps.Store.Pool
+	pool := s.Deps.Store.Pool
 	var tree model.ArchitectureTree
 	rows, err := pool.Query(r.Context(), `
 		select repo, branch, last_commit, last_sync_at, last_error from architecture_sources
 		where project_key = $1 order by id
 	`, project)
 	if err != nil {
-		s.writeHandlerError(w, r, err)
+		s.WriteHandlerError(w, r, err)
 		return
 	}
 	tree.Sources, err = pgx.CollectRows(rows, pgx.RowToStructByPos[model.ArchitectureTreeSource])
 	if err != nil {
-		s.writeHandlerError(w, r, err)
+		s.WriteHandlerError(w, r, err)
 		return
 	}
 	if len(tree.Sources) == 0 {
-		writeError(w, r, apicode.SourceNotFound, "no architecture source configured for "+project)
+		core.WriteError(w, r, apicode.SourceNotFound, "no architecture source configured for "+project)
 		return
 	}
 	components, byID, err := loadTreeComponents(r.Context(), pool, project)
 	if err != nil {
-		s.writeHandlerError(w, r, err)
+		s.WriteHandlerError(w, r, err)
 		return
 	}
-	// Each component's prose and each Not architectural row's reason are registered with the
-	// request's reader as the answer is shaped below: the trees are the table's rows where it
-	// holds them, and the read stores what it did not.
-	reader := s.readDisplayTrees(r.Context(), wantsDisplayTrees(r))
+	reader := s.ReadDisplayTrees(r.Context(), texttrees.Wanted(r))
 	issues, err := loadTreeIssues(r.Context(), pool, project)
 	if err != nil {
-		s.writeHandlerError(w, r, err)
+		s.WriteHandlerError(w, r, err)
 		return
 	}
 	if err := attachTreeIssues(r.Context(), pool, project, issues, byID); err != nil {
-		s.writeHandlerError(w, r, err)
+		s.WriteHandlerError(w, r, err)
 		return
 	}
 
-	shaped := make([]architectureComponentRead, len(components))
+	shaped := make([]core.ArchitectureComponentRead, len(components))
 	tree.Unassigned = []model.ArchitectureTreeIssueRef{}
 	tree.NotArchitectural = []model.ArchitectureTreeNone{}
 	tree.RetiredLinks = []model.ArchitectureTreeRetired{}
@@ -82,7 +73,7 @@ func (s *server) getArchitectureTree(w http.ResponseWriter, r *http.Request) {
 			tree.Totals.ComponentsWithoutWork++
 		}
 		shaped[index].ArchitectureTreeComponent = *component
-		reader.text(&shaped[index].ProseTree, component.Prose)
+		reader.Text(&shaped[index].ProseTree, component.Prose)
 	}
 	for _, issue := range issues {
 		tree.Totals.IssuesTotal++
@@ -110,15 +101,13 @@ func (s *server) getArchitectureTree(w http.ResponseWriter, r *http.Request) {
 	tree.Totals.Unassigned = len(tree.Unassigned)
 	tree.Totals.NotArchitectural = len(tree.NotArchitectural)
 	tree.Totals.RetiredLinks = len(tree.RetiredLinks)
-	notArchitectural := make([]architectureTreeNoneRead, len(tree.NotArchitectural))
+	notArchitectural := make([]core.ArchitectureTreeNoneRead, len(tree.NotArchitectural))
 	for index, row := range tree.NotArchitectural {
 		notArchitectural[index].ArchitectureTreeNone = row
-		reader.text(&notArchitectural[index].ReasonTree, row.Reason)
+		reader.Text(&notArchitectural[index].ReasonTree, row.Reason)
 	}
-	// The trees are filled before the answer is written, and the store of what the table did
-	// not hold runs on a goroutine of its own, beside the rest of the request.
-	reader.resolve()
-	WriteJSON(w, http.StatusOK, architectureTreeRead{
+	reader.Resolve()
+	core.WriteJSON(w, http.StatusOK, core.ArchitectureTreeRead{
 		ArchitectureTree: tree,
 		NotArchitectural: notArchitectural,
 		RetiredLinks:     tree.RetiredLinks,
@@ -126,24 +115,16 @@ func (s *server) getArchitectureTree(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// architectureTreeNoneRead is one issue of the Not architectural list with the tree of the reason
-// it gives for touching no component: the reason is markdown its writer typed in a box that
-// carries the reference picker (`architecture-reason`), so the dashboard draws it through the
-// renderer, from this tree.
-type architectureTreeNoneRead struct {
-	model.ArchitectureTreeNone
-	ReasonTree displaymodel.DisplayTree `json:"reason_tree,omitempty"`
-}
-
-// loadTreeComponents reads the project's current model — every source's components — in id
-// order, each component with its source repository, its dependency ids and an empty issue list.
-func loadTreeComponents(ctx context.Context, q queryer, project string) ([]*model.ArchitectureTreeComponent, map[string]*model.ArchitectureTreeComponent, error) {
+func loadTreeComponents(ctx context.Context, q core.Queryer, project string) ([]*model.ArchitectureTreeComponent, map[string]*model.ArchitectureTreeComponent, error) {
 	rows, err := q.Query(ctx, `
 		select c.id, s.repo, c.title, c.parent, c.external, c.paths, c.prose,
-		       coalesce((select array_agg(d.to_id order by d.to_id) from component_depends d
-		                 where d.project_key = c.project_key and d.from_id = c.id), '{}'::text[])
+		       coalesce(edges.targets, '{}'::text[]), coalesce(edges.kinds, '{}'::text[])
 		from components c
 		join architecture_sources s on s.project_key = c.project_key and s.id = c.source_id
+		left join lateral (
+			select array_agg(d.to_id order by d.to_id) as targets, array_agg(d.kind order by d.to_id) as kinds
+			from component_depends d where d.project_key = c.project_key and d.from_id = c.id
+		) edges on true
 		where c.project_key = $1 order by c.id
 	`, project)
 	if err != nil {
@@ -154,11 +135,16 @@ func loadTreeComponents(ctx context.Context, q queryer, project string) ([]*mode
 	byID := map[string]*model.ArchitectureTreeComponent{}
 	for rows.Next() {
 		component := &model.ArchitectureTreeComponent{Issues: []model.ArchitectureTreeIssue{}}
-		if err := rows.Scan(&component.ID, &component.Source, &component.Title, &component.Parent, &component.External, &component.Paths, &component.Prose, &component.DependsOn); err != nil {
+		var kinds []*string
+		if err := rows.Scan(&component.ID, &component.Source, &component.Title, &component.Parent, &component.External, &component.Paths, &component.Prose, &component.DependsOn, &kinds); err != nil {
 			return nil, nil, err
 		}
 		if component.Paths == nil {
 			component.Paths = []string{}
+		}
+		component.Dependencies = make([]model.ArchitectureTreeDependency, len(component.DependsOn))
+		for index, target := range component.DependsOn {
+			component.Dependencies[index] = model.ArchitectureTreeDependency{ID: target, Kind: kinds[index]}
 		}
 		components = append(components, component)
 		byID[component.ID] = component
@@ -166,33 +152,26 @@ func loadTreeComponents(ctx context.Context, q queryer, project string) ([]*mode
 	return components, byID, rows.Err()
 }
 
-// treeIssue is one project issue with its effective attachment, in the project list's order.
 type treeIssue struct {
 	model.ArchitectureTreeIssue
 	Components model.IssueComponents
 }
 
-// treeIssuesQuery is the architecture tree's read of a project's issues with their components and
-// the priority each resolves to with its source (refs.IssuePriorityTerms), both walks climbing
-// from the project's issues once for the whole read. The text is built once, at start, for the
-// reason issueRowStatement gives.
 var treeIssuesQuery = `
 		with recursive subjects as (select i.key from issues i where i.project_key = $1),
-		` + issueComponentsTerms + `,
+		` + core.IssueComponentsTerms + `,
 		` + refs.IssuePriorityTerms + `
 		select i.key, i.title, i.status, i.priority, ` + refs.IssuePriorityColumns + `, i.parent_key, i.updated_at,
-		       ` + issueRowLinksColumn + `,
-		       ` + issueComponentsColumns + `
+		       ` + core.IssueRowLinksColumn + `,
+		       ` + core.IssueComponentsColumns + `
 		from issues i
-		` + issueComponentsJoin + `
+		` + core.IssueComponentsJoin + `
 		` + refs.IssuePriorityJoin + `
 		where i.project_key = $1
-		order by ` + issueStatusCase + `, i.rank asc, i.created_at asc
+		order by ` + core.IssueStatusCase + `, i.rank asc, i.created_at asc
 	`
 
-// loadTreeIssues reads every issue of the project — icebox and closed included — with its
-// effective attachment resolved, in the issue list's order (lifecycle status, then rank).
-func loadTreeIssues(ctx context.Context, q queryer, project string) ([]treeIssue, error) {
+func loadTreeIssues(ctx context.Context, q core.Queryer, project string) ([]treeIssue, error) {
 	rows, err := q.Query(ctx, treeIssuesQuery, project)
 	if err != nil {
 		return nil, err
@@ -202,37 +181,28 @@ func loadTreeIssues(ctx context.Context, q queryer, project string) ([]treeIssue
 	for rows.Next() {
 		var issue treeIssue
 		var links []byte
-		var components componentsScan
+		var components core.ComponentsScan
 		targets := []any{&issue.Key, &issue.Title, &issue.Status, &issue.Priority, &issue.ResolvedPriority, &issue.PriorityFrom, &issue.Parent, &issue.UpdatedAt, &links}
-		if err := rows.Scan(append(targets, components.targets()...)...); err != nil {
+		if err := rows.Scan(append(targets, components.Targets()...)...); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal(links, &issue.ExternalLinks); err != nil {
 			return nil, err
 		}
-		issue.Components = components.resolve(issue.Key)
+		issue.Components = components.Resolve(issue.Key)
 		issues = append(issues, issue)
 	}
 	return issues, rows.Err()
 }
 
-// attachTreeIssues joins every issue's effective set to the component containment closure
-// (transitive over components.parent, capped at parentDepthCap like the parent walks) and appends each
-// issue once to every component it counts for, in the issues' order. When an issue qualifies
-// several ways the strongest wins: direct (its own row names the component) over inherited (the
-// row of an ancestor in its own project does) over contained (its set names a component this one
-// contains; via is that component). Retired ids match no component and count for nothing. The
-// owner walk climbs only to parents of the project, as issueComponentsTerms does, so an issue
-// under an issue of another project takes no attachment from it: component ids belong to one
-// project's model.
-func attachTreeIssues(ctx context.Context, q queryer, project string, issues []treeIssue, byID map[string]*model.ArchitectureTreeComponent) error {
+func attachTreeIssues(ctx context.Context, q core.Queryer, project string, issues []treeIssue, byID map[string]*model.ArchitectureTreeComponent) error {
 	rows, err := q.Query(ctx, `
 		with recursive chain as (
 			select i.key as start, i.key, i.parent_key, 0 as depth from issues i where i.project_key = $1
 			union
 			select c.start, p.key, p.parent_key, c.depth + 1
 			from chain c join issues p on p.key = c.parent_key and p.project_key = $1
-			where c.depth < `+parentDepthCapSQL+`
+			where c.depth < `+core.ParentDepthCapSQL+`
 		), owner as (
 			select distinct on (c.start) c.start as key, c.key as owner_key
 			from chain c join issue_components ic on ic.issue_key = c.key
@@ -245,7 +215,7 @@ func attachTreeIssues(ctx context.Context, q queryer, project string, issues []t
 			union
 			select k.ancestor, x.id, k.depth + 1
 			from containment k join components x on x.project_key = $1 and x.parent = k.descendant
-			where k.depth < `+parentDepthCapSQL+`
+			where k.depth < `+core.ParentDepthCapSQL+`
 		), qualified as (
 			select e.key, k.ancestor as component_id, e.component_id as via,
 			       case when k.depth > 0 then 2 when e.owner_key = e.key then 0 else 1 end as strength

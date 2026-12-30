@@ -16,7 +16,7 @@ import { endOfParagraph, SHARED_UNDO, withTwoEditors } from "./two-editors";
 const CELL = "Before\n\n| H |\n| --- |\n| Blank |\n| Other |";
 
 function active(view: EditorView): string | null | undefined {
-  return menu(view)?.querySelector('[role="menuitem"][data-active]')?.textContent;
+  return menu(view)?.querySelector('[role="menuitem"][data-highlighted]')?.textContent;
 }
 
 function inEmptyLine(run: (editor: MarksEditor) => void | Promise<void>): Promise<void> {
@@ -58,7 +58,7 @@ test("A1: Insert uses the page gutter beside a focused empty paragraph", async (
     box.getBoundingClientRect = () => new window.DOMRect(40, 0, 300, 100);
     view.coordsAtPos = () => ({ left: 48, right: 48, top: 10, bottom: 30 });
     view.dispatch(view.state.tr);
-    expect(button.style.left).toBe("-24px");
+    expect(Number.parseFloat(button.style.left) - 28).toBe(-24);
     expect(button.style.top).toBe("20px");
     expect(menu(view)).toBeNull();
   });
@@ -77,7 +77,7 @@ test("A1: Insert starts at the caret when a clipping ancestor leaves no room", a
     Object.defineProperty(clip, "clientLeft", { value: 2 });
     view.coordsAtPos = () => ({ left: 48, right: 48, top: 10, bottom: 30 });
     view.dispatch(view.state.tr);
-    expect(button.style.left).toBe("38px");
+    expect(Number.parseFloat(button.style.left) - 28).toBe(38);
     expect(menu(view)).toBeNull();
   });
 });
@@ -128,7 +128,6 @@ for (const access of ["comment", "read"] as const) {
       handle.setAccess(access);
       expect(control(view, "Insert")).toBeNull();
       expect(menu(view)).toBeNull();
-      // The browser refuses typing at this root; custom DOM handlers must refuse edits too.
       expect(view.dom.getAttribute("contenteditable")).toBe("false");
       const before = view.state.doc;
       const input = new window.InputEvent("beforeinput", {

@@ -1,215 +1,230 @@
 #!/usr/bin/env bash
-# Tests corpus-copy.sh's container decisions without a network or a Docker daemon.
 set -euo pipefail
 
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-script="${CORPUS_COPY_SCRIPT:-$here/corpus-copy.sh}"
-tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
-mkdir -p "$tmp/bin"
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+root=$(cd -- "$here/../../.." && pwd -P)
+# shellcheck source=bazel/sh/test-lib.sh
+source "$root/bazel/sh/test-lib.sh"
+# shellcheck source=bazel/sh/load-function.sh
+source "$root/bazel/sh/load-function.sh"
 
-cat >"$tmp/bin/aws" <<'EOF'
-#!/usr/bin/env bash
-printf '%s\n' "$*" >> "$FAKE_AWS_LOG"
-case "$2" in
-  ls) printf '0 0 0 fixture.dump\n' ;;
-  cp) for arg; do last=$arg; done; : > "$last" ;;
-  *) exit 3 ;;
-esac
-EOF
-cat >"$tmp/bin/docker" <<'EOF'
-#!/usr/bin/env bash
-printf '%s\n' "$*" >> "$FAKE_DOCKER_LOG"
-case "$1 $2" in
-  'container inspect')
-    case "$*" in
-      *State.Running*) printf '%s\n' "$FAKE_RUNNING" ;;
-      *Config.Cmd*) printf '%s\n' "$FAKE_DOCKER_CMD" ;;
-      *) [ "$FAKE_DOCKER_MISSING" = false ] ;;
-    esac ;;
-  'start dispatch-corpus-pg'|'run -d') exit 42 ;;
-  *) exit 3 ;;
-esac
-EOF
-cat >"$tmp/bin/psql" <<'EOF'
-#!/usr/bin/env bash
-printf '%s\n' "$*" >> "$FAKE_PSQL_LOG"
-# The server fails its first FAKE_STARTING tries of `select 1` and answers nothing else before it
-# has answered one, as a server still starting does. FAKE_COMPRESSION=error answers the setting's
-# read with the error a server that does not load pg_textsearch gives, and unanswered drops the
-# connection, each with psql's exit status for it.
-case "$*" in
-  *' -c select 1')
-    tries=$(($(cat "$FAKE_PSQL_LOG.tries" 2>/dev/null || echo 0) + 1))
-    printf '%s\n' "$tries" >"$FAKE_PSQL_LOG.tries"
-    [ "$tries" -gt "$FAKE_STARTING" ] || exit 2
-    : >"$FAKE_PSQL_LOG.ready" ;;
-  *'show pg_textsearch.compress_segments'*)
-    [ "$FAKE_STARTING" -eq 0 ] || [ -e "$FAKE_PSQL_LOG.ready" ] || exit 2
-    case "$FAKE_COMPRESSION" in
-      error) printf 'ERROR:  unrecognized configuration parameter "pg_textsearch.compress_segments"\n' >&2; exit 1 ;;
-      unanswered) printf 'psql: error: server closed the connection unexpectedly\n' >&2; exit 2 ;;
-      *) printf '%s\n' "$FAKE_COMPRESSION" ;;
-    esac ;;
-  *'select 1 from pg_database'*) printf '%s\n' "$FAKE_DATABASE_EXISTS" ;;
-  *) exit 99 ;;
-esac
-EOF
-printf '#!/usr/bin/env bash\nexit 99\n' >"$tmp/bin/pg_restore"
-chmod +x "$tmp/bin/"*
+work=$(mktemp -d "${TMPDIR:-/tmp}/corpus-copy-test.XXXXXX")
+database=corpus_copy_test_${work##*.}
+database=${database,,}
+admin_url=${DISPATCH_TEST_DATABASE_URL:?the postgres_dispatch service supplies its URL}
+database_url="${admin_url%/*}/$database?sslmode=disable"
+pg_bin=${PGBIN:?the postgresql tool supplies psql}
+cleanup() {
+  "$pg_bin/psql" -XqAt --no-password --set=ON_ERROR_STOP=1 "$admin_url" --set=database="$database" <<'SQL'
+SELECT format('DROP DATABASE IF EXISTS %I WITH (FORCE)', :'database')
+\gexec
+SQL
+  rm -rf -- "$work"
+}
+trap cleanup EXIT
 
-# run_case runs the script as the case its first argument names, behind the stand-ins, and sets
-# $status. Each FAKE_<NAME>=<value> argument after the name replaces that setting's default:
-#   FAKE_DOCKER_MISSING   true where no container exists (default false)
-#   FAKE_RUNNING          true where the container runs (default false)
-#   FAKE_DOCKER_CMD       the container's Docker command (default [])
-#   FAKE_COMPRESSION      the server's answer for the setting, or error or unanswered (default off)
-#   FAKE_DATABASE_EXISTS  1 where the server holds the corpus database (default 1)
-#   FAKE_STARTING         how many tries of `select 1` the server fails first (default 0)
-run_case() {
-  local name=$1 setting
-  shift
-  for setting; do
-    case "${setting%%=*}" in
-      FAKE_DOCKER_CMD | FAKE_DOCKER_MISSING | FAKE_RUNNING | FAKE_COMPRESSION | FAKE_DATABASE_EXISTS | FAKE_STARTING) ;;
-      *)
-        printf 'FAIL: run_case %s: %s names no setting of the stand-ins\n' "$name" "$setting" >&2
-        exit 1
-        ;;
-    esac
+"$pg_bin/psql" -XqAt --no-password --set=ON_ERROR_STOP=1 "$admin_url" \
+  --set=database="$database" --set=template="${CORPUS_COPY_TEST_TEMPLATE:-}" <<'SQL'
+CREATE TEMP TABLE corpus_copy_test_template AS
+SELECT :'template' AS requested, count(*) AS matches, min(datname::text) AS name
+FROM pg_database
+WHERE NOT datallowconn AND datconnlimit <> -2
+  AND ((:'template' <> '' AND datname = :'template')
+    OR (:'template' = '' AND datname ~ '^dispatch_shared_v1_[0-9a-f]{16}_[0-9a-f]{12}$'));
+DO $$
+DECLARE t record;
+BEGIN
+  SELECT * INTO t FROM corpus_copy_test_template;
+  IF t.matches <> 1 THEN
+    IF t.requested <> '' THEN
+      RAISE EXCEPTION 'CORPUS_COPY_TEST_TEMPLATE % is not an existing valid sealed database', t.requested;
+    END IF;
+    RAISE EXCEPTION 'expected exactly one valid sealed shared template, found %; set CORPUS_COPY_TEST_TEMPLATE', t.matches;
+  END IF;
+END $$;
+SELECT format('CREATE DATABASE %I TEMPLATE %I STRATEGY FILE_COPY', :'database', name)
+FROM corpus_copy_test_template
+\gexec
+SQL
+
+for function in fail psql_copy filter_dump report_copy_refusal load_rows restore_version_texts \
+  remember list_local missing_files choose_files; do
+  load_function "$here/corpus-copy.sh" "$function"
+done
+json() { jq -cn "$@" >> "$report"; }
+reporting=false
+report=$work/report.jsonl
+pg_data=$work
+: > "$report"
+psql_copy --file="$here/testdata/corpus-copy/versions.sql"
+
+make_dumps() {
+  local table columns key
+  for table in "${data_tables[@]}"; do
+    columns=$(psql_copy --set=table="$table" <<'SQL'
+SELECT string_agg(format('%I', attname), ', ' ORDER BY attnum)
+FROM pg_attribute WHERE attrelid = format('public.%I', :'table')::regclass
+  AND attnum > 0 AND NOT attisdropped;
+SQL
+    )
+    key=id
+    [[ $table != artifact_version_forms ]] || key=version_id
+    {
+      printf 'COPY public.%s (%s) FROM stdin;\n' "$table" "$columns"
+      psql_copy -c "COPY (SELECT $columns FROM corpus_copy_$table ORDER BY $key DESC) TO STDOUT"
+      printf '\\.\n'
+    } | gzip -n > "$work/$table.sql.gz"
   done
-  mkdir -p "$tmp/$name"
-  : >"$tmp/$name/aws.log"
-  : >"$tmp/$name/docker.log"
-  : >"$tmp/$name/psql.log"
-  status=0
-  env PATH="$tmp/bin:$PATH" DISPATCH_BACKUP_BUCKET=fixture DISPATCH_CORPUS_DIR="$tmp/$name" \
-    FAKE_AWS_LOG="$tmp/$name/aws.log" FAKE_DOCKER_LOG="$tmp/$name/docker.log" FAKE_PSQL_LOG="$tmp/$name/psql.log" \
-    FAKE_DOCKER_CMD='[]' FAKE_DOCKER_MISSING=false FAKE_RUNNING=false \
-    FAKE_COMPRESSION=off FAKE_DATABASE_EXISTS=1 FAKE_STARTING=0 \
-    "$@" bash "$script" >"$tmp/$name/out" 2>"$tmp/$name/err" || status=$?
 }
 
-for case_name in unflagged substring; do
-  command='["postgres"]'
-  [ "$case_name" != substring ] || command='["postgres","prefix-pg_textsearch.compress_segments=off"]'
-  run_case "$case_name" FAKE_DOCKER_CMD="$command"
-  if [ "$status" -ne 1 ] || [ -s "$tmp/$case_name/aws.log" ] || grep -q '^start ' "$tmp/$case_name/docker.log" ||
-     ! grep -q 'created without pg_textsearch.compress_segments=off' "$tmp/$case_name/err"; then
-    printf 'FAIL: %s stopped container must be refused before download or start\n' "$case_name" >&2
-    exit 1
-  fi
+data_tables=(artifact_versions artifact_version_forms)
+declare -A dumps=()
+for table in "${data_tables[@]}"; do dumps[$table]=$work/$table.sql.gz; done
+make_dumps
+
+echo 'case: a later equal-text save repoints forms past the copied newest version'
+status=0
+out=$(load_rows 2>&1) || status=$?
+printf '%s\n' "$out"
+check 'loading the exported rows succeeds' "$(is "$status" 0)"
+status=0
+out=$(restore_version_texts 2>&1) || status=$?
+printf '%s\n' "$out"
+check 'scoped validation succeeds despite the unaffected wrong-digest control' "$(is "$status" 0)"
+check 'orphan forms are accepted and counted' \
+  "$(is "$(jq -cs '[.[] | select(.kind == "ignored" and .name == "artifact_version_forms") | .rows]' "$report")" '[1]')"
+status=0
+texts=$(psql_copy -c "SELECT jsonb_agg(artifact_version_text(artifact_id, number) ORDER BY number) FROM artifact_versions WHERE artifact_id = '00000000-0000-4000-8000-000000000001'" 2>&1) || status=$?
+printf '%s\n' "$texts"
+check 'versions 1 to 3 read as written after an equal-text save' "$(is "$status:$texts" '0:["beta\n", "alpha\nbeta\n", "alpha\nbeta\n"]')"
+bases=$(psql_copy -c "SELECT string_agg(v.number::text || chr(58) || f.delta_base::text, chr(44) ORDER BY v.number) FROM artifact_versions v JOIN artifact_version_forms f ON f.version_id = v.id WHERE v.artifact_id = '00000000-0000-4000-8000-000000000001'")
+check 'only a copied delta base beyond the newest whole version changes' "$(is "$bases" '1:2,2:3,3:4')"
+metadata=$(psql_copy -c "SELECT schema_version::text || ':' || task_run_starts::text FROM artifact_version_forms WHERE version_id = '10000000-0000-4000-8000-000000000012'")
+check 'repairing a base preserves its schema version and task runs' "$(is "$metadata" '20:{"check": 2}')"
+texts=$(psql_copy -c "SELECT jsonb_agg(artifact_version_text(artifact_id, number) ORDER BY number) FROM artifact_versions WHERE artifact_id = '00000000-0000-4000-8000-000000000006'")
+check 'copied whole text wins over its delta form on an absent newer version' \
+  "$(is "$texts" '["alpha\n", "alpha\n"]')"
+file_text=$(psql_copy -c "SELECT artifact_version_text('00000000-0000-4000-8000-000000000004', 1) IS NULL")
+check 'a true file version is accepted and still reads no text' "$(is "$file_text" t)"
+repaired_texts=$(psql_copy -c "SELECT jsonb_agg(artifact_version_text(artifact_id, number) ORDER BY number) FROM artifact_versions WHERE artifact_id = '00000000-0000-4000-8000-000000000007'")
+check 'a repaired document without a whole-row delta form reads unchanged' \
+  "$(is "$repaired_texts" '["alpha\n", "alpha\n", "alpha\n"]')"
+bounded_text=$(psql_copy -c "SELECT artifact_version_text('00000000-0000-4000-8000-000000000009', 2) = E'alpha\n'")
+check 'a structurally valid chain of exactly 15 steps is accepted' "$(is "$bounded_text" t)"
+status=0
+out=$(psql_copy 2>&1 <<'SQL'
+SELECT octet_length(artifact_version_text('00000000-0000-4000-8000-000000000005', 1));
+SQL
+) || status=$?
+check 'the unaffected wrong-digest control would fail an accessor reconstruction' "$(is "$status" 3)"
+check 'the control fails on its digest, not a structural defect' "$(contains "$out" 'sha256 mismatch')"
+
+echo 'case: an unaffected document has a missing middle-of-chain base'
+psql_copy -c "SET session_replication_role = replica; DELETE FROM public.artifact_versions WHERE id = '10000000-0000-4000-8000-000000000083'"
+status=0
+out=$(restore_version_texts 2>&1) || status=$?
+printf '%s\n' "$out"
+check 'a missing base makes structural validation fail' "$(is "$status" 3)"
+check 'the structural failure names the first affected document version' \
+  "$(contains "$out" 'cannot read document 00000000-0000-4000-8000-000000000008 version 1')"
+check 'the structural failure surfaces XX001' "$(contains "$out" 'XX001')"
+load_rows
+
+echo 'case: an unaffected delta names a file version as its base'
+psql_copy -c "SET session_replication_role = replica; UPDATE public.artifact_versions SET markdown = NULL WHERE id = '10000000-0000-4000-8000-000000000084'"
+status=0
+out=$(restore_version_texts 2>&1) || status=$?
+printf '%s\n' "$out"
+check 'a file base makes structural validation fail' "$(is "$status" 3)"
+check 'the file-base failure names its document and version' \
+  "$(contains "$out" 'cannot read document 00000000-0000-4000-8000-000000000008 version 1')"
+load_rows
+
+echo 'case: an unaffected delta base does not increase'
+psql_copy -c "SET session_replication_role = replica; UPDATE public.artifact_version_forms SET delta_base = 2 WHERE version_id = '10000000-0000-4000-8000-000000000082'"
+status=0
+out=$(restore_version_texts 2>&1) || status=$?
+printf '%s\n' "$out"
+check 'a nonincreasing base makes structural validation fail' "$(is "$status" 3)"
+check 'the nonincreasing-base failure names its document and version' \
+  "$(contains "$out" 'cannot read document 00000000-0000-4000-8000-000000000008 version 1')"
+load_rows
+
+echo 'case: an unaffected delta chain takes 16 steps'
+psql_copy <<'SQL'
+SET session_replication_role = replica;
+INSERT INTO public.artifact_versions (id, artifact_id, number, markdown)
+VALUES ('10000000-0000-4000-8000-000000000901', '00000000-0000-4000-8000-000000000009', 1, NULL);
+INSERT INTO public.artifact_version_forms
+  (version_id, text_form, delta_base, delta, text_sha256, text_length)
+VALUES ('10000000-0000-4000-8000-000000000901', 2, 2, '[[0,6]]', sha256(convert_to(E'alpha\n', 'UTF8')), 6);
+SQL
+status=0
+out=$(restore_version_texts 2>&1) || status=$?
+printf '%s\n' "$out"
+check 'a 16-step chain makes structural validation fail' "$(is "$status" 3)"
+check 'the overlong-chain failure names its document and version' \
+  "$(contains "$out" 'cannot read document 00000000-0000-4000-8000-000000000009 version 1')"
+load_rows
+
+echo 'case: a document selected only by base repair has a wrong digest'
+psql_copy -c "SET session_replication_role = replica; UPDATE public.artifact_version_forms SET text_sha256 = sha256(convert_to(E'other\n', 'UTF8')) WHERE version_id = '10000000-0000-4000-8000-000000000072'"
+status=0
+out=$(restore_version_texts 2>&1) || status=$?
+printf '%s\n' "$out"
+check 'a repaired document gets full accessor validation' "$(is "$status" 3)"
+check 'the repair-selected failure names its document and first unreadable version' \
+  "$(contains "$out" 'cannot read document 00000000-0000-4000-8000-000000000007 version 1')"
+check 'the repair-selected failure reports its digest mismatch' "$(contains "$out" 'sha256 mismatch')"
+check 'the repair-selected failure returns no stored text' "$(is "$(contains "$out" 'alpha')" false)"
+load_rows
+
+psql_copy <<'SQL'
+INSERT INTO corpus_copy_artifact_versions (id, artifact_id, number, markdown) VALUES
+  ('10000000-0000-4000-8000-000000000031', '00000000-0000-4000-8000-000000000003', 1, NULL),
+  ('10000000-0000-4000-8000-000000000032', '00000000-0000-4000-8000-000000000003', 2, E'alpha\n'),
+  ('10000000-0000-4000-8000-000000000021', '00000000-0000-4000-8000-000000000002', 1, E'before\n'),
+  ('10000000-0000-4000-8000-000000000022', '00000000-0000-4000-8000-000000000002', 2, NULL),
+  ('10000000-0000-4000-8000-000000000023', '00000000-0000-4000-8000-000000000002', 3, E'alpha\n');
+INSERT INTO corpus_copy_artifact_version_forms (version_id, text_form, delta_base, delta, text_sha256, text_length)
+VALUES
+  ('10000000-0000-4000-8000-000000000031', 2, 2, '[[0,6]]', sha256(convert_to(E'other\n', 'UTF8')), 6),
+  ('10000000-0000-4000-8000-000000000032', 2, 3, '[[0,6]]', sha256(convert_to(E'alpha\n', 'UTF8')), 6),
+  ('10000000-0000-4000-8000-000000000022', 2, 3, '[[0,6]]', sha256(convert_to(E'other\n', 'UTF8')), 6),
+  ('10000000-0000-4000-8000-000000000023', 2, 4, '[[0,6]]', sha256(convert_to(E'alpha\n', 'UTF8')), 6);
+SQL
+make_dumps
+
+echo 'case: the first selected unreadable version refuses the copy without returning its text'
+status=0
+out=$(load_rows 2>&1) || status=$?
+check 'row loading does not hide version validation' "$(is "$status" 0)"
+status=0
+out=$(restore_version_texts 2>&1) || status=$?
+printf '%s\n' "$out"
+check 'an unreadable selected version makes validation fail' "$(is "$status" 3)"
+check 'the failure names the first selected document and its unreadable version' \
+  "$(contains "$out" 'cannot read document 00000000-0000-4000-8000-000000000002 version 2')"
+check 'the accessor reports the corrupt text' "$(contains "$out" 'sha256 mismatch')"
+check 'the accessor failure surfaces XX001' "$(contains "$out" 'XX001')"
+check 'the failure returns no stored text' "$(is "$(contains "$out" 'alpha')" false)"
+
+mapfile -t tables < "$here/corpus-copy-tables.txt"
+declare -A listed=()
+source_path=$work/night
+mkdir -p "$source_path"
+for table in "${tables[@]}"; do
+  listed[$table]=1
+  [[ $table == artifact_version_forms ]] || touch "$source_path/$table.sql.gz"
 done
-printf 'PASS: stopped containers without the exact flag are refused before download and start\n'
+night= omit=
+night_pattern='^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+echo 'case: a night exported before artifact_version_forms is refused'
+status=0
+out=$(choose_files 2>&1) || status=$?
+printf '%s\n' "$out"
+check 'a night without forms is refused' "$(is "$status" 1)"
+check 'the refusal names the missing table' "$(contains "$out" 'missing: artifact_version_forms')"
+check 'the refusal reports no whole night' "$(contains "$out" 'no whole night in the source')"
 
-run_case flagged FAKE_DOCKER_CMD='["postgres","-c","pg_textsearch.compress_segments=off"]'
-if [ "$status" -ne 42 ] || ! grep -qxF 'start dispatch-corpus-pg' "$tmp/flagged/docker.log" ||
-   ! grep -q '^s3 cp ' "$tmp/flagged/aws.log"; then
-  printf 'FAIL: a flagged stopped container must reach download and docker start\n' >&2
-  exit 1
-fi
-printf 'PASS: flagged stopped container reaches download and start\n'
-
-run_case absent FAKE_DOCKER_MISSING=true
-if [ "$status" -ne 42 ] || ! grep -qE '^run .* -c pg_textsearch\.compress_segments=off$' "$tmp/absent/docker.log"; then
-  printf 'FAIL: a new container must be launched with compression off\n' >&2
-  exit 1
-fi
-printf 'PASS: new container launch carries compression-off flag\n'
-
-for database_exists in 1 0; do
-  run_case "running-on-$database_exists" FAKE_RUNNING=true FAKE_COMPRESSION=on FAKE_DATABASE_EXISTS="$database_exists"
-  if [ "$status" -ne 1 ] || [ -s "$tmp/running-on-$database_exists/out" ] ||
-     [ -s "$tmp/running-on-$database_exists/aws.log" ] ||
-     ! grep -q 'show pg_textsearch.compress_segments' "$tmp/running-on-$database_exists/psql.log" ||
-     ! grep -q 'pg_textsearch.compress_segments' "$tmp/running-on-$database_exists/err"; then
-    printf 'FAIL: a running server with compression on must be refused before reuse or download\n' >&2
-    exit 1
-  fi
-done
-printf 'PASS: running servers with compression on are refused before reuse or download\n'
-
-run_case running-error FAKE_RUNNING=true FAKE_COMPRESSION=error
-if [ "$status" -ne 1 ] || [ -s "$tmp/running-error/aws.log" ] || [ -s "$tmp/running-error/out" ] ||
-   ! grep -qxF 'dispatch-corpus-pg on port 55433 answered show pg_textsearch.compress_segments with an error; retain its data and create another corpus container with DISPATCH_CORPUS_CONTAINER and DISPATCH_CORPUS_PORT: ERROR:  unrecognized configuration parameter "pg_textsearch.compress_segments"' "$tmp/running-error/err"; then
-  printf 'FAIL: a running server that answers the read of its compression with an error must be refused, printing the error, before reuse or download\n' >&2
-  exit 1
-fi
-printf 'PASS: a running server that answers the read of its compression with an error is refused with that error\n'
-
-run_case running-unanswered FAKE_RUNNING=true FAKE_COMPRESSION=unanswered
-if [ "$status" -ne 1 ] || [ -s "$tmp/running-unanswered/aws.log" ] || [ -s "$tmp/running-unanswered/out" ] ||
-   ! grep -qxF 'dispatch-corpus-pg on port 55433 did not answer show pg_textsearch.compress_segments; start it again or create another corpus container with DISPATCH_CORPUS_CONTAINER and DISPATCH_CORPUS_PORT' "$tmp/running-unanswered/err"; then
-  printf 'FAIL: a running server that does not answer the read of its compression must be refused, naming it, before reuse or download\n' >&2
-  exit 1
-fi
-printf 'PASS: a running server that does not answer the read of its compression is refused with its own line\n'
-
-run_case running-off FAKE_RUNNING=true
-# The printed URL is the corpus database on the default port; its fixed dev password is the
-# script's, and this test does not restate it.
-printed="$(<"$tmp/running-off/out")"
-if [ "$status" -ne 0 ] || [ -s "$tmp/running-off/aws.log" ] ||
-   ! grep -q 'show pg_textsearch.compress_segments' "$tmp/running-off/psql.log" ||
-   [[ "$printed" != 'DATABASE_URL=postgres://postgres:'* ]] ||
-   [[ "$printed" != *'@127.0.0.1:55433/dispatch_corpus?sslmode=disable' ]] || [[ "$printed" == *$'\n'* ]]; then
-  printf 'FAIL: a running server with compression off and the corpus must be reused\n' >&2
-  exit 1
-fi
-printf 'PASS: running server with compression off and the corpus is reused\n'
-
-# A running server that is still starting fails its first `select 1`: the script waits for it, and
-# then reads its setting and reuses the corpus.
-run_case running-starting FAKE_RUNNING=true FAKE_STARTING=1
-if [ "$status" -ne 0 ] || [ -s "$tmp/running-starting/aws.log" ] || [ "$(<"$tmp/running-starting/psql.log.tries")" -lt 2 ] ||
-   [[ "$(<"$tmp/running-starting/out")" != 'DATABASE_URL='* ]]; then
-  printf 'FAIL: a running server that is still starting must be waited for, then reused\n' >&2
-  exit 1
-fi
-printf 'PASS: a running server that is still starting is waited for, then reused\n'
-
-# control_must_fail runs this harness against the disposable copy in $tmp/control with one guard
-# removed, and fails unless the run fails with expected, the failure of the guard's own case: a
-# nonzero exit from an unrelated error is not evidence that the assertion caught it.
-control_must_fail() {
-  local what=$1 expected=$2
-  if env CORPUS_COPY_SCRIPT="$tmp/control/corpus-copy.sh" bash "$0" >"$tmp/control/out" 2>"$tmp/control/err"; then
-    printf 'FAIL: %s guard removal escaped the test\n' "$what" >&2
-    exit 1
-  fi
-  if ! grep -qF "$expected" "$tmp/control/err"; then
-    printf 'FAIL: %s control failed for an unexpected reason\n' "$what" >&2
-    cat "$tmp/control/err" >&2
-    exit 1
-  fi
-}
-
-# Run this harness against disposable copies with each guard removed; the control runs set
-# CORPUS_COPY_SCRIPT, so they run no controls of their own.
-if [ -z "${CORPUS_COPY_SCRIPT:-}" ]; then
-  mkdir -p "$tmp/control/lib"
-  cp "$script" "$tmp/control/corpus-copy.sh"
-  cp "$here/lib/pg-url.sh" "$tmp/control/lib/"
-  printf 'pg_container_compression_off() { return 0; }\n' >"$tmp/control/lib/pg-compression.sh"
-  control_must_fail stopped-container 'FAIL: unflagged stopped container must be refused before download or start'
-
-  cp "$here/lib/pg-compression.sh" "$tmp/control/lib/pg-compression.sh"
-  # mutant_must_fail writes the script with needle replaced by replacement as the control's copy,
-  # and runs it through control_must_fail.
-  mutant_must_fail() {
-    local what=$1 needle=$2 replacement=$3 expected=$4 original mutant
-    original="$(<"$script")"
-    mutant="${original/"$needle"/"$replacement"}"
-    if [ "$mutant" = "$original" ]; then
-      printf 'FAIL: could not remove the %s guard for the control\n' "$what" >&2
-      exit 1
-    fi
-    printf '%s\n' "$mutant" >"$tmp/control/corpus-copy.sh"
-    control_must_fail "$what" "$expected"
-  }
-  mutant_must_fail running-server 'if [ "$compression" != off ]; then' 'if false; then' \
-    'FAIL: a running server with compression on must be refused before reuse or download'
-  mutant_must_fail starting-server 'wait_for_server || true' ':' \
-    'FAIL: a running server that is still starting must be waited for, then reused'
-  printf 'PASS: removing any of the three guards makes its behavioral assertion fail\n'
-fi
+summary 'corpus-copy structural validation, selected reads, version repair and required forms export'

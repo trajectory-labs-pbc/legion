@@ -9,19 +9,17 @@ import (
 	"github.com/sjawhar/envoy/internal/cmdtest"
 	"github.com/sjawhar/envoy/internal/dispatch/api"
 	dispatchstoretest "github.com/sjawhar/envoy/internal/dispatch/store/storetest"
-	"github.com/sjawhar/envoy/internal/testnats"
+	"github.com/sjawhar/envoy/internal/testwait"
 )
 
-// TestMain sets the package's default -parallel (listenerTestParallelism), and removes the NATS
-// server the package's tests share (testnats.Main), inside Dispatch's storetest.Run, which drops
-// the databases the dispatch_resolution rows open (migratedDispatchDatabase), inside cmdtest.Run,
-// which removes the binaries they built in every build.
+var startWatch = flag.Duration("startwatch", 0, "watch the durable-refusal and JetStream-unavailable listeners stay live and unready for this duration after their first refusal or answer (0 disables)")
+
 func TestMain(m *testing.M) {
 	api.PanicOnMisnamedAbsentForTest()
 	if err := flag.Set("test.parallel", strconv.Itoa(listenerTestParallelism)); err != nil {
 		panic("set this package's default -parallel: " + err.Error())
 	}
 	os.Exit(cmdtest.Run(func() int {
-		return dispatchstoretest.Run(func() int { return testnats.Main(m) })
+		return dispatchstoretest.RunProcesses(0, 0, func(int) int { return testwait.Run(m) }, false)
 	}))
 }

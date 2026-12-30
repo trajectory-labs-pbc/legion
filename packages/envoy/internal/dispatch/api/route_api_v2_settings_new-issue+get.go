@@ -4,19 +4,23 @@ import (
 	"net/http"
 
 	"github.com/sjawhar/envoy/internal/dispatch/api/apicode"
+	"github.com/sjawhar/envoy/internal/dispatch/api/core"
 )
 
-var _ = declareRow(func(s *server) routeRow {
-	return routeRow{
-		Method: http.MethodGet, Pattern: "/settings/new-issue", Auth: authAny, Versions: onlyV2,
-		Read: declaredRead("GET /api/v1/settings/new-issue"),
-		Description: "What the dashboard's search bar files a person's unmatched typed words as: the " +
-			"label that new issue carries and the session it is routed to and its first message goes to, as this " +
-			"deployment configured them (DISPATCH_NEW_ISSUE_LABEL, DISPATCH_NEW_ISSUE_SESSION). Each is \"\" where it " +
-			"configured none: no label on the issue, and no conversation started on it. The bar writes the issue itself.",
-		Handler:  s.getNewIssueSettings,
-		Resource: "new-issue", Kind: kindSingleton,
-		Shape:    routeShape{Status: http.StatusOK, Response: newIssueSettings{}},
-		Refusals: []apicode.Refusal{undeclaredKeyRefusal},
+var _ = core.DeclareRow(func(s *core.Server) core.RouteRow {
+	return core.RouteRow{
+		Method: http.MethodGet, Pattern: "/settings/new-issue", Caller: core.CallerRule{Kind: core.CallerSignedInForAPI}, Versions: core.OnlyV2ForAPI,
+		Sight: core.SightDeploymentForAPI,
+		Read:  s.DeclaredRead("GET /api/v1/settings/new-issue"),
+		Description: "What the dashboard's search bar files a person's unmatched typed words as: " +
+			"the label and session set by PUT /api/v2/settings/new-issue. Until a pair is stored, " +
+			"DISPATCH_NEW_ISSUE_LABEL and DISPATCH_NEW_ISSUE_SESSION supply the values; unset fields are empty. " +
+			"Each upgraded process reads the stored pair, which survives a restart. An older server reads only its environment; " +
+			"wait until all processes are upgraded before writing the pair. Rolling back to an older server reads its environment " +
+			"but leaves the stored pair for a later upgrade.",
+		Handler:  (&server{Server: s}).getNewIssueSettings,
+		Resource: "new-issue", Kind: core.KindSingletonForAPI,
+		Shape:    core.RouteShape{Status: http.StatusOK, Response: core.NewIssueSettings{}},
+		Refusals: []apicode.Refusal{core.UndeclaredKeyRefusal},
 	}
 })

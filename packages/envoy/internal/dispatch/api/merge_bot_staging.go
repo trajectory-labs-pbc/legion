@@ -9,8 +9,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/sjawhar/envoy/internal/dispatch/access"
+
 	"github.com/sjawhar/envoy/internal/dispatch/api/apicode"
+	"github.com/sjawhar/envoy/internal/dispatch/api/core"
 	"github.com/sjawhar/envoy/internal/dispatch/mergebot"
 	"github.com/sjawhar/envoy/internal/dispatch/model"
 )
@@ -45,6 +46,7 @@ type mergeBotStagingPushV2 struct {
 	Run        int64                 `json:"run"`
 	RunURL     string                `json:"run_url"`
 	Retry      []mergeBotRetryPairV2 `json:"retry" nullable:"false"`
+	BaseRuns   []mergebot.BaseRun    `json:"base_runs" nullable:"false"`
 }
 
 type mergeBotRetryPairV2 struct {
@@ -67,38 +69,33 @@ type mergeBotStagingLeftV2 struct {
 	Comment string `json:"comment"`
 }
 
-type mergeBotStagingReads interface {
-	DayStagings(context.Context, string, time.Time) ([]mergebot.Staging, error)
-	DayStagingLeft(context.Context, string, time.Time) ([]mergebot.StagingLeftTold, error)
+type mergeBotStagingQuery struct {
+	mergeBotDayQuery
+	By string `query:"by" enum:"started,ended" default:"started"`
 }
 
-// mergeBotDayViewer applies the day reads' common authentication and project visibility.
-func (s *server) mergeBotDayViewer(w http.ResponseWriter, r *http.Request) (repo string, day time.Time, viewer model.Viewer, ok bool) {
-	if !s.requireAuthenticated(w, r) {
+func (s *server) mergeBotDayViewer(w http.ResponseWriter, r *http.Request, query mergeBotDayQuery) (repo string, day time.Time, viewer model.Viewer, ok bool) {
+	if s.Deps.MergeBot == nil {
+		core.WriteError(w, r, apicode.FeatureOff, "this Dispatch holds no merge bot records")
 		return
 	}
-	if s.deps.MergeBot == nil {
-		writeError(w, r, apicode.FeatureOff, "this Dispatch holds no merge bot records")
+	repo, day, ok = parseMergeBotDayQuery(w, r, query)
+	if !ok {
 		return
 	}
-	repo, day, ok = parseMergeBotDay(w, r)
+	caller, _, ok := s.AdmittedCaller(w, r)
 	if !ok {
 		return
 	}
 	ok = false
-	caller, _, err := s.optionalActor(r)
-	if err != nil {
-		s.writeAuthenticationError(w, r, err)
+	var err error
+	if _, err = s.ReadyPool(); err != nil {
+		s.WriteHandlerError(w, r, err)
 		return
 	}
-	pool, err := s.readyPool()
+	viewer, err = s.ViewerAt(r.Context(), caller)
 	if err != nil {
-		s.writeHandlerError(w, r, err)
-		return
-	}
-	viewer, err = access.Resolve(r.Context(), pool, caller)
-	if err != nil {
-		s.writeHandlerError(w, r, err)
+		s.WriteHandlerError(w, r, err)
 		return
 	}
 	ok = true
@@ -106,24 +103,37 @@ func (s *server) mergeBotDayViewer(w http.ResponseWriter, r *http.Request) (repo
 }
 
 func (s *server) getMergeBotStaging(w http.ResponseWriter, r *http.Request) {
-	repo, day, viewer, ok := s.mergeBotDayViewer(w, r)
+	query := core.V2Query[mergeBotStagingQuery](r)
+	caller, _, ok := s.AdmittedCaller(w, r)
 	if !ok {
 		return
 	}
-	answer, err := mergeBotStagingDay(r.Context(), s.deps.MergeBot, viewer, repo, day)
-	if err != nil {
-		s.writeHandlerError(w, r, err)
+	if core.LegionPublisher(caller) && (query.Repo != legionPublisherStagingRepo || query.By != legionPublisherStagingBy) {
+		core.WriteError(w, r, apicode.ReadOnlyToken, s.PublisherRefusal)
 		return
 	}
-	WriteJSON(w, http.StatusOK, answer)
+	repo, day, viewer, ok := s.mergeBotDayViewer(w, r, query.mergeBotDayQuery)
+	if !ok {
+		return
+	}
+	answer, err := mergeBotStagingDay(r.Context(), s.Deps.MergeBot, viewer, repo, day, query.By == "ended")
+	if err != nil {
+		s.WriteHandlerError(w, r, err)
+		return
+	}
+	core.WriteJSON(w, http.StatusOK, answer)
 }
 
-func mergeBotStagingDay(ctx context.Context, reads mergeBotStagingReads, viewer model.Viewer, repo string, day time.Time) (mergeBotStagingsV2, error) {
-	stagings, err := reads.DayStagings(ctx, repo, day)
+func mergeBotStagingDay(ctx context.Context, reads core.MergeBotStagingReads, viewer model.Viewer, repo string, day time.Time, byEnd bool) (mergeBotStagingsV2, error) {
+	read, readLeft := reads.DayStagings, reads.DayStagingLeft
+	if byEnd {
+		read, readLeft = reads.DayEndedStagings, reads.DayEndedStagingLeft
+	}
+	stagings, err := read(ctx, repo, day)
 	if err != nil {
 		return mergeBotStagingsV2{}, err
 	}
-	left, err := reads.DayStagingLeft(ctx, repo, day)
+	left, err := readLeft(ctx, repo, day)
 	if err != nil {
 		return mergeBotStagingsV2{}, err
 	}
@@ -151,6 +161,10 @@ func mergeBotStagingDay(ctx context.Context, reads mergeBotStagingReads, viewer 
 		}
 		for j, push := range staging.Pushes {
 			p := mergeBotStagingPushV2{N: push.N, Ref: push.Ref, Reason: push.Reason, IntendedAt: push.IntendedAt.UTC(), SentAt: mergeBotTime(push.SentAt), Run: push.Run, Retry: make([]mergeBotRetryPairV2, len(push.Retry))}
+			p.BaseRuns = push.BaseRuns
+			if p.BaseRuns == nil {
+				p.BaseRuns = []mergebot.BaseRun{}
+			}
 			if push.Run != 0 {
 				p.RunURL = fmt.Sprintf("https://github.com/%s/actions/runs/%d", repo, push.Run)
 			}
@@ -164,7 +178,6 @@ func mergeBotStagingDay(ctx context.Context, reads mergeBotStagingReads, viewer 
 		}
 		for _, l := range byStaging[staging.ID] {
 			entry := mergeBotStagingLeftV2{Number: l.Number, Head: l.Head, Reason: l.Reason, Run: l.Run, Told: l.Told}
-			// A missing member/rank is no authority to reveal an issue's test or comment.
 			visible := l.IssueKey == ""
 			for _, member := range staging.Members {
 				if member.Number == l.Number && member.Head == l.Head && member.Rank.IssueKey == l.IssueKey {

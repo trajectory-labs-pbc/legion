@@ -15,14 +15,11 @@ import (
 	"github.com/google/pprof/profile"
 )
 
-// cpStack is one synthetic stack, root first as a reader writes it, with its sample's values.
 type cpStack struct {
 	frames []string
 	values []int64
 }
 
-// cpProfile builds a profile of the sample types (type, unit pairs) holding each stack as one
-// sample: one function and one location per distinct frame name, locations leaf first.
 func cpProfile(types [][2]string, stacks ...cpStack) *profile.Profile {
 	p := &profile.Profile{DurationNanos: 600e9}
 	for _, st := range types {
@@ -50,12 +47,10 @@ func cpProfile(types [][2]string, stacks ...cpStack) *profile.Profile {
 
 var cpuTypes = [][2]string{{"samples", "count"}, {"cpu", "nanoseconds"}}
 
-// cpuStack is a CPU sample of n samples at 100 Hz.
 func cpuStack(n int64, frames ...string) cpStack {
 	return cpStack{frames: frames, values: []int64{n, n * 10e6}}
 }
 
-// httpRoot is the frames of a request goroutine down to the API middleware, root first.
 var httpRoot = []string{
 	"runtime.goexit", "net/http.(*conn).serve", "net/http.serverHandler.ServeHTTP", "net/http.(*ServeMux).ServeHTTP",
 	"net/http.HandlerFunc.ServeHTTP", dispatchPkg + "accesslog.HandlerFunc.func1", apiPkg + "routeContext.func1",
@@ -64,11 +59,72 @@ var httpRoot = []string{
 
 func request(frames ...string) []string { return append(slices.Clone(httpRoot), frames...) }
 
-// cpuFixture is a stack for each entry point the acceptance names, an unknown one, and one holding
-// both a handler frame and a fold frame; want is each row's samples.
+func TestCodepathsFindsHandlersInAPIPackages(t *testing.T) {
+	for _, tc := range []struct {
+		symbol string
+		want   string
+	}{
+		{"api/core.(*Server).GetArtifactText", "GetArtifactText"},
+		{"api/github.(*Server).getGitHubAccount-fm", "getGitHubAccount"},
+		{"api.(*server).getArtifactText-fm", "getArtifactText"},
+		{"apitest.DispatchRequest", ""},
+		{"api/apitest.DispatchRequest", ""},
+		{"api/coretest.(*Server).GetArtifactText", ""},
+		{"api/githubtest.(*Server).getGitHubAccount", ""},
+	} {
+		stack := request(dispatchPkg + tc.symbol)
+		slices.Reverse(stack)
+		if got := handlerOf(stack); got != tc.want {
+			t.Errorf("handlerOf(%q) = %q, want %q", tc.symbol, got, tc.want)
+		}
+	}
+}
+
+func TestCodepathsCountsSplitAPISubsystemFrames(t *testing.T) {
+	p := cpProfile(cpuTypes,
+		cpuStack(1, dispatchPkg+"api/core.(*Server).GetArtifactText"),
+		cpuStack(2, dispatchPkg+"api/github.(*Server).getGitHubAccount"),
+		cpuStack(4, dispatchPkg+"api.(*server).getArtifactText"),
+		cpuStack(8, dispatchPkg+"api/apitest.DispatchRequest"),
+		cpuStack(16, dispatchPkg+"api/coretest.(*Server).GetArtifactText"),
+		cpuStack(32, dispatchPkg+"api/githubtest.(*Server).getGitHubAccount"),
+	)
+	rows, err := subsystems(p, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const name = "API handlers (dispatch/api)"
+	for _, row := range rows {
+		if row.Row == name {
+			if row.Samples != 7 {
+				t.Errorf("%s: %d samples, want 7", name, row.Samples)
+			}
+			return
+		}
+	}
+	t.Fatalf("missing %q row", name)
+}
+
+func TestCodepathsKeepsEventStreamsInSSERow(t *testing.T) {
+	for _, tc := range []struct {
+		stack []string
+		want  string
+	}{
+		{[]string{"runtime.goexit", dispatchPkg + "api/core.(*EventStreamRelay).run"}, entrySSE},
+		{[]string{"runtime.goexit", dispatchPkg + "api.(*eventStreamRelay).run"}, entrySSE},
+		{request(dispatchPkg+"api.(*server).streamEvents-fm", dispatchPkg+"api.(*server).streamEvents"), entrySSE},
+		{[]string{"runtime.goexit", dispatchPkg + "api/apitest.(*EventStreamRelay).run"}, entryOther},
+	} {
+		slices.Reverse(tc.stack)
+		if got := entryPoint(tc.stack); got != tc.want {
+			t.Errorf("entryPoint(%q) = %q, want %q", tc.stack, got, tc.want)
+		}
+	}
+}
+
 func cpuFixture() (*profile.Profile, map[string]int64) {
 	p := cpProfile(cpuTypes,
-		cpuStack(7, request(apiPkg+"(*server).getIssueReferences-fm", apiPkg+"(*server).getIssueReferences",
+		cpuStack(7, request(apiPkg+"(*server).getIssueReferences",
 			apiPkg+"(*server).loadArtifactsByRefKey", "encoding/json.Unmarshal", "runtime.mallocgc")...),
 		cpuStack(11, "runtime.goexit", "golang.org/x/sync/singleflight.(*Group).doCall", docsPkg+"(*Service).coldRead.func1",
 			docsPkg+"(*Service).foldDocument", dispatchPkg+"pmdoc.WriteTokenJSON", "crypto/sha256.Sum256"),
@@ -80,15 +136,15 @@ func cpuFixture() (*profile.Profile, map[string]int64) {
 		cpuStack(1, "runtime.goexit", dispatchPkg+"outbox.Run", dispatchPkg+"outbox.publishWindow",
 			"github.com/nats-io/nats%2ego.(*Conn).publish"),
 		cpuStack(2, "runtime.goexit", "net/http.(*conn).serve", "net/http.(*conn).readRequest"),
-		cpuStack(4, request(apiPkg+"(*server).streamEvents-fm", apiPkg+"(*server).streamEvents", "net/http.(*response).Write")...),
+		cpuStack(4, "runtime.goexit", dispatchPkg+"api/core.(*EventStreamRelay).run"),
 		cpuStack(6, "runtime.mcall", "runtime.park_m", "runtime.schedule", "runtime.findRunnable", "runtime.netpoll"),
 		cpuStack(1, "runtime.goexit", "example.com/mystery.run", "example.com/mystery.spin"),
-		cpuStack(9, request(apiPkg+"(*server).getArtifactText", docsPkg+"(*Service).coldRead", docsPkg+"(*Service).foldDocument",
+		cpuStack(9, request(dispatchPkg+"api/core.(*Server).GetArtifactText", docsPkg+"(*Service).coldRead", docsPkg+"(*Service).foldDocument",
 			dispatchPkg+"pmdoc.walkNode", dispatchPkg+"pmdoc.len16")...),
 	)
 	return p, map[string]int64{
 		"HTTP getIssueReferences": 7, entryFold: 11, entryGCMark: 5, entryGCSweep: 3, entryOutbox: 4, entrySSE: 4,
-		entryHTTPServer: 2, entryScheduler: 6, entryOther: 1, "HTTP getArtifactText": 9,
+		entryHTTPServer: 2, entryScheduler: 6, entryOther: 1, "HTTP GetArtifactText": 9,
 	}
 }
 
@@ -127,14 +183,16 @@ func TestCodepathsAssignsEverySampleToOneEntryPoint(t *testing.T) {
 			t.Errorf("row %q: %d samples, want none", row, n)
 		}
 	}
-	// Every fixed row is in the table even with no sample, after the handlers, `other` last.
 	var labels []string
 	for _, r := range c.Rows {
 		labels = append(labels, r.Row)
 	}
-	wantLabels := append([]string{"HTTP getArtifactText", "HTTP getIssueReferences"}, fixedEntries()...)
-	if !slices.Equal(labels, wantLabels) {
-		t.Errorf("rows %q, want %q", labels, wantLabels)
+	wantHandlers := []string{"HTTP GetArtifactText", "HTTP getIssueReferences"}
+	if len(labels) < 4 || !slices.Equal(labels[:2], wantHandlers) || labels[len(labels)-1] != "other" {
+		t.Errorf("rows %q, want %q first and other last", labels, wantHandlers)
+	}
+	if n, ok := got["room observer"]; !ok || n != 0 {
+		t.Errorf("room observer row present=%t samples=%d, want a zero-sample row", ok, n)
 	}
 	if len(c.OtherByStart) != 1 || c.OtherByStart[0].Row != "example.com/mystery.run" || c.OtherByStart[0].Samples != 1 {
 		t.Errorf("other by goroutine start %+v, want example.com/mystery.run with 1 sample", c.OtherByStart)
@@ -144,20 +202,20 @@ func TestCodepathsAssignsEverySampleToOneEntryPoint(t *testing.T) {
 func TestCodepathsPrecedence(t *testing.T) {
 	for _, c := range []struct {
 		name  string
-		stack []string // root first
+		stack []string
 		want  string
 	}{
-		{"a handler frame above a fold frame", request(apiPkg+"(*server).getArtifactText", docsPkg+"(*Service).coldRead", docsPkg+"(*Service).foldDocument"), "HTTP getArtifactText"},
+		{"a handler frame above a fold frame", request(dispatchPkg+"api/core.(*Server).GetArtifactText", docsPkg+"(*Service).coldRead", docsPkg+"(*Service).foldDocument"), "HTTP GetArtifactText"},
 		{"a handler loading a room", request(apiPkg+"(*server).uploadArtifact", docsPkg+"(*Service).publishLiveWrite", ygoWebsocketPkg+"(*Server).loadRoom", docsPkg+"(*roomRendering).observe"), "HTTP uploadArtifact"},
-		{"the document websocket", request(apiPkg+"(*server).refuseUnstorableActor.func1", docsPkg+"(*Service).ServeHTTP", ygoWebsocketPkg+"(*Server).ServeHTTP", docsPkg+"(*roomRendering).observe"), "HTTP " + docWebsocketHandler},
-		{"an API function outside a request", []string{"runtime.goexit", apiPkg + "(*deliveryHub).run", "encoding/json.Marshal"}, entryOther},
+		{"the document websocket", request(docsPkg+"(*Service).ServeHTTP", ygoWebsocketPkg+"(*Server).ServeHTTP", docsPkg+"(*roomRendering).observe"), "HTTP " + docWebsocketHandler},
+		{"an API function outside a request", []string{"runtime.goexit", dispatchPkg + "api/core.(*DeliveryHub).work", "encoding/json.Marshal"}, entryOther},
 		{"the room observer on a persistence worker", []string{"runtime.goexit", ygoWebsocketPkg + "(*Server).startPersistenceWorker.func1", docsPkg + "(*roomRendering).observe"}, entryObserver},
 		{"the rendered-replica observer on a persistence worker", []string{"runtime.goexit", ygoWebsocketPkg + "(*Server).startPersistenceWorker.func1", docsPkg + "(*renderedReplica).observe"}, entryObserver},
 		{"the settle timer", []string{"runtime.goexit", "time.goFunc", docsPkg + "(*Service).scheduleSettleAfterLocked.func1", docsPkg + "(*Service).settleRoom", docsPkg + "(*PgVersioned).Compact"}, entrySettlement},
 		{"a persistence worker compacting", []string{"runtime.goexit", ygoWebsocketPkg + "(*Server).startPersistenceWorker.func1", docsPkg + "(*servicePersistenceAdapter).Compact", docsPkg + "(*PgVersioned).Compact"}, entryCompaction},
 		{"the idle sweep", []string{"runtime.goexit", ygoWebsocketPkg + "(*Server).idleSweepLoop"}, entryRoomsOther},
 		{"the outbox compacting documents", []string{"runtime.goexit", dispatchPkg + "outbox.compactDaily", dispatchPkg + "outbox.compactDocuments", docsPkg + "(*Service).CompactAll"}, entryCompaction},
-		{"the event stream relay", []string{"runtime.goexit", apiPkg + "(*eventStreamRelay).start.func2", apiPkg + "(*eventStreamRelay).run"}, entrySSE},
+		{"the event stream relay goroutine", []string{"runtime.goexit", dispatchPkg + "api/core.(*EventStreamRelay).run", dispatchPkg + "api/core.(*EventStreamRelay).read"}, entrySSE},
 		{"the HTTP server reading a request", []string{"runtime.goexit", "net/http.(*conn).serve", "net/http.(*conn).readRequest"}, entryHTTPServer},
 		{"the pprof endpoint", []string{"runtime.goexit", "net/http.(*conn).serve", "net/http.HandlerFunc.ServeHTTP", "net/http/pprof.Index", "runtime/pprof.writeHeap"}, entryProfiling},
 		{"the CPU profiler", []string{"runtime.goexit", "runtime/pprof.profileWriter", "runtime/pprof.(*profileBuilder).addCPUData"}, entryProfiling},
@@ -221,11 +279,6 @@ func heapFixtures() (start, end *profile.Profile) {
 	return start, end
 }
 
-// TestCodepathsMemoryRowsSumToTheWorkingSet: the rows sum to the working set with and without
-// HeapReleased. With it, heap idle retained and non-Go memory leave the released pages out, so a
-// large HeapReleased under a working set that covers the resident memory (Sys - HeapReleased)
-// gives a non-negative non-Go row where working set - Sys would be negative. Without it, the old
-// formula holds and a note says so.
 func TestCodepathsMemoryRowsSumToTheWorkingSet(t *testing.T) {
 	start, end := heapFixtures()
 	const (
@@ -244,8 +297,6 @@ func TestCodepathsMemoryRowsSumToTheWorkingSet(t *testing.T) {
 	}{
 		{old, 1200 * mib1, oldIdleRow, oldNonGoRow, 200 * mib1, 200 * mib1},
 		{old, 900 * mib1, oldIdleRow, oldNonGoRow, 200 * mib1, -100 * mib1},
-		// Resident 1600 - 700 = 900 MiB: a 1,000 MiB working set leaves 100 MiB non-Go, where
-		// working set - Sys would be -600 MiB.
 		{released, 1000 * mib1, retainedRow, nonGoRow, 100 * mib1, 100 * mib1},
 		{released, 850 * mib1, retainedRow, nonGoRow, 100 * mib1, -50 * mib1},
 	} {
@@ -309,7 +360,6 @@ func TestCodepathsMemoryWithoutInputsShowsNoNumber(t *testing.T) {
 	}
 }
 
-// outageCgroup is a dispatch role with 40 minutes, minute i at i cores and i GiB, minute 7 null.
 func outageCgroup() *cgroupFile {
 	r := cgroupRole{CoresMean: new(12.0), WorkingSetBytesMax: new(int64(40 << 30))}
 	for i := range 40 {
@@ -342,25 +392,23 @@ func TestCodepathsOutageBuckets(t *testing.T) {
 			OutageMemoryGiB: 13.8, ReplayMemorySource: wsSource}, buckets, cf, cores, coresWhy, ws)
 	}
 	o := outage(0)
-	// 23:00 is minutes 5-14 without the null minute 7: mean (5+6+8+...+14)/9, max 14.
 	b := o.Buckets[0]
-	if mean := (95.0 - 7) / 9; b.ReplayMinutes != 9 || !nearPtr(b.ReplayCoresMean, mean) || !nearPtr(b.ReplayCoresMax, 14) || !nearPtr(b.ReplayWSGiBMean, mean) || !nearPtr(b.ReplayWSGiBMax, 14) {
+	if mean := (95.0 - 7) / 9; b.ReplayMinutes != 9 || !codepathMeasurementNear(b.ReplayCoresMean, mean) || !codepathMeasurementNear(b.ReplayCoresMax, 14) || !codepathMeasurementNear(b.ReplayWSGiBMean, mean) || !codepathMeasurementNear(b.ReplayWSGiBMax, 14) {
 		t.Errorf("23:00: %+v; want 9 minutes, mean %v, max 14", b, mean)
 	}
-	// 23:30 is minutes 35-44, of which 35-39 exist.
 	b = o.Buckets[3]
-	if b.ReplayMinutes != 5 || !nearPtr(b.ReplayCoresMean, 37) || !nearPtr(b.ReplayCoresMax, 39) || b.OutageCoresMean != 13.79 {
+	if b.ReplayMinutes != 5 || !codepathMeasurementNear(b.ReplayCoresMean, 37) || !codepathMeasurementNear(b.ReplayCoresMax, 39) || b.OutageCoresMean != 13.79 {
 		t.Errorf("23:30: %+v; want 5 minutes, mean 37, max 39 beside 13.79", b)
 	}
-	if !nearPtr(o.ReplayCores, 12) || !nearPtr(o.ResidualCoresLow, -0.9) || !nearPtr(o.ResidualCoresHigh, 1.8) || !nearPtr(o.ReplayMemoryGiB, 39) || !nearPtr(o.ResidualMemoryGiB, 13.8-39) {
-		t.Errorf("totals: cores %v, residual %v to %v, memory %v, residual %v", deref(o.ReplayCores), deref(o.ResidualCoresLow), deref(o.ResidualCoresHigh), deref(o.ReplayMemoryGiB), deref(o.ResidualMemoryGiB))
+	if !codepathMeasurementNear(o.ReplayCores, 12) || !codepathMeasurementNear(o.ResidualCoresLow, -0.9) || !codepathMeasurementNear(o.ResidualCoresHigh, 1.8) || !codepathMeasurementNear(o.ReplayMemoryGiB, 39) || !codepathMeasurementNear(o.ResidualMemoryGiB, 13.8-39) {
+		t.Errorf("totals: cores %s, residual %s to %s, memory %s, residual %s", codepathNumber(o.ReplayCores),
+			codepathNumber(o.ResidualCoresLow), codepathNumber(o.ResidualCoresHigh), codepathNumber(o.ReplayMemoryGiB), codepathNumber(o.ResidualMemoryGiB))
 	}
-	// A window starting at 23:00 puts the 23:00 bucket at its minutes 0-9, and 23:30 past its end.
 	o = outage(5)
-	if b := o.Buckets[0]; b.ReplayMinutes != 9 || !nearPtr(b.ReplayCoresMean, (45.0-7)/9) {
+	if b := o.Buckets[0]; b.ReplayMinutes != 9 || !codepathMeasurementNear(b.ReplayCoresMean, (45.0-7)/9) {
 		t.Errorf("23:00 at window offset 5: %+v", b)
 	}
-	if b := o.Buckets[3]; b.ReplayMinutes != 10 || !nearPtr(b.ReplayCoresMean, 34.5) {
+	if b := o.Buckets[3]; b.ReplayMinutes != 10 || !codepathMeasurementNear(b.ReplayCoresMean, 34.5) {
 		t.Errorf("23:30 at window offset 5: %+v, want minutes 30-39", b)
 	}
 	o = outage(40)
@@ -372,7 +420,6 @@ func TestCodepathsOutageBuckets(t *testing.T) {
 	}
 }
 
-// cpWriteProfile writes p to path as pprof writes it (gzipped protobuf).
 func cpWriteProfile(t *testing.T, path string, p *profile.Profile) {
 	t.Helper()
 	f, err := os.Create(path)
@@ -431,10 +478,6 @@ func TestCodepathsParsesMemStats(t *testing.T) {
 	}
 }
 
-// TestCodepathsCommandTakesACutHeapTxt: a heap.txt cut before its runtime.MemStats block, as a
-// fetch that ran out of time leaves it, still gives CODEPATHS.md: the CPU tables, and the Go heap
-// rows by entry point with heap-end's inuse_space shares, while every figure from runtime.MemStats
-// shows `-` with a note naming why. A runtime.MemStats block that lacks a figure still fails.
 func TestCodepathsCommandTakesACutHeapTxt(t *testing.T) {
 	step, out := filepath.Join(t.TempDir(), "r16"), t.TempDir()
 	if err := os.MkdirAll(step, 0o755); err != nil {
@@ -483,7 +526,7 @@ func TestCodepathsCommandTakesACutHeapTxt(t *testing.T) {
 	if fold, ok := rows["Go heap in use: "+entryFold]; !ok || fold.InuseShare == nil || *fold.InuseShare != 0.75 || fold.WindowAllocBytes == nil {
 		t.Errorf("fold row %+v (present %v): want heap-end's inuse_space share 0.75 and the window's allocation", fold, ok)
 	}
-	md := readText(t, filepath.Join(out, "CODEPATHS.md"))
+	md := readCodepathReport(t, filepath.Join(out, "CODEPATHS.md"))
 	for _, want := range []string{
 		"| HTTP getIssueReferences | 7 | 13.46% | 0.07 | 1.62 |",
 		"| Go heap in use: " + entryFold + " | - | - | - | 75.00% | 7.812 |",
@@ -514,7 +557,6 @@ func TestCodepathsCommand(t *testing.T) {
 	p, _ := cpuFixture()
 	cpWriteProfile(t, filepath.Join(step, "cpu.pprof"), p)
 
-	// With only the CPU profile, the cores and every memory and replay figure are `-`, never 0.
 	if err := runCodepaths([]string{"-step", step, "-out", out}); err != nil {
 		t.Fatal(err)
 	}
@@ -534,7 +576,7 @@ func TestCodepathsCommand(t *testing.T) {
 			t.Errorf("row %q: cores %v with no cgroup.json, want null", r.Row, *r.Cores)
 		}
 	}
-	md := readText(t, filepath.Join(out, "CODEPATHS.md"))
+	md := readCodepathReport(t, filepath.Join(out, "CODEPATHS.md"))
 	for _, want := range []string{
 		"Cores show `-`: cgroup.json: no cgroup.json in the step directory.",
 		"| HTTP getIssueReferences | 7 | 13.46% | 0.07 | - |",
@@ -551,7 +593,6 @@ func TestCodepathsCommand(t *testing.T) {
 		}
 	}
 
-	// With every input: heap-end falls back to heap.pprof, and the notes' list lines are copied.
 	start, end := heapFixtures()
 	cpWriteProfile(t, filepath.Join(step, "heap-start.pprof"), start)
 	cpWriteProfile(t, filepath.Join(step, "heap.pprof"), end)
@@ -598,7 +639,7 @@ func TestCodepathsCommand(t *testing.T) {
 	if !slices.Equal(rep.NotReproduced, []string{"- Reads assumed at ρ = 1.", "* Embeddings."}) {
 		t.Errorf("not reproduced %q", rep.NotReproduced)
 	}
-	md = readText(t, filepath.Join(out, "CODEPATHS.md"))
+	md = readCodepathReport(t, filepath.Join(out, "CODEPATHS.md"))
 	for _, want := range []string{
 		"| HTTP getIssueReferences | 7 | 13.46% | 0.07 | 1.62 |",
 		"| replay | 12.00 | 39.00 |",
@@ -615,4 +656,24 @@ func TestCodepathsCommand(t *testing.T) {
 	if err := runCodepaths([]string{"-step", step, "-out", out, "-cgroup", filepath.Join(step, "absent.json")}); err == nil {
 		t.Error("a named input that does not exist was taken as missing")
 	}
+}
+
+func codepathMeasurementNear(a *float64, want float64) bool {
+	return a != nil && math.Abs(*a-want) < 1e-9
+}
+
+func codepathNumber(v *float64) string {
+	if v == nil {
+		return "absent"
+	}
+	return fmt.Sprint(*v)
+}
+
+func readCodepathReport(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
 }

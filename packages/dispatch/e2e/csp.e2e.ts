@@ -1,51 +1,37 @@
-/** Dispatch's report-only Content-Security-Policy over its own pages.
- *
- *  One row for each reviewed route of `e2e/review-routes.ts` opens the page over the review
- *  corpus and records each `securitypolicyviolation` the page raises: a thing the policy would
- *  refuse once it is enforced. The row fails on a report that no entry of
- *  `e2e/csp-known-reports.ts` covers, naming the route, the directive and the blocked origin, and
- *  the run fails on an entry that matched nothing on a route a worker visited. Each row logs one
- *  `CSP route=<name> reports=<n>` line, so a run's log gives the count of reports by route.
- *
- *  One more row proves the path a report takes: a script from an origin the policy does not allow
- *  makes the browser send a report to the policy's `report-uri`, and the server counts it on
- *  `/metrics` as `envoy_dispatch_csp_reports_total` (packages/envoy/cmd/dispatch/doc.go). It is
- *  also what shows the route rows can fail: such a script on a reviewed page would be a report no
- *  entry covers.
- *
- *  No row carries `@pr`, so the rows run on the full lane (the merge queue's run and the nightly)
- *  and not on the pull-request lane: that lane is at its budget of 150 real-stack rows, which
- *  `e2e/__tests__/pull-request-lane.test.ts` holds it to.
- *
- *  @stack real the server sends each page its report-only policy, built from the page it serves,
- *  and counts on `/metrics` each report the browser sends to the policy's `report-uri`.
+/** @stack real the server sends each page its policy, built from the page it serves and the address
+ *  the browser asked, sends each worker script a policy of its own, and counts on `/metrics` each
+ *  report the browser sends to the policy's `report-uri`.
  */
 
-import { baseUrl } from "./api";
+import { createServer } from "node:https";
+import type { AddressInfo } from "node:net";
+
+import {
+  baseUrl,
+  createIssue,
+  createMessage,
+  createProject,
+  dashboardOrigin,
+  uploadIssueFile,
+} from "./api";
 import { type KnownReport, knownReports } from "./csp-known-reports";
+import { documentEditor } from "./editor";
 import { expectTimeout } from "./expect-timeout";
+import { ONE_PIXEL_PNG } from "./one-pixel-png";
 import { listedRequests, reviewedRoutes, waitForRouteSettled } from "./review-routes";
 import { seedReviewRoutes } from "./review-seed";
-import { expect, test } from "./test";
-import { withAlice } from "./users";
+import { expect, type Locator, type Page, test } from "./test";
+import { throwawayCertificate } from "./throwaway-certificate";
+import { asUser, withAlice } from "./users";
 
-/** The report route every page's policy names in its `report-uri`. */
 const REPORT_ROUTE = "/api/csp-reports";
 
-/** The directives a browser reports a script element's source under: `script-src-elem`, which an
- *  engine that has it checks a script element against, and `script-src`, which an engine without
- *  it names instead. */
 const SCRIPT_DIRECTIVES = new Set(["script-src-elem", "script-src"]);
 
-/** A script origin the policy does not allow. It is on loopback, so no name is looked up and no
- *  request leaves the machine, and nothing listens on port 9, so no script loads. */
 const PROBE_ORIGIN = "http://127.0.0.2:9";
 
-/** A hash source, the form the policy gives each inline script of the page. */
 const HASH_SOURCE = /^'sha256-[A-Za-z0-9+/]+={0,2}'$/;
 
-/** What a browser writes in a report's blocked address for what is no address, kept as written,
- *  as Dispatch's report route keeps it (`cspBlockedKeywords`, routes/csp_reports.go). */
 const BLOCKED_KEYWORDS = new Set([
   "inline",
   "eval",
@@ -57,10 +43,6 @@ const BLOCKED_KEYWORDS = new Set([
   "filesystem",
 ]);
 
-/** The origin of `blocked`, an event's `blockedURI`, as Dispatch's report route logs it and as an
- *  entry of `e2e/csp-known-reports.ts` names it: a keyword as it is; nothing as `none`; an http,
- *  https, ws or wss address as its scheme, host and port; any other address as its scheme alone;
- *  anything else as `other`. */
 function blockedOrigin(blocked: string): string {
   if (blocked === "") return "none";
   if (BLOCKED_KEYWORDS.has(blocked)) return blocked;
@@ -76,7 +58,6 @@ function blockedOrigin(blocked: string): string {
   }
 }
 
-/** One violation a page raised, as the init script below keeps it. */
 interface Violation {
   readonly directive: string;
   readonly blocked: string;
@@ -85,16 +66,10 @@ interface Violation {
 
 declare global {
   interface Window {
-    /** The violations the page raised since it loaded (`recordViolations`). */
     __cspViolations?: Violation[];
   }
 }
 
-/** Keeps each `securitypolicyviolation` of every document the page loads in
- *  `window.__cspViolations`, from before the page's own first script runs. It listens on the
- *  document in the capture phase, where an element's violation, which bubbles from that element,
- *  and the document's own (an `eval`) both arrive. Playwright adds the script through its own
- *  protocol, which no page policy governs. */
 function recordViolations(): void {
   const seen: Violation[] = [];
   window.__cspViolations = seen;
@@ -111,7 +86,6 @@ function recordViolations(): void {
   );
 }
 
-/** The key a report and an entry meet on: the route, the directive and the blocked origin. */
 function keyOf(route: string, directive: string, blocked: string): string {
   return `${route} ${directive} ${blocked}`;
 }
@@ -122,8 +96,6 @@ function knownKey(report: KnownReport): string {
 
 const knownKeys = new Set(knownReports.map(knownKey));
 
-/** What this worker process visited, and which entries its visits matched: `test.afterAll` reads
- *  both, as `e2e/accessibility.e2e.ts` reads its own, for the reason given there. */
 const visitedHere = new Set<string>();
 const matchedHere = new Set<string>();
 
@@ -132,16 +104,12 @@ for (const route of reviewedRoutes) {
   test(`${route.name} raises no CSP violation the known reports do not name`, async ({
     browser,
   }) => {
-    // The seed's waits give up at the bound this row's own assertions use, inside the row's clock.
     const seed = await seedReviewRoutes({ boundMs: expectTimeout });
     await withAlice(browser, async (page) => {
       await page.addInitScript(recordViolations);
       await page.goto(route.path(seed));
-      // The page a reader reads, never a loading skeleton, which would raise nothing yet.
       await waitForRouteSettled(page, route, listedRequests(page));
-      // The init script kept each violation as it was raised, and the drawn page has loaded every
-      // script and style it draws with, so this one read holds every report the page made.
-      const violations = await page.evaluate(() => window.__cspViolations ?? []);
+      const violations = await violationsOf(page);
       const unknown = new Set<string>();
       for (const violation of violations) {
         const blocked = blockedOrigin(violation.blocked);
@@ -174,10 +142,7 @@ test.afterAll(() => {
   ).toEqual([]);
 });
 
-/** The sum of the report counter's series under the script directives, any format, on the
- *  server's `/metrics`, read in the test runner: a series the server has counted no report under
- *  adds 0, since a counter writes no line for it. */
-async function scriptElementReports(): Promise<number> {
+async function reportsOf(directives: ReadonlySet<string>): Promise<number> {
   const response = await fetch(new URL("/metrics", baseUrl));
   const text = await response.text();
   if (!response.ok) throw new Error(`GET /metrics answered ${response.status}: ${text}`);
@@ -185,14 +150,13 @@ async function scriptElementReports(): Promise<number> {
   for (const line of text.split("\n")) {
     const series = /^envoy_dispatch_csp_reports_total\{([^}]*)\} (\d+)$/.exec(line);
     const directive = series && /(?:^|,)directive="([^"]*)"/.exec(series[1] ?? "");
-    if (series && directive && SCRIPT_DIRECTIVES.has(directive[1] ?? "")) {
+    if (series && directive && directives.has(directive[1] ?? "")) {
       sum += Number(series[2]);
     }
   }
   return sum;
 }
 
-/** The directives of `policy`, each name lowercased with its sources. */
 function directivesOf(policy: string): Map<string, string[]> {
   return new Map(
     policy.split(";").map((directive): [string, string[]] => {
@@ -202,10 +166,10 @@ function directivesOf(policy: string): Map<string, string[]> {
   );
 }
 
-// `@firefox` and `@webkit`: each engine sends its own CSP report, to the `report-uri` of a
-// report-only policy as an `application/csp-report` body, for a script element whose source the
-// policy does not allow, so the row is kept in each engine (its clause in the paragraphs of
-// `webkit` and `firefox` in `e2e/README.md`, "The Playwright configuration").
+function violationsOf(page: Page): Promise<Violation[]> {
+  return page.evaluate(() => window.__cspViolations ?? []);
+}
+
 test("a script from an origin the page's policy does not allow is reported and counted @firefox @webkit", async ({
   browser,
 }) => {
@@ -213,13 +177,8 @@ test("a script from an origin the page's policy does not allow is reported and c
     const response = await page.goto("/");
     await expect(page.getByRole("heading", { level: 1, name: "Inbox" })).toBeVisible();
 
-    // The scope. The page carries the report-only policy, and it reports to the route that
-    // counts. The sources a script element is checked against are the page's own origin and the
-    // hashes of its inline scripts, so the probe's origin is not allowed. Without the server's
-    // policy the first assertion fails, and no report would come; with a policy that reported
-    // elsewhere the second does.
-    const policy = response?.headers()["content-security-policy-report-only"];
-    expect(policy, "the page carries no report-only policy").toBeDefined();
+    const policy = response?.headers()["content-security-policy"];
+    expect(policy, "the page carries no policy").toBeDefined();
     const directives = directivesOf(policy ?? "");
     expect(directives.get("report-uri"), `the policy reports elsewhere: ${policy}`).toEqual([
       REPORT_ROUTE,
@@ -229,20 +188,157 @@ test("a script from an origin the page's policy does not allow is reported and c
       directives.get("script-src") ??
       directives.get("default-src");
     expect(
-      scriptSources?.filter((source) => source !== "'self'" && !HASH_SOURCE.test(source)),
-      `the policy allows scripts from more than the page's own origin and inline scripts: ${policy}`
-    ).toEqual([]);
+      scriptSources?.filter((source) => !HASH_SOURCE.test(source)),
+      `the policy allows scripts from more than the build's assets and inline scripts: ${policy}`
+    ).toEqual([`${new URL(baseUrl).host}/assets/`, `${new URL(baseUrl).host}/push-label.js`]);
 
-    const before = await scriptElementReports();
+    const before = await reportsOf(SCRIPT_DIRECTIVES);
     await page.evaluate((src) => {
       const script = document.createElement("script");
       script.src = src;
       document.head.append(script);
     }, `${PROBE_ORIGIN}/csp-probe.js`);
     await expect
-      .poll(scriptElementReports, {
+      .poll(() => reportsOf(SCRIPT_DIRECTIVES), {
         message: `the server counted no script-src-elem or script-src report after a script from ${PROBE_ORIGIN}`,
       })
       .toBeGreaterThan(before);
   });
+});
+
+async function pixelWidth(picture: Locator): Promise<number | undefined> {
+  await picture.scrollIntoViewIfNeeded();
+  return picture.evaluate((image: HTMLImageElement) =>
+    image.complete ? image.naturalWidth : undefined
+  );
+}
+
+// SLOW(>=2s): it draws a document and a conversation page beside an HTTPS server of its own.
+test("no page requests an outside image, whose refusal is reported and counted", async ({
+  browser,
+}) => {
+  const asked: string[] = [];
+  const outside = createServer(throwawayCertificate(["127.0.0.1"]), (request, response) => {
+    asked.push(request.url ?? "");
+    response
+      .writeHead(200, { "content-type": "image/png" })
+      .end(Buffer.from(ONE_PIXEL_PNG, "base64"));
+  });
+  const listening = Promise.withResolvers<void>();
+  outside.once("error", listening.reject);
+  outside.listen(0, "127.0.0.1", listening.resolve);
+  await listening.promise;
+  try {
+    const origin = `https://127.0.0.1:${(outside.address() as AddressInfo).port}`;
+    await createProject({ key: "CORE", name: "Core" });
+    const issue = await createIssue({ project: "CORE", title: "Pictures from three places" });
+    const { artifact: own } = await uploadIssueFile(issue.key, {
+      bytes: new Uint8Array(Buffer.from(ONE_PIXEL_PNG, "base64")),
+      contentType: "image/png",
+      name: "own.png",
+    });
+    const pictures = (from: string) =>
+      [
+        `![outside](${origin}/${from}.png?marker=carried-out)`,
+        `![own](dispatch://${issue.key}/artifact/${own.slug}@v1)`,
+        `![inlined](data:image/png;base64,${ONE_PIXEL_PNG})`,
+        "Below the pictures.",
+      ].join("\n\n");
+    const documented = await createIssue({
+      project: "CORE",
+      spec: pictures("document"),
+      title: "A document with the pictures",
+    });
+    await createMessage(issue.key, { body: pictures("conversation") });
+
+    const alice = await asUser(browser, "alice", { ignoreHTTPSErrors: true });
+    try {
+      expect((await alice.request.get(`${origin}/control.png`)).status()).toBe(200);
+      const page = await alice.newPage();
+      await page.addInitScript(recordViolations);
+      const before = await reportsOf(new Set(["img-src"]));
+      for (const { path, scope } of [
+        { path: `/issues/${documented.key}/spec`, scope: documentEditor(page) },
+        { path: `/issues/${issue.key}/conversation`, scope: page.locator("body") },
+      ]) {
+        await page.goto(path);
+        await expect(scope.getByText("Below the pictures.").last()).toBeVisible();
+        for (const drawn of ["own", "inlined"]) {
+          await expect
+            .poll(() => pixelWidth(scope.getByRole("img", { name: drawn })), `${drawn} on ${path}`)
+            .toBe(1);
+        }
+        await expect
+          .poll(() => pixelWidth(scope.getByRole("img", { name: "outside" })), `outside on ${path}`)
+          .toBe(0);
+        const refused = (await violationsOf(page)).map(
+          ({ blocked, directive, disposition }) =>
+            `${disposition} ${directive} ${blockedOrigin(blocked)}`
+        );
+        expect(new Set(refused), `the refusals on ${path}`).toEqual(
+          new Set([`enforce img-src ${origin}`])
+        );
+      }
+      await expect
+        .poll(() => reportsOf(new Set(["img-src"])), {
+          message: "the server counted no img-src report for each of the two pages",
+        })
+        .toBeGreaterThanOrEqual(before + 2);
+      expect(asked).toEqual(["/control.png"]);
+    } finally {
+      await alice.close();
+    }
+  } finally {
+    outside.closeAllConnections();
+    outside.close();
+  }
+});
+
+declare global {
+  interface Window {
+    __uploadRan?: boolean;
+  }
+}
+
+test("an upload that a browser stored as JavaScript runs neither as a script nor as a worker", async ({
+  page,
+}) => {
+  await createProject({ key: "CORE", name: "Core" });
+  const issue = await createIssue({ project: "CORE", title: "An uploaded script" });
+  const source = "globalThis.__uploadRan = true; globalThis.postMessage?.('ran');";
+  const { artifact: upload } = await uploadIssueFile(issue.key, {
+    bytes: new TextEncoder().encode(source),
+    contentType: "text/javascript",
+    name: "stored.js",
+  });
+  const address = `${dashboardOrigin}/api/v1/artifacts/${upload.id}/versions/1`;
+  await page.route(address, (route) =>
+    route.fulfill({ body: source, contentType: "text/javascript" })
+  );
+  await page.addInitScript(recordViolations);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "Inbox" })).toBeVisible();
+  const outcomes = await page.evaluate(async (src) => {
+    const script = await new Promise((resolve) => {
+      const element = document.createElement("script");
+      element.onload = () => resolve("loaded");
+      element.onerror = () => resolve("refused");
+      element.src = src;
+      document.head.append(element);
+    });
+    const worker = await new Promise((resolve) => {
+      try {
+        const started = new Worker(src);
+        started.onmessage = () => resolve("ran");
+        started.onerror = () => resolve("refused");
+      } catch {
+        resolve("refused");
+      }
+    });
+    return { ran: window.__uploadRan ?? false, script, worker };
+  }, address);
+  expect(outcomes).toEqual({ ran: false, script: "refused", worker: "refused" });
+  expect(
+    (await violationsOf(page)).map(({ blocked, directive }) => `${directive} ${blocked}`).sort()
+  ).toEqual([`script-src-elem ${address}`, `worker-src ${address}`]);
 });

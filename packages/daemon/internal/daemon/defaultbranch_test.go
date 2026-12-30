@@ -12,11 +12,9 @@ import (
 
 	"github.com/sjawhar/legion/daemon/internal/ghrepo"
 	"github.com/sjawhar/legion/daemon/internal/githubtest"
+	"github.com/sjawhar/legion/daemon/internal/testwait"
 )
 
-// repositoryGitHub is GitHub's REST API answering GET /repos/acme/widgets with defaultBranch, or
-// with status when it is not 200. It counts its reads and records how each was authorized; release,
-// when set, holds every read until it is closed.
 type repositoryGitHub struct {
 	url           string
 	reads         atomic.Int32
@@ -25,6 +23,8 @@ type repositoryGitHub struct {
 	defaultBranch string
 	fullName      string
 	authorized    []string
+	started       chan struct{}
+	retryAfter    string
 	release       chan struct{}
 }
 
@@ -39,10 +39,16 @@ func newRepositoryGitHub(t *testing.T, defaultBranch string) *repositoryGitHub {
 		g.reads.Add(1)
 		g.mu.Lock()
 		g.authorized = append(g.authorized, r.Header.Get("Authorization"))
-		status, branch, release, fullName := g.status, g.defaultBranch, g.release, g.fullName
+		status, branch, started, release, fullName, retryAfter := g.status, g.defaultBranch, g.started, g.release, g.fullName, g.retryAfter
 		g.mu.Unlock()
+		if started != nil {
+			started <- struct{}{}
+		}
 		if release != nil {
 			<-release
+		}
+		if retryAfter != "" {
+			w.Header().Set("Retry-After", retryAfter)
 		}
 		w.WriteHeader(status)
 		if status != http.StatusOK {
@@ -52,7 +58,7 @@ func newRepositoryGitHub(t *testing.T, defaultBranch string) *repositoryGitHub {
 		if fullName == "" {
 			fullName = "acme/widgets"
 		}
-		_, _ = io.WriteString(w, `{"full_name":"`+fullName+`","default_branch":"`+branch+`"}`)
+		_, _ = io.WriteString(w, `{"id":541,"full_name":"`+fullName+`","default_branch":"`+branch+`"}`)
 	}})
 	return g
 }
@@ -63,9 +69,42 @@ func (g *repositoryGitHub) answer(status int) {
 	g.status = status
 }
 
-// A repository's default branch is read from GitHub as the implement App, for the repository's
-// owner, once per TTL: a second read within it asks GitHub nothing, and one after it reads again,
-// seeing a branch GitHub renamed meanwhile.
+func (g *repositoryGitHub) pauseNextRead(t *testing.T, status int, branch, retryAfter string) (<-chan struct{}, func()) {
+	t.Helper()
+	started, release := make(chan struct{}, 1), make(chan struct{})
+	g.mu.Lock()
+	g.status, g.defaultBranch, g.retryAfter = status, branch, retryAfter
+	g.started, g.release = started, release
+	g.mu.Unlock()
+	resume := sync.OnceFunc(func() {
+		g.mu.Lock()
+		g.started, g.release = nil, nil
+		g.mu.Unlock()
+		close(release)
+	})
+	t.Cleanup(resume)
+	return started, resume
+}
+
+func TestNamedDefaultBranchDoesNotReadAgainAfterTenMinutes(t *testing.T) {
+	t.Parallel()
+	github := newRepositoryGitHub(t, "trunk")
+	clock := time.Now()
+	branches := newDefaultBranches(roleTokens{}, nil, github.url, defaultBranchTTL, func() time.Time { return clock })
+	repo := ghrepo.MustParse("acme/widgets")
+
+	for range 2 {
+		got, err := branches.Named(t.Context(), repo)
+		if err != nil || got.DefaultBranch != "trunk" {
+			t.Fatalf("Named = %+v, %v; want trunk", got, err)
+		}
+		clock = clock.Add(11 * time.Minute)
+	}
+	if reads := github.reads.Load(); reads != 1 {
+		t.Fatalf("two named reads eleven minutes apart asked GitHub %d times, want once", reads)
+	}
+}
+
 func TestDefaultBranchesReadsGitHubOncePerTTL(t *testing.T) {
 	t.Parallel()
 	github := newRepositoryGitHub(t, "release/v7.1")
@@ -98,8 +137,6 @@ func TestDefaultBranchesReadsGitHubOncePerTTL(t *testing.T) {
 	}
 }
 
-// A read GitHub refuses is returned, naming the repository, and nothing is kept: the next read asks
-// GitHub again.
 func TestDefaultBranchesKeepsNoRefusal(t *testing.T) {
 	t.Parallel()
 	github := newRepositoryGitHub(t, "main")
@@ -119,10 +156,6 @@ func TestDefaultBranchesKeepsNoRefusal(t *testing.T) {
 	}
 }
 
-// Named is a repository as GitHub names it, read with its default branch and kept the same TTL,
-// whatever spelling it was asked by: Dispatch's resolution may be lowercased, and GitHub's events carry
-// GitHub's spelling. Kept is the last read the daemon made, however old, and asks GitHub nothing:
-// what the workflow records an issue with inside its transaction, once the read was made.
 func TestDefaultBranchesNamesTheRepositoryAndKeepsTheLastRead(t *testing.T) {
 	t.Parallel()
 	github := newRepositoryGitHub(t, "release/v7.1")
@@ -152,7 +185,6 @@ func TestDefaultBranchesNamesTheRepositoryAndKeepsTheLastRead(t *testing.T) {
 	}
 }
 
-// Reads that overlap share one request to GitHub.
 func TestDefaultBranchesSharesOneReadInFlight(t *testing.T) {
 	t.Parallel()
 	github := newRepositoryGitHub(t, "develop")
@@ -181,7 +213,7 @@ func TestDefaultBranchesSharesOneReadInFlight(t *testing.T) {
 		}
 	}
 	close(github.release)
-	wg.Wait()
+	testwait.Returns(t, "the overlapping reads to return", wg.Wait)
 	close(answers)
 	for got := range answers {
 		if got != "develop" {

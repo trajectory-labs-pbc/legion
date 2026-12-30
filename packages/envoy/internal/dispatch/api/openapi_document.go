@@ -2,28 +2,26 @@ package api
 
 import (
 	"fmt"
+	"maps"
+	"reflect"
 	"slices"
 	"sort"
 	"strings"
 
 	"github.com/swaggest/openapi-go/openapi31"
+
+	"github.com/sjawhar/envoy/internal/dispatch/api/core"
 )
 
-// openAPIEmit is one document as the emitter built it, with the emitter that learned what it
-// declares (the Go type each schema name took, the rawFieldSchemas rows its fields matched).
 type openAPIEmit struct {
 	spec    *openapi31.Spec
 	emitter *openAPIEmitter
 }
 
-// openAPIDocuments builds the document of each version of the API, and refuses the emit, naming
-// every fault of both, where either document or the emitter's tables are wrong: a row of
-// schemaNames or rawFieldSchemas serves both documents, so it is stale only when neither declares
-// what it names.
-func openAPIDocuments() (map[apiVersion]openAPIEmit, error) {
-	documents := map[apiVersion]openAPIEmit{}
+func openAPIDocuments() (map[core.ApiVersion]openAPIEmit, error) {
+	documents := map[core.ApiVersion]openAPIEmit{}
 	var failures []string
-	for _, version := range []apiVersion{apiV1, apiV2} {
+	for _, version := range []core.ApiVersion{core.ApiV1, core.ApiV2} {
 		emitter, spec, err := openAPIDocument(version)
 		if err != nil {
 			return nil, fmt.Errorf("emit the /api/v%d OpenAPI document: %w", version, err)
@@ -33,7 +31,7 @@ func openAPIDocuments() (map[apiVersion]openAPIEmit, error) {
 		}
 		documents[version] = openAPIEmit{spec: spec, emitter: emitter}
 	}
-	v1, v2 := documents[apiV1].emitter, documents[apiV2].emitter
+	v1, v2 := documents[core.ApiV1].emitter, documents[core.ApiV2].emitter
 	for key := range rawFieldSchemas {
 		if !v1.rawFieldsSeen[key] && !v2.rawFieldsSeen[key] {
 			failures = append(failures, fmt.Sprintf("rawFieldSchemas names %s, which is no field of "+
@@ -44,13 +42,13 @@ func openAPIDocuments() (map[apiVersion]openAPIEmit, error) {
 		if v1.schemaOwners[name] != goType && v2.schemaOwners[name] != goType {
 			failures = append(failures, fmt.Sprintf("schemaNames gives %s the name %s, and neither "+
 				"document declares a schema of that type: drop the row or name the type it meant",
-				openAPIGoTypeName(goType), name))
+				GoTypeName(goType), name))
 		}
 	}
 	for goType := range itemUnions {
-		if name := openAPISchemaName(goType); v1.schemaOwners[name] != goType && v2.schemaOwners[name] != goType {
+		if name := documentSchemaName(goType); v1.schemaOwners[name] != goType && v2.schemaOwners[name] != goType {
 			failures = append(failures, fmt.Sprintf("itemUnions names %s, and neither document declares "+
-				"a schema of that type: drop the row or name the type it meant", openAPIGoTypeName(goType)))
+				"a schema of that type: drop the row or name the type it meant", GoTypeName(goType)))
 		}
 	}
 	if len(failures) > 0 {
@@ -60,21 +58,12 @@ func openAPIDocuments() (map[apiVersion]openAPIEmit, error) {
 	return documents, nil
 }
 
-// openAPIDocument builds the document of one version, and answers the emitter beside it, whose
-// failures are the faults of this document alone. It walks the table with its test hooks in,
-// since a hook's route is a route of the table wherever a deployment leaves it out, and marks
-// each hook's operation x-test-hook so a reader of the document can tell them apart
-// (openAPIHookRoutes).
-func openAPIDocument(version apiVersion) (*openAPIEmitter, *openapi31.Spec, error) {
+func openAPIDocument(version core.ApiVersion) (*openAPIEmitter, *openapi31.Spec, error) {
 	return openAPIDocumentFor(version, openAPIRoutes(version))
 }
 
-// renderV2OpenAPIDocument is the /api/v2 document of routes, the /api/v2 routes one server mounts,
-// written by the emitter RenderOpenAPI uses, each test hook among them marked x-test-hook. It fails
-// on the emitter's own failures. The checks over both documents of the tables (openAPIDocuments)
-// stay with RenderOpenAPI: they hold the tables, not one server's mounts.
-func renderV2OpenAPIDocument(routes []apiRoute) ([]byte, error) {
-	emitter, spec, err := openAPIDocumentFor(apiV2, routes)
+func renderV2OpenAPIDocument(routes []core.ApiRoute, invocationsDeclared bool) ([]byte, error) {
+	emitter, spec, err := openAPIDocumentFor(core.ApiV2, routes)
 	if err != nil {
 		return nil, fmt.Errorf("emit the /api/v2 OpenAPI document: %w", err)
 	}
@@ -82,26 +71,26 @@ func renderV2OpenAPIDocument(routes []apiRoute) ([]byte, error) {
 		sort.Strings(failures)
 		return nil, fmt.Errorf("emit the /api/v2 OpenAPI document:\n\t%s", strings.Join(slices.Compact(failures), "\n\t"))
 	}
-	return encodeOpenAPISpec(apiV2, spec)
+	spec.WithMapOfAnythingItem("x-dispatch-invocations", invocationsDeclared)
+	return encodeOpenAPISpec(core.ApiV2, spec)
 }
 
-// openAPIDocumentFor builds the document of version from routes: the table for a committed file
-// or a server's mounts for the served one. It marks the test hooks among them x-test-hook.
-func openAPIDocumentFor(version apiVersion, routes []apiRoute) (*openAPIEmitter, *openapi31.Spec, error) {
+func openAPIDocumentFor(version core.ApiVersion, routes []core.ApiRoute) (*openAPIEmitter, *openapi31.Spec, error) {
 	emitter, bothDirections := newOpenAPIEmitter(version, routes)
 	for _, body := range bothDirections {
 		emitter.fail("%s is reflected both as a request body and as a response, and one schema "+
 			"cannot answer for both: a request body requires the fields tagged required:\"true\" "+
 			"and a response the fields Go's marshaller always writes, so either reading is wrong "+
 			"for one of its two directions. Give each direction a Go type of its own.",
-			openAPIGoTypeName(body))
+			GoTypeName(body))
 	}
 
 	spec := emitter.reflector.SpecEns()
 	spec.Openapi = "3.1.0"
 	spec.Info.WithTitle("Dispatch HTTP API")
 	switch version {
-	case apiV2:
+	case core.ApiV2:
+		spec.WithMapOfAnythingItem("x-dispatch-invocations", false)
 		spec.Info.WithVersion("2")
 		spec.Info.WithDescription(
 			"Generated from the /api/v2 rows of Dispatch's route declarations (one file per route in " +
@@ -159,28 +148,29 @@ func openAPIDocumentFor(version apiVersion, routes []apiRoute) (*openAPIEmitter,
 	for pattern, item := range paths {
 		spec.PathsEns().WithMapOfPathItemValuesItem(pattern, *item)
 	}
+	if version == core.ApiV1 {
+		for _, kind := range slices.Sorted(maps.Keys(core.DeliveryLiveKinds)) {
+			if _, err := emitter.schema(reflect.New(core.DeliveryLiveKinds[kind].Body).Interface()); err != nil {
+				return nil, nil, fmt.Errorf("the body of the %s live view: %w", kind, err)
+			}
+		}
+	}
 	if err := emitter.writeItemUnions(); err != nil {
 		return nil, nil, err
 	}
-	if version == apiV2 {
+	if version == core.ApiV2 {
 		emitter.writeCodeList(spec)
 	}
 	return emitter, spec, nil
 }
 
-// openAPIRoutes are the routes the document of version describes: every route that version
-// serves, with the test hooks in, since a hook's route is a route of the table wherever a
-// deployment leaves it out.
-func openAPIRoutes(version apiVersion) []apiRoute {
-	return servedAt(version, (&server{deps: Deps{TestHooksEnabled: true}}).routes())
+func openAPIRoutes(version core.ApiVersion) []core.ApiRoute {
+	return servedAt(version, (&server{Server: &core.Server{Deps: core.Deps{TestHooksEnabled: true}}}).routes())
 }
 
-// openAPIHookRoutes names every route of version the table mounts only with
-// Deps.TestHooksEnabled, read as the difference between the two tables rather than listed, so a
-// hook added to routes() is marked without this file being touched.
-func openAPIHookRoutes(version apiVersion) map[string]bool {
+func openAPIHookRoutes(version core.ApiVersion) map[string]bool {
 	served := map[string]bool{}
-	for _, route := range (&server{}).routes() {
+	for _, route := range (&server{Server: &core.Server{}}).routes() {
 		served[route.Method+" "+route.Pattern] = true
 	}
 	hooks := map[string]bool{}

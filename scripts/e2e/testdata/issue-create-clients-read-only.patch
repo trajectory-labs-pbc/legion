@@ -1,22 +1,12 @@
---- a/packages/envoy/internal/dispatch/api/server.go
-+++ b/packages/envoy/internal/dispatch/api/server.go
-@@ -2228,7 +2228,7 @@
- 	refusesACut := name == liveSocketRoute || (read && route.Read.AsOf == asOfNoHistory)
- 	noPastAnswer := "; " + name + " holds no past answer"
- 	introspection, resultsScope, approveOnly := route.CallerIntrospection, route.ResultsScope, route.ApproveOnly
--	createsCredential, refuseReadOnly := route.CreatesCredential, route.Read.RefuseReadOnly
-+	createsCredential := route.CreatesCredential
- 	return func(w http.ResponseWriter, r *http.Request) {
- 		r = s.resolvePersonalToken(r)
- 		if introspection {
-@@ -2256,10 +2256,6 @@
- 			writeError(w, r, apicode.AsOfTokenNotServed, "this token reads Dispatch as of "+cutText(credential.Cut)+noPastAnswer)
- 			return
- 		}
--		if !read || refuseReadOnly {
--			writeError(w, r, apicode.ReadOnlyToken, readOnlyRefusal)
--			return
--		}
- 		next(w, r)
+--- a/packages/envoy/internal/dispatch/api/core/server.go
++++ b/packages/envoy/internal/dispatch/api/core/server.go
+@@ -1178,9 +1178,6 @@
+ 	if facts.refusesACut && !credential.Cut.IsZero() {
+ 		return &apicode.Refused{Code: apicode.AsOfTokenNotServed, Message: "this token reads Dispatch as of " + CutText(credential.Cut) + "; " + facts.name + " holds no past answer"}
  	}
+-	if !facts.read || facts.refuseReadOnly {
+-		return &apicode.Refused{Code: apicode.ReadOnlyToken, Message: messages.readOnly}
+-	}
+ 	return nil
  }
+ 
