@@ -39,6 +39,7 @@ function ValuesPicker({
   maxLength,
   maxCount = Number.POSITIVE_INFINITY,
   uncounted,
+  error,
   disabled = false,
   open: heldOpen,
   onOpenChange,
@@ -57,6 +58,8 @@ function ValuesPicker({
   maxCount?: number;
   /** A value it may hold beside those. */
   uncounted?: string | undefined;
+  /** Why the values to offer could not be listed. */
+  error?: string | undefined;
   disabled?: boolean;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -127,6 +130,11 @@ function ValuesPicker({
             {maxCount} at most. Take one out first.
           </Text>
         ) : null}
+        {error === undefined ? null : (
+          <Text className="block px-3 py-1.5" role="alert" size="caption" tone="muted">
+            {error}
+          </Text>
+        )}
         <ComboboxEmpty>Type to add one</ComboboxEmpty>
         <ComboboxList>
           {(value: string) => (

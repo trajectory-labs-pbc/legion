@@ -33,6 +33,23 @@ describe("ValuesPicker", () => {
     expect(onSave.mock.calls).toEqual([[["api", "ios"]]]);
   });
 
+  it("says why the values to offer are missing, beside those it holds", async () => {
+    render(
+      <ValuesPicker
+        error="Could not load the labels."
+        label="Labels"
+        onSave={() => {}}
+        options={[]}
+        values={["api"]}
+      >
+        api
+      </ValuesPicker>
+    );
+    await userEvent.click(screen.getByRole("combobox", { name: "Labels: api" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Could not load the labels.");
+    expect(screen.getByRole("option", { name: "api" })).toBeDefined();
+  });
+
   it("saves nothing when the set is as it was", async () => {
     const onSave = await open();
     await userEvent.keyboard("{Escape}");
