@@ -12,19 +12,15 @@ import { upstreamScripts } from "./map/source";
 import { APP_STYLESHEET, PACKAGE_ROOT, PROOF_EDITOR_SRC, SRC_DIR, UPSTREAM_WEB } from "./source";
 import {
   ASK_BLOCK_PILL_BLOCKING_BG,
-  ASK_BLOCK_PILL_HIGH_BG,
-  ASK_BLOCK_PILL_MED_BG,
   askBlockTint,
   askUrgencyAccent,
+  BADGE_LOW_BG,
   BORDER_DEFAULT,
   BORDER_STRONG,
   borderDefault,
   CALLOUT_DANGER_BG,
-  CALLOUT_INFO_BG,
-  CALLOUT_WARNING_BG,
   CARD_HOVER_ACCENT,
   CONTRAST_CHECKS,
-  CONTROL_HOVER_ACCENT,
   type ColorPair,
   card,
   contrastRatio,
@@ -43,6 +39,7 @@ import {
   pageFocusedRow,
   pageFoldedHalo,
   pageLineBorder,
+  pageMenu,
   pageOwnWordsRule,
   primaryButtonBg,
   primaryButtonDisabled,
@@ -51,12 +48,14 @@ import {
   SUCCESS_TEXT,
   SURFACE,
   SURFACE_MUTED,
+  SURFACE_RECESSED,
   selectedCardBg,
   selectedCardBorder,
   TEXT_DISABLED,
   TEXT_MUTED,
   TEXT_PRIMARY,
   TEXT_SECONDARY,
+  THEME_COLORS,
   UnreadDot,
 } from "./upstream";
 
@@ -295,9 +294,21 @@ const UNDERLINE = {
   "text-underline-offset": "auto",
 };
 
+/** Tailwind's layers, in the order its stylesheet declares them. */
+const LAYERS = ["theme", "base", "components", "utilities"];
+
+/** How strongly the cascade takes a rule for where it sits: a later layer outranks an earlier one,
+ *  and a rule outside every layer outranks them all. Important declarations outrank every other,
+ *  in the reverse order. */
+function layerRank(around: readonly string[], important: boolean): number {
+  const layer = around.find((rule) => rule.startsWith("@layer"))?.slice("@layer ".length);
+  const at = layer === undefined ? LAYERS.length : LAYERS.indexOf(layer);
+  return important ? 2 * LAYERS.length + 1 - at : at;
+}
+
 /** Each declaration of `declarations` whose property `wanted` takes and whose rule matches
- *  `target`, in the order the cascade applies them: a rule outside every layer outranks a layered
- *  one, then specificity, then the later rule. A rule inside a media query is left out, unless
+ *  `target`, in the order the cascade applies them: by `layerRank`, then specificity, then the
+ *  later rule. A rule inside a media query is left out, unless
  *  it is `media`, the query a test views the page at, or the dark query in `scheme` dark. */
 function cascade(
   declarations: readonly CssDeclaration[],
@@ -315,7 +326,7 @@ function cascade(
     }
   };
   return declarations
-    .flatMap(({ property, value, context }, index) => {
+    .flatMap(({ property, value, important, context }, index) => {
       if (!wanted(property)) return [];
       const around = context.filter((rule) => rule.startsWith("@") && !MIX_SUPPORT.test(rule));
       if (!around.every((rule) => queryHolds(rule, scheme, media))) return [];
@@ -326,8 +337,7 @@ function cascade(
         .map((part) => parents.join("") + part)
         .filter(matches);
       if (matched.length === 0) return [];
-      const layered = around.some((rule) => rule.startsWith("@layer"));
-      const rank = (layered ? 0 : 1e9) + Math.max(...matched.map(specificity));
+      const rank = layerRank(around, important) * 1e9 + Math.max(...matched.map(specificity));
       return [{ index, property, rank, value }];
     })
     .sort((a, b) => a.rank - b.rank || a.index - b.index);
@@ -346,13 +356,17 @@ const computed = (
 /** The query Tailwind puts a `hover:` rule under. */
 const HOVER_QUERY = "@media (hover: hover)";
 
-/** `declarations` with each `:hover` read as `[data-hover]`: the DOM here hovers nothing, so an
+/** `declarations` with each `:hover` outside a quoted class read as `[data-hover]`: the DOM here hovers nothing, so an
  *  element marked `data-hover` takes the rules it would under the pointer. */
 const hovered = (declarations: readonly CssDeclaration[]): CssDeclaration[] =>
   declarations.map((declaration) => ({
     ...declaration,
     context: declaration.context.map((rule) =>
-      rule.startsWith("@") ? rule : rule.replace(/(?<!\\):hover\b/g, "[data-hover]")
+      rule.startsWith("@")
+        ? rule
+        : rule.replace(/"[^"]*"|(?<!\\):hover\b/g, (text) =>
+            text === ":hover" ? "[data-hover]" : text
+          )
     ),
   }));
 
@@ -378,7 +392,7 @@ function underline(declarations: readonly CssDeclaration[], target: Element): ty
 const DOCUMENT_LINK = `<div class="dispatch-doc"><div class="proof-editor"><div class="milkdown">
   <div class="editor ProseMirror prose"><p><a href="https://example.test/">a link</a></p></div>
 </div></div></div>`;
-const COMMENT_LINK = `<div class="dispatch-markdown prose prose-sm prose-slate">
+const COMMENT_LINK = `<div class="dispatch-markdown prose prose-sm">
   <p><a href="https://example.test/">a link</a></p>
 </div>`;
 
@@ -461,12 +475,14 @@ function mismatches(
 /** Upstream's round and pill-shaped parts, as it renders them, with the shape each must take. */
 const SHAPES: Record<string, [() => Element, Record<string, string>]> = {
   "a status pill": [
-    () => sample(renderToStaticMarkup(createElement(StatusPill, null, "In progress")), "span"),
+    () =>
+      sample(
+        renderToStaticMarkup(
+          createElement(StatusPill, { children: "In progress", status: "in_progress" })
+        ),
+        "span"
+      ),
     BADGE,
-  ],
-  "a status pill's dot": [
-    () => sample(renderToStaticMarkup(createElement(StatusPill, null, "In progress")), "span span"),
-    { "border-radius": ROUND },
   ],
   "an unread dot": [
     () => sample(renderToStaticMarkup(createElement(UnreadDot)), "span"),
@@ -725,7 +741,7 @@ const marginSheet = () =>
 /** A step's row in the plan while it is focused. */
 const focusedStep = () =>
   withClasses(
-    upstreamClasses("features/issue-page/plan-filter/PlanFilterBody.tsx", "shadow-[inset_3px"),
+    upstreamClasses("features/issue-page/plan-filter/GanttChart.tsx", "shadow-[inset_3px"),
     "div"
   );
 
@@ -739,7 +755,7 @@ const SHADOWS: readonly (readonly [
 ])[] = [
   [
     "a menu",
-    () => withClasses(upstreamClasses("components/PeoplePicker.tsx", "shadow-lg"), "div"),
+    () => withClasses(upstreamClasses("components/MultiSelect.tsx", "shadow-lg"), "div"),
     POPOVER,
   ],
   [
@@ -789,15 +805,8 @@ const SHADOWS: readonly (readonly [
       ),
     POPOVER,
   ],
-  [
-    "a switch's thumb",
-    () =>
-      sample(
-        `<button role="switch"><span class="${upstreamClasses("features/delivery/DeliveryPage.tsx", "rounded-full shadow-lg")}"></span></button>`,
-        "span"
-      ),
-    NONE,
-  ],
+  // The shared menu's own surface casts `shadow-lg`; the issue page's classes come on top of it.
+  ["the issue page's Add menu", () => withClasses(`shadow-lg ${pageMenu}`, "div"), POPOVER],
   [
     "a dialog",
     () => withClasses(upstreamClasses("features/issue/CreateIssueDialog.tsx", "shadow-2xl"), "div"),
@@ -875,10 +884,7 @@ const SHADOWS: readonly (readonly [
   [
     "a status chip's edge",
     () =>
-      withClasses(
-        upstreamClasses("features/issue-page/IssuePropertiesRow.tsx", "shadow-[inset_0_0_0_1px"),
-        "span"
-      ),
+      withClasses(upstreamClasses("components/list/status.tsx", "shadow-[inset_0_0_0_1px"), "span"),
     UPSTREAMS,
   ],
   ["the rule at the reader's own words", () => withClasses(pageOwnWordsRule, "div"), UPSTREAMS],
@@ -913,7 +919,7 @@ function shadowProblems(
 const STRIPED_CARDS: Record<string, string> = {
   "an ask in the margin": `relative rounded-xl border-l-4 shadow-sm ${card} ${askUrgencyAccent.high}`,
   "an ask on the issue page":
-    "relative rounded-xl border-l-4 shadow-sm border-page-hair bg-page-paper border-l-page-waiting",
+    "relative rounded-xl border-l-4 shadow-sm border-page-hair bg-page-paper border-l-page-failed",
   "a decision its asker is unsure of": `rounded-xl border p-3 text-sm shadow-sm ${card} border-l-4 ${decisionUnsureBorder}`,
   "a selected decision its asker is unsure of": `rounded-xl border p-3 text-sm shadow-sm ${selectedCardBorder} ${selectedCardBg} border-l-4 ${decisionUnsureBorder}`,
   "a decision in a document": `proof-typed-block my-5 rounded-xl border border-l-4 px-4 pt-3 pb-4 shadow-sm ${borderDefault} ${askUrgencyAccent.high} ${askBlockTint.high}`,
@@ -1011,11 +1017,20 @@ function paletteProblems(declarations: readonly CssDeclaration[]): string[] {
   return problems;
 }
 
-/** The name of each colour of the issue page and the icon rail. Upstream names a page colour's
- *  dark side by a Tailwind shade, but the page draws `--color-<its name>` in both schemes. */
-const PAGE_NAMES = new Map<ColorPair, string>(
-  Object.entries(PAGE_COLORS).map(([name, pair]) => [pair, name])
+/** The token each of upstream's colours is drawn from. Upstream names each side by a Tailwind
+ *  shade, but its classes read the token in both schemes. */
+const TOKEN_NAMES = new Map<ColorPair, string>(
+  Object.entries({ ...THEME_COLORS, ...PAGE_COLORS }).map(([name, pair]) => [pair, name])
 );
+
+/** The variable a class of the token or shade `name` reads. The theme holds some of upstream's names
+ *  (`primary`, `accent`, `danger`), and their classes read its own variable, `--<name>`. */
+const colourVariable = (name: string, held: Variables) =>
+  held.has(`--${name}`) ? `var(--${name})` : `var(--color-${name})`;
+
+/** The rule that gives upstream's own primary button its text, in place of `on-accent`. */
+const PRIMARY_TEXT = '[class~="bg-primary"][class~="text-on-accent"] { color }';
+const PRIMARY_GROUNDS: readonly ColorPair[] = [THEME_COLORS.primary, THEME_COLORS["primary-hover"]];
 
 /** Text a rule of `src/repaint.css` colours, the ground it is drawn on and its ratio. Each side is
  *  a token or `selector { property }`. */
@@ -1109,7 +1124,11 @@ function contrastProblems(declarations: readonly CssDeclaration[]): string[] {
   for (const scheme of SCHEMES) {
     const variables = rootValues(declarations, scheme);
     const shade = (pair: ColorPair) =>
-      evaluate(`var(--color-${PAGE_NAMES.get(pair) ?? pair[scheme].name})`, scheme, variables);
+      evaluate(
+        colourVariable(TOKEN_NAMES.get(pair) ?? pair[scheme].name, variables),
+        scheme,
+        variables
+      );
     const drawn = (value: string | undefined) =>
       value === undefined ? undefined : evaluate(value, scheme, variables);
     const pairs = [
@@ -1117,7 +1136,10 @@ function contrastProblems(declarations: readonly CssDeclaration[]): string[] {
         (check) =>
           [
             check.description,
-            shade(check.foreground),
+            check.foreground === THEME_COLORS["on-accent"] &&
+            PRIMARY_GROUNDS.includes(check.background)
+              ? drawn(sideValue(PRIMARY_TEXT))
+              : shade(check.foreground),
             shade(check.background),
             check.minRatio,
           ] as const
@@ -1153,7 +1175,10 @@ interface Step {
   to: Shades;
 }
 
-const shades = (pair: ColorPair): Shades => [pair.light.name, pair.dark.name];
+const shades = (pair: ColorPair): Shades => {
+  const token = TOKEN_NAMES.get(pair);
+  return token === undefined ? [pair.light.name, pair.dark.name] : [token, token];
+};
 
 /** Upstream's hover states (`theme/classes.ts`): from the shade at rest to the one under the
  *  pointer. */
@@ -1172,17 +1197,22 @@ const HOVERS: Record<string, Step> = {
   link: { from: shades(LINK), to: shades(LINK_HOVER) },
   "muted surface": { from: shades(SURFACE), to: shades(SURFACE_MUTED) },
   "muted text": { from: shades(TEXT_MUTED), to: shades(TEXT_SECONDARY) },
-  "primary button": { from: ["sky-700", "sky-700"], to: ["sky-800", "sky-800"] },
+  "primary button": {
+    from: shades(THEME_COLORS.primary),
+    to: shades(THEME_COLORS["primary-hover"]),
+  },
   "rail entry": { from: ["rail", "rail"], to: ["rail-raised", "rail-raised"] },
-  "secondary button border": { from: shades(BORDER_STRONG), to: shades(CONTROL_HOVER_ACCENT) },
+  "secondary button border": {
+    from: shades(BORDER_STRONG),
+    to: ["input", "input"],
+  },
   "success text": { from: shades(SUCCESS_TEXT), to: shades(SUCCESS_HOVER_TEXT) },
 };
 
 /** A decision card's urgency pill (`askBlockPill`): from the card's tint to the pill's ground. */
 const PILLS: Record<string, Step> = {
   "blocking pill": { from: shades(CALLOUT_DANGER_BG), to: shades(ASK_BLOCK_PILL_BLOCKING_BG) },
-  "high pill": { from: shades(CALLOUT_WARNING_BG), to: shades(ASK_BLOCK_PILL_HIGH_BG) },
-  "med pill": { from: shades(CALLOUT_INFO_BG), to: shades(ASK_BLOCK_PILL_MED_BG) },
+  "pill of every other urgency": { from: shades(SURFACE_RECESSED), to: shades(BADGE_LOW_BG) },
 };
 
 /** The grounds of upstream's issue status chips, one scale from triage to done, the same in both
@@ -1207,7 +1237,7 @@ function stepProblems(
     const variables = rootValues(declarations, scheme);
     for (const [name, { from, to }] of Object.entries(steps)) {
       const [a, b] = [from, to].map((pair) =>
-        evaluate(`var(--color-${pair[at]})`, scheme, variables)
+        evaluate(colourVariable(pair[at] as string, variables), scheme, variables)
       );
       if (a === undefined || b === undefined) problems.push(`${name} (${scheme}): no colour`);
       else if (distance(a, b) < STEP) {
@@ -1235,8 +1265,6 @@ const UNREACHED: Record<string, string> = {
   ".milkdown pre code .token.":
     "the editor's code theme, kept whole: its hues mark syntax, on a ground dark in both schemes",
   ".prose { --tw-prose-invert-":
-    "the plugin's dark greys; the plain names, which a rule here sets on the same element, win",
-  ".prose-slate { --tw-prose-invert-":
     "the plugin's dark greys; the plain names, which a rule here sets on the same element, win",
   ".proof-editor { --a4-color }": "a provenance colour; the editor Dispatch mounts draws none",
   ".proof-editor { --ai-color }": "a provenance colour; the editor Dispatch mounts draws none",
@@ -1390,6 +1418,14 @@ describe("the repaint of upstream's pages", async () => {
 
   test("moves every hover state a step from its resting colour", () => {
     expect(stepProblems(declarations, HOVERS)).toEqual([]);
+    const button = withClasses(
+      upstreamClasses("theme/shell-classes.ts", "not-refused:hover:border-accent"),
+      "button"
+    );
+    button.setAttribute("data-hover", "");
+    expect(computed(hovered(declarations), button, "border-color", HOVER_QUERY)).toBe(
+      "var(--input)"
+    );
   });
 
   test("fails when a hover shade is its resting one", async () => {
@@ -1397,7 +1433,7 @@ describe("the repaint of upstream's pages", async () => {
     expect(repaintText).toMatch(shade);
     const broken = repaintText.replace(shade, "--color-rose-900: var(--color-rose-700);");
     expect(stepProblems(await generate(broken), HOVERS)).toEqual([
-      "danger text (light): 0.000 from rose-700",
+      "danger text (light): 0.000 from danger",
     ]);
   });
 
@@ -1482,12 +1518,12 @@ describe("the repaint of upstream's pages", async () => {
     }
   });
 
-  test("keeps a disabled pager button's edge, and a refused primary button quieter than its neighbour", () => {
-    const pager = document.createElement("button");
-    pager.className = `rounded-lg border px-3 py-1 text-sm disabled:opacity-40 ${borderDefault}`;
-    pager.disabled = true;
-    expect(computed(declarations, pager, "opacity")).toBe("1");
-    expect(computed(declarations, pager, "color")).toBe("var(--faint-foreground)");
+  test("draws a disabled phone button in the faint text, not dimmed, and a refused primary button quieter than its neighbour", () => {
+    const step = document.createElement("button");
+    step.className = upstreamClasses("features/inbox/phone-controls.tsx", "disabled:opacity-40");
+    step.disabled = true;
+    expect(computed(declarations, step, "opacity")).toBe("1");
+    expect(computed(declarations, step, "color")).toBe("var(--faint-foreground)");
     const create = document.createElement("button");
     create.className = `rounded-lg px-3 py-2 text-sm font-semibold ${primaryButtonBg} ${primaryButtonDisabled}`;
     create.disabled = true;
@@ -1531,10 +1567,18 @@ describe("the repaint of upstream's pages", async () => {
       ];
     });
     expect(problems).toEqual([]);
+    // Upstream's shared controls name the text on that ground by a token of its own.
+    const shared = withClasses("bg-primary text-on-primary", "button");
+    expect(computed(declarations, shared, "color")).toBe("var(--color-on-primary)");
+    for (const scheme of SCHEMES) {
+      const variables = rootValues(declarations, scheme);
+      const [text, ground] = ["--color-on-primary", "--primary"].map((token) =>
+        toOklch(evaluate(`var(${token})`, scheme, variables) as Colour)
+      ) as [Oklch, Oklch];
+      expect(contrastRatio(text, ground)).toBeGreaterThanOrEqual(4.5);
+    }
     // A status chip upstream inks with the same white keeps it.
-    const chip = withClasses(
-      upstreamClasses("theme/classes.ts", "bg-status-testing text-on-accent")
-    );
+    const chip = withClasses(upstreamClasses("theme/classes.ts", "bg-status-todo text-on-accent"));
     expect(computed(declarations, chip, "color")).toBe("var(--color-on-accent)");
   });
 
@@ -1594,16 +1638,16 @@ describe("the repaint of upstream's pages", async () => {
     expect(shadowProblems(declarations, bare)).toEqual([]);
   });
 
-  test("fails when a modal shadow-xl is cast as a popover, or a thumb casts one", async () => {
+  test("fails when a modal shadow-xl is cast as a popover, or an important shadow stays upstream's", async () => {
     const modal = ",\n.shadow-xl[aria-modal] {";
     expect(repaintText).toContain(modal);
     expect(shadowProblems(await generate(repaintText.replace(modal, " {")), bare)).toEqual([
       expect.stringMatching(/^a modal dialog upstream casts as a menu: /),
     ]);
-    const thumb = ',\n[role="switch"] .shadow-lg {';
-    expect(repaintText).toContain(thumb);
-    expect(shadowProblems(await generate(repaintText.replace(thumb, " {")), bare)).toEqual([
-      `a switch's thumb: ${POPOVER}`,
+    const menu = /--tw-shadow: var\(--shadow-popover\) !important;/;
+    expect(repaintText).toMatch(menu);
+    expect(shadowProblems(await generate(repaintText.replace(menu, "")), bare)).toEqual([
+      "the issue page's Add menu: 0 12px 30px var(--tw-shadow-color, var(--color-menu-shadow))",
     ]);
   });
 
@@ -1615,15 +1659,15 @@ describe("the repaint of upstream's pages", async () => {
     expect(stripeProblems(declarations, media, scheme)).toEqual([]);
   });
 
-  const waiting = `.rounded-xl.border-l-4[class~="border-l-page-waiting"]`;
+  const blocking = `.rounded-xl.border-l-4[class~="border-l-page-failed"]`;
   test.each([
     [
       "a rule under the dark query",
-      `${DARK_QUERY} { ${waiting} { border-left-color: var(--destructive); } }`,
+      `${DARK_QUERY} { ${blocking} { border-left-color: var(--destructive); } }`,
     ],
     [
       "a token that differs in dark",
-      `${waiting} { border-left-color: var(--left-control); }
+      `${blocking} { border-left-color: var(--left-control); }
        :root { --left-control: var(--border); }
        ${DARK_QUERY} { :root:not(.light) { --left-control: var(--destructive); } }`,
     ],

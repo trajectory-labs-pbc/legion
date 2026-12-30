@@ -6,66 +6,34 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { COMPACT_VIEWPORT_QUERY } from "@/upstream/shell";
 import { render } from "../tests/react";
 import { PACKAGE_ROOT, UPSTREAM_WEB } from "../tests/source";
-import { DeliverySettingsForm, railBg, railBorder, railText } from "../tests/upstream";
+import {
+  DeliverySettingsForm,
+  deliverySettingsQuery,
+  railBg,
+  railBorder,
+  railText,
+} from "../tests/upstream";
 import { setWidth } from "../tests/viewport";
 
-// frame.css answers upstream's markup, so these tests draw upstream's own Delivery settings form
-// in the panel and read what the cascade gives it.
-
 const FRAME_CSS = readFileSync(join(PACKAGE_ROOT, "src/frame.css"), "utf8");
-/** The weight upstream's field labels set with `font-medium`; no Tailwind loads here. */
-const LABEL_WEIGHT = "label { font-weight: 500; }";
-
 const cleanups: (() => void)[] = [];
 afterEach(() => {
   for (const cleanup of cleanups.splice(0)) cleanup();
 });
 
-function drawForm(frame: boolean) {
-  const style = document.createElement("style");
-  style.textContent = frame ? `${LABEL_WEIGHT}\n${FRAME_CSS}` : LABEL_WEIGHT;
-  document.head.append(style);
-  const view = render(
-    <QueryClientProvider client={new QueryClient()}>
-      <div data-testid="content-panel">
-        <DeliverySettingsForm initial={null} />
-      </div>
-    </QueryClientProvider>
-  );
-  cleanups.push(() => {
-    view.unmount();
-    style.remove();
-  });
-  const field = (selector: string) => {
-    const found = view.container.querySelector<HTMLElement>(selector);
-    if (found === null) throw new Error(`no ${selector}`);
-    return found;
-  };
-  return {
-    grid: getComputedStyle(field("fieldset")),
-    sample: field('input[placeholder="owner/repo"]'),
-    sentence: field('label input[placeholder*=" "]'),
-  };
-}
-
 describe("frame.css on upstream's forms", () => {
-  test("a field keeps its own height, its value's weight, and a cut sentence ends in an ellipsis", () => {
-    const { grid, sample, sentence } = drawForm(true);
-    expect(grid.alignItems).toBe("start");
-    expect(getComputedStyle(sentence).fontWeight).toBe("normal");
-    expect(getComputedStyle(sentence).textOverflow).toBe("ellipsis");
-    expect(getComputedStyle(sample).textOverflow).not.toBe("ellipsis");
-  });
-
-  test("control: without frame.css the grid stretches its fields and a field takes its label's weight", () => {
-    const { grid, sentence } = drawForm(false);
-    expect(grid.alignItems).not.toBe("start");
-    expect(getComputedStyle(sentence).fontWeight).toBe("500");
-    expect(getComputedStyle(sentence).textOverflow).not.toBe("ellipsis");
-  });
-
   test("a sentence placeholder is body text; a sample value keeps the field's font", () => {
-    const { sample, sentence } = drawForm(true);
+    // Upstream's own Delivery settings form, with nothing saved and no read of it.
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+    client.setQueryData(deliverySettingsQuery().queryKey, null);
+    const view = render(
+      <QueryClientProvider client={client}>
+        <div data-testid="content-panel">
+          <DeliverySettingsForm />
+        </div>
+      </QueryClientProvider>
+    );
+    cleanups.push(() => view.unmount());
     // The DOM here draws no placeholder, so the rule's selector is matched without its pseudo.
     const fonts = parseCss(FRAME_CSS).declarations.filter(
       (declaration) =>
@@ -74,8 +42,9 @@ describe("frame.css on upstream's forms", () => {
     );
     expect(fonts.map((font) => font.value)).toEqual(["var(--font-sans)"]);
     const field = fonts[0]?.context.at(-1)?.replace(/::placeholder$/, "") ?? "";
-    expect(sentence.matches(field)).toBe(true);
-    expect(sample.matches(field)).toBe(false);
+    const matches = (label: string) => view.getByLabelText(label).matches(field);
+    expect(matches("Production apply step")).toBe(true);
+    expect(matches("Deploy repository")).toBe(false);
   });
 });
 

@@ -380,6 +380,27 @@
     var(--muted)
   );
 
+  /* The status scale, one step per status: greys, then the warning from its lighter end to its
+     deeper one, then success. Upstream reads amber-200 to amber-500 and slate-500, which here
+     repeat a shade and, in dark, are too light for the white it writes on Todo. */
+  --color-status-todo: color-mix(
+    in oklab,
+    var(--color-slate-500) var(--repaint-light),
+    color-mix(in oklab, var(--input) 75%, var(--border))
+  );
+  --color-status-testing: color-mix(in oklab, var(--color-amber-200) 67%, var(--color-amber-500));
+  --color-status-needs-review: color-mix(
+    in oklab,
+    var(--color-amber-200) 33%,
+    var(--color-amber-500)
+  );
+
+  /* A status's ring in upstream's shared parts takes the issue page's colours for the same ring. */
+  --color-issue-ring-idle: var(--color-page-not-run);
+  --color-issue-ring-active: var(--color-page-in-progress);
+  --color-issue-ring-done: var(--color-page-passed);
+  --color-issue-ring-check: var(--color-page-paper);
+
   /* The colours upstream's own rules read, which it declares as literals. */
   --color-root-ink: var(--foreground);
   --color-root-canvas: var(--background);
@@ -396,24 +417,11 @@
 
   /* The theme's `--primary` is upstream's primary ground; its hover is the theme button's 90%. */
   --color-primary-hover: color-mix(in oklab, var(--primary) 90%, var(--background));
+  /* The text of upstream's shared controls on that ground, which it sets to white. */
+  --color-on-primary: var(--primary-foreground);
 
-  /* A script reads these off the root for a canvas or a collaborator, which parse no
-     `color-mix()`, so each names one hex token. */
-  --color-chart-axis: var(--track);
-  --color-chart-label: var(--muted-foreground);
-  --color-chart-split: var(--border);
-  --color-chart-outline: var(--card);
-  --color-series-1: var(--chart-3);
-  --color-series-2: var(--chart-1);
-  --color-series-3: var(--success);
-  --color-series-4: var(--chart-4);
-  --color-series-5: var(--danger);
-  --color-series-6: var(--warning);
-  --color-series-7: var(--success-faint);
-  --color-series-8: var(--chart-5);
-  --color-series-9: var(--danger-faint);
-  --color-series-10: var(--chart-2);
-  --color-series-placeholder: var(--track);
+  /* A script reads these off the root for a collaborator's cursor, which parses no `color-mix()`,
+     so each names one hex token. */
   --color-presence-1: var(--chart-3);
   --color-presence-2: var(--success);
   --color-presence-3: var(--danger);
@@ -597,11 +605,12 @@
   --tw-prose-links: color-mix(in oklab, var(--foreground) 55%, var(--muted-foreground));
 }
 
-/* Tailwind Typography's greys are literal slate. `:where()` keeps this rule below upstream's own
-   `.dispatch-markdown`, and being outside a layer puts it above the plugin's. Each value follows
-   the scheme, so the plugin's `invert` names are left as they are: `prose-invert` sets a plain
-   name to its `invert` one inside a layer, and this rule outranks it on the same element. */
-:where(.prose, .prose-slate) {
+/* Tailwind Typography's greys are literals with a blue cast. `:where()` keeps this rule below
+   upstream's own `.dispatch-markdown`, and being outside a layer puts it above the plugin's. Each
+   value follows the scheme, so the plugin's `invert` names are left as they are: `prose-invert`
+   sets a plain name to its `invert` one inside a layer, and this rule outranks it on the same
+   element. */
+:where(.prose) {
   --tw-prose-body: var(--repaint-text-secondary);
   --tw-prose-headings: var(--foreground);
   --tw-prose-lead: color-mix(
@@ -641,17 +650,29 @@
   border-color: var(--border);
 }
 
-/* Upstream dims a disabled pager button to 40 %, which takes its edge too. It keeps its edge and
-   takes the faint text. */
+/* Upstream dims a disabled icon button of the phone Inbox to 40 %. It takes the faint text. */
 button[class~="disabled:opacity-40"]:disabled {
   opacity: 1;
   color: var(--faint-foreground);
 }
 
-/* Upstream inks its primary button with white, which the theme's light primary in dark would
-   swallow: it takes the theme's text on that ground. A status chip keeps upstream's white. */
+/* Upstream inks its own primary button with the white its status chips take, which the theme's
+   light primary in dark would swallow: it takes the theme's text on that ground. A chip keeps the
+   white. */
 [class~="bg-primary"][class~="text-on-accent"] {
   color: var(--primary-foreground);
+}
+
+/* Upstream edges a control under the pointer with `border-accent`. The theme's accent is a ground,
+   which in dark is the resting edge itself: here the edge takes the theme's control colour. */
+@media (hover: hover) {
+  :is(
+    [class~="hover:border-accent"],
+    [class~="not-refused:hover:border-accent"],
+    [class~="not-aria-disabled:hover:border-accent"]
+  ):hover:not(:disabled, [aria-disabled="true"]) {
+    border-color: var(--input);
+  }
 }
 
 /* Upstream's refused primary button is a strong grey, brighter in dark than the outlined button
@@ -699,6 +720,8 @@ button[class~="disabled:opacity-40"]:disabled {
 /* Upstream's small corner is Tailwind's 0.25rem, and its own corners are pixel values: each takes
    the nearest theme step, the smaller of two as near. */
 .rounded,
+.rounded-\[3px\],
+.rounded-\[4px\],
 .rounded-\[5px\] {
   border-radius: var(--radius-sm);
 }
@@ -764,6 +787,26 @@ button[class~="disabled:opacity-40"]:disabled {
   }
 }
 
+/* Upstream marks the menu it draws with its shared parts important. An important declaration of an
+   earlier layer outranks one of a later layer or of none, so these sit in `base`, below
+   Tailwind's utilities. */
+@layer base {
+  .rounded-\[7px\]\! {
+    /* biome-ignore lint/complexity/noImportantStyles: only this outranks upstream's important class */
+    border-radius: var(--radius-md) !important;
+  }
+
+  .rounded-\[10px\]\! {
+    /* biome-ignore lint/complexity/noImportantStyles: only this outranks upstream's important class */
+    border-radius: var(--radius-lg) !important;
+  }
+
+  [class~="shadow-[0_12px_30px_var(--color-menu-shadow)]!"] {
+    /* biome-ignore lint/complexity/noImportantStyles: only this outranks upstream's important class */
+    --tw-shadow: var(--shadow-popover) !important;
+  }
+}
+
 /* The corners upstream's stylesheet and the typography plugin write, at the nearest step. */
 .dispatch-markdown [data-markdown-task-checkbox],
 :is(.dispatch-doc, .dispatch-markdown)
@@ -778,13 +821,13 @@ button[class~="disabled:opacity-40"]:disabled {
   border-radius: var(--radius-md);
 }
 
-.prose :where(kbd):not(:where([class~="not-prose"], [class~="not-prose"] *)),
-.prose-sm :where(kbd):not(:where([class~="not-prose"], [class~="not-prose"] *)),
-.prose-sm :where(pre):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
+.prose :where(kbd):not(:where(.not-prose, .not-prose *)),
+.prose-sm :where(kbd):not(:where(.not-prose, .not-prose *)),
+.prose-sm :where(pre):not(:where(.not-prose, .not-prose *)) {
   border-radius: var(--radius-sm);
 }
 
-.prose :where(pre):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
+.prose :where(pre):not(:where(.not-prose, .not-prose *)) {
   border-radius: var(--radius-md);
 }
 
@@ -792,7 +835,7 @@ button[class~="disabled:opacity-40"]:disabled {
    floating bar or button, or a card marked on the issue map takes the theme's popover shadow. A
    dialog or a drawer takes the dialog's: upstream's `shadow-2xl`, a modal `shadow-xl`, and the
    margin's and the contents' sheets. A surface at rest casts none: a card keeps its edge, the waiting ask its ring and the
-   stuck header its bottom line, in the theme's edge width. Nor does a switch's thumb. */
+   stuck header its bottom line, in the theme's edge width. */
 :is(
   .shadow-md,
   .shadow-lg,
@@ -819,8 +862,7 @@ button[class~="disabled:opacity-40"]:disabled {
 :is(.shadow-sm, [class~="shadow-[0_2px_12px_var(--color-composer-shadow)]"]):not(
   [class*=":shadow-"],
   [class~="shadow-[0_0_0_1px_var(--color-page-waiting),0_2px_12px_var(--color-composer-shadow)]"]
-),
-[role="switch"] .shadow-lg {
+) {
   --tw-shadow: initial;
 }
 

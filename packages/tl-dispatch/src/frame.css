@@ -89,21 +89,7 @@ html:has([data-testid="panel-header"]) {
   border-width: var(--border-width);
 }
 
-/* Upstream's form grids: each field keeps its height, so a hint does not move the input beside it. */
-[data-testid="content-panel"] fieldset[class~="grid"] {
-  align-items: start;
-}
-
-/* A field takes its value's weight, not its label's. */
-[data-testid="content-panel"] label :is(input, textarea) {
-  font-weight: normal;
-}
-
-/* A placeholder that is a sentence, not a sample value, is body text; a cut one ends in "…". */
-[data-testid="content-panel"] input[placeholder*=" "] {
-  text-overflow: ellipsis;
-}
-
+/* A placeholder that is a sentence, not a sample value, is body text. */
 [data-testid="content-panel"] :is(input, textarea)[placeholder*=" "]::placeholder {
   font-family: var(--font-sans);
 }
