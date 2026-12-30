@@ -425,6 +425,15 @@
     "sha256": "b464fda1f51050127522965333aefcca56bcefdd2c42839a35e1c6a8b908960b"
   },
   {
+    "file": "packages/dispatch/web/src/features/artifacts/useVersionPages.tsx",
+    "part": "useVersionPages",
+    "copy": "src/data/issue/document.ts",
+    "commit": "24ece3054d548f404e2c50a106ad666a53c9f0e6",
+    "sha256": "65ed8dc2f815a23976f748fe9e6b60382d9533fd7ba7cb84c18aeb1a4825745f",
+    "outcome": "ported",
+    "reason": "ISS-37 lists the versions the issue's read leaves out, a page at a time; the fork loads the next page on a press alone, where upstream also loads it as the list scrolls to its end"
+  },
+  {
     "file": "packages/dispatch/web/src/features/credentials/CredentialDecisionButtons.tsx",
     "part": "*",
     "copy": "src/features/machine-login/decision-buttons.tsx",
