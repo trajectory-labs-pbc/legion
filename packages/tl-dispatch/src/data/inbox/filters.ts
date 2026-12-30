@@ -19,8 +19,6 @@ import {
 } from "@/upstream/logic/inbox";
 import type { InboxListAddress } from "./list";
 
-export { INBOX_FILTER_FIELDS, type InboxFilterField } from "@/upstream/logic/inbox";
-
 type InboxPickerFilter = PickerFilter<
   InboxListAddress,
   InboxListRow,

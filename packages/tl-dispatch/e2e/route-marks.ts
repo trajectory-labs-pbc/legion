@@ -172,7 +172,7 @@ export function routeMarks(s: Seeded): Readonly<Record<string, RouteMark>> {
       href: `${project}/access`,
       mark: { role: "tabpanel", name: "Access" },
     },
-    // Upstream removed both tabs, and sends their addresses to the project's issues.
+    // Neither is a tab: upstream's page sends both to the project's issues.
     "/projects/:key/delivery": {
       href: `${project}/delivery`,
       mark: region("Project issues"),

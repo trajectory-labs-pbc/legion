@@ -66,7 +66,7 @@ export const routes = {
     issues: routePath({ path: "/projects/:key/issues" }),
     documents: routePath({ path: "/projects/:key/documents" }),
     access: routePath({ path: "/projects/:key/access" }),
-    // The tabs upstream removed: its page sends each on.
+    // Neither is a tab: the project page sends each to one it has.
     delivery: routePath({ path: "/projects/:key/delivery" }),
     pipeline: routePath({ path: "/projects/:key/pipeline" }),
   },

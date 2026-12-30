@@ -27,17 +27,17 @@ export const inbox = {
       prefetch: () => [prefetchOf(inboxQuery())],
       preload: InboxPage.preload,
     }),
-    // The old Answers page is Done.
+    // Done lists the answered asks.
     answers: pageRoute({
       ...routes.inbox.answers,
       element: <Redirect page={routes.inbox.home} search={{ show: "done" }} />,
     }),
-    // The old Replies page is the Inbox's threads.
+    // The Inbox's threads are the replies.
     replies: pageRoute({
       ...routes.inbox.replies,
       element: <Redirect page={routes.inbox.home} search={{ type: "reply" }} />,
     }),
-    // Upstream removed the Delivery page, and sends its address home.
+    // No page shows delivery: the address opens the Inbox, as upstream's does.
     delivery: pageRoute({
       ...routes.inbox.delivery,
       element: <Redirect page={routes.inbox.home} />,

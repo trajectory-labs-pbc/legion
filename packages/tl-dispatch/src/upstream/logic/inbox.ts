@@ -200,7 +200,6 @@ export {
 export { inheritedPriorityWords } from "@upstream-dispatch/features/issue/issue-priority";
 export { MARGIN_WIDTH_STEP } from "@upstream-dispatch/features/margin/margin-width";
 export type { InboxFilterField } from "@upstream-dispatch/features/refs/page-routes";
-export { INBOX_FILTER_FIELDS } from "@upstream-dispatch/features/refs/page-routes";
 export type { InboxGroupBy, InboxShow, InboxSort } from "@upstream-dispatch/features/refs/routes";
 export {
   buildDispatchReference,
