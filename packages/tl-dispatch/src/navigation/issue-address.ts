@@ -88,7 +88,6 @@ export const issueViewHref = (key: string, view: IssueView): string =>
 export const issuePartHref = (key: string, part: IssuePartName): string =>
   buildIssuePath({ key, kind: part });
 
-/** Opens a part of the issue at its address. */
 export function useOpenIssuePart(key: string): (part: IssuePartName) => void {
   const navigate = useNavigate();
   return (part) => navigate(issuePartHref(key, part));
