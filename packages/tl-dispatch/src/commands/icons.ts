@@ -41,7 +41,6 @@ export {
   LogOutIcon as SignOutIcon,
   MailOpenIcon as MarkReadIcon,
   MenuIcon as NavigationPanelIcon,
-  PackageCheckIcon as DeliveryIcon,
   PanelLeftIcon as SidebarIcon,
   PanelRightIcon as MarginIcon,
   PinIcon as PinnedIcon,

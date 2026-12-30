@@ -111,8 +111,6 @@ describe("the app's catalog", () => {
     const added = appCatalog.commandsOf("global").filter((command) => !live.has(command.id));
     expect(added.map((command) => `${command.id} ${command.keys?.join() ?? ""}`)).toEqual([
       "global.go-priorities g o",
-      "global.go-delivery g e",
-      "global.go-pipeline g l",
       "global.go-machines g m",
       "global.go-answered ",
       "global.go-machine-logins g n",

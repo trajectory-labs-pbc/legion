@@ -150,8 +150,6 @@ describe("the sidebar", () => {
       ["Inbox", "/"],
       ["Agents", "/agents"],
       ["Priorities", "/priorities"],
-      ["Delivery", "/delivery"],
-      ["Pipeline", "/pipeline"],
       ["Machines", "/machines"],
       ["Settings", "/settings"],
     ]);

@@ -1,5 +1,4 @@
 import { agents } from "@/features/agents/route";
-import { delivery } from "@/features/delivery/route";
 import { projectDocument } from "@/features/document/route";
 import { inbox } from "@/features/inbox/route";
 import { issue } from "@/features/issue/route";
@@ -26,7 +25,6 @@ const routeFiles = [
   projectDocument,
   machineLogin,
   settings,
-  delivery,
   people,
   notFound,
 ] as const satisfies readonly Page<PageLayout>[];

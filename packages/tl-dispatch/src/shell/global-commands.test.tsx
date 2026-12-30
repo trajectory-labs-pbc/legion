@@ -92,8 +92,6 @@ describe("the shell's global commands", () => {
       "go inbox",
       "go agents",
       "go priorities",
-      "go delivery",
-      "go pipeline",
       "go machines",
       "go settings",
       "machine logins",

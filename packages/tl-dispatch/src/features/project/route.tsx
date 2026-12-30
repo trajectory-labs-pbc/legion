@@ -13,6 +13,9 @@ export const project = {
     architecture: pageRoute({ ...routes.project.architecture, element: <ProjectPage /> }),
     issues: pageRoute({ ...routes.project.issues, element: <ProjectPage /> }),
     documents: pageRoute({ ...routes.project.documents, element: <ProjectPage /> }),
+    access: pageRoute({ ...routes.project.access, element: <ProjectPage /> }),
+    delivery: pageRoute({ ...routes.project.delivery, element: <ProjectPage /> }),
+    pipeline: pageRoute({ ...routes.project.pipeline, element: <ProjectPage /> }),
   },
   views: ["features/project/**", "features/architecture/**"],
 } satisfies AppPage<typeof routes.project>;

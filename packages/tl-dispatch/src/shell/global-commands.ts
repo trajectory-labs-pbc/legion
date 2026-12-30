@@ -43,8 +43,6 @@ const useGlobalActions = defineActions(appCatalog, "global", (actions: GlobalAct
   "go-inbox": { run: () => actions.goTo("inbox") },
   "go-agents": { run: () => actions.goTo("agents") },
   "go-priorities": { run: () => actions.goTo("priorities") },
-  "go-delivery": { run: () => actions.goTo("delivery") },
-  "go-pipeline": { run: () => actions.goTo("pipeline") },
   "go-machines": { run: () => actions.goTo("machines") },
   "go-settings": { run: () => actions.goTo("settings") },
   "go-documents": off(actions.openDocuments),
