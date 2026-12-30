@@ -715,7 +715,7 @@ describe("the split view's columns", () => {
     });
     expect(columns.size).toBe(141);
     expect(columns.get(".split-list-520")).toBe(
-      "clamp(var(--split-list), 520 * 1px, 100% - var(--split-pane)) auto minmax(0, 1fr)"
+      "clamp(var(--split-list), 520 * 1px, 100% - 1px - var(--split-pane)) auto minmax(0, 1fr)"
     );
     expect(columns.has(".split-list-320")).toBe(true);
     expect(columns.has(".split-list-1440")).toBe(true);

@@ -12,8 +12,6 @@ import { cn } from "#registry/legion/lib/utils";
 const LIST_MIN = 320;
 const LIST_MAX = 1440;
 const LIST_STEP = 8;
-/** The narrowest the pane gets while the list can give way: the theme's `--split-pane`. */
-const PANE_MIN = 480;
 
 /** The width of the list that the theme draws nearest to `width`. */
 const drawnWidth = (width: number) =>
@@ -22,8 +20,8 @@ const drawnWidth = (width: number) =>
 /**
  * A list and a pane side by side. With `split`, the first child is the list, then a
  * `SplitViewDivider`, then the pane. The list takes `listWidth`, less where the pane would get
- * narrower than 480 px, and the pane takes the rest, so a wider window widens the pane. Without it,
- * one column. The children keep their places either way, so the list is never drawn anew.
+ * narrower than the theme's `--split-pane`, and the pane takes the rest, so a wider window widens
+ * the pane. Without it, one column. The children keep their places either way, so the list is never drawn anew.
  */
 function SplitView({
   split,
@@ -49,11 +47,14 @@ function SplitView({
   );
 }
 
-/** The widest list the divider's split view can draw now; undefined while it has no width. */
+/** The widest list the divider's split view can draw now, which leaves the pane the theme's
+ *  `--split-pane` beside the line; undefined while the view has no width. */
 function widestList(divider: HTMLElement): number | undefined {
-  const span = divider.parentElement?.clientWidth ?? 0;
-  if (span <= 0) return undefined;
-  return drawnWidth(Math.floor((span - PANE_MIN) / LIST_STEP) * LIST_STEP);
+  const grid = divider.parentElement;
+  if (grid === null || grid.clientWidth <= 0) return undefined;
+  const pane = Number.parseFloat(getComputedStyle(grid).getPropertyValue("--split-pane"));
+  const room = grid.clientWidth - divider.offsetWidth - pane;
+  return drawnWidth(Math.floor(room / LIST_STEP) * LIST_STEP);
 }
 
 /**

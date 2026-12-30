@@ -23,8 +23,15 @@ function drawn(split: boolean, listWidth = 520, onListWidth = jest.fn(), onReset
   return { grid, onListWidth, onReset };
 }
 
-const widthOf = (grid: HTMLElement, value: number) =>
+/** Gives `grid` a width, its divider the 1 px it draws, and the theme's least width of a pane. */
+function widthOf(grid: HTMLElement, value: number) {
   Object.defineProperty(grid, "clientWidth", { configurable: true, value });
+  Object.defineProperty(screen.getByRole("separator"), "offsetWidth", {
+    configurable: true,
+    value: 1,
+  });
+  grid.style.setProperty("--split-pane", "480px");
+}
 
 describe("SplitView", () => {
   it("gives the list its width to the nearest 8 px, held to 320 and 1440 px", () => {
@@ -54,6 +61,7 @@ describe("SplitViewDivider", () => {
 
   it("asks for the width a drag reaches, held to what the view can draw", () => {
     const { grid, onListWidth } = drawn(true);
+    // A list of 720 px would leave the pane 479 px beside the line.
     widthOf(grid, 1200);
     const divider = screen.getByRole("separator");
     fireEvent.pointerMove(divider, { clientX: 300, pointerId: 1 });
@@ -65,7 +73,7 @@ describe("SplitViewDivider", () => {
     fireEvent.pointerMove(divider, { clientX: 0, pointerId: 1 });
     expect(onListWidth).toHaveBeenLastCalledWith(320);
     fireEvent.pointerMove(divider, { clientX: 1100, pointerId: 1 });
-    expect(onListWidth).toHaveBeenLastCalledWith(720);
+    expect(onListWidth).toHaveBeenLastCalledWith(712);
     fireEvent.pointerMove(divider, { clientX: 300, pointerId: 2 });
     expect(onListWidth).toHaveBeenCalledTimes(3);
     fireEvent.lostPointerCapture(divider, { pointerId: 1 });

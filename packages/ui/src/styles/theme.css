@@ -281,7 +281,7 @@
    which takes the rest and keeps --split-pane while the list can give way. */
 @utility split-list-* {
   grid-template-columns:
-    clamp(var(--split-list), --value(integer) * 1px, 100% - var(--split-pane))
+    clamp(var(--split-list), --value(integer) * 1px, 100% - 1px - var(--split-pane))
     auto minmax(0, 1fr);
 }
 @source inline("split-list-{320..1440..8}");

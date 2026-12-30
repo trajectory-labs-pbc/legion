@@ -279,7 +279,7 @@
           }
         },
         "@utility split-list-*": {
-          "grid-template-columns": "clamp(var(--split-list), --value(integer) * 1px, 100% - var(--split-pane))\n    auto minmax(0, 1fr)"
+          "grid-template-columns": "clamp(var(--split-list), --value(integer) * 1px, 100% - 1px - var(--split-pane))\n    auto minmax(0, 1fr)"
         },
         "@utility wrap-balance": {
           "text-wrap-style": "balance"
