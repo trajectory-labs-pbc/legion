@@ -76,8 +76,6 @@ const PAGE_VIEW_READERS: readonly Reader[] = [
 export const READERS: Readonly<Record<string, readonly Reader[]>> = {
   "src/upstream/contract.ts": ["data", "app"],
   "src/upstream/api.ts": ["data", "app"],
-  // Imported first, before any schema of the app is made.
-  "src/upstream/zod-jitless.ts": ["app"],
   "src/upstream/queries.ts": ["data", "app"],
   "src/upstream/live.ts": ["data", "app"],
   "src/upstream/writes.ts": ["data", "app"],
@@ -110,15 +108,11 @@ export const READERS: Readonly<Record<string, readonly Reader[]>> = {
  * `scripts/check-entry-modules.ts` reads this table too. A new entry is refused in review.
  */
 export const EAGER: Readonly<Record<string, string>> = {
-  "src/features/inbox/page.tsx": "the home page draws at first paint, with no loading fallback",
   "src/features/machine-login/page.tsx":
     "upstream draws it at first paint; a lazy page would show the skeleton first",
   "src/features/not-found/page.tsx":
     "upstream draws it at first paint; a lazy page would show the skeleton first",
   "src/features/not-found/not-found.tsx": "the not-found and machine login pages draw it",
-  "src/upstream/views/inbox/inbox.tsx": "the home page draws it at first paint",
-  "src/upstream/views/inbox/parts.tsx":
-    "the home page hands them to the new Inbox, and upstream's Inbox loads them at first paint",
 };
 
 /**
@@ -141,7 +135,9 @@ export const UPSTREAM_DOORS: Readonly<Record<string, string>> = {
 
 /** The names a `views/` or `widgets/` file gives unmarked, each with its reason (tests/layers.md). */
 export const UNMARKED: Readonly<Record<string, string>> = {
+  CloseFormerPush: "renders null; it closes the notifications a former address showed",
   LiveViewRoute: "renders null; the live view draws in MountedLiveViews",
+  PushBrowser: "renders null; it keeps the app's badge and its notifications",
 };
 
 /** The libraries, and the parts of the UI package, that only their owners import, by name: a UI

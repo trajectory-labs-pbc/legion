@@ -637,8 +637,8 @@ describe("layers", () => {
       undefined,
     ],
     ["src/features/inbox/route.tsx", 'const page = import("./page");', undefined],
-    // The home page loads before first paint (EAGER).
-    ["src/features/inbox/route.tsx", 'import { InboxPage } from "./page";', undefined],
+    // The not-found page loads before first paint (EAGER).
+    ["src/features/not-found/route.tsx", 'import { NotFoundPage } from "./page";', undefined],
     ["src/app/x.ts", 'import { inbox } from "@/features/inbox/route";', undefined],
     ["src/features/inbox/page.test.tsx", 'import { InboxPage } from "./page";', undefined],
     ["src/commands/x.ts", 'import { lazyNamed } from "@/loading/lazy-named";', undefined],

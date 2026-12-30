@@ -20,7 +20,7 @@ import {
 import { routeTargets } from "./source";
 
 const TABLE = "packages/dispatch/web/src/route-table.tsx";
-const INBOX_PAGE = "packages/dispatch/web/src/inbox-page.tsx";
+const REDIRECT = "packages/dispatch/web/src/route-redirect.tsx";
 const textOf = (file: string) => readFileSync(join(REPO_ROOT, file), "utf8");
 const pin = (file: string, part: string) => {
   const found = readPins().find((entry) => entry.file === file && entry.part === part);
@@ -112,19 +112,19 @@ describe("copied upstream code", () => {
     ]);
     // A pin of the same part of another file does not cover it.
     expect(
-      unpinnedRouteTargets([pin(INBOX_PAGE, "InboxPage")], [{ file: TABLE, part: "InboxPage" }])
+      unpinnedRouteTargets(
+        [pin(REDIRECT, "RouteRedirect")],
+        [{ file: TABLE, part: "RouteRedirect" }]
+      )
     ).toHaveLength(1);
   });
 
   test("an import a copied page's body draws is a route target, and moving it trips its pin", () => {
-    expect(routeTargets()).toContainEqual({ file: INBOX_PAGE, part: "Inbox" });
-    const moved = textOf(INBOX_PAGE).replace(
-      'import { Inbox } from "./features/inbox/Inbox"',
-      'import { Inbox } from "./features/inbox/InboxV2"'
-    );
-    expect(moved).not.toEqual(textOf(INBOX_PAGE));
-    expect(problemsWith(INBOX_PAGE, moved, "InboxPage")).toEqual([]);
-    expect(problemsWith(INBOX_PAGE, moved, "Inbox")).toHaveLength(1);
+    expect(routeTargets()).toContainEqual({ file: REDIRECT, part: "Navigate" });
+    const moved = textOf(REDIRECT).replace('from "react-router-dom"', 'from "react-router"');
+    expect(moved).not.toEqual(textOf(REDIRECT));
+    expect(problemsWith(REDIRECT, moved, "RouteRedirect")).toEqual([]);
+    expect(problemsWith(REDIRECT, moved, "Navigate")).toHaveLength(1);
   });
 
   test("a type a copied page names is no route target", () => {

@@ -1,7 +1,8 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join, relative, sep } from "node:path";
 import { calleeName, literal, parseScript } from "@legion/ui/test/typescript";
 import ts from "typescript";
+import { constantOf, namedImports } from "./map/source";
 import { PACKAGE_ROOT, UPSTREAM_WEB } from "./source";
 
 /** A key binding written in source: an object literal with `keys` beside a `label` or a `run`,
@@ -134,12 +135,17 @@ function mentions(node: ts.Node, name: string): boolean {
   return ts.forEachChild(node, (child) => mentions(child, name) || undefined) === true;
 }
 
-/** The scopes of each registering call of the file whose bindings name the table `name`. */
+/** The scopes of each registering call of the file whose bindings name the table `name`, itself or
+ *  in a table that spreads it. */
 function namedTableScopes(source: ts.SourceFile, name: string): string[] {
   const scopes: string[] = [];
   const visit = (node: ts.Node) => {
     if (registers(node) && node.arguments.slice(1).some((binding) => mentions(binding, name))) {
       scopes.push(...argumentScopes(node.arguments[0]));
+    }
+    if (ts.isSpreadElement(node) && mentions(node.expression, name)) {
+      const holder = tableName(node);
+      if (holder !== undefined && holder !== name) scopes.push(...namedTableScopes(source, holder));
     }
     ts.forEachChild(node, visit);
   };
@@ -161,6 +167,21 @@ function scopesOf(node: ts.Node): string[] {
   return name === undefined ? [] : namedTableScopes(node.getSourceFile(), name);
 }
 
+/** The keys a binding is written with, each undefined where it is no literal: one key, a list, or
+ *  the name of a list its file declares or takes from a module beside it. */
+function writtenKeys(node: ts.Expression | undefined): (string | undefined)[] {
+  if (node === undefined) return [];
+  if (ts.isAsExpression(node)) return writtenKeys(node.expression);
+  if (ts.isArrayLiteralExpression(node)) return node.elements.map(literal);
+  if (!ts.isIdentifier(node)) return [literal(node)];
+  const source = node.getSourceFile();
+  const taken = namedImports(source).find((entry) => entry.name === node.text);
+  if (taken === undefined) return writtenKeys(constantOf(source, node.text));
+  if (!taken.from.startsWith("./")) return [];
+  const module = join(dirname(source.fileName), `${taken.from}.ts`);
+  return existsSync(module) ? writtenKeys(constantOf(parseScript(module), taken.imported)) : [];
+}
+
 /** Every key binding with literal keys in one file. */
 export function keyRegistrations(
   path: string,
@@ -175,13 +196,7 @@ export function keyRegistrations(
       (hasMember(node, "label") || hasMember(node, "run")) &&
       !hasMember(node, "enabled")
     ) {
-      const keys = property(node, "keys");
-      const texts =
-        keys === undefined
-          ? []
-          : ts.isArrayLiteralExpression(keys)
-            ? keys.elements.map(literal)
-            : [literal(keys)];
+      const texts = writtenKeys(property(node, "keys"));
       const line = source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
       const idNode = property(node, "id");
       const id = literal(idNode);

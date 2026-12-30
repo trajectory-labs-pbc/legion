@@ -98,12 +98,13 @@ export function ownOwner(file: string, ids: readonly string[]): string {
 }
 
 /**
- * The imports `file` follows at run time, type-only imports aside. An import that resolves to no
- * file and no package throws, so the map never drops an edge the build follows.
+ * The imports `file` follows at run time, type-only imports and those Vite leaves alone aside. An
+ * import that resolves to no file and no package throws, so the map never drops an edge the build
+ * follows.
  */
 function loadedImports(file: string, files: Files, cache: ts.ModuleResolutionCache) {
   return importsOf(file, files, cache).flatMap((entry) => {
-    if (entry.kind === "type") return [];
+    if (entry.kind === "type" || entry.viteIgnored) return [];
     if (!entry.resolved) {
       throw new Error(
         `${file}:${entry.line}: ${entry.specifier ?? "an import"} resolves to no file and no package, so the view map cannot follow it`

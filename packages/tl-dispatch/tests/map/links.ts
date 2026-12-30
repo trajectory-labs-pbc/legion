@@ -62,6 +62,8 @@ const ROUTE_FIELDS = new Set([
   "load",
   "redirectTo",
   "screen",
+  // Upstream starts loading its Markdown engine by it; the route draws the same element.
+  "markdown",
 ]);
 
 /** An expression without its `as const` and `satisfies` wrappers. */
@@ -282,8 +284,12 @@ export const OWN_ELEMENTS: Readonly<Record<string, { own: string; upstream: stri
   },
   // The fork writes upstream's address with its own page helper.
   "/replies": {
-    own: '< Redirect page = { routes . inbox . home } search = { { type : "comment,message" } } / >',
-    upstream: '< Navigate replace to = "/?type=comment%2Cmessage" / >',
+    own: '< Redirect page = { routes . inbox . home } search = { { type : "reply" } } / >',
+    upstream: '< Navigate replace to = "/?type=reply" / >',
+  },
+  "/delivery": {
+    own: "< Redirect page = { routes . inbox . home } / >",
+    upstream: '< Navigate replace to = "/" / >',
   },
 };
 

@@ -37,6 +37,7 @@
     "@biomejs/biome",
     "@happy-dom/global-registrator",
     "@legion/contracts",
+    "@legion/design",
     "@playwright/test",
     "@tailwindcss/vite",
     "@tanstack/react-query",

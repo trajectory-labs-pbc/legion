@@ -138,8 +138,9 @@ A route file imports no other route file.
 
 A page's `page.tsx` is imported only by its own `route.tsx`, and only with `import()`, so no page goes into the entry chunk except those `EAGER` names; a test may import it directly.
 A type-only import loads nothing, so the rule does not count it.
-The exceptions are in `EAGER`, each with its reason: the Inbox is the home page, so its route imports its `page.tsx` statically and it draws at first paint with no loading fallback; upstream draws the machine login and not-found pages at first paint, and a lazy page would show the skeleton first.
-Each entry names a file that exists, with a reason: a page its own route imports statically, or a feature's other file or an upstream view that an eager page imports statically (the not-found view, which the machine login page draws too, and upstream's Inbox).
+The exceptions are in `EAGER`, each with its reason: upstream draws the machine login and not-found pages at first paint, and a lazy page would show the skeleton first.
+The Inbox is lazy as upstream's is; its routes give `preload`, so the entry starts its code while the sign-in check is out.
+Each entry names a file that exists, with a reason: a page its own route imports statically, or a feature's other file or an upstream view that an eager page imports statically (the not-found view, which the machine login page draws too).
 `scripts/check-entry-modules.ts` reads `EAGER` from `tests/layers.table.ts`: after a build, `bun run check:entry-modules` fails when a feature's file other than its route file, a seam view or the upstream module a seam view gives is in the entry chunk and `EAGER` does not name it, and when an entry is not in the entry chunk.
 A route file loads each upstream view with `import()` for the same reason; the page's `page.tsx` may import its upstream view directly, since the page itself loads lazily.
 
