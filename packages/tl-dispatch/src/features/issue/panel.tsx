@@ -5,7 +5,7 @@ import { Tabs, TabsList, TabsTrigger } from "@legion/ui/ui/tabs";
 import { type ReactNode, useEffect } from "react";
 
 import type { IssueDetails } from "@/data/issue/issue";
-import type { IssueWrites } from "@/data/issue/writes";
+import type { IssueWrites } from "@/data/issue/writes/use-issue-writes";
 import { type IssuePlace, itemBesideDocument } from "@/navigation/issue-address";
 import {
   type MarginDrawerPage,
@@ -16,7 +16,7 @@ import {
 import { IssueStatusNotes } from "@/upstream/widgets/issue-fields";
 import { MarginColumn } from "@/upstream/widgets/margin-column";
 import { IssueDetailsMore } from "./details-more";
-import { IssueProperties } from "./properties";
+import { IssueProperties } from "./properties/issue-properties";
 import type { FieldEditing } from "./use-issue-commands";
 
 /** The whole of upstream's margin, as it is. */
@@ -79,7 +79,7 @@ export function IssuePanel({
       <IssueStatusNotes
         issueKey={issue.key}
         noteClassName={cn(textVariants(), "px-6 py-2 text-danger lg:px-3")}
-        statusMove={writes.statusMove}
+        statusMove={writes.status.question}
       />
       <div className={cn("min-h-0 lg:overflow-y-auto", comments && "lg:hidden")}>
         <IssueProperties editing={editing} issue={issue} writes={writes} />
@@ -87,7 +87,7 @@ export function IssuePanel({
           arrival={arrival}
           asksPeople={place.section === "people"}
           issue={issue}
-          writes={writes}
+          relations={writes.relations}
         />
       </div>
       {/* In the column the drawer, which upstream fixes to the window's edge, fills this box:

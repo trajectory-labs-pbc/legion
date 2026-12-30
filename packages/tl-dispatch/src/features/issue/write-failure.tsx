@@ -2,7 +2,7 @@ import { Text } from "@legion/ui/components/text";
 import { Button } from "@legion/ui/ui/button";
 import type { ReactNode } from "react";
 
-import type { ReportedWrite } from "@/data/issue/writes";
+import type { ReportedWrite } from "@/data/issue/writes/field";
 
 /** Why a field was not saved, beside the field, which keeps what the reader wrote. */
 export function WriteFailure({ failure }: ReportedWrite): ReactNode {

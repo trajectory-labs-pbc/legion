@@ -619,7 +619,7 @@
   {
     "file": "packages/dispatch/web/src/features/issue/IssueLabels.tsx",
     "part": "ownRepoLabelKey",
-    "copy": "src/data/issue/writes.ts",
+    "copy": "src/data/issue/writes/labels.ts",
     "commit": "d2489f1060fdf59ec84feedd87e8626b2a8449d8",
     "sha256": "cf9ccd073f6b4b99efd2c8746b1b7bd34e7e723e5c7ad3791ae4e0aad232be4a",
     "outcome": "ported",
