@@ -190,7 +190,7 @@ done < ../changed-yaml-files
 fork_changed=$(git diff --no-renames --name-only "$(git merge-base "$base_ref" "$up")" "$base_ref")
 changed=$(git diff --no-renames --name-only "$base_ref" HEAD)
 watched=$(comm -12 <(printf '%s\n' "$changed" | sort -u) <({
-  printf '%s\n' .github/workflows/worker-image.yaml .github/workflows/release-envoy-listener.yaml "$fork_changed"
+  printf '%s\n' .github/workflows/release.yaml "$fork_changed"
   printf '%s\n' "$changed" | awk '/(^|\/)\.gitattributes$/'
 } | sort -u) | sed '/^$/d' | while IFS= read -r path; do printf -- '- `%s`\n' "$(clean "$path")"; done)
 
@@ -217,7 +217,7 @@ list() { if [ -n "$1" ]; then printf '%s\n' "${1%$'\n'}"; else echo '- none'; fi
   echo
   list "$remote"
   echo
-  echo '### Shared build workflows, .gitattributes files and files the fork changed, which this sync changes too'
+  echo '### The release workflow whose image builds the fork mirrors, .gitattributes files and files the fork changed, which this sync changes too'
   list "$watched"
   echo
   echo '## Commits that upstream did not write'

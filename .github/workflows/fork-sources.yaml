@@ -12,7 +12,6 @@ on:
 
 permissions:
   contents: read
-  packages: read
 
 concurrency:
   group: fork-sources-${{ github.event.pull_request.number || github.sha }}
@@ -29,7 +28,7 @@ jobs:
             .github
             packages/daemon/docker
             packages/envoy/docker
-            packages/envoy/internal/testnats
+            bazel/images
           persist-credentials: false
 
       - name: Test the script

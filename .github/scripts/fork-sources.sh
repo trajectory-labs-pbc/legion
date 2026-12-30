@@ -9,9 +9,6 @@
 #                           (write access)
 #
 # The rules, for a repository whose owner is not one of those accounts (upstream is left as it is):
-#   * an image of upstream's CI package (the registry .github/ci-images.yaml names) is read from
-#     its row's `upstream:` origin at the row's digest, so the bytes are the ones upstream copied;
-#     a row upstream builds itself has no origin, and is read from ghcr.io/<owner>/legion/ci;
 #   * a `github:<account>/<repo>@<version>` tool pin is read from <owner>/<repo>, the owner's fork,
 #     whose release v<version> must hold the source release's files (the Dockerfile checks each
 #     archive's sha256, and reads licences at the tag);
@@ -21,7 +18,7 @@
 #     GitHub serves any commit of the fork network from the fork's URL, so the fork must hold the
 #     commit itself, under the tag commit-<commit>, to keep it when the source repository goes;
 #   * any other read of those accounts left in a build file fails the script, naming the line.
-# `check` needs GH_TOKEN. The buildx driver image is a workflow line, so check-ci-images.sh holds it.
+# `check` needs GH_TOKEN.
 # A Go module replaced to an account's fork (packages/envoy/go.mod) is read through
 # proxy.golang.org and pinned by go.sum, and stays as it is.
 set -euo pipefail
@@ -37,26 +34,21 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import urllib.error
-import urllib.request
 from pathlib import Path
 
-import yaml
-
 ACCOUNTS = ("cybermonklabs", "sjawhar")
-CI_IMAGES = Path(".github/ci-images.yaml")
 BUILD_FILES = (
     Path("packages/daemon/docker/worker.Dockerfile"),
-    Path("packages/envoy/docker/Dockerfile"),
-    Path("packages/envoy/docker/merge-window.Dockerfile"),
     Path(".omp-pin"),
-    # The NATS server release-envoy-listener.yaml's smoke test starts beside the built image.
-    Path("packages/envoy/internal/testnats/nats.go"),
     Path("packages/daemon/docker/omp-plugins/package.json"),
     Path("packages/daemon/docker/omp-plugins/bun.lock"),
+    # Where the worker build reads its tools' licences, at the pins above.
+    Path("bazel/images/worker_notice_sources.bzl"),
 )
-# Read for leftovers only, never rewritten: the other manifests the worker build installs from.
+# Read for leftovers only, never rewritten: the envoy build, and the other manifests the worker build
+# installs from.
 SCANNED = (
+    Path("packages/envoy/docker/Dockerfile"),
     Path("bun.lock"),
     Path("packages/daemon/docker/codegraph/bun.lock"),
     Path("packages/daemon/docker/language-servers/package-lock.json"),
@@ -93,30 +85,10 @@ def tarball_integrity(repository: str, commit: str) -> str:
 
 def apply(root: Path, owner: str) -> list[tuple[str, str]]:
     """Rewrites the build files under root; returns each (kind, source) they now read."""
-    # Upstream later drops its CI package, and its build files name each origin themselves.
-    if (root / CI_IMAGES).is_file():
-        document = yaml.safe_load((root / CI_IMAGES).read_text(encoding="utf-8"))
-    else:
-        document = {"registry": "ghcr.io/cybermonklabs/legion/ci", "images": []}
-    rows = {row["digest"]: row for row in document["images"]}
-    image = re.compile(re.escape(document["registry"]) + r"@(sha256:[0-9a-f]{64})")
     reads: list[tuple[str, str]] = []
     problems: list[str] = []
     for name in BUILD_FILES:
         path = root / name
-
-        def from_origin(found: re.Match[str]) -> str:
-            row = rows.get(found.group(1))
-            if row is None:
-                problems.append(f"{name}: {found.group(0)} is no row of {CI_IMAGES}")
-                return found.group(0)
-            if "upstream" in row:
-                source = row["upstream"].split("@", 1)[0] + "@" + found.group(1)
-                reads.append(("image", source))
-            else:
-                source = f"ghcr.io/{owner.lower()}/legion/ci@{found.group(1)}"
-                reads.append(("copy", source))
-            return source
 
         def from_fork(found: re.Match[str]) -> str:
             reads.append(("release", f"{found.group(0)} {owner}/{found.group(1)}@{found.group(2)}"))
@@ -141,7 +113,7 @@ def apply(root: Path, owner: str) -> list[tuple[str, str]]:
             return f'"{owner}-{repo}-{short}", "{tarball_integrity(f"{owner}/{repo}", commit[0])}"'
 
         text = TARBALL.sub(from_fork_tarball, text)
-        text = COMMIT.sub(from_fork_commit, PIN.sub(from_fork, image.sub(from_origin, text)))
+        text = COMMIT.sub(from_fork_commit, PIN.sub(from_fork, text))
         path.write_text(text, encoding="utf-8")
     for name in (*BUILD_FILES, *SCANNED):
         path = root / name
@@ -171,31 +143,11 @@ def release_assets(repository: str, version: str) -> list[str] | None:
     return None if found is None else sorted(json.loads(found))
 
 
-def package_holds(reference: str, token: str) -> bool:
-    repository, _, digest = reference.removeprefix("ghcr.io/").partition("@")
-    request = urllib.request.Request(
-        f"https://ghcr.io/v2/{repository}/manifests/{digest}",
-        method="HEAD",
-        headers={
-            "Authorization": "Bearer " + base64.b64encode(token.encode()).decode(),
-            "Accept": "application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, "
-            "application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json",
-        },
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=30):
-            return True
-    except urllib.error.HTTPError as error:
-        if error.code == 404:
-            return False
-        raise
-
-
 def planned_reads(owner: str) -> list[tuple[str, str]]:
     """What apply would read, worked out on a scratch copy so the checkout stays as it is."""
     with tempfile.TemporaryDirectory() as scratch:
         root = Path(scratch)
-        for name in (CI_IMAGES, *BUILD_FILES, *SCANNED):
+        for name in (*BUILD_FILES, *SCANNED):
             if name.is_file():
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(name, root / name)
@@ -232,12 +184,12 @@ def missing_commits(reads: list[tuple[str, str]]) -> list[tuple[str, str]]:
 
 
 def check(owner: str) -> None:
-    token = os.environ.get("GH_TOKEN") or fail("check needs GH_TOKEN")
+    if not os.environ.get("GH_TOKEN"):
+        fail("check needs GH_TOKEN")
     reads = planned_reads(owner)
     for kind, source in reads:
         print(f"{kind:8} {source}")
-    missing = [f"{source}: copy it there by digest from {CI_IMAGES}'s registry" for kind, source in reads if kind == "copy" and not package_holds(source, token)]
-    missing += [f"{copy} release v{version} (a copy of {origin}'s): run fork-sources.sh copy" for origin, copy, version in missing_releases(reads)]
+    missing = [f"{copy} release v{version} (a copy of {origin}'s): run fork-sources.sh copy" for origin, copy, version in missing_releases(reads)]
     missing += [f"{fork} tag commit-{commit}: run fork-sources.sh copy" for fork, commit in missing_commits(reads)]
     if missing:
         fail("these copies are missing:\n  " + "\n  ".join(missing))

@@ -1,48 +1,14 @@
 # The fork's envoy image: upstream's envoy image, unchanged, with this app beside upstream's web
 # app at /srv/tl-dispatch, its notices, and an envoy-dispatch that refuses a web folder with no
-# build. Build context is the repository root (.github/workflows/fork-envoy-image.yaml).
+# build. docker-bake.hcl beside this file builds it, and names the two stages it takes from
+# upstream's Dockerfile: `upstream`, the finished image, and `upstream-web`, the stage that builds
+# upstream's web app and so holds the root install and every upstream source this app imports.
 
-# Upstream's envoy image for this commit's upstream files, by digest.
-ARG ENVOY_IMAGE
-# The Bun upstream's web stage runs (the `AS web` line of packages/envoy/docker/Dockerfile).
-ARG BUN_IMAGE
+FROM upstream AS envoy
 
-FROM ${ENVOY_IMAGE} AS envoy
-
-FROM --platform=$BUILDPLATFORM ${BUN_IMAGE} AS web
+FROM upstream-web AS web
 WORKDIR /repo
-# Upstream's lint (.github/scripts/check-bun-workspace-manifests.sh) wants each root workspace's
-# manifest copied by name before a frozen install, so the sources are copied after it.
-COPY package.json bun.lock .bun-version ./
-COPY patches patches
-COPY packages/cipher-client/package.json packages/cipher-client/package.json
-COPY packages/contracts/package.json packages/contracts/package.json
-COPY packages/envoy-client/package.json packages/envoy-client/package.json
-COPY packages/pi-envoy/package.json packages/pi-envoy/package.json
-COPY packages/pi-legion/package.json packages/pi-legion/package.json
-COPY packages/pi-shared/package.json packages/pi-shared/package.json
-COPY packages/claude-envoy/package.json packages/claude-envoy/package.json
-COPY packages/proof-editor/package.json packages/proof-editor/package.json
-COPY packages/design/package.json packages/design/package.json
-COPY packages/dispatch/package.json packages/dispatch/package.json
-COPY packages/dispatch/e2e/package.json packages/dispatch/e2e/package.json
-COPY packages/test-fixtures/package.json packages/test-fixtures/package.json
-COPY packages/envoy/internal/dispatch/pmdoc/gen/package.json packages/envoy/internal/dispatch/pmdoc/gen/package.json
-COPY docs/site/package.json docs/site/package.json
-COPY packages/proof-editor/proof-sdk-*.tgz packages/proof-editor/
-# The packages upstream's web stage installs: its build and this app's read no more.
-RUN bun install --frozen-lockfile --ignore-scripts \
-    --filter './' \
-    --filter './packages/dispatch' \
-    --filter './packages/contracts' \
-    --filter './packages/proof-editor'
-# What upstream's web stage copies, then the UI package and this app: the build reads no more.
-COPY packages/contracts packages/contracts
-COPY packages/dispatch packages/dispatch
-COPY packages/proof-editor packages/proof-editor
 COPY packages/design packages/design
-COPY packages/envoy/internal/dispatch/pmdoc/schema/blocks.json packages/envoy/internal/dispatch/pmdoc/schema/blocks.json
-COPY scripts/third-party-notices.ts scripts/third-party-notices.ts
 COPY packages/ui packages/ui
 COPY packages/tl-dispatch packages/tl-dispatch
 # The UI package first: the app imports its sources, which import its own install.
@@ -58,7 +24,7 @@ RUN DISPATCH_BUILD="$LEGION_COMMIT" bun run build \
 # The image's notices with this app's section added by upstream's assemble script. The script
 # takes the notices before the sections as an argument, too long for one here, so it writes the
 # section after an empty first line, which tail drops.
-FROM --platform=$BUILDPLATFORM ${BUN_IMAGE} AS notices
+FROM upstream-web AS notices
 COPY --from=envoy /usr/share/doc/legion/THIRD_PARTY_NOTICES /out/THIRD_PARTY_NOTICES
 COPY --from=web /repo/packages/tl-dispatch/dist/THIRD_PARTY_NOTICES.txt /tmp/tl-dispatch-notices
 COPY scripts/assemble-third-party-notices.sh /usr/local/bin/
@@ -68,7 +34,6 @@ RUN set -eu; \
       /tmp/tl-dispatch-notices; \
     tail -n +2 /tmp/section >> /out/THIRD_PARTY_NOTICES
 
-# Only copies from here, so no target platform runs a command.
 FROM envoy AS image
 COPY --from=notices /out/THIRD_PARTY_NOTICES /usr/share/doc/legion/THIRD_PARTY_NOTICES
 COPY --from=web --chown=envoy:envoy /repo/packages/tl-dispatch/dist /srv/tl-dispatch

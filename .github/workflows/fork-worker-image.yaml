@@ -1,45 +1,113 @@
 name: Fork worker image
 
-# This repository is a fork that turns off release.yaml (a repository setting, not a change to that
-# file), so its own commits never take a number in the upstream release line, never try to publish
-# the plugins to npm, and never wait on the plugin pair npm carries. Its consumers pin the worker
-# image by digest and verify its attestation; they need no release, no version tag and no npm
-# package.
+# This repository is a fork, and this file, which upstream does not have, publishes the worker
+# image its deployments run. Upstream publishes its own only inside a numbered release, whose
+# workflow (release.yaml) this fork turns off in the repository settings: the fork takes no number
+# in upstream's release line and publishes no npm package. The image packs the plugins from this
+# checkout, so it needs neither.
 #
-# So this file, which upstream does not have, builds and attests the worker image for every commit
-# that reaches main: one call of worker-image.yaml with no inputs, whose build job pushes
-# `:sha-<12 hex>` and whose attest job attests that digest. The attestation is signed by
-# worker-image.yaml's attest job, so it verifies as
-# `<this repository>/.github/workflows/worker-image.yaml@refs/heads/main`, the identity a release
-# run's attestation carries too. The image packs both Oh My Pi plugins and the Claude plugin from
-# this checkout's own packages, so a change to them here is in the image with no npm release.
-#
-# No `paths:` filter: every commit on main gets an image, which also covers every input the build
-# reads (.github/scripts/check-image-trigger-paths.sh). A dispatch builds and attests the
-# dispatched ref; only a run on main carries an attestation that names `refs/heads/main`.
+# Every commit on main gets `:sha-<12 hex>`, attested by this file. A consumer pins the digest and
+# verifies the attestation with `--source-ref refs/heads/main`. A pull request that changes the
+# build's own recipe builds it and pushes nothing.
 on:
+  pull_request:
+    paths:
+      - .github/workflows/fork-worker-image.yaml
+      - .github/scripts/fork-sources.sh
+      - .github/actions/worker-notice-sources/**
+      - .omp-pin
+      - bazel/images/worker_notice_sources.bzl
+      - packages/daemon/docker/**
   push:
     branches: [main]
-  workflow_dispatch:
 
 concurrency:
-  # One run per commit; a later commit's run never cancels an earlier one's, so no commit on main
-  # is left without an image to pin.
-  group: fork-worker-image-${{ github.sha }}
-  cancel-in-progress: false
+  group: fork-worker-image-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions: {}
 
 jobs:
-  worker_image:
-    uses: ./.github/workflows/worker-image.yaml
-    # No `secrets:`: the called workflow reads only GITHUB_TOKEN. The grant covers every
-    # `permissions:` block worker-image.yaml declares: its workflow-level block for the build, and
-    # its attest job's id-token and attestations: write for the image's GitHub attestation.
+  build:
+    # The deployment's release follower finds an image build by this job name.
+    name: worker_image / build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     permissions:
       contents: read
       packages: write
-      actions: read
-      checks: write
+    outputs:
+      image: ${{ steps.names.outputs.image }}
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      # The whole history: the contract order below is read from main's.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Read the build's sources from their owners
+        run: .github/scripts/fork-sources.sh apply
+      - uses: ./.github/actions/worker-notice-sources
+        id: notices
+        with:
+          source-directory: .
+      - name: Read the image's names
+        id: names
+        run: |
+          image=$(.github/scripts/repo-paths.sh worker_image)
+          stamp=$(scripts/daemon-contract-order.sh --stamp "$GITHUB_SHA")
+          omp_pin=$(<.omp-pin)
+          {
+            printf 'image=%s\n' "$image"
+            printf 'version=sha-%s\n' "${GITHUB_SHA::12}"
+            printf 'contract_order=%s\n' "$stamp"
+            printf 'omp_version=%s\n' "${omp_pin##*@}"
+          } >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: |
+            provenance-add-gha=false
+            image=docker.io/moby/buildkit@sha256:cec9f139f45e93c5c69c60f8b07cfad9f43f4ef6b6a6cd917527fea5ff2e3dea
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: github.event_name == 'push'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          BUILDX_METADATA_PROVENANCE: disabled
+          DOCKER_BUILD_SUMMARY: "false"
+        with:
+          context: .
+          build-contexts: ${{ steps.notices.outputs.build-contexts }}
+          file: packages/daemon/docker/worker.Dockerfile
+          platforms: linux/amd64
+          provenance: false
+          push: ${{ github.event_name == 'push' }}
+          tags: ${{ steps.names.outputs.image }}:${{ steps.names.outputs.version }}
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.names.outputs.version }}
+            dev.legion.omp-version=${{ steps.names.outputs.omp_version }}
+          build-args: |
+            LEGION_REVISION=${{ github.sha }}
+            LEGION_CONTRACT_ORDER=${{ steps.names.outputs.contract_order }}
+
+  # Apart from the build, so no step that runs the checkout's code can sign.
+  attest:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
       id-token: write
       attestations: write
+    cache-mode: none
+    steps:
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ needs.build.outputs.image }}
+          subject-digest: ${{ needs.build.outputs.digest }}
