@@ -41,6 +41,8 @@ export interface PageRoute<
 > extends RoutePath<Path, Search> {
   readonly element: ReactNode;
   prefetch?(params: PathParams<Path>): readonly Prefetch[];
+  /** Starts the load of the page's code, which the entry does while the sign-in check is out. */
+  preload?(): void;
   readonly layout?: Layout | ((address: PageAddress) => Layout);
 }
 

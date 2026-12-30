@@ -66,4 +66,23 @@ The package's README, "Checks", has the rules.
 | SHL-45 | Layout | On a phone, the Inbox's own bar in the top bar's place once the Inbox draws it (`ShellNavigation`'s `hold`) | | |
 | SHL-46 | Routes | Where the reader draws today's issue page, an address only the new page knows (`unknownToShell`) names no issue and no project: no sidebar row is the page, and a new issue preselects no project | | |
 | SHL-47 | Providers | `KeepNewIssuePage`: `?issue_page=new` kept on the moves and links within that issue | | |
-| SHL-48 | Layout | Below the reading pane's width, upstream's Inbox fills the viewport while the reader has a row open (`useInboxFillsViewport`); the new Inbox keeps the pane's width alone | | |
+| SHL-48 | Layout | Both Inboxes fill the viewport from 1024 px, and below that while the reader has a row open (`useInboxFillsViewport`, `useInboxFillsWindow`) | | |
+| SHL-49 | Sign-in | At a former address of Dispatch, the page that names its new one, and closes the notifications the former one showed | | |
+| SHL-50 | Sign-in | Signing in returns to the page the person was at (`?next=`) | | |
+| SHL-51 | Sign-in | The sign-in link is described by the changes that leaving drops | | |
+| SHL-52 | Sign-in | A sign-out first takes this browser's push device off, for 5 seconds at most | | |
+| SHL-53 | Background parts | `PushBrowser`: the installed app's badge, and the notifications of asks that no longer wait | | |
+| SHL-54 | Background parts | The inbox drawer's code loads as it first opens, and a move to another page closes the drawer | | |
+| SHL-55 | Background parts | The move of this browser's old pins passes over an agent the person cannot see, and keeps only the pins not moved | | |
+| SHL-56 | Background parts | `LinkClickHost`: a link in a Markdown body opens in the app | | |
+| SHL-57 | Background parts | The Markdown engine, on a page that draws Markdown, and the panels' code load after the paint | | |
+| SHL-58 | Layout | Today's issue page's Threads tab (`?threads=1`) fills the viewport from 1024 px; below that its list scrolls with the page, to its foot | | |
+| SHL-59 | Layout | The status corner keeps to main's column, off the sidebar and the margin | | |
+| SHL-60 | Recovery | A Reload saves the open documents first; while edits stay unsaved it says so, and a second press reloads | | |
+| SHL-61 | Recovery | The inline script hands a failed asset to the app's own recovery once that is in place | | |
+| SHL-62 | Routes | The page's code starts to load while the sign-in check is out | changed | The Inbox's alone, which upstream took out of the entry; every other page's starts once the shell draws it |
+| SHL-63 | Providers | `KeepIssueParameter`: `?threads=1` kept on the moves and links within that issue | | |
+| SHL-64 | Sign-in | A refused sign-out's line stays while its Retry runs | changed | Its Retry keeps the focus; upstream takes the line away and moves the focus to Sign out, which the fork keeps in a menu |
+| SHL-65 | Layout | A go-to key ends the press on the page it leaves, so its late answer moves no focus | | |
+| SHL-66 | Routes | A redraw of the shell at the same address does not redraw the page | | |
+| SHL-67 | Providers | The web app manifest and touch icon, which let Dispatch install as an app | | |

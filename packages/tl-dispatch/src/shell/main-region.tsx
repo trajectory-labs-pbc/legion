@@ -15,7 +15,8 @@ import type { ShellLayout } from "./use-shell-layout";
 
 /** Main: the page outlet, and the live views that outlive the route that opened them. */
 export function MainRegion({ shell }: { shell: ShellLayout }) {
-  const { fillsViewport, flush, issueFrame, mainRef, pageFallback: Fallback, pathname } = shell;
+  const { fillsViewport, flush, issueFrame, mainRef, pathname, threadsTab } = shell;
+  const Fallback = shell.pageFallback;
   const { marginHidden, sidebarHidden } = shell.preferences;
   const agentsCompact = !shell.marginBeside;
   // The page takes the width of the frame: no sidebar and no margin column beside it.
@@ -28,7 +29,13 @@ export function MainRegion({ shell }: { shell: ShellLayout }) {
           : cn(
               "min-w-0 flex-1 outline-none",
               flush ? undefined : "p-6",
-              fillsViewport ? "flex min-h-0 flex-col" : flush ? "pb-32 xl:pb-0" : "pb-32 xl:pb-6"
+              fillsViewport
+                ? "flex min-h-0 flex-col"
+                : threadsTab
+                  ? "pb-0"
+                  : flush
+                    ? "pb-32 xl:pb-0"
+                    : "pb-32 xl:pb-6"
             )
       }
       data-shell-layout={fullWidth ? "full-width" : "standard"}

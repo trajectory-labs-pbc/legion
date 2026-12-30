@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { mergeConfig, type UserConfig } from "vite";
+import { mergeConfig, type PluginOption, type UserConfig } from "vite";
 import upstream from "../dispatch/web/vite.config";
 import { writeEntryModules } from "./scripts/entry-modules";
 import { oneCopyEach } from "./scripts/one-copy-each";
@@ -15,9 +15,29 @@ const { rootPackages, uiPackages } = JSON.parse(readFileSync(at("package.json"),
   uiPackages: string[];
 };
 
+// Upstream's loader of its browser timings SDK, which this app never loads: Rollup refuses to emit the
+// SDK's chunk when no page reaches the loader.
+const TIMINGS_LOADER = "dispatch-native-import:dispatch-rum-sdk";
+
+const isTimingsLoader = (plugin: PluginOption) =>
+  typeof plugin === "object" &&
+  plugin !== null &&
+  "name" in plugin &&
+  plugin.name === TIMINGS_LOADER;
+
+const upstreamPlugins = upstream.plugins ?? [];
+if (!upstreamPlugins.some(isTimingsLoader)) {
+  throw new Error(`upstream's Vite config has no ${TIMINGS_LOADER} plugin to leave out`);
+}
+
 // Upstream's build (its plugins, notices, define, editor aliases, proxy), with this app's entry,
 // its own aliases and one copy of each shared library. An alias list comes before upstream's.
-export default mergeConfig(upstream, {
+const upstreamBuild = {
+  ...upstream,
+  plugins: upstreamPlugins.filter((plugin) => !isTimingsLoader(plugin)),
+};
+
+export default mergeConfig(upstreamBuild, {
   root: at("."),
   publicDir: at("../dispatch/web/public"),
   plugins: [

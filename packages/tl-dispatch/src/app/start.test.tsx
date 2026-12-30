@@ -1,7 +1,7 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 import { waitFor } from "@testing-library/react";
 import { act } from "react";
-
+import { inbox } from "@/features/inbox/route";
 import { answerReads, holdReads, readRefused } from "../../tests/network";
 import { start } from "./start";
 
@@ -35,4 +35,15 @@ test("SHL-1 the app's client never asks a refused read again by itself", async (
     expect(root.querySelector('[role="alert"]')?.textContent).toBe("Could not reach Dispatch.")
   );
   expect(asked).toHaveLength(1);
+});
+
+test("SHL-62 the Inbox's code starts to load while the sign-in check is out", async () => {
+  const at = `${window.location.pathname}${window.location.search}`;
+  window.history.replaceState(null, "", "/");
+  cleanups.push(() => window.history.replaceState(null, "", at));
+  const preload = spyOn(inbox.routes.home, "preload").mockImplementation(() => {});
+  cleanups.push(() => preload.mockRestore());
+  holdReads("/auth/whoami");
+  await startApp();
+  expect(preload).toHaveBeenCalledTimes(1);
 });

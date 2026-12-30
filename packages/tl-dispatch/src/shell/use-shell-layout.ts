@@ -8,9 +8,11 @@ import type { AgentWorkspace, MarginDrawer } from "@/upstream/shell";
 import {
   clampColumnWidth,
   DEFAULT_COLUMN_WIDTH,
+  INBOX_PHONE_VIEWPORT_QUERY,
   MD_VIEWPORT_QUERY,
   COMPACT_VIEWPORT_QUERY as UNDER_1280_QUERY,
   useAgentWorkspace,
+  useColumnEdges,
   useInboxFillsViewport,
   useKeyboardFit,
   useMediaQuery,
@@ -44,6 +46,8 @@ export interface ShellLayout {
   inDrawer: boolean;
   fillsViewport: boolean;
   flush: boolean;
+  /** The page is an issue's Threads tab, whose list ends at the page's foot. */
+  threadsTab: boolean;
   hasMargin: boolean;
   onInbox: boolean;
   project: string | undefined;
@@ -126,11 +130,16 @@ export function useShellLayout(login: string): ShellLayout {
   const doneShown = useDoneShown();
   const newInbox = useFlag("new-inbox") && !doneShown;
   const detailsDrawer = useDetailsDrawer(issueFrame || forkIssuePage, layout.issue);
+  const threadsTab = !issueFrame && layout.fillsViewport === "threads-tab";
+  const oneColumn = useMediaQuery(INBOX_PHONE_VIEWPORT_QUERY);
   const fillsViewport =
     layout.fillsViewport === true ||
+    (threadsTab && !oneColumn) ||
     (layout.fillsViewport === "reading-pane" && (newInbox ? newInboxFills : upstreamInboxFills));
   const mainRef = useRef<HTMLElement | null>(null);
   useKeyboardFit(mainRef, fillsViewport);
+  // The floats over the page keep to main's column.
+  useColumnEdges(mainRef, true);
   // Moving between agents in the workspace stays on one page.
   const identityPath = workspace.shown ? routes.agents.workspace.path : pathname;
   const entry = usePageEntry();
@@ -148,6 +157,7 @@ export function useShellLayout(login: string): ShellLayout {
     inDrawer: compact || issueFrame,
     fillsViewport,
     flush: layout.flush === true,
+    threadsTab,
     hasMargin: layout.margin === true,
     onInbox: layout.inbox === true,
     project: layout.project,

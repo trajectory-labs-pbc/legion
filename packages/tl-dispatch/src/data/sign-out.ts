@@ -17,6 +17,32 @@ export interface SignOutWrite {
   unsentHere: () => UnsentChange[];
 }
 
+/** How long a sign-out waits for this browser's push device to go. */
+const PUSH_CLEANUP_MS = 5_000;
+
+/**
+ * Ends the session, once this browser's push device is off: the next person here gets none of
+ * `login`'s notifications. A clean-up that fails or takes too long never keeps the session.
+ */
+async function endSession(login: string): Promise<{ ok: true }> {
+  if (!navigator.serviceWorker) return api.logout();
+  let ending: Promise<{ ok: true }> | undefined;
+  const end = () => {
+    ending ??= api.logout();
+    return ending;
+  };
+  const due = Promise.withResolvers<void>();
+  const timer = setTimeout(due.resolve, PUSH_CLEANUP_MS);
+  try {
+    return await Promise.race([
+      import("@/upstream/logic/push").then((push) => push.logoutWithPushCleanup(login, end), end),
+      due.promise.then(end),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** The write that signs `login` out; once it goes through, every read but who is here goes. */
 export function useSignOutWrite(login: string): SignOutWrite {
   const queryClient = useQueryClient();
@@ -33,12 +59,10 @@ export function useSignOutWrite(login: string): SignOutWrite {
       signIns.signedOut(signingOut);
     },
     method: "POST",
-    write: () =>
-      api
-        .logout()
-        .catch((error: unknown) =>
-          isNoIdentity(error) ? { ok: true as const } : Promise.reject(error)
-        ),
+    write: (signingOut) =>
+      endSession(signingOut).catch((error: unknown) =>
+        isNoIdentity(error) ? { ok: true as const } : Promise.reject(error)
+      ),
   });
   // A refusal belongs to the person who pressed sign-out.
   const refused = useRefusalOfSubject(write, (signingOut) => signingOut === login);

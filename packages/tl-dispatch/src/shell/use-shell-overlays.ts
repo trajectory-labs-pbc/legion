@@ -3,8 +3,9 @@ import { flushSync } from "react-dom";
 import { NAV_DESTINATIONS } from "@/commands/destinations";
 import { type ShortcutsSheetState, useShortcutsSheet } from "@/commands/use-shortcuts-sheet";
 import { usePageNavigate } from "@/navigation/hooks";
+import { pageHref } from "@/navigation/page-route";
 import { routes } from "@/navigation/routes";
-import { armBarFor, armHandOff, type ShellNavigation } from "@/upstream/shell";
+import { armBarFor, armHandOff, endPressOnLeaving, type ShellNavigation } from "@/upstream/shell";
 import { useGlobalCommands } from "./global-commands";
 import type { ShellLayout } from "./use-shell-layout";
 
@@ -42,6 +43,11 @@ export function useShellOverlays(
   signOut: (() => void) | undefined
 ): ShellOverlays {
   const navigate = usePageNavigate();
+  const goTo: typeof navigate = (page, ...[target]) => {
+    // A press on the page left behind no longer takes the focus once its answer comes.
+    if (pageHref(page, target?.params) !== shell.pathname) endPressOnLeaving();
+    navigate(page, ...[target]);
+  };
   const { preferences, detailsDrawer } = shell;
   const [navigationOpen, setNavigationOpen] = useState(false);
   const [inboxDrawerOpen, setInboxDrawerOpen] = useState(false);
@@ -82,14 +88,14 @@ export function useShellOverlays(
     openSearch: closing(() => setSearchOpen(true)),
     toggleShortcuts: shortcuts.toggle,
     createIssue: closing(() => setCreateOpen(true)),
-    goTo: closing((destination) => navigate(NAV_DESTINATIONS[destination].route)),
+    goTo: closing((destination) => goTo(NAV_DESTINATIONS[destination].route)),
     openDocuments:
       routeProject === undefined
         ? undefined
-        : closing(() => navigate(routes.project.documents, { params: { key: routeProject } })),
-    openAnswers: closing(() => navigate(routes.inbox.home, { search: { show: "done" } })),
+        : closing(() => goTo(routes.project.documents, { params: { key: routeProject } })),
+    openAnswers: closing(() => goTo(routes.inbox.home, { search: { show: "done" } })),
     // The page itself says when this deployment does not serve it.
-    openMachineLogins: closing(() => navigate(routes["machine-login"].machine)),
+    openMachineLogins: closing(() => goTo(routes["machine-login"].machine)),
     signOut: signOut && closing(signOut),
     toggleInboxDrawer: shell.onInbox
       ? undefined

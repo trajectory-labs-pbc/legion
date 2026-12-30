@@ -10,8 +10,9 @@ export const ErrorBoundary = upstreamView(UpstreamErrorBoundary);
 // The control a page of upstream's draws to open the shell's navigation; only a test draws it here.
 export const ShellNavigationButton = upstreamView(UpstreamShellNavigationButton);
 
-export { armHandOff } from "@upstream-dispatch/components/focus-place";
+export { armHandOff, endPressOnLeaving } from "@upstream-dispatch/components/focus-place";
 export { armBarFor } from "@upstream-dispatch/components/narrow-bar";
+export { loadPanelParts } from "@upstream-dispatch/components/panel-parts-store";
 export {
   type AgentWorkspace,
   hasPaneFocus,
@@ -43,8 +44,12 @@ export {
   useMarginDrawsSlot,
   useMarginSlotFill,
 } from "@upstream-dispatch/features/issue-page/margin-slot";
-// Draws nothing: it keeps `?issue_page=new` on the moves and links within that issue.
-export { KeepNewIssuePage } from "@upstream-dispatch/features/issue-page/new-page-parameter";
+// Draw nothing: each keeps one search key of an issue's address on the moves and links within that
+// issue, `KeepNewIssuePage` `?issue_page=new`.
+export {
+  KeepIssueParameter,
+  KeepNewIssuePage,
+} from "@upstream-dispatch/features/issue-page/new-page-parameter";
 export {
   ShortcutHelpOpener,
   useShortcutHelpOpener,
@@ -57,7 +62,11 @@ export {
   AgentRegistryPoller,
   useAgentRows,
 } from "@upstream-dispatch/features/refs/agent-registry";
+// Draws nothing: it opens a link pressed in a Markdown body.
+export { LinkClickHost } from "@upstream-dispatch/features/refs/link-open";
 export { TextAskCard } from "@upstream-dispatch/features/refs/markdown-cards";
+export { warmMarkdownRenderer } from "@upstream-dispatch/features/refs/markdown-engine";
+export { THREADS_TAB } from "@upstream-dispatch/features/refs/page-routes";
 export { isPlainClick } from "@upstream-dispatch/features/refs/picture-lightbox";
 export { NO_HOVER_PREVIEW_ATTRIBUTE } from "@upstream-dispatch/features/refs/ref-preview-card";
 export {
@@ -84,16 +93,23 @@ export {
 export { KeymapProvider } from "@upstream-dispatch/features/shell/KeymapProvider";
 export { focusPageMain, roveFocus } from "@upstream-dispatch/features/shell/roving";
 export {
+  UNSAVED_HOLD_WORDS,
+  usePersonReload,
+} from "@upstream-dispatch/features/shell/save-before-reload";
+export {
   type ShellNavigation,
   ShellNavigationContext,
 } from "@upstream-dispatch/features/shell/shell-navigation";
 export {
   COMPACT_VIEWPORT_QUERY,
+  INBOX_PHONE_VIEWPORT_QUERY,
   MD_VIEWPORT_QUERY,
   PHONE_VIEWPORT_QUERY,
   READING_PANE_QUERY,
+  useCloseOnNavigation,
   useMediaQuery,
 } from "@upstream-dispatch/features/shell/useDialog";
 export { useDocumentTitle } from "@upstream-dispatch/features/shell/useDocumentTitle";
 export { useKeyboardFit } from "@upstream-dispatch/features/shell/useKeyboardFit";
+export { useColumnEdges, useFloatEdges } from "@upstream-dispatch/hooks/useColumnEdges";
 export { DOCUMENT_SCROLL_ATTRIBUTE, useFootInset } from "@upstream-dispatch/hooks/useFootInset";

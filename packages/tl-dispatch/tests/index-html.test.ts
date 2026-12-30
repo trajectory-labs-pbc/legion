@@ -1,17 +1,18 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { PACKAGE_ROOT } from "./source";
+import { PACKAGE_ROOT, UPSTREAM_WEB } from "./source";
 
 const RELOADS_KEY = "dispatch.chunk-reloads";
 
+const page = new DOMParser().parseFromString(
+  readFileSync(join(PACKAGE_ROOT, "index.html"), "utf8"),
+  "text/html"
+);
+
 /** The one script of `index.html` the page runs before any of the app's code. */
 function inlineScript(): string {
-  const page = new DOMParser().parseFromString(
-    readFileSync(join(PACKAGE_ROOT, "index.html"), "utf8"),
-    "text/html"
-  );
   const scripts = [...page.querySelectorAll("script:not([src])")];
   if (scripts.length !== 1) throw new Error(`index.html has ${scripts.length} inline scripts`);
   return scripts[0]?.textContent ?? "";
@@ -27,11 +28,12 @@ function runInlineScript(): void {
   const added = spyOn(window, "addEventListener");
   try {
     new Function(inlineScript())();
+    // Read before the restore, which forgets the calls.
+    for (const [type, listener, options] of added.mock.calls) {
+      cleanups.push(() => window.removeEventListener(type, listener, options));
+    }
   } finally {
     added.mockRestore();
-  }
-  for (const [type, listener, options] of added.mock.calls) {
-    cleanups.push(() => window.removeEventListener(type, listener, options));
   }
 }
 
@@ -64,4 +66,28 @@ test("SHL-39 an asset of this build that fails to load reloads the page before t
   // A page whose assets fail on every load stops after three reloads in five minutes.
   for (let failures = 0; failures < 3; failures += 1) failedScript(ours);
   expect(reload).toHaveBeenCalledTimes(3);
+});
+
+test("SHL-61 once the app's own recovery is in place, a failed asset goes to it and the script reloads nothing", () => {
+  const reload = spyOn(window.location, "reload").mockImplementation(() => undefined);
+  let failed = 0;
+  Object.assign(window, { __dispatchChunkFailed: () => (failed += 1) });
+  cleanups.push(() => {
+    reload.mockRestore();
+    Reflect.deleteProperty(window, "__dispatchChunkFailed");
+  });
+  runInlineScript();
+  failedScript(`${window.location.origin}/assets/index-old.js`);
+  expect(failed).toBe(1);
+  expect(reload).not.toHaveBeenCalled();
+});
+
+test("SHL-67 the page names upstream's web app manifest and touch icon, which its public folder holds", () => {
+  const named = ["manifest", "apple-touch-icon"].map(
+    (rel) => page.querySelector(`link[rel="${rel}"]`)?.getAttribute("href") ?? ""
+  );
+  expect(named).toEqual(["/manifest.webmanifest", "/icons/apple-touch-icon.png"]);
+  for (const path of named) {
+    expect(existsSync(join(UPSTREAM_WEB, "../public", path))).toBe(true);
+  }
 });

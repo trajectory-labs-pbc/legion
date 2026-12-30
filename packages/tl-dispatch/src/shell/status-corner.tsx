@@ -4,15 +4,30 @@ import { Button } from "@legion/ui/ui/button";
 import { useRef } from "react";
 import { useLiveSocketPill } from "@/data/live";
 import { ToastHost } from "@/parts/toasts";
-import { useFootInset } from "@/upstream/shell";
+import { UNSAVED_HOLD_WORDS, useFloatEdges, useFootInset, usePersonReload } from "@/upstream/shell";
 import { DraftsNotKept, PendingWritesIndicator } from "@/upstream/widgets/status";
 import type { SignOut } from "./use-sign-out";
+
+/** The live feed stopped. Its Reload saves the open document first; while edits stay unsaved it says
+ *  so, and a second press reloads. */
+function LiveUpdatesStopped() {
+  const reload = usePersonReload();
+  return (
+    <Badge className="gap-2 px-3 py-1" data-testid="connection-pill" variant="danger">
+      {reload.held ? UNSAVED_HOLD_WORDS : "Live updates are not reaching this page"}
+      <Button onClick={reload.press} size="xs" variant="outline">
+        Reload
+      </Button>
+    </Badge>
+  );
+}
 
 /**
  * The corner that reports writes on their way, a sign-out under way or refused, and a live feed
  * that stopped: the one float of the foot's status layer, 1rem above the banner layer and never
- * under its floor. A sign-out runs from the account menu or the palette, so it shows here, whether
- * the sidebar is drawn, folded or a closed drawer.
+ * under its floor. It keeps to the page's column, off the sidebar and the margin. A sign-out runs
+ * from the account menu or the palette, so it shows here, whether the sidebar is drawn, folded or a
+ * closed drawer.
  */
 export function StatusCorner({
   signOut,
@@ -21,10 +36,11 @@ export function StatusCorner({
 }) {
   const corner = useRef<HTMLDivElement>(null);
   useFootInset(corner, true, "status");
+  useFloatEdges(corner);
   const connection = useLiveSocketPill();
   return (
     <div
-      className="pointer-events-none fixed right-4 bottom-[max(var(--foot-floor),calc(var(--foot-banner-inset,0px)_+_1rem))] z-overlay flex w-[min(28rem,calc(100vw-2rem))] flex-col items-end gap-2 [--foot-floor:5rem] xl:[--foot-floor:0px] *:pointer-events-auto"
+      className="pointer-events-none fixed right-[calc(var(--page-end,0px)_+_1rem)] bottom-[max(var(--foot-floor),calc(var(--foot-layer-inset,0px)_+_1rem))] z-overlay flex w-[min(28rem,calc(100%_-_var(--page-start,0px)_-_var(--page-end,0px)_-_2rem))] flex-col items-end gap-2 [--foot-floor:5rem] xl:[--foot-floor:0px] *:pointer-events-auto"
       ref={corner}
     >
       <ToastHost />
@@ -60,12 +76,7 @@ export function StatusCorner({
           </Badge>
         ) : null}
         {connection === "stuck" ? (
-          <Badge className="gap-2 px-3 py-1" data-testid="connection-pill" variant="danger">
-            Live updates are not reaching this page
-            <Button onClick={() => window.location.reload()} size="xs" variant="outline">
-              Reload
-            </Button>
-          </Badge>
+          <LiveUpdatesStopped />
         ) : connection === "reconnecting" ? (
           <Badge className="px-3 py-1" data-testid="connection-pill" variant="muted">
             Reconnecting…

@@ -13,7 +13,7 @@ export {
   useAgentPinWrite,
 } from "@/upstream/data-hooks";
 
-export type PinWrite = (sessionId: string, pinned: boolean) => Promise<boolean>;
+export type PinWrite = ReturnType<typeof useAgentPinWrite>;
 
 /** A pinned agent's name and the way to unpin it. */
 export function usePinnedAgent(sessionId: string): {
@@ -22,7 +22,7 @@ export function usePinnedAgent(sessionId: string): {
 } {
   const name = useAgentText(sessionId).sessionText(sessionId, undefined);
   const writePin = useAgentPinWrite();
-  return { name, unpin: () => writePin(sessionId, false) };
+  return { name, unpin: () => void writePin(sessionId, false) };
 }
 
 /** Whether `login` has an agent's view open, which the agent workspace shows. */
@@ -32,8 +32,9 @@ export function useHasOpenAgents(login: string): boolean {
 }
 
 /**
- * Moves the pins this browser kept for `login` to Dispatch, one write at a time, once. A refused
- * write stops the move and keeps the browser's list for the next load.
+ * Moves the pins this browser kept for `login` to Dispatch, one write at a time, once. The
+ * browser forgets each pin as it moves, and one of an agent `login` cannot see. A write that fails
+ * stops the move and keeps the rest for the next load.
  */
 export function usePinsMigration(login: string, writePin: PinWrite): void {
   const moving = useRef<string | null>(null);
@@ -45,8 +46,10 @@ export function usePinsMigration(login: string, writePin: PinWrite): void {
     if (kept === undefined) return;
     moving.current = key;
     void (async () => {
-      for (const sessionId of legacyPinnedIds(kept)) {
-        if (!(await writePin(sessionId, true))) return;
+      const old = legacyPinnedIds(kept);
+      for (const [at, sessionId] of old.entries()) {
+        if ((await writePin(sessionId, true)) === "failed") return;
+        pins.set(login, JSON.stringify(old.slice(at + 1)));
       }
       pins.remove(login);
     })();

@@ -4,6 +4,7 @@ import { LabelIconButton } from "@/commands/hotkey-tooltip";
 import { CloseIcon, ErrorIcon } from "@/commands/icons";
 import type { AuthenticatedUser } from "@/data/session";
 import { lazyRegion } from "@/loading/lazy-region";
+import { UNSAVED_HOLD_WORDS, usePersonReload } from "@/upstream/shell";
 import { AppNameText } from "./app-name";
 import { Sidebar } from "./sidebar";
 
@@ -64,12 +65,13 @@ export function NavigationPanel({
 
 /** The name row's account when the menu's code cannot load: the name, and an icon to reload. */
 export function AccountMenuFailed() {
+  const reload = usePersonReload();
   return (
     <>
       <AppNameText />
       <LabelIconButton
-        label="Could not load the account menu. Reload"
-        onClick={() => window.location.reload()}
+        label={reload.held ? UNSAVED_HOLD_WORDS : "Could not load the account menu. Reload"}
+        onClick={reload.press}
         side="bottom"
         variant="quiet-danger"
       >

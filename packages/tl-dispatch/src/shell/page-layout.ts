@@ -10,8 +10,10 @@ export interface PageLayout {
    * The page owns its scroller and gets exactly the viewport; `"reading-pane"`: only while the
    * Inbox's reading pane can show beside the list, and also below that width while the reader has
    * a row open (`useInboxFillsWindow` for the new Inbox, `useInboxFillsViewport` for upstream's).
+   * `"threads-tab"`: from 1024 px, where the issue's Threads tab shows a thread beside its list;
+   * below that its list scrolls with the page, to the page's foot.
    */
-  readonly fillsViewport?: boolean | "reading-pane";
+  readonly fillsViewport?: boolean | "reading-pane" | "threads-tab";
   /** The page draws to the panel's edges: main has no padding, and the page pads itself. */
   readonly flush?: boolean;
   /** The page has the margin column. */

@@ -16,6 +16,7 @@ import {
   routeHasMargin,
   routeIsInbox,
   routeProjectOf,
+  threadsTabRoute,
   unknownToShell,
 } from "@/upstream/routes";
 
@@ -68,7 +69,7 @@ describe("the route map", () => {
     expect(document.body.textContent).toContain("not found");
   });
 
-  test("SHL-42 the old Replies address replaces itself with the Inbox's comment and message rows", () => {
+  test("SHL-42 the old Replies address replaces itself with the Inbox's threads", () => {
     const Address = () => {
       const { pathname, search } = useAddress();
       return <p>{pathname + search}</p>;
@@ -82,7 +83,7 @@ describe("the route map", () => {
       </MemoryNavigationProvider>
     );
     mounted.push(view);
-    expect(view.container.textContent).toBe("/?type=comment%2Cmessage");
+    expect(view.container.textContent).toBe("/?type=reply");
   });
 });
 
@@ -121,8 +122,8 @@ describe("the route tree", () => {
   });
 
   test("SHL-42 the old Replies address lands where upstream's builder sends it", () => {
-    expect(pageHref(inbox.routes.home, {}, { type: "comment,message" })).toBe(
-      buildInboxPath({ filters: { type: ["comment", "message"] } })
+    expect(pageHref(inbox.routes.home, {}, { type: "reply" })).toBe(
+      buildInboxPath({ filters: { type: ["reply"] } })
     );
   });
 });
@@ -132,14 +133,16 @@ function upstreamLayout(pathname: string, search: string) {
   const inbox = routeIsInbox(pathname);
   const fillsViewport: PageLayout["fillsViewport"] = routeFillsViewport(pathname)
     ? true
-    : inbox && "reading-pane";
+    : threadsTabRoute(pathname, search)
+      ? "threads-tab"
+      : inbox && "reading-pane";
   return {
     fillsViewport,
     margin: routeHasMargin(pathname, search),
     outlineFrame: parseIssuePath(pathname, search) !== undefined,
     issue: parseIssuePath(pathname)?.key,
     project: routeProjectOf(pathname),
-    newIssuePageOnly: unknownToShell(pathname),
+    newIssuePageOnly: unknownToShell(pathname, search),
     inbox,
   };
 }
@@ -191,12 +194,16 @@ const ADDRESSES = [
   "/issues/AB-1/asks/a%2Fb",
   "/issues/AB-1/nonsense",
   "/issues/AB-1/threads",
+  "/issues/AB-1/threads?threads=1",
   "/issues/AB-1/threads/0b6f3c1e-58a4-4d6e-9c41-7f2d8e1a9b30",
   "/projects/AB",
   "/projects/ab",
   "/projects/AB/architecture",
   "/projects/AB/issues",
   "/projects/AB/documents",
+  "/projects/AB/access",
+  "/projects/AB/delivery",
+  "/projects/AB/pipeline",
   "/projects/AB/documents/spec",
   "/projects/AB/documents/spec?ask=a1",
   "/projects/AB/documents/spec?comment=c1",

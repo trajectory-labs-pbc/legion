@@ -24,7 +24,7 @@ describe("usePinsMigration", () => {
     const written: string[] = [];
     const write: PinWrite = async (sessionId) => {
       written.push(sessionId);
-      return true;
+      return "written";
     };
     mounted.push(render(<Probe login="reader" write={write} />));
     await settleWrites();
@@ -38,12 +38,24 @@ describe("usePinsMigration", () => {
     const written: string[] = [];
     const write: PinWrite = async (sessionId) => {
       written.push(sessionId);
-      return false;
+      return "failed";
     };
     mounted.push(render(<Probe login="reader" write={write} />));
     await settleWrites();
     expect(written).toEqual(["s1"]);
-    expect(window.localStorage.getItem(key)).not.toBeNull();
+    expect(window.localStorage.getItem(key)).toBe(JSON.stringify(["s1", "s2"]));
+  });
+
+  test("SHL-55 a failed write keeps only the pins not moved, and an agent the reader cannot see is passed over", async () => {
+    const key = legacyPinnedAgentsKey("reader");
+    window.localStorage.setItem(key, JSON.stringify(["gone", "s1", "s2"]));
+    const write: PinWrite = async (sessionId) => {
+      if (sessionId === "gone") return "agent unseen";
+      return sessionId === "s1" ? "written" : "failed";
+    };
+    mounted.push(render(<Probe login="reader" write={write} />));
+    await settleWrites();
+    expect(window.localStorage.getItem(key)).toBe(JSON.stringify(["s2"]));
   });
 
   test("a new write function during the move starts no second move", async () => {
@@ -53,7 +65,7 @@ describe("usePinsMigration", () => {
       (tag: string): PinWrite =>
       (sessionId) => {
         written.push(`${tag} ${sessionId}`);
-        return new Promise<boolean>(() => {});
+        return new Promise<never>(() => {});
       };
     const view = render(<Probe login="reader" write={writer("a")} />);
     mounted.push(view);

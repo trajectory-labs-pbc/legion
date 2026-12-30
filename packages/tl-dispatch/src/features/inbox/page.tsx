@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { InboxAskWrites } from "@/data/inbox/ask-writes";
 import { lazyNamed } from "@/loading/lazy-named";
 import { useDoneShown } from "@/navigation/hooks";
-import { KeepInboxGroup } from "@/navigation/keep-inbox-group";
 import { Flagged } from "@/parts/flags";
 import { useDocumentTitle, useInboxFillsViewport } from "@/upstream/shell";
 import { Inbox } from "@/upstream/views/inbox/inbox";
@@ -10,7 +9,7 @@ import { CredentialRequestsSection, ReadingPane } from "@/upstream/views/inbox/p
 
 // Only a reader who turned the flag on loads the new Inbox's code.
 const InboxView = lazyNamed(() => import("./view"), "InboxView");
-// Upstream's Inbox loads these before first paint already, so they cost the new one nothing.
+// This page loads upstream's Inbox, which draws these too, so they cost the new one nothing.
 const UPSTREAM_PARTS = { CredentialRequestsSection, ReadingPane };
 
 /** Upstream's whole Inbox, which names the page itself, for each person who has not turned on
@@ -42,11 +41,9 @@ export function InboxPage(): ReactNode {
     <UpstreamInboxPage />
   ) : (
     <Flagged fallback={<UpstreamInboxPage />} flag="new-inbox">
-      <KeepInboxGroup>
-        <InboxAskWrites>
-          <InboxView parts={UPSTREAM_PARTS} />
-        </InboxAskWrites>
-      </KeepInboxGroup>
+      <InboxAskWrites>
+        <InboxView parts={UPSTREAM_PARTS} />
+      </InboxAskWrites>
     </Flagged>
   );
 }

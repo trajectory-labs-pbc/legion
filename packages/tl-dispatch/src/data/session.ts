@@ -1,5 +1,5 @@
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
-import { api, isUnauthorized } from "@/upstream/api";
+import { ApiError, api, isUnauthorized } from "@/upstream/api";
 import type { AuthenticatedUser } from "@/upstream/contract";
 import { whoAmIQuery } from "@/upstream/queries";
 import { type Read, useRead } from "./read";
@@ -30,6 +30,21 @@ export function isPerson(session: Read<AuthenticatedUser>): boolean {
 export function sessionEnded(session: Read<AuthenticatedUser>): boolean {
   if (session.state === "error") return isUnauthorized(session.error);
   return session.state === "ready" && isUnauthorized(session.refreshError);
+}
+
+/** Dispatch's new address, when it answers that the page is at a former one. */
+export function movedTo(session: Read<AuthenticatedUser>): string | undefined {
+  if (session.state === "loading") return undefined;
+  const refusal = session.state === "error" ? session.error : session.refreshError;
+  const answer: { former?: unknown; origins?: unknown } | undefined =
+    isUnauthorized(refusal) && refusal instanceof ApiError
+      ? refusal.body
+      : session.state === "ready"
+        ? session.data
+        : undefined;
+  if (answer?.former !== true || !Array.isArray(answer.origins)) return undefined;
+  const [origin]: unknown[] = answer.origins;
+  return typeof origin === "string" && /^https?:\/\//i.test(origin) ? origin : undefined;
 }
 
 /** Who Dispatch says is signed in now, asked outside the shared read. */
