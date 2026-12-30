@@ -29,6 +29,8 @@ jobs:
             packages/daemon/docker
             packages/envoy/docker
             packages/envoy/internal/testnats
+            packages/tl-dispatch/docker
+            packages/ui
             bazel/images
             bazel/sh
           persist-credentials: false

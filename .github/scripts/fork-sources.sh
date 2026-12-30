@@ -5,7 +5,7 @@
 #
 #   fork-sources.sh apply [file...]
 #                           rewrites the build files in this checkout, and prints each source; given
-#                           files, it rewrites and checks those alone, for a build that reads no other
+#                           files, it rewrites and checks those alone
 #   fork-sources.sh check   applies to a scratch copy, then checks that each copy it reads exists
 #   fork-sources.sh copy    copies each missing tool release and commit tag into the owner's fork
 #                           (write access)
@@ -38,6 +38,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Sequence
 from pathlib import Path
 
 ACCOUNTS = ("cybermonklabs", "sjawhar")
@@ -51,15 +52,19 @@ BUILD_FILES = (
     # The NATS server fork-envoy-image.yaml's smoke test starts beside the built image.
     Path("packages/envoy/internal/testnats/nats.go"),
 )
-# Read for leftovers only, never rewritten: the envoy build's Dockerfile, and the other manifests the
-# worker build installs from.
+# Read for leftovers only, never rewritten: the envoy build's Dockerfiles and the manifests they
+# install from, and the other manifests the worker build installs from.
 SCANNED = (
     Path("packages/envoy/docker/Dockerfile"),
     Path("bun.lock"),
+    Path("packages/tl-dispatch/docker/Dockerfile"),
+    Path("packages/tl-dispatch/bun.lock"),
+    Path("packages/ui/bun.lock"),
     Path("packages/daemon/docker/codegraph/bun.lock"),
     Path("packages/daemon/docker/language-servers/package-lock.json"),
     Path("packages/daemon/docker/claude-code/package-lock.json"),
 )
+SOURCES = (*BUILD_FILES, *SCANNED)
 ACCOUNT = "(?:" + "|".join(ACCOUNTS) + ")"
 PIN = re.compile(rf"github:{ACCOUNT}/([A-Za-z0-9._-]+)@([A-Za-z0-9._-]+)")
 COMMIT = re.compile(rf"github:{ACCOUNT}/([A-Za-z0-9._-]+)#([0-9a-f]{{7,40}})")
@@ -91,15 +96,11 @@ def tarball_integrity(repository: str, commit: str) -> str:
     return "sha512-" + base64.b64encode(hashlib.sha512(done.stdout).digest()).decode()
 
 
-def apply(root: Path, owner: str, only: list[Path]) -> list[tuple[str, str]]:
-    """Rewrites the build files under root, or those of them in only; returns each (kind, source) they now read."""
-    known = (*BUILD_FILES, *SCANNED)
-    if unknown := [str(name) for name in only if name not in known]:
-        fail(f"no build reads {', '.join(unknown)} here: name a file of BUILD_FILES or SCANNED")
-    chosen = only or known
+def apply(root: Path, owner: str, names: Sequence[Path]) -> list[tuple[str, str]]:
+    """Rewrites the build files among names under root, and checks each name; returns each (kind, source) they now read."""
     reads: list[tuple[str, str]] = []
     problems: list[str] = []
-    for name in (name for name in BUILD_FILES if name in chosen):
+    for name in names:
         path = root / name
 
         def from_fork(found: re.Match[str]) -> str:
@@ -124,18 +125,15 @@ def apply(root: Path, owner: str, only: list[Path]) -> list[tuple[str, str]]:
                 return found.group(0)
             return f'"{owner}-{repo}-{short}", "{tarball_integrity(f"{owner}/{repo}", commit[0])}"'
 
-        text = TARBALL.sub(from_fork_tarball, text)
-        text = COMMIT.sub(from_fork_commit, PIN.sub(from_fork, text))
-        if official := OFFICIAL_IMAGE.search(text):
-            text, mapped = HUB_IMAGE.subn(rf"\g<1>{official.group(1)}", text)
-            if mapped:
-                reads.append(("image", official.group(1).strip('"')))
-        path.write_text(text, encoding="utf-8")
-    for name in chosen:
-        path = root / name
-        if not path.is_file():
-            fail(f"{name} is gone: map what replaced it in .github/scripts/fork-sources.sh")
-        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        if name in BUILD_FILES:
+            text = TARBALL.sub(from_fork_tarball, text)
+            text = COMMIT.sub(from_fork_commit, PIN.sub(from_fork, text))
+            if official := OFFICIAL_IMAGE.search(text):
+                text, mapped = HUB_IMAGE.subn(rf"\g<1>{official.group(1)}", text)
+                if mapped:
+                    reads.append(("image", official.group(1).strip('"')))
+            path.write_text(text, encoding="utf-8")
+        for number, line in enumerate(text.splitlines(), start=1):
             if not line.lstrip().startswith(("#", "//")) and LEFT.search(line):
                 problems.append(f"{name}:{number}: {line.strip()[:200]}")
     if problems:
@@ -163,11 +161,11 @@ def planned_reads(owner: str) -> list[tuple[str, str]]:
     """What apply would read, worked out on a scratch copy so the checkout stays as it is."""
     with tempfile.TemporaryDirectory() as scratch:
         root = Path(scratch)
-        for name in (*BUILD_FILES, *SCANNED):
+        for name in SOURCES:
             if name.is_file():
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(name, root / name)
-        return apply(root, owner, [])
+        return apply(root, owner, SOURCES)
 
 
 def missing_releases(reads: list[tuple[str, str]]) -> list[tuple[str, str, str]]:
@@ -245,7 +243,10 @@ def main(arguments: list[str]) -> None:
         print(f"{owner} reads its own sources; nothing to map")
         return
     if arguments[0] == "apply":
-        for kind, source in apply(Path("."), owner, [Path(name) for name in arguments[1:]]):
+        names = [Path(name) for name in arguments[1:]] or SOURCES
+        if unknown := [str(name) for name in names if name not in SOURCES]:
+            fail(f"no build reads {', '.join(unknown)} here: name a file of BUILD_FILES or SCANNED")
+        for kind, source in apply(Path("."), owner, names):
             print(f"{kind:8} {source}")
     elif arguments == ["check"]:
         check(owner)

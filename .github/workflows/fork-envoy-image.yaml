@@ -45,12 +45,15 @@ jobs:
             provenance-add-gha=false
             image=docker.io/moby/buildkit@sha256:cec9f139f45e93c5c69c60f8b07cfad9f43f4ef6b6a6cd917527fea5ff2e3dea
       - name: Read the build sources from the fork, not a person's account
-        # The files this job reads: the smoke test's NATS image, the Dockerfile and its Bun lock.
+        # The smoke test's NATS image, and the image's Dockerfiles and the Bun locks they install from.
         run: >-
           .github/scripts/fork-sources.sh apply
           packages/envoy/internal/testnats/nats.go
           packages/envoy/docker/Dockerfile
           bun.lock
+          packages/tl-dispatch/docker/Dockerfile
+          packages/tl-dispatch/bun.lock
+          packages/ui/bun.lock
       # The smoke stage's checks are in the Dockerfile.
       - name: Build the image and its smoke stage
         run: |

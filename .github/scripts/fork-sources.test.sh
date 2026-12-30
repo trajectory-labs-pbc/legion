@@ -67,7 +67,8 @@ fixture() {
   mkdir -p "$root/.github/scripts" "$root/packages/daemon/docker" "$root/packages/envoy/docker" \
     "$root/bazel/images" "$root/packages/daemon/docker/omp-plugins" \
     "$root/packages/daemon/docker/codegraph" "$root/packages/daemon/docker/language-servers" \
-    "$root/packages/daemon/docker/claude-code" "$root/packages/envoy/internal/testnats"
+    "$root/packages/daemon/docker/claude-code" "$root/packages/envoy/internal/testnats" \
+    "$root/packages/tl-dispatch/docker" "$root/packages/ui"
   cat > "$root/packages/envoy/internal/testnats/nats.go" <<GO
 import "github.com/sjawhar/envoy/clock"
 
@@ -89,6 +90,9 @@ LOCK
   echo '{}' > "$root/packages/daemon/docker/codegraph/bun.lock"
   echo '{}' > "$root/packages/daemon/docker/language-servers/package-lock.json"
   echo '{}' > "$root/packages/daemon/docker/claude-code/package-lock.json"
+  echo '{}' > "$root/packages/tl-dispatch/bun.lock"
+  echo '{}' > "$root/packages/ui/bun.lock"
+  echo 'FROM envoy' > "$root/packages/tl-dispatch/docker/Dockerfile"
   ln -s "$script_dir/fork-sources.sh" "$root/.github/scripts/fork-sources.sh"
   cat > "$root/packages/daemon/docker/worker.Dockerfile" <<DOCKERFILE
 ARG JJ_TOOL=github:sjawhar/jj@0.46.0-sami.1
