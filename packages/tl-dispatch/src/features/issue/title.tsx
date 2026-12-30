@@ -1,7 +1,7 @@
 import { InlineEdit } from "@legion/ui/components/inline-edit";
 import type { ReactNode } from "react";
 
-import { type IssueWrites, TITLE_MAX_LENGTH } from "@/data/issue/writes";
+import { TITLE_MAX_LENGTH, type TitleWrite } from "@/data/issue/writes/drafts";
 import type { Opening } from "./one-open";
 import { WriteFailure } from "./write-failure";
 
@@ -13,7 +13,7 @@ export function IssueTitle({
 }: {
   closed: boolean;
   opening: Opening;
-  write: IssueWrites["title"];
+  write: TitleWrite;
 }): ReactNode {
   if (closed) return write.title;
   return (
@@ -32,7 +32,7 @@ export function IssueTitle({
 }
 
 /** Why the title as it reads is not the saved one. */
-export function IssueTitleNote({ write }: { write: IssueWrites["title"] }): ReactNode {
+export function IssueTitleNote({ write }: { write: TitleWrite }): ReactNode {
   return (
     <WriteFailure
       failure={

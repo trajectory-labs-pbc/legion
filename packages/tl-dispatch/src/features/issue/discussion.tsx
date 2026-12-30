@@ -1,13 +1,16 @@
 import { type ReactNode, useMemo, useRef } from "react";
 
 import { isClosed, type UserState } from "@/data/issue/issue";
-import { issueDiscussionHref } from "@/navigation/issue-address";
+import { issuePartHref } from "@/navigation/issue-address";
 import { HrefLink } from "@/navigation/page-link";
 import { ViewTabLink } from "@/parts/view-header";
 import { ActivityTab } from "@/upstream/widgets/activity";
 import { ConversationTab } from "@/upstream/widgets/conversation";
 import { ViewPane } from "./view-pane";
 import type { IssueViewProps } from "./view-props";
+
+const CONVERSATION = { label: "Conversation", part: "conversation" } as const;
+const ALL_ACTIVITY = { label: "All activity", part: "activity" } as const;
 
 /** What an address of one item, or of one handoff, opens the conversation at. */
 function focusOf(route: IssueViewProps["route"]): string | undefined {
@@ -24,6 +27,7 @@ export function DiscussionView({
   reader,
 }: IssueViewProps & { reader: UserState }): ReactNode {
   const history = place.section === "history";
+  const current = history ? ALL_ACTIVITY : CONVERSATION;
   const artifacts = useMemo(
     () => new Map((issue.artifacts ?? []).map((artifact) => [artifact.id, artifact])),
     [issue.artifacts]
@@ -36,13 +40,13 @@ export function DiscussionView({
   return (
     <>
       <nav aria-label="Discussion views" className="-ml-2 mb-4 flex gap-1" ref={switcher}>
-        {[false, true].map((all) => (
+        {[CONVERSATION, ALL_ACTIVITY].map((view) => (
           <ViewTabLink
-            key={String(all)}
+            key={view.part}
             tab={{
-              current: all === history,
-              label: all ? "All activity" : "Conversation",
-              link: <HrefLink href={issueDiscussionHref(issue.key, all)} />,
+              current: view === current,
+              label: view.label,
+              link: <HrefLink href={issuePartHref(issue.key, view.part)} />,
             }}
           />
         ))}

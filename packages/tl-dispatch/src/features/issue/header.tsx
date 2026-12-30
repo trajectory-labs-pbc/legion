@@ -17,7 +17,7 @@ import type { ReactNode } from "react";
 import { CommandButton } from "@/commands/command-button";
 import { CopyReferenceIcon } from "@/commands/icons";
 import { type IssueDetails, isClosed } from "@/data/issue/issue";
-import type { IssueWrites } from "@/data/issue/writes";
+import type { IssueWrites } from "@/data/issue/writes/use-issue-writes";
 import { ISSUE_VIEWS, type IssueView, issueViewHref } from "@/navigation/issue-address";
 import { HrefLink, PageLink } from "@/navigation/page-link";
 import { routes } from "@/navigation/routes";
@@ -93,7 +93,7 @@ export function IssueHeader({
   editing: FieldEditing;
   issue: IssueDetails;
   view: IssueView;
-  writes: IssueWrites;
+  writes: Pick<IssueWrites, "pin" | "status" | "title">;
 }): ReactNode {
   return (
     <>
@@ -157,8 +157,8 @@ export function IssueHeader({
             <AlertTitle>This issue is closed.</AlertTitle>
             <AlertAction>
               <Button
-                disabled={!writes.reopen.enabled}
-                onClick={writes.reopen.run}
+                disabled={!writes.status.reopen.enabled}
+                onClick={writes.status.reopen.run}
                 size="sm"
                 variant="outline"
               >

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { ownRepoLabel } from "./writes";
+import { ownRepoLabel } from "./labels";
 
 const link = { url: "https://github.com/Acme/checkout/issues/9" };
 

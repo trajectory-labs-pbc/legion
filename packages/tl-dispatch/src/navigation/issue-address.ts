@@ -84,14 +84,13 @@ const VIEW_KINDS = {
 export const issueViewHref = (key: string, view: IssueView): string =>
   buildIssuePath({ key, kind: VIEW_KINDS[view] });
 
-/** The conversation, or every event of the issue. */
-export const issueDiscussionHref = (key: string, history: boolean): string =>
-  buildIssuePath({ key, kind: history ? "activity" : "conversation" });
+/** The address of the part of the issue that one of upstream's tabs held: that tab's own. */
+export const issuePartHref = (key: string, part: IssuePartName): string =>
+  buildIssuePath({ key, kind: part });
 
-/** Opens the part of the issue that one of upstream's tabs held, at that tab's address. */
-export function useOpenIssuePart(key: string): (kind: IssuePartName) => void {
+export function useOpenIssuePart(key: string): (part: IssuePartName) => void {
   const navigate = useNavigate();
-  return (kind) => navigate(buildIssuePath({ key, kind }));
+  return (part) => navigate(issuePartHref(key, part));
 }
 
 /** The issue the address names; undefined where it names none. */
