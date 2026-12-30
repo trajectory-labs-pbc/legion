@@ -332,7 +332,9 @@ test("ISS-16 a slow issue shows its frame, then boxes", async ({ page }) => {
   const held = new Promise<void>((resolve) => {
     answer = resolve;
   });
-  await page.route(`**/api/v1/issues/${key}`, async (route) => {
+  // The read's address carries a query.
+  const isIssue = (url: URL) => url.pathname === `/api/v1/issues/${key}`;
+  await page.route(isIssue, async (route) => {
     await held;
     await route.fallback();
   });

@@ -1,12 +1,13 @@
-// Check `one-row-every-width`: the list and the split view. From 1280 px the list and the pane
+// Check `one-row-every-width`: the list and the split view. From 1024 px the list and the pane
 // each scroll in themselves under a header that stays, the walked row stays in view, the pane's
 // scroller takes the scrolling keys, and a thread opens at its first unread reply.
 import { shutDisplayMenu } from "../../../dispatch/e2e/filters";
+import { inboxSearchBox } from "../../../dispatch/e2e/inbox-filter";
 import { chooseView } from "../../../dispatch/e2e/inbox-view";
-import { expectOpen, focusPage, inboxHeading, main, questionBody, row } from "./page";
+import { expectOpen, focusPage, main, questionBody, row } from "./page";
 import { expect, test } from "./seed";
 
-test("INB-23 from 1280 px the list scrolls under a header that stays; below, the document scrolls", async ({
+test("INB-23 from 1024 px the list scrolls under a header that stays; below, the document scrolls", async ({
   inbox,
   page,
 }) => {
@@ -17,10 +18,10 @@ test("INB-23 from 1280 px the list scrolls under a header that stays; below, the
   await row(main(page), top).hover();
   await page.mouse.wheel(0, 4000);
   await expect(row(main(page), bottom)).toBeInViewport();
-  await expect(inboxHeading(page)).toBeInViewport();
+  await expect(inboxSearchBox(page)).toBeInViewport();
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
-  await page.setViewportSize({ height: 720, width: 1024 });
+  await page.setViewportSize({ height: 720, width: 1023 });
   await inbox.open();
   await row(main(page), top).hover();
   await page.mouse.wheel(0, 1000);
@@ -42,7 +43,8 @@ test("INB-139 the pane's Question body is a focus stop that Page Down scrolls", 
   inbox,
   page,
 }) => {
-  const lines = Array.from({ length: 60 }, (_, index) => `Window ${index + 1} replays the ledger.`);
+  // Many short lines: Dispatch takes a question of 1,000 characters at most.
+  const lines = Array.from({ length: 60 }, (_, index) => `Window ${index + 1}.`);
   const ask = await inbox.ask("noOptions", `Which window comes first?\n\n${lines.join("\n\n")}`);
   await inbox.open({ item: ask.id });
   await expectOpen(page, ask);

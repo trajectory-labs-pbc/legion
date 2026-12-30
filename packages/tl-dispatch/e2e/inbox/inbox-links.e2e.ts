@@ -8,6 +8,7 @@ import { inboxPane, inboxRow, selectRow } from "../../../dispatch/e2e/inbox-pane
 import { chooseView } from "../../../dispatch/e2e/inbox-view";
 import { ROOT } from "../../../dispatch/e2e/threads-order";
 import { expectQueriesSettled, watchApiRequests } from "../../../dispatch/e2e/traffic";
+import { runName } from "../test";
 import {
   backToSettings,
   expectOpen,
@@ -223,12 +224,15 @@ test("INB-12 ?q= fills the search box and filters by its first 1000 characters",
   inbox,
   page,
 }) => {
+  // With the run's name before it, the longest question Dispatch takes: 1000 characters.
+  const words = "the ledger window ".repeat(60).slice(0, 1000 - `${runName} ?`.length);
   const [long, other] = await Promise.all([
-    inbox.ask("withOptions", `Keep ${"the ledger window ".repeat(60)}open?`),
+    inbox.ask("withOptions", `${words}?`),
     inbox.ask("withOptions", "Close the mirror window?"),
   ]);
   // Past the first 1000 characters the text matches nothing, and the list ignores it.
-  const query = `${long.text.slice(0, 1000)}${"z".repeat(200)}`;
+  expect(long.text).toHaveLength(1000);
+  const query = `${long.text}${"z".repeat(200)}`;
   await inbox.open({ q: query });
   await expect(inboxSearchBox(page)).toHaveValue(query);
   // Both rows come from one read, which the shown row proves has landed.
