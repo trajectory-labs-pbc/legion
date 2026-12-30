@@ -6,8 +6,10 @@ name: Fork worker image
 # in upstream's release line and publishes no npm package. The image packs the plugins from this
 # checkout, so it needs neither.
 #
-# Every commit on main gets `:sha-<12 hex>`, attested by this file. A consumer pins the digest and
-# verifies the attestation with `--source-ref refs/heads/main`. A pull request that changes the
+# Every commit on main gets `:sha-<12 hex>`, attested by this file: the signer is
+# `.github/workflows/fork-worker-image.yaml@refs/heads/main`, not upstream's `worker-image.yaml`. A
+# consumer pins the digest and verifies the attestation with that signer and
+# `--source-ref refs/heads/main`. A pull request that changes the
 # build's own recipe builds it and pushes nothing.
 on:
   pull_request:

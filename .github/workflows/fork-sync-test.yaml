@@ -9,7 +9,7 @@ on:
     paths:
       - .github/scripts/fork-sync.sh
       - .github/scripts/fork-sync.test.sh
-      - .github/scripts/test-lib.sh
+      - bazel/sh/test-lib.sh
       - .github/workflows/fork-sync.yaml
       - .github/workflows/fork-sync-test.yaml
   workflow_dispatch:

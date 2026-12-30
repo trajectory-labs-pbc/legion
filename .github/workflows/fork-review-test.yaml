@@ -11,7 +11,7 @@ on:
       - .github/scripts/fork-review.sh
       - .github/scripts/fork-review.test.sh
       - .github/scripts/check-private-names.sh
-      - .github/scripts/test-lib.sh
+      - bazel/sh/test-lib.sh
       - .github/workflows/fork-review.yaml
       - .github/workflows/fork-review-test.yaml
   workflow_dispatch:

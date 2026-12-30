@@ -6,12 +6,16 @@ variable "TAG" {
   default = "fork-envoy:local"
 }
 
-target "upstream" {
-  context    = "."
-  dockerfile = "packages/envoy/docker/Dockerfile"
-  args       = { LEGION_COMMIT = LEGION_COMMIT }
+target "_common" {
+  context = "."
+  args    = { LEGION_COMMIT = LEGION_COMMIT }
   # The one platform the deployments run.
   platforms = ["linux/amd64"]
+}
+
+target "upstream" {
+  inherits   = ["_common"]
+  dockerfile = "packages/envoy/docker/Dockerfile"
 }
 
 target "upstream-web" {
@@ -20,16 +24,14 @@ target "upstream-web" {
 }
 
 target "image" {
-  context    = "."
+  inherits   = ["_common"]
   dockerfile = "packages/tl-dispatch/docker/Dockerfile"
   target     = "image"
   contexts = {
     upstream     = "target:upstream"
     upstream-web = "target:upstream-web"
   }
-  args      = { LEGION_COMMIT = LEGION_COMMIT }
-  platforms = ["linux/amd64"]
-  tags      = [TAG]
+  tags = [TAG]
 }
 
 target "smoke" {

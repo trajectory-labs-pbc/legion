@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # A fork's release images read no build source from a person's account. Upstream's build files name
-# two such accounts, so the fork's image builds run this script on their checkout first; the tree
-# stays upstream's, and a sync merges as it would without it.
+# two such accounts, so the fork's worker image build runs `apply` on its checkout first; the tree
+# stays upstream's, and a sync merges as it would without it. The envoy image build reads its files as
+# they are: they are only scanned, and a read from an account there fails `check`.
 #
 #   fork-sources.sh apply   rewrites the build files in this checkout, and prints each source
 #   fork-sources.sh check   applies to a scratch copy, then checks that each copy it reads exists
