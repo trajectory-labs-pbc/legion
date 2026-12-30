@@ -137,6 +137,23 @@ check "and its imports stay" "$(contains "$nats" 'github.com/sjawhar/envoy/clock
 check "prints the image" "$(contains "$out" "^image    $OFFICIAL_NATS$")"
 check "a workspace package's scope stays" "$(contains "$(cat "$root/bun.lock")" '@sjawhar/pi-envoy@workspace')"
 
+echo "case: apply given files rewrites and checks those alone"
+root=$(fixture limited)
+before=$(cat "$root/packages/daemon/docker/omp-plugins/bun.lock")
+echo '"git+ssh://git@github.com/sjawhar/a.git#0123456"' > "$root/packages/daemon/docker/codegraph/bun.lock"
+OWNER=absent-org run "$root" apply packages/envoy/internal/testnats/nats.go packages/envoy/docker/Dockerfile
+check "another build's sources do not fail it" "$(is "$status" 0)"
+check "it prints the named files' sources alone" "$(is "$out" "image    $OFFICIAL_NATS")"
+check "the named file is rewritten" \
+  "$(contains "$(cat "$root/packages/envoy/internal/testnats/nats.go")" "^const HubImage = \"$OFFICIAL_NATS\"$")"
+check "and no other" "$(is "$(cat "$root/packages/daemon/docker/omp-plugins/bun.lock")" "$before")"
+echo 'RUN curl -fsSL https://github.com/sjawhar/tool/releases/download/v1/tool.tgz' >> "$root/packages/envoy/docker/Dockerfile"
+run "$root" apply packages/envoy/docker/Dockerfile
+check "an unmapped read in a named file fails" "$(is "$status" 1)"
+run "$root" apply packages/envoy/docker/Dockerfil
+check "a file no build reads fails" "$(is "$status" 1)"
+check "and is named" "$(contains "$out" 'no build reads packages/envoy/docker/Dockerfil here')"
+
 echo "case: apply refuses a Bun dependency the owner's fork cannot serve"
 root=$(fixture unserved)
 OWNER=absent-org run "$root" apply

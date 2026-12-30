@@ -3,7 +3,9 @@
 # two such accounts, so the fork's image builds run `apply` on their checkout first; the tree stays
 # upstream's, and a sync merges as it would without it.
 #
-#   fork-sources.sh apply   rewrites the build files in this checkout, and prints each source
+#   fork-sources.sh apply [file...]
+#                           rewrites the build files in this checkout, and prints each source; given
+#                           files, it rewrites and checks those alone, for a build that reads no other
 #   fork-sources.sh check   applies to a scratch copy, then checks that each copy it reads exists
 #   fork-sources.sh copy    copies each missing tool release and commit tag into the owner's fork
 #                           (write access)
@@ -89,11 +91,15 @@ def tarball_integrity(repository: str, commit: str) -> str:
     return "sha512-" + base64.b64encode(hashlib.sha512(done.stdout).digest()).decode()
 
 
-def apply(root: Path, owner: str) -> list[tuple[str, str]]:
-    """Rewrites the build files under root; returns each (kind, source) they now read."""
+def apply(root: Path, owner: str, only: list[Path]) -> list[tuple[str, str]]:
+    """Rewrites the build files under root, or those of them in only; returns each (kind, source) they now read."""
+    known = (*BUILD_FILES, *SCANNED)
+    if unknown := [str(name) for name in only if name not in known]:
+        fail(f"no build reads {', '.join(unknown)} here: name a file of BUILD_FILES or SCANNED")
+    chosen = only or known
     reads: list[tuple[str, str]] = []
     problems: list[str] = []
-    for name in BUILD_FILES:
+    for name in (name for name in BUILD_FILES if name in chosen):
         path = root / name
 
         def from_fork(found: re.Match[str]) -> str:
@@ -125,7 +131,7 @@ def apply(root: Path, owner: str) -> list[tuple[str, str]]:
             if mapped:
                 reads.append(("image", official.group(1).strip('"')))
         path.write_text(text, encoding="utf-8")
-    for name in (*BUILD_FILES, *SCANNED):
+    for name in chosen:
         path = root / name
         if not path.is_file():
             fail(f"{name} is gone: map what replaced it in .github/scripts/fork-sources.sh")
@@ -161,7 +167,7 @@ def planned_reads(owner: str) -> list[tuple[str, str]]:
             if name.is_file():
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(name, root / name)
-        return apply(root, owner)
+        return apply(root, owner, [])
 
 
 def missing_releases(reads: list[tuple[str, str]]) -> list[tuple[str, str, str]]:
@@ -232,14 +238,14 @@ def main(arguments: list[str]) -> None:
     owner = os.environ.get("GITHUB_REPOSITORY_OWNER") or os.environ.get("GITHUB_REPOSITORY", "").partition("/")[0]
     if not owner:
         fail("GITHUB_REPOSITORY_OWNER is unset")
-    if arguments not in (["apply"], ["check"], ["copy"]):
-        print("usage: fork-sources.sh apply|check|copy", file=sys.stderr)
+    if arguments[:1] != ["apply"] and arguments not in (["check"], ["copy"]):
+        print("usage: fork-sources.sh apply [file...]|check|copy", file=sys.stderr)
         raise SystemExit(2)
     if owner in ACCOUNTS:
         print(f"{owner} reads its own sources; nothing to map")
         return
-    if arguments == ["apply"]:
-        for kind, source in apply(Path("."), owner):
+    if arguments[0] == "apply":
+        for kind, source in apply(Path("."), owner, [Path(name) for name in arguments[1:]]):
             print(f"{kind:8} {source}")
     elif arguments == ["check"]:
         check(owner)
