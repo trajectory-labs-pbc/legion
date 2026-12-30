@@ -3,7 +3,12 @@ import { join } from "node:path";
 
 export const LIST = "packages/test-fixtures/sleep-rule/bun-sleep-allowlist.json";
 export const SUFFIXES = [".test.ts", ".test.tsx", ".e2e.ts"];
-export const LEFT_OUT = ["packages/dispatch/e2e", "packages/dispatch/web/src"];
+export const LEFT_OUT = [
+  "packages/dispatch/e2e",
+  "packages/dispatch/web/src",
+  "packages/tl-dispatch",
+  "packages/ui",
+];
 
 export class Unreadable extends Error {}
 

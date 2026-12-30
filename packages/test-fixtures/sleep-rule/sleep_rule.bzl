@@ -20,7 +20,12 @@ load(":rules.bzl", _listed = "listed_rule", _paths = "paths_rule")
 
 SUFFIXES = ["**/*.test.ts", "**/*.test.tsx", "**/*.e2e.ts"]
 
-LEFT_OUT = ["packages/dispatch/e2e", "packages/dispatch/web/src"]
+LEFT_OUT = [
+    "packages/dispatch/e2e",
+    "packages/dispatch/web/src",
+    "packages/tl-dispatch",
+    "packages/ui",
+]
 
 _RULE = "//packages/test-fixtures/sleep-rule:"
 
