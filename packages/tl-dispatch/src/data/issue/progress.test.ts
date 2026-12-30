@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import type { CheckResult } from "@/upstream/contract";
 import { checkOf } from "./progress";
 
-const check = { block_id: "c1", text: "One charge" };
+const check = { block_id: "c1", text: "One charge", when: "A charge is retried" };
 const yes = { answer: "yes" } as const;
 const no = { answer: "no" } as const;
 

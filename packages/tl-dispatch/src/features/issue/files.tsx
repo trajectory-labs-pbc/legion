@@ -1,15 +1,14 @@
 import type { ReactNode } from "react";
 
-import { issueDocuments } from "@/data/issue/issue";
+import { useAddressedFile } from "@/data/issue/issue";
 import { ArtifactRoutePanel } from "@/upstream/widgets/artifact-panel";
 import { HeldDocument, useIssueDocument } from "./held-document";
 import type { IssueViewProps } from "./view-props";
 
 /** The issue's documents and uploads, or the one the address names. */
 export function FilesView({ issue, route, shown }: IssueViewProps): ReactNode {
-  const { drawn, isPrimaryArtifactRoute } = issueDocuments(route, issue);
-  const artifactRoute = route.kind === "artifact" ? route : undefined;
-  const artifact = drawn.artifacts;
+  const { artifact, artifactFailure, artifactPending, artifactRoute, isPrimaryArtifactRoute } =
+    useAddressedFile(route);
   const { closed, document, setShowDiff, showDiff, toolbar } = useIssueDocument(
     issue,
     artifact,
@@ -19,6 +18,8 @@ export function FilesView({ issue, route, shown }: IssueViewProps): ReactNode {
     <ArtifactRoutePanel
       active={shown}
       artifact={artifact}
+      artifactFailure={artifactFailure}
+      artifactPending={artifactPending}
       artifactRoute={artifactRoute}
       isClosed={closed}
       isPrimaryArtifactRoute={isPrimaryArtifactRoute}

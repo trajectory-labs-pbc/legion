@@ -130,7 +130,7 @@ function IssueRecord({
   const editing = useIssueCommands({
     closed: isClosed(issue),
     openPart: useOpenIssuePart(issue.key),
-    showProperties: () => drawer?.setOpen(false),
+    showProperties: () => drawer?.setOpen(false, "reader"),
     writes,
   });
   useDocumentTitle(`${issue.key} · ${issue.title} · Dispatch`);

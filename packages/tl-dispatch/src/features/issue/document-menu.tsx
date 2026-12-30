@@ -11,14 +11,25 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@legion/ui/ui/dropdown-menu";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 import { CopyReferenceIcon, MoreIcon } from "@/commands/icons";
-import { type DocumentToolbar, isUnsettled } from "@/data/issue/document";
+import {
+  type DocumentToolbar,
+  isUnsettled,
+  type OlderVersions,
+  useDocumentVersions,
+} from "@/data/issue/document";
 import { usePageToasts } from "@/parts/toasts";
 import { ConnectionDot } from "@/upstream/widgets/connection-dot";
 
 const CURRENT = "current";
+
+/** The words of the row that reads older versions. */
+function olderWords({ failed, loading }: OlderVersions): string {
+  if (loading) return "Loading versions…";
+  return failed ? "Retry loading versions" : "Load older versions";
+}
 
 /** What a document offers, in one menu at the end of its name: its versions, naming one, and a link
  *  to the block the reader is in. Beside it stand only what the reader must know: an older version
@@ -41,6 +52,8 @@ export function DocumentMenu({
   onShowDiffChange: (shown: boolean) => void;
 }): ReactNode {
   const raise = usePageToasts();
+  const [open, setOpen] = useState(false);
+  const { older, versions } = useDocumentVersions(toolbar, open);
   const copyBlock = async () => {
     const copied = await toolbar.copyBlockLink().catch(() => false);
     raise(
@@ -52,7 +65,11 @@ export function DocumentMenu({
   return (
     <>
       {isUnsettled(toolbar) ? (
-        <ConnectionDot connection={toolbar.connection} pending={toolbar.pending} />
+        <ConnectionDot
+          artifactId={toolbar.artifactId}
+          connection={toolbar.connection}
+          pending={toolbar.pending}
+        />
       ) : null}
       {version === undefined ? null : (
         <>
@@ -62,7 +79,7 @@ export function DocumentMenu({
           </Button>
         </>
       )}
-      <DropdownMenu>
+      <DropdownMenu onOpenChange={setOpen} open={open}>
         <DropdownMenuTrigger
           aria-label={`${title} options`}
           render={<Button size="icon-sm" variant="ghost" />}
@@ -91,7 +108,7 @@ export function DocumentMenu({
               value={version === undefined ? CURRENT : String(version)}
             >
               <DropdownMenuRadioItem value={CURRENT}>Current</DropdownMenuRadioItem>
-              {toolbar.versions.map(({ number, named, summary }) => (
+              {versions.map(({ number, named, summary }) => (
                 <DropdownMenuRadioItem key={number} value={String(number)}>
                   <span className="truncate">
                     Version {number}
@@ -100,6 +117,11 @@ export function DocumentMenu({
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
+            {older === undefined ? null : (
+              <DropdownMenuItem closeOnClick={false} disabled={older.loading} onClick={older.load}>
+                {olderWords(older)}
+              </DropdownMenuItem>
+            )}
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>

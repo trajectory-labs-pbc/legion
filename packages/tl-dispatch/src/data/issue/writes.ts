@@ -3,10 +3,12 @@ import type { RecordWrite, WriteToast } from "@/data/write";
 import { writeFailureNote } from "@/data/write-failure-note";
 import type { IssueDetails, IssuePriority, UserState } from "@/upstream/contract";
 import {
+  githubAddressURL,
   ISSUE_LABEL_MAX,
   ISSUE_TITLE_MAX,
   type IssueHeaderWrites,
   MAX_ISSUE_LABELS,
+  parseGitHubAddress,
   stateForIssue,
   useIssueAssignee,
   useIssueDueDate,
@@ -14,7 +16,7 @@ import {
   useIssuePriority,
 } from "@/upstream/logic/issue";
 import { issuePriority } from "@/upstream/logic/issues";
-import { projectIssuesQuery, usersQuery } from "@/upstream/queries";
+import { projectLabelsQuery, usersQuery } from "@/upstream/queries";
 
 /** One field of an issue as its picker draws it. */
 export interface IssueField<Value> {
@@ -197,8 +199,6 @@ export const useAssignableLogins = (): Read<readonly string[]> =>
 /** What Dispatch takes as an issue's labels, beside its `ownRepoLabel`. */
 export const LABEL_LIMITS = { maxCount: MAX_ISSUE_LABELS, maxLength: ISSUE_LABEL_MAX };
 
-const GITHUB_ISSUE = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/issues\/\d+$/;
-
 /** The `repo:` label Dispatch wrote on an issue it imported from GitHub, which it does not count:
  *  the one that names the repository of an issue it links to. */
 export function ownRepoLabel({
@@ -207,24 +207,24 @@ export function ownRepoLabel({
 }: Pick<IssueDetails, "external_links" | "labels">): string | undefined {
   const own = new Set(
     (external_links ?? []).flatMap(({ url }) => {
-      const repo = GITHUB_ISSUE.exec(url)?.[1];
-      return repo === undefined ? [] : [`repo:${repo}`.toLowerCase()];
+      const address = parseGitHubAddress(url);
+      return address?.kind === "issue" && githubAddressURL(address) === url
+        ? [`repo:${address.owner}/${address.name}`.toLowerCase()]
+        : [];
     })
   );
   return labels?.find((label) => own.has(label.toLowerCase()));
 }
 
 /** The labels the project's issues carry, to offer on this one, less those Dispatch would refuse
- *  on it. The project's own list of issues holds them, so it is read once the picker opens. */
-export function useProjectLabels(project: string, enabled: boolean): readonly string[] {
-  const read = useRead(
-    { ...projectIssuesQuery(project, []), enabled },
+ *  on it, read once the picker opens. */
+export const useProjectLabels = (project: string, enabled: boolean): Read<readonly string[]> =>
+  useRead(
+    { ...projectLabelsQuery(project), enabled },
     {
-      select: (issues) =>
-        [...new Set(issues.flatMap((issue) => issue.labels ?? []))]
+      select: (labels) =>
+        labels
           .filter((label) => label.length <= ISSUE_LABEL_MAX)
           .sort((a, b) => a.localeCompare(b)),
     }
   );
-  return read.state === "ready" ? read.data : [];
-}

@@ -5,6 +5,7 @@ import { otherLinksOf, pullRequestsOf, subIssuesOf } from "./sub-issues";
 
 const child = (key: string, status: string, more: Partial<IssueChild> = {}): IssueChild => ({
   active_at: "2026-12-01T00:00:00Z",
+  blockers: [],
   external_links: [],
   key,
   status,

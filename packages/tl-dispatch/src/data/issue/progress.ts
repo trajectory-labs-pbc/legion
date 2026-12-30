@@ -6,6 +6,7 @@ import {
   type PlannedStep,
   type StepTaskRows,
   stepTasks,
+  useStepsCatchUp,
 } from "@/upstream/logic/issue";
 import { issueResultsQuery, issueStepsQuery } from "@/upstream/queries";
 
@@ -65,6 +66,13 @@ function plannedTask({ task, needs, planned }: StepTaskRows): PlannedTask {
 /** The issue's tasks in its plan's order, each with its steps. */
 export const useIssueTasks = (key: string): Read<readonly PlannedTask[]> =>
   useRead(issueStepsQuery(key), { select: (steps) => stepTasks(steps).map(plannedTask) });
+
+/** Every run of the issue's tasks, for upstream's history of them. While it is `shown`, it reads
+ *  again at upstream's times, since a run's record can land after the event that names it. */
+export function useTaskRuns(key: string, shown: boolean): Read<readonly StepTaskRows[]> {
+  useStepsCatchUp(key, shown, "catch-up");
+  return useRead(issueStepsQuery(key), { select: stepTasks });
+}
 
 /** A check of the issue's verification document, and whether its pass stands. */
 export interface Check {

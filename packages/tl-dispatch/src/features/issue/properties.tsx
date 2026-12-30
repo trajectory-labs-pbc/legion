@@ -186,16 +186,17 @@ function LabelsProperty({
   disabled: boolean;
   opening: Opening;
 }) {
-  const options = useProjectLabels(issue.project, opening.open);
+  const known = useProjectLabels(issue.project, opening.open);
   return (
     <ValuesPicker
       {...opening}
       {...LABEL_LIMITS}
       className="h-auto min-h-control-sm flex-wrap gap-1 py-1"
       disabled={disabled}
+      error={known.state === "error" ? "Could not load project labels." : undefined}
       label="Labels"
       onSave={field.set}
-      options={options}
+      options={known.state === "ready" ? known.data : []}
       uncounted={ownRepoLabel(issue)}
       values={field.value}
     >

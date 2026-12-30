@@ -11,7 +11,7 @@ export {
   myRepliesKey,
   prioritiesQuery,
   prioritySummaryQuery,
-  projectIssuesQuery,
+  projectLabelsQuery,
   projectsQuery,
   userAgentStateQuery,
   userStateQuery,

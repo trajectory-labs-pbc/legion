@@ -1,4 +1,4 @@
-import { Timestamp as UpstreamTimestamp } from "@upstream-dispatch/features/refs/Timestamp";
+import { Timestamp as UpstreamTimestamp } from "@upstream-dispatch/components/list/age";
 
 import { upstreamView } from "@/upstream/mark";
 

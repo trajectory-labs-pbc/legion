@@ -20,10 +20,11 @@ import {
   type StepState,
   useIssueChecks,
   useIssueTasks,
+  useTaskRuns,
 } from "@/data/issue/progress";
 import { documentHref, useOpenIssuePart, useOpenVersion } from "@/navigation/issue-address";
 import { AddressRedirect } from "@/navigation/page-link";
-import { StepsTab } from "@/upstream/widgets/steps";
+import { StepHistory } from "@/upstream/widgets/step-history";
 import { IssueDocument } from "./document";
 import { Fold } from "./fold";
 import { SectionRead } from "./states";
@@ -90,6 +91,16 @@ function Task({ task }: { task: PlannedTask }): ReactNode {
         <Steps task={task} />
       </div>
     </li>
+  );
+}
+
+/** Every run of the tasks, drawn while its fold is open. */
+function TaskRuns({ issueKey, shown }: { issueKey: string; shown: boolean }): ReactNode {
+  const runs = useTaskRuns(issueKey, shown);
+  return (
+    <SectionRead noun="the runs" read={runs}>
+      {(tasks) => <StepHistory tasks={tasks} />}
+    </SectionRead>
   );
 }
 
@@ -188,7 +199,7 @@ export function ProgressView({ issue, place, route, shown }: IssueViewProps): Re
                   ))}
                 </ul>
                 <Fold title="Every run">
-                  <StepsTab active={shown} issueKey={issue.key} />
+                  <TaskRuns issueKey={issue.key} shown={shown} />
                 </Fold>
               </>
             )
