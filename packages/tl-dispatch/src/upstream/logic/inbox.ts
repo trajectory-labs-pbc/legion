@@ -8,6 +8,8 @@ export {
 } from "@legion/contracts/dispatch-api-constants";
 export { SEARCH_QUERY_MAX } from "@legion/contracts/dispatch-tools-constants";
 export type { InboxThreadType } from "@upstream-dispatch/api/types";
+export { pressMadeIn } from "@upstream-dispatch/components/focus-place";
+export { askUrgency, URGENCY_LABELS } from "@upstream-dispatch/components/list/urgency-words";
 export { searchWords } from "@upstream-dispatch/features/agents/agent-search";
 export { storeAgentState } from "@upstream-dispatch/features/agents/unread";
 export type { CredentialRequests } from "@upstream-dispatch/features/credentials/pending";
@@ -16,6 +18,11 @@ export {
   AskAssignWritesProvider,
 } from "@upstream-dispatch/features/inbox/AssignToMe";
 export { answerAskInput } from "@upstream-dispatch/features/inbox/answer-ask";
+export {
+  answerChangeUnderWay,
+  changedAskOf,
+  useAnswerChanges,
+} from "@upstream-dispatch/features/inbox/answer-changes";
 export {
   answerDraft,
   answerDraftsSignedIn,
@@ -35,7 +42,6 @@ export {
   markPendingAskThreadInvalidation,
   markPendingAskThreadsOnIssue,
 } from "@upstream-dispatch/features/inbox/ask-thread-freshness";
-export { askUrgency, URGENCY_LABELS } from "@upstream-dispatch/features/inbox/ask-urgency";
 export { useInboxWrites } from "@upstream-dispatch/features/inbox/ask-writes";
 export type {
   DraftStore,
@@ -68,6 +74,7 @@ export { GROUP_PAGE } from "@upstream-dispatch/features/inbox/InboxGroups";
 export type { InboxRoute } from "@upstream-dispatch/features/inbox/inbox-route";
 export { ROW_ATTRIBUTE, ROW_SELECTOR } from "@upstream-dispatch/features/inbox/inbox-row";
 export { matchesInboxSearch } from "@upstream-dispatch/features/inbox/inbox-search";
+export { changeEndAfterKeep } from "@upstream-dispatch/features/inbox/keep-start";
 export type { InboxListRow } from "@upstream-dispatch/features/inbox/list-row";
 export {
   askProject,
@@ -101,21 +108,16 @@ export {
   useOutstandingAnswerWrites,
 } from "@upstream-dispatch/features/inbox/outstanding-answers";
 export { invalidateOwnerReads } from "@upstream-dispatch/features/inbox/owner-reads";
-export {
-  clampPaneWidth,
-  DEFAULT_PANE_WIDTH,
-  usePaneWidth,
-} from "@upstream-dispatch/features/inbox/PaneDivider";
 export type { SectionHold } from "@upstream-dispatch/features/inbox/pane-placement";
-export { holdSection } from "@upstream-dispatch/features/inbox/pane-placement";
+export { holdSection, PANE_READER_MOVE } from "@upstream-dispatch/features/inbox/pane-placement";
 export type {
   PaneSelection,
   PaneSelectionOptions,
-  PlacedRow,
 } from "@upstream-dispatch/features/inbox/pane-selection";
 export { usePaneSelection } from "@upstream-dispatch/features/inbox/pane-selection";
 export { useFoldedGroups } from "@upstream-dispatch/features/inbox/preferences";
 export {
+  INBOX_REPLY_BOX,
   PANE_SCROLLER_SELECTOR,
   useReadingViewLanding,
 } from "@upstream-dispatch/features/inbox/ReadingView";
@@ -127,6 +129,7 @@ export {
   setReplyDraft,
   useReplyDraft,
 } from "@upstream-dispatch/features/inbox/reply-drafts";
+export { RowsLeftContext } from "@upstream-dispatch/features/inbox/rows-left";
 export { ROW_SNOOZE_SELECTOR } from "@upstream-dispatch/features/inbox/SnoozeControl";
 export type { InboxSection } from "@upstream-dispatch/features/inbox/sections";
 export {
@@ -140,6 +143,7 @@ export {
   sectionTitles,
   UNASSIGNED_FILTER_VALUE,
 } from "@upstream-dispatch/features/inbox/sections";
+export type { PlacedRow } from "@upstream-dispatch/features/inbox/selection-place";
 export type { SnoozePreset } from "@upstream-dispatch/features/inbox/snooze";
 export {
   isIndefinite,
@@ -147,6 +151,10 @@ export {
   SNOOZE_INDEFINITE,
   SNOOZE_PRESETS,
 } from "@upstream-dispatch/features/inbox/snooze";
+export {
+  threadReplyWritten,
+  threadSendRefused,
+} from "@upstream-dispatch/features/inbox/ThreadBody";
 export { useAskAnswerForm } from "@upstream-dispatch/features/inbox/useAskAnswerForm";
 export type { AskHandOnWrite } from "@upstream-dispatch/features/inbox/useAskHandOn";
 export {
@@ -178,6 +186,7 @@ export {
   inboxDismissBody,
   useInboxDismiss,
 } from "@upstream-dispatch/features/inbox/useInboxDismiss";
+export { DEFAULT_LIST_WIDTH, useListWidth } from "@upstream-dispatch/features/inbox/useInboxLayout";
 export type { InboxSelection } from "@upstream-dispatch/features/inbox/useInboxSelection";
 export { useInboxSelection } from "@upstream-dispatch/features/inbox/useInboxSelection";
 export type { InboxThreadRows } from "@upstream-dispatch/features/inbox/useInboxThreadRows";
@@ -189,6 +198,7 @@ export {
   sameWriteScope,
 } from "@upstream-dispatch/features/inbox/write-scope";
 export { inheritedPriorityWords } from "@upstream-dispatch/features/issue/issue-priority";
+export { MARGIN_WIDTH_STEP } from "@upstream-dispatch/features/margin/margin-width";
 export type { InboxFilterField } from "@upstream-dispatch/features/refs/page-routes";
 export { INBOX_FILTER_FIELDS } from "@upstream-dispatch/features/refs/page-routes";
 export type { InboxGroupBy, InboxShow, InboxSort } from "@upstream-dispatch/features/refs/routes";
@@ -198,6 +208,7 @@ export {
   INBOX_PRIORITY_VALUES,
   INBOX_SHOWS,
   INBOX_SORTS,
+  INBOX_TYPE_VALUES,
   INBOX_URGENCY_VALUES,
   itemRoute,
   NO_FILTER_VALUE,
@@ -205,9 +216,11 @@ export {
 export { EMPTY_CUT, WHOLE_TEXT } from "@upstream-dispatch/features/refs/task-comments";
 export type { TextSource } from "@upstream-dispatch/features/refs/text-references";
 export {
+  askTextSource,
   textSourceKind,
   textSourceOf,
 } from "@upstream-dispatch/features/refs/text-references";
+export { takesText } from "@upstream-dispatch/features/shell/keymap";
 export type { ThreadOrder } from "@upstream-dispatch/features/threads/thread-order";
 export {
   THREAD_ORDER_LABELS,

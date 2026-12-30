@@ -1,9 +1,7 @@
 import type { InboxListAddress } from "@/data/inbox/list";
 import {
-  AGENT_ARTIFACT_PATH,
   AGENT_LIVE_PATH,
   AGENT_WORKSPACE_PATH,
-  ANSWERS_PATH,
   buildInboxPath,
   PERSON_PATH,
   parseInboxSearch,
@@ -13,26 +11,16 @@ import { routePath } from "./page-route";
 
 export type { RoutePath } from "./page-route";
 
-/**
- * The Inbox's address as the new Inbox reads it: upstream's reading, except that no `?group=` is
- * the "Needs you" grouping and `?group=priority` is upstream's Priority bands (R3).
- */
+/** The Inbox's address as the new Inbox reads it: upstream's reading, except that no `?group=` is
+ *  the "Needs you" grouping (R3). */
 export function inboxAddress(search: string): InboxListAddress {
-  const { group, ...route } = parseInboxSearch(search);
-  const named = new URLSearchParams(search).get("group");
-  return { ...route, group: named === "priority" ? "priority" : (group ?? "needs-you") };
+  const { group = "needs-you", ...route } = parseInboxSearch(search);
+  return { ...route, group };
 }
 
-/**
- * The Inbox's address that `inboxAddress` reads back as `address`. Upstream leaves out
- * `?group=priority`, its own default, so it is put back: here no `?group=` is "Needs you".
- */
-export function inboxHref(address: InboxListAddress): string {
-  const { group, ...route } = address;
-  const path = buildInboxPath({ ...route, group: group === "needs-you" ? undefined : group });
-  if (group !== "priority") return path;
-  return `${path}${path === "/" ? "?" : "&"}group=priority`;
-}
+/** The Inbox's address that `inboxAddress` reads back as `address`. */
+export const inboxHref = ({ group, ...route }: InboxListAddress): string =>
+  buildInboxPath({ ...route, group: group === "needs-you" ? undefined : group });
 
 /**
  * The addresses of each page, by its id and the name of the route. A link names one, so the shell
@@ -42,8 +30,9 @@ export const routes = {
   inbox: {
     // The keys the old Replies and Answers addresses set; the Inbox reads its other keys itself.
     home: routePath({ path: "/", search: ["type", "show"] }),
-    answers: routePath({ path: ANSWERS_PATH }),
+    answers: routePath({ path: "/answers" }),
     replies: routePath({ path: "/replies" }),
+    delivery: routePath({ path: "/delivery" }),
     // An old address upstream keeps: it draws the Inbox, which reads nothing from it.
     credentials: routePath({ path: "/credentials/*" }),
   },
@@ -58,7 +47,7 @@ export const routes = {
     broadcast: routePath({ path: "/agents/broadcasts/:id" }),
     live: routePath({ path: AGENT_LIVE_PATH }),
     workspace: routePath({ path: AGENT_WORKSPACE_PATH }),
-    artifact: routePath({ path: AGENT_ARTIFACT_PATH }),
+    artifact: routePath({ path: "/agents/:sessionId/artifacts/:slug" }),
   },
   machines: {
     list: routePath({ path: "/machines" }),
@@ -76,6 +65,10 @@ export const routes = {
     architecture: routePath({ path: "/projects/:key/architecture" }),
     issues: routePath({ path: "/projects/:key/issues" }),
     documents: routePath({ path: "/projects/:key/documents" }),
+    access: routePath({ path: "/projects/:key/access" }),
+    // The tabs upstream removed: its page sends each on.
+    delivery: routePath({ path: "/projects/:key/delivery" }),
+    pipeline: routePath({ path: "/projects/:key/pipeline" }),
   },
   document: {
     document: routePath({ path: "/projects/:key/documents/:slug" }),
@@ -85,10 +78,6 @@ export const routes = {
   },
   settings: {
     settings: routePath({ path: "/settings" }),
-  },
-  delivery: {
-    delivery: routePath({ path: "/delivery" }),
-    pipeline: routePath({ path: "/pipeline" }),
   },
   "machine-login": {
     machine: routePath({ path: "/credentials/machine" }),

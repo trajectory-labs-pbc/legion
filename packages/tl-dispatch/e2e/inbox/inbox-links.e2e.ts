@@ -7,7 +7,7 @@ import { inboxSearchBox, pressDone } from "../../../dispatch/e2e/inbox-filter";
 import { inboxPane, inboxRow, selectRow } from "../../../dispatch/e2e/inbox-pane";
 import { chooseView } from "../../../dispatch/e2e/inbox-view";
 import { ROOT } from "../../../dispatch/e2e/threads-order";
-import { expectLoadSettled, watchApiRequests } from "../../../dispatch/e2e/traffic";
+import { expectQueriesSettled, watchApiRequests } from "../../../dispatch/e2e/traffic";
 import {
   backToSettings,
   expectOpen,
@@ -59,7 +59,7 @@ test("INB-2 /credentials/<anything> opens the Inbox, and /credentials/machine it
   await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("Inbox");
 });
 
-test("INB-3 /replies lands on the Inbox's comment and message rows, with no history entry of its own", async ({
+test("INB-3 /replies lands on the Inbox's threads, with no history entry of its own", async ({
   inbox,
   page,
 }) => {
@@ -68,14 +68,13 @@ test("INB-3 /replies lands on the Inbox's comment and message rows, with no hist
     inbox.unreadThread("Does the mirror replay on a cold start?", ["Yes."]),
   ]);
   const traffic = watchApiRequests(page);
-  await openSettings(page);
   // Settled first, so the goto cuts off no read of the settings page.
-  await expectLoadSettled(traffic);
+  await expectQueriesSettled(page, traffic, () => openSettings(page));
   await page.goto("/replies");
   await expect(row(main(page), thread)).toBeVisible();
   await expect(page).toHaveURL((url) => url.pathname === "/");
-  expect(search(page).get("type")).toBe("comment,message");
-  await expectLoadSettled(traffic);
+  expect(search(page).get("type")).toBe("reply");
+  await expectQueriesSettled(page, traffic, () => expect(row(main(page), thread)).toBeVisible());
   await expect(row(main(page), ask)).toHaveCount(0);
   await backToSettings(page);
 });
@@ -117,7 +116,7 @@ test("INB-6 an ?item= the list does not hold selects the first row and writes it
   await expect.poll(() => search(page).get("item")).toBe(newer.id);
 });
 
-test("INB-7 an ?item= in the folded Later band opens the band and selects the row", async ({
+test("INB-7 an ?item= in the folded Snoozed band opens the band and selects the row", async ({
   inbox,
   page,
 }) => {
@@ -131,7 +130,7 @@ test("INB-7 an ?item= in the folded Later band opens the band and selects the ro
     snoozed(),
   ]);
   await inbox.open({ item: later.id });
-  await expect(main(page).getByRole("button", { name: /^Later/ })).toHaveAttribute(
+  await expect(main(page).getByRole("button", { name: /^Snoozed/ })).toHaveAttribute(
     "aria-expanded",
     "true"
   );
@@ -146,8 +145,7 @@ test("INB-8 ?item= stays unread while the list is empty or its read failed", asy
   const traffic = watchApiRequests(page);
   // An empty list: this test's project holds no row yet.
   await inbox.open({ item: missing });
-  await expect(inboxHeading(page)).toBeVisible();
-  await expectLoadSettled(traffic);
+  await expectQueriesSettled(page, traffic, () => expect(inboxHeading(page)).toBeVisible());
   expect(search(page).get("item")).toBe(missing);
   // A failed read, of a project that holds a row.
   await inbox.ask("withOptions", "Replay the whole ledger?");
@@ -189,8 +187,7 @@ test("INB-10 ?agent= lists that agent's asks alone, with no thread row", async (
   ]);
   const traffic = watchApiRequests(page);
   await inbox.open({ agent });
-  await expect(row(main(page), own)).toBeVisible();
-  await expectLoadSettled(traffic);
+  await expectQueriesSettled(page, traffic, () => expect(row(main(page), own)).toBeVisible());
   await expect(row(main(page), others)).toHaveCount(0);
   await expect(row(main(page), thread)).toHaveCount(0);
   // The same project without `agent` lists both.
@@ -215,10 +212,9 @@ test("INB-11 ?section=needs-you keeps the asks waiting on the reader, not snooze
   ]);
   const traffic = watchApiRequests(page);
   await inbox.open({ section: "needs-you" });
-  await expect(row(main(page), waiting)).toBeVisible();
-  await expectLoadSettled(traffic);
-  // The Later band starts folded, so its row is never drawn: the snoozed ask has no band at all.
-  await expect(main(page).getByRole("button", { name: /^Later/ })).toHaveCount(0);
+  await expectQueriesSettled(page, traffic, () => expect(row(main(page), waiting)).toBeVisible());
+  // The Snoozed band starts folded, so its row is never drawn: the snoozed ask has no band at all.
+  await expect(main(page).getByRole("button", { name: /^Snoozed/ })).toHaveCount(0);
   await expect(row(main(page), snoozed)).toHaveCount(0);
   await expect(row(main(page), thread)).toHaveCount(0);
 });
@@ -251,10 +247,9 @@ test("INB-13 ?assignee= lists the reader's own, a person's, everyone's or nobody
     const query = new URLSearchParams({ project: await inbox.project() });
     for (const value of assignee) query.append("assignee", value);
     await page.goto(`/?${query}`);
-    await expect(inboxHeading(page)).toBeVisible();
     // Every step settles before the next one navigates: a goto that cuts off a read still in
     // flight can leave it with no finished or failed event, and then the page never goes quiet.
-    await expectLoadSettled(traffic);
+    await expectQueriesSettled(page, traffic, () => expect(inboxHeading(page)).toBeVisible());
     await expect(row(main(page), mine)).toHaveCount(shows ? 1 : 0);
   };
   await listed([], true);

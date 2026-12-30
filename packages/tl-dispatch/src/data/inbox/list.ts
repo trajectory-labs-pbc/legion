@@ -76,7 +76,7 @@ const asksOnly = ({ agent, section }: InboxListAddress) =>
 /**
  * "Needs you" first: the rows of upstream's first band (`human`), so each thread and each ask
  * whose turn is a person's and that is not snoozed. Then each other ask by its urgency, and the
- * snoozed asks last, in Later (INB-56, INB-57, INB-59).
+ * snoozed asks last, in Snoozed (INB-56, INB-57, INB-59).
  */
 function needsYouGroups(rows: readonly InboxListRow[], context: GroupingContext): InboxGroup[] {
   const needsYou = (row: InboxListRow) => sectionOf(row, context.now) === "human";
@@ -85,7 +85,7 @@ function needsYouGroups(rows: readonly InboxListRow[], context: GroupingContext)
     ...(first.length === 0
       ? []
       : [{ key: NEEDS_YOU_GROUP_KEY, label: context.titles.human, rows: first }]),
-    // Upstream's urgency grouping puts the snoozed asks in Later, last.
+    // Upstream's urgency grouping puts the snoozed asks in Snoozed, last.
     ...group(
       rows.filter((row) => !needsYou(row)),
       "urgency",

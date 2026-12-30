@@ -189,7 +189,6 @@ A part that draws one line of metadata with a middle dot between its values; `pa
 | FR3 | The Inbox's view header draws its row count after the title, stays one `h-bar` row at every width, and draws Display at its right end. Today it draws no count, its search takes a line of its own below 768 px, and Display follows the view tabs while the search holds the right end, so the fix comes with the test. | `packages/tl-dispatch/src/features/inbox/bar.test.tsx` |
 | LR1 | A browser test that measures the list rows' heights. | `packages/tl-dispatch/e2e/inbox/one-row-every-width.e2e.ts` |
 | LR7 | A browser test that a group header stays under the view header while its group scrolls. | - |
-| LR8 | The Inbox keeps `?group=priority` in the address when a row opens below 1024 px, and on the first replace from an address not in upstream's form, as `?group=priority&sort=newest`; a link's push still goes where it says (the "a push goes where it says" case). Today both writes leave it out, so the list regroups to Needs you, previous and next walk its order, and a reload shows Needs you; the fix comes with the test. | `packages/tl-dispatch/src/navigation/keep-inbox-group.test.tsx` |
 | LR15 | A test that Enter and Space on a group header fold its group. | `packages/ui/src/blocks/group-header/group-header.test.tsx` |
 | IV6 | A test that renders an empty property value as `Add <property>` in `muted-foreground`. | - |
 | SP3 | A test that renders each priority and each urgency and reads its level. | `packages/tl-dispatch/src/parts/priority/priority-bars.test.tsx` |

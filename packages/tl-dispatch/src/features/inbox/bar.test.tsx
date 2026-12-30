@@ -127,7 +127,7 @@ describe("the Filter picker", () => {
 
   test("INB-74 f opens the picker on a list that no row matches", async () => {
     await draw("/?priority=P0");
-    await screen.findByText("Nothing matches this filter");
+    await screen.findByText("Nothing matches these filters");
     settle(() => {
       expect(press(appKeymap, "f", {})).toBe(true);
     });
@@ -370,13 +370,16 @@ describe("Display", () => {
         return new Promise<Response>(() => {});
       })
     );
-    await draw("/?type=comment");
+    await draw("/?type=reply");
     expect(screen.getByRole("img", { name: "Unread" })).toBeDefined();
     settle(() => {
       expect(press(appKeymap, "u", { altKey: true })).toBe(true);
     });
     await waitFor(() => bodies.length === 1);
-    expect(bodies[0]).toMatchObject({ read_through: "2026-11-25T10:00:00Z", type: ["comment"] });
+    expect(bodies[0]).toMatchObject({
+      read_through: "2026-11-25T10:00:00Z",
+      type: ["comment", "message", "agent"],
+    });
     await waitFor(() => screen.queryByRole("img", { name: "Unread" }) === null);
   });
 

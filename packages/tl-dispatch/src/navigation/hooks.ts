@@ -8,11 +8,17 @@ import {
 } from "react-router-dom";
 
 import type { InboxListAddress } from "@/data/inbox/list";
-import { continuesExpiredFollowing } from "@/upstream/routes";
+import { continuesExpiredFollowing, inboxSignInAddress } from "@/upstream/routes";
 import { type PageAddress, type PageSearch, pageHref, type RoutePath } from "./page-route";
 import { isParamsOf, type ParamsProp, type PathParamName, type PathParams } from "./path";
+import {
+  rememberedAfter,
+  remembersView,
+  useRememberedView,
+  withRemembered,
+} from "./remembered-view";
 import { routerPath } from "./router-path";
-import { inboxAddress, inboxHref } from "./routes";
+import { inboxAddress, inboxHref, routes } from "./routes";
 
 /** Where a move goes on a page: its params, required where its path binds any, and search. */
 type PageTarget<Path extends string, Search extends string> = ParamsProp<Path> & {
@@ -68,35 +74,58 @@ export function usePageSearch<Search extends string>(
   return values;
 }
 
-/** The Inbox's address, as the new Inbox reads it (`inboxAddress`). */
+/** The Inbox's address, as the new Inbox reads it (`inboxAddress`). One that says nothing shows
+ *  the filters, sort and grouping the reader last chose (INB-392). */
 export function useInboxAddress(): InboxListAddress {
   const { search } = useLocation();
-  return useMemo(() => inboxAddress(search), [search]);
+  const [remembered] = useRememberedView();
+  return useMemo(() => {
+    const address = inboxAddress(search);
+    return inboxHref(address) === routes.inbox.home.path
+      ? withRemembered(address, remembered)
+      : address;
+  }, [search, remembered]);
 }
 
 /** Whether the Inbox shows Done, which is upstream's whole Inbox under either flag. */
 export function useDoneShown(): boolean {
-  return useInboxAddress().show === "done";
+  return inboxAddress(useLocation().search).show === "done";
 }
 
 /**
  * Narrows the Inbox to `next`, as upstream's does: in place of the history entry, so trying
- * filters leaves no trail for Back, and with the entry's state while the row stays the same.
+ * filters leaves no trail for Back, and with the entry's state while the row stays the same. It
+ * remembers each filter, sort and grouping the reader changes.
  */
 export function useInboxFilter(): (next: InboxListAddress) => void {
   const navigate = useNavigate();
-  const { search, state } = useLocation();
-  return (next) =>
-    navigate(inboxHref(next), {
+  const { state } = useLocation();
+  const address = useInboxAddress();
+  const [remembered, remember] = useRememberedView();
+  return (next) => {
+    const kept = rememberedAfter(remembered, address, next);
+    remember(kept);
+    const href = inboxHref(next);
+    // An address that says nothing would take the remembered view, so this one says it is the Inbox.
+    const plain = href === routes.inbox.home.path && remembersView(kept);
+    navigate(plain ? inboxHref({ ...next, show: "inbox" }) : href, {
       replace: true,
-      state: next.item === inboxAddress(search).item ? (state as unknown) : undefined,
+      state: next.item === address.item ? (state as unknown) : undefined,
     });
+  };
 }
 
 /** The address as text, for upstream's helpers that read it. */
 export function useAddress(): PageAddress {
   const { pathname, search } = useLocation();
   return useMemo(() => ({ pathname, search }), [pathname, search]);
+}
+
+/** The server's address that signs a person in and brings them back to the page they are at. */
+export function useSignInHref(): string {
+  const { pathname, search, state } = useLocation();
+  const next = inboxSignInAddress(pathname, search, state);
+  return `/auth/start?${new URLSearchParams({ next })}`;
 }
 
 /** The history entry the shell is at. */

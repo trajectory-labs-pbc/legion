@@ -1,7 +1,7 @@
 import { EmptyState } from "@legion/ui/blocks/states";
 import { Text } from "@legion/ui/components/text";
 import { cn } from "@legion/ui/lib/utils";
-import { type ComponentType, type ReactNode, useRef, useState } from "react";
+import { type ComponentType, type ReactNode, useMemo, useRef, useState } from "react";
 import { CommandButton } from "@/commands/command-button";
 import { InboxIcon } from "@/commands/icons";
 import { useNextPress } from "@/commands/use-next-press";
@@ -15,6 +15,8 @@ import {
 import {
   INBOX_PANE_PARTS,
   type InboxListRow,
+  RowsLeftContext,
+  rowId,
   useReadingPaneSelection,
   useSnoozing,
 } from "@/data/inbox/selection";
@@ -61,7 +63,7 @@ export interface UpstreamInboxParts {
 /**
  * The new Inbox, which the "New Inbox" flag draws: the header, upstream's credential requests,
  * the list of the address with its groups, and upstream's reading pane on the row
- * a click opens: beside the list from 1024 px, at the share the reader drags it to, else in the
+ * a click opens: beside the list from 1024 px, in the width the list leaves it, else in the
  * list's place, under a way back to the list. A row that leaves the reader's Inbox by itself while
  * it is read there brings the list back with the line "This item left your Inbox.". Done is
  * upstream's whole Inbox (page.tsx). The pane has no Dismiss on a thread: the page gives no
@@ -87,6 +89,7 @@ export function InboxView({
   // or a window wide enough for the pane.
   const [rowLeft, setRowLeft] = useState(false);
   useNextPress(rowLeft, () => setRowLeft(false));
+  const viewer = session.state === "ready" ? session.data.login : undefined;
   const pane = useReadingPaneSelection({
     address,
     candidates: ready?.candidates ?? [],
@@ -101,11 +104,22 @@ export function InboxView({
       if (list.state === "ready" && !list.data.inInbox(id)) setRowLeft(true);
     },
     openFoldedBand: bands.openFoldedBand,
+    viewer,
   });
-  const viewer = session.state === "ready" ? session.data.login : undefined;
+  // A row the pane keeps for the reader's writing after it left the Inbox: the page says so, and
+  // the pane draws no control that needs it listed.
+  const left =
+    pane.subject !== undefined &&
+    pane.keptForWriting &&
+    ready?.inInbox(rowId(pane.subject)) === false
+      ? rowId(pane.subject)
+      : undefined;
+  const rowsLeft = useMemo(() => new Set(left === undefined ? [] : [left]), [left]);
   const reading =
     pane.subject === undefined ? null : (
-      <ReadingPane onAnswered={pane.onAnswered} row={pane.subject} viewer={viewer} />
+      <RowsLeftContext value={rowsLeft}>
+        <ReadingPane onAnswered={pane.onAnswered} row={pane.subject} viewer={viewer} />
+      </RowsLeftContext>
     );
   // Below 1024 px the open row takes the place of the list and its header.
   const { layout, listPane } = listSelection(pane, {
@@ -210,7 +224,7 @@ export function InboxView({
         role="status"
         tone="muted"
       >
-        {rowLeft ? "This item left your Inbox." : null}
+        {rowLeft || left !== undefined ? "This item left your Inbox." : null}
       </Text>
       {/* One grid whether the pane shows or not, so the list column is never drawn anew. */}
       <ReadingSplit

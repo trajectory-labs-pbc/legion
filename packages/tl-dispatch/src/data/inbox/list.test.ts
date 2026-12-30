@@ -34,7 +34,7 @@ const shape = (address: Partial<InboxListAddress>) =>
   list(address).groups.map((group) => [group.key, ids(group.rows)]);
 
 describe("the Inbox's list", () => {
-  test("puts the threads and the person's asks in Needs you, then each other ask by urgency, then Later", () => {
+  test("puts the threads and the person's asks in Needs you, then each other ask by urgency, then Snoozed", () => {
     const [first, ...rest] = shape({});
     expect(first?.[0]).toBe(NEEDS_YOU_GROUP_KEY);
     expect([...(first?.[1] ?? [])].sort()).toEqual(["mine", "thread"]);
@@ -63,7 +63,7 @@ describe("the Inbox's list", () => {
     expect(shape({ agent: "someone-else" })).toEqual([]);
   });
 
-  test("an urgency group shows the urgency, and Needs you and Later do not", () => {
+  test("an urgency group shows the urgency, and Needs you and Snoozed do not", () => {
     expect(groupShowsUrgency("needs-you", "blocking")).toBe(true);
     expect(groupShowsUrgency("needs-you", NEEDS_YOU_GROUP_KEY)).toBe(false);
     expect(groupShowsUrgency("needs-you", "later")).toBe(false);

@@ -66,18 +66,11 @@ export const UPSTREAM_LABELS: UpstreamLabels = {
   "board:move-next": { upstream: "Move card to the next status", label: "Move card forward" },
   "board:move-previous": { upstream: "Move card to the previous status", label: "Move card back" },
   "board:open-enter": { upstream: "Open the focused card's issue", label: "Open issue" },
-  "delivery:delivery-open": {
-    upstream: "Open the pull request's details",
-    label: "Open pull request",
-  },
-  "delivery:delivery-open-enter": {
-    upstream: "Open the focused pull request",
-    label: "Open pull request",
-  },
   "dialog:agent-open-side": {
     upstream: "Open selected agent to the side",
     label: "Open agent beside",
   },
+  "document:open-link": { upstream: "Open the link at the caret", label: "Open link at caret" },
   "document:define-selected-ask-words": {
     upstream: "Define selected words of an ask",
     label: "Define selected words",
@@ -108,9 +101,10 @@ export const UPSTREAM_LABELS: UpstreamLabels = {
     label: "Extend range down",
   },
   "inbox:open": { upstream: "Open the row's issue, document or thread", label: "Open row" },
+  "inbox:open-link": { upstream: "Open the link at the caret", label: "Open link at caret" },
   "inbox:open-option": {
-    upstream: "Select option 1–9 of the {acted} ask",
-    label: "Select an option",
+    upstream: "Pick an option of the {acted} ask",
+    label: "Pick an option",
   },
   "inbox:previous-in-range": {
     upstream: "Previous row, taking the range to it",
@@ -120,6 +114,20 @@ export const UPSTREAM_LABELS: UpstreamLabels = {
     upstream: "Move the focus into the reading pane",
     label: "Focus reading pane",
   },
+  "inbox:reply": {
+    upstream: "Put the cursor in the thread's reply box",
+    label: "Focus reply box",
+  },
+  "inbox:scroll-down": { upstream: "Scroll the reading pane down", label: "Scroll pane down" },
+  "inbox:scroll-end": {
+    upstream: "Scroll to the end of the reading pane",
+    label: "Scroll to pane end",
+  },
+  "inbox:scroll-top": {
+    upstream: "Scroll to the start of the reading pane",
+    label: "Scroll to pane start",
+  },
+  "inbox:scroll-up": { upstream: "Scroll the reading pane up", label: "Scroll pane up" },
   "inbox:search": { upstream: "Search asks", label: "Filter this list" },
   "inbox:select": { upstream: "Select or deselect the {acted} row", label: "Toggle selection" },
   "inbox:select-range": {

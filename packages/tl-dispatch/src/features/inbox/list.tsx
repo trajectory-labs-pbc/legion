@@ -117,7 +117,7 @@ function PlainInboxRow({
 }
 
 /**
- * The list's groups as drawn: the kept folds, where Later starts folded, and the pages each group
+ * The list's groups as drawn: the kept folds, where Snoozed starts folded, and the pages each group
  * shows, a page of upstream's size at a time. A folded group draws only its asks whose snooze write
  * is out (INB-62).
  */

@@ -5,8 +5,8 @@ import type {
   MyAnswerRow,
   MyReplyRow,
 } from "@/upstream/contract";
-import { json, type ShellAnswer } from "./network";
-import { issueAsk, replyRow, waitingOnYou } from "./upstream";
+import { answerReads, holdReads, json, type ShellAnswer } from "./network";
+import { commentRecord, issueAsk, replyRow, waitingOnYou } from "./upstream";
 import { reader } from "./writes";
 
 const ASKED_AT = "2026-11-25T08:00:00Z";
@@ -111,6 +111,14 @@ export const ANSWERED_ASK = answerRow(
 export const UNREAD_THREAD = replyRow("0b7d5a52-6f10-4c39-9d7e-3a2f1c0000c1", {
   unread_count: 2,
 });
+
+/** Answers the read of `UNREAD_THREAD`'s comments, so the pane draws its reply box; the box asks
+ *  for the issue, which stays out. */
+export function answerThread(): void {
+  holdReads("/api/v1/issues/:key");
+  const root = commentRecord(UNREAD_THREAD.thread_id, { id: "s1", kind: "session" }, "Root");
+  answerReads(["/api/v1/comments/:id"], () => json({ comment: root, replies: [] }));
+}
 
 /** A secret request that waits on the reader's decision. */
 export const PENDING_CREDENTIAL_REQUEST: CredentialPendingRow = {

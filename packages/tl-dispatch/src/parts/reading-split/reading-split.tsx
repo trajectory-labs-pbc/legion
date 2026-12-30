@@ -1,10 +1,10 @@
-import { drawableMax, SplitView, SplitViewDivider } from "@legion/ui/blocks/split-view";
+import { movedListWidth, SplitView, SplitViewDivider } from "@legion/ui/blocks/split-view";
 import { type ReactNode, type RefObject, useRef } from "react";
 
 import { defineActions } from "@/commands/actions";
 import { appCatalog } from "@/commands/app-catalog";
 import { useRegisterCommands } from "@/commands/use-register-commands";
-import { PANE_SHARE, usePaneShare } from "@/data/inbox/pane-share";
+import { LIST_WIDTH, useListWidth } from "@/data/inbox/list-width";
 
 const useDividerActions = defineActions(
   appCatalog,
@@ -12,34 +12,31 @@ const useDividerActions = defineActions(
   ({
     divider,
     shown,
-    share,
-    setShare,
+    listWidth,
+    setListWidth,
   }: {
     divider: RefObject<HTMLHRElement | null>;
     shown: boolean;
-    share: number;
-    setShare: (next: number) => void;
+    listWidth: number;
+    setListWidth: (next: number) => void;
   }) => {
     // Only while the line has the focus, so the arrows and Enter stay the page's elsewhere.
     const focused = () => divider.current !== null && document.activeElement === divider.current;
     const on = { enabled: shown, when: focused };
-    // From the line as drawn, and held to what it can draw, as a drag is.
     const by = (step: number) => {
       if (divider.current === null) return;
-      const cap = drawableMax(divider.current);
-      setShare(Math.min(cap, Math.min(share, cap) + step));
+      setListWidth(movedListWidth(divider.current, listWidth, step));
     };
     return {
-      "widen-pane": { ...on, run: () => by(PANE_SHARE.step) },
-      "narrow-pane": { ...on, run: () => by(-PANE_SHARE.step) },
-      "reset-pane": { ...on, run: () => setShare(PANE_SHARE.first) },
+      "widen-pane": { ...on, run: () => by(-LIST_WIDTH.step) },
+      "narrow-pane": { ...on, run: () => by(LIST_WIDTH.step) },
+      "reset-pane": { ...on, run: () => setListWidth(LIST_WIDTH.first) },
     };
   }
 );
 
 /**
- * The list, and beside it the pane at the share the reader keeps for their browser, with the
- * line between them: a drag, the arrow keys and Enter on it move it, and a double-click puts it
+ * The list at the width the reader keeps for their browser, and beside it the pane, with the line between them: a drag, the arrow keys and Enter on it move it, and a double-click puts it
  * back. Without a pane the list takes the width, and `inPlace` reads a row there instead.
  */
 export function ReadingSplit({
@@ -56,25 +53,25 @@ export function ReadingSplit({
   inPlace: ReactNode;
   className?: string;
 }): ReactNode {
-  const [share, setShare] = usePaneShare();
+  const [listWidth, setListWidth] = useListWidth();
   const divider = useRef<HTMLHRElement>(null);
   const shown = pane !== null;
   useRegisterCommands(
     appCatalog,
     "split-view",
-    useDividerActions({ divider, shown, share, setShare })
+    useDividerActions({ divider, shown, listWidth, setListWidth })
   );
   return (
-    <SplitView className={className} share={share} split={shown}>
+    <SplitView className={className} listWidth={listWidth} split={shown}>
       {list}
       {shown ? (
         <SplitViewDivider
           aria-controls={paneId}
-          aria-label="Resize the reading pane"
-          onReset={() => setShare(PANE_SHARE.first)}
-          onShare={setShare}
+          aria-label="Resize the list"
+          onReset={() => setListWidth(LIST_WIDTH.first)}
+          onListWidth={setListWidth}
           ref={divider}
-          share={share}
+          listWidth={listWidth}
         />
       ) : null}
       {pane}

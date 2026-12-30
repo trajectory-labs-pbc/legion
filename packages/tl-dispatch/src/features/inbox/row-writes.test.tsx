@@ -154,7 +154,7 @@ describe("a row dismiss", () => {
   test("INB-115 a Retry of a refused dismiss of the row read in the list's place is the reader's own move", async () => {
     const dismissed = answerRoute<Answer>("POST", "/api/v1/me/inbox/dismiss");
     dismissed.mockRejectedValue(refusal());
-    holdReads("/api/v1/issues/:key", "/api/v1/issues/:key/comments", "/api/v1/asks/:id");
+    holdReads("/api/v1/issues/:key", "/api/v1/comments/:id", "/api/v1/asks/:id");
     await draw();
     await settle(async () => row(threadLine)?.click());
     const inPlace = () => screen.queryByRole("region", { name: "Reading pane" });
@@ -252,7 +252,7 @@ describe("an un-snooze", () => {
   });
 
   test("INB-173 while Undo snoozes the ask again, the pane stays on it", async () => {
-    // A second snoozed ask keeps Later in the list, folded once the shown ask is out of it.
+    // A second snoozed ask keeps Snoozed in the list, folded once the shown ask is out of it.
     const alsoSnoozed = { ...INBOX_ASKS.severalChoices, snoozed_until: UNTIL };
     const served = [OPEN_ASK, SNOOZED, alsoSnoozed];
     const unsnoozed = answerRoute<Answer>("DELETE", "/api/v1/me/asks/*/snooze");
@@ -269,7 +269,7 @@ describe("an un-snooze", () => {
     });
     await pressKey("H", { shiftKey: true });
     await waitFor(() => toastLines().includes("Un-snoozed"));
-    const later = screen.getByRole("button", { name: /^Later/ });
+    const later = screen.getByRole("button", { name: /^Snoozed/ });
     if (later.getAttribute("aria-expanded") === "true") await settle(async () => later.click());
     expect(later.getAttribute("aria-expanded")).toBe("false");
     await pressToastAction();

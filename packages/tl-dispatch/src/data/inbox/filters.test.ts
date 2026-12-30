@@ -70,9 +70,7 @@ describe("the Filter picker's values", () => {
       "question",
       "decision",
       "approval",
-      "comment",
-      "message",
-      "agent",
+      "reply",
     ]);
     expect(values("project", { filters: { project: ["ZED"] } }).map(({ label }) => label)).toEqual([
       "API",
@@ -131,8 +129,8 @@ describe("the chips", () => {
 
   test("INB-83 a chip shows only for a set filter, and names every value of its field", () => {
     expect(chips({})).toEqual([]);
-    expect(chips({ filters: { priority: ["P1", "P2"], type: ["comment", "message"] } })).toEqual([
-      "Type | Comment, Message",
+    expect(chips({ filters: { priority: ["P1", "P2"], type: ["question", "reply"] } })).toEqual([
+      "Type | Question, Threads",
       "Priority | P1, P2",
     ]);
     const [chip] = active({ filters: { priority: ["P1"] } });

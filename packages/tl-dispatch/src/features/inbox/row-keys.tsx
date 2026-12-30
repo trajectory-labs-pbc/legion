@@ -10,10 +10,18 @@ import {
   UnsnoozeIcon,
 } from "@/commands/icons";
 import { useRegisterCommands } from "@/commands/use-register-commands";
-import { markedRow, paneSnooze, rowKeysReach, rowReferences } from "@/data/inbox/references";
+import {
+  markedRow,
+  paneReplyBox,
+  paneScroller,
+  paneSnooze,
+  rowKeysReach,
+  rowReferences,
+  scrollPane,
+} from "@/data/inbox/references";
 import { type ListedRow, listedRow } from "@/data/inbox/row";
 import { type RowWriteEnd, type RowWrites, useRowWrites } from "@/data/inbox/row-writes";
-import type { InboxListRow } from "@/data/inbox/selection";
+import { type InboxListRow, type ReadingPaneSelection, rowId } from "@/data/inbox/selection";
 import { copyWithToast, type ToastRequest, usePageToasts } from "@/parts/toasts";
 
 /** The row the row keys act on, and whether it is the list's focused row. */
@@ -25,11 +33,18 @@ interface RowInHand {
 interface RowKeys {
   inHand: () => RowInHand | undefined;
   /** Opens a row: in the list's place below 1024 px. */
-  open: (id: string) => void;
+  open: ReadingPaneSelection["open"];
   writes: RowWrites;
   /** The Snooze of the pane's head while the pane shows beside the list, else null. */
   headSnooze: () => HTMLElement | null;
+  /** The reply box of the thread the pane shows. */
+  replyBox: () => HTMLElement | null;
+  /** The pane's scroller, while the focus is in the list or on nothing. */
+  scrollerFromList: () => HTMLElement | null;
 }
+
+/** What Space presses by itself. */
+const TAKES_SPACE = "button, a[href], summary, input, [aria-haspopup]";
 
 const DONE = {
   dismiss: { title: "Dismissed", icon: <DismissIcon /> },
@@ -64,11 +79,19 @@ export function rowWriteToast(end: RowWriteEnd): ToastRequest {
 const useRowActions = defineActions(
   appCatalog,
   "inbox-row",
-  ({ inHand, open, writes, headSnooze }: RowKeys) => {
+  ({ inHand, open, writes, headSnooze, replyBox, scrollerFromList }: RowKeys) => {
     const references = () => {
       const hand = inHand();
       return hand === undefined ? undefined : rowReferences(hand.row);
     };
+    const scroll = (to: Parameters<typeof scrollPane>[1], from = () => true) => ({
+      when: () => from() && scrollerFromList() !== null,
+      run: () => {
+        const scroller = scrollerFromList();
+        if (scroller !== null) scrollPane(scroller, to);
+      },
+    });
+    const offSpace = () => document.activeElement?.matches(TAKES_SPACE) !== true;
     // A write's key stays the browser's where the write does not apply, and in an ask the reader
     // is answering.
     const write = (which: keyof RowWrites) => ({
@@ -112,6 +135,23 @@ const useRowActions = defineActions(
         when: () => rowKeysReach() && headSnooze() !== null,
         run: () => headSnooze()?.focus(),
       },
+      // As upstream's `r`: on a focused thread with no pane beside the list, it opens the thread at
+      // its reply box.
+      reply: {
+        when: () => {
+          const hand = inHand();
+          return hand?.row.kind === "thread" && (hand.focused || replyBox() !== null);
+        },
+        run: () => {
+          const hand = inHand();
+          if (hand?.focused === true) open(rowId(hand.row), { kind: "reply" });
+          else replyBox()?.focus();
+        },
+      },
+      "scroll-pane-down": scroll("down", offSpace),
+      "scroll-pane-up": scroll("up", offSpace),
+      "scroll-pane-to-start": scroll("start"),
+      "scroll-pane-to-end": scroll("end"),
     };
   }
 );
@@ -120,7 +160,8 @@ const useRowActions = defineActions(
  * The Inbox's row keys. `y` and `$mod+Shift+,` copy the row's reference, and `Shift+Y` and
  * `$mod+.` its issue key, each with the copy toast. `e` and Backspace dismiss a thread, `u` marks
  * it read and `Shift+H` brings a snoozed ask back, each with its toast (R14), and `h` moves the
- * focus to the Snooze of the pane's head while the pane shows beside the list. As upstream's do,
+ * focus to the Snooze of the pane's head while the pane shows beside the list. `r` moves it to a
+ * thread's reply box, and Space, `g g` and `Shift+G` scroll the pane from the list. As upstream's do,
  * they act on the row the pane shows beside the list, which `j` and `k` move; with no pane beside
  * it, on the list's focused row, else on the row read in the list's place. An element of its own,
  * so a write's state draws only it again, not the page.
@@ -139,7 +180,7 @@ export function InboxRowKeys({
   rows: readonly InboxListRow[];
   subject: InboxListRow | undefined;
   beside: boolean;
-  open: (id: string) => void;
+  open: ReadingPaneSelection["open"];
   /** Hears a row's dismiss go out and end, so its leaving is the reader's own move. */
   onWriteLive: (id: string, live: boolean) => void;
 }): null {
@@ -156,6 +197,17 @@ export function InboxRowKeys({
     return subject === undefined ? undefined : { row: listedRow(subject), focused: false };
   };
   const headSnooze = () => (beside ? paneSnooze(paneRef.current) : null);
-  useRegisterCommands(appCatalog, "inbox-row", useRowActions({ inHand, open, writes, headSnooze }));
+  const replyBox = () => paneReplyBox(paneRef.current);
+  const scrollerFromList = () => {
+    const active = document.activeElement;
+    return active === document.body || listRef.current?.contains(active) === true
+      ? paneScroller(paneRef.current)
+      : null;
+  };
+  useRegisterCommands(
+    appCatalog,
+    "inbox-row",
+    useRowActions({ inHand, open, writes, headSnooze, replyBox, scrollerFromList })
+  );
   return null;
 }

@@ -1,9 +1,12 @@
 import {
   askIssueKey,
   buildDispatchReference,
+  INBOX_REPLY_BOX,
   type InboxListRow,
   itemRoute,
   outsideAskCard,
+  PANE_READER_MOVE,
+  PANE_SCROLLER_SELECTOR,
   ROW_ATTRIBUTE,
   ROW_SELECTOR,
   ROW_SNOOZE_SELECTOR,
@@ -50,3 +53,20 @@ export const rowKeysReach: () => boolean = outsideAskCard;
 /** The Snooze of the pane's head, which `h` moves the focus to. */
 export const paneSnooze = (pane: HTMLElement | null): HTMLElement | null =>
   pane?.querySelector<HTMLElement>(ROW_SNOOZE_SELECTOR) ?? null;
+
+/** The reply box of the thread the pane shows, once the pane draws it. */
+export const paneReplyBox = (pane: HTMLElement | null): HTMLElement | null =>
+  pane?.querySelector<HTMLElement>(INBOX_REPLY_BOX) ?? null;
+
+export const paneScroller = (pane: HTMLElement | null): HTMLElement | null =>
+  pane?.querySelector<HTMLElement>(PANE_SCROLLER_SELECTOR) ?? null;
+
+/** Scrolls the pane as upstream's keys do, by most of its height or to an end. The pane hears that
+ *  the reader moved it, so it stops holding its place on the question. */
+export function scrollPane(scroller: HTMLElement, to: "down" | "up" | "start" | "end"): void {
+  scroller.dispatchEvent(new Event(PANE_READER_MOVE));
+  const page = scroller.clientHeight * 0.875;
+  if (to === "down") scroller.scrollTop += page;
+  else if (to === "up") scroller.scrollTop -= page;
+  else scroller.scrollTop = to === "start" ? 0 : scroller.scrollHeight;
+}

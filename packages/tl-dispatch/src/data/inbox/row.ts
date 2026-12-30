@@ -1,6 +1,7 @@
 import type { AskUrgency, DisplayTree, IssuePriority } from "@/upstream/contract";
 import {
   askIssueKey,
+  askTextSource,
   askUrgency,
   dimensionValue,
   dimensionValueLabel,
@@ -12,7 +13,6 @@ import {
   rowPriority,
   rowType,
   type TextSource,
-  TYPE_LABELS,
   textSourceKind,
   textSourceOf,
   URGENCY_LABELS,
@@ -72,7 +72,7 @@ export function rowFacts(row: ListedRow): InboxRowFacts {
   const base = {
     id: rowId(row),
     type,
-    kindLabel: TYPE_LABELS[type],
+    kindLabel: dimensionValueLabel("type", dimensionValue(row, "type", "")),
     at: new Date(rowLastActivityAt(row)),
     priority: {
       value: level,
@@ -128,7 +128,7 @@ const firstLine = (text: string) =>
  */
 export function rowText(row: ListedRow): RowText {
   if (row.kind === "ask") {
-    const { id, issue, issue_key, document, question, question_tree } = row.ask;
+    const { issue, document, question, question_tree } = row.ask;
     const line = firstLine(question);
     const title = issue?.title ?? document?.name;
     return {
@@ -139,11 +139,12 @@ export function rowText(row: ListedRow): RowText {
         line: title === undefined ? "title" : "preview",
         markdown: question,
         tree: question_tree,
-        source: textSourceOf("ask", id, issue_key),
+        source: askTextSource(row.ask),
       },
     };
   }
-  const { issue, document, session, subject, subject_tree, reply, kind, thread_id } = row.thread;
+  const { issue, document, question_document, session, subject, subject_tree, reply, kind } =
+    row.thread;
   const writer = reply.author.kind === "user" ? reply.author.id : (session?.name ?? "Agent");
   return {
     owner: issue?.key ?? document?.project ?? session?.name,
@@ -153,7 +154,12 @@ export function rowText(row: ListedRow): RowText {
       line: "title",
       markdown: subject,
       tree: subject_tree,
-      source: textSourceOf(textSourceKind(kind), thread_id, issue?.key),
+      source: textSourceOf(
+        textSourceKind(kind),
+        row.thread.thread_id,
+        issue?.key,
+        question_document
+      ),
     },
   };
 }

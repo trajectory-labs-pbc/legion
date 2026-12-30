@@ -7,7 +7,7 @@ import {
   EVERYONE_FILTER_VALUE,
   filterCounts,
   INBOX_PRIORITY_VALUES,
-  INBOX_THREAD_TYPES,
+  INBOX_TYPE_VALUES,
   INBOX_URGENCY_VALUES,
   type InboxFilterField,
   type InboxListRow,
@@ -18,6 +18,8 @@ import {
   UNASSIGNED_FILTER_VALUE,
 } from "@/upstream/logic/inbox";
 import type { InboxListAddress } from "./list";
+
+export { INBOX_FILTER_FIELDS, type InboxFilterField } from "@/upstream/logic/inbox";
 
 type InboxPickerFilter = PickerFilter<
   InboxListAddress,
@@ -97,7 +99,7 @@ export const inboxPickerFilters = (
   viewer: string,
   people: readonly string[] = []
 ): InboxPickerFilter[] => [
-  fieldFilter("type", viewer, () => INBOX_THREAD_TYPES),
+  fieldFilter("type", viewer, () => INBOX_TYPE_VALUES),
   fieldFilter("priority", viewer, () => INBOX_PRIORITY_VALUES),
   fieldFilter("urgency", viewer, () => INBOX_URGENCY_VALUES),
   fieldFilter("project", viewer, (rows) => projects(rows, viewer)),
