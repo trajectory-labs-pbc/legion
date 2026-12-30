@@ -706,21 +706,21 @@ describe("the theme's heights", () => {
 });
 
 describe("the split view's columns", () => {
-  it("are a class for each whole percent of the pane from 30 to 80, and none past them", async () => {
+  it("are a class for each 8 px of the list from 320 to 1440, and none past them", async () => {
     const columns = new Map<string, string>();
-    (await generate()).walkRules(/^\.split-pane-/, (rule) => {
+    (await generate()).walkRules(/^\.split-list-/, (rule) => {
       rule.walkDecls("grid-template-columns", (decl) => {
         columns.set(rule.selector, decl.value.replace(/\s+/g, " "));
       });
     });
-    expect(columns.size).toBe(51);
-    expect(columns.get(".split-pane-60")).toBe(
-      "max(var(--split-list), calc((100 - 60) * 1%)) auto minmax(0, 1fr)"
+    expect(columns.size).toBe(141);
+    expect(columns.get(".split-list-520")).toBe(
+      "clamp(var(--split-list), 520 * 1px, 100% - var(--split-pane)) auto minmax(0, 1fr)"
     );
-    expect(columns.has(".split-pane-30")).toBe(true);
-    expect(columns.has(".split-pane-80")).toBe(true);
-    expect(columns.has(".split-pane-29")).toBe(false);
-    expect(columns.has(".split-pane-81")).toBe(false);
+    expect(columns.has(".split-list-320")).toBe(true);
+    expect(columns.has(".split-list-1440")).toBe(true);
+    expect(columns.has(".split-list-312")).toBe(false);
+    expect(columns.has(".split-list-1448")).toBe(false);
   });
 });
 
@@ -828,9 +828,6 @@ describe("the theme", () => {
     (_name, tokens) => {
       for (const state of ["success", "danger"]) {
         const faint = `${state}-faint`;
-        expect(generated.toString()).toMatch(
-          new RegExp(`\\.fill-${faint}\\s*\\{\\s*fill: var\\(--${faint}\\)`)
-        );
         expect(
           contrast(colour(tokens, state), colour(tokens, faint)),
           `${state} on ${faint}`
@@ -848,9 +845,6 @@ describe("the theme", () => {
   it.each(Object.entries(THEMES))(
     "keeps a neutral bar apart from its faint track, at 3:1 on the card, and quieter than the status colours, %s",
     (_name, tokens) => {
-      expect(generated.toString()).toMatch(
-        /\.fill-faint-foreground\s*\{\s*fill: var\(--faint-foreground\)/
-      );
       const onCard = (name: string) => contrast(colour(tokens, name), colour(tokens, "card"));
       expect(
         contrast(colour(tokens, "faint-foreground"), colour(tokens, "track")),

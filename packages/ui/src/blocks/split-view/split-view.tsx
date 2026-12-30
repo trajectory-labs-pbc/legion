@@ -1,35 +1,46 @@
-import { type ComponentProps, useState } from "react";
+import {
+  type ComponentProps,
+  type RefObject,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { cn } from "#registry/legion/lib/utils";
 
-/** The pane's bounds in whole percents, the ones the theme's `split-pane-{30..80}` draws. */
-const MIN = 30;
-const MAX = 80;
+/** The list's bounds and step in px, the ones the theme's `split-list-{320..1440..8}` draws. */
+const LIST_MIN = 320;
+const LIST_MAX = 1440;
+const LIST_STEP = 8;
+/** The narrowest the pane gets while the list can give way: the theme's `--split-pane`. */
+const PANE_MIN = 480;
 
-/** The pane's whole percent of a split view's width that the theme's `split-pane-*` draws. */
-const panePercent = (share: number) => Math.min(MAX, Math.max(MIN, Math.round(share * 100)));
+/** The width of the list that the theme draws nearest to `width`. */
+const drawnWidth = (width: number) =>
+  Math.min(LIST_MAX, Math.max(LIST_MIN, Math.round(width / LIST_STEP) * LIST_STEP));
 
 /**
  * A list and a pane side by side. With `split`, the first child is the list, then a
- * `SplitViewDivider`, then the pane, which takes `share` of the width, held to 30 % to 80 %; the
- * list keeps at least the `--split-list` width. Without it, one column. The children keep their
- * places either way, so the list is never drawn anew.
+ * `SplitViewDivider`, then the pane. The list takes `listWidth`, less where the pane would get
+ * narrower than 480 px, and the pane takes the rest, so a wider window widens the pane. Without it,
+ * one column. The children keep their places either way, so the list is never drawn anew.
  */
 function SplitView({
   split,
-  share,
+  listWidth,
   className,
   ...props
 }: ComponentProps<"div"> & {
   split: boolean;
-  /** The pane's share of the width, from 0 to 1. */
-  share: number;
+  /** The list's width in px. */
+  listWidth: number;
 }) {
   return (
     <div
       className={cn(
         // While a drag is out, the pointer keeps the resize cursor and selects no text anywhere.
         "grid min-w-0 has-data-dragging:cursor-col-resize has-data-dragging:select-none",
-        split ? `split-pane-${panePercent(share)}` : "grid-cols-[minmax(0,1fr)]",
+        split ? `split-list-${drawnWidth(listWidth)}` : "grid-cols-[minmax(0,1fr)]",
         className
       )}
       data-slot="split-view"
@@ -38,54 +49,73 @@ function SplitView({
   );
 }
 
-/**
- * The largest share the divider's split view can draw now, the one that leaves the list its
- * `--split-list`; 1 when the view cannot be measured. A share held to it keeps the share kept and
- * the line in agreement, so a key or a drag back moves the line at once.
- */
-function drawableMax(divider: HTMLElement): number {
-  const grid = divider.parentElement;
-  const span = grid?.clientWidth ?? 0;
-  if (grid === null || span <= 0) return 1;
-  const floor = Number.parseFloat(getComputedStyle(grid).getPropertyValue("--split-list"));
-  return Number.isFinite(floor) ? 1 - floor / span : 1;
+/** The widest list the divider's split view can draw now; undefined while it has no width. */
+function widestList(divider: HTMLElement): number | undefined {
+  const span = divider.parentElement?.clientWidth ?? 0;
+  if (span <= 0) return undefined;
+  return drawnWidth(Math.floor((span - PANE_MIN) / LIST_STEP) * LIST_STEP);
 }
 
 /**
- * The 1 px line between the list and the pane, a window splitter for a share from 30 % to
- * 80 %: a drag moves it, and a double-click calls `onReset`. It takes the focus, and registers no key: the page's commands
- * move it while it has the focus.
+ * The list's width `by` px from `width` as drawn, held to what the divider's split view can draw.
+ * A drag and the page's keys both move the line by it, so they start from the line the reader sees.
+ */
+function movedListWidth(divider: HTMLElement, width: number, by: number): number {
+  const widest = widestList(divider) ?? LIST_MAX;
+  return Math.min(widest, drawnWidth(Math.min(width, widest) + by));
+}
+
+/** `widestList` of `divider`, read again each time its split view changes size. */
+function useWidestList(divider: RefObject<HTMLElement | null>): number | undefined {
+  const [widest, setWidest] = useState<number>();
+  useLayoutEffect(() => {
+    const line = divider.current;
+    const grid = line?.parentElement;
+    if (line === null || grid === null || grid === undefined) return;
+    const measure = () => setWidest(widestList(line));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, [divider]);
+  return widest;
+}
+
+/**
+ * The 1 px line between the list and the pane, a window splitter for the list's width in px: a drag
+ * moves it, and a double-click calls `onReset`. It takes the focus, and registers no key: the page's
+ * commands move it while it has the focus.
  */
 function SplitViewDivider({
-  share,
-  onShare,
+  listWidth,
+  onListWidth,
   onReset,
   className,
+  ref,
   ...props
 }: Omit<
   ComponentProps<"hr">,
   "onDoubleClick" | "onLostPointerCapture" | "onPointerDown" | "onPointerMove"
 > & {
-  share: number;
-  /** The share a drag asks for, held to `drawableMax`, not yet to 30 % and 80 %. */
-  onShare: (next: number) => void;
+  listWidth: number;
+  /** The width a drag asks for, held to what the split view can draw. */
+  onListWidth: (next: number) => void;
   onReset: () => void;
 }) {
-  // Measured once at the press; the capture ends by itself at the release or a cancel.
-  const [drag, setDrag] = useState<{
-    pointer: number;
-    x: number;
-    share: number;
-    span: number;
-    cap: number;
-  }>();
+  const line = useRef<HTMLHRElement>(null);
+  useImperativeHandle<HTMLHRElement | null, HTMLHRElement | null>(ref, () => line.current);
+  const widest = useWidestList(line);
+  const drawn = Math.min(drawnWidth(listWidth), widest ?? LIST_MAX);
+  // The press's place; the capture ends by itself at the release or a cancel.
+  const [drag, setDrag] = useState<{ pointer: number; x: number; width: number }>();
   return (
     <hr
       {...props}
       aria-orientation="vertical"
-      aria-valuemax={MAX}
-      aria-valuemin={MIN}
-      aria-valuenow={Math.round(share * 100)}
+      aria-valuemax={widest}
+      aria-valuemin={LIST_MIN}
+      aria-valuenow={drawn}
+      aria-valuetext={`List ${drawn} px wide`}
       className={cn(
         // A 9 px press target from the line into the pane, off the list's scrollbar, with the
         // package's focus outline drawn on it. A hover darkens the line; a drag colours it.
@@ -97,28 +127,20 @@ function SplitViewDivider({
       onDoubleClick={onReset}
       onLostPointerCapture={() => setDrag(undefined)}
       onPointerDown={(event) => {
-        const span = event.currentTarget.parentElement?.clientWidth ?? 0;
-        // A grid with no width yet would make each move a division by zero.
-        if (event.button !== 0 || span <= 0) return;
+        // A split view with no width yet has no line to move.
+        if (event.button !== 0 || widestList(event.currentTarget) === undefined) return;
         event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);
-        const cap = drawableMax(event.currentTarget);
-        setDrag({
-          pointer: event.pointerId,
-          x: event.clientX,
-          share: Math.min(share, cap),
-          span,
-          cap,
-        });
+        setDrag({ pointer: event.pointerId, x: event.clientX, width: drawn });
       }}
       onPointerMove={(event) => {
         if (drag?.pointer !== event.pointerId) return;
-        // The pane is on the right, so the line moving left widens it.
-        onShare(Math.min(drag.cap, drag.share + (drag.x - event.clientX) / drag.span));
+        onListWidth(movedListWidth(event.currentTarget, drag.width, event.clientX - drag.x));
       }}
+      ref={line}
       tabIndex={0}
     />
   );
 }
 
-export { drawableMax, SplitView, SplitViewDivider };
+export { movedListWidth, SplitView, SplitViewDivider };

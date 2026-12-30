@@ -136,7 +136,8 @@
           "duration-popup": "150ms",
           "duration-modal": "200ms",
           "disabled-opacity": "50%",
-          "split-list": "300px"
+          "split-list": "320px",
+          "split-pane": "480px"
         },
         "dark": {
           "background": "#141311",
@@ -261,7 +262,7 @@
             "--shadow-tint": "rgb(0 0 0 / 0.5)"
           }
         },
-        "@source inline(\"split-pane-{30..80}\")": {},
+        "@source inline(\"split-list-{320..1440..8}\")": {},
         "@layer base": {
           "*": {
             "@apply border-border outline-focus": {}
@@ -277,8 +278,8 @@
             "stroke-width": "var(--icon-stroke)"
           }
         },
-        "@utility split-pane-*": {
-          "grid-template-columns": "max(var(--split-list), calc((100 - --value(integer)) * 1%))\n    auto minmax(0, 1fr)"
+        "@utility split-list-*": {
+          "grid-template-columns": "clamp(var(--split-list), --value(integer) * 1px, 100% - var(--split-pane))\n    auto minmax(0, 1fr)"
         },
         "@utility wrap-balance": {
           "text-wrap-style": "balance"
