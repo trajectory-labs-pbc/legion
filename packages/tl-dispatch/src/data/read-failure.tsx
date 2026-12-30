@@ -1,3 +1,4 @@
+import { ErrorState } from "@legion/ui/blocks/states";
 import { Alert, AlertAction, AlertTitle } from "@legion/ui/ui/alert";
 import { Button } from "@legion/ui/ui/button";
 import type { UseQueryResult } from "@tanstack/react-query";
@@ -118,5 +119,41 @@ export function ReadFailure({
         </AlertAction>
       )}
     </Alert>
+  );
+}
+
+/**
+ * A failed read that stands for a whole view or section, announced, with its Retry when another
+ * read can help. A refusal that answers the Retry hands the focus the Retry had to the title.
+ */
+export function ReadErrorState({
+  fault,
+  noun,
+  description,
+}: {
+  fault: ReadFault;
+  /** What did not load, such as "your inbox". */
+  noun: string;
+  description: string;
+}) {
+  const { box, retry } = useFailureFocus<HTMLSpanElement>(fault, { inset: true });
+  return (
+    <ErrorState
+      action={
+        fault.retry === undefined ? undefined : (
+          <Button
+            loading={fault.retrying}
+            onClick={fault.retry}
+            ref={retry}
+            size="sm"
+            variant="outline"
+          >
+            Retry
+          </Button>
+        )
+      }
+      description={description}
+      title={<span {...box}>{lineOf(fault, noun)}</span>}
+    />
   );
 }

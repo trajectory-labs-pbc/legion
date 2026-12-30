@@ -3,9 +3,9 @@ import { lazyNamed } from "@/loading/lazy-named";
 import { pageRoute } from "@/navigation/page-route";
 import { routes } from "@/navigation/routes";
 import type { AppPage } from "@/shell/page-layout";
-import { issueQuery } from "@/upstream/queries";
+import { issueQuery, userStateQuery } from "@/upstream/queries";
 
-const IssuePage = lazyNamed(() => import("@/upstream/views/issue"), "IssuePage");
+const IssuePage = lazyNamed(() => import("./page"), "IssuePage");
 
 export const issue = {
   id: "issue",
@@ -14,7 +14,7 @@ export const issue = {
     issue: pageRoute({
       ...routes.issue.issue,
       element: <IssuePage />,
-      prefetch: ({ key }) => [prefetchOf(issueQuery(key))],
+      prefetch: ({ key }) => [prefetchOf(issueQuery(key)), prefetchOf(userStateQuery())],
     }),
   },
   views: [

@@ -16,8 +16,8 @@ import {
   useMediaQuery,
   useWorkspaceDocumentLinks,
 } from "@/upstream/shell";
-import { IssueFrameFallback, IssuePageFallback } from "./page-fallbacks";
-import { useCurrentRoute } from "./page-layout";
+import { ForkIssueFallback, IssueFrameFallback, IssuePageFallback } from "./page-fallbacks";
+import { type PageLayout, useCurrentRoute } from "./page-layout";
 import { useDetailsDrawer } from "./use-details-drawer";
 import { pageIdentityOf, useFocusMainOnPageChange } from "./use-focus-main";
 import { type ShellPreferences, useShellPreferences } from "./use-shell-preferences";
@@ -36,6 +36,8 @@ export interface ShellLayout {
   newIssuePage: boolean;
   /** The outline issue page frames itself. */
   issueFrame: boolean;
+  /** The fork's issue page draws the issue (its flag), with the margin in its own panel. */
+  forkIssuePage: boolean;
   /** What main shows while the page's code loads. */
   pageFallback: () => ReactNode;
   /** The navigation is a drawer, not a sidebar. */
@@ -48,7 +50,7 @@ export interface ShellLayout {
   /** The agents' live views: the panes the address shows and the column of the open ones. */
   workspace: AgentWorkspace;
   agents: AgentColumn;
-  /** The issue frame's Details drawer. */
+  /** The drawer of an issue page: Details in the issue frame, the comments on the fork's page. */
   detailsDrawer: MarginDrawer | undefined;
   mainRef: RefObject<HTMLElement | null>;
 }
@@ -92,6 +94,14 @@ export function pageFallbackOf(issueFrame: boolean, issue: string | undefined): 
   return issue === undefined ? PageFallback : IssuePageFallback;
 }
 
+/** How the fork's issue page sits in the shell, in place of what its route asks for upstream's. */
+const FORK_ISSUE_LAYOUT = {
+  fillsViewport: true,
+  flush: true,
+  margin: false,
+  outlineFrame: false,
+} as const satisfies PageLayout;
+
 /**
  * The current page's layout on this viewport. It also fits main to the on-screen keyboard and
  * moves focus to main when another page opens.
@@ -99,7 +109,8 @@ export function pageFallbackOf(issueFrame: boolean, issue: string | undefined): 
 export function useShellLayout(login: string): ShellLayout {
   const { pathname } = useAddress();
   const { route, newIssuePage } = useCurrentRoute();
-  const layout = route?.layout ?? {};
+  const forkIssuePage = useFlag("new-issue-page") && route?.layout?.issue !== undefined;
+  const layout: PageLayout = { ...route?.layout, ...(forkIssuePage ? FORK_ISSUE_LAYOUT : {}) };
   const preferences = useShellPreferences();
   const issueFrame = newIssuePage && layout.outlineFrame === true;
   const compact = !useMediaQuery(MD_VIEWPORT_QUERY);
@@ -114,7 +125,7 @@ export function useShellLayout(login: string): ShellLayout {
   // Done is upstream's whole Inbox, so it fills by upstream's rule.
   const doneShown = useDoneShown();
   const newInbox = useFlag("new-inbox") && !doneShown;
-  const detailsDrawer = useDetailsDrawer(issueFrame, layout.issue);
+  const detailsDrawer = useDetailsDrawer(issueFrame || forkIssuePage, layout.issue);
   const fillsViewport =
     layout.fillsViewport === true ||
     (layout.fillsViewport === "reading-pane" && (newInbox ? newInboxFills : upstreamInboxFills));
@@ -132,7 +143,8 @@ export function useShellLayout(login: string): ShellLayout {
     marginBeside,
     newIssuePage,
     issueFrame,
-    pageFallback: pageFallbackOf(issueFrame, layout.issue),
+    forkIssuePage,
+    pageFallback: forkIssuePage ? ForkIssueFallback : pageFallbackOf(issueFrame, layout.issue),
     inDrawer: compact || issueFrame,
     fillsViewport,
     flush: layout.flush === true,

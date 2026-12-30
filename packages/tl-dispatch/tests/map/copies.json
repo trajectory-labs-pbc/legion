@@ -607,5 +607,23 @@
     "sha256": "ee8355485569369a2ea564c37e2369e2d2bcce64f337d1eb931e8c0f6eb4a284",
     "outcome": "closed",
     "reason": "Upstream moved the card's controls into ThreadCardControls for Done's answered card, added the approval mark, and holds Mark read while its write is out. The mark-read write the fork copies is the same, and the fork's Mark read is already off while its write is out."
+  },
+  {
+    "file": "packages/dispatch/web/src/features/issue/IssueLabels.tsx",
+    "part": "ownRepoLabelKey",
+    "copy": "src/data/issue/writes.ts",
+    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
+    "sha256": "656f7519434425b38a9e492448f7e8bd986a301dc2009bbcf346880d9fed0999",
+    "outcome": "ported",
+    "reason": "The issue page leaves an imported issue's own repo: label out of the count of its labels, by this rule. Upstream does not export it."
+  },
+  {
+    "file": "packages/dispatch/web/src/features/issue/IssueLabels.tsx",
+    "part": "githubIssueURL",
+    "copy": "src/data/issue/writes.ts",
+    "commit": "95a0c9cc0d53cea8cfe8c969c578dd1c292e1817",
+    "sha256": "d0bf50778e12ad5bfe6d8986776ede9e104c3375c8f88bc7a1fa1029b6e1164d",
+    "outcome": "ported",
+    "reason": "The issue page leaves an imported issue's own repo: label out of the count of its labels, by this rule. Upstream does not export it."
   }
 ]

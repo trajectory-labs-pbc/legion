@@ -82,7 +82,9 @@ export function AppShell({ user }: { user: AuthenticatedUser }) {
         >
           <PageReadTogether page={shell.pathname}>
             <MainRegion shell={shell} />
-            <MarginRegion pathname={shell.pathname} preferences={preferences} />
+            {shell.forkIssuePage ? null : (
+              <MarginRegion pathname={shell.pathname} preferences={preferences} />
+            )}
           </PageReadTogether>
         </ContentPanel>
         <ShellDialogs
