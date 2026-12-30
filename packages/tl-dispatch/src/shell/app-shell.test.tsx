@@ -551,7 +551,7 @@ describe("AppShell", () => {
   test("SHL-65 a go-to key ends the press on the page it leaves, and one to the same page does not", async () => {
     const ended = spyOn(shellSeam, "endPressOnLeaving");
     try {
-      await mount("/people/no-such-person/x");
+      await mount("/people/no-such-person/x", { inbox: <div /> });
       settle(() => commandStore.run("global.go-inbox"));
       expect(ended).toHaveBeenCalledTimes(1);
       settle(() => commandStore.run("global.go-inbox"));

@@ -1,4 +1,4 @@
-import { expect, spyOn, test } from "bun:test";
+import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -6,6 +6,10 @@ import { api } from "@/upstream/api";
 import type { Version } from "@/upstream/contract";
 import { mount } from "../../../tests/mount";
 import { DocumentMenu } from "./document-menu";
+
+afterEach(() => {
+  mock.restore();
+});
 
 const version = (number: number): Version => ({
   authors: [],
