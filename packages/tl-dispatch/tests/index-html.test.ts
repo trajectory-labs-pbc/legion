@@ -49,6 +49,8 @@ function failedScript(src: string): void {
 }
 
 test("SHL-39 an asset of this build that fails to load reloads the page before the app runs, three times at most", () => {
+  // The app's modules, once a test loads them, install their own recovery for the whole run.
+  Reflect.deleteProperty(window, "__dispatchChunkFailed");
   window.sessionStorage.removeItem(RELOADS_KEY);
   const reload = spyOn(window.location, "reload").mockImplementation(() => undefined);
   cleanups.push(() => {
