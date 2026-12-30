@@ -32,7 +32,8 @@ interface MachineLogin {
   /** The code in the field, formatted; a decision on that code empties it for the next machine. */
   code: string;
   typeCode(typed: string): void;
-  /** Looks the field's code up, forgetting any decision made on the login shown before. */
+  /** Looks the field's code up, forgetting any decision made on the login shown before. An empty
+   *  field sends nothing. */
   lookUp(): void;
   lookup: KeyedWrite<RecordResponse, string>;
   /** How the field's code failed its lookup: the server refused that code, or the lookup failed
@@ -62,7 +63,8 @@ const CODE_REFUSALS = new Set(["NO_SUCH_CODE"]);
 export const isBoxApprove = (record: RecordResponse): boolean =>
   record.kind === "person_signin_approve";
 
-/** The machine login page's state: the typed code, its lookup, and the two decisions. */
+/** The machine login page's state: the typed code, its lookup, and the two decisions. Each write
+ *  carries the code, which lets a login in, so none is `stored`: the code stays in memory. */
 export function useMachineLogin(): MachineLogin {
   const [code, setCode] = useState("");
   const [ticked, setTicked] = useState<readonly string[]>();
@@ -72,6 +74,7 @@ export function useMachineLogin(): MachineLogin {
   const lookup = useKeyedWrite({
     method: "POST",
     inline: true,
+    stored: false,
     label: () => "Lookup of a machine login code",
     onSettled: () => submitGuard.release(),
     onSuccess: () => setTicked(undefined),
@@ -100,6 +103,7 @@ export function useMachineLogin(): MachineLogin {
         bounds
       ),
     inline: true,
+    stored: false,
     label: () => "Approval of a machine login",
     onSettled: () => submitGuard.release(),
     onSuccess: (decided, press) => {
@@ -117,6 +121,7 @@ export function useMachineLogin(): MachineLogin {
     write: (_variables, bounds) =>
       api.denyCredentialRecord(record?.record_id ?? "", { code: lookedUpCode }, bounds),
     inline: true,
+    stored: false,
     label: () => "Denial of a machine login",
     onSettled: () => submitGuard.release(),
     onSuccess: (decided) => {
@@ -130,12 +135,14 @@ export function useMachineLogin(): MachineLogin {
   return {
     code,
     typeCode: (typed) => setCode(formatMachineCode(typed)),
-    lookUp: () =>
+    lookUp: () => {
+      if (code === "") return;
       submitGuard.guard(() => {
         approve.reset();
         deny.reset();
         lookup.mutate(code);
-      }),
+      });
+    },
     lookup,
     codeFailure:
       lookup.isError && lookedUpCode === code

@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { api } from "@/upstream/api";
+import { api, invalidateWaitingForPaused, readWithinBound } from "@/upstream/api";
 import type { LauncherCredentialResp } from "@/upstream/contract";
 import { credentialGrantsQuery, machineLoginsQuery } from "@/upstream/queries";
 import { useKeyedWrite, useRefusalOfSubject, useSubmitGuard } from "@/upstream/writes";
@@ -7,7 +7,7 @@ import { useKeyedWrite, useRefusalOfSubject, useSubmitGuard } from "@/upstream/w
 export interface Revoke {
   /** Revokes the login; one revoke is out at a time. */
   send: (login: LauncherCredentialResp) => void;
-  /** The login whose revoke is out. */
+  /** The login whose revoke is out, or made while the list still names it. */
   pending: LauncherCredentialResp | undefined;
   /** The login whose revoke failed, while it is still listed. */
   refused: LauncherCredentialResp | undefined;
@@ -31,8 +31,11 @@ export function useRevoke(listed: readonly LauncherCredentialResp[] | undefined)
     label: (login: LauncherCredentialResp) => `Machine logins: revoke ${login.credential_id}`,
     onSettled: () => submitGuard.release(),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: machineLoginsQuery().queryKey });
       void queryClient.invalidateQueries({ queryKey: credentialGrantsQuery().queryKey });
+      // The revoke is out until the list is read again, so no press meets the row it ended.
+      return readWithinBound(
+        invalidateWaitingForPaused(queryClient, machineLoginsQuery().queryKey)
+      );
     },
     write: (login, bounds) => api.revokeMachineLogin(login.credential_id, bounds),
   });

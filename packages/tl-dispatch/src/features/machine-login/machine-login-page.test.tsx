@@ -5,7 +5,7 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { ApiError, api, NetworkError } from "@/upstream/api";
 import type { DecisionResponse, RecordResponse } from "@/upstream/contract";
-import { stoppedWriteNote } from "@/upstream/writes";
+import { stoppedWriteNote, writesOf } from "@/upstream/writes";
 import { lookUpCode, pendingRecord } from "../../../tests/machine-logins";
 import { MemoryNavigationProvider } from "../../../tests/navigation";
 import {
@@ -371,7 +371,7 @@ test("MLP-09 Look up waits for a code, keeps the focus while it is out, and a re
   try {
     renderPage();
     const button = screen.getByRole("button", { name: "Look up" });
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-disabled", "true");
     await user.click(screen.getByLabelText("Code shown on the machine"));
     await user.paste("abcd1234");
     await user.click(button);
@@ -386,6 +386,93 @@ test("MLP-09 Look up waits for a code, keeps the focus while it is out, and a re
     getMachineLogins.mockRestore();
   }
 });
+
+test("MLP-29 Look up with no code takes the focus, says to enter the code and sends nothing", async () => {
+  const user = userEvent.setup();
+  const answer = Promise.withResolvers<RecordResponse>();
+  const lookup = spyOn(api, "lookupMachineCredential").mockReturnValue(answer.promise);
+  const getMachineLogins = spyOn(api, "getMachineLogins").mockResolvedValue({ credentials: [] });
+  try {
+    renderPage();
+    const field = screen.getByLabelText("Code shown on the machine");
+    const button = screen.getByRole("button", { name: "Look up" });
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).toHaveAccessibleDescription("Enter the code shown on the machine.");
+    await user.click(field);
+    await user.keyboard("{Enter}");
+    await user.tab();
+    expect(button).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(lookup).not.toHaveBeenCalled();
+
+    await user.click(field);
+    await user.paste("abcd1234");
+    expect(button).not.toHaveAttribute("aria-disabled");
+    expect(button).not.toHaveAttribute("aria-describedby");
+    await user.click(button);
+    await waitFor(() => expect(button).toHaveAttribute("aria-busy", "true"));
+
+    // A field emptied while the lookup is out leaves the button busy, not waiting for a code.
+    await user.clear(field);
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).not.toHaveAttribute("aria-describedby");
+    await user.keyboard("{Enter}");
+    expect(lookup).toHaveBeenCalledTimes(1);
+  } finally {
+    await act(async () => answer.resolve(pendingRecord()));
+    cleanup();
+    lookup.mockRestore();
+    getMachineLogins.mockRestore();
+  }
+});
+
+/** The names of the writes the tab's storage holds. */
+const storedWrites = () =>
+  Array.from({ length: window.sessionStorage.length }, (_, at) =>
+    window.sessionStorage.key(at)
+  ).filter((name) => name?.startsWith("dispatch.write:"));
+
+// The requests go through the client, not a stub of `api`: the write store keeps a request it saw.
+test.each([
+  ["a lookup", undefined],
+  ["an approval", "Approve"],
+  ["a denial", "Deny"],
+] as const)(
+  "MLP-28 the code of %s still out is in no storage of the tab, and leaving still asks first",
+  async (_write, press) => {
+    const user = userEvent.setup();
+    const out = Promise.withResolvers<Response>();
+    const respond = (input: Parameters<typeof fetch>[0]) =>
+      press !== undefined && String(input).endsWith("/machine-lookup")
+        ? Promise.resolve(Response.json(pendingRecord()))
+        : out.promise;
+    const fetched = spyOn(globalThis, "fetch").mockImplementation(
+      Object.assign(respond, { preconnect: fetch.preconnect })
+    );
+    const getMachineLogins = spyOn(api, "getMachineLogins").mockResolvedValue({ credentials: [] });
+    const queryClient = renderPage();
+    try {
+      // The store keeps a write only for a reader it knows.
+      queryClient.setQueryData(["whoami"], { event_head: "0", kind: "user", login: "alice" });
+      await lookUpCode(user);
+      if (press !== undefined) {
+        await user.click(await screen.findByRole("button", { name: press }));
+      }
+      await waitFor(() => expect(fetched).toHaveBeenCalledTimes(press === undefined ? 1 : 2));
+      expect(JSON.stringify(fetched.mock.calls.at(-1)?.[1]?.body)).toContain("ABCD-1234");
+      expect(storedWrites()).toEqual([]);
+      const leaving = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(leaving);
+      expect(leaving.defaultPrevented).toBe(true);
+    } finally {
+      cleanup();
+      writesOf(queryClient).clear();
+      fetched.mockRestore();
+      getMachineLogins.mockRestore();
+      window.sessionStorage.clear();
+    }
+  }
+);
 
 /** Stubs the lookup of `record`, an empty logins list, and an approval `approve` answers. */
 function stubSignIn(
@@ -693,6 +780,29 @@ test("MLP-21 a Dispatch sign-in's approval refused for a scope shows under the d
       expect(box).not.toHaveAttribute("aria-invalid");
       expect(box).not.toHaveAccessibleDescription(expect.stringContaining(refusal));
     }
+  } finally {
+    restore();
+  }
+});
+
+test("MLP-30 a Dispatch sign-in asking for issue-create offers and approves Create issues alone", async () => {
+  const user = userEvent.setup();
+  const { approval, restore } = stubSignIn(pendingRecord({ dispatch_scopes: ["issue-create"] }));
+  try {
+    renderPage();
+    await lookUpCode(user);
+
+    expect(await screen.findByRole("checkbox", { name: "Create issues" })).toBeChecked();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+    await waitFor(() =>
+      expect(approval).toHaveBeenCalledWith(
+        "req-2",
+        { code: "ABCD-1234", scopes: ["issue-create"] },
+        keyedAttempt
+      )
+    );
   } finally {
     restore();
   }
