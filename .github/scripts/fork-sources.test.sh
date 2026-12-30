@@ -60,12 +60,21 @@ chmod +x "$work/bin/curl"
 COMMIT=f1b809366d890c4411e0424b174e958a9915ce9b
 FORK_INTEGRITY=sha512-$(printf '%s' "https://codeload.github.com/acme/pi-codegraph/legacy.tar.gz/$COMMIT" | openssl dgst -sha512 -binary | base64 -w0)
 
+OFFICIAL_NATS=docker.io/library/nats:2.15.4@sha256:$(printf 'a%.0s' {1..64})
+
 fixture() {
   local root="$work/$1"
   mkdir -p "$root/.github/scripts" "$root/packages/daemon/docker" "$root/packages/envoy/docker" \
     "$root/bazel/images" "$root/packages/daemon/docker/omp-plugins" \
     "$root/packages/daemon/docker/codegraph" "$root/packages/daemon/docker/language-servers" \
-    "$root/packages/daemon/docker/claude-code"
+    "$root/packages/daemon/docker/claude-code" "$root/packages/envoy/internal/testnats"
+  cat > "$root/packages/envoy/internal/testnats/nats.go" <<GO
+import "github.com/sjawhar/envoy/clock"
+
+const Image = "$OFFICIAL_NATS"
+
+const HubImage = "ghcr.io/cybermonklabs/legion/ci:nats-hub-sha-0123@sha256:$(printf 'b%.0s' {1..64})"
+GO
   printf '{ "dependencies": { "@bopstack/pi-codegraph": "github:sjawhar/pi-codegraph#%s" } }\n' "$COMMIT" \
     > "$root/packages/daemon/docker/omp-plugins/package.json"
   cat > "$root/packages/daemon/docker/omp-plugins/bun.lock" <<LOCK
@@ -122,6 +131,10 @@ check "a Bun github: dependency is read from the owner's fork at its commit" \
 check "and its lock entry too" "$(contains "$lock" "@github:acme/pi-codegraph#${COMMIT:0:7}\"")"
 check "with the fork tarball's folder and integrity" \
   "$(contains "$lock" "\"acme-pi-codegraph-${COMMIT:0:7}\", \"${FORK_INTEGRITY//+/\\+}\"")"
+nats=$(cat "$root/packages/envoy/internal/testnats/nats.go")
+check "the smoke test's NATS server is the official image" "$(contains "$nats" "^const HubImage = \"$OFFICIAL_NATS\"$")"
+check "and its imports stay" "$(contains "$nats" 'github.com/sjawhar/envoy/clock')"
+check "prints the image" "$(contains "$out" "^image    $OFFICIAL_NATS$")"
 check "a workspace package's scope stays" "$(contains "$(cat "$root/bun.lock")" '@sjawhar/pi-envoy@workspace')"
 
 echo "case: apply refuses a Bun dependency the owner's fork cannot serve"
@@ -151,6 +164,13 @@ echo 'RUN curl -fsSL https://github.com/sjawhar/tool/releases/download/v1/tool.t
 run "$root" apply
 check "apply fails" "$(is "$status" 1)"
 check "names the release download" "$(contains "$out" 'packages/envoy/docker/Dockerfile[:]2: RUN curl')"
+
+echo "case: apply refuses the hub image when the file names no official image"
+root=$(fixture unofficial)
+sed -i 's|docker.io/library/nats|docker.io/other/nats|' "$root/packages/envoy/internal/testnats/nats.go"
+run "$root" apply
+check "apply fails" "$(is "$status" 1)"
+check "names the hub image" "$(contains "$out" 'testnats/nats.go:[0-9]*: const HubImage')"
 
 echo "case: apply refuses each other form of an account read, in a manifest it only reads"
 root=$(fixture forms)

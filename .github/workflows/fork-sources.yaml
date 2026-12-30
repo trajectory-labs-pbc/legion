@@ -28,6 +28,7 @@ jobs:
             .github
             packages/daemon/docker
             packages/envoy/docker
+            packages/envoy/internal/testnats
             bazel/images
             bazel/sh
           persist-credentials: false

@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # A fork's release images read no build source from a person's account. Upstream's build files name
-# two such accounts, so the fork's worker image build runs `apply` on its checkout first; the tree
-# stays upstream's, and a sync merges as it would without it. The envoy image build reads its files as
-# they are: they are only scanned, and a read from an account there fails `check`.
+# two such accounts, so the fork's image builds run `apply` on their checkout first; the tree stays
+# upstream's, and a sync merges as it would without it.
 #
 #   fork-sources.sh apply   rewrites the build files in this checkout, and prints each source
 #   fork-sources.sh check   applies to a scratch copy, then checks that each copy it reads exists
@@ -18,6 +17,8 @@
 #     so the lock entry gets the fork tarball's folder and integrity (the commit pins the files);
 #     GitHub serves any commit of the fork network from the fork's URL, so the fork must hold the
 #     commit itself, under the tag commit-<commit>, to keep it when the source repository goes;
+#   * the NATS server the envoy image's smoke test starts (testnats.HubImage, upstream's own build)
+#     is the official image testnats.Image names: the fork's deployments run the official server;
 #   * any other read of those accounts left in a build file fails the script, naming the line.
 # `check` needs GH_TOKEN.
 # A Go module replaced to an account's fork (packages/envoy/go.mod) is read through
@@ -45,9 +46,11 @@ BUILD_FILES = (
     Path("packages/daemon/docker/omp-plugins/bun.lock"),
     # Where the worker build reads its tools' licences, at the pins above.
     Path("bazel/images/worker_notice_sources.bzl"),
+    # The NATS server fork-envoy-image.yaml's smoke test starts beside the built image.
+    Path("packages/envoy/internal/testnats/nats.go"),
 )
-# Read for leftovers only, never rewritten: the envoy build, and the other manifests the worker build
-# installs from.
+# Read for leftovers only, never rewritten: the envoy build's Dockerfile, and the other manifests the
+# worker build installs from.
 SCANNED = (
     Path("packages/envoy/docker/Dockerfile"),
     Path("bun.lock"),
@@ -60,6 +63,8 @@ PIN = re.compile(rf"github:{ACCOUNT}/([A-Za-z0-9._-]+)@([A-Za-z0-9._-]+)")
 COMMIT = re.compile(rf"github:{ACCOUNT}/([A-Za-z0-9._-]+)#([0-9a-f]{{7,40}})")
 # A bun.lock entry's tarball folder and integrity: "<account>-<repo>-<short commit>", "sha512-...".
 TARBALL = re.compile(rf'"{ACCOUNT}-([A-Za-z0-9._-]+)-([0-9a-f]{{7}})", "sha512-[A-Za-z0-9+/=]+"')
+HUB_IMAGE = re.compile(rf'(const HubImage = )"ghcr\.io/{ACCOUNT}/[^"]+"')
+OFFICIAL_IMAGE = re.compile(r'^const Image = ("docker\.io/library/nats:[^"@]+@sha256:[0-9a-f]{64}")$', re.M)
 LEFT = re.compile(
     rf"ghcr\.io/{ACCOUNT}/|github:{ACCOUNT}/|raw\.githubusercontent\.com/{ACCOUNT}/"
     rf"|codeload\.github\.com/{ACCOUNT}/|api\.github\.com/repos/{ACCOUNT}/|\"{ACCOUNT}-[A-Za-z0-9._-]+-[0-9a-f]{{7}}\""
@@ -115,6 +120,10 @@ def apply(root: Path, owner: str) -> list[tuple[str, str]]:
 
         text = TARBALL.sub(from_fork_tarball, text)
         text = COMMIT.sub(from_fork_commit, PIN.sub(from_fork, text))
+        if official := OFFICIAL_IMAGE.search(text):
+            text, mapped = HUB_IMAGE.subn(rf"\g<1>{official.group(1)}", text)
+            if mapped:
+                reads.append(("image", official.group(1).strip('"')))
         path.write_text(text, encoding="utf-8")
     for name in (*BUILD_FILES, *SCANNED):
         path = root / name

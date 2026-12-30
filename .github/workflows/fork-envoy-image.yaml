@@ -44,6 +44,8 @@ jobs:
           driver-opts: |
             provenance-add-gha=false
             image=docker.io/moby/buildkit@sha256:cec9f139f45e93c5c69c60f8b07cfad9f43f4ef6b6a6cd917527fea5ff2e3dea
+      - name: Read the build sources from the fork, not a person's account
+        run: .github/scripts/fork-sources.sh apply
       # The smoke stage's checks are in the Dockerfile.
       - name: Build the image and its smoke stage
         run: |
