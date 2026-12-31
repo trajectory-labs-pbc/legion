@@ -90,18 +90,31 @@ const spec = byName.get(name);
 if (spec === undefined) throw new Error(`no command "${name}"`);
 ```
 
-## 6. Thin comments that never cite issue numbers
+## 6. No comment by default
 
-A comment says why the code is as it is, in one short line where possible. It never restates the code, never tells history, and never cites an issue, a pull request or a tracker key: those belong in the commit message.
+Write the code first, and add a comment only where the code cannot show the reason. Read the name and the signature, then the comment: if the comment tells you nothing new, delete it. An export needs no doc comment.
+
+A comment carries one of these four:
+
+- a constraint from outside the file: what a library, the browser or upstream's code does;
+- a measured cost, with the number;
+- a decision, with the option refused;
+- a hazard the next edit can trip.
+
+It never restates the code, never tells history, and never cites an issue, a pull request or a tracker key: those belong in the commit message.
 
 ```ts
 // Bad
+/** The store of the mounted commands. */
+export interface CommandStore { ... }
 // Fixes #412: we used to read the label here, which broke the sheet (see ABC-123).
 // Loop over the bindings and register each one.
 
 // Good
 // The engine copies a binding's label when it registers, so a new label registers again.
 ```
+
+`src/features/people/route.tsx` and `src/shell/app-shell.tsx` in `packages/tl-dispatch` show the density to match. Upstream's files keep their comments.
 
 ## 7. Tests that name parity IDs
 
