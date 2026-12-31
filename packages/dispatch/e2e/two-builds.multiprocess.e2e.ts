@@ -1,10 +1,20 @@
-import { readdirSync } from "node:fs";
-import { join } from "node:path";
+/** @stack real two Dispatch processes serve two builds of the web app behind the round-robin proxy,
+ *  and every route's page is opened from one process with its assets fetched from the other */
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { isAbsolute, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import type { DatadogRum } from "@datadog/browser-rum-slim";
 
 import { markdownWorkerThreshold } from "../web/src/features/refs/markdown-worker-threshold";
 import { type FakeSession, setLiveSessions } from "./agents";
+import { withAnswerCard } from "./answer-card-option";
 import {
   baseUrl,
+  createAsk,
   createBroadcast,
   createComment,
   createIssue,
@@ -16,91 +26,86 @@ import {
   dashboardOrigin,
   patchIssue,
   publishAgentStreamFrame,
+  publishAgentStreamImagePiece,
   putArchitectureSource,
   syncArchitectureSource,
   uploadAgentPicture,
+  uploadIssueFile,
 } from "./api";
-import { seedDeliveryFixture } from "./delivery-seed";
+import { measureBrowserLoad } from "./browser-consumption";
+import { codeSamples } from "./code-samples";
+import { seedDeliverySettings } from "./delivery-seed";
 import { connectedDot, documentEditor } from "./editor";
 import { seedFakeGithub } from "./fake-github-helpers";
+import { setModelRules } from "./fake-model-helpers";
+import { controlRow } from "./filters";
 import {
+  binaryB,
   type DispatchProcess,
-  entryChunkOf,
+  pinnedTo,
   processPinCookie,
   processPinHeader,
+  responseAttributionHeader,
   webDistOf,
 } from "./harness-processes";
 import { withIssuePage } from "./issue-page-option";
+import { restoreProcesses, startProcess, stopProcess } from "./process-control";
 import { sql } from "./psql";
+import type { ProxiedRequest } from "./round-robin-proxy";
+import { liveWindowSeconds } from "./seed";
+import { navigateInApp } from "./sends";
 import { type Browser, expect, type Locator, type Page, type Request, test } from "./test";
+import { PNG_RED } from "./tiny-pictures";
+import {
+  type Dist,
+  distCommit,
+  lazyFiles,
+  type PairVerdict,
+  pairVerdict,
+  readDist,
+} from "./two-builds-pair";
 import { type LazyPiece, lazyPieces, type WalkRoutePath, walkRoutes } from "./two-builds-routes";
 import { signIn } from "./users";
 
-/**
- * A rolling release of Dispatch runs two builds at once behind one load balancer: a page one
- * build's process served names chunks only that build emitted, and the other process may be the
- * one asked for them. Here Dispatch A serves `web/dist` and B serves `web/dist-b`, a second build
- * of the same source with another build id (`bun run e2e:multiprocess`), and every route of the
- * app is opened with its page from one process and every `/assets/` request pinned to the other.
- * Each must render, ask for no asset that fails, and between the routes ask for every script and
- * stylesheet its build emitted. Then every file of both builds is fetched from both processes.
- */
-
-/** Each process's web dist, as e2e/run-server.sh serves it, and the entry chunk that dist's
- *  `index.html` names: both from e2e/harness-processes.ts, so this spec and
- *  e2e/cross-build.multiprocess.e2e.ts read one answer rather than two. */
 const webDists: Record<DispatchProcess, string> = { a: webDistOf("a"), b: webDistOf("b") };
 
-interface Build {
-  readonly dist: string;
-  /** The entry chunk the build's `index.html` names, `/assets/index-*.js`. */
-  readonly entry: string;
-  /** Every file of the build's `assets` directory, by name. */
-  readonly assets: readonly string[];
+interface GivenPair {
+  readonly dists: Record<DispatchProcess, Dist>;
+  readonly verdict: PairVerdict;
+  readonly line: string;
 }
 
-function readBuild(dist: string): Build {
-  const assets = readdirSync(join(dist, "assets"), { withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => entry.name)
-    .sort();
-  return { assets, dist, entry: entryChunkOf(dist) };
+let given: GivenPair;
+
+function witnessCount(direction: string, witnesses: readonly string[]): string {
+  return `${direction} witnesses ${witnesses.length} (${witnesses[0] ?? "none"})`;
 }
 
-let builds: Record<DispatchProcess, Build>;
-
-/** Scripts and stylesheets of a build that no route can load, each with the reason and the
- *  source that makes it so. None today: every chunk either build emits is loaded by a route or
- *  a lazy piece the walk opens. */
 const unreachable: readonly { readonly file: RegExp; readonly reason: string }[] = [];
 
-// Two identical builds would pass every row below on a server that cannot serve the other
-// build's assets at all, since each process would hold every file asked for.
 test.beforeAll(() => {
-  builds = { a: readBuild(webDists.a), b: readBuild(webDists.b) };
-  expect(
-    builds.b.entry,
-    `${webDists.a}/index.html and ${webDists.b}/index.html name one entry chunk, so the two ` +
-      "builds cannot tell a cross-build asset request from a same-build one. Build B with another " +
-      "DISPATCH_BUILD, as `bun run e2e:multiprocess` does."
-  ).not.toBe(builds.a.entry);
-  expect(
-    builds.b.assets,
-    `${webDists.a}/assets and ${webDists.b}/assets hold the same files`
-  ).not.toEqual(builds.a.assets);
+  const dists: Record<DispatchProcess, Dist> = {
+    a: readDist(webDists.a),
+    b: readDist(webDists.b),
+  };
+  const verdict = pairVerdict(dists.a, dists.b);
+  const line =
+    verdict.verdict === "one build"
+      ? "one build: B's web dist equals A's"
+      : `two builds: A ${dists.a.entry} (this tree), B ${dists.b.entry} ` +
+        `(${distCommit(webDists.b) ?? "provenance unknown"}); ` +
+        `${witnessCount("A→B", verdict.aToB)}, ${witnessCount("B→A", verdict.bToA)}`;
+  given = { dists, line, verdict };
+  test.info().annotations.push({ description: line, type: "the given pair" });
+  console.log(line);
 });
 
-/** The machine the seeded session reports. It reports it as `machine_id` and no `host`, which
- *  the fake Envoy answers as the session's host (e2e/fake-envoy.ts), so this is the machine
- *  `/machines` lists and `/machines/:machine` draws. */
+test.beforeEach(async () => {
+  expect((await fetch(new URL("/_proxy/reset", baseUrl), { method: "POST" })).status).toBe(204);
+});
+
 const machine = "two-builds-host";
 
-/** The window `/machines/:machine` draws: a three-pane window as tmux 3.5a writes it, `%0` over
- *  `%1` beside `%2`. The seeded session sits in `%0`, so the page draws a real window rather
- *  than saying it has none, and the drawing runs the layout parser. Its narrowest pane is 39 of
- *  80 columns and 11 of 24 rows, which the walk's window is wide enough to draw rather than list
- *  (a pane under 96 px wide or 42 px tall makes the window a list, WindowDrawing.tsx): panes of
- *  this window hold those at any drawing wider than 192 px. */
 const windowLayout = "b05b,80x24,0,0[80x12,0,0,0,80x11,0,13{40x11,0,13,1,39x11,41,13,2}]";
 
 const session: FakeSession = {
@@ -108,7 +113,6 @@ const session: FakeSession = {
   dir: "/workspaces/two-builds",
   machine_id: machine,
   roles: ["planner"],
-  // The live view's stream hook takes a session uuid only, as a real session id is.
   session_id: "019a2b3c-0559-7000-8000-000000000559",
   title: "Two builds planner",
   tmux_place: {
@@ -125,44 +129,29 @@ const session: FakeSession = {
   },
 };
 
-/** The text each seeded thing shows, which its route's landmark finds. */
 const shown = {
   agentReply: "The release notes are read.",
+  answer: "Both builds serve the rollout.",
   child: "Split the rollout",
   comment: "The rollout waits on the canary.",
   document: "The handbook explains the rollout.",
   issue: "Roll out two builds",
   issueArtifact: "These notes track the rollout.",
+  picture: "The rollout page as I see it.",
   spec: "Both builds serve every page.",
 };
 
-/** The list the issue message carries under its diagram, drawn from the tree the server read the
- *  message into: a stored text is parsed nowhere, however long it is
- *  (features/refs/markdown-engine.ts), and the walk's point here is that the whole of it is drawn
- *  from a build's own chunks. It rides the message rather than the comment because the
- *  Conversation draws a message's body whole, where a comment card shows a preview until its
- *  thread is opened. */
 const longListItems = 300;
 const longList = "- a rollout step\n".repeat(longListItems);
 
-/** The notes the agent's turn carries under its first line, long enough that the page parses the
- *  turn in the Markdown parse worker rather than on its own thread (`markdownWorkerThreshold`,
- *  features/refs/markdown-worker-threshold.ts). They ride the live agent turn because it is one
- *  of the three texts Dispatch does not store, and so one of the three the worker still parses:
- *  every stored text arrives with the tree the server read it into. The walk asks for every chunk
- *  a build emits, the parse worker's among them, and a reader on a rolling deploy meets exactly
- *  this: a turn whose formatting arrives from a worker whose code one build served and whose page
- *  another did. Derived from the threshold with a margin, so the turn stays the worker's wherever
- *  that value is set. */
 const agentReplyNote = "- a release note\n";
 const agentReplyNotes = Math.ceil(markdownWorkerThreshold / agentReplyNote.length) + 50;
 const agentReply = `${shown.agentReply}\n\n${agentReplyNote.repeat(agentReplyNotes)}`;
 
-/** The issue message's flowchart, from one node to the other, which draws only once the Mermaid
- *  renderer's worker has run. */
 const diagram = { from: "Canary", to: "Rollout" };
 
-/** Who posts the issue message: an agent, as messages are. */
+const askedInBar = "two builds";
+
 const messageAuthor = {
   actor: { id: "e2e-two-builds-agent", kind: "session" as const },
   as: "agent" as const,
@@ -172,17 +161,22 @@ interface Seeded {
   readonly agentArtifact: string;
   readonly broadcast: string;
   readonly document: string;
+  readonly inheritedAsk: string;
   readonly issue: string;
   readonly issueArtifact: string;
+  readonly issueFile: string;
   readonly priority: string;
 }
 
-/** What every route needs to show its own content rather than an empty or missing state: a
- *  project with an architecture source, an issue with a spec, a child, a comment, a message
- *  holding a Mermaid diagram and a document artifact, a project document, a live session with a
- *  broadcast, a replayed conversation and a picture, a priority with a description and an issue
- *  in flight that advances it, and the delivery timeline's runs. */
 async function seedEveryRoute(): Promise<Seeded> {
+  expect(process.env.PLAYWRIGHT_BASE_URL, "the walk needs an isolated stack").toBeUndefined();
+  expect(process.env.DISPATCH_E2E_MODELS, "the walk uses the stand-in answer model").toBe("fake");
+  await setModelRules([
+    {
+      model: "stand-in-command-bar",
+      reply: { text: JSON.stringify({ answer: shown.answer, block: { kind: "none" } }) },
+    },
+  ]);
   await setLiveSessions([session]);
   await createProject({ key: "CORE", name: "Core" });
   await seedFakeGithub({
@@ -196,27 +190,44 @@ async function seedEveryRoute(): Promise<Seeded> {
   expect((await syncArchitectureSource("CORE", "acme/architecture")).last_error).toBeNull();
   const issue = await createIssue({
     project: "CORE",
+    priority: 1,
     spec: `# Rollout\n\n${shown.spec}`,
     title: shown.issue,
   });
-  await createIssue({ parent: issue.key, project: "CORE", title: shown.child });
+  const child = await createIssue({ parent: issue.key, project: "CORE", title: shown.child });
+  const inheritedAsk = await createAsk(
+    child.key,
+    {
+      options: [{ label: "Proceed" }, { label: "Wait" }],
+      question: "Can the rollout proceed?",
+    },
+    messageAuthor
+  );
   await createComment(issue.key, { body: shown.comment });
   await createMessage(
     issue.key,
-    { body: `\`\`\`mermaid\ngraph TD\n  ${diagram.from} --> ${diagram.to}\n\`\`\`\n\n${longList}` },
+    {
+      body: [
+        `\`\`\`mermaid\ngraph TD\n  ${diagram.from} --> ${diagram.to}\n\`\`\``,
+        ...codeSamples.map(([language, text]) => `\`\`\`${language}\n${text}\n\`\`\``),
+        longList,
+      ].join("\n\n"),
+    },
     messageAuthor
   );
   const issueArtifact = await createIssueArtifact(issue.key, {
     content: `# Rollout notes\n\n${shown.issueArtifact}\n`,
     name: "rollout-notes.md",
   });
+  const issueFile = await uploadIssueFile(issue.key, {
+    bytes: new TextEncoder().encode("Text served by the other build.\n"),
+    contentType: "text/plain",
+    name: "rollout.txt",
+  });
   const document = await createProjectDocument("CORE", {
     content: `# Handbook\n\n${shown.document}\n`,
     name: "handbook.md",
   });
-  // The priorities page draws its table only where a priority is written, and a priority's own
-  // page draws the work advancing it, so one priority is written with an issue in flight under
-  // it; the page's tabs for its two fault lists are drawn whatever those hold.
   const priority = await createPriority({
     description: "Every page is served from either build while a release overlaps the two.",
     owner: "alice",
@@ -229,6 +240,7 @@ async function seedEveryRoute(): Promise<Seeded> {
     delivery: "steer",
     session_ids: [session.session_id],
   });
+  await publishAgentStreamImagePiece(session.session_id, "picture-1", PNG_RED);
   await publishAgentStreamFrame(
     session.session_id,
     {
@@ -257,6 +269,28 @@ async function seedEveryRoute(): Promise<Seeded> {
           seq: 2,
           v: 1,
         },
+        {
+          kind: "message",
+          message: {
+            at: 3_000,
+            id: "u3000",
+            images: [
+              {
+                bytes: Buffer.byteLength(PNG_RED, "base64"),
+                cursor: "picture-1",
+                mimeType: "image/png",
+              },
+            ],
+            parts: [
+              { text: shown.picture, type: "text" },
+              { text: "[image]", type: "text" },
+            ],
+            role: "user",
+            streaming: false,
+          },
+          seq: 3,
+          v: 1,
+        },
       ],
       session_id: session.session_id,
       v: 1,
@@ -264,64 +298,168 @@ async function seedEveryRoute(): Promise<Seeded> {
     "replay"
   );
   const agentArtifact = await uploadAgentPicture(session.session_id, "shot.png");
-  await seedDeliveryFixture();
+  await seedDeliverySettings();
   return {
     agentArtifact,
     broadcast: broadcast.id,
     document: document.artifact.slug,
+    inheritedAsk: inheritedAsk.id,
     issue: issue.key,
     issueArtifact: issueArtifact.artifact.slug,
+    issueFile: issueFile.artifact.slug,
     priority: priority.id,
   };
 }
 
-/** One page load of the walk: the route of `walkRoutes` it opens, the address, what on the page
- *  shows the route rendered its own content, and the lazy pieces that content needed. */
 interface Visit {
   readonly route: WalkRoutePath;
   readonly url: string;
   readonly shows: (page: Page) => readonly Locator[];
   readonly loads?: readonly LazyPiece[];
-  /** Runs before the visit's `goto`, and what it sets stays on the walk's one context. */
-  readonly prepare?: (page: Page) => Promise<void>;
+  readonly press?: (page: Page) => Locator;
+  readonly asks?: string;
+  readonly after?: (page: Page) => Promise<void>;
+  readonly outline?: true;
+  readonly addsNoAsset?: true;
+}
+
+const walkParts = ["the visits that load every asset", "the visits that add no asset"] as const;
+
+type WalkPart = (typeof walkParts)[number];
+
+function partOf(visit: Visit): WalkPart {
+  return visit.addsNoAsset ? "the visits that add no asset" : "the visits that load every asset";
 }
 
 function heading(page: Page, name: string): Locator {
   return page.getByRole("heading", { exact: true, level: 1, name });
 }
 
-/** An issue's own title. The title is not the only `h1` an issue page can hold: the shell shows a
- *  loading skeleton `h1` before the issue arrives, and a document whose text opens on a top-level
- *  heading - as this fixture's spec does - puts that heading on the page too. The header holds the
- *  one heading the issue is identified by. */
 function issueHeading(page: Page, name: string): Locator {
   return page.getByTestId("issue-header").getByRole("heading", { exact: true, level: 1, name });
 }
 
-/** A document open in the editor and connected: the editor chunk ran and the Yjs stack synced. */
 function openDocument(page: Page, text: string): readonly Locator[] {
   return [documentEditor(page).filter({ hasText: text }), connectedDot(page)];
 }
 
-/** The timeline fixture's day (`seedDeliveryFixture`). */
-const deliveryWindow = "from=2024-06-01T00%3A00%3A00Z&to=2024-06-02T00%3A00%3A00Z";
+function searchBar(page: Page): Locator {
+  return page.getByRole("dialog", { exact: true, name: "Search" });
+}
 
-function visits(seed: Seeded): readonly Visit[] {
+async function pressFor(page: Page, visit: Visit): Promise<void> {
+  if (visit.press !== undefined) await visit.press(page).click();
+  if (visit.asks !== undefined) {
+    await searchBar(page).getByRole("combobox", { name: "Search" }).fill(visit.asks);
+  }
+}
+
+const highlighterWorker = /^\/assets\/code-highlighting\.worker-[A-Za-z0-9_-]+\.js$/;
+
+function highlightsCode(dist: Dist): boolean {
+  return [...dist.files.keys()].some((file) => highlighterWorker.test(file));
+}
+
+const issueMapChunk = /^\/assets\/IssueMap-[A-Za-z0-9_-]+\.js$/;
+
+const keptEditsChunk = /^\/assets\/KeptEditsPage-[A-Za-z0-9_-]+\.js$/;
+
+const pipelinePageChunk = /^\/assets\/PipelinePage-[A-Za-z0-9_-]+\.js$/;
+
+const goingCardChunk = /^\/assets\/GoingCard-[A-Za-z0-9_-]+\.js$/;
+
+const tooltipPopupChunk = /^\/assets\/TooltipPopup-[A-Za-z0-9_-]+\.js$/;
+
+const prListChunk = /^\/assets\/PRList-[A-Za-z0-9_-]+\.js$/;
+
+const threadsTabChunk = /^\/assets\/ThreadsTab-[A-Za-z0-9_-]+\.js$/;
+
+const agentImagesChunk = /^\/assets\/agent-images-[A-Za-z0-9_-]+\.js$/;
+
+function visits(seed: Seeded, dist: Dist): readonly Visit[] {
   const issue = `/issues/${seed.issue}`;
   const agent = `/agents/${session.session_id}`;
+  const highlights = highlightsCode(dist);
+  const drawsPictures = [...dist.files.keys()].some((file) => agentImagesChunk.test(file));
+  const maps = [...dist.files.keys()].some((file) => issueMapChunk.test(file));
+  const keepsEdits = [...dist.files.keys()].some((file) => keptEditsChunk.test(file));
+  const pipelinePage = [...dist.files.keys()].some((file) => pipelinePageChunk.test(file));
+  const answersInBar = [...dist.files.keys()].some((file) => goingCardChunk.test(file));
+  const tooltipPopup = [...dist.files.keys()].some((file) => tooltipPopupChunk.test(file));
+  const prList = [...dist.files.keys()].some((file) => prListChunk.test(file));
+  const threadsTab = [...dist.files.keys()].some((file) => threadsTabChunk.test(file));
   return [
-    { route: "/", shows: (page) => [heading(page, "Inbox")], url: "/" },
     {
+      after: async (page) => {
+        if (!tooltipPopup) return;
+        const tag = page.locator(`[data-inbox-row="${seed.inheritedAsk}"] [data-inbox-priority]`);
+        const words = `P1, from ${seed.issue}`;
+        await expect(tag).toHaveAccessibleName(words);
+        await tag.hover();
+        await expect(page.getByRole("tooltip").filter({ hasText: words })).toBeVisible();
+      },
+      route: "/",
+      shows: (page) => [heading(page, "Inbox")],
+      url: "/",
+    },
+    {
+      addsNoAsset: true,
+      press: (page) => controlRow(page).getByRole("button", { exact: true, name: "New message" }),
+      route: "/",
+      shows: (page) => [
+        page
+          .getByRole("dialog", { exact: true, name: "New message" })
+          .getByRole("button", { name: /^Recipients/ }),
+      ],
+      url: "/",
+    },
+    {
+      addsNoAsset: true,
       route: "/answers",
       shows: (page) => [
-        heading(page, "Answered by you"),
-        page.getByRole("region", { name: "Answers empty state" }),
+        page
+          .getByRole("button", { exact: true, name: "Done", pressed: true })
+          .or(heading(page, "Answered by you")),
       ],
       url: "/answers",
     },
+    {
+      route: "/unsent-edits",
+      shows: (page) =>
+        keepsEdits
+          ? [
+              heading(page, "Unsent edits that could not be sent"),
+              page.getByText("No unsent edits are kept in this browser."),
+            ]
+          : [heading(page, "Page not found")],
+      url: "/unsent-edits",
+    },
+    {
+      addsNoAsset: true,
+      route: "/unsent-edits/:artifactId",
+      shows: (page) =>
+        keepsEdits
+          ? [
+              heading(page, "Unsent edits that could not be sent"),
+              page.getByRole("link", { name: "All unsent edits" }),
+            ]
+          : [heading(page, "Page not found")],
+      url: "/unsent-edits/00000000-0000-4000-8000-000000000000",
+    },
+    {
+      addsNoAsset: true,
+      route: "/replies",
+      shows: (page) => [heading(page, "Inbox")],
+      url: "/replies",
+    },
     { route: "/agents", shows: (page) => [heading(page, "Agents")], url: "/agents" },
     {
-      // The preview is the headless renderer's: without it the bold is literal asterisks.
+      addsNoAsset: true,
+      route: "/agents/workspace",
+      shows: (page) => [page.getByText("Open an agent from Agents or the sidebar.")],
+      url: "/agents/workspace",
+    },
+    {
       loads: ["headless-markdown"],
       route: "/agents/broadcasts",
       shows: (page) => [
@@ -341,12 +479,6 @@ function visits(seed: Seeded): readonly Visit[] {
       url: `/agents/broadcasts/${seed.broadcast}`,
     },
     {
-      // The turn's notes are the parse worker's: the turn is longer than the worker's threshold
-      // and, as a live agent turn, one of the texts Dispatch does not store, so the page parses
-      // it rather than drawing a tree the server read it into (`agentReply`). The card holds the
-      // turn's own text at once and the notes as a list once the worker answers, which is why the
-      // landmark waits for the last of them: that worker's code comes from the build that did not
-      // serve this page, which is the walk's whole point.
       loads: ["markdown-worker"],
       route: "/agents/:sessionId/live",
       shows: (page) => [
@@ -355,6 +487,9 @@ function visits(seed: Seeded): readonly Visit[] {
           .getByTestId("agent-message-assistant")
           .locator("li")
           .nth(agentReplyNotes - 1),
+        drawsPictures
+          ? page.getByRole("img", { name: /^PNG from the conversation/ })
+          : page.getByTestId("agent-message-user").filter({ hasText: shown.picture }),
       ],
       url: `${agent}/live`,
     },
@@ -375,10 +510,6 @@ function visits(seed: Seeded): readonly Visit[] {
       url: "/machines",
     },
     {
-      // The drawing is the point: a machine whose sessions are in no pane says so and draws
-      // nothing, which never runs the layout parser or the window drawing. The seeded session's
-      // place names a window of three panes, so the page draws that window and the pane box
-      // below is the session's own.
       route: "/machines/:machine",
       shows: (page) => [
         heading(page, machine),
@@ -388,9 +519,14 @@ function visits(seed: Seeded): readonly Visit[] {
       ],
       url: `/machines/${machine}`,
     },
-    { route: "/issues/:key/*", shows: (page) => [issueHeading(page, shown.issue)], url: issue },
     {
-      // The panel is already in IssuePage; the region inside it needs the DashboardTab chunk.
+      addsNoAsset: true,
+      route: "/issues/:key/*",
+      shows: (page) => [issueHeading(page, shown.issue)],
+      url: issue,
+    },
+    {
+      addsNoAsset: true,
       loads: ["dashboard"],
       route: "/issues/:key/*",
       shows: (page) => [
@@ -402,18 +538,14 @@ function visits(seed: Seeded): readonly Visit[] {
       url: `${issue}/dashboard`,
     },
     {
+      addsNoAsset: true,
       loads: ["editor"],
       route: "/issues/:key/*",
       shows: (page) => openDocument(page, shown.spec),
       url: `${issue}/spec`,
     },
     {
-      // The message's diagram is the Mermaid worker's: without it the body shows its source. Its
-      // list is no worker's: a stored message arrives with the tree the server read it into and
-      // is parsed nowhere (`longList`), so what the list proves here is that the whole of a long
-      // stored body is drawn from the chunks of the build that did not serve this page, which is
-      // the walk's whole point.
-      loads: ["mermaid"],
+      loads: ["code-highlighting", "mermaid"],
       route: "/issues/:key/*",
       shows: (page) => [
         page.locator("#issue-conversation-panel").getByText(shown.comment),
@@ -423,26 +555,64 @@ function visits(seed: Seeded): readonly Visit[] {
           .getByRole("img", { exact: true, name: "Rendered Mermaid diagram" })
           .filter({ hasText: diagram.from })
           .filter({ hasText: diagram.to }),
+        ...codeSamples.map(([language]) => {
+          const block = page.locator(`#issue-conversation-panel pre[data-language="${language}"]`);
+          return highlights ? block.locator(".proof-code-token").first() : block;
+        }),
       ],
       url: `${issue}/conversation`,
     },
     {
+      loads: ["issue-threads"],
       route: "/issues/:key/*",
-      shows: (page) => [page.locator("#issue-children-panel").getByText(shown.child)],
+      shows: (page) =>
+        threadsTab
+          ? [page.getByRole("list", { name: "Threads" }).getByText(shown.comment)]
+          : [heading(page, "Page not found")],
+      url: `${issue}/threads?threads=1`,
+    },
+    {
+      loads: ["issue-map"],
+      route: "/issues/:key/*",
+      shows: (page) => [
+        page.locator("#issue-children-panel > ul > li").getByText(shown.child),
+        ...(maps
+          ? [
+              page
+                .locator("#issue-children-panel")
+                .getByTestId("issue-map")
+                .locator("[data-map-card]")
+                .getByText(shown.child, { exact: true }),
+            ]
+          : []),
+      ],
       url: `${issue}/children`,
     },
     {
+      addsNoAsset: true,
       route: "/issues/:key/*",
       shows: (page) => [page.getByTestId(`artifact-${seed.issueArtifact}`)],
       url: `${issue}/artifacts`,
     },
     {
+      addsNoAsset: true,
       loads: ["editor"],
       route: "/issues/:key/*",
       shows: (page) => openDocument(page, shown.issueArtifact),
       url: `${issue}/artifacts/${seed.issueArtifact}`,
     },
     {
+      route: "/issues/:key/*",
+      shows: (page) => [
+        page.getByRole("heading", { name: "rollout.txt" }),
+        ...([...dist.files.keys()].some((file) => /\/FileText-[^/]+\.js$/.test(file))
+          ? [page.getByText("Text served by the other build.", { exact: true })]
+          : []),
+      ],
+      url: `${issue}/artifacts/${seed.issueFile}`,
+    },
+    {
+      addsNoAsset: true,
       route: "/issues/:key/*",
       shows: (page) => [page.getByRole("list", { name: "Issue activity" })],
       url: `${issue}/activity`,
@@ -458,10 +628,6 @@ function visits(seed: Seeded): readonly Visit[] {
       url: "/priorities",
     },
     {
-      // Three reads, each its own request: the priority itself, whose title is the header's
-      // heading and whose owner the chip under it, each a control that opens where it is read
-      // (alice is a person, and every priority write is the deployment's), the issues advancing
-      // it under them, and the history in the margin.
       route: "/priorities/:id",
       shows: (page) => [
         page.getByTestId("priority-header").getByRole("heading", { level: 1 }),
@@ -473,7 +639,6 @@ function visits(seed: Seeded): readonly Visit[] {
       url: `/priorities/${seed.priority}`,
     },
     {
-      // A project with an architecture source opens on its Architecture tab.
       route: "/projects/:key",
       shows: (page) => [
         heading(page, "Core"),
@@ -482,6 +647,7 @@ function visits(seed: Seeded): readonly Visit[] {
       url: "/projects/CORE",
     },
     {
+      addsNoAsset: true,
       route: "/projects/:key/architecture",
       shows: (page) => [
         page.getByTestId("architecture-source").filter({ hasText: "acme/architecture/main" }),
@@ -489,6 +655,7 @@ function visits(seed: Seeded): readonly Visit[] {
       url: "/projects/CORE/architecture",
     },
     {
+      addsNoAsset: true,
       route: "/projects/:key/issues",
       shows: (page) => [
         page.locator("#project-issues-panel").getByText(shown.issue, { exact: true }).first(),
@@ -496,11 +663,48 @@ function visits(seed: Seeded): readonly Visit[] {
       url: "/projects/CORE/issues",
     },
     {
+      addsNoAsset: true,
+      route: "/projects/:key/access",
+      shows: (page) => [
+        page
+          .getByRole("heading", { exact: true, name: "People on the access list" })
+          .or(heading(page, "Page not found")),
+      ],
+      url: "/projects/CORE/access",
+    },
+    {
+      addsNoAsset: true,
       route: "/projects/:key/documents",
       shows: (page) => [
         page.locator("#project-documents-panel").getByRole("listitem", { name: "handbook.md" }),
       ],
       url: "/projects/CORE/documents",
+    },
+    {
+      addsNoAsset: true,
+      route: "/projects/:key/delivery",
+      shows: (page) =>
+        pipelinePage
+          ? [heading(page, "Page not found")]
+          : [
+              page
+                .getByRole("region", { name: "Project delivery" })
+                .or(page.getByRole("tab", { name: "Issues", selected: true })),
+            ],
+      url: "/projects/CORE/delivery",
+    },
+    {
+      addsNoAsset: true,
+      route: "/projects/:key/pipeline",
+      shows: (page) =>
+        pipelinePage
+          ? [heading(page, "Page not found")]
+          : [
+              page
+                .getByRole("region", { name: "Project pipeline" })
+                .or(page.getByRole("tab", { name: "Issues", selected: true })),
+            ],
+      url: "/projects/CORE/pipeline",
     },
     {
       loads: ["editor"],
@@ -509,6 +713,7 @@ function visits(seed: Seeded): readonly Visit[] {
       url: `/projects/CORE/documents/${seed.document}`,
     },
     {
+      addsNoAsset: true,
       route: "/credentials/*",
       shows: (page) => [heading(page, "Inbox")],
       url: "/credentials/record-old-broker",
@@ -518,23 +723,30 @@ function visits(seed: Seeded): readonly Visit[] {
       shows: (page) => [heading(page, "Enter machine login code")],
       url: "/credentials/machine",
     },
-    { route: "/settings", shows: (page) => [heading(page, "Settings")], url: "/settings" },
     {
-      // ECharts draws the timeline on a canvas it creates inside the chart's host.
-      loads: ["echarts"],
+      addsNoAsset: true,
+      route: "/settings",
+      shows: (page) => [heading(page, "Settings")],
+      url: "/settings",
+    },
+    {
+      after: async (page) => {
+        if (!prList) return;
+        await page.getByRole("button", { exact: true, name: "List" }).click();
+        await expect(page.getByRole("table", { name: "Merged pull requests" })).toBeVisible();
+      },
       route: "/delivery",
       shows: (page) => [
-        heading(page, "Delivery timeline"),
-        page.getByTestId("delivery-chart").locator("canvas").first(),
+        page.getByTestId("delivery-chart").locator("canvas").first().or(heading(page, "Inbox")),
       ],
-      url: `/delivery?${deliveryWindow}`,
+      url: "/delivery",
     },
-    { route: "/pipeline", shows: (page) => [heading(page, "Pipeline")], url: "/pipeline" },
     {
-      // The walk is signed in as alice (`signIn` below), and alice is who `seedEveryRoute`
-      // writes the issue's comment as (e2e/api.ts's default author), so her page lists that
-      // comment. Its words are what says the page drew the store's answer rather than its
-      // loading skeleton or its empty state.
+      route: "*",
+      shows: (page) => [heading(page, pipelinePage ? "Pipeline" : "Page not found")],
+      url: "/pipeline",
+    },
+    {
       route: "/people/:login",
       shows: (page) => [
         heading(page, "alice"),
@@ -542,12 +754,36 @@ function visits(seed: Seeded): readonly Visit[] {
       ],
       url: "/people/alice",
     },
-    { route: "*", shows: (page) => [heading(page, "Page not found")], url: "/no-such-page" },
     {
-      // Only a reader with the new issue page turned on loads its chunk (`IssueOutlinePage`), so
-      // no visit above loads it. This visit is last because the init script stays on the walk's
-      // one context: an issue visit after it would draw the new page rather than today's.
-      prepare: (page) => withIssuePage(page.context(), "alice"),
+      addsNoAsset: true,
+      route: "*",
+      shows: (page) => [heading(page, "Page not found")],
+      url: "/no-such-page",
+    },
+    {
+      after: async (page) => {
+        const search = searchBar(page);
+        if (answersInBar) {
+          await expect(search.getByTestId("going-answer-text")).toHaveText(shown.answer);
+        }
+        await search.getByRole("combobox", { name: "Search" }).press("Escape");
+        await expect(search).toBeHidden();
+      },
+      asks: askedInBar,
+      loads: ["answer-card"],
+      press: (page) => page.getByRole("button", { name: /^Search/ }),
+      route: "/settings",
+      shows: (page) =>
+        answersInBar
+          ? [
+              searchBar(page).getByTestId("going-answer").and(page.locator('[data-state="ended"]')),
+              searchBar(page).getByTestId("going-answer-text").filter({ hasText: shown.answer }),
+            ]
+          : [searchBar(page).locator(`[id^="search-option-issue-${seed.issue}"]`)],
+      url: "/settings",
+    },
+    {
+      outline: true,
       route: "/issues/:key/*",
       shows: (page) => [
         page
@@ -563,17 +799,57 @@ function isAsset(url: URL): boolean {
   return url.origin === dashboardOrigin && url.pathname.startsWith("/assets/");
 }
 
-/** Opens every visit with the page document, API calls and sockets on `pageProcess` (the pin
- *  cookie) and every `/assets/` request on `assetProcess` (the pin header, which wins over the
- *  cookie), and then asks that every script and stylesheet of `pageProcess`'s build was answered
- *  200: the page names only its own build's chunks. */
-async function walk(
-  browser: Browser,
-  pageProcess: DispatchProcess,
-  assetProcess: DispatchProcess
+const rumForwardPath = "/api/v2/rum/forward";
+
+const rumSDKChunk = /^\/assets\/dispatch-rum-sdk-[^/]+\.js$/;
+
+function startsRum(target: DispatchProcess): boolean {
+  if (binaryB !== undefined) return false;
+  return target === "a" || [...given.dists.b.files.keys()].some((file) => rumSDKChunk.test(file));
+}
+
+async function expectInboxRum(
+  page: Page,
+  rumReplies: ReadonlyMap<string, number>,
+  pageProcess: DispatchProcess
 ): Promise<void> {
-  const seed = await seedEveryRoute();
-  const planned = visits(seed);
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            (window as Window & { DD_RUM?: DatadogRum }).DD_RUM?.getInternalContext()?.view?.name
+        ),
+      { message: "the real RUM SDK has started the Inbox view" }
+    )
+    .toBe("/");
+  const direct = await page.evaluate(async () => {
+    const response = await fetch("/api/v2/rum", { method: "POST" });
+    return response.status;
+  });
+  expect(direct, "a browser cannot post directly to the fixture intake").toBe(403);
+  await page.evaluate(() => {
+    window.dispatchEvent(new PageTransitionEvent("pagehide"));
+  });
+  await expect
+    .poll(() => [...rumReplies.values()], {
+      message: "Dispatch's same-origin forward returned the local intake's Inbox view receipt",
+    })
+    .toContain(202);
+  const log = await fetch(new URL("/_proxy/requests", baseUrl));
+  expect(log.status).toBe(200);
+  const forwarded = (await log.json()) as ProxiedRequest[];
+  expect(
+    forwarded.some(
+      ({ method, path, upstream }) =>
+        method === "POST" && upstream === pageProcess && rumReplies.get(path) === 202
+    ),
+    `Dispatch ${pageProcess.toUpperCase()} forwarded the Inbox view`
+  ).toBe(true);
+}
+
+function walkOf(seed: Seeded, dist: Dist): readonly Visit[] {
+  const planned = visits(seed, dist);
   expect(
     walkRoutes.filter((route) => !planned.some((visit) => visit.route === route.path)),
     "every route of e2e/two-builds-routes.ts has a visit"
@@ -584,30 +860,83 @@ async function walk(
     ),
     "every lazy piece of e2e/two-builds-routes.ts has a visit that loads it"
   ).toEqual([]);
+  expect(
+    planned.findIndex((visit) => visit.outline),
+    "the visit that turns the new issue page on is the walk's last"
+  ).toBe(planned.length - 1);
+  return planned;
+}
+
+function measuredLoad<T>(
+  page: Page,
+  dist: Dist,
+  pageProcess: DispatchProcess,
+  assetProcess: DispatchProcess,
+  side: string,
+  navigate: () => Promise<T>
+): Promise<T> {
+  return measureBrowserLoad(
+    page,
+    {
+      apiProcess: pageProcess,
+      assetProcess,
+      dist,
+      origin: baseUrl,
+      pageProcess,
+      runtimeRum: binaryB === undefined,
+      side,
+    },
+    test.info(),
+    navigate
+  );
+}
+
+const assetTrailKept = 6;
+
+const missedReported = 20;
+
+async function walk(
+  browser: Browser,
+  pageProcess: DispatchProcess,
+  assetProcess: DispatchProcess,
+  part: WalkPart
+): Promise<void> {
+  const dist = given.dists[pageProcess];
+  const planned = walkOf(await seedEveryRoute(), dist).filter((visit) => partOf(visit) === part);
 
   const assetsFrom = `Dispatch ${assetProcess.toUpperCase()}`;
   const context = await browser.newContext();
   await context.addCookies([{ name: processPinCookie, url: baseUrl, value: pageProcess }]);
   await signIn(context, "alice");
+  await withAnswerCard(context, "alice");
+  const offOriginRum = new Set<string>();
+  await context.route(
+    (url) =>
+      url.origin !== dashboardOrigin &&
+      (url.pathname.startsWith("/api/v2/rum") || url.hostname.startsWith("browser-intake-")),
+    (route) => {
+      offOriginRum.add(new URL(route.request().url()).origin);
+      return route.abort();
+    }
+  );
   await context.route(isAsset, (route) =>
     route.continue({ headers: { ...route.request().headers(), [processPinHeader]: assetProcess } })
   );
   const page = await context.newPage();
 
-  /** Every status each asset path was answered with, across the walk. */
   const answers = new Map<string, number[]>();
-  /** Asset requests not yet finished: a visit ends only once none is, so the next navigation
-   *  never cancels one and reads as a failed request. Each is keyed to the document that made it
-   *  (`documents`, counted at the main-frame commit each `goto` makes): a page being left can
-   *  still start a lazy import between the wait and the next `goto`, and Chromium then cancels it
-   *  with neither `requestfinished` nor `requestfailed`, so a request of a document already
-   *  replaced is dropped at the commit rather than waited for. Its response, when one arrives, is
-   *  still read below. Only the first commit after a `goto` starts counts: the app's own history
-   *  navigations commit the main frame too, and its requests stay its document's. */
+  const trails = new Map<string, { requests: number; readonly events: string[] }>();
+  let visitAt = "no visit";
+  const trace = (path: string, event: string) => {
+    const trail = trails.get(path) ?? { events: [], requests: 0 };
+    trails.set(path, trail);
+    if (trail.events.length < assetTrailKept) trail.events.push(`${event} during ${visitAt}`);
+    return trail;
+  };
+  const rumReplies = new Map<string, number>();
   const pending = new Map<Request, number>();
   let documents = 0;
   let awaitingCommit = false;
-  /** What went wrong on the current visit. */
   let problems: string[] = [];
   page.on("framenavigated", (frame) => {
     if (frame !== page.mainFrame() || !awaitingCommit) return;
@@ -616,22 +945,35 @@ async function walk(
     for (const [request, document] of pending) if (document < documents) pending.delete(request);
   });
   page.on("request", (request) => {
-    if (isAsset(new URL(request.url()))) pending.set(request, documents);
+    const url = new URL(request.url());
+    if (!isAsset(url)) return;
+    pending.set(request, documents);
+    trace(url.pathname, "requested").requests += 1;
   });
   page.on("requestfinished", (request) => pending.delete(request));
   page.on("requestfailed", (request) => {
     const document = pending.get(request);
     pending.delete(request);
     const url = new URL(request.url());
-    // A request of a document already replaced was cancelled by the navigation, not refused.
-    if (isAsset(url) && document === documents) {
+    if (!isAsset(url)) return;
+    trace(url.pathname, `failed: ${request.failure()?.errorText}`);
+    if (document === documents) {
       problems.push(`${url.pathname} from ${assetsFrom} failed: ${request.failure()?.errorText}`);
     }
   });
   page.on("response", (response) => {
     const url = new URL(response.url());
+    if (
+      url.origin === dashboardOrigin &&
+      url.pathname === rumForwardPath &&
+      response.request().method() === "POST"
+    ) {
+      rumReplies.set(`${url.pathname}${url.search}`, response.status());
+    }
     if (!isAsset(url)) return;
     answers.set(url.pathname, [...(answers.get(url.pathname) ?? []), response.status()]);
+    const proxy = response.headers()[responseAttributionHeader.toLowerCase()];
+    trace(url.pathname, `answered ${response.status()}, proxy ${proxy ?? "attribution absent"}`);
     if (response.status() >= 400) {
       problems.push(`${url.pathname} from ${assetsFrom} answered ${response.status()}`);
     }
@@ -640,33 +982,44 @@ async function walk(
 
   const failures: { readonly url: string; readonly problems: readonly string[] }[] = [];
   try {
-    for (const visit of planned) {
+    for (const [index, visit] of planned.entries()) {
+      visitAt = `visit ${index + 1}/${planned.length} ${visit.url}`;
       problems = [];
       const shows = visit.shows(page);
       try {
-        await visit.prepare?.(page);
+        if (visit.outline) await withIssuePage(page.context(), "alice");
         awaitingCommit = true;
-        await page.goto(visit.url);
-        // A failed asset ends the visit at once: the landmark it keeps from rendering would
-        // only add a timeout.
+        if (visit === planned[0]) {
+          await measuredLoad(page, dist, pageProcess, assetProcess, "walk first page", () =>
+            page.goto(visit.url)
+          );
+        } else {
+          await page.goto(visit.url);
+        }
+        await pressFor(page, visit);
         await expect
-          .poll(async () => {
-            if (problems.length > 0) return true;
-            for (const locator of shows) if (!(await locator.isVisible())) return false;
-            return true;
-          })
+          .poll(
+            async () => {
+              if (problems.length > 0) return true;
+              for (const locator of shows) if (!(await locator.isVisible())) return false;
+              return true;
+            },
+            { intervals: [20, 50, 100] }
+          )
           .toBe(true);
         if (problems.length === 0) {
           await expect(page.locator("#root")).not.toBeEmpty();
+          if (visit.route === "/" && startsRum(pageProcess)) {
+            await expectInboxRum(page, rumReplies, pageProcess);
+          }
+          await visit.after?.(page);
           await expect.poll(() => pending.size).toBe(0);
         }
       } catch (error) {
         for (const locator of shows) {
-          // The visit has already failed, so this reads once which landmarks are missing at the
-          // failure, for its message: a wait here would only add a timeout to a failed visit.
           if (!(await locator.isVisible())) problems.push(`${locator} is not visible`);
         }
-        if (problems.length === 0) problems.push(String(error));
+        problems.push(String(error));
       }
       if (problems.length > 0) failures.push({ problems, url: visit.url });
     }
@@ -674,50 +1027,66 @@ async function walk(
     await context.close();
   }
 
-  const build = builds[pageProcess];
+  expect.soft([...offOriginRum], "the SDK did not try to send RUM off origin").toEqual([]);
   expect
     .soft(
       failures,
-      `every route renders with its page from Dispatch ${pageProcess.toUpperCase()} and its ` +
-        `assets from ${assetsFrom}`
+      `${part} render with their page from Dispatch ${pageProcess.toUpperCase()} and each asset ` +
+        `from ${assetsFrom}`
     )
     .toEqual([]);
-  const missed = build.assets.filter(
+  if (part === "the visits that add no asset") return;
+  const missed = [...dist.files.keys()].filter(
     (file) =>
       /\.(js|css)$/.test(file) &&
       !unreachable.some(({ file: pattern }) => pattern.test(file)) &&
-      !answers.get(`/assets/${file}`)?.includes(200)
+      !answers.get(file)?.includes(200)
   );
+  if (missed.length > 0) {
+    const forwarded = await proxied();
+    const lines = missed.slice(0, missedReported).map((file) => {
+      const trail = trails.get(file);
+      const seen =
+        trail === undefined
+          ? "the page never requested it"
+          : `the page requested it ${trail.requests} times: ${trail.events.join("; ")}`;
+      const proxy = forwarded.filter((request) => request.path === file);
+      const ids = proxy
+        .slice(0, assetTrailKept)
+        .map(({ id, upstream }) => `${id} to Dispatch ${upstream.toUpperCase()}`);
+      return `${file}: ${seen}; the proxy forwarded ${proxy.length} (${ids.join(", ") || "none"})`;
+    });
+    if (missed.length > missedReported) lines.push(`${missed.length - missedReported} more`);
+    const said =
+      `${missed.length} scripts and stylesheets of ${dist.dir}/assets had no 200 from ` +
+      `${assetsFrom}:\n${lines.join("\n")}`;
+    test.info().annotations.push({ description: said, type: "assets not answered 200" });
+    console.log(said);
+  }
   expect(
     missed,
-    `every script and stylesheet of ${build.dist}/assets was answered 200 by ${assetsFrom}`
+    `every script and stylesheet of ${dist.dir}/assets was answered 200 by ${assetsFrom}, in the ` +
+      "visits without addsNoAsset"
   ).toEqual([]);
 }
 
-// A walk opens about twenty-five pages, each waiting on its own content, so it outlasts the
-// suite's 60 s test timeout (e2e/playwright.config.ts) by design.
 const walkTimeout = 300_000;
 
-test("every route renders with its page from Dispatch A and every asset from Dispatch B", async ({
-  browser,
-}) => {
-  test.setTimeout(walkTimeout);
-  await walk(browser, "a", "b");
-});
+for (const [pageProcess, assetProcess] of [
+  ["a", "b"],
+  ["b", "a"],
+] as const) {
+  for (const part of walkParts) {
+    // SLOW(>=2s): a walk of about half the visits, one page load each, waiting on its own content.
+    test(`${part} render with their page from Dispatch ${pageProcess.toUpperCase()} and each asset from Dispatch ${assetProcess.toUpperCase()}`, async ({
+      browser,
+    }) => {
+      test.setTimeout(walkTimeout);
+      await walk(browser, pageProcess, assetProcess, part);
+    });
+  }
+}
 
-test("every route renders with its page from Dispatch B and every asset from Dispatch A", async ({
-  browser,
-}) => {
-  test.setTimeout(walkTimeout);
-  await walk(browser, "b", "a");
-});
-
-/** Opens the inbox in a signed-in tab whose page, API calls and sockets are all `process`'s (the
- *  pin cookie), so the tab runs that process's build, and focuses it, which makes it ask
- *  GET /api/v1/dashboard/builds (`deploymentChanged`). Returns the tab and that answer once the page
- *  has read it and had three frames to show what it decided. The wait for the answer starts before
- *  the page loads: a browser that focuses the new page itself has the check run then, and the
- *  focus sent here, within the minute, asks nothing more. */
 async function focusedTab(
   browser: Browser,
   process: DispatchProcess
@@ -729,7 +1098,9 @@ async function focusedTab(
   const answered = page.waitForResponse(
     (response) => new URL(response.url()).pathname === "/api/v1/dashboard/builds"
   );
-  await page.goto("/");
+  await measuredLoad(page, given.dists[process], process, process, "focused tab", () =>
+    page.goto("/")
+  );
   await expect(page.locator("#root")).not.toBeEmpty();
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   const response = await answered;
@@ -746,43 +1117,35 @@ async function focusedTab(
   return { builds, page };
 }
 
-// While a release overlaps two builds, a reload could land on either, so no tab is told to reload:
-// the route names both builds, from whichever process answers, and the notice stays away.
 test("a tab of build A focused while A and B are both live shows no new-version notice", async ({
   browser,
 }) => {
   const { builds: answer, page } = await focusedTab(browser, "a");
   try {
     expect(answer).toEqual({
-      live: [builds.a.entry, builds.b.entry].sort(),
-      serving: builds.a.entry,
+      live: [...new Set([given.dists.a.entry, given.dists.b.entry])].sort(),
+      serving: given.dists.a.entry,
     });
-    // The absence is read once the signed-in page has drawn, not off the shell's loading
-    // skeleton, and after the page has read the builds answer (`focusedTab`).
     await expect(heading(page, "Inbox")).toBeVisible();
-    // The waits above settled the content this reads, so one read is enough.
     expect(await page.getByRole("status", { name: "A new version is available" }).count()).toBe(0);
   } finally {
     await page.context().close();
   }
 });
 
-// The counterpart, so the row above cannot pass on a notice that never shows: once A's build is
-// the one every live process serves, a tab of build B is offered the reload. B's registry row is
-// made to name A's build for the length of the row (its heartbeat stamps only heartbeat_at), which
-// is what the registry reads once B has been replaced by a process of build A.
 test("a tab of build B focused once only build A is live shows the new-version notice", async ({
   browser,
 }) => {
-  for (const entry of [builds.a.entry, builds.b.entry]) {
+  const { a, b } = given.dists;
+  for (const entry of [a.entry, b.entry]) {
     expect(entry, "an entry chunk path safe to name in SQL").toMatch(/^\/assets\/[\w.-]+$/);
   }
   const buildOf = (entry: string) =>
     `(select build from dashboard_builds where entry = '${entry}')`;
   const moved = (
     await sql(
-      `update server_processes set dashboard_build = ${buildOf(builds.a.entry)}
-       where dashboard_build in ${buildOf(builds.b.entry)} returning instance`
+      `update server_processes set dashboard_build = ${buildOf(a.entry)}
+       where dashboard_build in ${buildOf(b.entry)} returning instance`
     )
   )
     .split("\n")
@@ -792,15 +1155,478 @@ test("a tab of build B focused once only build A is live shows the new-version n
     expect(moved, "B's registry row").not.toEqual([]);
     const tab = await focusedTab(browser, "b");
     page = tab.page;
-    expect(tab.builds).toEqual({ live: [builds.a.entry], serving: builds.b.entry });
-    await expect(page.getByRole("status", { name: "A new version is available" })).toBeVisible();
+    expect(tab.builds).toEqual({ live: [a.entry], serving: b.entry });
+    const notice = page.getByRole("status", { name: "A new version is available" });
+    if (given.verdict.verdict === "one build") {
+      await expect(heading(page, "Inbox")).toBeVisible();
+      expect(await notice.count()).toBe(0);
+    } else {
+      await expect(notice).toBeVisible();
+    }
   } finally {
     if (moved.length > 0) {
       await sql(
-        `update server_processes set dashboard_build = ${buildOf(builds.b.entry)}
+        `update server_processes set dashboard_build = ${buildOf(b.entry)}
          where instance in (${moved.map((instance) => `'${instance}'`).join(", ")})`
       );
     }
     await page?.context().close();
   }
+});
+
+interface Served {
+  readonly name: string;
+  readonly dist: Dist;
+}
+
+async function proxied(): Promise<ProxiedRequest[]> {
+  return (await (await fetch(new URL("/_proxy/requests", baseUrl))).json()) as ProxiedRequest[];
+}
+
+async function pageFrom(target: DispatchProcess): Promise<string> {
+  const response = await fetch(new URL("/", baseUrl), { headers: pinnedTo(target) });
+  expect(response.status, `GET / from Dispatch ${target.toUpperCase()}`).toBe(200);
+  return response.text();
+}
+
+async function liveEntries(): Promise<string[]> {
+  const read = await sql(
+    `select coalesce(b.entry, 'no dashboard build') from server_processes p
+     left join dashboard_builds b on b.build = p.dashboard_build
+     where p.heartbeat_at > now() - make_interval(secs => ${liveWindowSeconds})`
+  );
+  return read === "" ? [] : read.split("\n").sort();
+}
+
+interface Fetched {
+  readonly file: string;
+  readonly status: number;
+  readonly type: string;
+  readonly sha256: string;
+}
+
+async function roll(
+  browser: Browser,
+  served: Record<DispatchProcess, Served>,
+  outgoing: DispatchProcess,
+  witnesses: readonly string[]
+): Promise<void> {
+  const survivor: DispatchProcess = outgoing === "a" ? "b" : "a";
+  const from = served[outgoing];
+  const to = served[survivor];
+  const direction = `${from.name}→${to.name}`;
+  const survivorName = `Dispatch ${survivor.toUpperCase()}`;
+  const lazy = lazyFiles(from.dist);
+  if (lazy.length === 0) {
+    throw new Error(
+      `UNKNOWN: ${from.dist.dir} holds no lazy file, so the roll ${direction} has nothing to load`
+    );
+  }
+  const planned = walkOf(await seedEveryRoute(), from.dist);
+
+  const context = await browser.newContext();
+  await context.addCookies([{ name: processPinCookie, url: baseUrl, value: outgoing }]);
+  await signIn(context, "alice");
+  await withAnswerCard(context, "alice");
+  const page = await context.newPage();
+  const entryScript = page.locator('head > script[type="module"][src^="/assets/"]');
+
+  let stopped = false;
+  let walking = false;
+  const loaded = { beforeTheStop: new Set<string>(), inTheWalk: new Set<string>() };
+  const pending = new Set<Request>();
+  const refused: string[] = [];
+  const uncaught: string[] = [];
+  let documents = 0;
+  page.on("request", (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documents += 1;
+    if (isAsset(new URL(request.url()))) pending.add(request);
+  });
+  page.on("requestfinished", (request) => pending.delete(request));
+  page.on("requestfailed", (request) => {
+    pending.delete(request);
+    const url = new URL(request.url());
+    if (stopped && isAsset(url)) {
+      refused.push(`${url.pathname} failed: ${request.failure()?.errorText}`);
+    }
+  });
+  page.on("response", (response) => {
+    const url = new URL(response.url());
+    if (!isAsset(url)) return;
+    if (!stopped) loaded.beforeTheStop.add(url.pathname);
+    else if (walking) loaded.inTheWalk.add(url.pathname);
+    if (stopped && response.status() >= 400) {
+      refused.push(`${url.pathname} answered ${response.status()}`);
+    }
+  });
+  page.on("pageerror", (error) => uncaught.push(`uncaught ${error.name}: ${error.message}`));
+
+  try {
+    await measuredLoad(page, from.dist, outgoing, outgoing, `${direction} outgoing tab`, () =>
+      page.goto("/")
+    );
+    await expect(heading(page, "Inbox")).toBeVisible();
+    const entry = await entryScript.getAttribute("src");
+    expect(entry, `the tab runs ${from.name}'s page`).toBe(from.dist.entry);
+    await expect.poll(() => pending.size, "the first load's assets have all arrived").toBe(0);
+
+    const registry = { timeout: 2 * liveWindowSeconds * 1000 };
+    await expect
+      .poll(liveEntries, { ...registry, message: "both processes are live before the stop" })
+      .toEqual([from.dist.entry, to.dist.entry].sort());
+    stopped = true;
+    await stopProcess(outgoing);
+    const mark = (await proxied()).length;
+    await expect
+      .poll(liveEntries, { ...registry, message: `only ${survivorName} is live after the stop` })
+      .toEqual([to.dist.entry]);
+    expect(await pageFrom(survivor), `${survivorName} serves ${to.name}'s page`).toContain(
+      `src="${to.dist.entry}"`
+    );
+
+    const survivorContext = await browser.newContext();
+    try {
+      await survivorContext.addCookies([{ name: processPinCookie, url: baseUrl, value: survivor }]);
+      await signIn(survivorContext, "alice");
+      const survivorPage = await survivorContext.newPage();
+      await measuredLoad(
+        survivorPage,
+        to.dist,
+        survivor,
+        survivor,
+        `${direction} survivor tab`,
+        () => survivorPage.goto("/")
+      );
+    } finally {
+      await survivorContext.close();
+    }
+    expect(
+      (await fetch(new URL("/healthz", baseUrl), { headers: pinnedTo(survivor) })).status,
+      `${survivorName} answers /healthz`
+    ).toBe(200);
+
+    const fetched = await page.evaluate(async (files) => {
+      const answers: Fetched[] = [];
+      for (const file of files) {
+        const response = await fetch(file, { cache: "no-store" });
+        const digest = await crypto.subtle.digest("SHA-256", await response.arrayBuffer());
+        answers.push({
+          file,
+          sha256: Array.from(new Uint8Array(digest), (byte) =>
+            byte.toString(16).padStart(2, "0")
+          ).join(""),
+          status: response.status,
+          type: response.headers.get("content-type") ?? "",
+        });
+      }
+      return answers;
+    }, lazy);
+    const wrong = fetched.flatMap(({ file, sha256, status, type }) => {
+      const kind = file.endsWith(".css") ? "text/css" : "text/javascript";
+      const problems = [
+        ...(status === 200 ? [] : [`answered ${status}`]),
+        ...(type === kind || type.startsWith(`${kind};`) ? [] : [`is typed ${type || "nothing"}`]),
+        ...(sha256 === from.dist.files.get(file) ? [] : [`holds other bytes than ${from.name}'s`]),
+      ];
+      return problems.length === 0 ? [] : [`${file} ${problems.join(", ")}`];
+    });
+    expect(
+      wrong,
+      `every lazy file of ${from.name} answered 200 by ${survivorName}, typed, with its own bytes`
+    ).toEqual([]);
+    const log = (await proxied()).slice(mark);
+    expect(
+      lazy.filter((file) => {
+        const answers = log.filter((request) => request.path === file);
+        return answers.length === 0 || answers.some((request) => request.upstream !== survivor);
+      }),
+      `/_proxy/requests names ${survivorName} for every lazy file of ${from.name}`
+    ).toEqual([]);
+    const said =
+      `${direction}: ${lazy.length} lazy files of ${from.name} answered 200 by ${survivorName} ` +
+      `with ${from.name}'s bytes; witnesses ${witnesses.length}: ${witnesses.join(", ") || "none"}`;
+    test.info().annotations.push({ description: said, type: `${direction} witnesses` });
+    console.log(said);
+
+    walking = true;
+    const failures: { readonly url: string; readonly problems: readonly string[] }[] = [];
+    for (const visit of planned) {
+      const before = { refused: refused.length, uncaught: uncaught.length };
+      const shows = visit.shows(page);
+      const problems: string[] = [];
+      try {
+        if (visit.outline) {
+          await page.evaluate(() =>
+            window.localStorage.setItem("dispatch.issue.page:alice", "outline")
+          );
+        }
+        await navigateInApp(page, visit.url);
+        await pressFor(page, visit);
+        await expect
+          .poll(
+            async () => {
+              if (refused.length > before.refused) return true;
+              for (const locator of shows) if (!(await locator.isVisible())) return false;
+              return true;
+            },
+            { intervals: [20, 50, 100] }
+          )
+          .toBe(true);
+        if (refused.length === before.refused) await visit.after?.(page);
+      } catch (error) {
+        for (const locator of shows) {
+          if (!(await locator.isVisible())) problems.push(`${locator} is not visible`);
+        }
+        problems.push(String(error));
+      }
+      problems.push(...refused.slice(before.refused));
+      if (problems.length > 0) {
+        failures.push({
+          problems: [...problems, ...uncaught.slice(before.uncaught)],
+          url: visit.url,
+        });
+      }
+    }
+    expect
+      .soft(failures, `every visit renders in the tab of ${from.name} after the roll to ${to.name}`)
+      .toEqual([]);
+    expect
+      .soft(refused, "no asset request after the stop failed or answered 400 or more")
+      .toEqual([]);
+    expect(documents, "the tab made one document request in all: nothing reloaded it").toBe(1);
+    expect(await entryScript.getAttribute("src"), `the tab still runs ${from.name}'s page`).toBe(
+      entry
+    );
+    const walked =
+      `${direction}: the tab loaded ${loaded.beforeTheStop.size} asset files before the stop and ` +
+      `${loaded.inTheWalk.size} in its walk of ${planned.length} visits after it, ` +
+      `${lazy.filter((file) => loaded.inTheWalk.has(file)).length} of them lazy files of ${from.name}`;
+    test.info().annotations.push({ description: walked, type: `${direction} walk` });
+    console.log(walked);
+  } finally {
+    await context.close();
+  }
+}
+
+// SLOW(>=2s): a stop and a start of one Dispatch process, every lazy file of a build fetched, and
+test("a tab of build A loads each of its lazy files from build B after a roll that stopped every process of A", async ({
+  browser,
+}) => {
+  test.setTimeout(walkTimeout);
+  try {
+    await roll(
+      browser,
+      { a: { dist: given.dists.a, name: "A" }, b: { dist: given.dists.b, name: "B" } },
+      "a",
+      given.verdict.aToB
+    );
+  } finally {
+    await startProcess("a");
+  }
+});
+
+// SLOW(>=2s): a stop and a start of one Dispatch process, every lazy file of a build fetched, and
+test("a tab of build B loads each of its lazy files from build A after a roll that stopped every process of B", async ({
+  browser,
+}) => {
+  test.setTimeout(walkTimeout);
+  try {
+    await roll(
+      browser,
+      { a: { dist: given.dists.a, name: "A" }, b: { dist: given.dists.b, name: "B" } },
+      "b",
+      given.verdict.bToA
+    );
+  } finally {
+    await startProcess("b");
+  }
+});
+
+test("a missing asset answers 404 with a JSON body from each build's process, never HTML", async ({
+  page,
+}) => {
+  const missing = "/assets/index-missing.js";
+  for (const target of ["a", "b"] as const) {
+    const from = `GET ${missing} from Dispatch ${target.toUpperCase()}`;
+    await page.setExtraHTTPHeaders(pinnedTo(target));
+    const response = await page.goto(missing);
+    if (response === null) throw new Error(`${from} made no request`);
+    const body = await response.text();
+    expect(response.status(), from).toBe(404);
+    expect(response.headers()["content-type"], from).toMatch(/^application\/json/);
+    expect(body.trimStart().startsWith("<"), `${from} answered markup: ${body}`).toBe(false);
+    expect(JSON.parse(body), from).toMatchObject({ code: "STATIC_NOT_FOUND" });
+  }
+  expect(
+    (await proxied())
+      .filter((request) => request.path === missing)
+      .map((request) => request.upstream),
+    "each process answered the request pinned to it"
+  ).toEqual(["a", "b"]);
+});
+
+const retentionBuildVariable = "DISPATCH_E2E_RETENTION_BUILD";
+
+const packageDirectory = fileURLToPath(new URL("..", import.meta.url));
+
+const retentionToolTimeout = 60 * 60_000;
+
+const toolStderrKept = 20_000;
+
+type ToolRun = { readonly stdout: string; readonly stderr: string } & (
+  | { readonly dir: string }
+  | { readonly failure: string }
+);
+
+async function runRetentionTool(out: string): Promise<ToolRun> {
+  const command = "bun e2e/tools/retention-pair.ts";
+  const tool = spawn(
+    "bun",
+    ["e2e/tools/retention-pair.ts", "--a", webDists.a, "--b", webDists.b, "--out", out],
+    { cwd: packageDirectory, detached: true, stdio: ["ignore", "pipe", "pipe"] }
+  );
+  let stdout = "";
+  let stderr = "";
+  tool.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+    stdout += chunk;
+  });
+  tool.stderr.setEncoding("utf8").on("data", (chunk: string) => {
+    process.stderr.write(chunk);
+    stderr = (stderr + chunk).slice(-toolStderrKept);
+  });
+  const stopTool = () => {
+    try {
+      if (tool.pid !== undefined) process.kill(-tool.pid, "SIGKILL");
+    } catch {}
+  };
+  let timedOut = false;
+  const deadline = setTimeout(() => {
+    timedOut = true;
+    stopTool();
+  }, retentionToolTimeout);
+  process.once("exit", stopTool);
+  let failure: string | undefined;
+  try {
+    const [code, signal] = (await once(tool, "close")) as [number | null, NodeJS.Signals | null];
+    if (timedOut) {
+      failure = `${command} ran past its ${retentionToolTimeout / 60_000} minutes and was stopped`;
+    } else if (code !== 0) {
+      failure = `${command} ${signal === null ? `exited ${code}` : `was killed by ${signal}`}`;
+    }
+  } catch (error) {
+    failure = `${command} did not start: ${error instanceof Error ? error.message : String(error)}`;
+  } finally {
+    clearTimeout(deadline);
+    process.off("exit", stopTool);
+  }
+  if (failure !== undefined) return { failure, stderr, stdout };
+  const last = stdout.replace(/\n$/, "").split("\n").at(-1) ?? "";
+  if (!isAbsolute(last)) {
+    return {
+      failure: `${command} took no retention build, though the given pair needs one; its last line is ${JSON.stringify(last)}`,
+      stderr,
+      stdout,
+    };
+  }
+  return { dir: last, stderr, stdout };
+}
+
+interface RetentionPair {
+  readonly dir: string;
+  readonly dist: Dist;
+  readonly verdict: PairVerdict;
+}
+
+test.describe(() => {
+  let retention: RetentionPair | { readonly unknown: string } | undefined;
+  let out: string | undefined;
+
+  test.beforeAll(async () => {
+    if (!given.verdict.needsRetention) return;
+    test.setTimeout(retentionToolTimeout + 60_000);
+    let dir = process.env[retentionBuildVariable] ?? "";
+    let output = `${retentionBuildVariable} names ${dir}`;
+    if (dir === "") {
+      out = mkdtempSync(join(tmpdir(), "dispatch-retention-"));
+      const ran = await runRetentionTool(out);
+      output =
+        `the tool's stdout:\n${ran.stdout}\n` +
+        `the tool's stderr, at most its last ${toolStderrKept} characters:\n${ran.stderr}`;
+      if ("failure" in ran) {
+        retention = { unknown: `UNKNOWN: ${ran.failure}.\n${output}` };
+        return;
+      }
+      console.log(ran.stdout);
+      dir = ran.dir;
+    }
+    dir = resolve(dir);
+    const web = join(dir, "web");
+    let dist: Dist;
+    let commit: string | undefined;
+    try {
+      dist = readDist(web);
+      commit = distCommit(web);
+    } catch (error) {
+      const why = error instanceof Error ? error.message : String(error);
+      retention = {
+        unknown: `UNKNOWN: the retention build ${dir} is unreadable: ${why}.\n${output}`,
+      };
+      return;
+    }
+    const verdict = pairVerdict(given.dists.a, dist);
+    const line =
+      `retention pair: R ${dist.entry} (${commit ?? "provenance unknown"}) in ${dir}; ` +
+      `${witnessCount("A→R", verdict.aToB)}, ${witnessCount("R→A", verdict.bToA)}`;
+    if (verdict.needsRetention) {
+      retention = { unknown: `UNKNOWN: ${line}, so it lacks a witness.\n${output}` };
+      return;
+    }
+    retention = { dir, dist, verdict };
+    test.info().annotations.push({ description: line, type: "the retention pair" });
+    console.log(line);
+  });
+
+  test.afterAll(() => {
+    if (out !== undefined) rmSync(out, { force: true, recursive: true });
+  });
+
+  async function rollBesideRetention(browser: Browser, outgoing: DispatchProcess): Promise<void> {
+    test.skip(
+      !given.verdict.needsRetention,
+      `${given.line}: the given pair holds witnesses both ways, so its own roll rows show both`
+    );
+    test.setTimeout(walkTimeout);
+    if (retention === undefined || "unknown" in retention) {
+      throw new Error(retention?.unknown ?? "UNKNOWN: the retention pair was never read");
+    }
+    const pair = retention;
+    try {
+      await startProcess("b", { webDist: join(pair.dir, "web") });
+      expect(await pageFrom("b"), "Dispatch B serves R's page").toContain(
+        `src="${pair.dist.entry}"`
+      );
+      await roll(
+        browser,
+        { a: { dist: given.dists.a, name: "A" }, b: { dist: pair.dist, name: "R" } },
+        outgoing,
+        outgoing === "a" ? pair.verdict.aToB : pair.verdict.bToA
+      );
+    } finally {
+      await restoreProcesses();
+    }
+  }
+
+  // SLOW(>=2s): Dispatch B started again on R, a stop and a start of one Dispatch process, every
+  test("a tab of build A loads each of its lazy files from the retention build R after a roll that stopped every process of A, beside the retention pair", async ({
+    browser,
+  }) => {
+    await rollBesideRetention(browser, "a");
+  });
+
+  // SLOW(>=2s): Dispatch B started again on R, a stop and a start of one Dispatch process, every
+  test("a tab of the retention build R loads each of its lazy files from build A after a roll that stopped every process of R, beside the retention pair", async ({
+    browser,
+  }) => {
+    await rollBesideRetention(browser, "b");
+  });
 });

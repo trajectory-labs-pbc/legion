@@ -8,11 +8,6 @@ import (
 	"github.com/reearth/ygo/crdt"
 )
 
-// Go-authored bytes read back as the tree, and the browser editor loads them as the node it would
-// author the tree as, schema defaults applied, but for the null attributes whose default is not
-// null: a table cell with no alignment holds "none", since that editor gives an absent alignment
-// the default, left, and writes it back when the cell is edited, and a code block with no
-// language and an image with no title hold "", that editor's own default.
 func TestUpdateFromEmptyEqualsAuthoredByBrowser(t *testing.T) {
 	t.Parallel()
 	for _, fx := range loadFixtures(t) {
@@ -49,28 +44,65 @@ func TestUpdateFromEmptyEqualsAuthoredByBrowser(t *testing.T) {
 	}
 }
 
-// asTheLiveDocumentHoldsIt is doc with each table cell's null alignment written "none", and each
-// code block's null language and image's null title "".
+func TestNewBlocksKeepOnlyTheirOwnAttributes(t *testing.T) {
+	t.Parallel()
+	want := &Node{Type: "doc", Children: []*Node{
+		{Type: "heading", Attrs: Attrs{Core: HeadingAttrs{Level: Some(float64(2))}}, Children: []*Node{{Type: "text", Text: "Heading"}}},
+		{Type: "paragraph", Children: []*Node{{Type: "text", Text: "Outside"}}},
+		{Type: "blockquote", Children: []*Node{
+			{Type: "code_block", Attrs: Attrs{Core: CodeBlockAttrs{Language: Some("go")}}, Children: []*Node{{Type: "text", Text: "code"}}},
+			{Type: "paragraph", Children: []*Node{{Type: "text", Text: "Inside"}}},
+		}},
+	}}
+	doc := crdt.New(crdt.WithClientID(1))
+	fragment := doc.GetXmlFragment("prosemirror")
+	if err := doc.TransactE(func(txn *crdt.Transaction) error { return Update(txn, fragment, want) }); err != nil {
+		t.Fatal(err)
+	}
+	children := fragment.Children()
+	heading := children[0].(*crdt.YXmlElement)
+	paragraph := children[1].(*crdt.YXmlElement)
+	quote := children[2].(*crdt.YXmlElement)
+	nested := quote.Children()
+	code := nested[0].(*crdt.YXmlElement)
+	inside := nested[1].(*crdt.YXmlElement)
+	if level, ok := heading.GetAttribute("level"); !ok || level != "2" {
+		t.Fatalf("heading level = %v (held %t), want 2", level, ok)
+	}
+	if language, ok := code.GetAttributeValue("language"); !ok || language != "go" {
+		t.Fatalf("code language = %v (held %t), want go", language, ok)
+	}
+	for _, row := range []struct {
+		element *crdt.YXmlElement
+		key     string
+	}{
+		{paragraph, "level"},
+		{quote, "level"},
+		{code, "level"},
+		{inside, "level"},
+		{inside, "language"},
+	} {
+		if value, ok := row.element.GetAttributeValue(row.key); ok {
+			t.Errorf("%s inherited %s = %v from another block", row.element.NodeName, row.key, value)
+		}
+	}
+}
+
 func asTheLiveDocumentHoldsIt(doc *Node) *Node {
 	out := *doc
-	set := func(name string, value any) {
-		if doc.Attrs[name] != nil {
-			return
-		}
-		attrs := Attrs{}
-		for key, current := range out.Attrs {
-			attrs[key] = current
-		}
-		attrs[name] = value
-		out.Attrs = attrs
-	}
 	switch doc.Type {
 	case "table_cell", "table_header":
-		set("alignment", "none")
+		core := attrsOf[TableCellAttrs](doc.Attrs.Core)
+		core.Alignment = Some(core.Alignment.Or("none"))
+		out.Attrs.Core = core
 	case "code_block":
-		set("language", "")
+		core := attrsOf[CodeBlockAttrs](doc.Attrs.Core)
+		core.Language = Some(core.Language.Or(""))
+		out.Attrs.Core = core
 	case "image":
-		set("title", "")
+		core := attrsOf[ImageAttrs](doc.Attrs.Core)
+		core.Title = Some(core.Title.Or(""))
+		out.Attrs.Core = core
 	}
 	out.Children = make([]*Node, len(doc.Children))
 	for index, child := range doc.Children {
@@ -185,13 +217,6 @@ func hasMark(node *Node, markType string) bool {
 	return false
 }
 
-// Every null attribute Go writes into the live document survives the browser editor: loaded as its
-// sync plugin loads it, with a header cell, a body cell and a code block typed into and an image's
-// alt text edited, written back as that plugin writes them, the document reads back with each
-// attribute as written. The plugin writes an edited node back with the attributes the editor
-// holds, schema defaults included: an unaligned column comes back left unless the live document
-// holds "none", and a code block with no language and an image with no title come back holding ""
-// unless the read gives "" back as null (liveNulls).
 func TestNullAttributesSurviveABrowserEdit(t *testing.T) {
 	t.Parallel()
 	written, err := ParseWithBlockIDs("| a | b | c |\n| --- | :---: | ---: |\n| d | e | f |\n\n```\ncode\n```\n\n![alt](src.png) tail\n", counterBlockIDs())
@@ -223,24 +248,23 @@ func TestNullAttributesSurviveABrowserEdit(t *testing.T) {
 	if want := "| ax | b | c |\n| --- | :---: | ---: |\n| dy | e | f |\n\n```\ncodez\n```\n\n![alt2](src.png) tail\n"; markdown != want {
 		t.Fatalf("after the browser editor's edits, the document renders %q, want %q", markdown, want)
 	}
-	for _, attr := range []struct{ node, name string }{{"code_block", "language"}, {"image", "title"}} {
+	for _, attr := range []struct {
+		node, name string
+		read       func(CoreAttrs) Attr[string]
+	}{
+		{"code_block", "language", func(core CoreAttrs) Attr[string] { return attrsOf[CodeBlockAttrs](core).Language }},
+		{"image", "title", func(core CoreAttrs) Attr[string] { return attrsOf[ImageAttrs](core).Title }},
+	} {
 		node := firstNodeOfType(tree, attr.node)
 		if node == nil {
 			t.Fatalf("no %s in the edited tree", attr.node)
 		}
-		if value := node.Attrs[attr.name]; value != nil {
+		if value := attr.read(node.Attrs.Core); value != Null[string]() {
 			t.Errorf("after the browser editor's edit, the %s's %s reads back %#v, want null", attr.node, attr.name, value)
 		}
 	}
 }
 
-// The browser editor gives an attribute pmdoc gives no written default no default either - a
-// server attribute, and one it may not create yet - so a node it makes holds each such attribute
-// as undefined, which y-prosemirror writes into the live document and Read reads as null: an ask
-// block a browser pastes holds `state` null, although the attribute's default is `open`. Such a
-// null reads as the block not holding the attribute (nullReadsAbsent), so the live tree reads and
-// renders without it. A null of an attribute with a written default, an ask's `multiple`, is no
-// value of it, and the read refuses it.
 func TestALiveNullReadsAbsentWhereTheAttributeHasNoWrittenDefault(t *testing.T) {
 	const markdown = ":::ask{#ask-1 urgency=\"med\" multiple=\"false\"}\nWhich one?\n:::\n"
 	written, err := Parse(markdown)
@@ -295,7 +319,6 @@ func TestALiveNullReadsAbsentWhereTheAttributeHasNoWrittenDefault(t *testing.T) 
 	}
 }
 
-// firstNodeOfType is the first node of type in node's tree, in document order, or nil.
 func firstNodeOfType(node *Node, nodeType string) *Node {
 	if node.Type == nodeType {
 		return node
@@ -379,18 +402,13 @@ func TestUpdatePreservesMarksAcrossAstralEdit(t *testing.T) {
 	}
 }
 
-// Two emoji that share half of their UTF-16 pair are one unit apart to a diff that reads units, and
-// ygo stores a Delete or Insert cut inside a pair as two U+FFFD. Each case writes the old text and
-// then the new one into a ygo document and reads back what it stores, through Read and through a
-// y-prosemirror decode of the whole state, as the document's readers see it.
 func TestUpdateRewritesEmojiThatShareHalfOfAPair(t *testing.T) {
 	t.Parallel()
 	for name, test := range map[string]struct{ was, now string }{
-		"a shared high surrogate": {was: "before \U0001F4CA after", now: "before \U0001F4CB after"},
-		"a shared low surrogate":  {was: "before \U0001F60A after", now: "before \U0001FA0A after"},
-		"a run of them":           {was: "\U0001F4CA\U0001F4CA\U0001F4CA", now: "\U0001F4CA\U0001F4CB\U0001F4CA"},
-		"marked text":             {was: "before **\U0001F4CA** after", now: "before **\U0001F4CB** after"},
-		// The text a split pair left behind: ygo counts each U+FFFD as one unit, as the diff does.
+		"a shared high surrogate":           {was: "before \U0001F4CA after", now: "before \U0001F4CB after"},
+		"a shared low surrogate":            {was: "before \U0001F60A after", now: "before \U0001FA0A after"},
+		"a run of them":                     {was: "\U0001F4CA\U0001F4CA\U0001F4CA", now: "\U0001F4CA\U0001F4CB\U0001F4CA"},
+		"marked text":                       {was: "before **\U0001F4CA** after", now: "before **\U0001F4CB** after"},
 		"text a split pair already damaged": {was: "\uFFFD\uFFFD PIPE", now: "\U0001F4CA PIPE"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -427,9 +445,6 @@ func TestUpdateRewritesEmojiThatShareHalfOfAPair(t *testing.T) {
 	}
 }
 
-// simpleDiff reads the text a ygo document holds as runes and counts them as ygo counts its units
-// (units16). It assumes that text is valid UTF-8, which ygo keeps true at both doors: an insert of
-// invalid UTF-8 panics, and an update carrying it is refused.
 func TestAYgoDocumentNeverHoldsInvalidUTF8Text(t *testing.T) {
 	t.Parallel()
 	writer := crdt.New()
@@ -455,12 +470,10 @@ func TestAYgoDocumentNeverHoldsInvalidUTF8Text(t *testing.T) {
 	}
 }
 
-// A run carrying two comments is written as two Y attribute keys, read back as both, decoded by
-// y-prosemirror as both, and rewritten as nothing.
 func TestUpdateWritesEachOfTwoMarksOfOneTypeOnOneRun(t *testing.T) {
 	t.Parallel()
-	bob := Mark{Type: "proofComment", Attrs: Attrs{"id": "c1", "by": "user:bob"}}
-	alice := Mark{Type: "proofComment", Attrs: Attrs{"id": "c2", "by": "user:alice"}}
+	bob := Mark{Type: "proofComment", Attrs: MarkAttrs{Core: RecordMarkAttrs{ID: Some("c1"), By: Some("user:bob")}}}
+	alice := Mark{Type: "proofComment", Attrs: MarkAttrs{Core: RecordMarkAttrs{ID: Some("c2"), By: Some("user:alice")}}}
 	want := &Node{Type: "doc", Children: []*Node{{Type: "paragraph", Children: []*Node{
 		{Type: "text", Text: "quick ", Marks: []Mark{bob}},
 		{Type: "text", Text: "brown", Marks: []Mark{bob, alice}},

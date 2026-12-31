@@ -1,11 +1,15 @@
 // Reads upstream's sources and this app's route files where the checks need code as written.
-import { readdirSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { existsSync, readdirSync } from "node:fs";
+import { dirname, join, relative, sep } from "node:path";
 import { openingOf, parseScript } from "@legion/ui/test/typescript";
 import ts from "typescript";
-import { SRC_DIR, UPSTREAM_WEB } from "../source";
+import { REPO_ROOT, SRC_DIR, UPSTREAM_WEB } from "../source";
 
 export const upstreamAppFile = join(UPSTREAM_WEB, "app.tsx");
+/** Upstream's routes as data: each route's paths and the page it draws, or where it redirects. */
+export const upstreamRouteData = join(UPSTREAM_WEB, "route-data.ts");
+/** The component upstream's router draws for each route of route-data.ts. */
+export const upstreamRouteTable = join(UPSTREAM_WEB, "route-table.tsx");
 
 /** The route file of a page in the route map: `src/features/<id>/route.tsx`. */
 export const routeFile = (id: string) => join(SRC_DIR, "features", id, "route.tsx");
@@ -108,33 +112,52 @@ export function namedImports(
   });
 }
 
+/** A top-level part of an upstream file, which is named from the repository's root. */
+export interface RouteTarget {
+  file: string;
+  part: string;
+}
+
+/** The module beside route-table.tsx that a relative import names, if there is one. */
+function routingModule(file: string, from: string): string | undefined {
+  if (!from.startsWith("./")) return undefined;
+  const base = join(dirname(file), from);
+  if (dirname(base) !== UPSTREAM_WEB) return undefined;
+  return [`${base}.tsx`, `${base}.ts`].find((path) => existsSync(path));
+}
+
 /**
- * Each top-level name of app.tsx that a `<Route>`'s element refers to, such as a page's lazy, and
- * each one the declarations of those refer to in turn, such as the imports a page's body draws.
+ * Each top-level name of route-table.tsx that the component of a route refers to
+ * (`ROUTE_COMPONENTS`), such as a page's loader, and each one the declarations of those refer to
+ * in turn. An import from a module beside route-table.tsx, such as the Inbox page's, is followed
+ * into that module, so the imports a page's body draws there are targets too: those modules hold
+ * what app.tsx once held.
  */
-export function routeTargets(): string[] {
-  const source = parseScript(upstreamAppFile);
-  const declared = topLevelNames(source);
-  const found = new Set<string>();
-  const collect = (node: ts.Node): void => {
-    if (ts.isIdentifier(node) && declared.has(node.text) && isReference(node)) {
-      const fresh = !found.has(node.text);
-      found.add(node.text);
-      const declaration = declared.get(node.text);
-      if (fresh && declaration) collect(declaration);
-    }
-    ts.forEachChild(node, collect);
+export function routeTargets(): RouteTarget[] {
+  const found = new Map<string, RouteTarget>();
+  const visitFile = (file: string, root: string): void => {
+    const source = parseScript(file);
+    const declared = topLevelNames(source);
+    const imports = new Map(namedImports(source).map((entry) => [entry.name, entry]));
+    const add = (name: string): void => {
+      const target = { file: relative(REPO_ROOT, file), part: name };
+      const key = `${target.file}\0${name}`;
+      if (found.has(key)) return;
+      found.set(key, target);
+      const declaration = declared.get(name);
+      if (declaration) collect(declaration);
+      const binding = imports.get(name);
+      const module = binding && routingModule(file, binding.from);
+      if (binding && module) visitFile(module, binding.imported);
+    };
+    const collect = (node: ts.Node): void => {
+      if (ts.isIdentifier(node) && declared.has(node.text) && isReference(node)) add(node.text);
+      ts.forEachChild(node, collect);
+    };
+    add(root);
   };
-  const visit = (node: ts.Node): void => {
-    if (tagName(source, node) === "Route") {
-      for (const attribute of openingOf(node)?.attributes.properties ?? []) {
-        if (ts.isJsxAttribute(attribute) && attribute.name.getText(source) === "element") {
-          collect(attribute);
-        }
-      }
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
-  return [...found].sort();
+  visitFile(upstreamRouteTable, "ROUTE_COMPONENTS");
+  return [...found.values()].sort(
+    (a, b) => a.file.localeCompare(b.file) || a.part.localeCompare(b.part)
+  );
 }

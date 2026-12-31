@@ -13,6 +13,7 @@ export function issueRow(fields: Partial<IssueSummary> & Pick<IssueSummary, "key
     route_status_reason: null,
     labels: [],
     last_seq: 0,
+    needs: [],
     open_asks: 0,
     progress: { tasks: null, children: null },
     parent: null,

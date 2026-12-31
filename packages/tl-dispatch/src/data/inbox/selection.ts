@@ -1,18 +1,33 @@
-import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import {
+  AskAnswerWritesContext,
+  AskAssignWritesContext,
+  AskDeclineWritesContext,
+  AskHandOnWritesContext,
+  AskSnoozeContext,
+  answerChangeUnderWay,
+  changedAskOf,
+  changeEndAfterKeep,
   type InboxListRow,
   LATER_GROUP_KEY,
   PANE_SCROLLER_SELECTOR,
   type PlacedRow,
+  pressMadeIn,
   ROW_ATTRIBUTE,
   sectionOf,
+  takesText,
+  threadReplyWritten,
+  threadSendRefused,
+  useAnswerChanges,
+  useInboxWrites,
   usePaneSelection,
   useReadingViewLanding,
 } from "@/upstream/logic/inbox";
 import type { InboxListAddress } from "./list";
 
-export type { InboxListRow } from "@/upstream/logic/inbox";
+export { type InboxListRow, RowsLeftContext, rowId } from "@/upstream/logic/inbox";
 
 /** The attribute a row's button carries, by which the selection finds it to keep it in view, and
  *  to give it the focus back when the row's view closes. */
@@ -25,22 +40,32 @@ export interface DrawnGroup {
 }
 
 /**
- * The asks whose own snooze write is out, and the pane's report of one. A folded group still
- * draws such a row and the selection stays on it, so "Snoozing…" and a refusal stay in view
- * (INB-62).
+ * The asks whose snooze write is out, from the Inbox's own snooze writes (`InboxAskWrites`). A
+ * folded group still draws such a row and the selection stays on it, so "Snoozing…" and a
+ * refusal stay in view (INB-62).
  */
-export function useSnoozing(): [ReadonlySet<string>, (askId: string, live: boolean) => void] {
-  const [snoozing, setSnoozing] = useState<ReadonlySet<string>>(() => new Set());
-  const onSnoozeLive = useCallback((askId: string, live: boolean) => {
-    setSnoozing((current) => {
-      if (current.has(askId) === live) return current;
-      const next = new Set(current);
-      if (live) next.add(askId);
-      else next.delete(askId);
-      return next;
-    });
-  }, []);
-  return [snoozing, onSnoozeLive];
+export function useSnoozing(): ReadonlySet<string> {
+  return useInboxWrites(AskSnoozeContext).out;
+}
+
+const NONE: ReadonlySet<string> = new Set();
+// Module constants: upstream's selection lists drawUndrawnRow in an effect's dependencies.
+const DRAWS_NOTHING = () => () => undefined;
+const NEVER = () => false;
+
+/** Marks each ask while the Inbox's snooze, Assign to me or hand-on write of it is live, and
+ *  ends the mark once it no longer is, read after each commit as upstream's Inbox reads them. */
+function useAskWritesLive(mark: (askId: string, live: boolean) => void): void {
+  const snoozes = useInboxWrites(AskSnoozeContext).live;
+  const assigns = useInboxWrites(AskAssignWritesContext).live;
+  const handOns = useInboxWrites(AskHandOnWritesContext).live;
+  const before = useRef<ReadonlySet<string>>(NONE);
+  useLayoutEffect(() => {
+    const live = new Set([...snoozes, ...assigns, ...handOns]);
+    for (const askId of live) mark(askId, true);
+    for (const askId of before.current) if (!live.has(askId)) mark(askId, false);
+    before.current = live;
+  }, [snoozes, assigns, handOns, mark]);
 }
 
 /**
@@ -96,7 +121,7 @@ export interface ReadingPaneSelection {
   /** The reader's pick of a row: from 1024 px `select`; below it, opens the row in place of the
    *  list as a new history entry, so the browser's Back brings the list back, and the row's
    *  scroller takes the focus once drawn, as upstream's view lands it. */
-  open: (id: string) => void;
+  open: ReturnType<typeof useReadingViewLanding>;
   /** Brings the list back: through the entry `open` pushed, else to the address with no `?item=`. */
   close: () => void;
   /** Selects the row `delta` rows from the selected one, as upstream's `j` and `k` do. */
@@ -107,19 +132,18 @@ export interface ReadingPaneSelection {
   selectedRow: () => HTMLElement | null;
   /** The row the pane shows, which can outlive its row in the list (an unsent answer). */
   subject: InboxListRow | undefined;
+  /** Whether the pane keeps the row only for what the reader writes in it. It is false while their
+   *  own answer or decline takes the row out. */
+  keptForWriting: boolean;
   /** For the pane: the reader's answer was recorded, so the selection moves on. */
   onAnswered: (askId: string) => void;
-  /** For the pane head: the reader's own Assign to me started or ended. */
-  onAssignWrite: (askId: string, live: boolean) => void;
-  /** For the pane head: the reader's own snooze started or ended. */
-  onSnoozeLive: (askId: string, live: boolean) => void;
   /** For the row keys: the reader's own write of a row started or ended. */
   onRowWrite: (id: string, live: boolean) => void;
 }
 
 /**
  * The reading pane's selection, with upstream's rules unchanged (`usePaneSelection`): the address
- * keeps it in `?item=`, a link to a folded Later row opens Later, and the row of an answer not yet
+ * keeps it in `?item=`, a link to a folded Snoozed row opens Snoozed, and the row of an answer not yet
  * sent or not yet decided stays in the pane. Below 1024 px nothing is selected by itself: the
  * row the reader opens is the selection, and `?item=` names it while it shows in the list's place.
  * A row the reader's own answer, snooze or Assign to me takes out of the list hands the pane to
@@ -135,10 +159,9 @@ export function useReadingPaneSelection({
   paneRef,
   paneShown,
   rowsReady,
-  snoozing,
-  onSnoozeLive,
   onOpenRowLeft,
   openFoldedBand,
+  viewer,
 }: {
   address: InboxListAddress;
   /** Every row the list could hold before the address narrows it, as upstream passes it. */
@@ -152,13 +175,12 @@ export function useReadingPaneSelection({
   paneShown: boolean;
   /** The list holds every row it will draw: the asks' read and the threads' read have landed. */
   rowsReady: boolean;
-  snoozing: ReadonlySet<string>;
-  /** Counts an ask's snooze write as out or ended (`useSnoozing`). */
-  onSnoozeLive: (askId: string, live: boolean) => void;
   /** Below 1024 px, the row read in the list's place left the list by itself. */
   onOpenRowLeft: (id: string) => void;
   /** Opens a folded group, for an `?item=` naming one of its rows. */
   openFoldedBand: (key: string) => void;
+  /** The person signed in, while known. */
+  viewer: string | undefined;
 }): ReadingPaneSelection {
   const placed = (key: string, row: InboxListRow): PlacedRow => ({
     group: key,
@@ -174,29 +196,70 @@ export function useReadingPaneSelection({
   );
   const own = useOwnWrites();
   const { mark } = own;
-  // Stable, as the pane's head re-registers a live write on each new callback.
-  const markSnooze = useCallback(
-    (askId: string, live: boolean) => {
-      mark(askId, live);
-      onSnoozeLive(askId, live);
-    },
-    [mark, onSnoozeLive]
-  );
+  useAskWritesLive(mark);
+  const snoozing = useSnoozing();
   const answered = useRef<string | null>(null);
+  const ownSendLanded = useCallback((id: string) => answered.current === id, []);
+  const client = useQueryClient();
+  // A change of a recorded answer starting or ending draws the list again, so the pane keeps or
+  // lets go of its row.
+  useAnswerChanges();
+  const changeUnderWay = (row: InboxListRow) => {
+    const askId = changedAskOf(row);
+    return askId !== undefined && answerChangeUnderWay(askId);
+  };
+  const answers = useInboxWrites(AskAnswerWritesContext);
+  const declines = useInboxWrites(AskDeclineWritesContext);
   const selection = usePaneSelection({
-    bulkSnoozing: 0,
+    answerRecorded: ownSendLanded,
+    changeUnderWay,
+    // The new Inbox has no bar Snooze (bulkSnoozing, snoozeRefused), no windowed Done list
+    // (drawUndrawnRow, focusUndrawnRow) and no composer send to hold (ownSendHeld). Its own
+    // send is an answer: once it lands (onAnswered), its unsent text keeps the question no more.
+    bulkSnoozing: NONE,
     candidates,
     columns: paneShown,
+    drawUndrawnRow: DRAWS_NOTHING,
+    focusUndrawnRow: NEVER,
+    ownSendLanded,
+    ownSendHeld: NEVER,
+    region: listRef,
+    snoozeRefused: NEVER,
     filter: { ...address, group: address.group === "needs-you" ? undefined : address.group },
+    // The reader's own end of an answer change the pane kept the row for, as upstream's Inbox
+    // reads it. `leftByReader` holds their other writes.
+    readerTook: (id) => {
+      if (selection.retainedRow(id) !== undefined) return false;
+      const begun = selection.keepBegun(id);
+      return begun?.askId !== undefined && changeEndAfterKeep(begun, begun.askId) !== null;
+    },
+    // A thread that leaves while the reader writes in it stays in the pane: the text box has the
+    // focus, Dispatch refused the reply, or a reply is written and no press in the pane sends it.
+    replyUnderWay: (row) => {
+      if (row.kind !== "thread") return false;
+      const focused = document.activeElement;
+      const typing =
+        !changeUnderWay(row) &&
+        focused !== null &&
+        paneRef.current?.contains(focused) === true &&
+        takesText(focused);
+      const pressed = paneRef.current !== null && pressMadeIn(paneRef.current);
+      return (
+        typing ||
+        threadSendRefused(client, row.thread) ||
+        (!pressed && threadReplyWritten(client, row.thread))
+      );
+    },
     leftByReader: (id) => own.has(id) || answered.current === id,
     onOpenRowLeft,
     listRef,
-    // As upstream's Inbox does: an `?item=` in a folded group opens Later.
+    // As upstream's Inbox does: an `?item=` in a folded group opens Snoozed.
     openFoldedBand: () => openFoldedBand(LATER_GROUP_KEY),
     pane: true,
     presented,
     rowsReady,
     snoozing,
+    viewer,
   });
   // After the selection has settled on this render: its effect is declared first.
   useEffect(() => own.drop());
@@ -207,14 +270,23 @@ export function useReadingPaneSelection({
     reach: (element, act) => act(element),
     viewRef: paneRef,
   });
+  // Read first: `showing` settles which row the pane keeps, and why.
+  const subject = selection.showing(listed);
+  const answering =
+    subject?.kind === "ask" &&
+    (answers.out.has(subject.ask.id) || declines.out.has(subject.ask.id));
   return {
     selectedId: selection.id,
     open,
     close: selection.close,
-    step: selection.step,
+    step: (delta) => {
+      const next = selection.neighbour(delta);
+      if (next !== undefined) selection.select(next);
+    },
     canStep: (delta) => selection.neighbour(delta) !== undefined,
     selectedRow: selection.selectedRow,
-    subject: selection.showing(listed),
+    subject,
+    keptForWriting: selection.keptForWriting() && !answering,
     onAnswered: (askId) => {
       answered.current = askId;
       // As upstream's: beside the list or in its place, the next row takes the answered one's.
@@ -222,8 +294,6 @@ export function useReadingPaneSelection({
         selection.select(selection.nextAfterSelected());
       }
     },
-    onAssignWrite: mark,
-    onSnoozeLive: markSnooze,
     onRowWrite: mark,
   };
 }

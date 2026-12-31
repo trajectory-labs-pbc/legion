@@ -198,6 +198,14 @@ function Outcome({ children, ref }: { children: ReactNode; ref: Ref<HTMLDivEleme
 /** The code form's failure line, which the code field names as its description. */
 const CODE_ERROR = "machine-code-error";
 
+/** Why Look up waits, which the button names as its description. */
+const NO_CODE = "machine-code-missing";
+
+/** Look up as it waits for a code: held, not disabled, so Tab reaches it and it says why, with
+ *  the look a disabled primary button has. */
+const WAITING_PRIMARY =
+  "not-data-loading:aria-disabled:bg-muted not-data-loading:aria-disabled:text-muted-foreground";
+
 /** The person types the code a machine printed, then approves or denies that machine's login.
  *  A Dispatch sign-in is decided here too: its boxes start ticked for the asked scopes the page
  *  knows but `p0`, and Approve sends only ticked scopes the record asked for. So is a box-approve
@@ -253,6 +261,8 @@ export function MachineLoginPage(): ReactNode {
   const approvable =
     view?.decided === null && view.record.state === "pending" && view.record.service === null;
   const lookUpLeads = !approvable && (view === undefined || code !== "");
+  const lookUpHeld = code === "" || lookup.isPending;
+  const needsCode = code === "" && !lookup.isPending;
 
   return (
     <section className="max-w-180 space-y-8">
@@ -283,13 +293,21 @@ export function MachineLoginPage(): ReactNode {
             />
           </div>
           <Button
-            disabled={code.trim() === ""}
+            aria-describedby={needsCode ? NO_CODE : undefined}
+            aria-disabled={lookUpHeld || undefined}
+            className={lookUpLeads ? WAITING_PRIMARY : undefined}
+            data-disabled={lookUpHeld || undefined}
             loading={lookup.isPending}
             type="submit"
             variant={lookUpLeads ? "default" : "outline"}
           >
             Look up
           </Button>
+          {needsCode ? (
+            <span className="sr-only" id={NO_CODE}>
+              Enter the code shown on the machine.
+            </span>
+          ) : null}
         </form>
         {lookup.isError ? (
           <WriteFailure

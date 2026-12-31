@@ -2,13 +2,13 @@ import { RecordSection } from "@legion/ui/blocks/record-section";
 import type { ReactNode } from "react";
 
 import { useDecisionsHeld } from "@/data/issue/decisions";
-import { isClosed, issueDocuments, useRequirementCount } from "@/data/issue/issue";
+import { isClosed, issueDocuments, useRequirements } from "@/data/issue/issue";
 import { useReaderQuestions } from "@/data/issue/questions";
 import { subIssuesOf } from "@/data/issue/sub-issues";
 import { DecisionsPanel } from "@/upstream/widgets/decisions";
-import { SpecRequirements } from "@/upstream/widgets/spec-requirements";
 import { IssueDocument } from "./document";
 import { Questions } from "./questions";
+import { ReadFailed } from "./states";
 import { SubIssuesSection } from "./sub-issues";
 import type { IssueViewProps } from "./view-props";
 
@@ -19,7 +19,7 @@ export function OverviewView({ issue, place, route, shown }: IssueViewProps): Re
   const { drawn, isPrimaryArtifactRoute } = issueDocuments(route, issue);
   const questions = useReaderQuestions(issue);
   const decisions = useDecisionsHeld(issue.key);
-  const requirements = useRequirementCount(issue.key);
+  const requirements = useRequirements(issue.key);
   // The list draws open questions too. Those that wait on the reader already stand at the top.
   const decides =
     decisions.state === "ready" &&
@@ -27,8 +27,7 @@ export function OverviewView({ issue, place, route, shown }: IssueViewProps): Re
       decisions.data.open.some((id) => questions.every((ask) => ask.id !== id)));
   // A failed read is no empty one: the part is drawn, and says so itself.
   const showsDecisions = decides || decisions.state === "error" || place.section === "decisions";
-  const showsRequirements =
-    requirements.state === "error" || (requirements.state === "ready" && requirements.data > 0);
+  const version = isPrimaryArtifactRoute && route.kind === "artifact" ? route.version : undefined;
   return (
     <>
       <Questions questions={questions} />
@@ -37,19 +36,23 @@ export function OverviewView({ issue, place, route, shown }: IssueViewProps): Re
         <IssueDocument
           artifact={drawn.spec}
           id="spec"
+          requirementCoverage={{
+            requirements: requirements.state === "ready" ? requirements.data : undefined,
+          }}
           issue={issue}
           shown={shown}
           title="Spec"
-          version={isPrimaryArtifactRoute && route.kind === "artifact" ? route.version : undefined}
+          version={version}
         >
-          {showsRequirements ? <SpecRequirements issueKey={issue.key} /> : null}
+          {version === undefined && requirements.state === "error" ? (
+            <ReadFailed fault={requirements} noun="what the requirements lack" />
+          ) : null}
         </IssueDocument>
       )}
       {showsDecisions ? (
         <RecordSection id="decisions" title="Decisions">
           <DecisionsPanel
             artifacts={issue.artifacts ?? []}
-            decisionsDocument={drawn.decisions}
             isClosed={isClosed(issue)}
             issueKey={issue.key}
           />

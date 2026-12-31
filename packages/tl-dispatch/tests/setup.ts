@@ -1,5 +1,6 @@
 // Loaded before every test file, after upstream's preloads (bunfig.toml).
 import { afterEach, beforeEach } from "bun:test";
+import { notifyManager } from "@tanstack/react-query";
 import { loadHotkeyTooltip } from "@/commands/hotkey-tooltip";
 import { useFlags } from "@/stores/flags";
 import { useUiPreferences } from "@/stores/ui-preferences";
@@ -16,6 +17,10 @@ afterEach(() => {
 
 // Before, not after: a file's own afterEach that throws would skip a later reset.
 beforeEach(resetWidth);
+
+// The app's start sets its own query scheduler, which outlives the file that loaded it and
+// tells updates outside `act`: each test starts on the synchronous one upstream's setup sets.
+beforeEach(() => notifyManager.setScheduler((callback) => callback()));
 
 // Each test starts with empty storage, and a store from its first state: it keeps its state in
 // memory between tests. The reset writes the store's key, so the clear comes after it.

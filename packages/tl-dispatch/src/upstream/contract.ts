@@ -22,8 +22,10 @@ export type {
   MyRepliesResponse,
   MyReplyRow,
   RecordResponse,
+  RequirementCoverage,
   StateResponse,
   UserAgentState,
   UserAgentStates,
   UserState,
+  Version,
 } from "@upstream-dispatch/api/types";

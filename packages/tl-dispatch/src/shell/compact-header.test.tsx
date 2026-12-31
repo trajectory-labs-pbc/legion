@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { QueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { PeekInboxIcon } from "@/commands/icons";
-import { inboxQuery } from "@/upstream/queries";
+import { asksWaitingCountQuery } from "@/upstream/queries";
 import { renderApp } from "../../tests/app";
 import { GlobalCommands } from "../../tests/global-shell";
 import { INBOX_TWO_FOR_READER, inboxReads, unasked } from "../../tests/inbox";
@@ -19,7 +19,8 @@ import { iconButtonNames, settle, shapesOf, sleep, tooltipOf } from "../../tests
 import { CompactHeader } from "./compact-header";
 
 /** The key of the Inbox read the refusals answer. */
-const INBOX_KEY = inboxQuery().queryKey;
+// The Inbox count's own read: the inbox's asks that wait on the reader (`inboxReads`).
+const INBOX_KEY = asksWaitingCountQuery().queryKey;
 
 const PEEK = "Peek inbox";
 

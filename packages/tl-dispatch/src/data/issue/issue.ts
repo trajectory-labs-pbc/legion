@@ -1,11 +1,12 @@
 import { usePrefetchQuery } from "@tanstack/react-query";
 
 import { type Read, useRead } from "@/data/read";
-import type { Artifact, IssueDetails, UserState } from "@/upstream/contract";
+import type { Artifact, IssueDetails, RequirementCoverage, UserState } from "@/upstream/contract";
 import {
   type IssueRoute,
   isItemRoute,
   issueDocuments,
+  useIssueDetail,
   useItemLanding,
 } from "@/upstream/logic/issue";
 import {
@@ -24,7 +25,7 @@ export const useIssue = (key: string): Read<IssueDetails> => useRead(issueQuery(
 /** Starts what the overview reads by the issue's key alone, beside the issue's own read. */
 export function useIssueFirstReads(key: string): void {
   usePrefetchQuery(issueDecisionsQuery(key, true));
-  usePrefetchQuery(issueCoverageQuery(key));
+  usePrefetchQuery(issueCoverageQuery(key, false));
 }
 
 /** What the reader keeps of each issue: its pin, and what they read and dismissed. */
@@ -33,9 +34,22 @@ export const useReaderState = (): Read<UserState> => useRead(userStateQuery());
 export const isClosed = (issue: Pick<IssueDetails, "closed_at">): boolean =>
   issue.closed_at !== null;
 
-/** How many requirements the issue's spec marks. */
-export const useRequirementCount = (key: string): Read<number> =>
-  useRead(issueCoverageQuery(key), { select: ({ requirements }) => requirements?.length ?? 0 });
+/** The requirements the issue's spec marks, each with what it lacks. */
+export const useRequirements = (key: string): Read<readonly RequirementCoverage[]> =>
+  useRead(issueCoverageQuery(key, false), { select: ({ requirements }) => requirements ?? [] });
+
+/** The document or file `route` names outside the issue's own parts. The issue's read lists its
+ *  documents alone, so upstream reads any other by its address. */
+export function useAddressedFile(route: IssueRoute) {
+  const detail = useIssueDetail(route);
+  return {
+    artifact: detail.artifactMissing ? undefined : detail.drawn.artifacts,
+    artifactFailure: detail.artifactFailure,
+    artifactPending: detail.artifactPending,
+    artifactRoute: detail.artifactRoute,
+    isPrimaryArtifactRoute: detail.isPrimaryArtifactRoute,
+  };
+}
 
 /** The documents that open in Progress, in the order they are read. */
 export const PROGRESS_DOCUMENTS = ["plan", "verification"] as const;

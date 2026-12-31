@@ -1,5 +1,4 @@
 import { agents } from "@/features/agents/route";
-import { delivery } from "@/features/delivery/route";
 import { projectDocument } from "@/features/document/route";
 import { inbox } from "@/features/inbox/route";
 import { issue } from "@/features/issue/route";
@@ -10,12 +9,14 @@ import { people } from "@/features/people/route";
 import { priorities } from "@/features/priorities/route";
 import { project } from "@/features/project/route";
 import { settings } from "@/features/settings/route";
+import { unsentEdits } from "@/features/unsent-edits/route";
 import { type Page, upstreamLayout } from "@/navigation/page";
 import type { PageLayout } from "@/shell/page-layout";
 
 /** Each page of the app, from its route file. */
 const routeFiles = [
   inbox,
+  unsentEdits,
   agents,
   machines,
   issue,
@@ -24,7 +25,6 @@ const routeFiles = [
   projectDocument,
   machineLogin,
   settings,
-  delivery,
   people,
   notFound,
 ] as const satisfies readonly Page<PageLayout>[];

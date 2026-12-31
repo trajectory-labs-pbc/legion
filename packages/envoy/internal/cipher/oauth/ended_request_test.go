@@ -16,13 +16,13 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/sjawhar/envoy/internal/cipher/answer"
+	"github.com/sjawhar/envoy/internal/cipher/oauth"
 	"github.com/sjawhar/envoy/internal/cipher/oauthwire"
 	"github.com/sjawhar/envoy/internal/logtest"
 	"github.com/sjawhar/envoy/internal/metrics"
 	"github.com/sjawhar/envoy/internal/testwait"
 )
 
-// oauthFailedLine is the line the provider writes for a server error of its own.
 const oauthFailedLine = "broker: OAuth request failed"
 
 // TestAnOAuthRequestThatEndedWritesNoFailureLine: a device authorization whose caller goes away
@@ -33,8 +33,11 @@ const oauthFailedLine = "broker: OAuth request failed"
 //
 // The named revert: log every server error whatever the request's context, and the ended request
 // writes the line.
+//
+// If this test fails because it is brittle, delete it.
+//
+//nolint:paralleltest // it captures the process's default logger, whose records are every test's that logs meanwhile (logtest.SetDefault, logtest.Swap, slog.SetDefault).
 func TestAnOAuthRequestThatEndedWritesNoFailureLine(t *testing.T) {
-	// Not parallel: it captures the process's default logger, whose records are every test's that logs meanwhile (logtest.SetDefault, logtest.Swap, slog.SetDefault).
 	capture := &logtest.Recorder{}
 	logtest.SetDefault(t, capture)
 	f := newFixture(t)
@@ -75,8 +78,6 @@ func TestAnOAuthRequestThatEndedWritesNoFailureLine(t *testing.T) {
 	if err := testwait.Receive(t, "the device authorization to end with its caller", ended); err == nil {
 		t.Fatal("the device authorization answered before its caller went away, want it still running")
 	}
-	// The answer is counted once its handler returns, after its caller stopped waiting: wait for
-	// it under either outcome, so one counted failed fails here at once.
 	testwait.Until(t, "the ended request to be counted", func() (struct{}, bool) {
 		return struct{}{}, answersSampled(registry, `outcome="cancelled"`)+answersSampled(registry, `outcome="failed"`) > 0
 	})
@@ -112,8 +113,11 @@ func TestAnOAuthRequestThatEndedWritesNoFailureLine(t *testing.T) {
 //
 // The named revert: answer every server error whose context ended as one whose caller went away,
 // and this request writes no line and is counted cancelled.
+//
+// If this test fails because it is brittle, delete it.
+//
+//nolint:paralleltest // it captures the process's default logger, whose records are every test's that logs meanwhile (logtest.SetDefault, logtest.Swap, slog.SetDefault).
 func TestAnOAuthRequestThatPassesTheRequestBoundIsAFailure(t *testing.T) {
-	// Not parallel: it captures the process's default logger, whose records are every test's that logs meanwhile (logtest.SetDefault, logtest.Swap, slog.SetDefault).
 	capture := &logtest.Recorder{}
 	logtest.SetDefault(t, capture)
 	f := newFixture(t)
@@ -144,16 +148,95 @@ func TestAnOAuthRequestThatPassesTheRequestBoundIsAFailure(t *testing.T) {
 	}
 }
 
-// oauthRevocationFailedLine is the line the provider writes for a server error of a revocation.
+// TestAnExchangeThatEndedDuringItsKeyWaitWritesNoFailureLine: a pod's token exchange whose caller
+// goes away while the exchange waits for the cluster's key set, whose endpoint holds its answer
+// (oidctest.Issuer.HoldKeys), ends that wait on the caller's leaving, which says nothing of the
+// issuer: it writes no "broker: OAuth request failed" line and its answer is counted cancelled,
+// as every other OAuth request whose caller went away is
+// (TestAnOAuthRequestThatEndedWritesNoFailureLine). An exchange whose caller still waits while
+// the key set cannot be read is the issuer's outage: it is answered 503, writes the line and is
+// counted failed.
+//
+// The named revert: write the line for every exchange whose key set could not be read, whatever
+// the request's context, and the ended exchange writes it and is counted failed.
+//
+// If this test fails because it is brittle, delete it.
+//
+//nolint:paralleltest // it captures the process's default logger, whose records are every test's that logs meanwhile (logtest.SetDefault, logtest.Swap, slog.SetDefault).
+func TestAnExchangeThatEndedDuringItsKeyWaitWritesNoFailureLine(t *testing.T) {
+	capture := &logtest.Recorder{}
+	logtest.SetDefault(t, capture)
+	f := newExchangeFixture(t, func(*oauth.Config) {}, keptCold("the exchange's caller leaves while its first read of the cluster's key set is held"))
+	registry := metrics.New()
+	answers := answer.NewAnswers(registry)
+	server := httptest.NewServer(answer.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		f.provider.Token(w, r, oauth.TokenHooks{})
+	}), answers))
+	t.Cleanup(server.Close)
+	exchangeRequest := func(ctx context.Context) *http.Request {
+		form := exchangeForm(f.podToken(t, "pod-uid-1", nil), oauthwire.SubjectTokenTypeKubernetes, "implementer-g1")
+		request, err := http.NewRequestWithContext(ctx, http.MethodPost, server.URL+"/token", strings.NewReader(form.Encode()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		request.Header.Set("DPoP", dpopProof(t, newKey(t), server.URL+"/token"))
+		return request
+	}
+	f.cluster.FailKeys(http.StatusServiceUnavailable)
+	release := f.cluster.HoldKeys(t)
+	reads := f.cluster.JWKSFetches()
+
+	ctx, cut := context.WithCancel(testwait.Context(t))
+	defer cut()
+	request := exchangeRequest(ctx)
+	ended := make(chan error, 1)
+	go func() {
+		resp, err := http.DefaultClient.Do(request)
+		if err == nil {
+			resp.Body.Close()
+		}
+		ended <- err
+	}()
+	testwait.Until(t, "the exchange's read of the cluster's key set to reach the held endpoint", func() (int, bool) {
+		n := f.cluster.JWKSFetches()
+		return n, n > reads
+	})
+	cut()
+	if err := testwait.Receive(t, "the exchange to end with its caller", ended); err == nil {
+		t.Fatal("the exchange answered before its caller went away, want it still waiting for the key set")
+	}
+	testwait.Until(t, "the ended exchange to be counted", func() (struct{}, bool) {
+		return struct{}{}, answersSampled(registry, `outcome="cancelled"`)+answersSampled(registry, `outcome="failed"`) > 0
+	})
+	if cancelled, failed := answersSampled(registry, `outcome="cancelled"`), answersSampled(registry, `outcome="failed"`); cancelled != 1 || failed != 0 {
+		t.Fatalf("the exchange its caller ended during its key wait is counted %d cancelled and %d failed, want 1 and 0", cancelled, failed)
+	}
+	if lines := linesAtError(capture, oauthFailedLine); lines != 0 {
+		t.Fatalf("the exchange its caller ended during its key wait wrote %d %q lines, want none", lines, oauthFailedLine)
+	}
+
+	release()
+	resp, err := http.DefaultClient.Do(exchangeRequest(testwait.Context(t)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("an exchange whose caller waits while the key set cannot be read = %d, want 503 temporarily_unavailable", resp.StatusCode)
+	}
+	if lines := linesAtError(capture, oauthFailedLine); lines != 1 {
+		t.Fatalf("the exchange whose caller waited while the key set could not be read wrote %d %q lines, want one", lines, oauthFailedLine)
+	}
+	if n := answersSampled(registry, `outcome="failed"`); n != 1 {
+		t.Fatalf("broker_answers_total{%s} = %d, want 1: the exchange whose caller waited", `outcome="failed"`, n)
+	}
+}
+
 const oauthRevocationFailedLine = "broker: OAuth revocation failed"
 
-// revocationForm revokes a token no row holds, hinted as an access token, so the revocation's
-// first lookup reads oauth_access_tokens.
 var revocationForm = url.Values{"token": {"not-a-live-token"}, "token_type_hint": {"access_token"}, "client_id": {oauthwire.ClientID}}.Encode()
 
-// holdAccessTokens takes oauth_access_tokens in access exclusive mode on a transaction of f's pool,
-// so a revocation's lookup of an access token waits on it, and answers that transaction and the
-// backend that holds the lock. The test's end rolls the transaction back.
 func holdAccessTokens(t *testing.T, f *fixture) (pgx.Tx, uint32) {
 	t.Helper()
 	holder, err := f.pool.Begin(context.Background())
@@ -176,8 +259,11 @@ func holdAccessTokens(t *testing.T, f *fixture) (pgx.Tx, uint32) {
 //
 // The named revert: log every server error of a revocation whatever the request's context, and the
 // ended revocation writes the line.
+//
+// If this test fails because it is brittle, delete it.
+//
+//nolint:paralleltest // it captures the process's default logger, whose records are every test's that logs meanwhile (logtest.SetDefault, logtest.Swap, slog.SetDefault).
 func TestAnOAuthRevocationThatEndedWritesNoFailureLine(t *testing.T) {
-	// Not parallel: it captures the process's default logger, whose records are every test's that logs meanwhile (logtest.SetDefault, logtest.Swap, slog.SetDefault).
 	capture := &logtest.Recorder{}
 	logtest.SetDefault(t, capture)
 	f := newFixture(t)
@@ -207,8 +293,6 @@ func TestAnOAuthRevocationThatEndedWritesNoFailureLine(t *testing.T) {
 	if err := testwait.Receive(t, "the revocation to end with its caller", ended); err == nil {
 		t.Fatal("the revocation answered before its caller went away, want it still waiting on the store")
 	}
-	// The answer is counted once its handler returns, after its caller stopped waiting: wait for
-	// it under either outcome, so one counted failed fails here at once.
 	testwait.Until(t, "the ended revocation to be counted", func() (struct{}, bool) {
 		return struct{}{}, answersSampled(registry, `outcome="cancelled"`)+answersSampled(registry, `outcome="failed"`) > 0
 	})
@@ -219,8 +303,6 @@ func TestAnOAuthRevocationThatEndedWritesNoFailureLine(t *testing.T) {
 		t.Fatalf("the revocation its caller ended wrote %d %q lines, want none", lines, oauthRevocationFailedLine)
 	}
 
-	// A store that cannot be asked while the caller waits: the lock is let go and the pool closed,
-	// so the revocation's transaction cannot begin.
 	if err := holder.Rollback(context.Background()); err != nil {
 		t.Fatalf("release oauth_access_tokens: %v", err)
 	}
@@ -250,8 +332,11 @@ func TestAnOAuthRevocationThatEndedWritesNoFailureLine(t *testing.T) {
 //
 // The named revert: answer every server error of a revocation whose context ended as one whose
 // caller went away, and this revocation writes no line and is counted cancelled.
+//
+// If this test fails because it is brittle, delete it.
+//
+//nolint:paralleltest // it captures the process's default logger, whose records are every test's that logs meanwhile (logtest.SetDefault, logtest.Swap, slog.SetDefault).
 func TestAnOAuthRevocationThatPassesTheRequestBoundIsAFailure(t *testing.T) {
-	// Not parallel: it captures the process's default logger, whose records are every test's that logs meanwhile (logtest.SetDefault, logtest.Swap, slog.SetDefault).
 	capture := &logtest.Recorder{}
 	logtest.SetDefault(t, capture)
 	f := newFixture(t)
@@ -280,7 +365,6 @@ func TestAnOAuthRevocationThatPassesTheRequestBoundIsAFailure(t *testing.T) {
 	}
 }
 
-// answersSampled is the sum of registry's broker_answers_total samples whose labels hold labels.
 func answersSampled(registry *metrics.Registry, labels string) int {
 	recorder := httptest.NewRecorder()
 	registry.Handler().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/metrics", nil))
@@ -297,7 +381,6 @@ func answersSampled(registry *metrics.Registry, labels string) int {
 	return total
 }
 
-// linesAtError counts capture's records at ERROR or above under message.
 func linesAtError(capture *logtest.Recorder, message string) int {
 	n := 0
 	for _, r := range capture.Records() {

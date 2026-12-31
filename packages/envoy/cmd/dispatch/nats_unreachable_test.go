@@ -13,6 +13,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -21,7 +22,9 @@ import (
 	gws "github.com/gorilla/websocket"
 	natsgo "github.com/nats-io/nats.go"
 
+	"github.com/sjawhar/envoy/dispatchlog"
 	"github.com/sjawhar/envoy/internal/bus"
+	"github.com/sjawhar/envoy/internal/bus/bustest"
 	"github.com/sjawhar/envoy/internal/cmdtest"
 	"github.com/sjawhar/envoy/internal/contracts"
 	"github.com/sjawhar/envoy/internal/dispatch/delivery"
@@ -31,25 +34,17 @@ import (
 	"github.com/sjawhar/envoy/internal/dispatch/store/storetest"
 	"github.com/sjawhar/envoy/internal/testnats"
 	"github.com/sjawhar/envoy/internal/testwait"
+	"github.com/sjawhar/envoy/testnatsstream"
 )
 
-// natsDownCommit is the commit the process started while NATS is down is stamped with, which its
-// server.started announcement names.
 const natsDownCommit = "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
 
-// A process started while NATS is unreachable serves: /healthz answers 200 with `ok` true and
-// `nats` false, an API read answers, an agent view on the live socket ends at once as `dropped`,
-// which the page answers by subscribing again, rather than holding a view nothing reaches, and the
-// webhook sweeper's first pass runs and says why it swept nothing. Once the server answers, every
-// client connects with no restart: `nats` reads true, an issue written afterwards has its event on
-// the stream, the announcement of the stamped build is on it, both delivery intakes bind their
-// durables, and an agent view relays a session's frame. Before INFRA-555 the boot exited on the
-// first failed connect.
 func TestAProcessStartedWhileNATSIsDownServesAndConnectsLater(t *testing.T) {
 	t.Parallel()
 	database := storetest.Open(t)
 	seedDeliverySettings(t, database)
 	srv, natsURL := testnats.Start(t)
+	bustest.ProvisionStream(t, []string{natsURL}, testnatsstream.Settings{})
 	srv.Stop(t)
 	github := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -57,33 +52,30 @@ func TestAProcessStartedWhileNATSIsDownServesAndConnectsLater(t *testing.T) {
 	}))
 	t.Cleanup(github.Close)
 	process := startDispatchProcessWith(t, database.Pool.Config().ConnString(), dispatchOptions{
-		NATSURL: natsURL,
-		Binary:  cmdtest.BuildStamped(t, "envoy-dispatch-nats-down", natsDownCommit),
-		Env:     githubAppEnv(t, github.URL),
+		NATSURL:       natsURL,
+		SkipProvision: true,
+		Binary:        cmdtest.BuildStamped(t, "envoy-dispatch-nats-down", natsDownCommit, serverTag),
+		Env:           githubAppEnv(t, github.URL),
 	})
 
 	process.waitHealthy(t)
-	if status, health := process.health(t); status != http.StatusOK || !health.OK || health.NATS == nil || *health.NATS {
-		t.Fatalf("/healthz while NATS is down = %d %+v, want 200 with ok true and nats false", status, health)
+	if status, health := process.health(t); status != http.StatusOK || !health.OK || health.NATS == nil || *health.NATS || health.MissingStreams != nil {
+		t.Fatalf("/healthz while NATS is down = %d %+v, want 200, ok true, nats false and missing_streams null", status, health)
 	}
 	process.call(t, http.MethodGet, "/api/v1/projects", "", http.StatusOK)
 	if frame := process.openAgentView(t); frame.Type != "ended" || frame.Reason != "dropped" {
 		t.Fatalf("an agent view while NATS is down first sent %+v, want it ended as dropped", frame)
 	}
-	process.waitForLog(t, 30*time.Second, `msg="webhook redelivery sweep failed"`, "NATS is not connected")
+	process.waitForLoggedLine(t, 30*time.Second, logLine("webhook redelivery sweep failed").holding("error", "NATS is not connected"))
 
 	srv.Start(t)
-	process.waitForHealth(t, 30*time.Second, "nats true", func(health healthBody) bool {
-		return health.OK && health.NATS != nil && *health.NATS
+	process.waitForHealth(t, 30*time.Second, "nats true and missing_streams []", func(health healthBody) bool {
+		return health.OK && health.NATS != nil && *health.NATS && health.MissingStreams != nil && len(*health.MissingStreams) == 0
 	})
-	js, err := testnats.Connect(t, natsURL).JetStream()
+	js, err := testnats.Connect(t, natsURL).JetStream(testnats.MaxWait(t))
 	if err != nil {
 		t.Fatalf("JetStream context: %v", err)
 	}
-	waitUntil(t, 30*time.Second, "the stream the process owns", func() bool {
-		_, err := js.StreamInfo(bus.Stream)
-		return err == nil
-	})
 	key, _ := process.createIssue(t)
 	issueTopic := "notifications.dispatch.issue." + key + "."
 	waitUntil(t, 30*time.Second, "the issue's event and the build's announcement on the stream", func() bool {
@@ -100,18 +92,15 @@ func TestAProcessStartedWhileNATSIsDownServesAndConnectsLater(t *testing.T) {
 		return issued && announced
 	})
 	for _, durable := range deliveryDurables {
-		process.waitForLog(t, 30*time.Second, `msg="dispatch delivery: NATS consumer bound"`, "name="+durable)
+		process.waitForLoggedLine(t, 30*time.Second, logLine("dispatch delivery: NATS consumer bound", "name", durable))
 	}
 	process.requireAgentViewRelays(t, testnats.Connect(t, natsURL))
 }
 
-// The server's NATS client declares a connection whose server stops answering without closing it
-// lost within seconds, so /healthz reports `nats` false within five seconds of a silent cut, with
-// 200 throughout, and true again once the traffic moves. The deploy's measuring job counts its
-// limits from the cut; with nats.go's default pings the probe read true for minutes into it.
+// If this test fails because it is brittle, delete it.
+//
+//nolint:paralleltest // it holds a step to a wall-clock bound load could break (the 5 s within which /healthz must report the cut).
 func TestAProcessReportsASilentNATSCutWithinSeconds(t *testing.T) {
-	// Not parallel: it holds a step to a wall-clock bound load could break (the 5 s within which
-	// /healthz must report the cut).
 	database := storetest.Open(t)
 	srv, natsURL := testnats.Start(t)
 	process := startDispatchProcessWith(t, database.Pool.Config().ConnString(), dispatchOptions{NATSURL: natsURL})
@@ -121,7 +110,6 @@ func TestAProcessReportsASilentNATSCutWithinSeconds(t *testing.T) {
 	})
 
 	thaw := srv.Freeze(t)
-	// Cleanups run last-in first-out, so this thaw precedes the server's shutdown.
 	t.Cleanup(thaw)
 	cut := time.Now()
 	for {
@@ -145,16 +133,15 @@ func TestAProcessReportsASilentNATSCutWithinSeconds(t *testing.T) {
 	})
 }
 
-// healthBody is the part of /healthz these tests read.
 type healthBody struct {
-	OK            bool  `json:"ok"`
-	DB            bool  `json:"db"`
-	NATS          *bool `json:"nats"`
-	SignIn        *bool `json:"signin"`
-	ServiceTokens *bool `json:"service_tokens"`
+	OK             bool      `json:"ok"`
+	DB             bool      `json:"db"`
+	NATS           *bool     `json:"nats"`
+	MissingStreams *[]string `json:"missing_streams"`
+	SignIn         *bool     `json:"signin"`
+	ServiceTokens  *bool     `json:"service_tokens"`
 }
 
-// health reads /healthz once, bounded so a probe that hangs fails the test.
 func (p *dispatchProcess) health(t *testing.T) (int, healthBody) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -162,7 +149,6 @@ func (p *dispatchProcess) health(t *testing.T) (int, healthBody) {
 	return p.healthUnder(t, ctx)
 }
 
-// healthUnder reads /healthz once under the caller's context.
 func (p *dispatchProcess) healthUnder(t *testing.T, ctx context.Context) (int, healthBody) {
 	t.Helper()
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, p.url("/healthz"), nil)
@@ -181,7 +167,6 @@ func (p *dispatchProcess) healthUnder(t *testing.T, ctx context.Context) (int, h
 	return response.StatusCode, health
 }
 
-// waitForHealth waits up to within for /healthz to answer 200 with a body ready accepts.
 func (p *dispatchProcess) waitForHealth(t *testing.T, within time.Duration, what string, ready func(healthBody) bool) {
 	t.Helper()
 	deadline := time.Now().Add(within)
@@ -197,7 +182,6 @@ func (p *dispatchProcess) waitForHealth(t *testing.T, within time.Duration, what
 	}
 }
 
-// waitUntil polls done until it holds, failing the test once within has passed.
 func waitUntil(t *testing.T, within time.Duration, what string, done func() bool) {
 	t.Helper()
 	if !testwait.Holds(within, 200*time.Millisecond, done) {
@@ -205,8 +189,6 @@ func waitUntil(t *testing.T, within time.Duration, what string, done func() bool
 	}
 }
 
-// agentViewFrame is a frame the live socket sends an agent view: an agent frame (Event, Data), the
-// view's end (Reason) or its refusal (Code).
 type agentViewFrame struct {
 	Type   string          `json:"type"`
 	Sub    string          `json:"sub"`
@@ -216,11 +198,9 @@ type agentViewFrame struct {
 	Code   string          `json:"code"`
 }
 
-// startAgentView opens GET /ws/live as the test's login and subscribes it to streamedSessionID's
-// agent view, as an agent's page does. The socket closes when the test ends.
 func (p *dispatchProcess) startAgentView(t *testing.T) *gws.Conn {
 	t.Helper()
-	conn, response, err := gws.DefaultDialer.Dial("ws://127.0.0.1:"+strconv.Itoa(p.port)+"/ws/live", http.Header{
+	conn, response, err := gws.DefaultDialer.Dial("ws://127.0.0.1:"+strconv.Itoa(p.port)+"/ws/live?"+contracts.LiveSocketWebBuildParam+"=dev", http.Header{
 		"X-Dispatch-User": {dispatchTestLogin},
 	})
 	if err != nil {
@@ -237,9 +217,6 @@ func (p *dispatchProcess) startAgentView(t *testing.T) *gws.Conn {
 	return conn
 }
 
-// nextAgentViewFrame reads conn up to the next frame of its agent view, passing over heartbeats, and
-// fails the test when none arrives within ten seconds, so a view held open with nothing in it fails
-// rather than hangs.
 func (p *dispatchProcess) nextAgentViewFrame(t *testing.T, conn *gws.Conn) agentViewFrame {
 	t.Helper()
 	_ = conn.SetReadDeadline(time.Now().Add(10 * time.Second))
@@ -255,7 +232,6 @@ func (p *dispatchProcess) nextAgentViewFrame(t *testing.T, conn *gws.Conn) agent
 	}
 }
 
-// openAgentView subscribes a new live socket to the agent view and returns the view's first frame.
 func (p *dispatchProcess) openAgentView(t *testing.T) agentViewFrame {
 	t.Helper()
 	conn := p.startAgentView(t)
@@ -264,9 +240,6 @@ func (p *dispatchProcess) openAgentView(t *testing.T) agentViewFrame {
 	return frame
 }
 
-// requireAgentViewRelays subscribes agent views, as the page does after each `dropped`, until the
-// relay's own connection has connected and a view opens with the session's responder verdict, then
-// requires a frame the session publishes on conn to reach that view.
 func (p *dispatchProcess) requireAgentViewRelays(t *testing.T, conn *natsgo.Conn) {
 	t.Helper()
 	var view *gws.Conn
@@ -298,10 +271,71 @@ func (p *dispatchProcess) requireAgentViewRelays(t *testing.T, conn *natsgo.Conn
 	}
 }
 
-// ───── shared with multiprocess_test.go and the two-build tests (processes_test.go) ──
+type lineWant struct {
+	what  string
+	holds func(dispatchlog.Line) bool
+}
 
-// logLines is every line of the process's output that holds all of parts, which is how a slog
-// text line is matched: the message and the attribute that narrows it.
+func (w lineWant) in(output string) bool {
+	return slices.ContainsFunc(dispatchlog.ServerLines(output), w.holds)
+}
+
+func logLine(message string, attrs ...string) lineWant {
+	return lineWant{what: strconv.Quote(message), holds: func(line dispatchlog.Line) bool {
+		return line.Message == message
+	}}.with(attrs...)
+}
+
+func logLineStarting(prefix string, attrs ...string) lineWant {
+	return lineWant{what: "a message beginning " + strconv.Quote(prefix), holds: func(line dispatchlog.Line) bool {
+		return strings.HasPrefix(line.Message, prefix)
+	}}.with(attrs...)
+}
+
+func (w lineWant) with(attrs ...string) lineWant {
+	if len(attrs)%2 != 0 {
+		panic(fmt.Sprintf("the attributes %q are no pairs of a name and a value", attrs))
+	}
+	for i := 0; i < len(attrs); i += 2 {
+		name, value := attrs[i], attrs[i+1]
+		w = w.where(name+"="+strconv.Quote(value), func(line dispatchlog.Line) bool {
+			got, found := line.Field(name)
+			return found && got == value
+		})
+	}
+	return w
+}
+
+func (w lineWant) holding(name, part string) lineWant {
+	return w.where(name+" holding "+strconv.Quote(part), func(line dispatchlog.Line) bool {
+		got, _ := line.Field(name)
+		return strings.Contains(got, part)
+	})
+}
+
+func (w lineWant) at(severity string) lineWant {
+	return w.where("severity "+severity, func(line dispatchlog.Line) bool { return line.Level == severity })
+}
+
+func (w lineWant) where(what string, holds func(dispatchlog.Line) bool) lineWant {
+	return lineWant{what: w.what + ", " + what, holds: func(line dispatchlog.Line) bool {
+		return w.holds(line) && holds(line)
+	}}
+}
+
+func (w lineWant) String() string { return w.what }
+
+func (p *dispatchProcess) serverLines() []dispatchlog.Line {
+	return p.linesOf(p.Output.String())
+}
+
+func (p *dispatchProcess) linesOf(output string) []dispatchlog.Line {
+	if p.earlierBuild {
+		return dispatchlog.ServerLinesEitherForm(output)
+	}
+	return dispatchlog.ServerLines(output)
+}
+
 func (p *dispatchProcess) logLines(parts ...string) []string {
 	var matched []string
 	for line := range strings.Lines(p.Output.String()) {
@@ -321,15 +355,10 @@ func holdsAll(line string, parts ...string) bool {
 	return true
 }
 
-// logged reports whether the process has written a line holding all of parts.
 func (p *dispatchProcess) logged(parts ...string) bool {
 	return len(p.logLines(parts...)) > 0
 }
 
-// loggedAt is the moment the process wrote its first line holding all of parts, by the process's
-// own clock: the `time=` field slog's text handler writes at the head of every line. A test that
-// measures how long the process waited reads its two moments here rather than timing its own
-// reads of the output, which a loaded runner stretches in either direction.
 func (p *dispatchProcess) loggedAt(t *testing.T, parts ...string) time.Time {
 	t.Helper()
 	lines := p.logLines(parts...)
@@ -344,16 +373,12 @@ func (p *dispatchProcess) loggedAt(t *testing.T, parts ...string) time.Time {
 	return at
 }
 
-// waitForLog waits up to within for a line holding all of parts, polling rather than sleeping a
-// fixed time, and fails the test with the process's whole output when none arrives, at once when
-// the process exits without it: a process that has exited writes no more lines.
 func (p *dispatchProcess) waitForLog(t *testing.T, within time.Duration, parts ...string) {
 	t.Helper()
 	deadline := time.Now().Add(within)
 	for !p.logged(parts...) {
 		select {
 		case <-p.Exited:
-			// Exited closes only once the output is whole, so this read is final.
 			if p.logged(parts...) {
 				return
 			}
@@ -367,7 +392,6 @@ func (p *dispatchProcess) waitForLog(t *testing.T, within time.Duration, parts .
 	}
 }
 
-// awaitLog is waitForLog with no bound of its own.
 func (p *dispatchProcess) awaitLog(t *testing.T, parts ...string) {
 	t.Helper()
 	testwait.Until(t, fmt.Sprintf("Dispatch to log a line holding %q", parts), func() (*cmdtest.LockedBuffer, bool) {
@@ -376,7 +400,6 @@ func (p *dispatchProcess) awaitLog(t *testing.T, parts ...string) {
 		}
 		select {
 		case <-p.Exited:
-			// Exited closes only once the output is whole, so this read is final.
 			if p.logged(parts...) {
 				return nil, true
 			}
@@ -387,8 +410,96 @@ func (p *dispatchProcess) awaitLog(t *testing.T, parts ...string) {
 	})
 }
 
-// readStreamFrom is every envelope the stream retains past head, in sequence order
-// (readStreamMessagesFrom).
+func (p *dispatchProcess) linesMatching(want lineWant) []dispatchlog.Line {
+	var matched []dispatchlog.Line
+	for _, line := range p.serverLines() {
+		if want.holds(line) {
+			matched = append(matched, line)
+		}
+	}
+	return matched
+}
+
+func rawLines(lines []dispatchlog.Line) string {
+	raw := make([]string, len(lines))
+	for i, line := range lines {
+		raw[i] = line.Raw
+	}
+	return strings.Join(raw, "\n")
+}
+
+func (p *dispatchProcess) loggedLine(want lineWant) bool {
+	return slices.ContainsFunc(p.serverLines(), want.holds)
+}
+
+func (p *dispatchProcess) logIndex(want lineWant) int {
+	return slices.IndexFunc(p.serverLines(), want.holds)
+}
+
+func (p *dispatchProcess) loggedLineAt(t *testing.T, want lineWant) time.Time {
+	t.Helper()
+	lines := p.linesMatching(want)
+	if len(lines) == 0 {
+		t.Fatalf("the process logged no line of %s:\n%s", want, p.Output.String())
+	}
+	return lineTime(t, lines[0])
+}
+
+func lineTime(t *testing.T, line dispatchlog.Line) time.Time {
+	t.Helper()
+	at, err := parseLineTime(line)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return at
+}
+
+func parseLineTime(line dispatchlog.Line) (time.Time, error) {
+	stamp, _ := line.Field("time")
+	at, err := time.Parse(time.RFC3339Nano, stamp)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("read the time of %q: %w", line.Raw, err)
+	}
+	return at, nil
+}
+
+func (p *dispatchProcess) waitForLoggedLine(t *testing.T, within time.Duration, want lineWant) {
+	t.Helper()
+	deadline := time.Now().Add(within)
+	for !p.loggedLine(want) {
+		select {
+		case <-p.Exited:
+			if p.loggedLine(want) {
+				return
+			}
+			t.Fatalf("the process exited without a line of %s:\n%s", want, p.Output.String())
+		default:
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("no line of %s within %v:\n%s", want, within, p.Output.String())
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+func (p *dispatchProcess) awaitLoggedLine(t *testing.T, want lineWant) {
+	t.Helper()
+	testwait.Until(t, "Dispatch to log a line of "+want.String(), func() (*cmdtest.LockedBuffer, bool) {
+		if p.loggedLine(want) {
+			return nil, true
+		}
+		select {
+		case <-p.Exited:
+			if p.loggedLine(want) {
+				return nil, true
+			}
+			t.Fatalf("Dispatch exited (%s) before logging a line of %s:\n%s", p.Cmd.ProcessState, want, p.Output.String())
+		default:
+		}
+		return p.Output, false
+	})
+}
+
 func readStreamFrom(t *testing.T, js natsgo.JetStreamContext, head uint64) []contracts.Envelope {
 	t.Helper()
 	messages := readStreamMessagesFrom(t, js, head)
@@ -399,19 +510,12 @@ func readStreamFrom(t *testing.T, js natsgo.JetStreamContext, head uint64) []con
 	return items
 }
 
-// streamMessage is one envelope the stream retains, the subject it is stored on and its sequence
-// there.
 type streamMessage struct {
 	seq     uint64
 	subject string
 	item    contracts.Envelope
 }
 
-// readStreamMessagesFrom is every envelope the stream retains past head, in sequence order, read
-// by sequence rather than through a consumer so the read creates nothing on the server and cannot
-// miss a message a consumer's filter would skip. A sequence the stream no longer holds is passed
-// over, and so is a message that is no envelope: the stream also carries the listener's per-role
-// drain cursor, which is raw bytes of the writer's own (bus.PublishCursorAt).
 func readStreamMessagesFrom(t *testing.T, js natsgo.JetStreamContext, head uint64) []streamMessage {
 	t.Helper()
 	info, err := js.StreamInfo(bus.Stream)
@@ -436,14 +540,8 @@ func readStreamMessagesFrom(t *testing.T, js natsgo.JetStreamContext, head uint6
 	return messages
 }
 
-// deliveryDurables are the two push durables the delivery intakes bind, one subscriber each.
 var deliveryDurables = []string{"delivery-events", "delivery-jobs"}
 
-// seedDeliverySettings writes the one delivery_settings row, the same write
-// PUT /api/v1/settings/delivery makes (delivery.PutSettings). The intakes read it on their first
-// poll and bind nothing until it is there, so a row about the durables seeds it before the
-// processes start rather than driving the route, which would first have the GitHub App prove it
-// can read the repository.
 func seedDeliverySettings(t *testing.T, database *store.Store) {
 	t.Helper()
 	if _, err := delivery.PutSettings(context.Background(), database.Pool, delivery.DeliverySettings{
@@ -456,10 +554,6 @@ func seedDeliverySettings(t *testing.T, database *store.Store) {
 	}
 }
 
-// githubAppEnv is a GitHub App a Dispatch process boots with: a throwaway RSA key generated for
-// this test, and apiBase as the only origin its App JWT is ever sent to. Without an App the
-// delivery intakes never connect and the webhook redelivery sweep never runs, so a row about
-// either needs these rows.
 func githubAppEnv(t *testing.T, apiBase string) map[string]string {
 	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)

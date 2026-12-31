@@ -3,8 +3,9 @@ import { flushSync } from "react-dom";
 import { NAV_DESTINATIONS } from "@/commands/destinations";
 import { type ShortcutsSheetState, useShortcutsSheet } from "@/commands/use-shortcuts-sheet";
 import { usePageNavigate } from "@/navigation/hooks";
+import { pageHref } from "@/navigation/page-route";
 import { routes } from "@/navigation/routes";
-import type { ShellNavigation } from "@/upstream/shell";
+import { armBarFor, armHandOff, endPressOnLeaving, type ShellNavigation } from "@/upstream/shell";
 import { useGlobalCommands } from "./global-commands";
 import type { ShellLayout } from "./use-shell-layout";
 
@@ -42,6 +43,11 @@ export function useShellOverlays(
   signOut: (() => void) | undefined
 ): ShellOverlays {
   const navigate = usePageNavigate();
+  const goTo: typeof navigate = (page, ...[target]) => {
+    // A press on the page left behind no longer takes the focus once its answer comes.
+    if (pageHref(page, target?.params) !== shell.pathname) endPressOnLeaving();
+    navigate(page, ...[target]);
+  };
   const { preferences, detailsDrawer } = shell;
   const [navigationOpen, setNavigationOpen] = useState(false);
   const [inboxDrawerOpen, setInboxDrawerOpen] = useState(false);
@@ -82,14 +88,14 @@ export function useShellOverlays(
     openSearch: closing(() => setSearchOpen(true)),
     toggleShortcuts: shortcuts.toggle,
     createIssue: closing(() => setCreateOpen(true)),
-    goTo: closing((destination) => navigate(NAV_DESTINATIONS[destination].route)),
+    goTo: closing((destination) => goTo(NAV_DESTINATIONS[destination].route)),
     openDocuments:
       routeProject === undefined
         ? undefined
-        : closing(() => navigate(routes.project.documents, { params: { key: routeProject } })),
-    openAnswers: closing(() => navigate(routes.inbox.answers)),
+        : closing(() => goTo(routes.project.documents, { params: { key: routeProject } })),
+    openAnswers: closing(() => goTo(routes.inbox.home, { search: { show: "done" } })),
     // The page itself says when this deployment does not serve it.
-    openMachineLogins: closing(() => navigate(routes["machine-login"].machine)),
+    openMachineLogins: closing(() => goTo(routes["machine-login"].machine)),
     signOut: signOut && closing(signOut),
     toggleInboxDrawer: shell.onInbox
       ? undefined
@@ -100,7 +106,15 @@ export function useShellOverlays(
           const folding = !preferences.sidebarHidden;
           // When the toggle removes the focused element, the focus moves to the toggle button it draws.
           const leaving = folding ? sidebarRef.current : openerRef.current;
-          const handOff = leaving?.contains(document.activeElement) === true;
+          const focused = document.activeElement;
+          const handOff = leaving?.contains(focused) === true;
+          const panes = shell.workspace.area.current?.parentElement;
+          // The fold can take the focused pane control away at the same viewport.
+          if (shell.workspace.shown && focused !== null && panes?.contains(focused)) {
+            armHandOff(focused, panes);
+          }
+          // A bar the fold narrows keeps its focused control in More.
+          armBarFor(focused);
           flushSync(() => preferences.setSidebarHidden(folding));
           if (handOff) (folding ? openerRef : closeButtonRef).current?.focus();
         }),
@@ -111,10 +125,15 @@ export function useShellOverlays(
             label: shell.forkIssuePage ? "Open or close comments" : "Open or close Details",
             // Upstream's Details (`Margin.tsx`) takes the focus to its Close and gives it back.
             effect: "moves the reader",
-            run: closing(() => detailsDrawer.setOpen(!detailsDrawer.open)),
+            run: closing(() => detailsDrawer.setOpen(!detailsDrawer.open, "reader")),
           }
         : shell.marginBeside && shell.hasMargin
-          ? { run: closing(() => preferences.setMarginHidden(!preferences.marginHidden)) }
+          ? {
+              run: closing(() => {
+                armBarFor(document.activeElement);
+                preferences.setMarginHidden(!preferences.marginHidden);
+              }),
+            }
           : undefined,
   });
   return {

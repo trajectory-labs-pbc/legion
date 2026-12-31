@@ -2,13 +2,11 @@ package api_test
 
 import (
 	"context"
-	"errors"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -16,6 +14,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/sjawhar/envoy/internal/cipher/api"
 	"github.com/sjawhar/envoy/internal/cipher/ciphertest"
@@ -27,43 +26,28 @@ import (
 	"github.com/sjawhar/envoy/internal/cipher/secretstore"
 	"github.com/sjawhar/envoy/internal/cipher/secretstore/memory"
 	"github.com/sjawhar/envoy/internal/cipher/store/storetest"
+	"github.com/sjawhar/envoy/internal/cipher/wire"
 	"github.com/sjawhar/envoy/internal/cipherclient"
-	dispatchcipher "github.com/sjawhar/envoy/internal/dispatch/cipher"
 	"github.com/sjawhar/envoy/internal/logtest"
 	"github.com/sjawhar/envoy/internal/oidc"
 	"github.com/sjawhar/envoy/internal/testwait"
 )
 
-// TestARouteStalledPastItsBoundFailsBeforeItsCallerGivesUp: each route the broker bounds below its
-// callers' timeouts (bounded, routes_table.go), with its store never answering, answers a caller
-// that waits as long as the first of its callers to give up with the broker's own failure: the
-// handler's status, its ERROR line written before the caller read the answer, and the answer
-// counted failed. A caller that leaves once its request reached the stalled store ends the request
-// as context.Canceled: no line, and the answer counted cancelled. Each caller is that caller's own
-// client, or an http.Client carrying the timeout constant its client is built with.
+// If this test fails because it is brittle, delete it.
 //
-// The named reverts: take bounded off one of the rows, or take the context.WithTimeout out of
-// server.handle, and that row's caller gives up first, its request ending as the caller's leaving
-// with no line.
+//nolint:paralleltest // it captures the process's default logger, whose records are every test's that logs meanwhile (logtest.SetDefault, logtest.Swap, slog.SetDefault).
 func TestARouteStalledPastItsBoundFailsBeforeItsCallerGivesUp(t *testing.T) {
-	// Not parallel: it captures the process's default logger, whose records are every test's that logs meanwhile (logtest.SetDefault, logtest.Swap, slog.SetDefault).
 	capture := &logtest.Recorder{}
 	logtest.SetDefault(t, capture)
-	// Each row waits out a bound of real time, wire.ReleaseDeadline the longest, and reads only its
-	// own route's line from the one capture, so the rows run at once, each on a goroutine of its
-	// own rather than under t.Parallel, whose -parallel cap would run them in turn on a runner of
-	// few CPUs: the package then waits out the longest bound once.
 	var rows sync.WaitGroup
 	for _, row := range []struct {
-		name string
-		// calls are the row's stalled routes, each on a test server of its own, checked in turn.
+		name  string
 		calls func(t *testing.T) []stalledCall
 	}{
 		{"a release whose store does not answer", func(t *testing.T) []stalledCall { return []stalledCall{stalledRelease(t)} }},
 		{"a session's reread whose store does not answer", func(t *testing.T) []stalledCall { return []stalledCall{stalledReread(t)} }},
 		{"a read of the pending list whose store does not answer", func(t *testing.T) []stalledCall { return []stalledCall{stalledPendingList(t)} }},
 		{"a grant's revoke whose store does not answer", func(t *testing.T) []stalledCall { return []stalledCall{stalledGrantRevoke(t)} }},
-		// The two share their line, so one row checks the one and then the other.
 		{"a device authorization and a token request whose store does not answer", func(t *testing.T) []stalledCall {
 			return []stalledCall{stalledDeviceAuthorization(t), stalledTokenRequest(t)}
 		}},
@@ -80,27 +64,63 @@ func TestARouteStalledPastItsBoundFailsBeforeItsCallerGivesUp(t *testing.T) {
 	rows.Wait()
 }
 
-// stalledCall is one bounded route on a test server of its own, whose store never answers a
-// request of the route before that request's context ends.
-type stalledCall struct {
-	what string
-	ts   *testServer
-	// line is the ERROR line the route writes for a request the broker's bound ended, which no
-	// other row's route writes.
-	line string
-	// status is the answer the route writes for such a request.
-	status int
-	// send sends one request of the route on ctx through the client of the caller that gives up
-	// first, and answers the status that client read, or the error it ended with. It runs off the
-	// test goroutine, so it calls no method of t.
-	send func(ctx context.Context) (int, error)
-	// reached waits until a request send made has reached the stalled store.
-	reached func(t *testing.T)
+type stallProbe struct {
+	entered chan struct{}
+	hit     bool
 }
 
-// endedOutcomes is how many of a server's answers broker_answers_total counts cancelled and
-// failed, over every code and caller class: each row's server answers nothing else of either
-// outcome.
+func newStallProbe() *stallProbe {
+	return &stallProbe{entered: make(chan struct{}, 4)}
+}
+
+func (p *stallProbe) stalled() bool {
+	if p.hit {
+		return true
+	}
+	select {
+	case <-p.entered:
+		p.hit = true
+		return true
+	default:
+		return false
+	}
+}
+
+func (p *stallProbe) reached(t *testing.T, what string) {
+	t.Helper()
+	if p.hit {
+		return
+	}
+	testwait.Receive(t, what, p.entered)
+	p.hit = true
+}
+
+func (p *stallProbe) reset() {
+	p.hit = false
+	for {
+		select {
+		case <-p.entered:
+		default:
+			return
+		}
+	}
+}
+
+type stalledCall struct {
+	what          string
+	ts            *testServer
+	clk           *armedClock
+	bound         time.Duration
+	callerTimeout time.Duration
+	transport     *startedTransport
+	line          string
+	status        int
+	send          func(ctx context.Context) (int, error)
+	reached       func(t *testing.T)
+	stalled       func() bool
+	reset         func(t *testing.T)
+}
+
 type endedOutcomes struct{ cancelled, failed int }
 
 func (ts *testServer) endedOutcomes(t *testing.T) endedOutcomes {
@@ -128,10 +148,12 @@ func (ts *testServer) endedOutcomes(t *testing.T) endedOutcomes {
 	return got
 }
 
-// check sends the route's request twice: once from a caller that leaves as soon as its request
-// reached the stalled store, which must write no line and be counted cancelled, and once from the
-// caller that gives up first, waiting out its own timeout, which must be answered the route's
-// failure, with its line, and be counted failed.
+type stalledAnswer struct {
+	status int
+	err    error
+	lines  int
+}
+
 func (c stalledCall) check(t *testing.T, capture *logtest.Recorder) {
 	t.Helper()
 	lines := len(errorLines(capture, c.line))
@@ -149,8 +171,6 @@ func (c stalledCall) check(t *testing.T, capture *logtest.Recorder) {
 	if err := testwait.Receive(t, c.what+" whose caller left to end", left); err == nil {
 		t.Fatalf("%s was answered before its caller left, want it still waiting on the stalled store", c.what)
 	}
-	// The answer is counted once its handler returns, after its caller stopped waiting: wait for
-	// it under either outcome, so one counted failed fails here at once.
 	got := testwait.Until(t, c.what+" whose caller left to be counted", func() (endedOutcomes, bool) {
 		now := c.ts.endedOutcomes(t)
 		return now, now.cancelled+now.failed > before.cancelled+before.failed
@@ -161,17 +181,78 @@ func (c stalledCall) check(t *testing.T, capture *logtest.Recorder) {
 	if found := errorLines(capture, c.line); len(found) != lines {
 		t.Fatalf("%s whose caller left wrote %q, want no %q line: a caller's leaving is no failure of the broker", c.what, found[lines:], c.line)
 	}
+	if armed := c.clk.Armed(); len(armed) != 0 {
+		t.Fatalf("%s whose caller left left %d timer(s) armed on the server clock (%v), want 0", c.what, len(armed), armed)
+	}
 
-	started := time.Now()
-	status, err := c.send(testwait.Context(t))
-	if err != nil {
-		t.Fatalf("%s: its caller gave up after %s (%v) before the broker answered, want the route's bound to end the stalled store first, as the broker's failure", c.what, time.Since(started).Round(time.Millisecond), err)
+	if c.reset != nil {
+		c.reset(t)
 	}
-	if status != c.status {
-		t.Fatalf("%s whose store outlasted the route's bound was answered %d, want %d", c.what, status, c.status)
+	c.clk.resetArm()
+	c.transport.reset()
+	start := c.clk.Now()
+
+	waitCtx, giveUp := context.WithCancel(testwait.Context(t))
+	defer giveUp()
+	answered := make(chan stalledAnswer, 1)
+	go func() {
+		status, err := c.send(waitCtx)
+		lineCount := len(errorLines(capture, c.line))
+		answered <- stalledAnswer{status: status, err: err, lines: lineCount}
+	}()
+
+	var early *stalledAnswer
+	testwait.Until(t, c.what+" to reach its stall or answer", func() (struct{}, bool) {
+		select {
+		case res := <-answered:
+			early = &res
+			return struct{}{}, true
+		default:
+		}
+		return struct{}{}, c.stalled()
+	})
+	if early != nil {
+		t.Fatalf("%s answered before reaching its stall: status=%d err=%v", c.what, early.status, early.err)
 	}
-	if found := errorLines(capture, c.line); len(found) != lines+1 {
-		t.Fatalf("%s whose store outlasted the route's bound wrote %q by the time its caller read the answer, want one %q line", c.what, found[lines:], c.line)
+
+	wantDeadline := start.Add(c.bound)
+	armed := c.clk.Armed()
+	if len(armed) != 1 || !armed[0].Equal(wantDeadline) {
+		t.Fatalf("%s armed %v on the server clock at its stall, want one bound at %s (bound=%s from %s)",
+			c.what, armed, wantDeadline.Format(time.RFC3339Nano), c.bound, start.Format(time.RFC3339Nano))
+	}
+	if c.bound+wire.CallerMargin > c.callerTimeout {
+		t.Fatalf("%s bound %s + margin %s exceeds caller timeout %s", c.what, c.bound, wire.CallerMargin, c.callerTimeout)
+	}
+	select {
+	case res := <-answered:
+		t.Fatalf("%s answered before the server clock moved past its bound: status=%d err=%v", c.what, res.status, res.err)
+	default:
+	}
+
+	reqStart, reqDeadline, hasDeadline, ok := c.transport.started()
+	if !ok || !hasDeadline {
+		t.Fatalf("%s transport recorded started=%v hasDeadline=%v, want both true", c.what, ok, hasDeadline)
+	}
+	armAt, armOK := c.clk.armWall()
+	if !armOK {
+		t.Fatalf("%s armedClock recorded no WithTimeout arm wall instant", c.what)
+	}
+
+	budget := newCallersTimeout(t, c.what, reqStart, reqDeadline, giveUp)
+	budget.passBound(c.clk.Fake, c.bound, armAt)
+
+	res := testwait.Receive(t, c.what+" to answer after its route bound passed", answered)
+	if res.err != nil {
+		t.Fatalf("%s: its caller gave up (%v) before the broker answered, want the route's bound to end the stalled store first, as the broker's failure", c.what, res.err)
+	}
+	if res.status != c.status {
+		t.Fatalf("%s whose store outlasted the route's bound was answered %d, want %d", c.what, res.status, c.status)
+	}
+	if res.lines != lines+1 {
+		found := errorLines(capture, c.line)
+		t.Fatalf("%s whose store outlasted the route's bound had %d %q lines by the time its caller read the answer (want %d; current lines %q)",
+			c.what, res.lines, c.line, lines+1, found[lines:])
 	}
 	got = testwait.Until(t, c.what+" its caller waited on to be counted", func() (endedOutcomes, bool) {
 		now := c.ts.endedOutcomes(t)
@@ -180,11 +261,16 @@ func (c stalledCall) check(t *testing.T, capture *logtest.Recorder) {
 	if got.failed != before.failed+1 || got.cancelled != before.cancelled+1 {
 		t.Fatalf("%s whose store outlasted the route's bound is counted %+v after %+v, want one more failed", c.what, got, before)
 	}
-	t.Logf("%s: the caller that waited read %d after %s", c.what, status, time.Since(started).Round(time.Millisecond))
+	doneAt, doneOK := c.transport.done()
+	if !doneOK {
+		t.Fatalf("%s transport recorded no response completion instant", c.what)
+	}
+	budget.ended(doneAt)
+	if armed := c.clk.Armed(); len(armed) != 0 {
+		t.Fatalf("%s left %d timer(s) armed on the server clock after answering (%v), want 0", c.what, len(armed), armed)
+	}
 }
 
-// sendOn sends method target with header and body on ctx through client and answers the status
-// the client read, its body read whole, or the error it ended with.
 func sendOn(ctx context.Context, client *http.Client, method, target string, header http.Header, body string) (int, error) {
 	request, err := http.NewRequestWithContext(ctx, method, target, strings.NewReader(body))
 	if err != nil {
@@ -202,23 +288,22 @@ func sendOn(ctx context.Context, client *http.Client, method, target string, hea
 	return resp.StatusCode, nil
 }
 
-// goClientTimeout is how long the first of the Go clients to give up waits for the broker: the
-// release's and the reread's callers, and with Dispatch's sign-in the OAuth provider's.
 func goClientTimeout() time.Duration {
 	return min(leasetime.RenewClientTimeout, cipherclient.HTTPClient().Timeout)
 }
 
-// stalledRelease is POST /v1/grants/{id}/values with every read of the stored value held until
-// the request's context ends (heldReads).
 func stalledRelease(t *testing.T) stalledCall {
-	ts := newTestServerWith(t, func(*api.Deps) {})
+	clk := newArmedClock(time.Now())
+	ts := newTestServerOf(t, "", clk, nil, func(*api.Deps) {})
 	enrollmentID, key, grantID := ts.automaticGrant(t, "WORKER_TOKEN")
-	entered := make(chan struct{}, 4)
-	ts.machine.Secrets = heldReads{Reader: ts.machine.Secrets, entered: entered}
+	probe := newStallProbe()
+	ts.machine.Secrets = heldReads{Reader: ts.machine.Secrets, entered: probe.entered}
 	path := "/v1/grants/" + grantID + "/values"
-	client := &http.Client{Timeout: goClientTimeout()}
+	tr := newStartedTransport(nil)
+	client := &http.Client{Timeout: goClientTimeout(), Transport: tr}
 	return stalledCall{
-		what: "POST /v1/grants/{id}/values", ts: ts, line: "broker: read grant values failed", status: http.StatusInternalServerError,
+		what: "POST /v1/grants/{id}/values", ts: ts, clk: clk, bound: wire.ReleaseDeadline, callerTimeout: goClientTimeout(), transport: tr,
+		line: "broker: read grant values failed", status: http.StatusInternalServerError,
 		send: func(ctx context.Context) (int, error) {
 			p, err := proof.Sign(key, enrollmentID, http.MethodPost, ts.URL+path, time.Now())
 			if err != nil {
@@ -226,11 +311,12 @@ func stalledRelease(t *testing.T) stalledCall {
 			}
 			return sendOn(ctx, client, http.MethodPost, ts.URL+path, http.Header{"Proof": {p}}, "")
 		},
-		reached: func(t *testing.T) { testwait.Receive(t, "the release to reach its read of the stored value", entered) },
+		reached: func(t *testing.T) { probe.reached(t, "the release to reach its read of the stored value") },
+		stalled: probe.stalled,
+		reset:   func(*testing.T) { probe.reset() },
 	}
 }
 
-// heldDescribes is stallingDescriber that says so on entered as each Describe begins.
 type heldDescribes struct {
 	stallingDescriber
 	entered chan<- struct{}
@@ -241,12 +327,11 @@ func (h heldDescribes) Describe(ctx context.Context, id string, opts secretstore
 	return h.stallingDescriber.Describe(ctx, id, opts)
 }
 
-// stalledReread is a session's POST /v1/secrets/{name}/reread on a policy whose store holds every
-// Describe until the request's context ends (heldDescribes).
 func stalledReread(t *testing.T) stalledCall {
-	entered := make(chan struct{}, 4)
-	ts := newTestServerWith(t, func(d *api.Deps) {
-		cur, err := policy.NewCurrent(t.Context(), policytest.Loader(heldDescribes{stallingDescriber{Store: memory.New()}, entered}), time.Hour)
+	clk := newArmedClock(time.Now())
+	probe := newStallProbe()
+	ts := newTestServerOf(t, "", clk, nil, func(d *api.Deps) {
+		cur, err := policy.NewCurrent(t.Context(), policytest.Loader(heldDescribes{stallingDescriber{Store: memory.New()}, probe.entered}), time.Hour)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -255,9 +340,11 @@ func stalledReread(t *testing.T) stalledCall {
 	})
 	enrollmentID, key := ts.newSessionEnrollment(t, "rereader-"+uuid.NewString(), ciphertest.RereaderOperator)
 	path := "/v1/secrets/NEW_KEY/reread"
-	client := &http.Client{Timeout: goClientTimeout()}
+	tr := newStartedTransport(nil)
+	client := &http.Client{Timeout: goClientTimeout(), Transport: tr}
 	return stalledCall{
-		what: "POST /v1/secrets/{name}/reread", ts: ts, line: "broker: reread secret failed", status: http.StatusInternalServerError,
+		what: "POST /v1/secrets/{name}/reread", ts: ts, clk: clk, bound: wire.ReleaseDeadline, callerTimeout: goClientTimeout(), transport: tr,
+		line: "broker: reread secret failed", status: http.StatusInternalServerError,
 		send: func(ctx context.Context) (int, error) {
 			p, err := proof.Sign(key, enrollmentID, http.MethodPost, ts.URL+path, time.Now())
 			if err != nil {
@@ -265,99 +352,127 @@ func stalledReread(t *testing.T) stalledCall {
 			}
 			return sendOn(ctx, client, http.MethodPost, ts.URL+path, http.Header{"Proof": {p}}, "")
 		},
-		reached: func(t *testing.T) { testwait.Receive(t, "the reread to reach its Describe", entered) },
+		reached: func(t *testing.T) { probe.reached(t, "the reread to reach its Describe") },
+		stalled: probe.stalled,
+		reset:   func(*testing.T) { probe.reset() },
 	}
 }
 
-// dispatchClient is Dispatch's own broker client for ts, with its own window
-// (dispatchcipher.CallTimeout), reading the listed caller's token from a file as Dispatch reads
-// its projected ServiceAccount token.
-func (ts *testServer) dispatchClient(t *testing.T) *dispatchcipher.Client {
+const relayedCallerTimeout = wire.RelayedDeadline + wire.CallerMargin
+
+func (ts *testServer) dispatchHeader(body bool) http.Header {
+	header := http.Header{"Authorization": {"Bearer " + ts.uiToken}}
+	if body {
+		header.Set("Content-Type", "application/json")
+	}
+	return header
+}
+
+type lockProbe struct {
+	t         *testing.T
+	ts        *testServer
+	holder    pgx.Tx
+	holderPID uint32
+}
+
+func newLockProbe(t *testing.T, ts *testServer, table string) *lockProbe {
 	t.Helper()
-	file := filepath.Join(t.TempDir(), "token")
-	if err := os.WriteFile(file, []byte(ts.uiToken), 0o600); err != nil {
+	holder, _ := ts.lockHeld(t, table)
+	return &lockProbe{
+		t:         t,
+		ts:        ts,
+		holder:    holder,
+		holderPID: holder.Conn().PgConn().PID(),
+	}
+}
+
+func (p *lockProbe) reached(t *testing.T) {
+	t.Helper()
+	storetest.AwaitLockWaiters(t, p.ts.Store.Pool, p.holder, 1)
+}
+
+func (p *lockProbe) stalled() bool {
+	return len(storetest.LockWaitersBehind(p.t, p.ts.Store.Pool, p.holderPID)) >= 1
+}
+
+func (p *lockProbe) reset(t *testing.T) {
+	t.Helper()
+	testwait.Until(t, "lock waiters behind holder to clear", func() (struct{}, bool) {
+		return struct{}{}, len(storetest.LockWaitersBehind(t, p.ts.Store.Pool, p.holderPID)) == 0
+	})
+}
+
+func stalledPendingList(t *testing.T) stalledCall {
+	clk := newArmedClock(time.Now())
+	ts := newTestServerOf(t, "", clk, nil, func(*api.Deps) {})
+	probe := newLockProbe(t, ts, "credential_requests")
+	tr := newStartedTransport(nil)
+	client := &http.Client{Timeout: relayedCallerTimeout, Transport: tr}
+	target := ts.URL + "/v1/pending?" + url.Values{"approver": {testApprover}, "state": {"pending", "expired"}}.Encode()
+	return stalledCall{
+		what: "GET /v1/pending", ts: ts, clk: clk, bound: wire.RelayedDeadline, callerTimeout: relayedCallerTimeout, transport: tr,
+		line: "broker: list pending requests failed", status: http.StatusInternalServerError,
+		send: func(ctx context.Context) (int, error) {
+			return sendOn(ctx, client, http.MethodGet, target, ts.dispatchHeader(false), "")
+		},
+		reached: probe.reached,
+		stalled: probe.stalled,
+		reset:   probe.reset,
+	}
+}
+
+func stalledGrantRevoke(t *testing.T) stalledCall {
+	clk := newArmedClock(time.Now())
+	ts := newTestServerOf(t, "", clk, nil, func(*api.Deps) {})
+	_, _, grantID := ts.automaticGrant(t, "WORKER_TOKEN")
+	probe := newLockProbe(t, ts, "grants")
+	body, err := json.Marshal(map[string]string{"approver": testApprover})
+	if err != nil {
 		t.Fatal(err)
 	}
-	return dispatchcipher.New(ts.URL, file)
-}
-
-// dispatchStatus is the status of the broker's answer a call of Dispatch's client ended with
-// err, or err itself for a call the broker did not answer.
-func dispatchStatus(err error) (int, error) {
-	var refused *dispatchcipher.Error
-	switch {
-	case err == nil:
-		return http.StatusOK, nil
-	case errors.As(err, &refused):
-		return refused.Status, nil
-	}
-	return 0, err
-}
-
-// stalledPendingList is GET /v1/pending, as Dispatch's client asks for it, with the
-// credential_requests table locked for the row's whole run.
-func stalledPendingList(t *testing.T) stalledCall {
-	ts := newTestServerWith(t, func(*api.Deps) {})
-	holder, _ := ts.lockHeld(t, "credential_requests")
-	dispatch := ts.dispatchClient(t)
+	tr := newStartedTransport(nil)
+	client := &http.Client{Timeout: relayedCallerTimeout, Transport: tr}
+	target := ts.URL + "/v1/grants/" + url.PathEscape(grantID) + "/revoke-by-approver"
 	return stalledCall{
-		what: "GET /v1/pending", ts: ts, line: "broker: list pending requests failed", status: http.StatusInternalServerError,
+		what: "POST /v1/grants/{id}/revoke-by-approver", ts: ts, clk: clk, bound: wire.RelayedDeadline, callerTimeout: relayedCallerTimeout, transport: tr,
+		line: "broker: revoke grant failed", status: http.StatusInternalServerError,
 		send: func(ctx context.Context) (int, error) {
-			_, err := dispatch.Pending(ctx, testApprover)
-			return dispatchStatus(err)
+			return sendOn(ctx, client, http.MethodPost, target, ts.dispatchHeader(true), string(body))
 		},
-		reached: func(t *testing.T) { storetest.AwaitLockWaiters(t, ts.Store.Pool, holder, 1) },
+		reached: probe.reached,
+		stalled: probe.stalled,
+		reset:   probe.reset,
 	}
 }
 
-// stalledGrantRevoke is POST /v1/grants/{id}/revoke-by-approver of a live grant, as Dispatch's
-// client relays it, with the grants table locked for the row's whole run.
-func stalledGrantRevoke(t *testing.T) stalledCall {
-	ts := newTestServerWith(t, func(*api.Deps) {})
-	_, _, grantID := ts.automaticGrant(t, "WORKER_TOKEN")
-	holder, _ := ts.lockHeld(t, "grants")
-	dispatch := ts.dispatchClient(t)
-	return stalledCall{
-		what: "POST /v1/grants/{id}/revoke-by-approver", ts: ts, line: "broker: revoke grant failed", status: http.StatusInternalServerError,
-		send: func(ctx context.Context) (int, error) {
-			_, err := dispatch.RevokeByApprover(ctx, grantID, testApprover)
-			return dispatchStatus(err)
-		},
-		reached: func(t *testing.T) { storetest.AwaitLockWaiters(t, ts.Store.Pool, holder, 1) },
-	}
-}
-
-// oauthCallerTimeout is how long the first of the OAuth provider's callers to give up waits:
-// internal/oidc's TokenTimeout, which bounds each call of Dispatch's sign-in code flow.
 func oauthCallerTimeout() time.Duration {
 	return min(oidc.TokenTimeout, goClientTimeout())
 }
 
-// formHeader is the header of an OAuth request's form body.
 var formHeader = http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}
 
-// stalledDeviceAuthorization is POST /v1/oauth/device_authorization with the oauth_device_codes
-// table, which the provider writes first, locked for the row's whole run. Neither request reaches
-// the device login, so the one signed request object serves both.
 func stalledDeviceAuthorization(t *testing.T) stalledCall {
-	ts := newTestServerWith(t, func(*api.Deps) {})
+	clk := newArmedClock(time.Now())
+	ts := newTestServerOf(t, "", clk, nil, func(*api.Deps) {})
 	form := signedDeviceForm(t, ts).Encode()
-	holder, _ := ts.lockHeld(t, "oauth_device_codes")
-	client := &http.Client{Timeout: oauthCallerTimeout()}
+	probe := newLockProbe(t, ts, "oauth_device_codes")
+	tr := newStartedTransport(nil)
+	client := &http.Client{Timeout: oauthCallerTimeout(), Transport: tr}
 	return stalledCall{
-		what: "POST /v1/oauth/device_authorization", ts: ts, line: "broker: OAuth request failed", status: http.StatusInternalServerError,
+		what: "POST /v1/oauth/device_authorization", ts: ts, clk: clk, bound: wire.OAuthDeadline, callerTimeout: oauthCallerTimeout(), transport: tr,
+		line: "broker: OAuth request failed", status: http.StatusInternalServerError,
 		send: func(ctx context.Context) (int, error) {
 			return sendOn(ctx, client, http.MethodPost, ts.URL+"/v1/oauth/device_authorization", formHeader, form)
 		},
-		reached: func(t *testing.T) { storetest.AwaitLockWaiters(t, ts.Store.Pool, holder, 1) },
+		reached: probe.reached,
+		stalled: probe.stalled,
+		reset:   probe.reset,
 	}
 }
 
-// stalledTokenRequest is POST /v1/oauth/token polling a device code a machine login opened, with
-// the machine's DPoP proof, and with the oauth_device_codes table, which the grant reads its code
-// from, locked for the row's whole run.
 func stalledTokenRequest(t *testing.T) stalledCall {
-	ts := newTestServerWith(t, func(*api.Deps) {})
+	clk := newArmedClock(time.Now())
+	ts := newTestServerOf(t, "", clk, nil, func(*api.Deps) {})
 	key := newSigningKey(t)
 	status, body := ts.deviceLogin(t, key, testApprover, "example-host-devbox", "")
 	code, _ := body["device_code"].(string)
@@ -365,32 +480,91 @@ func stalledTokenRequest(t *testing.T) stalledCall {
 		t.Fatalf("POST /v1/oauth/device_authorization = %d %v, want 200 and a device code", status, body)
 	}
 	form := url.Values{"grant_type": {"urn:ietf:params:oauth:grant-type:device_code"}, "device_code": {code}, "client_id": {oauthwire.ClientID}}.Encode()
-	holder, _ := ts.lockHeld(t, "oauth_device_codes")
-	client := &http.Client{Timeout: oauthCallerTimeout(), Transport: cipherclient.NewDPoPTransport(key, http.DefaultTransport)}
+	probe := newLockProbe(t, ts, "oauth_device_codes")
+	tr := newStartedTransport(cipherclient.NewDPoPTransport(key, http.DefaultTransport))
+	client := &http.Client{Timeout: oauthCallerTimeout(), Transport: tr}
 	return stalledCall{
-		what: "POST /v1/oauth/token", ts: ts, line: "broker: OAuth request failed", status: http.StatusInternalServerError,
+		what: "POST /v1/oauth/token", ts: ts, clk: clk, bound: wire.OAuthDeadline, callerTimeout: oauthCallerTimeout(), transport: tr,
+		line: "broker: OAuth request failed", status: http.StatusInternalServerError,
 		send: func(ctx context.Context) (int, error) {
 			return sendOn(ctx, client, http.MethodPost, ts.URL+"/v1/oauth/token", formHeader, form)
 		},
-		reached: func(t *testing.T) { storetest.AwaitLockWaiters(t, ts.Store.Pool, holder, 1) },
+		reached: probe.reached,
+		stalled: probe.stalled,
+		reset:   probe.reset,
 	}
 }
 
-// stalledOAuthRevocation is POST /v1/oauth/revoke of a token hinted as an access token, as the
-// listed caller, with the oauth_access_tokens table, which the revocation looks such a token up in
-// first, locked for the row's whole run.
 func stalledOAuthRevocation(t *testing.T) stalledCall {
-	ts := newTestServerWith(t, func(*api.Deps) {})
-	holder, _ := ts.lockHeld(t, "oauth_access_tokens")
+	form := url.Values{"token": {"not-a-live-token"}, "token_type_hint": {"access_token"}, "client_id": {oauthwire.ClientID}}.Encode()
+
+	realTS := newTestServerOf(t, "", nil, nil, func(*api.Deps) {})
+	realHeader := formHeader.Clone()
+	realHeader.Set("Authorization", "Bearer "+realTS.uiToken)
+	realClient := &http.Client{Timeout: oauthCallerTimeout()}
+	status, err := sendOn(testwait.Context(t), realClient, http.MethodPost, realTS.URL+"/v1/oauth/revoke", realHeader, form)
+	if err != nil || status != http.StatusOK {
+		t.Fatalf("POST /v1/oauth/revoke on real-clock server = %d (err=%v), want 200", status, err)
+	}
+
+	clk := newArmedClock(time.Now())
+	ts := newTestServerOf(t, "", clk, nil, func(*api.Deps) {})
+	probe := newLockProbe(t, ts, "oauth_access_tokens")
 	header := formHeader.Clone()
 	header.Set("Authorization", "Bearer "+ts.uiToken)
-	form := url.Values{"token": {"not-a-live-token"}, "token_type_hint": {"access_token"}, "client_id": {oauthwire.ClientID}}.Encode()
-	client := &http.Client{Timeout: oauthCallerTimeout()}
+	tr := newStartedTransport(nil)
+	client := &http.Client{Timeout: oauthCallerTimeout(), Transport: tr}
 	return stalledCall{
-		what: "POST /v1/oauth/revoke", ts: ts, line: "broker: OAuth revocation failed", status: http.StatusInternalServerError,
+		what: "POST /v1/oauth/revoke", ts: ts, clk: clk, bound: wire.OAuthDeadline, callerTimeout: oauthCallerTimeout(), transport: tr,
+		line: "broker: OAuth revocation failed", status: http.StatusInternalServerError,
 		send: func(ctx context.Context) (int, error) {
 			return sendOn(ctx, client, http.MethodPost, ts.URL+"/v1/oauth/revoke", header, form)
 		},
-		reached: func(t *testing.T) { storetest.AwaitLockWaiters(t, ts.Store.Pool, holder, 1) },
+		reached: probe.reached,
+		stalled: probe.stalled,
+		reset:   probe.reset,
+	}
+}
+
+type deadlineRecordingReader struct {
+	secretstore.Reader
+
+	mu          sync.Mutex
+	hasDeadline bool
+	left        time.Duration
+}
+
+func (r *deadlineRecordingReader) Read(ctx context.Context, source string, opts secretstore.ReadOptions) (string, error) {
+	deadline, ok := ctx.Deadline()
+	r.mu.Lock()
+	r.hasDeadline = ok
+	if ok {
+		r.left = time.Until(deadline)
+	}
+	r.mu.Unlock()
+	return r.Reader.Read(ctx, source, opts)
+}
+
+func TestABoundedRouteArmsItsBoundOnTheDefaultClock(t *testing.T) {
+	t.Parallel()
+	ts := newTestServerOf(t, "", nil, nil, func(*api.Deps) {})
+	enrollmentID, key, grantID := ts.automaticGrant(t, "WORKER_TOKEN")
+	recorder := &deadlineRecordingReader{Reader: ts.machine.Secrets}
+	ts.machine.Secrets = recorder
+
+	path := "/v1/grants/" + grantID + "/values"
+	status, _ := ts.session(t, key, enrollmentID, http.MethodPost, path, nil)
+	if status != http.StatusOK {
+		t.Fatalf("POST %s = %d, want 200", path, status)
+	}
+	recorder.mu.Lock()
+	hasDeadline := recorder.hasDeadline
+	left := recorder.left
+	recorder.mu.Unlock()
+	if !hasDeadline {
+		t.Fatalf("POST %s read context had no deadline on default clock, want one within %s", path, wire.ReleaseDeadline)
+	}
+	if left <= 0 || left > wire.ReleaseDeadline {
+		t.Fatalf("POST %s read context had %s left until deadline, want (0, %s]", path, left, wire.ReleaseDeadline)
 	}
 }

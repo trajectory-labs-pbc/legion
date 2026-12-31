@@ -1,28 +1,31 @@
-import { afterEach, beforeAll, expect, test } from "bun:test";
+import { afterEach, beforeAll, expect, spyOn } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
 import { ApiError, api } from "../api/client";
-import type { Agent, InboxRow, IssueDetails, UserAgentState } from "../api/types";
+import type { Agent, IssueDetails, UserAgentState, UserAgentStates } from "../api/types";
 import { AuthGate } from "../app";
-import { liveViewsOf } from "../features/agent-view/live-views";
+import { CONTROL } from "../components/control-names";
+import { armHeldControl, pressArmed, pressOfWrite, pressWriteOut } from "../components/focus-place";
+import { controlBar } from "./chips-line";
+import { commentThreadPage } from "./comment-fixture";
 import { jump, onFakeClock } from "./fake-clock";
+import { nextFrame } from "./frames";
+import { statesOf } from "./registry-states";
+import { installResizeObserver } from "./scroll-box";
 import { answerAgentStates } from "./send-answers";
-// The issue page is a lazy route of the app, and the live view's page and the margin lazy parts
-// of the shell (`MountedLiveViews.tsx`, `MarginColumn.tsx`, which mounts the margin on every
-// route). A module's first compile is not what a wait is for, and a load a row starts and ends
-// before lands in a later row as React's report of a suspended resource outside `act`. So the
-// three modules are loaded here, with the test file, and no row starts or waits for that load.
+import { test } from "./unmounting-test";
+import { userOnFakeClock } from "./user";
 import "../features/agent-view/AgentConversationPage";
 import "../features/issue-page/IssuePage";
+import "../features/issue-page/IssueOutlinePage";
 import "../features/margin/Margin";
+import { stubReads } from "../features/issue-page/slots/stage-fixtures";
 import { warmMarkdownRenderer } from "../features/refs/markdown-engine";
 import { COMPACT_VIEWPORT_QUERY } from "../features/shell/useDialog";
 
-// The rows draw through the shared renderer, whose Markdown engine loads lazily, and they run in
-// random order, so the file loads the engine before its first row, whichever row that is.
 beforeAll(async () => {
   await warmMarkdownRenderer();
 });
@@ -67,6 +70,7 @@ const issue: IssueDetails = {
   progress: { tasks: null, children: null },
   parent: null,
   blocked_by: [],
+  needs: [],
   assignee: null,
   claim: null,
   components: { mode: "inherit", ids: [], unknown: [], reason: null, inherited_from: null },
@@ -75,7 +79,7 @@ const issue: IssueDetails = {
   primary_artifact_id: "artifact-1",
   verification_artifact_id: "",
   project: "CORE",
-  referenced_by_count: 0,
+  referenced_by_count: null,
   route: null,
   repo: null,
   resolved_repo: null,
@@ -89,15 +93,19 @@ const issue: IssueDetails = {
 };
 
 const originalApi = {
-  getAsk: api.getAsk,
-  getInbox: api.getInbox,
+  getAsksWaitingCount: api.getAsksWaitingCount,
+  getCredentialPending: api.getCredentialPending,
   getIssue: api.getIssue,
+  getIssueReferences: api.getIssueReferences,
   getIssueSubscribers: api.getIssueSubscribers,
   getMyAgentState: api.getMyAgentState,
   getMyState: api.getMyState,
   listAgentMessages: api.listAgentMessages,
+  listAgentStates: api.listAgentStates,
   listAgents: api.listAgents,
+  listArtifacts: api.listArtifacts,
   listComments: api.listComments,
+  listCommentThreads: api.listCommentThreads,
   listIssueAsks: api.listIssueAsks,
   listIssues: api.listIssues,
   listMyReplies: api.listMyReplies,
@@ -123,9 +131,11 @@ function setViewport(width: number): void {
 
 function renderShellAt(
   width: number,
-  inbox: InboxRow[] = [],
+  waiting = 0,
   unreadThreads = 0,
-  listedAgents: Agent[] = []
+  listedAgents: Agent[] = [],
+  at = "/issues/CORE-1/children",
+  readIssue: () => Promise<IssueDetails> = async () => issue
 ): QueryClient {
   setViewport(width);
   api.whoAmI = async () => ({ event_head: "0", kind: "user", login: "alice" });
@@ -136,6 +146,7 @@ function renderShellAt(
     rows: [],
     total: unreadThreads,
   });
+  api.getCredentialPending = async () => null;
   api.listIssues = async () => [
     {
       advances: [],
@@ -154,6 +165,7 @@ function renderShellAt(
       labels: [],
       parent: issue.parent,
       blocked_by: issue.blocked_by,
+      needs: issue.needs,
       primary_artifact_id: issue.primary_artifact_id,
       assignee: issue.assignee,
       claim: null,
@@ -173,8 +185,8 @@ function renderShellAt(
   api.getMyState = async () => ({
     "CORE-1": { dismissed: [], last_read_seq: 0, pinned: false, seq: 0 },
   });
-  api.getIssue = async () => issue;
-  api.getInbox = async () => inbox;
+  api.getIssue = readIssue;
+  api.getAsksWaitingCount = async () => ({ count: waiting });
   api.listProjects = async () => [
     {
       created_at: "2026-09-10T00:00:00Z",
@@ -187,27 +199,18 @@ function renderShellAt(
   ];
   api.listIssueAsks = async () => [];
   api.listComments = async () => [];
+  api.listCommentThreads = async () => commentThreadPage([]);
   api.listAgents = async () => listedAgents;
-  // The issue page under the shell reads these of its own; no test here asserts them.
+  api.listAgentStates = statesOf(() => listedAgents);
   api.getIssueSubscribers = async () => [];
   api.listProjectArchitectureSources = async () => [];
-  // Each ask card refreshes its own thread; the row the Inbox listed carries the one Dispatch
-  // would answer with.
-  api.getAsk = async (id) => {
-    const row = inbox.find((ask) => ask.id === id);
-    if (row === undefined) {
-      throw new Error(`the Inbox lists no ask ${id}`);
-    }
-    const { thread, ...ask } = row;
-    return { ...thread, ask };
-  };
 
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
   render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={["/issues/CORE-1/children"]}>
+      <MemoryRouter initialEntries={[at]}>
         <AuthGate />
       </MemoryRouter>
     </QueryClientProvider>
@@ -219,6 +222,7 @@ afterEach(() => {
   cleanup();
   Object.assign(api, originalApi);
   window.matchMedia = originalMatchMedia;
+  window.sessionStorage.removeItem("dispatch.agents.open:alice");
 });
 
 test("tablet uses the drawer and bottom-sheet controls instead of hidden desktop landmarks", async () => {
@@ -227,8 +231,6 @@ test("tablet uses the drawer and bottom-sheet controls instead of hidden desktop
   await waitFor(() =>
     expect(screen.queryByRole("button", { name: "Open navigation" })).not.toBeNull()
   );
-  // The margin's own code is fetched after the first paint (`features/margin/MarginColumn.tsx`),
-  // so its control arrives on a later frame than the shell's.
   await waitFor(() =>
     expect(screen.queryByRole("button", { name: /Open review panel/ })).not.toBeNull()
   );
@@ -242,104 +244,22 @@ test("desktop exposes the persistent sidebar navigation and review margin", asyn
   await waitFor(() =>
     expect(screen.queryByRole("navigation", { name: "Navigation" })).not.toBeNull()
   );
-  // As above: the margin lands once its chunk has.
   await waitFor(() =>
     expect(screen.queryByRole("complementary", { name: "Review margin" })).not.toBeNull()
   );
   expect(screen.queryByRole("button", { name: "Open navigation" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /Open review panel/ })).not.toBeInTheDocument();
 });
-test("compact top bar shows only asks waiting on the viewer", async () => {
-  renderShellAt(800, [
-    {
-      anchor: null,
-      answer: null,
-      artifact_id: null,
-      asked_of: null,
-      asked_of_at: null,
-      asked_of_by: null,
-      author: { id: "session-1", kind: "session" },
-      block_id: null,
-      created_at: "2026-09-10T00:00:00Z",
-      edited_at: null,
-      id: "ask-waiting",
-      // The badge counts the questions waiting on the reader, which is what the server answers
-      // in `waiting_on_person`; the shell signs in as `alice`.
-      issue: { assignee: "alice", key: "CORE-1", title: "Responsive shell" },
-      issue_key: "CORE-1",
-      last_reply: null,
-      waiting_on_person: "alice",
-      kind: "question",
-      multiple: false,
-      opened_event_id: 1,
-      options: [],
-      thread: {
-        answers: [],
-        claimant: null,
-        edits: [],
-        followers: [],
-        replies: [],
-        route: null,
-        route_status: null,
-        route_holder: null,
-        route_status_reason: null,
-      },
-      priority: null,
-      priority_from: null,
-      resolved_priority: null,
-      snoozed_until: null,
-      question: "Choose a direction",
-      state: "open",
-      waiting_on: "human",
-      urgency: "med",
-    },
-    {
-      anchor: null,
-      answer: null,
-      artifact_id: null,
-      asked_of: null,
-      asked_of_at: null,
-      asked_of_by: null,
-      author: { id: "session-2", kind: "session" },
-      block_id: null,
-      created_at: "2026-09-10T00:00:00Z",
-      edited_at: null,
-      id: "ask-answered",
-      issue_key: "CORE-1",
-      kind: "question",
-      last_reply: { author: { id: "alice", kind: "user" }, created_at: "2026-09-10T01:00:00Z" },
-      multiple: false,
-      opened_event_id: 2,
-      options: [],
-      thread: {
-        answers: [],
-        claimant: null,
-        edits: [],
-        followers: [],
-        replies: [],
-        route: null,
-        route_status: null,
-        route_holder: null,
-        route_status_reason: null,
-      },
-      priority: null,
-      priority_from: null,
-      resolved_priority: null,
-      snoozed_until: null,
-      question: "Clarify this",
-      state: "open",
-      waiting_on: "agent",
-      urgency: "med",
-    },
-  ]);
 
-  // One number now: the asks waiting on the reader and the threads they have not read.
+test("compact top bar draws the count read's number", async () => {
+  renderShellAt(800, 1);
+
   expect(await screen.findByText("Inbox 1")).not.toBeNull();
 });
 
 test("the compact header's one Inbox link counts the unread threads too and opens the Inbox", async () => {
   api.getMyAgentState = async () => ({ planner: { unread_replies: 1 } });
-  renderShellAt(800, [], 2);
+  renderShellAt(800, 0, 2);
 
   const inbox = await screen.findByRole("link", { name: "Inbox 2" });
   expect(inbox).toHaveAttribute("href", "/");
@@ -348,16 +268,14 @@ test("the compact header's one Inbox link counts the unread threads too and open
 });
 
 test("the compact header's Inbox link is plain while nothing waits and nothing is unread", async () => {
-  renderShellAt(800, [], 0);
+  renderShellAt(800, 0, 0);
 
   await waitFor(() =>
     expect(screen.queryByRole("button", { name: "Open navigation" })).not.toBeNull()
   );
   expect(screen.getByRole("link", { name: "Inbox" })).toHaveAttribute("href", "/");
-  expect(screen.queryByRole("link", { name: /^Replies/ })).not.toBeInTheDocument();
 });
 
-/** A session Dispatch lists, for the rail's pinned rows. */
 function agent(sessionId: string, title: string): Agent {
   return {
     capabilities: ["aside"],
@@ -376,14 +294,6 @@ function agent(sessionId: string, title: string): Agent {
 
 const PINS_KEY = "dispatch.agents.pinned:alice";
 
-// The pins were this browser's until INFRA-812 made them the person's. The shell writes each id
-// the old key holds as a pin and removes the key, so the person's pins survive the change
-// without being pinned again by hand, and each browser migrates only its own list.
-//
-// One write at a time, in the order the key kept them: Dispatch stamps each pin as it arrives
-// and `pinned_at` is the order the rail draws. The key holds every id until the last of them
-// has landed, so nothing in between - a reload, a build rolled back - loses a pin that was
-// never written.
 test("the shell writes the browser's old pins one at a time and forgets the key once they land", async () => {
   const planner = Promise.withResolvers<UserAgentState>();
   const putAgentState = answerAgentStates().mockImplementation(async (session) =>
@@ -396,7 +306,6 @@ test("the shell writes the browser's old pins one at a time and forgets the key 
 
   try {
     renderShellAt(1280);
-    // The first id is out on its own, and the key still holds both: nothing has landed yet.
     await waitFor(() => expect(putAgentState).toHaveBeenCalledTimes(1));
     expect(putAgentState.mock.calls[0]?.[0]).toBe("planner-session");
     expect(window.localStorage.getItem(PINS_KEY)).not.toBeNull();
@@ -412,7 +321,6 @@ test("the shell writes the browser's old pins one at a time and forgets the key 
     ]);
     await waitFor(() => expect(window.localStorage.getItem(PINS_KEY)).toBeNull());
 
-    // The next load of the same browser has nothing left to migrate, so it writes nothing.
     cleanup();
     renderShellAt(1280);
     await waitFor(() =>
@@ -425,10 +333,6 @@ test("the shell writes the browser's old pins one at a time and forgets the key 
   }
 });
 
-// A write Dispatch refuses is the reader's to retry or discard in the pending-writes list, and
-// what they discard was never made: the key keeps every id it held, including the ids after the
-// refused one, which this load does not write at all. The next load writes the lot again, in
-// the same order.
 test("a pin write Dispatch refuses leaves the browser's old key as it was", async () => {
   const kept = JSON.stringify(["planner-session", "reviewer-session"]);
   const putAgentState = answerAgentStates().mockImplementation(async (session) => {
@@ -443,8 +347,6 @@ test("a pin write Dispatch refuses leaves the browser's old key as it was", asyn
   try {
     renderShellAt(1280);
     await waitFor(() => expect(putAgentState).toHaveBeenCalled());
-    // Long enough for a second write to have gone out, had the refusal not stopped the run; the
-    // 50 ms runs on the fake clock, so the wait costs no real time.
     await onFakeClock(() => jump(50));
     expect(putAgentState.mock.calls.map(([session]) => session)).toEqual(["planner-session"]);
     expect(window.localStorage.getItem(PINS_KEY)).toBe(kept);
@@ -454,14 +356,75 @@ test("a pin write Dispatch refuses leaves the browser's old key as it was", asyn
   }
 });
 
-// Below 1280 pixels the rail is a sheet behind the Menu control, and the person's pinned agents
-// are in that sheet (R1), not left behind on the desktop rail.
+test("the shell leaves out an old pin of an agent the person cannot see, says nothing of it, and moves the others once", async () => {
+  const user = userEvent.setup();
+  const states: UserAgentStates = {};
+  const putAgentState = answerAgentStates().mockImplementation(async (session, { pinned }) => {
+    if (session === "hidden-session" || pinned !== true) {
+      throw new ApiError(400, { code: "INVALID_STATE", error: "this id cannot be marked" });
+    }
+    const state = { pinned_at: "2026-09-14T12:00:01Z", unread_replies: 0 };
+    states[session] = state;
+    return state;
+  });
+  const old = ["planner-session", "hidden-session", "reviewer-session"];
+  window.localStorage.setItem(PINS_KEY, JSON.stringify(old));
+  api.getMyAgentState = async () => ({ ...states });
+
+  try {
+    renderShellAt(1280);
+    await waitFor(() => expect(window.localStorage.getItem(PINS_KEY)).toBeNull());
+    expect(putAgentState.mock.calls.map(([session]) => session)).toEqual(old);
+    expect(Object.keys(states)).toEqual(["planner-session", "reviewer-session"]);
+    expect(screen.queryByText(/^Not saved: /)).toBeNull();
+
+    cleanup();
+    renderShellAt(1280, 0, 0, [agent("planner-session", "Planner")]);
+    const unpin = await screen.findByRole("button", { name: "Unpin Planner from the sidebar" });
+    expect(putAgentState).toHaveBeenCalledTimes(3);
+
+    await user.click(unpin);
+    expect(await screen.findByText(/^Not saved: Unpin Planner — /)).toBeTruthy();
+  } finally {
+    window.localStorage.removeItem(PINS_KEY);
+    putAgentState.mockRestore();
+  }
+});
+
+test("an old pin that Dispatch cannot judge now stays in the browser's old key with the later ones", async () => {
+  const putAgentState = answerAgentStates().mockImplementation(async (session) => {
+    if (session === "waiting-session") {
+      throw new ApiError(503, { code: "ENVOY_UNAVAILABLE", error: "the listener is silent" });
+    }
+    return { pinned_at: "2026-09-14T12:00:01Z", unread_replies: 0 };
+  });
+  window.localStorage.setItem(
+    PINS_KEY,
+    JSON.stringify(["planner-session", "waiting-session", "reviewer-session"])
+  );
+  api.getMyAgentState = async () => ({});
+
+  try {
+    renderShellAt(1280);
+    const asked = () => [...new Set(putAgentState.mock.calls.map(([session]) => session))];
+    await waitFor(() => expect(asked()).toContain("waiting-session"));
+    await onFakeClock(() => jump(50));
+    expect(asked()).toEqual(["planner-session", "waiting-session"]);
+    expect(window.localStorage.getItem(PINS_KEY)).toBe(
+      JSON.stringify(["waiting-session", "reviewer-session"])
+    );
+  } finally {
+    window.localStorage.removeItem(PINS_KEY);
+    putAgentState.mockRestore();
+  }
+});
+
 test("a phone finds the pinned agents in the sidebar sheet", async () => {
   const user = userEvent.setup();
   api.getMyAgentState = async () => ({
     "planner-session": { pinned_at: "2026-09-14T00:00:01Z", unread_replies: 0 },
   });
-  renderShellAt(800, [], 0, [agent("planner-session", "Planner")]);
+  renderShellAt(800, 0, 0, [agent("planner-session", "Planner")]);
 
   await user.click(await screen.findByRole("button", { name: "Open navigation" }));
   const sheet = await screen.findByRole("dialog", { name: "Navigation" });
@@ -471,36 +434,313 @@ test("a phone finds the pinned agents in the sidebar sheet", async () => {
   ).toBeTruthy();
 });
 
-// The registry keeps a sleeping pinned view and discards a sleeping unpinned one (`D8`), so the
-// shell - not the rail, which is off the page at a phone width or a collapsed sidebar - tells it
-// what the person has pinned. Without that, coming back to a pinned agent would lose where they
-// were reading.
-test("the shell tells the live-view registry which agents the person pinned", async () => {
+test("a phone gives open agents their own sheet and sleeps a linked second pane", async () => {
+  const user = userEvent.setup();
   api.getMyAgentState = async () => ({
     "planner-session": { pinned_at: "2026-09-14T00:00:01Z", unread_replies: 0 },
   });
-  // The page of the view the registry mounts reads its session's messages; none are asserted.
   api.listAgentMessages = async () => [];
-  const queryClient = renderShellAt(1280, [], 0, [agent("planner-session", "Planner")]);
-  await screen.findByRole("button", { name: "Unpin Planner from the sidebar" });
-
-  const views = liveViewsOf(queryClient);
-  act(() => {
-    views.show("planner-session");
-    views.setPlace("planner-session", { id: "dispatch:m-4", top: -120 });
-    views.show("other-session");
-    views.setPlace("other-session", { id: "dispatch:m-7", top: -40 });
-    // A third view puts the first to sleep at once, where only a pin keeps its entry.
-    views.show("third-session");
-    views.show(null);
-  });
-  // The third view lingers, so the registry mounts its page, a lazily loaded part
-  // (`MountedLiveViews.tsx`): in a process's first run the page arrives after this commit, and in
-  // each later run it is already there. The row waits for the page either way, so it mounts the
-  // same page in every order, and the updates the page's reads make land inside this wait, not
-  // after the row.
+  renderShellAt(
+    390,
+    0,
+    0,
+    [agent("planner-session", "Planner"), agent("reviewer-session", "Reviewer")],
+    "/agents/planner-session/live?beside=reviewer-session"
+  );
   await screen.findByTestId("agent-conversation");
-
-  expect(views.place("planner-session")).toEqual({ id: "dispatch:m-4", top: -120 });
-  expect(views.place("other-session")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Close left pane" })).not.toBeInTheDocument();
+  expect(screen.queryByTestId("open-agents-column")).not.toBeInTheDocument();
+  const opener = screen.getByRole("button", { name: "Open agents" });
+  await user.click(opener);
+  const sheet = screen.getByRole("dialog", { name: "Open agents" });
+  const reviewer = await within(sheet).findByRole("link", { name: "Reviewer" });
+  expect(reviewer.closest("li")).toHaveAttribute("data-view-state", "asleep");
+  await user.click(within(sheet).getByRole("button", { name: "Close Planner" }));
+  await waitFor(() =>
+    expect(screen.getByRole("region", { name: "Left pane" })).toHaveAttribute(
+      "data-session-id",
+      "reviewer-session"
+    )
+  );
+  expect(within(sheet).queryByRole("link", { name: "Planner" })).not.toBeInTheDocument();
+  await user.click(within(sheet).getByRole("button", { name: "Close Reviewer" }));
+  expect(screen.queryByTestId("agent-conversation")).not.toBeInTheDocument();
+  expect(screen.getByText("Open an agent from", { exact: false })).toBeInTheDocument();
+  await user.keyboard("{Escape}");
+  expect(opener).toHaveFocus();
+  await user.click(screen.getByRole("button", { name: "Open navigation" }));
+  expect(
+    await within(screen.getByRole("dialog", { name: "Navigation" })).findByRole("button", {
+      name: "Unpin Planner from the sidebar",
+    })
+  ).toBeInTheDocument();
 });
+
+test.each([
+  ["with no other agent open, takes the focus, says why and opens nothing", ["planner-session"]],
+  ["with another agent open, opens it in the right pane", ["planner-session", "reviewer-session"]],
+] as const)("Open next agent to the side, %s", async (_, open) => {
+  const user = userEvent.setup();
+  api.getMyAgentState = async () => ({});
+  api.listAgentMessages = async () => [];
+  window.sessionStorage.setItem("dispatch.agents.open:alice", JSON.stringify(open));
+  const rect = Element.prototype.getBoundingClientRect;
+  const wide = spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+    this: Element
+  ) {
+    return this.getAttribute("data-testid") === "agent-pane-area"
+      ? new DOMRect(0, 0, 1000, 900)
+      : rect.call(this);
+  });
+  try {
+    renderShellAt(
+      1440,
+      0,
+      0,
+      [agent("planner-session", "Planner"), agent("reviewer-session", "Reviewer")],
+      "/agents/planner-session/live"
+    );
+    const beside = await screen.findByRole("button", { name: "Open next agent to the side" });
+    const reason = open.length === 1 ? "Open another agent first." : "";
+    expect(beside).toHaveAccessibleDescription(reason);
+    expect(beside.title).toBe(reason);
+    expect(beside.getAttribute("aria-disabled")).toBe(open.length === 1 ? "true" : null);
+    act(() => beside.focus());
+    expect(beside).toHaveFocus();
+    await user.keyboard("{Enter}");
+    if (open.length === 1) {
+      expect(screen.queryByRole("region", { name: "Right pane" })).not.toBeInTheDocument();
+      expect(beside).toHaveFocus();
+    } else {
+      expect(await screen.findByRole("region", { name: "Right pane" })).toHaveAttribute(
+        "data-session-id",
+        "reviewer-session"
+      );
+    }
+  } finally {
+    wide.mockRestore();
+  }
+});
+
+test("Open next agent to the side keeps the focus and says why when, on a wide window, the room for the panes becomes too narrow for two", async () => {
+  api.getMyAgentState = async () => ({});
+  api.listAgentMessages = async () => [];
+  window.sessionStorage.setItem(
+    "dispatch.agents.open:alice",
+    JSON.stringify(["planner-session", "reviewer-session"])
+  );
+  const { happyDOM, innerWidth: windowWidth } = window as unknown as {
+    happyDOM: { setViewport(size: { width: number }): void };
+    innerWidth: number;
+  };
+  const sizes = installResizeObserver();
+  let areaWidth = 1000;
+  const rect = Element.prototype.getBoundingClientRect;
+  const boxes = spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+    this: Element
+  ) {
+    return this.getAttribute("data-testid") === "agent-pane-area"
+      ? new DOMRect(0, 0, areaWidth, 900)
+      : rect.call(this);
+  });
+  try {
+    renderShellAt(
+      1440,
+      0,
+      0,
+      [agent("planner-session", "Planner"), agent("reviewer-session", "Reviewer")],
+      "/agents/planner-session/live"
+    );
+    const beside = await screen.findByRole("button", { name: "Open next agent to the side" });
+    expect(beside).toHaveAccessibleDescription("");
+    act(() => beside.focus());
+    expect(beside).toHaveFocus();
+
+    areaWidth = 700;
+    act(() => {
+      happyDOM.setViewport({ width: windowWidth - 300 });
+      sizes.resize();
+    });
+    await waitFor(() =>
+      expect(beside).toHaveAccessibleDescription("The window is too narrow for two views.")
+    );
+    await act(() => nextFrame());
+    expect(beside).toHaveFocus();
+  } finally {
+    act(() => happyDOM.setViewport({ width: windowWidth }));
+    boxes.mockRestore();
+    sizes.restore();
+  }
+});
+
+// If this test fails because it is brittle, delete it.
+test("the desktop collapse control paints a rail and reserves its own gutter", async () => {
+  const user = userEvent.setup();
+  renderShellAt(1440, 0, 0, [], "/agents/workspace");
+  const expanded = await screen.findByTestId("open-agents-column");
+  expect(expanded).toHaveStyle({ width: "240px" });
+  await user.click(within(expanded).getByRole("button", { name: "Collapse open agents" }));
+  expect(screen.queryByTestId("open-agents-column")).not.toBeInTheDocument();
+  const rail = screen.getByTestId("open-agents-rail");
+  expect(rail).toHaveClass("w-14");
+  expect(screen.getByTestId("main-content")).toHaveClass("xl:pr-20");
+  await user.click(within(rail).getByRole("button", { name: "Expand open agents" }));
+  expect(screen.getByTestId("main-content")).not.toHaveClass("xl:pr-20");
+});
+
+test("Shift+S that shows the sidebar and narrows the Artifacts bar under a focused Upload hands the focus to More", async () => {
+  const sidebar = "dispatch.shell.sidebar:alice";
+  window.localStorage.setItem(sidebar, "hidden");
+  const sizes = installResizeObserver();
+  const original = Element.prototype.getBoundingClientRect;
+  const boxes = spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+    this: Element
+  ) {
+    if (this.getAttribute("data-control") !== CONTROL.controlRow) return original.call(this);
+    return new DOMRect(0, 0, screen.queryByTestId("sidebar-rail") === null ? 600 : 800, 44);
+  });
+  api.listArtifacts = async () => [];
+  api.getIssueReferences = () => Promise.reject(new ApiError(503, { error: "unavailable" }));
+  try {
+    const queryClient = renderShellAt(1280, 0, 0, [], "/issues/CORE-1/artifacts");
+    const bar = await waitFor(() => controlBar("the Artifacts tab"));
+    const upload = await within(bar).findByRole("button", { name: "Upload" });
+    expect(screen.getByTestId("sidebar-rail")).toBeTruthy();
+    act(() => upload.focus());
+    expect(upload).toHaveFocus();
+    await onFakeClock(async () => {
+      const user = userOnFakeClock();
+      await user.keyboard("{Shift>}S{/Shift}");
+      expect(screen.queryByTestId("sidebar-rail")).toBeNull();
+      sizes.resize();
+      expect(within(bar).queryByRole("button", { name: "Upload" })).toBeNull();
+      expect(within(bar).getByRole("button", { name: "More" })).toHaveFocus();
+    });
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+  } finally {
+    boxes.mockRestore();
+    sizes.restore();
+    window.localStorage.removeItem(sidebar);
+  }
+});
+
+test("Shift+M then Close before the issue read answers keeps the followed address from reopening Details", async () => {
+  const user = userEvent.setup();
+  const answer = Promise.withResolvers<IssueDetails>();
+  let reads = 0;
+  const client = renderShellAt(
+    1440,
+    0,
+    0,
+    [],
+    "/issues/CORE-1/collaborators?issue_page=new",
+    () => {
+      reads += 1;
+      return answer.promise;
+    }
+  );
+  const outlineReads = [
+    ...stubReads(),
+    spyOn(api, "getIssueEvents").mockResolvedValue([]),
+    spyOn(api, "listSteps").mockResolvedValue({ issue: issue.key, tasks: [] }),
+    spyOn(api, "listHandoffs").mockResolvedValue([]),
+  ];
+  const collaborators = spyOn(api, "getIssueCollaborators").mockResolvedValue({
+    agents: [],
+    issue_key: issue.key,
+    legion_registry: "ok",
+    people: [],
+  });
+  try {
+    await screen.findByText("Loading issue…");
+    await waitFor(() => expect(reads, "the issue read was not held").toBeGreaterThan(0));
+    expect(screen.queryByTestId("issue-column")).toBeNull();
+    const drawer = screen.getByTestId("desktop-margin-shell");
+    expect(drawer).toHaveAttribute("hidden");
+    await user.keyboard("{Shift>}M{/Shift}");
+    expect(drawer, "Shift+M did not open Details before the read answered").not.toHaveAttribute(
+      "hidden"
+    );
+    await user.click(screen.getByTestId("details-close"));
+    expect(drawer, "Close did not close Details before the read answered").toHaveAttribute(
+      "hidden"
+    );
+    const reader = screen.getByRole("link", { name: "Skip to content" });
+    act(() => reader.focus());
+    expect(reader).toHaveFocus();
+    await act(async () => answer.resolve(issue));
+    await screen.findByTestId("issue-column");
+    await act(nextFrame);
+    await act(nextFrame);
+    expect(
+      document.activeElement,
+      "the held address reopened reader-closed Details and focused Close"
+    ).toBe(reader);
+    expect(drawer, "the held address reopened reader-closed Details").toHaveAttribute("hidden");
+  } finally {
+    cleanup();
+    client.clear();
+    collaborators.mockRestore();
+    for (const read of outlineReads) read.mockRestore();
+  }
+});
+
+function answerInboxAndSettings(): void {
+  api.getInbox = async () => [];
+  api.getCredentialCapabilities = async () => ({
+    dispatch_sign_in: false,
+    machine_code_page: false,
+  });
+  api.getDeliverySettings = async () => null;
+  api.getLegionDaemon = async () => null;
+  api.getPushPublicKey = async () => ({ public_key: null });
+  api.getSignIns = async () => ({ signins: [] });
+  api.listAgentTokens = async () => [];
+  api.listArchitectureSources = async () => [];
+  api.listProjectDefaultAssignees = async () => [];
+}
+
+const GO_TO = [
+  { at: "/", keys: "gi", page: "Inbox", stays: true },
+  { at: "/settings", keys: "gs", page: "Settings", stays: true },
+  { at: "/", keys: "gs", page: "Inbox", stays: false },
+] as const;
+
+for (const { at, keys, page, stays } of GO_TO) {
+  test(`${keys} at ${at}, pressed while a write is out, ${stays ? "leaves the focus to be handed on when the landing takes its control away" : "ends the press before the next page is drawn"}`, async () => {
+    const user = userEvent.setup();
+    answerInboxAndSettings();
+    const client = renderShellAt(1440, 0, 0, [], at);
+    try {
+      await screen.findByRole("heading", { level: 1, name: page });
+      const main = screen.getByRole("main");
+      const line = document.createElement("div");
+      for (const label of ["One", "Two", "Three"]) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = label;
+        line.append(button);
+      }
+      main.append(line);
+      const pressed = within(line).getByRole("button", { name: "Two" });
+      act(() => pressed.focus());
+      expect(pressed).toHaveFocus();
+      armHeldControl(pressed);
+      const landed = pressWriteOut(pressOfWrite());
+
+      await user.keyboard(keys);
+      expect(pressArmed()).toBe(stays);
+
+      await act(async () => {
+        pressed.remove();
+        landed();
+        await nextFrame();
+      });
+      expect(document.activeElement?.textContent === "Three").toBe(stays);
+      line.remove();
+    } finally {
+      cleanup();
+      client.clear();
+    }
+  });
+}

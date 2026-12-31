@@ -136,7 +136,8 @@
           "duration-popup": "150ms",
           "duration-modal": "200ms",
           "disabled-opacity": "50%",
-          "split-list": "300px"
+          "split-list": "320px",
+          "split-pane": "480px"
         },
         "dark": {
           "background": "#141311",
@@ -261,7 +262,7 @@
             "--shadow-tint": "rgb(0 0 0 / 0.5)"
           }
         },
-        "@source inline(\"split-pane-{30..80}\")": {},
+        "@source inline(\"split-list-{320..1440..8}\")": {},
         "@layer base": {
           "*": {
             "@apply border-border outline-focus": {}
@@ -277,8 +278,8 @@
             "stroke-width": "var(--icon-stroke)"
           }
         },
-        "@utility split-pane-*": {
-          "grid-template-columns": "max(var(--split-list), calc((100 - --value(integer)) * 1%))\n    auto minmax(0, 1fr)"
+        "@utility split-list-*": {
+          "grid-template-columns": "clamp(var(--split-list), --value(integer) * 1px, 100% - 1px - var(--split-pane))\n    auto minmax(0, 1fr)"
         },
         "@utility wrap-balance": {
           "text-wrap-style": "balance"
@@ -1434,43 +1435,6 @@
           "path": "packages/ui/src/ui/badge.tsx",
           "type": "registry:ui",
           "target": "@ui/badge.tsx"
-        }
-      ]
-    },
-    {
-      "name": "bar-series",
-      "type": "registry:component",
-      "dependencies": ["@base-ui/react@1.9.0", "cn@0.2.6"],
-      "files": [
-        {
-          "path": "packages/ui/src/components/bar-series/index.ts",
-          "type": "registry:component",
-          "target": "@components/bar-series/index.ts"
-        },
-        {
-          "path": "packages/ui/src/components/bar-series/bar-series.tsx",
-          "type": "registry:component",
-          "target": "@components/bar-series/bar-series.tsx"
-        },
-        {
-          "path": "packages/ui/src/lib/cn-tables.ts",
-          "type": "registry:lib",
-          "target": "@lib/cn-tables.ts"
-        },
-        {
-          "path": "packages/ui/src/lib/overlay-styles.ts",
-          "type": "registry:lib",
-          "target": "@lib/overlay-styles.ts"
-        },
-        {
-          "path": "packages/ui/src/lib/utils.ts",
-          "type": "registry:lib",
-          "target": "@lib/utils.ts"
-        },
-        {
-          "path": "packages/ui/src/ui/tooltip.tsx",
-          "type": "registry:ui",
-          "target": "@ui/tooltip.tsx"
         }
       ]
     },

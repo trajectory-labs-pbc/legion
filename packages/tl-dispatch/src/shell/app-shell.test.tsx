@@ -1,19 +1,20 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { join } from "node:path";
 import type { QueryClient } from "@tanstack/react-query";
+import { within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 import { type ReactNode, useState } from "react";
 import { commandStore } from "@/commands/command-store";
 import { useFlags } from "@/stores/flags";
-import { liveViewsOf, readRecents, userPreferenceStorageKey } from "@/upstream/data-hooks";
+import { liveViewsSignedIn, readRecents, userPreferenceStorageKey } from "@/upstream/data-hooks";
 import { appKeymap } from "@/upstream/keys";
-import { userAgentStateQuery } from "@/upstream/queries";
+import * as shellSeam from "@/upstream/shell";
 import { DOCUMENT_SCROLL_ATTRIBUTE, ShellNavigationButton } from "@/upstream/shell";
 import { renderApp } from "../../tests/app";
 import { keyRegistrations } from "../../tests/key-registrations";
 import type { Move } from "../../tests/navigation";
-import { holdReads, holdShellReads, waitFor } from "../../tests/network";
+import { holdReads, holdShellReads, readRefused, waitFor } from "../../tests/network";
 import { settle, sleep } from "../../tests/react";
 import { chunksArrive, shellChunksArrive } from "../../tests/shell-chunks";
 import { UPSTREAM_WEB } from "../../tests/source";
@@ -52,6 +53,8 @@ async function mount(
     inbox,
   }: { client?: QueryClient; move?: Move; inbox?: ReactNode } = {}
 ) {
+  // The sign-in gate tells the live views who is signed in; this test draws the shell alone.
+  liveViewsSignedIn(client, reader.login);
   const view = renderApp(
     <SignedInParts>
       <AppShell user={reader} />
@@ -69,7 +72,7 @@ const pageControl: { draw?: (drawn: boolean) => void } = {};
 function InboxWithControl() {
   const [drawn, draw] = useState(false);
   pageControl.draw = draw;
-  return drawn ? <ShellNavigationButton className="" /> : null;
+  return drawn ? <ShellNavigationButton variant="ghost" /> : null;
 }
 
 /** Mounts the shell at `path`, and gives back the move to another address, as a followed link. */
@@ -352,9 +355,12 @@ describe("AppShell", () => {
   test("SHL-40 a margin that fails to draw says so in the margin, the page stays, and the next page clears it", async () => {
     quietConsoleError();
     holdIssueReads();
-    // A list of comments whose row is no comment, which the margin cannot draw. The read takes any
-    // object as a page of threads, so an object with no list in it reads as no comments.
-    answerRequests(http.get("/api/v1/issues/AB-1/comments", () => Response.json([null])));
+    // The issue is missing, so the margin reads its asks: a list whose row is no ask, which it
+    // cannot draw.
+    answerRequests(
+      http.get("/api/v1/issues/AB-1", () => readRefused(404)),
+      http.get("/api/v1/issues/AB-1/asks", () => Response.json([null]))
+    );
     setWidth(1440);
     const { view, moveTo } = await mountMovable("/issues/AB-1");
     await issuePageArrives();
@@ -422,13 +428,14 @@ describe("AppShell", () => {
     await mount("/issues/AB-1/threads");
     await issuePageArrives();
     settle(() => commandStore.run("global.create"));
-    const project = () =>
-      document.body.querySelector<HTMLSelectElement>('form[aria-label="Create issue"] select')
-        ?.value ?? "";
-    // The dialog's code loads when it first opens, and its select is empty until projects arrive.
-    await waitFor(() => project() !== "");
-    // Today's issue page would preselect none, and the select would show the first project, ZZ.
-    expect(project()).toBe("AB");
+    // The dialog's code loads when it first opens, and its list names no project until projects
+    // arrive. Today's issue page would preselect none, and the list would name the first, ZZ.
+    await waitFor(() => {
+      const form = document.body.querySelector<HTMLElement>('form[aria-label="Create issue"]');
+      return (
+        form !== null && within(form).queryByRole("button", { name: "Project AB · Alpha" }) !== null
+      );
+    });
   });
 
   test("SHL-45 on the Inbox on a phone, the page's own control takes the top bar's place while it is drawn, and opens the navigation", async () => {
@@ -492,25 +499,83 @@ describe("AppShell", () => {
     }
   );
 
+  test.each([
+    [1023, "/", true],
+    [1023, "/?show=done", true],
+    [1024, "/", false],
+    [1024, "/?show=done", false],
+  ])(
+    "SHL-48 with the new Inbox on at %i px, %s scrolls as one document: %p",
+    async (width, path, document) => {
+      // The new Inbox and Done, which is upstream's whole Inbox, both split from 1024 px.
+      useFlags.getState().turn("new-inbox", true);
+      setWidth(width);
+      const view = await mount(path, { inbox: <div /> });
+      expect(scrollsAsDocument(view.container)).toBe(document);
+    }
+  );
+
+  test.each([
+    [1023, false],
+    [1024, true],
+  ])(
+    "SHL-58 at %i px the Threads tab of today's issue page fills the viewport: %p",
+    async (width, fills) => {
+      holdIssueReads();
+      setWidth(width);
+      const view = await mount("/issues/AB-1/threads?threads=1");
+      await issuePageArrives();
+      const main = view.container.querySelector("main");
+      expect(scrollsAsDocument(view.container)).toBe(!fills);
+      // The list that scrolls with the page ends at the page's foot, with no room kept below it.
+      expect(main?.className.split(" ").includes("pb-0")).toBe(!fills);
+      expect(main?.className).not.toContain("pb-32");
+    }
+  );
+
+  test("SHL-59 the status corner keeps to main's column, off the sidebar and the margin", async () => {
+    setWidth(1440);
+    const view = await mount();
+    const main = view.container.querySelector<HTMLElement>("main");
+    if (main === null) throw new Error("no main");
+    main.style.padding = "0px";
+    main.getBoundingClientRect = () => new DOMRect(240, 0, 900, 800);
+    settle(() => window.dispatchEvent(new Event("resize")));
+    const corner = view.container.querySelector<HTMLElement>(
+      '[data-testid="connection-status"]'
+    )?.parentElement;
+    expect(corner?.style.getPropertyValue("--page-start")).toBe("240px");
+    expect(corner?.className).toContain("var(--page-end,0px)");
+  });
+
+  test("SHL-65 a go-to key ends the press on the page it leaves, and one to the same page does not", async () => {
+    const ended = spyOn(shellSeam, "endPressOnLeaving");
+    try {
+      await mount("/people/no-such-person/x", { inbox: <div /> });
+      settle(() => commandStore.run("global.go-inbox"));
+      expect(ended).toHaveBeenCalledTimes(1);
+      settle(() => commandStore.run("global.go-inbox"));
+      expect(ended).toHaveBeenCalledTimes(1);
+    } finally {
+      ended.mockRestore();
+    }
+  });
+
+  test("SHL-54 the inbox drawer's code loads as it first opens, and a move to another page closes it", async () => {
+    setWidth(1440);
+    const { moveTo } = await mountMovable("/no-such-page");
+    const drawer = () => document.body.querySelector('[data-testid="inbox-drawer"]');
+    settle(() => commandStore.run("global.inbox-drawer"));
+    await waitFor(() => drawer() !== null);
+    moveTo("/no-such-page-either");
+    await waitFor(() => drawer() === null);
+  });
+
   // Each part's duty has its own test; these say only that the shell mounts the part.
   test("SHL-3 the shell gives its pages their contexts: the margin draws in them", async () => {
     const view = await mount();
     expect(view.container.querySelector('[data-testid="margin-sheet"]')).not.toBeNull();
     expect(view.container.querySelector('[data-testid="error-boundary"]')).toBeNull();
-  });
-
-  test("SHL-13 the shell hands the live views the person's pins", async () => {
-    const client = signedInClient();
-    client.setQueryData(userAgentStateQuery().queryKey, {
-      pinned: { pinned_at: "2026-11-01T00:00:00Z", unread_replies: 0 },
-    });
-    await mount(undefined, { client });
-    // A draft written and then emptied leaves a view that only a pin keeps.
-    settle(() => {
-      liveViewsOf(client).setDraft("pinned", "Hi");
-      liveViewsOf(client).setDraft("pinned", "");
-    });
-    expect(Object.keys(window.__dispatchLiveViews?.views ?? {})).toEqual(["pinned"]);
   });
 
   test("SHL-15 the shell mounts its status corner", async () => {
@@ -565,7 +630,8 @@ describe("AppShell", () => {
       press({ key: "i", code: "KeyI" });
       await waitFor(() => menu() === null);
       expect(menu()).toBeNull();
-      expect(document.body.querySelector('[data-testid="inbox-drawer"]')).not.toBeNull();
+      // The drawer's code loads when it first opens.
+      await waitFor(() => document.body.querySelector('[data-testid="inbox-drawer"]') !== null);
     });
   });
 });

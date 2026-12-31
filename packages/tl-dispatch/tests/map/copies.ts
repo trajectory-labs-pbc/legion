@@ -7,11 +7,10 @@ import ts from "typescript";
 import { replacedViews } from "@/views";
 import { git } from "../git";
 import { PACKAGE_ROOT, REPO_ROOT, UPSTREAM_WEB } from "../source";
-import { namedImports, routeTargets, topLevelNames, upstreamAppFile } from "./source";
+import { namedImports, type RouteTarget, routeTargets, topLevelNames } from "./source";
 
 const pinsFile = join(import.meta.dir, "copies.json");
 const pinsPath = relative(REPO_ROOT, pinsFile);
-const appFile = relative(REPO_ROOT, upstreamAppFile);
 /** Upstream's web sources from the repository root, as a pin's `file` begins. */
 export const upstreamWeb = relative(REPO_ROOT, UPSTREAM_WEB);
 const updateHint = (file: string, part: string) =>
@@ -155,19 +154,19 @@ export function copyProblems(pins: readonly Copy[] = readPins(), read = partText
 }
 
 /**
- * Each name a route element of app.tsx refers to that no pin covers, directly or through the
- * declarations it names: a page's lazy, and the imports a copied page's body draws.
+ * Each part a route's component refers to that no pin covers, directly or through the
+ * declarations it names: a page's loader, and the imports a copied page's body draws.
  */
 export function unpinnedRouteTargets(
   pins: readonly Copy[] = readPins(),
-  targets: readonly string[] = routeTargets()
+  targets: readonly RouteTarget[] = routeTargets()
 ): string[] {
-  const pinned = new Set(pins.filter((pin) => pin.file === appFile).map((pin) => pin.part));
+  const pinned = new Set(pins.map(keyOf));
   return targets
-    .filter((name) => !pinned.has(name))
+    .filter((target) => !pinned.has(keyOf(target)))
     .map(
-      (name) =>
-        `${appFile}: a route element refers to ${name}, itself or through a part it names, which copies.json does not pin: add {"file": "${appFile}", "part": "${name}", "copy": <the file of this app that holds its copy>} and run \`bun tests/map/copies.ts --update ${appFile} ${name}\``
+      ({ file, part }) =>
+        `${file}: a route's component refers to ${part}, itself or through a part it names, which copies.json does not pin: add {"file": "${file}", "part": "${part}", "copy": <the file of this app that holds its copy>} and run \`bun tests/map/copies.ts --update ${file} ${part}\``
     );
 }
 
@@ -186,7 +185,7 @@ export function unpinnedReplacedViews(
     );
 }
 
-const keyOf = (pin: Copy) => `${pin.file}\0${pin.part}`;
+const keyOf = (pin: Pick<Copy, "file" | "part">) => `${pin.file}\0${pin.part}`;
 const nameOf = (pin: Copy) => `${pin.file} '${pin.part}'`;
 const reasonOf = (pin: Copy) => pin.reason?.trim() ?? "";
 const explained = (pin: Copy) => pin.outcome !== undefined && reasonOf(pin) !== "";

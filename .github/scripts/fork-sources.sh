@@ -1,17 +1,16 @@
 #!/usr/bin/env bash
 # A fork's release images read no build source from a person's account. Upstream's build files name
-# two such accounts, so the fork's image builds run this script on their checkout first; the tree
-# stays upstream's, and a sync merges as it would without it.
+# two such accounts, so the fork's image builds run `apply` on their checkout first; the tree stays
+# upstream's, and a sync merges as it would without it.
 #
-#   fork-sources.sh apply   rewrites the build files in this checkout, and prints each source
+#   fork-sources.sh apply worker|envoy
+#                           rewrites the files that image's build reads in this checkout, and prints
+#                           each source
 #   fork-sources.sh check   applies to a scratch copy, then checks that each copy it reads exists
 #   fork-sources.sh copy    copies each missing tool release and commit tag into the owner's fork
 #                           (write access)
 #
 # The rules, for a repository whose owner is not one of those accounts (upstream is left as it is):
-#   * an image of upstream's CI package (the registry .github/ci-images.yaml names) is read from
-#     its row's `upstream:` origin at the row's digest, so the bytes are the ones upstream copied;
-#     a row upstream builds itself has no origin, and is read from ghcr.io/<owner>/legion/ci;
 #   * a `github:<account>/<repo>@<version>` tool pin is read from <owner>/<repo>, the owner's fork,
 #     whose release v<version> must hold the source release's files (the Dockerfile checks each
 #     archive's sha256, and reads licences at the tag);
@@ -20,8 +19,10 @@
 #     so the lock entry gets the fork tarball's folder and integrity (the commit pins the files);
 #     GitHub serves any commit of the fork network from the fork's URL, so the fork must hold the
 #     commit itself, under the tag commit-<commit>, to keep it when the source repository goes;
+#   * the NATS server the envoy image's smoke test starts (testnats.HubImage, upstream's own build)
+#     is the official image testnats.Image names: the fork's deployments run the official server;
 #   * any other read of those accounts left in a build file fails the script, naming the line.
-# `check` needs GH_TOKEN. The buildx driver image is a workflow line, so check-ci-images.sh holds it.
+# `check` needs GH_TOKEN.
 # A Go module replaced to an account's fork (packages/envoy/go.mod) is read through
 # proxy.golang.org and pinned by go.sum, and stays as it is.
 set -euo pipefail
@@ -37,36 +38,47 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import urllib.error
-import urllib.request
+from collections.abc import Sequence
 from pathlib import Path
 
-import yaml
-
 ACCOUNTS = ("cybermonklabs", "sjawhar")
-CI_IMAGES = Path(".github/ci-images.yaml")
-BUILD_FILES = (
-    Path("packages/daemon/docker/worker.Dockerfile"),
-    Path("packages/envoy/docker/Dockerfile"),
-    Path("packages/envoy/docker/merge-window.Dockerfile"),
-    Path(".omp-pin"),
-    # The NATS server release-envoy-listener.yaml's smoke test starts beside the built image.
-    Path("packages/envoy/internal/testnats/nats.go"),
-    Path("packages/daemon/docker/omp-plugins/package.json"),
-    Path("packages/daemon/docker/omp-plugins/bun.lock"),
-)
-# Read for leftovers only, never rewritten: the other manifests the worker build installs from.
-SCANNED = (
-    Path("bun.lock"),
-    Path("packages/daemon/docker/codegraph/bun.lock"),
-    Path("packages/daemon/docker/language-servers/package-lock.json"),
-    Path("packages/daemon/docker/claude-code/package-lock.json"),
-)
+# The files a rule here maps, for each image build that reads them.
+MAPPED = {
+    "worker": (
+        Path("packages/daemon/docker/worker.Dockerfile"),
+        Path(".omp-pin"),
+        Path("packages/daemon/docker/omp-plugins/package.json"),
+        Path("packages/daemon/docker/omp-plugins/bun.lock"),
+        # Where the build reads its tools' licences, at the pins above.
+        Path("bazel/images/worker_notice_sources.bzl"),
+    ),
+    # The NATS server fork-envoy-image.yaml's smoke test starts beside the built image.
+    "envoy": (Path("packages/envoy/internal/testnats/nats.go"),),
+}
+# The other files each build reads, checked and never rewritten; bun.lock is in both.
+CHECKED = {
+    "worker": (
+        Path("bun.lock"),
+        Path("packages/daemon/docker/codegraph/bun.lock"),
+        Path("packages/daemon/docker/language-servers/package-lock.json"),
+        Path("packages/daemon/docker/claude-code/package-lock.json"),
+        Path("packages/daemon/docker/claude-code-acp/package-lock.json"),
+    ),
+    "envoy": (
+        Path("packages/envoy/docker/Dockerfile"),
+        Path("bun.lock"),
+        Path("packages/tl-dispatch/docker/Dockerfile"),
+        Path("packages/tl-dispatch/bun.lock"),
+        Path("packages/ui/bun.lock"),
+    ),
+}
 ACCOUNT = "(?:" + "|".join(ACCOUNTS) + ")"
 PIN = re.compile(rf"github:{ACCOUNT}/([A-Za-z0-9._-]+)@([A-Za-z0-9._-]+)")
 COMMIT = re.compile(rf"github:{ACCOUNT}/([A-Za-z0-9._-]+)#([0-9a-f]{{7,40}})")
 # A bun.lock entry's tarball folder and integrity: "<account>-<repo>-<short commit>", "sha512-...".
 TARBALL = re.compile(rf'"{ACCOUNT}-([A-Za-z0-9._-]+)-([0-9a-f]{{7}})", "sha512-[A-Za-z0-9+/=]+"')
+HUB_IMAGE = re.compile(rf'(const HubImage = )"ghcr\.io/{ACCOUNT}/[^"]+"')
+OFFICIAL_IMAGE = re.compile(r'^const Image = ("docker\.io/library/nats:[^"@]+@sha256:[0-9a-f]{64}")$', re.M)
 LEFT = re.compile(
     rf"ghcr\.io/{ACCOUNT}/|github:{ACCOUNT}/|raw\.githubusercontent\.com/{ACCOUNT}/"
     rf"|codeload\.github\.com/{ACCOUNT}/|api\.github\.com/repos/{ACCOUNT}/|\"{ACCOUNT}-[A-Za-z0-9._-]+-[0-9a-f]{{7}}\""
@@ -91,32 +103,13 @@ def tarball_integrity(repository: str, commit: str) -> str:
     return "sha512-" + base64.b64encode(hashlib.sha512(done.stdout).digest()).decode()
 
 
-def apply(root: Path, owner: str) -> list[tuple[str, str]]:
-    """Rewrites the build files under root; returns each (kind, source) they now read."""
-    # Upstream later drops its CI package, and its build files name each origin themselves.
-    if (root / CI_IMAGES).is_file():
-        document = yaml.safe_load((root / CI_IMAGES).read_text(encoding="utf-8"))
-    else:
-        document = {"registry": "ghcr.io/cybermonklabs/legion/ci", "images": []}
-    rows = {row["digest"]: row for row in document["images"]}
-    image = re.compile(re.escape(document["registry"]) + r"@(sha256:[0-9a-f]{64})")
+def apply(root: Path, owner: str, builds: Sequence[str]) -> list[tuple[str, str]]:
+    """Rewrites and checks under root what builds read; returns each (kind, source) they now read."""
     reads: list[tuple[str, str]] = []
     problems: list[str] = []
-    for name in BUILD_FILES:
+    rewritten = {name for build in builds for name in MAPPED[build]}
+    for name in sorted(rewritten.union(*(CHECKED[build] for build in builds))):
         path = root / name
-
-        def from_origin(found: re.Match[str]) -> str:
-            row = rows.get(found.group(1))
-            if row is None:
-                problems.append(f"{name}: {found.group(0)} is no row of {CI_IMAGES}")
-                return found.group(0)
-            if "upstream" in row:
-                source = row["upstream"].split("@", 1)[0] + "@" + found.group(1)
-                reads.append(("image", source))
-            else:
-                source = f"ghcr.io/{owner.lower()}/legion/ci@{found.group(1)}"
-                reads.append(("copy", source))
-            return source
 
         def from_fork(found: re.Match[str]) -> str:
             reads.append(("release", f"{found.group(0)} {owner}/{found.group(1)}@{found.group(2)}"))
@@ -140,14 +133,15 @@ def apply(root: Path, owner: str) -> list[tuple[str, str]]:
                 return found.group(0)
             return f'"{owner}-{repo}-{short}", "{tarball_integrity(f"{owner}/{repo}", commit[0])}"'
 
-        text = TARBALL.sub(from_fork_tarball, text)
-        text = COMMIT.sub(from_fork_commit, PIN.sub(from_fork, image.sub(from_origin, text)))
-        path.write_text(text, encoding="utf-8")
-    for name in (*BUILD_FILES, *SCANNED):
-        path = root / name
-        if not path.is_file():
-            fail(f"{name} is gone: map what replaced it in .github/scripts/fork-sources.sh")
-        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        if name in rewritten:
+            text = TARBALL.sub(from_fork_tarball, text)
+            text = COMMIT.sub(from_fork_commit, PIN.sub(from_fork, text))
+            if official := OFFICIAL_IMAGE.search(text):
+                text, mapped = HUB_IMAGE.subn(rf"\g<1>{official.group(1)}", text)
+                if mapped:
+                    reads.append(("image", official.group(1).strip('"')))
+            path.write_text(text, encoding="utf-8")
+        for number, line in enumerate(text.splitlines(), start=1):
             if not line.lstrip().startswith(("#", "//")) and LEFT.search(line):
                 problems.append(f"{name}:{number}: {line.strip()[:200]}")
     if problems:
@@ -171,35 +165,15 @@ def release_assets(repository: str, version: str) -> list[str] | None:
     return None if found is None else sorted(json.loads(found))
 
 
-def package_holds(reference: str, token: str) -> bool:
-    repository, _, digest = reference.removeprefix("ghcr.io/").partition("@")
-    request = urllib.request.Request(
-        f"https://ghcr.io/v2/{repository}/manifests/{digest}",
-        method="HEAD",
-        headers={
-            "Authorization": "Bearer " + base64.b64encode(token.encode()).decode(),
-            "Accept": "application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, "
-            "application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json",
-        },
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=30):
-            return True
-    except urllib.error.HTTPError as error:
-        if error.code == 404:
-            return False
-        raise
-
-
 def planned_reads(owner: str) -> list[tuple[str, str]]:
     """What apply would read, worked out on a scratch copy so the checkout stays as it is."""
     with tempfile.TemporaryDirectory() as scratch:
         root = Path(scratch)
-        for name in (CI_IMAGES, *BUILD_FILES, *SCANNED):
+        for name in {name for reads in (MAPPED, CHECKED) for names in reads.values() for name in names}:
             if name.is_file():
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(name, root / name)
-        return apply(root, owner)
+        return apply(root, owner, list(MAPPED))
 
 
 def missing_releases(reads: list[tuple[str, str]]) -> list[tuple[str, str, str]]:
@@ -232,12 +206,12 @@ def missing_commits(reads: list[tuple[str, str]]) -> list[tuple[str, str]]:
 
 
 def check(owner: str) -> None:
-    token = os.environ.get("GH_TOKEN") or fail("check needs GH_TOKEN")
+    if not os.environ.get("GH_TOKEN"):
+        fail("check needs GH_TOKEN")
     reads = planned_reads(owner)
     for kind, source in reads:
         print(f"{kind:8} {source}")
-    missing = [f"{source}: copy it there by digest from {CI_IMAGES}'s registry" for kind, source in reads if kind == "copy" and not package_holds(source, token)]
-    missing += [f"{copy} release v{version} (a copy of {origin}'s): run fork-sources.sh copy" for origin, copy, version in missing_releases(reads)]
+    missing = [f"{copy} release v{version} (a copy of {origin}'s): run fork-sources.sh copy" for origin, copy, version in missing_releases(reads)]
     missing += [f"{fork} tag commit-{commit}: run fork-sources.sh copy" for fork, commit in missing_commits(reads)]
     if missing:
         fail("these copies are missing:\n  " + "\n  ".join(missing))
@@ -270,14 +244,14 @@ def main(arguments: list[str]) -> None:
     owner = os.environ.get("GITHUB_REPOSITORY_OWNER") or os.environ.get("GITHUB_REPOSITORY", "").partition("/")[0]
     if not owner:
         fail("GITHUB_REPOSITORY_OWNER is unset")
-    if arguments not in (["apply"], ["check"], ["copy"]):
-        print("usage: fork-sources.sh apply|check|copy", file=sys.stderr)
+    if arguments not in (*(["apply", build] for build in MAPPED), ["check"], ["copy"]):
+        print(f"usage: fork-sources.sh apply {'|'.join(MAPPED)}, check or copy", file=sys.stderr)
         raise SystemExit(2)
     if owner in ACCOUNTS:
         print(f"{owner} reads its own sources; nothing to map")
         return
-    if arguments == ["apply"]:
-        for kind, source in apply(Path("."), owner):
+    if arguments[0] == "apply":
+        for kind, source in apply(Path("."), owner, arguments[1:]):
             print(f"{kind:8} {source}")
     elif arguments == ["check"]:
         check(owner)

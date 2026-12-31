@@ -30,6 +30,7 @@ export const agents = {
     broadcast: pageRoute({ ...routes.agents.broadcast, element: <BroadcastPage /> }),
     // Draws nothing: the shell mounts live views outside the routes.
     live: pageRoute({ ...routes.agents.live, element: <LiveViewRoute /> }),
+    workspace: pageRoute({ ...routes.agents.workspace, element: <LiveViewRoute /> }),
     artifact: pageRoute({ ...routes.agents.artifact, element: <AgentArtifactPage /> }),
   },
   views: ["features/agents/**"],

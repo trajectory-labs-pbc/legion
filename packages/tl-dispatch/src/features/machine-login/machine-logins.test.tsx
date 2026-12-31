@@ -99,6 +99,14 @@ const adaPod: LauncherCredentialResp = {
   service: "person-ada",
   subject: "system:serviceaccount:people:ada",
 };
+/** A pod in a role's namespace, whose owner label names ada: it acts for her too. */
+const adaRolePod: LauncherCredentialResp = {
+  ...adaPod,
+  credential_id: "cred-ada-role-pod",
+  host: "engineering/agent-session",
+  service: "person",
+  subject: "system:serviceaccount:engineering:agent-session",
+};
 
 function renderPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -384,19 +392,28 @@ test("MLS-07 a person's pod login reads as the viewer's own pod, and its Revoke 
     subject: "system:serviceaccount:legion-system:legion-daemon-legion",
   };
   const getMachineLogins = spyOn(api, "getMachineLogins").mockResolvedValue({
-    credentials: [adaPod, serviceToken],
+    credentials: [adaPod, adaRolePod, serviceToken],
   });
   const revokeMachineLogin = spyOn(api, "revokeMachineLogin").mockResolvedValue(undefined);
 
   try {
     renderPage();
     const section = await liveLoginsSection();
-    const podRow = (await section.findByText("people/ada (your pod)")).closest("tr") as HTMLElement;
-    expect(
-      within(podRow).getByText(
-        "No one: BROKER_POD_OPERATORS maps system:serviceaccount:people:ada to you"
-      )
-    ).toBeDefined();
+    for (const pod of [adaPod, adaRolePod]) {
+      const podRow = (await section.findByText(`${pod.host} (your pod)`)).closest("tr");
+      const question = await ask(
+        user,
+        podRow,
+        `Revoke the machine login for ${pod.host} (your pod)?`,
+        `Every session it started ends at once. The pod logs in again with its token, under a new login, while the broker still lets it act for you, and that new login is yours. This revokes credential ${pod.credential_id}.`
+      );
+      await user.click(question.getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+      expect(
+        within(podRow as HTMLElement).getByText(`No one: your pod's token login, as ${pod.subject}`)
+      ).toBeDefined();
+    }
+    expect(section.queryByText(/BROKER_POD_OPERATORS/)).not.toBeInTheDocument();
     expect(section.queryByText(/person-ada/)).not.toBeInTheDocument();
     const serviceRow = section
       .getByText("legion-daemon on legion-system/legion-daemon-legion")
@@ -406,13 +423,6 @@ test("MLS-07 a person's pod login reads as the viewer's own pod, and its Revoke 
         "No one: system:serviceaccount:legion-system:legion-daemon-legion"
       )
     ).toBeDefined();
-
-    await ask(
-      user,
-      podRow,
-      "Revoke the machine login for people/ada (your pod)?",
-      "Every session it started ends at once. The pod logs in again with its token, under a new login, while the broker's BROKER_SERVICE_LOGINS names its Kubernetes account, and that login is yours while BROKER_POD_OPERATORS maps the account to you. This revokes credential cred-ada-pod."
-    );
     expect(revokeMachineLogin).not.toHaveBeenCalled();
   } finally {
     cleanup();
@@ -526,7 +536,7 @@ test("MLS-10 a cut name or approver is a button Tab reaches, whose tooltip shows
   const getMachineLogins = spyOn(api, "getMachineLogins").mockImplementation(async () => ({
     credentials: [adaPod, devbox],
   }));
-  const sentence = "No one: BROKER_POD_OPERATORS maps system:serviceaccount:people:ada to you";
+  const sentence = "No one: your pod's token login, as system:serviceaccount:people:ada";
   // happy-dom lays nothing out; a name reads as cut while these stand.
   // TruncatedText measures its span.
   const span = HTMLSpanElement.prototype;
@@ -600,7 +610,7 @@ test("MLS-12 the list says who may revoke a login and what a revoke ends, beside
     const section = await liveLoginsSection();
     await user.click(section.getByRole("button", { name: "How machine logins work" }));
     for (const words of [
-      "A pod logs in as you when the broker's BROKER_POD_OPERATORS maps the pod's Kubernetes account to you.",
+      "A pod logs in as you when the broker lets it act for you: the broker maps the pod's Kubernetes account to you, or the pod runs in the namespace of a role you hold and its owner label names you.",
       "Only you may revoke the logins of your machines and your pods, and your Dispatch sign-ins.",
       "Anyone signed in may revoke a service's login.",
       "every session it started loses its secrets.",

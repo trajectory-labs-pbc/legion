@@ -5,6 +5,7 @@ import { INBOX_ASKS, UNREAD_THREAD } from "../../../tests/inbox";
 import { agentRow, replyRow } from "../../../tests/upstream";
 import { reader } from "../../../tests/writes";
 import { groupShowsUrgency, type InboxListAddress, inboxList, NEEDS_YOU_GROUP_KEY } from "./list";
+import { listedRow } from "./row";
 
 const NOW = Date.parse("2026-11-25T12:00:00Z");
 const ask = (id: string, overrides: Partial<InboxRow>): InboxRow => ({
@@ -33,7 +34,7 @@ const shape = (address: Partial<InboxListAddress>) =>
   list(address).groups.map((group) => [group.key, ids(group.rows)]);
 
 describe("the Inbox's list", () => {
-  test("puts the threads and the person's asks in Needs you, then each other ask by urgency, then Later", () => {
+  test("puts the threads and the person's asks in Needs you, then each other ask by urgency, then Snoozed", () => {
     const [first, ...rest] = shape({});
     expect(first?.[0]).toBe(NEEDS_YOU_GROUP_KEY);
     expect([...(first?.[1] ?? [])].sort()).toEqual(["mine", "thread"]);
@@ -62,7 +63,7 @@ describe("the Inbox's list", () => {
     expect(shape({ agent: "someone-else" })).toEqual([]);
   });
 
-  test("an urgency group shows the urgency, and Needs you and Later do not", () => {
+  test("an urgency group shows the urgency, and Needs you and Snoozed do not", () => {
     expect(groupShowsUrgency("needs-you", "blocking")).toBe(true);
     expect(groupShowsUrgency("needs-you", NEEDS_YOU_GROUP_KEY)).toBe(false);
     expect(groupShowsUrgency("needs-you", "later")).toBe(false);
@@ -133,7 +134,10 @@ describe("the Inbox's search", () => {
       now: NOW,
       nameAgent: () => "the agent",
     }).groups.flatMap((group) =>
-      group.rows.map((row) => (row.kind === "ask" ? row.ask.id : row.thread.thread_id))
+      group.rows.map((row) => {
+        const listed = listedRow(row);
+        return listed.kind === "ask" ? listed.ask.id : listed.thread.thread_id;
+      })
     );
 
   test("INB-68 every typed word must match, in any order and any case; no text keeps every row", () => {

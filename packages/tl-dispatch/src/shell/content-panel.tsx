@@ -45,7 +45,7 @@ export function ContentPanel({
   children: ReactNode;
   fillsViewport: boolean;
   issueFrame: boolean;
-  /** The margin is folded to its rail at the right edge. */
+  /** The margin, or the open agents' column, is folded to its rail at the right edge. */
   marginRail: boolean;
   openerRef?: RefObject<HTMLButtonElement | null>;
   /** The sidebar is folded away, so the panel fills the window and its top row shows the sidebar again. */

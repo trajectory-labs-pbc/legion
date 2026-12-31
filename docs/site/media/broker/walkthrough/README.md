@@ -50,11 +50,7 @@ one).
 A video that passes gets its captions and poster, as the site's other videos have them.
 `walkthrough.vtt` holds one WebVTT cue per narration part: the part's text in `narration.json`,
 from where the part starts in the video until the next part in its clip starts, or the clip ends.
-Each clip starts where the clips before it end, at their rendered lengths, which a frame or an
-audio packet can take a few hundredths of a second past their cut lengths, and the whole video
-starts 23 ms late, the first clip's AAC priming, which `build.py` reads off the first frame's
-start. `walkthrough.jpg` is the video's first frame: the opening payoff, the command's line once
-the key reached it. Only then are the three copied to `docs/site/public/media/broker/`; a failed
+Only then are the three copied to `docs/site/public/media/broker/`; a failed
 build leaves the published ones as they were.
 
 ## Change the narration
@@ -84,116 +80,8 @@ request the terminal made, and the terminal records through that approval).
 As it records, each section marks its on-screen events by name (`mark("code")` in
 `walkthrough.record.ts`, once the login code is on screen), and `sections.json` records each mark
 in its file's own seconds: a terminal mark by how long before the cast's last event (the detached
-client's farewell) it was set, a browser mark by how long after the section's first page was
-created, which is where Playwright's recording starts (a tab the section opens takes over the
-file from its opening). Since `edl.py` places everything at marks, a new take re-times
+client's farewell) it was set, a browser mark by how long after the page was created, which is
+where Playwright's recording starts. Since `edl.py` places everything at marks, a new take re-times
 the cut itself: run `python3 build.py --check`, then `python3 build.py`, then watch the result and
 adjust an offset only where the new take's pacing calls for it. A cut that should land on a moment
 no mark names gets a new `mark(...)` in the recorder and a new take.
-
-## Review
-
-This take was recorded on 2026-11-28, on a GitHub-hosted runner, on the release where a secret
-request's Inbox row opens the request's page on the secrets broker in a new tab. The approval beat
-follows that tab: `b2-approve.webm` plays the Inbox until the row opens it, then the broker's page
-(`walkthrough.record.ts`, `saveTabs`). The person approves a secret request on the broker's own
-page, signed in to the broker, while Dispatch still decides a machine login. A human-tier grant
-lasts 15 minutes when the request names no `--ttl`: the broker's page reads Lasts once approved
-**for 15m0s**, and Live grants reads Expires **in 15 minutes**. Every section was recorded again in
-this one take: the sections show each other's ids, and footage from two takes would show ids that
-disagree across a cut. The person is `alice@example.com` everywhere: Dispatch's sidebar, the
-machine login's approver, the session's operator, the broker page's approver, and the grant's.
-
-No independent review has read this take; the read below is the author's.
-
-The shipped `walkthrough.mp4` is 88.03 s, 1280x720 at 30 fps (H.264), with AAC stereo: 6,197,227
-bytes, sha256 `0eb43d3a9c46b23e8a6a195292dc5638039575c95d4a6d92e6a4e9bdb4ecd8ee`. Its narration is at
--16.04 LUFS integrated with a true peak of -1.99 dBTP, as `build.py`'s loudnorm measures the built
-file. The cut as `build.py` resolves it reads
-`10 clips, 87.9s, all narration and its 17 captions inside their clips`, and `build.py` found no
-silence of 2 s or more over a frozen frame in it. Each clip's window in its file, and where each
-narration part falls in the video:
-
-```
-  0.0s open: t4-ran.cast 19.82-24.12s (4.30s); open at 0.1s
-  4.3s login: t1-login.cast 0.05-7.52s (7.47s); login at 5.1s
- 11.8s machine: b1-machine.webm 1.06-11.66s (10.60s); machine-code at 12.5s, machine-approve at 17.1s
- 22.4s session: t2-session.cast 0.96-16.45s (15.50s); session-issued at 22.5s, session-register at 26.7s, session-self at 31.3s
- 37.9s request: t3-request.cast 0.85-11.55s (10.69s); request-ask at 38.1s, request-wait at 46.1s
- 48.6s approve: b2-approve.webm 0.54-19.52s (18.98s); approve-inbox at 48.6s, approve-signin at 53.5s, approve-record at 58.1s, approve-click at 65.3s
- 67.5s ran: t4-ran.cast 18.27-22.47s (4.20s); ran-runs at 67.7s
- 71.7s ran-status: t4-ran.cast 35.00-36.51s (1.51s)
- 73.2s ran-result: t4-ran.cast 38.42-42.39s (3.98s); ran-status at 73.9s
- 77.2s grants: b3-grants.webm 2.18-12.82s (10.64s); grants-list at 79.6s, grants-revoke at 84.7s
-```
-
-Every narration part keeps the text and the MP3 of the take before it: the new tab changes what the
-approval beat shows between the Inbox and the broker's page, not what is said over it.
-
-Capture rates, as `build.py` prints them (file length against the section's wall clock), and how
-closely each browser section's last frames match its result (`sections.json`):
-
-| Footage | Length | Wall clock | Ratio | Result similarity (end, before end) |
-| --- | --- | --- | --- | --- |
-| `t1-login.cast` | 7.72 s | 7.83 s | x0.986 | |
-| `b1-machine.webm` | 16.64 s | actions 15.92 s, page life 17.25 s | x1.045, x0.964 | 0.985, 0.985 |
-| `t2-session.cast` | 18.36 s | 18.45 s | x0.995 | |
-| `t3-request.cast` | 11.75 s | 11.84 s | x0.992 | |
-| `b2-approve.webm` | 24.76 s | actions 24.19 s, page life 25.71 s | x1.024, x0.963 | 0.996, 0.996 |
-| `t4-ran.cast` | 42.70 s | 42.78 s | x0.998 | |
-| `b3-grants.webm` | 18.00 s | actions 17.09 s, page life 18.54 s | x1.053, x0.971 | 0.995, 0.995 |
-
-No frame is held or stretched: each clip is its window of the file at the file's own speed. The
-casts hold none of `error`, `fail`, `denied`, `refus`, `warn`, `panic`, `traceback`, `exception`,
-`not found` or `invalid`, and no address but `127.0.0.1:43153`, the rig's Dispatch, and
-`127.0.0.1:45743`, the rig's broker.
-
-Read by the author, at native size: the first frame (the poster), the login code (7.6 s), the
-machine login page before and after the lookup (12.6 s, 17.4 s), the approved machine login
-(21.6 s), the Inbox the approval beat opens on (49.5 s), the pointer on its way to the row (52.5 s),
-the broker's page in the new tab (53.2 s, 54.0 s, 60.0 s), the pointer on that page's Approve
-(66.0 s, 66.3 s), the broker's page after the approval (67.2 s), the key and the request's status
-(69.2 s, 74.0 s), and Live grants with the grant's row and the pointer on and off it (79.8 s,
-83.2 s, 86.8 s). No frame read shows an error, a host but `example-host-build` and the two loopback
-addresses above, a person but `alice@example.com`, or the secret's value (only its length and last
-four characters). The session and request beats (22.4-48.6 s) were read as their casts' text, not
-frame by frame.
-
-The ids agree wherever more than one section shows them:
-
-| Id | Where |
-| --- | --- |
-| Machine login code `H76K-E76N` | `login` prints it; `machine` types it |
-| Machine login credential `c194c4e0-e217-466f-9fcc-fbf51d356e79` | `machine`'s approval and its Machine logins row |
-| Enrollment `47409971-c53a-4713-b138-002ded6eed80` | `session`'s `agent-secrets self` |
-| Runtime `example-host-build:19234:64653` | the broker's page in `approve`, and the Live grants row in `grants` |
-| Request `375b67c6-500e-4e57-9195-625f01b8e1e0` | `request` prints it waiting; `ran-result` types it into `agent-secrets status` |
-| Record `a512aa83ec05…c283a2838` | the address `request`'s waiting line prints; the page `approve` approves on |
-| Grant `ea25f275-4fcf-4e8c-a012-eda2713be1b0` | `ran-result`'s status; `grants` lists one live grant, on that session |
-| `DEMO_API_KEY reached this command: 31 characters, ending in 7f3a` | `open` and `ran`; the rig's made-up value is 31 characters and ends in `7f3a` |
-
-Script to screen, line by line (narration as `build.py` places it, the screen from the recorder's
-marks and the frames read):
-
-| At | Narration | On screen |
-| --- | --- | --- |
-| 0.1 s | This command just got a key that a person approved. | The request command, its line `waiting for alice@example.com to approve it on the secrets broker: http://127.0.0.1:45743/approve/a512aa83…`, the page this take approved on, and `DEMO_API_KEY reached this command: 31 characters, ending in 7f3a`, one still to 4.3 s. The key arrives live at 69.0 s. |
-| 5.1 s | First, the machine logs in, and prints a code to enter in Dispatch. | `agent-secrets machine login` typed from 5.5 s; `machine login code: H76K-E76N` and `enter it at http://127.0.0.1:43153/credentials/machine` by 7.5 s. |
-| 12.5 s | There, alice types it into the machine login page. | Enter machine login code, with 1 beside Inbox; the code typed from 13.7 s; the sidebar reads Signed in as alice@example.com. |
-| 17.1 s | It names example-host-build. She approves it. | The record by 16.5 s, read at 17.4 s: Identifiers example-host-build, Lifetime 30 days, Approver alice@example.com. Approve clicked at 20.9 s; at 21.6 s the page reads Approved. example-host-build can start agent sessions as you. |
-| 22.5 s | Back on the machine, the login is issued. | `agent-secrets machine login-status` typed from 22.7 s; `issued` by 25.2 s, then `the machine login renews itself; without a refresh it lapses at 2026-12-28T02:04:31Z (in 29d23h59m)`. |
-| 26.7 s | Next, it registers a session for an agent. | `agent-secrets register --wait 10 --exec -- bash` typed from 26.8 s. |
-| 31.3 s | The broker calls this session an enrollment; its operator is alice. | `agent-secrets self` typed from 31.6 s; `enrollment_id: 47409971-…`, `kind: session` and `operator: alice@example.com` by 33.3 s. |
-| 38.1 s | Now the session asks for the demo API key to run one command, and says why. | The request typed from 38.3 s with `--reason "Publish the docs preview for PR 42 with the demo API" -- ./check-demo-key.sh`. |
-| 46.1 s | Now it waits for a person. | `request 375b67c6-… to the broker AGENT_SECRETS_URL names (AWS Secrets Manager) is waiting for approval; waiting up to 30m0s`, and the request's page on the secrets broker, by 45.7 s. |
-| 48.6 s | The request is in alice's Inbox, which links to the broker. | Inbox, Credential requests: Secret request DEMO_API_KEY just now, 1 beside Inbox, read at 49.5 s; the pointer moves to the row, read on its way at 52.5 s. |
-| 53.5 s | Opening it signs her in to the broker. | The row's click opens the broker's page in a new tab, which the video cuts to: by 53.2 s it reads Signed in as alice@example.com above Approve a secret request. |
-| 58.1 s | The broker's own page shows the session, the lifetime, and the reason. | The broker's page, read at 54.0 s and 60.0 s: Secrets DEMO_API_KEY, Requested by (verified by the broker) a session enrollment, operator alice@example.com, runtime example-host-build:19234:64653, the agent's reason, Lasts once approved for 15m0s, Approver alice@example.com, State pending. |
-| 65.3 s | She approves it there. | The pointer on that page's Approve, read at 66.0 s and clicked at 66.4 s; the page then reads What happened, `DEMO_API_KEY: granted (approved by alice@example.com at …)`, and State approved by alice@example.com, read at 67.2 s. |
-| 67.7 s | The waiting command gets the key, and runs. | The waiting cursor from 67.5 s; `DEMO_API_KEY reached this command: 31 characters, ending in 7f3a` at 69.0 s, about 2.6 s after the click. |
-| 73.9 s | Its status says alice decided it. | `agent-secrets status ` typed from 71.9 s, then the request id jumped at 73.2 s; `state: granted`, `grant_id: ea25f275-…` and `decided_by: alice@example.com` by 73.9 s. |
-| 79.6 s | Settings lists the live grant, with alice as its approver. | Settings clicked at 78.0 s, scrolled to Live grants by 79.6 s, read at 79.8 s: the session on example-host-build, DEMO_API_KEY, Granted Approved by alice@example.com, Expires in 15 minutes. |
-| 84.7 s | Each live grant has a Revoke button. | The pointer moves across the grant's row toward Revoke from 83.0 s, read at 83.2 s, and rests off it by 86.8 s. |
-
-Outside the video: the cut shows about 2.6 s from the click to the key, where the command's output
-came 0.1 s after the click (the cast's `approve` and `key` marks), which the walkthrough page says.

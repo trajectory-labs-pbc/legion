@@ -2,7 +2,7 @@ import { RecordSkeleton } from "@legion/ui/blocks/record-view";
 import { Skeleton } from "@legion/ui/ui/skeleton";
 import type { ReactNode } from "react";
 import { useSkeleton } from "@/loading/page-skeleton";
-import { ISSUE_TAB_LABELS } from "@/upstream/shell";
+import { ISSUE_TAB_LABELS, usePageReadsPending } from "@/upstream/shell";
 
 const ROWS = [0, 1, 2, 3];
 
@@ -18,6 +18,8 @@ function Rows(): ReactNode {
 
 /** What main shows while an issue page's code loads: the tabbed page's outline. */
 export function IssuePageFallback(): ReactNode {
+  // The page's document views can still mount, so their reads wait to go together.
+  usePageReadsPending(true);
   return (
     <div aria-busy="true">
       <header className="mb-6 border-b border-border pb-6">
@@ -42,6 +44,7 @@ export function ForkIssueFallback(): ReactNode {
 
 /** The outline issue page's loading frame: boxes with no words in them. */
 export function IssueFrameFallback(): ReactNode {
+  usePageReadsPending(true);
   return (
     <div aria-busy="true" className="px-3.5 pt-2 md:px-7">
       <Skeleton className="h-4 w-16" />

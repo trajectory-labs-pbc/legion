@@ -1,11 +1,13 @@
 import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 import userEvent from "@testing-library/user-event";
 import { act, type ReactNode } from "react";
+import { UNSAVED_HOLD_WORDS } from "@/upstream/shell";
 import { renderApp } from "../../tests/app";
 import { GlobalCommands } from "../../tests/global-shell";
 import { holdShellReads } from "../../tests/network";
 import { iconButtonNames, settle } from "../../tests/react";
 import { shellChunksArrive } from "../../tests/shell-chunks";
+import { heldSession } from "../../tests/upstream";
 import { AccountMenuFailed, NavigationPanel } from "./navigation-panel";
 
 const user = { kind: "user", login: "reader", event_head: "0" } as const;
@@ -130,6 +132,15 @@ describe("NavigationPanel", () => {
     expect(container.querySelector("h2")).toBeNull();
     expect(container.querySelector('[role="alert"]')).toBeNull();
     expect(await iconButtonNames(container)).toEqual(["Could not load the account menu. Reload"]);
+  });
+
+  test("SHL-60 the failed account menu's Reload says so while edits stay unsaved", async () => {
+    const session = heldSession("artifact-1");
+    cleanups.push(() => session.close());
+    const container = mount(<AccountMenuFailed />);
+    settle(() => container.querySelector("button")?.click());
+    await settle(async () => session.answer({ unsaved: [{ from: 1, text: "typed", to: 1 }] }));
+    expect(container.querySelector("button")?.getAttribute("aria-label")).toBe(UNSAVED_HOLD_WORDS);
   });
 
   test("the account is the app's name at the top, and the panel ends with its navigation", () => {

@@ -1,8 +1,3 @@
-import { badgeLow, hoverToDangerText } from "../../theme/classes";
-import { secondaryButtonText } from "../../theme/shell-classes";
+import { badgeLow } from "../../theme/classes";
 
-/** The pill a session is listed in (subscribed agents, an ask's followers). */
 export const sessionChipClassName = `flex items-center gap-2 rounded-full px-3 py-1 text-sm ${badgeLow.bg} ${badgeLow.text}`;
-
-/** The chip's remove control, red on hover. */
-export const sessionRemoveButtonClassName = `font-medium ${secondaryButtonText} ${hoverToDangerText} disabled:cursor-not-allowed disabled:opacity-50`;

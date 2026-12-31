@@ -5,9 +5,9 @@ import { textVariants } from "@legion/ui/lib/typography";
 import { cn } from "@legion/ui/lib/utils";
 import type { ReactNode } from "react";
 
-import type { PlannedTask } from "@/data/issue/progress";
+import { type PlannedTask, useTaskRuns } from "@/data/issue/progress";
 import type { Read } from "@/data/read";
-import { StepsTab } from "@/upstream/widgets/steps";
+import { StepHistory } from "@/upstream/widgets/step-history";
 import { Fold } from "../fold";
 import { SectionRead } from "../states";
 import { countIn, StateMark } from "./state-mark";
@@ -58,6 +58,16 @@ function Task({ task }: { task: PlannedTask }): ReactNode {
   );
 }
 
+/** Every run of the tasks, drawn while its fold is open. */
+function TaskRuns({ issueKey, shown }: { issueKey: string; shown: boolean }): ReactNode {
+  const runs = useTaskRuns(issueKey, shown);
+  return (
+    <SectionRead noun="the runs" read={runs}>
+      {(tasks) => <StepHistory tasks={tasks} />}
+    </SectionRead>
+  );
+}
+
 export function TasksSection({
   issueKey,
   shown,
@@ -92,7 +102,7 @@ export function TasksSection({
                 ))}
               </ul>
               <Fold title="Every run">
-                <StepsTab active={shown} issueKey={issueKey} />
+                <TaskRuns issueKey={issueKey} shown={shown} />
               </Fold>
             </>
           )

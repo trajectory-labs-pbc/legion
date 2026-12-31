@@ -7,7 +7,7 @@ import { expect, jest, spyOn, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ApiError, api, NetworkError } from "@/upstream/api";
+import { ApiError, api, NetworkError, REQUEST_DEADLINE_MS } from "@/upstream/api";
 import { stoppedWriteNote } from "@/upstream/writes";
 import {
   confirmRevoke,
@@ -18,6 +18,7 @@ import {
 import {
   keyedAttempt,
   realClock,
+  settle,
   stopTheLateWrite,
   tick,
   userOnFakeClock,
@@ -65,6 +66,12 @@ function stub(revokeCall: (id: string) => Promise<void>, more: (typeof tablet)[]
     dropRow: (id: string) => {
       credentials = credentials.filter((login) => login.credential_id !== id);
       list.mockResolvedValue({ credentials });
+    },
+    /** The next list read stays out until the returned function answers it with no rows. */
+    holdList: () => {
+      const read = Promise.withResolvers<{ credentials: [] }>();
+      list.mockReturnValue(read.promise);
+      return () => read.resolve({ credentials: [] });
     },
     /** The next list read fails. */
     failList: (status = 500) => {
@@ -139,6 +146,60 @@ test("RVL-13 while a revoke is out, another row's Revoke is held, not disabled: 
     out.resolve();
     await waitFor(() => expect(held).not.toHaveAttribute("aria-disabled"));
   } finally {
+    cleanup();
+    stubs.restore();
+  }
+});
+
+test("RVL-15 a revoke that is made holds every Revoke until the list is read again", async () => {
+  const user = userEvent.setup();
+  const out = Promise.withResolvers<void>();
+  const stubs = stub(() => out.promise);
+  try {
+    const button = await renderSection();
+    await user.click(button);
+    await confirmRevoke(user);
+    await waitFor(() => expect(stubs.revokeCalls()).toHaveLength(1));
+    await waitFor(() => expect(button).toHaveFocus());
+    const answerList = stubs.holdList();
+    await act(async () => out.resolve());
+    await settle();
+
+    // The list still names the revoked row, so a press of it would revoke it again.
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(button).toHaveFocus();
+    expect(screen.getByRole("button", other)).toHaveAttribute("aria-disabled", "true");
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+
+    await act(async () => answerList());
+    expect(await screen.findByText(empty)).toBeDefined();
+    expect(stubs.revokeCalls()).toHaveLength(1);
+  } finally {
+    cleanup();
+    stubs.restore();
+  }
+});
+
+test("RVL-16 a list read that gets no answer after a revoke frees Revoke at the request deadline", async () => {
+  jest.useFakeTimers();
+  const user = userOnFakeClock();
+  const out = Promise.withResolvers<void>();
+  const stubs = stub(() => out.promise);
+  try {
+    const button = await renderSection();
+    await user.click(button);
+    await confirmRevoke(user);
+    await waitFor(() => expect(stubs.revokeCalls()).toHaveLength(1));
+    stubs.holdList();
+    await act(async () => out.resolve());
+    await tick(REQUEST_DEADLINE_MS - 1000);
+    expect(button).toHaveAttribute("aria-busy", "true");
+    await tick(1000);
+    expect(button).not.toHaveAttribute("aria-busy");
+    expect(screen.getByRole("button", other)).not.toHaveAttribute("aria-disabled");
+  } finally {
+    realClock();
     cleanup();
     stubs.restore();
   }

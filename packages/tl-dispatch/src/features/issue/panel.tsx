@@ -64,7 +64,7 @@ export function IssuePanel({
     <div className="flex flex-col lg:h-full">
       <Tabs
         className={cn(headerBarClass, "data-[orientation=horizontal]:flex-row max-lg:hidden")}
-        onValueChange={(value) => drawer?.setOpen(value === "comments")}
+        onValueChange={(value) => drawer?.setOpen(value === "comments", "reader")}
         value={comments ? "comments" : "properties"}
       >
         <TabsList

@@ -94,7 +94,7 @@ The CP rules in `.agents/skills/ui-design-system/references/components-and-value
 
 Before the push that asks for review, run these reviewers, each in a fresh context, with the diff, the page's spec and the skills that it names: a correctness review, an adversarial review, an over-engineering review, a simplification pass, and the two review skills `skills/thermonuclear-deep-review` and `skills/thermonuclear-code-quality`. Each reviewer checks the rules of the design system's references by their IDs.
 
-Each reviewer takes the finding bar of `packages/daemon/internal/prompts/roles/core/reviewer.md`: a prose defect is a false statement, a contradiction, or an instruction that a reader would follow wrongly, and a wording preference is not a finding. A reviewer starts no other reviewer and submits no review, comment or handoff: it reports to you.
+Each reviewer takes the finding bar of `packages/daemon/internal/prompts/roles/reviewer.md`: a prose defect is a false statement, a contradiction, or an instruction that a reader would follow wrongly, and a wording preference is not a finding. A reviewer starts no other reviewer and submits no review, comment or handoff: it reports to you.
 
 Check each verdict or root cause that a reviewer gives before you act on it. The pull request text lists each finding and what you did with it, and each reviewer's verdict line. It also holds a table of light and dark screenshots of each region that it changes, a mermaid diagram of the parts that it adds and how they connect, and the checks that it runs, with links to their CI runs.
 

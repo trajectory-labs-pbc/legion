@@ -5,8 +5,8 @@ import type {
   MyAnswerRow,
   MyReplyRow,
 } from "@/upstream/contract";
-import { json, type ShellAnswer } from "./network";
-import { issueAsk, replyRow } from "./upstream";
+import { answerReads, holdReads, json, type ShellAnswer } from "./network";
+import { commentRecord, issueAsk, replyRow, waitingOnYou } from "./upstream";
 import { reader } from "./writes";
 
 const ASKED_AT = "2026-11-25T08:00:00Z";
@@ -112,6 +112,14 @@ export const UNREAD_THREAD = replyRow("0b7d5a52-6f10-4c39-9d7e-3a2f1c0000c1", {
   unread_count: 2,
 });
 
+/** Answers the read of `UNREAD_THREAD`'s comments, so the pane draws its reply box; the box asks
+ *  for the issue, which stays out. */
+export function answerThread(): void {
+  holdReads("/api/v1/issues/:key");
+  const root = commentRecord(UNREAD_THREAD.thread_id, { id: "s1", kind: "session" }, "Root");
+  answerReads(["/api/v1/comments/:id"], () => json({ comment: root, replies: [] }));
+}
+
 /** A secret request that waits on the reader's decision. */
 export const PENDING_CREDENTIAL_REQUEST: CredentialPendingRow = {
   approve_url: "https://secrets.example.com/approve/record-1",
@@ -142,7 +150,8 @@ function answerWith<T extends readonly unknown[]>(
 /**
  * Answers the Inbox's reads by address, for `answerShellReads` or `answerReads(INBOX_READS, …)`:
  * the reader signed in, and each read's rows (none by default). `unread` is the threads read's
- * total, which the count reads; it is the number of rows by default.
+ * total, which the count reads; it is the number of rows by default. The waiting count is the
+ * inbox's asks that wait on the reader, and fails or waits as the inbox read does.
  */
 export function inboxReads({
   answers = () => [],
@@ -161,6 +170,9 @@ export function inboxReads({
     const path = pathOf(url);
     if (path === "/auth/whoami") return json(reader);
     if (path === "/api/v1/inbox") return answerWith(inbox);
+    if (path === "/api/v1/me/asks/waiting-count") {
+      return answerWith(inbox, (rows) => ({ count: waitingOnYou(rows, reader.login).length }));
+    }
     if (path === "/api/v1/credential-requests") {
       return answerWith(credentialRequests, (pending) => ({ pending }));
     }
@@ -190,13 +202,13 @@ export const INBOX_TWO_FOR_READER = [
 /** The reads the Inbox count needs, as their addresses start. */
 const INBOX_COUNT_READS = [
   "/auth/whoami",
-  "/api/v1/inbox",
+  "/api/v1/me/asks/waiting-count",
   "/api/v1/credential-requests",
   "/api/v1/me/replies",
 ];
 
-/** The Inbox's reads: the count's, and the answers. */
-export const INBOX_READS = [...INBOX_COUNT_READS, "/api/v1/me/answers"];
+/** The Inbox's reads: the count's, the inbox, and the answers. */
+export const INBOX_READS = [...INBOX_COUNT_READS, "/api/v1/inbox", "/api/v1/me/answers"];
 
 /** Which of the Inbox count's reads no address in `asked` names. */
 export const unasked = (asked: readonly string[]) =>

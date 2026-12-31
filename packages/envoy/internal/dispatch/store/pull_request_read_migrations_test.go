@@ -50,8 +50,12 @@ const catalogOfTheSchema = `
 // migration below them applies them in the order a store migrated from empty does. Such a store,
 // holding an issue, its link to a pull request, the pull request's head row and its timeline row,
 // applies them all, keeps every row, writes no owed read and ends with the schema of a store
-// migrated from empty.
+// migrated from empty file by file. That store leaves out the set's baselines
+// (pgmigrate.WithoutBaselines), since the subject is the order the files run in: a store built
+// from a baseline holds some triggers' conditions as pg_dump writes them back, the same meaning in
+// another text.
 func TestThePullRequestReadMigrationsApplyOverAStoreAtTheMigrationBeforeThem(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	embedded, err := pgmigrate.Load(migrationFiles, "migrations")
 	if err != nil {
@@ -72,10 +76,7 @@ func TestThePullRequestReadMigrationsApplyOverAStoreAtTheMigrationBeforeThem(t *
 	}
 	t.Logf("a store migrated through %d, the newest migration below them, applies %v", before, among)
 
-	upgraded := openEmptyTestStore(t)
-	if err := upgraded.migrate(ctx, migrationsThrough(t, before)); err != nil {
-		t.Fatalf("migrate through %d: %v", before, err)
-	}
+	upgraded := openMigratedTestStore(t, before)
 	if _, err := upgraded.Pool.Exec(ctx, `
 		insert into projects (key, name, default_assignee) values ('ACME', 'Acme', 'alice@example.com');
 		insert into issues (key, project_key, number, title, created_by, rank) values
@@ -116,8 +117,8 @@ func TestThePullRequestReadMigrationsApplyOverAStoreAtTheMigrationBeforeThem(t *
 	}
 
 	fresh := openEmptyTestStore(t)
-	if err := fresh.Migrate(ctx); err != nil {
-		t.Fatalf("migrate a store from empty: %v", err)
+	if err := fresh.migrate(ctx, pgmigrate.WithoutBaselines(migrationFiles, "migrations")); err != nil {
+		t.Fatalf("migrate a store from empty, file by file: %v", err)
 	}
 	var upgradedCatalog, freshCatalog string
 	if err := upgraded.Pool.QueryRow(ctx, catalogOfTheSchema).Scan(&upgradedCatalog); err != nil {

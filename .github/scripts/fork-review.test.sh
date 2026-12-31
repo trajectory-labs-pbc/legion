@@ -13,8 +13,8 @@ script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 script="$script_dir/fork-review.sh"
 workflow="$script_dir/../workflows/fork-review.yaml"
 
-# shellcheck source=.github/scripts/test-lib.sh
-source "$script_dir/test-lib.sh"
+# shellcheck source=bazel/sh/test-lib.sh
+source "$script_dir/../../bazel/sh/test-lib.sh"
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -169,7 +169,7 @@ prepare_at "$base_sha"
 check "a head the pull request moved past is not reviewed" "$(is "$status:$(contains "$out" 'moved past')" 1:true)"
 prompt_paths=$(grep -oE '`(packages|skills)/[^`]+`' "$script_dir/../fork-review/prompt.md" | tr -d '`' | sort -u)
 missing=$(for p in $prompt_paths; do [ -e "$script_dir/../../$p" ] || echo "absent:$p"; done)
-check "each rule file the prompt names is on main" "$(is "$(wc -l <<< "$prompt_paths"):$missing" 4:)"
+check "each rule file the prompt names is on main" "$(is "$(wc -l <<< "$prompt_paths"):$missing" 3:)"
 
 echo "decide"
 mkdir "$work/cwd"
@@ -223,7 +223,8 @@ decide review edited retarget
 check "a retarget is reviewed, with no lookup" "$(is "$(outvar decision):$(wc -c < "$work/gh.log")" review:0)"
 
 echo "scan"
-terms=$'acmecorp\nkey:ACME'
+# A project key is a term of its own: the list's terms match anywhere, so ACME holds ACME-12.
+terms=$'acmecorp\nACME'
 # scan_with <review JSON>: run scan over an execution file whose result holds it.
 scan_with() {
   jq -n --argjson review "$1" '[{type: "system"}, {type: "result", total_cost_usd: 0.5, structured_output: $review}]' > "$work/execution.json"

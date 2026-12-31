@@ -10,11 +10,16 @@ export {
   isNoIdentity,
   isUnauthorized,
   NetworkError,
+  REQUEST_DEADLINE_MS,
   RequestTimeoutError,
 } from "@upstream-dispatch/api/client";
+export { oneTaskNotifications } from "@upstream-dispatch/api/notify-scheduler";
+export { exposeQueryActivity, TEST_HOOKS } from "@upstream-dispatch/api/query-activity";
 export {
   APP_QUERY_DEFAULTS,
   askSignInAgain,
   DispatchQueryClient,
+  invalidateWaitingForPaused,
   replaceQueryData,
 } from "@upstream-dispatch/api/query-client";
+export { readWithinBound } from "@upstream-dispatch/api/read-bound";

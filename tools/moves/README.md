@@ -1,33 +1,57 @@
 # Structural moves and `legion-carry`
 
-A structural move renames files, splits a file into one file per entry, or extracts declarations into a new Go package, and changes no behaviour.
 Each move ships a map, `tools/moves/registry/<id>/manifest.json`, and lands through the merge queue like any other pull request: no queue pause.
 Every open pull request then crosses the move with one local command, `legion-carry`, in its owner's own git checkout or jj workspace.
 
-The carry applies every map the target added since the branch's merge base B to B and to the branch head H, and merges the target U with T(H) over T(B) in one `git merge-tree`.
-The branch's own edits, new files under a moved directory and new callers of a moved package included, end up at the new paths, and nothing the move did conflicts.
-
-This build handles `file_rename`.
-`go_decl_extract` and `file_split` are refused as an `unsupported-kind` until their transforms land.
-
 ## Build `legion-carry`
 
-Build it from `main`'s `tools/` module, not from the branch you carry, which may predate the tool or a transform a newer move needs:
+The worker image holds `legion-carry` at `/opt/legion/bin/legion-carry`, with buildozer and buildifier beside it, all on `PATH` and built from the `tools/` module at the commit of its build.
+It also installs the Bazelisk launcher selected by the `bazelisk` row of `.github/ci-tools.yaml` as `bazel` on `PATH`; it follows the carried checkout's `.bazelversion`.
+
+Before you apply or carry a map that uses `module_merge`, `patches` or `bazel_format`, check that the image holds all three operations, with the private Bazel output directory that `bazel_format` needs.
+The presence of `legion-carry` alone does not prove that; any other map needs no check.
+`legion version` prints `legion (devel) commit <sha>`, where `<sha>` is the image's source commit.
+In a checkout of cybermonklabs/legion that is not shallow, run `git merge-base --is-ancestor d7cdc414e2d97284c06ee2546de4237e67c570fc <sha>`, which asks whether the image includes the commit of `main` that completed the three.
+Exit 0 means that it does: use the image's tools.
+Exit 1 means that it does not: build the tools yourself from `main`, as below.
+Any other status means the check failed and says nothing about the image.
+Exit 128 with `Not a valid commit name` means the checkout lacks one of the two commits: run `git fetch origin main <sha>` and check again.
+
+The image's `~/.bazeliskrc` sets `BAZELISK_HOME=/opt/bazelisk`, a root-owned directory that holds only the image's pinned Bazel and is not writable by workers.
+Another Bazel version cannot be downloaded there.
+If the checkout's `.bazelversion` names another version, select a private writable cache with `export BAZELISK_HOME="$(mktemp -d "$TMPDIR/bazelisk.XXXXXXXX")"` before running the carry.
+An environment setting of `BAZELISK_HOME` overrides the file; if the pod already sets a writable cache, keep it.
+
+Build the tools yourself when the pod has no `legion-carry`, when that binary refuses a map as `unsupported-kind`, or when it refuses a map that `main` holds as `bad-move-map`, with a reason that says the map's kind is none of the kinds it knows, or that the map is not the manifest schema because of an unknown field.
+
+For a developer checkout or an older image, build from cybermonklabs/legion's fetched `main`, not from the branch being carried, which may predate the tool or the required transform.
+When you carry a branch of cybermonklabs/legion, build in a worktree of the fetched `origin/main`:
 
 ```bash
 git fetch origin
 src=$(mktemp -d) && git worktree add --detach "$src" origin/main
-GOTOOLCHAIN=local go -C "$src/tools" mod download
-GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go -C "$src/tools" build -o "$HOME/.local/bin/legion-carry" ./moves/cmd/legion-carry
+GOWORK=off GOTOOLCHAIN=local go -C "$src/tools" mod download
+bin="$HOME/.local/bin/legion-carry"
+GOWORK=off GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go -C "$src/tools" build -o "$(dirname "$bin")/" ./moves/cmd/legion-carry tool
 git worktree remove "$src"
 ```
 
-`go mod download` fetches the modules `tools/go.sum` pins, checked against it; the `GOPROXY=off` build then reads the module cache alone, so a dependency update never changes a reviewed move.
+The build writes `legion-carry`, `buildozer` and `buildifier` into the directory that holds `$bin`; `tools/go.mod` pins the two buildtools commands with `tool` directives.
+The source-build route also needs native Bazel on `PATH`: use the Bazelisk launcher selected by the `bazelisk` row of `.github/ci-tools.yaml` as `bazel`.
+Put the directory that holds `$bin`, buildozer and buildifier on `PATH` before carrying a map with `bazel_format: true`.
+
+In a jj workspace of cybermonklabs/legion, set `src` to a temporary directory outside the workspace so jj does not snapshot build files into `@`.
+After `jj git fetch --remote origin --branch main`, extract `main`'s `tools/` and `packages/envoy/go.mod` into `src` with `git --git-dir="$(jj git root)" archive origin/main tools packages/envoy/go.mod | tar -x -C "$src"`.
+Set `bin="$src/legion-carry"` and run the two Go commands above on that copy, without resetting `bin`.
+Call the built binary by its path, `"$bin"`.
+Remove the temporary directory when the merge attempt finishes or you stop.
+
 It needs git 2.43 or later, and jj on `PATH` for a jj workspace.
-It computes the merge without your global and system git configuration and attributes, so no merge driver, rename setting or conflict style of yours changes it, and it keeps only the `GIT_SSH*`, `GIT_ASKPASS`, `GIT_TERMINAL_PROMPT`, `GIT_TRACE*` and identity variables of your environment for that.
-In a Git checkout, the carry writes and commits with your Git configuration, including signing, hooks and filters.
-In a jj workspace, it uses the name and email from jj for the merge commit. It does not run Git commit hooks or use jj's signing configuration.
-In a partial clone a blob the merge needs is fetched with the repository's own configuration alone: for a private repository, set its credential helper in the repository (`git config credential.helper <helper>`).
+A `go_decl_extract` carry also needs `go` on `PATH`: it reads the installed standard-library export data to resolve a possible `unresolved-member` refusal.
+A `module_merge` also needs `go` on `PATH`, with support for the folded modules' Go versions and the `go mod edit -tool` and `-ignore` flags.
+A map with `bazel_format: true` also needs `bazel`, buildozer and buildifier on `PATH` ("Bazel files after a move", below).
+A map with `biome_format: true` also needs `biome` on `PATH` ("TypeScript and JSON files after a move", below).
+A carry or a move that reads TypeScript or JavaScript files needs Bun on `PATH`.
 
 ## The map
 
@@ -37,10 +61,11 @@ In a partial clone a blob the merge needs is fetched with the repository's own c
   "kind": "file_rename",
   "sources": ["packages/envoy/internal/dispatch/asks"],
   "destinations": ["packages/envoy/internal/dispatch/modules/asks"],
-  "non_go_targets": [".github/go-legs.yaml", ".github/workflows/docs-pages.yaml", "packages/dispatch/e2e/acceptance/root-deletes.txt"],
+  "non_go_targets": [".dispatch/architecture/dispatch-model.md", ".github/workflows/docs-pages.yaml", "packages/dispatch/e2e/acceptance/root-deletes.txt"],
   "symbols": {"internal/dispatch/asks": "internal/dispatch/modules/asks"},
+  "symbols_scope": "module",
   "reads": ["packages/envoy/**"],
-  "writes": ["packages/envoy", ".github/go-legs.yaml", ".github/workflows/docs-pages.yaml", "packages/dispatch/e2e/acceptance/root-deletes.txt"]
+  "writes": ["packages/envoy", ".dispatch/architecture/dispatch-model.md", ".github/workflows/docs-pages.yaml", "packages/dispatch/e2e/acceptance/root-deletes.txt"]
 }
 ```
 
@@ -48,155 +73,209 @@ In a partial clone a blob the merge needs is fetched with the repository's own c
   The registry directory has the same name.
   Maps apply in the order of `main`'s first-parent history, never by ID; maps one merge brings at once (a stacked parent's carry merge) keep the order of that merge's second parent's history, and one commit that adds two maps is refused (`unordered-move-map`).
 
-- `kind` is `file_rename`, `file_split` or `go_decl_extract`; anything else is refused.
+- `kind` is `file_rename`, `file_split`, `go_decl_extract` or `module_merge`; anything else is refused.
 
-- A `file_rename` pairs each source (a file, or a directory and everything under it) with the destination at the same index.
-  It moves every tracked path under the source, rewrites Go imports of the moved package and of the packages below it (the import path comes from the nearest `go.mod`), and, where the directory's last element changes, renames the package clause and names the import in each importer, so qualified references still compile.
+### Patches after a kind transform
 
-- `non_go_targets` selects the other files whose text it rewrites: each source path, each old import path and each key of `symbols`, matched at path boundaries (`internal/dispatch/asks` inside `internal/dispatch/askstats` is left alone).
-  `symbols` is for references written relative to a module, as in `.github/go-legs.yaml`.
+To recover, resolve any other conflicted paths, and reconcile the choices and the clean hunks of the companion's conflict (and the real path's conflict, if it was not settled) into the real file.
+In Git, stage the real file with `git add` (or its intended deletion with `git rm`), remove only the named companion with `git rm`, and commit with `git commit --no-edit`.
+The `Next:` line gives the companion's own command, `git rm -q -- <companion>`; add each other path by name, so `git commit` still refuses while any conflicted path is left unstaged.
+In jj, resolve the real file in `@`, delete only the named companion (the `Next:` line gives its `rm` command), describe the merge, and run `jj new`.
+Where the carry names no companion, resolve the markers, stage each resolved file with `git add` and commit with `git commit --no-edit`, or in jj resolve the conflict in `@`, describe the merge, and run `jj new`.
+Run the dependency, build and vet checks the move requires before committing or pushing.
+The completed merge holds no companion.
+The carry pushes nothing, and until each conflict, the companion's included, is resolved, `git commit` and `jj git push` refuse the merge.
 
-- `reads` and `writes` are paths or globs (`**` matches any number of segments); a path with no glob character means itself and everything under it.
-  `writes` is the move's whole write set: the map test refuses any change outside it.
+### Bazel files after a move
 
-- Paths are repository-relative, clean, and never leave the tree.
-  A destination under its own source, overlapping sources and an unknown field are refused.
+`bazel_format: true` runs the transformed checkout's own `bazel run //:gazelle -- <dirs>`.
+Use the Bazelisk launcher that the `bazelisk` row of `.github/ci-tools.yaml` pins, as `bazel` on `PATH`; it follows that checkout's `.bazelversion`.
+Buildozer and buildifier must also be on `PATH`, built by the build step above at the buildtools version that the carry source's `tools/go.mod` selects, or its root `go.mod` once a `module_merge` has folded `tools` into the root module.
+A missing program is a `no-bazel-tool` refusal that names it.
+
+Buildozer sets the names in `bazel_renames`.
+That field maps an absolute label at a moved destination package to its new target name.
+It requires `bazel_format: true` and is not accepted on a declaration extraction.
+The carry's existing non-Go text rewrite follows each old label throughout `BUILD.bazel` and `.bzl` files, and each old name inside its package, including a kept `of = "old_test"` reference.
+List every library, binary and test whose name follows a changed last path element.
+
+For each moved package whose last path element changed, the carry then compares the kinds and names of its Go rules with those that Gazelle writes in a fresh file.
+It refuses the map as `bad-move-map` where they differ, which shows a name that `bazel_renames` lacks or gets wrong.
+
+### Formatting left pending by a patch conflict
+
+The clean base and each clean patched head receive `bazel_format` and `biome_format`.
+If a patch conflicts on the carried head, the carry keeps the conflict stages and clean hunks, skips formatting on that head and reports `FORMATTING PENDING`, with the map ID.
+
+Before committing that conflict recovery:
+
+1. Resolve and stage the patch conflicts (`git add <paths>`; in jj, resolve them in `@`).
+   Reconcile each companion into its real path and remove it, as "Patches after a kind transform", above, says.
+   Keep the module/configuration inputs consistent with the transformed tree.
+   Do not reapply the kind transform to this already-transformed tree.
+
+2. Remove visibility only from the moved generated rules that hold no keep marker, using `buildozer 'remove visibility' //new/package:target`.
+   Apply each pending name with `buildozer 'set name new_name' //new/package:old_name`.
+   Repair references to that old label throughout BUILD and `.bzl` files and old names inside the package by the edits listed in the map, or standard buildozer commands such as `buildozer 'replace deps //new/package:old_name //new/package:new_name' //importer:target` and `buildozer 'set of new_test' //new/package:test_part`.
+   Keep every other attribute and keep marker.
+   Run `bazel run //:gazelle -- <moved-and-changed-Go-dirs>` and compare fresh-file names when the last path element changed.
+   For a root-module map with no moved package, use `bazel run //:gazelle` over the whole tree.
+   Run buildifier on the changed BUILD and `.bzl` files.
+
+3. Require a clean whole-tree `bazel run //:gazelle -- -mode=diff`, then run the full native dependency, build and vet checks the move requires.
+   Resolve any remaining reference to a name in `bazel_renames` before those checks.
+   Stage the results and finish the git merge commit, or describe the resolved jj merge and run `jj new`.
+
+4. If the map sets `biome_format`, run `biome format --write` on the TypeScript, JavaScript, JSON, JSONC and CSS files the map changed, then stage the results.
+
+### Test bazel_format
+
+The five `TestBazelFormat` tests and `TestRegistryComposedMap` use complete fixtures from the pinned public preparation commit `e1d913cca477f8dc94e99aa99fec09691b0d4e78` (#6877), not a copy of a few Gazelle directives.
+
+Put the three native prerequisites on `PATH`, populate the Go module cache as in the build step, and set `LEGION_TEST_BAZEL_GRAPH` to a git repository or URL holding that commit.
+For example, prepare a shallow fixture source outside the checkout:
+
+```bash
+graph=$(mktemp -d)
+git -C "$graph" init -q
+git -C "$graph" fetch --depth=1 --no-tags https://github.com/cybermonklabs/legion e1d913cca477f8dc94e99aa99fec09691b0d4e78
+export LEGION_TEST_BAZEL_GRAPH="$graph"
+go -C tools test ./moves/... -run 'TestBazelFormat|TestRegistryComposedMap' -timeout 60m -p=1 -count=1 -v
+```
+
+Run this on the permitted native build route, never in an issue pod.
+Without `bazel`, buildozer, buildifier or the fixture source, the native tests skip with the missing prerequisite and this setup path.
+A verification run must supply all of them and have no FAIL or SKIP.
+
+### TypeScript and JSON files after a move
+
+`biome_format: true` runs `biome format --write` on every changed TypeScript, JavaScript, JSON, JSONC and CSS file of the transformed tree.
+The checkout must include a `biome.json` configuration at its root.
+Biome must be on `PATH`.
+The worker image installs the pinned `@biomejs/biome` from the root `package.json` as `biome` on `PATH`.
+A missing `biome` is a `no-biome-tool` refusal that names it.
+
+The formatter checks out the transformed tree in a scratch directory and runs Biome on the changed files.
+Only files whose extension Biome handles (`.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.json`, `.jsonc`, `.css`) are passed.
+Symlinks are skipped.
+The formatted output is read back into the git tree.
+
+The order is always the kind transform, then each patch, then `bazel_format` when the map sets it, then `biome_format` when the map sets it.
+A map may set both `bazel_format` and `biome_format`.
+
+For a `file_rename` that moves TypeScript or JSON files onto a different Biome scope (a directory whose `biome.json` overrides differ), include the Biome-formatted files in `writes`:
+
+```json
+{
+  "id": "20261228120000-envoy-biome",
+  "kind": "file_rename",
+  "sources": ["packages/claude-envoy"],
+  "destinations": ["plugins/claude-code-envoy"],
+  "biome_format": true,
+  "reads": ["packages/claude-envoy/**"],
+  "writes": ["packages/claude-envoy/**", "plugins/claude-code-envoy/**", "biome.json"]
+}
+```
+
+If a patch conflicts on the carried head, the carry skips formatting on that head and reports `FORMATTING PENDING`, the same as for `bazel_format`.
+Once the conflict is resolved, run `biome format --write` on the files the map changed, then commit.
+
+The Bazel target supplies `biome` from the pinned `@biomejs/biome` binary through `//bazel/bun:biome`, so a map that sets `biome_format` runs in both Bazel and native Go.
+
+### Native clock proof
+
+The native clock proof carries a whole tree of this repository with `bazel_format` and compiles the result in main's graph.
+[The sealed Bazel of CI's map proofs](sealed-bazel.md#native-clock-proof) says how it works, which edits its compatibility patch may hold and how to pin its tree again.
 
 ## Make a move
 
-1. Write the map and commit it alone.
+1. Write the map, with a split's splitter and the joiner it names beside it, and commit them alone.
 
 2. Make the moved files with the map: `legion-carry apply <id>`, then commit what it left (`git commit`, or `jj describe` and `jj new`).
 
 3. Commit nothing else: the head must be exactly the map applied to its merge base.
-   A generated file whose text names a moved path is rewritten by the map itself (list it in `non_go_targets`, and in `symbols` for a module-relative name);
+   A generated file whose text names a moved path is rewritten by the map itself (list it in `non_go_targets`, and a module-relative name in `symbols`, with `"symbols_scope": "module"` where another module's text names the same path);
    regenerating it by hand fails the map test when its output differs.
 
 The move's own map test is `TestRegistryMoves` (`tools/moves/registry/registry_test.go`).
-CI's text-checks job runs it with the rest of the tools module: it applies each map the head adds to the head's merge base with `origin/main` and requires the head to be exactly that tree, the map's own directory aside.
+CI runs it as `//tools/moves/registry:registry_format_test` for every map that sets `bazel_format`, `//tools/moves/registry:registry_fold_test` for every other `module_merge` map, and `//tools/moves/registry:registry_test` for all remaining maps and to check that no map `main` has merged was edited.
+
 Run it yourself with `go -C tools test ./moves/registry -run TestRegistryMoves -count=1 -v` after `git fetch origin main`.
 In jj, resolve any conflicts and run `jj new` before the test, so the move commit is the working copy's single parent.
-For a manual CI run on `main`, the supplied base must be on the tested commit's first-parent history.
-The registry test checks each commit on that line that changes the registry against its first parent.
-A map `main` has merged is never edited: fix one with a new move.
-
-## Take `main` forward in a move
-
-An ordinary merge of `main` into the move leaves `main`'s new files under the old path and its new callers on the old import path.
-Apply the map again to `main`'s new tree instead:
-
-```bash
-git fetch origin
-legion-carry apply <id> origin/main     # jj: legion-carry apply <id> main@origin
-git commit --no-edit                    # the merge of main into the move: parents the move, then main
-```
-
-Before applying the map onto a new target, the command checks that the current head is exactly the map applied to its merge base with that target, except for the map's own directory.
-
-The map test then holds the new head to the map applied to its merge base with `main`, which is `main`'s commit.
-
-## Before a move enters the queue: the priority pull requests
-
-A move M and each `priority` pull request P it would break merge in this order: P first, then M.
-`legion-carry` does not run this check, and no required check runs it; whoever enqueues M (the merger, in a Legion tree) does:
-
-1. **Would P break?**
-   List the open `priority` pull requests that are approved or in the merge queue:
-
-   ```bash
-   gh api graphql -f query='{repository(owner:"cybermonklabs",name:"legion"){pullRequests(labels:["priority"],states:OPEN,first:100){nodes{number headRefOid reviewDecision isInMergeQueue}}}}'
-   ```
-
-   Keep those whose `reviewDecision` is `APPROVED` or whose `isInMergeQueue` is true.
-   For each, land M on `main` as the queue would, then merge P's head onto that:
-
-   ```bash
-   landed=$(git commit-tree "$(git merge-tree --write-tree origin/main <M head>)" -p origin/main -m move)
-   git merge-tree --write-tree "$landed" <P head>
-   ```
-
-   P is broken when that merge conflicts, or when its tree fails `go build ./...` of the module and `go vet` of the packages P changes (for TypeScript, the package's typecheck).
-   `.github/scripts/priority-conflicts.sh` sees only text conflicts, so it passes a P whose only overlap is a new caller of the moved package; this check catches it.
-
-2. **P merges** at whatever head its own review approves.
-   Nothing pushes to P for the move, and P never contains M.
-
-3. **M takes `main`** with `legion-carry apply <id> origin/main`, committed as the merge of `main` into M (above).
-
-4. **M's reviewer approves the refreshed head by its SHA**: the refresh rewrote files P added.
-
-5. **Again**, steps 1 to 4, until no approved or queued priority pull request is broken by M.
-   Then M enters the queue.
-
-6. **The others carry** over M after it merges, with M's map read from `main` (below), a pull request labelled `priority` later included.
-
-One race is left: a P approved after M's last check and after M's merge group passed `priority-conflicts.sh` is overtaken.
-M lands first and P carries over M with a review of its carried head; P's merge-group run builds P on `main` with M and fails until it does, so nothing broken reaches `main`.
 
 ## Carry a branch across the moves
 
-On the merge-forward wake, in a checkout with no changes of its own (a jj workspace with an empty `@` on the branch head):
+On the merge-forward wake, use a checkout with no changes of its own.
+In a jj workspace, start with an empty `@` on the branch head.
+
+For a Legion merge-forward, use the pull request's current base, not necessarily `main`.
+Read its branch name with `gh pr view <n> -R <owner>/<repo> --json baseRefName -q .baseRefName`.
+Set `ref` to that name, and fetch it with `jj git fetch --remote origin --branch "exact:$ref"`.
+Use the Git store from `jj git root` to find the merge base of the issue bookmark and `origin/$ref`.
+From that commit to each tip, list added `tools/moves/registry/*/manifest.json` paths with `git diff --no-renames --name-only --diff-filter=A`.
+For the jj commands below, set `target=$(jq -nr --arg ref "$ref" '"remote_bookmarks(exact:" + ($ref | @json) + ", exact:\"origin\")"')` to select only the branch at origin.
+
+When a case below needs the tool, select the binary on `PATH`:
 
 ```bash
-legion-carry                  # target: origin/main under git, main@origin under jj
-legion-carry <parent head>    # a stacked branch: onto its parent's carried head
-legion-carry --base <sha>     # a stacked branch whose parent squash-merged: <sha> is the parent's last head this branch holds
+bin=$(command -v legion-carry) || bin=
 ```
 
-`-C <dir>` runs it in another checkout, and `--no-commit` leaves a clean merge for you to commit.
-With no map in B..U it makes an ordinary merge, so it serves every forward merge.
+If `bin` is empty, [build it from cybermonklabs/legion's `main`](#build-legion-carry) before you run the command.
+In a worker pod, build it too when a map to apply or carry uses `module_merge`, `patches` or `bazel_format` and the image check in that section exits 1.
+If the selected binary refuses a map as `unsupported-kind`, refuses a map that `main` holds as `bad-move-map` with a reason that says the map's kind is none of the kinds it knows or that the map is not the manifest schema because of an unknown field, or refuses a map that `main` holds as `malformed-split` with a reason that says the starts name the entries in a list that holds one path twice in a row, build it the same way and run the same command again with the new `"$bin"`.
+Build at most once for one carry.
+For any other refusal, failure or conflict, follow the handling below, and do not build.
+
+- If neither tip adds a map, make a plain merge: one new commit of the issue bookmark and `"$target"` (`jj new "legion/<KEY>" "$target" -m "<message>"`), left as `@`.
+
+- If the branch adds one map the target lacks, run `"$bin" apply <id> "$target"` in jj.
+  Use the map's directory name as `<id>`.
+
+- If the branch adds more than one map the target lacks, stop.
+  The move procedure takes one map.
+
+- If no map is unique to the branch and the target added maps, carry the branch across them.
+  Count a map that both sides added as a target map, including when a stacked branch already contains the move.
+  In a Legion merge-forward in jj, run `"$bin" --no-commit "$target"` so the shared procedure can describe and finish the merge at `@`.
+
+```bash
+"$bin"                       # target: origin's main branch
+"$bin" <parent head>         # a stacked branch: onto its parent's carried head
+"$bin" --base <sha>          # a stacked branch whose parent squash-merged: <sha> is the parent's last head this branch holds
+```
+
+`-C <dir>` runs it in another checkout.
+Use `--no-commit` to leave a clean merge for you to commit: staged under git, or as `@` in jj.
 
 | Exit | Meaning | What to do |
 | --- | --- | --- |
-| 0 | Clean: the merge is made with parents H then U (under jj, `@-` is the merge) | Push it as you push the branch. |
+| 0 | Clean: the merge is made with parents H then U (under jj, the merge is `@-` by default) | If you used `--no-commit`, finish the merge; then push it as you push the branch. |
 | 1 | Refused or failed before anything was written | Do what the `Next:` line says, and run it again. |
-| 2 | Conflicts left for you, exactly the paths git's merge leaves conflicted | Resolve them: under git each path is staged with stage 2 your branch (moves applied) and stage 3 the target, and the markers show the target's side first; under jj `@` holds a jj conflict at each path, which `jj git push` refuses, whose target side is labelled `legion-carry: the target, <target>` and whose branch side is labelled `legion-carry: your branch with the moves applied` or with the merge's own description (jj picks per conflict which one it shows as the snapshot), and `jj resolve --tool :ours <path>` takes your branch's version and `--tool :theirs` the target's. |
+| 2 | Conflicts left for you: exactly the paths git's merge leaves conflicted, and a companion beside each unresolved patch conflict | Resolve them: under git each path is staged with stage 2 your branch (moves applied) and stage 3 the target, and the markers show the target's side first; under jj `@` is the merge and holds a jj conflict at each path, which `jj git push` refuses, whose target side is labelled `legion-carry: the target, <target>` and whose branch side is labelled `legion-carry: your branch with the moves applied` or with the merge's own description (jj picks per conflict which one it shows as the snapshot), and `jj resolve --tool :ours <path>` takes your branch's version and `--tool :theirs` the target's; at a repaired patch path, stage 3 and the target side hold the target with the patch's change, and at a companion they hold the patch postimage, so reconcile a companion into its real path and remove it ("Patches after a kind transform", above). |
 | 3 | Failed after writing began | Run the commands the `Next:` line names to undo what was written. |
 
-Each refusal prints `legion-carry: REFUSED [<kind>]: <subject>: <reason>`, then `Next: <command or edit>`: a dirty tree, a merge, rebase, cherry-pick or revert in progress (checked before any jj command in a colocated jj workspace), a criss-cross history with several merge bases, a `--base` the branch adds no commit past (`base-holds-branch`), maps whose order history does not give (`unordered-move-map`), and a branch that already holds a file where the move puts one (`occupied-destination`) among them.
-A `--base` run also prints the base's commits the target does not hold, which it treats as already in the target.
-Checkout discovery and Git-store command errors quote paths, arguments and command output with ASCII escapes, for example `caf\u00e9`.
-The commands in `Next:` keep the original path characters so that you can paste them into your shell.
+A file split merged whole that conflicts (`legion-carry: MERGED WHOLE [conflict]: map <id>: <shared path>: ...`) leaves one conflicted file at the shared file's path, as the merge before the move does, and none of the map's entry files.
+Resolve that file whole, and under git `git add` it.
+The last `Next:` line then gives one command that finishes the merge and, for each map merged whole, runs `legion-carry apply <id>` and commits what it writes, so the resolved file is split into the move's layout: `git -C <root> commit --no-edit && legion-carry -C <root> apply <id> && git -C <root> commit --allow-empty -m 'legion-carry apply <id>'`, or in jj `jj -R <root> new && legion-carry -C <root> apply <id> && jj -R <root> describe -m 'legion-carry apply <id>' && jj -R <root> new`.
+Under git that commit may be empty: a resolution that keeps no entry leaves `apply` nothing to write.
+In a Legion merge-forward, run it with `"$bin"` in place of `legion-carry`.
+If an `apply` in that command refuses, do what its `Next:` line says, ending in the same `apply` command, then run the rest of the command after that `apply`.
+Push nothing before it has run: the merge alone holds the shared file whole, as before the move.
 
-Under jj the carry makes its commits with `git commit-tree` and shows them to jj through refs under `refs/heads/legion-carry/`, which it removes again (as jj bookmarks, then `jj git export`) on every way out.
-It never deletes such a ref with git and then imports: jj would abandon every commit only that ref reached.
+For a map with `patches`, this recovery uses `legion-carry apply --kind-only <id>` instead.
+`--kind-only` runs only the map's kind transform, with no patches and no `bazel_format`; normal `apply` is unchanged.
+The resolved whole file already holds the patch choices you kept, and applying the patch again can conflict at an entry path the new boundary no longer puts that hunk in.
+If that map also sets `bazel_format`, the `Next:` line finishes the merge but leaves its split and commit as separate commands.
+Run the split command, finish the standard buildozer, native Gazelle and buildifier steps and native dependency/build checks in "Formatting left pending by a patch conflict", then run the commit command.
+Repeat the printed steps in map order, and push nothing until every map is in its moved layout and those checks pass.
 
-## Open pull requests no Legion session holds
+For a Legion merge-forward, treat exit `2` as a conflict only if a line of output starts with `legion-carry: CONFLICT:`.
+Otherwise, handle it as a failure and read the last `Next:` line.
 
-After M merges, the move's implementer lists the open pull requests whose diff touches the map's `reads` or `writes`.
-`gh pr list --json files` returns at most the first 100 files of each pull request, so read every file of the larger ones page by page:
-
-```bash
-gh pr list --repo cybermonklabs/legion --state open --limit 1000 --json number,headRefName,author,changedFiles,files > open.json
-jq -r '.[] | select(.changedFiles > 100) | .number' open.json |
-  while read -r n; do gh api --paginate "repos/cybermonklabs/legion/pulls/$n/files" --jq '.[].filename' > "files-$n.txt"; done
-```
-
-Keep those whose branch is not a Legion tree's (`legion/<KEY>`), and post one comment on each:
-
-> Structural move `<id>` merged into `main` in #<move pull request>: it moves `<sources>` to `<destinations>`.
-> To merge `main` into this branch with your edits carried to the new paths, build `legion-carry` (`tools/moves/README.md`, "Build `legion-carry`") and run it in your checkout: `git fetch origin && legion-carry`.
-> It commits the merge when it is clean, and leaves conflicts staged otherwise.
-
-Nothing pushes onto that branch for its author.
-
-## Delete a registry directory
-
-A map stays while an open pull request's merge base predates its move.
-Once none does, delete the whole `tools/moves/registry/<id>/` directory in a pull request of its own; the map test allows deleting a whole merged directory and refuses any other edit of one.
-To check, with M the commit that added the map on `main`:
-
-```bash
-set -o pipefail
-heads=$(gh pr list --repo cybermonklabs/legion --state open --limit 1000 --json headRefOid --jq '.[].headRefOid') ||
-  { echo "UNKNOWN: gh could not list the open pull requests"; exit 1; }
-n=$(printf '%s\n' "$heads" | grep -c . || true)
-[ "$n" -gt 0 ] || { echo "UNKNOWN: gh listed no open pull request; check that it can read the repository"; exit 1; }
-for head in $heads; do
-  git fetch -q origin "$head" || { echo "UNKNOWN: cannot fetch $head"; exit 1; }
-  git merge-base --is-ancestor <M> "$(git merge-base "$head" origin/main)" || echo "predates the move: $head"
-done
-echo "checked $n open pull requests"
-```
-
-The map may go when the last line reads `checked <N> open pull requests` and no `predates the move` line came before it; an `UNKNOWN` line means nothing was checked.
+In a Legion merge-forward, finish an existing merge if the last `Next:` line says the merge is made or is `@`.
+Run the commands that line gives, then return to the shared procedure to describe the merge and resolve any conflicts.
+If the line instead gives a recovery command, run it and retry once.
+An `abandon` command from this recovery applies only to commits created by this merge attempt.
+If no `Next:` line gives a command or the retry fails, report the output to the architect and stop.
+Do not use a plain merge in place of a failed move.

@@ -41,7 +41,7 @@ const CUT_CELL = "w-1/4 max-w-0";
 // A pod login (`person` set) and a service's token login have no approver.
 function approvedBy(login: LauncherCredentialResp): string {
   if (login.subject == null) return login.approved_by;
-  if (login.person != null) return `No one: BROKER_POD_OPERATORS maps ${login.subject} to you`;
+  if (login.person != null) return `No one: your pod's token login, as ${login.subject}`;
   return `No one: ${login.subject}`;
 }
 
@@ -59,7 +59,7 @@ function revokeOutcome(login: LauncherCredentialResp): string {
     return "It ends at once, and the session or tool needs a new approval.";
   }
   if (login.person != null) {
-    return "Every session it started ends at once. The pod logs in again with its token, under a new login, while the broker's BROKER_SERVICE_LOGINS names its Kubernetes account, and that login is yours while BROKER_POD_OPERATORS maps the account to you.";
+    return "Every session it started ends at once. The pod logs in again with its token, under a new login, while the broker still lets it act for you, and that new login is yours.";
   }
   if (!login.service) {
     return "Every agent session it started loses its secrets at once, and the machine needs a new login.";
@@ -351,15 +351,16 @@ export const MachineLogins = memo(function MachineLogins({
           <CollapsibleContent>
             <p className={textVariants({ tone: "muted" })}>
               Every machine and every pod logged in as you, every service's login and your Dispatch
-              sign-ins. A pod logs in as you when the broker's BROKER_POD_OPERATORS maps the pod's
-              Kubernetes account to you. A Dispatch sign-in writes in Dispatch and works on Envoy as
-              its own session within your projects, with the scopes you approved; it starts no agent
-              session and reads no secret. The list shows a login while it is unexpired or a session
-              it started still runs: a session outlives its login's expiry. Only you may revoke the
-              logins of your machines and your pods, and your Dispatch sign-ins. Anyone signed in
-              may revoke a service's login. Revoking a login ends it now: it starts no more
-              sessions, and every session it started loses its secrets. Revoking a Dispatch sign-in
-              ends it and every token it was given.
+              sign-ins. A pod logs in as you when the broker lets it act for you: the broker maps
+              the pod's Kubernetes account to you, or the pod runs in the namespace of a role you
+              hold and its owner label names you. A Dispatch sign-in writes in Dispatch and works on
+              Envoy as its own session within your projects, with the scopes you approved; it starts
+              no agent session and reads no secret. The list shows a login while it is unexpired or
+              a session it started still runs: a session outlives its login's expiry. Only you may
+              revoke the logins of your machines and your pods, and your Dispatch sign-ins. Anyone
+              signed in may revoke a service's login. Revoking a login ends it now: it starts no
+              more sessions, and every session it started loses its secrets. Revoking a Dispatch
+              sign-in ends it and every token it was given.
             </p>
           </CollapsibleContent>
         </Collapsible>

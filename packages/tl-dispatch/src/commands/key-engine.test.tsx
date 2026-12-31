@@ -39,13 +39,19 @@ describe("upstream's key engine", () => {
     expect(fired).toEqual(["g i"]);
   });
 
-  test("reads $mod as Control or Meta", () => {
-    const keymap = testKeymap();
-    const fired = bound(keymap, "$mod+k");
-    press(keymap, { key: "k", code: "KeyK", ctrlKey: true });
-    press(keymap, { key: "k", code: "KeyK", metaKey: true });
-    press(keymap, { key: "k", code: "KeyK" });
-    expect(fired).toEqual(["$mod+k", "$mod+k"]);
+  test("reads $mod as Meta on a Mac and Control elsewhere", () => {
+    const fires = (isMac: boolean, held: KeyboardEventInit) => {
+      const keymap = testKeymap({ isMac });
+      const fired = bound(keymap, "$mod+k");
+      press(keymap, { key: "k", code: "KeyK", ...held });
+      return fired.length === 1;
+    };
+    expect([fires(true, { metaKey: true }), fires(true, { ctrlKey: true })]).toEqual([true, false]);
+    expect([fires(false, { ctrlKey: true }), fires(false, { metaKey: true })]).toEqual([
+      true,
+      false,
+    ]);
+    expect([fires(true, {}), fires(false, {})]).toEqual([false, false]);
   });
 
   test("matches a letter's Shift exactly, and a symbol by the character it types", () => {

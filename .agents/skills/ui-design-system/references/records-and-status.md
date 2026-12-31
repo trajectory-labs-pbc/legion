@@ -14,7 +14,7 @@ A record is an issue, a document, an agent, a priority, a machine or a broadcast
 
 **IV6** Each property in the panel (`PropertiesPanel`) is one `h-row` row: its label at the left (`Heading size="label"`, muted) and its value at the right (icon and text). An empty value reads `Add <property>` in `muted-foreground` (VA2). Linear: the details pane's rows. Pages: issue, agent, machine. Check: `packages/ui/src/blocks/properties-panel/properties-panel.test.tsx`; reviewer.
 
-**IV8** The Inbox is a split view: the list at the left, at least 300 px wide, and the selected item at the right (`?item=`). `j` or `↓` and `k` or `↑` move the open row itself (`data-current`, `bg-accent`), and the item follows; hover changes nothing. Linear: the split Inbox. Pages: Inbox. Check: `inbox-preview.e2e.ts`; `src/features/inbox/list.test.tsx`.
+**IV8** The Inbox is a split view: the list at the left, at least 320 px wide, and the selected item at the right (`?item=`). `j` or `↓` and `k` or `↑` move the open row itself (`data-current`, `bg-accent`), and the item follows; hover changes nothing. Linear: the split Inbox. Pages: Inbox. Check: `inbox-preview.e2e.ts`; `src/features/inbox/list.test.tsx`.
 
 **IV12** Where the Inbox's pane does not show beside the list, the keys move the focus over the rows, and Enter or a click opens the focused row in the list's place, under a bar with the way back to the list and the previous and next rows. Check: `inbox-preview.e2e.ts`; `src/features/inbox/list.test.tsx`.
 

@@ -38,10 +38,11 @@ An address is `routePath({ path, search? })` in `src/navigation/routes.ts`, unde
 
 `routePath` keeps the path and search keys as literal types, so every link to the address is typed. A link names the address, so the shell and a feature link to a page without its route file.
 
-A route is `pageRoute({ ...routes.<page>.<name>, element, prefetch?, layout? })`:
+A route is `pageRoute({ ...routes.<page>.<name>, element, prefetch?, preload?, layout? })`:
 
-- `element` is the page, loaded lazily with `lazyNamed`: a route file imports its `page.tsx` and upstream's views only with `import()`, and draws nothing itself. The Inbox (the home page), the machine login page and the not-found page are the exceptions: `EAGER` in `tests/layers.table.ts` names the modules that load before first paint.
+- `element` is the page, loaded lazily with `lazyNamed`: a route file imports its `page.tsx` and upstream's views only with `import()`, and draws nothing itself. The machine login page and the not-found page are the exceptions: `EAGER` in `tests/layers.table.ts` names the modules that load before first paint.
 - `prefetch(params)` returns the page's first reads, each `prefetchOf(queryOptions)` from `src/data/prefetch.ts`.
+- `preload` starts the load of the page's code: the entry calls it for the first address while the sign-in check is out. The Inbox gives it.
 - `layout` says how the shell frames the page: a `PageLayout` (`src/shell/page-layout.ts`), or a function of the address.
 
 ## Add a page or a route

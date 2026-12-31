@@ -1,7 +1,4 @@
-/**
- * The answers of the fake Dispatch that dispatch-command-surface.test.ts runs every command
- * against: the ids, times and digests the record holds, and the body of each route's answer.
- */
+import type { ArchitectureSource } from "@legion/contracts";
 
 export const SESSION = "session-1";
 export const ISSUE = "DSP-1";
@@ -10,8 +7,6 @@ export const OTHER_UUID = "01234567-0000-4000-8000-000000000002";
 export const ARTIFACT_ID = "01234567-0000-4000-8000-00000000000a";
 const PLAN_ARTIFACT_ID = "01234567-0000-4000-8000-00000000000b";
 export const AT = "2026-01-02T03:04:05Z";
-// The commit a recorded check result stands at, and the digest of the check's words: a result
-// prints the first twelve characters of the one, and the other reaches no printed line.
 const COMMIT = "1111111111111111111111111111111111111111";
 const CHECK_SHA256 = "2222222222222222222222222222222222222222222222222222222222222222";
 
@@ -59,6 +54,20 @@ export function issueBody(key = ISSUE) {
   };
 }
 
+export function needsChangeBody(
+  key: string,
+  sent: { readonly needs_add?: readonly string[]; readonly needs_remove?: readonly string[] }
+) {
+  const held = sent.needs_remove === undefined ? ["DSP-7"] : ["DSP-2", "DSP-7"];
+  const added = (sent.needs_add ?? []).filter((blocker) => !held.includes(blocker));
+  const removed = (sent.needs_remove ?? []).filter((blocker) => held.includes(blocker));
+  return {
+    ...issueBody(key),
+    blocked_by: [...held.filter((blocker) => !removed.includes(blocker)), ...added].sort(),
+    needs_change: { added, removed },
+  };
+}
+
 export function versionBody() {
   return {
     number: 1,
@@ -91,7 +100,6 @@ export function askBody() {
   };
 }
 
-/** `GET /api/v1/asks/{id}`: the ask with its thread, as `AskRead` carries it. */
 export function askReadBody() {
   return {
     ask: askBody(),
@@ -118,6 +126,15 @@ export function commentBody() {
     reply_to: null,
     created_at: AT,
     updated_at: AT,
+  };
+}
+
+export function commentFollowersBody() {
+  return {
+    followers: [
+      { session_id: SESSION, title: "Record the command surface", how: "writer" },
+      { session_id: "session-2", title: "", how: "explicit" },
+    ],
   };
 }
 
@@ -149,8 +166,6 @@ export function artifactBody(name = "design.md", kind = "doc") {
   };
 }
 
-/** The issue's plan document: the one `dispatch plan-approve` resolves, by the `plan_artifact_id`
- *  the issue detail names it under. It carries the version that command's example approves. */
 function planArtifactBody() {
   return {
     ...artifactBody("plan.md"),
@@ -159,8 +174,6 @@ function planArtifactBody() {
   };
 }
 
-/** `POST /api/v1/artifacts/{id}/plan-reviews`: the plan review's approval, which carries no ask,
- *  since no plan approval ever reaches a human's Inbox. */
 export function planReviewBody() {
   return {
     id: UUID,
@@ -171,14 +184,11 @@ export function planReviewBody() {
     reason: null,
     ask_id: null,
     kind: "plan_review",
+    carries_version: null,
     created_at: AT,
   };
 }
 
-/** `POST /api/v1/artifacts/{id}/versions/{number}/reviews`: the person's approval of the issue's
- *  spec at the version `dispatch review`'s example names. The person is the one the token names,
- *  and the act names the session the token proved; no request was open, so the review answers no
- *  ask. */
 export function reviewBody() {
   return {
     id: UUID,
@@ -189,14 +199,13 @@ export function reviewBody() {
     reason: null,
     ask_id: null,
     kind: "person",
+    carries_version: null,
     created_at: AT,
     content_sha256: null,
     content_sha256_source: null,
   };
 }
 
-/** What a check compares its results with: the head of the issue's pull request, at the commit
- *  the one recorded result stands at, as Dispatch read it. */
 function checkBasisBody() {
   return {
     kind: "pull_request",
@@ -206,9 +215,6 @@ function checkBasisBody() {
   };
 }
 
-/** One result of one check, as `CheckResult` carries it. Where the result's commit stands and
- *  whether the check's words moved since are computed when results are read, so the record
- *  route's own answer leaves them out and `read` fills them in for the read route. */
 function checkResultBody(read?: Record<string, unknown>) {
   return {
     id: UUID,
@@ -237,8 +243,6 @@ function checkResultBody(read?: Record<string, unknown>) {
   };
 }
 
-/** `GET /api/v1/issues/{key}/results`: the issue's one check with the result recorded against it.
- *  The line each check prints carries no age, so the row is a filled one. */
 export function issueResultsBody() {
   return {
     issue: ISSUE,
@@ -258,6 +262,7 @@ export function issueResultsBody() {
         sha256: CHECK_SHA256,
         compared_with: [checkBasisBody()],
         pass_stands: { answer: "yes", roles: ["implementer"] },
+        repo: "acme/widgets",
         results: [
           checkResultBody({
             commit_stands: { answer: "at_basis", basis: checkBasisBody() },
@@ -269,8 +274,6 @@ export function issueResultsBody() {
   };
 }
 
-/** `POST /api/v1/issues/{key}/results`: the stored result and the pull-request body line Dispatch
- *  writes for it (`checkResultLine`), so every writer writes one grammar. */
 export function checkResultRecordedBody() {
   return {
     result: checkResultBody(),
@@ -278,8 +281,6 @@ export function checkResultRecordedBody() {
   };
 }
 
-/** `GET /api/v1/issues/{key}/coverage`: a spec that marks no requirements, which Dispatch answers
- *  with no requirement rows and the one gap line that says so. */
 export function coverageBody() {
   return {
     issue: ISSUE,
@@ -302,10 +303,213 @@ export function handoffBody() {
   };
 }
 
-/** `GET /api/v1/issues/{key}/steps`: one ended run and one still running, so the record holds a
- *  line of each and the `-` of a field with no value. The ended run names its set model and two
- *  models that answered it, so the record holds a share of each. The ended run is a fix of a CI
- *  check, with both its commits, and the running one holds its start commit alone. */
+export const LENS = `dispatch://lens/${UUID}`;
+const reasoningAuthor = { kind: "person", id: "person@example.com" };
+
+export function findingBody(text: string) {
+  return {
+    address: `${LENS}#b-${OTHER_UUID}`,
+    id: `lens/${UUID}#${OTHER_UUID}`,
+    block_id: OTHER_UUID,
+    lens: LENS,
+    text,
+    author: reasoningAuthor,
+    created_at: AT,
+    state: "live",
+    visibility: "project",
+  };
+}
+
+export function lensBody() {
+  return {
+    address: LENS,
+    id: UUID,
+    kind: "trade-off",
+    on: `dispatch://${ISSUE}/spec`,
+    verdict: null,
+    triggered_by: null,
+    author: reasoningAuthor,
+    created_at: AT,
+    state: "live",
+    visibility: "project",
+    findings: [findingBody("A second region doubles the write path's cost.")],
+  };
+}
+
+export function riskBody() {
+  return {
+    address: `dispatch://risk/${OTHER_UUID}`,
+    id: OTHER_UUID,
+    lens: LENS,
+    heading: "The migration locks the table for minutes.",
+    early_warning: "Writes queue behind the migration's lock.",
+    prevention: "Build the index concurrently.",
+    prevented_by: [],
+    author: reasoningAuthor,
+    created_at: AT,
+    state: "live",
+    visibility: "project",
+  };
+}
+
+export function constraintBody() {
+  return {
+    address: `dispatch://constraint/${OTHER_UUID}`,
+    id: OTHER_UUID,
+    standard: "RFC 9110",
+    reference: "section 9.2.2, idempotent methods",
+    measurement: null,
+    value: null,
+    taken_where: null,
+    author: reasoningAuthor,
+    created_at: AT,
+    state: "live",
+    visibility: "project",
+  };
+}
+
+export function pointerBody() {
+  const kind = (id: string) => ({
+    address: `dispatch://lens_kind/${id}`,
+    kind: "lens_kind",
+    state: "live",
+    visibility: "project",
+  });
+  return {
+    node: { address: LENS, kind: "lens", state: "live", visibility: "project" },
+    kind: "has_kind",
+    action: "retarget",
+    to: kind("botec"),
+    from: kind("trade-off"),
+  };
+}
+
+export function nodeStateBody(previous: string, state: string) {
+  return {
+    node: {
+      address: `dispatch://${ISSUE}/spec#b-r-cache`,
+      kind: "block",
+      state,
+      visibility: "project",
+    },
+    previous,
+  };
+}
+
+export function proposedBody() {
+  return {
+    issue: ISSUE,
+    nodes: [
+      {
+        node: {
+          kind: "block",
+          id: `${ISSUE}/spec#r-cache`,
+          block_id: "r-cache",
+          ref: `dispatch://${ISSUE}/spec#b-r-cache`,
+          made_by: [],
+          made_at: null,
+          changed_by: [],
+          changed_at: null,
+          parent: null,
+          parent_version: null,
+          state: "proposed",
+          visibility: "project",
+        },
+        excerpt: { block_id: "r-cache", text: "The cache holds every read for a minute." },
+      },
+    ],
+  };
+}
+
+export function premortemReportBody() {
+  const risk = (number: number, heading: string, preventedBy: string[], reason: string) => ({
+    number,
+    address: null,
+    heading,
+    early_warning: "A third issue parked until the graph lands.",
+    prevention: "Every slice ships one visible change.",
+    prevented_by: preventedBy,
+    reason,
+  });
+  return {
+    document: {
+      address: `dispatch://${ISSUE}/artifact/premortem-md`,
+      id: ARTIFACT_ID,
+      version: 1,
+      moved_to: null,
+    },
+    dry_run: true,
+    already_converted: false,
+    lens: { address: null, kind: "pre-mortem", on: `dispatch://${ISSUE}`, verdict: "Ship it." },
+    risks: [
+      risk(
+        0,
+        "Risk 0, the rewrite eats the quarter",
+        [`dispatch://${ISSUE}/artifact/verification-md#b-k1`],
+        "k1 fails a slice that ships nothing a user sees."
+      ),
+      risk(1, "1\\. Two indexers, one truth", [], "No check covers a second indexer yet."),
+    ],
+    summary:
+      `Dry run, nothing written: converting dispatch://${ISSUE}/artifact/premortem-md (version 1) ` +
+      `writes one pre-mortem lens under ${ISSUE} with 2 risks and moves the document's address to that lens.`,
+  };
+}
+
+export function lensesBody() {
+  const spec = `dispatch://${ISSUE}/spec`;
+  const premortem = `dispatch://lens/${OTHER_UUID}`;
+  const lens = (address: string, kind: string, words: string) => ({
+    address,
+    kind: { id: kind, words },
+    on: spec,
+    author: reasoningAuthor,
+    created_at: AT,
+    verdict: null,
+    state: "live",
+    visibility: "project",
+    triggered_by: [] as string[],
+    triggered: [] as string[],
+    findings: [] as unknown[],
+    risks: [] as unknown[],
+  });
+  const tradeOff = {
+    ...lens(LENS, "trade-off", "trade-off analysis"),
+    verdict: "Keep one region.",
+    triggered: [premortem],
+    findings: [
+      {
+        address: `${LENS}#b-${OTHER_UUID}`,
+        text: "A second region doubles the write path's cost.",
+        rank: 41,
+        state: "live",
+        visibility: "project",
+      },
+    ],
+  };
+  const preMortem = {
+    ...lens(premortem, "pre-mortem", "the pre-mortem over failure modes"),
+    triggered_by: [LENS],
+    risks: [
+      {
+        address: `dispatch://risk/${UUID}`,
+        heading: "The migration locks the table for minutes.",
+        early_warning: "Writes queue behind the migration's lock.",
+        prevention: "Build the index concurrently.",
+        prevented_by: [],
+        state: "live",
+        visibility: "project",
+      },
+    ],
+  };
+  return {
+    on: { address: spec, kind: "artifact", state: "live", visibility: "project" },
+    lens: null,
+    lenses: [tradeOff, preMortem],
+    chains: [{ lenses: [tradeOff, preMortem], stopped_at: null }],
+  };
+}
+
 export function stepsBody() {
   const run = {
     issue: ISSUE,
@@ -367,13 +571,6 @@ export function stepsBody() {
   };
 }
 
-/** `GET /api/v1/projects/{key}/plans`: one finished issue Legion ran and rated, so the record
- *  holds the issue's whole line. Its start, its retro's end, its last end and its close are four
- *  times, and the last end is an hour and a half after the start, as `duration_seconds` counts
- *  it, so a line that printed one of the four in place of another reads differently. Its three
- *  counts of step records differ too, so a line that swapped two of them reads differently. The
- *  read asks for the issues with a plan or a rating and a limit, so the answer counts them and
- *  every finished issue: the one issue, of one. */
 export function plansBody() {
   return {
     project: "INFRA",
@@ -417,7 +614,7 @@ export function plansBody() {
   };
 }
 
-export function architectureSource() {
+export function architectureSource(fields: Partial<ArchitectureSource> = {}) {
   return {
     project: "CORE",
     repo: "acme/infra",
@@ -429,11 +626,10 @@ export function architectureSource() {
     last_commit: "abc1234",
     last_error: null,
     components: 3,
+    ...fields,
   };
 }
 
-/** `PUT` and `DELETE /api/v1/projects/{key}/proven-sessions`: the project as the project list
- *  shows it, its setting as the write left it. */
 export function projectBody(provenSessions: boolean) {
   return {
     key: "CORE",
@@ -445,9 +641,6 @@ export function projectBody(provenSessions: boolean) {
   };
 }
 
-/** `POST` and `GET /api/v1/deploys`: the program's deploy at the example's commit, as a caller's
- *  own write records it, so the record holds the line `dispatch deploy` and `dispatch deploys`
- *  print of it. */
 export function deployBody() {
   return {
     id: 1,
@@ -463,8 +656,6 @@ export function deployBody() {
   };
 }
 
-/** `PUT /api/v1/projects/{key}/spec-sources/{owner}/{repo}`: the repository a spec source of its
- *  project, on the branch the call named. */
 export function specSourceBody(project: string, repo: string, branch: string) {
   return {
     project,
@@ -477,9 +668,6 @@ export function specSourceBody(project: string, repo: string, branch: string) {
   };
 }
 
-/** `GET /api/v1/priorities`: one live priority with work under it, and one issue in each of the
- *  two faults, so the record holds every line `dispatch priorities` can print. Neither faulted
- *  issue is claimed, so the run reads no agent list and no printed line carries a liveness. */
 export function prioritiesBody() {
   return {
     priorities: [

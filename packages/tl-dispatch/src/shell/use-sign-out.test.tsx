@@ -1,9 +1,11 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { waitFor } from "@testing-library/react";
 import { http } from "msw";
+import * as push from "@/upstream/logic/push";
 import { SendStoppedError } from "@/upstream/writes";
 import { render, settle } from "../../tests/react";
+import { withServiceWorker } from "../../tests/service-worker";
 import { answerRequests } from "../../tests/upstream";
 import { pressWrite } from "../../tests/writes";
 import { SignOutQuestion } from "./sign-out-question";
@@ -33,7 +35,7 @@ afterEach(() => {
 });
 
 /** Mounts the hook with Dispatch answering each sign-out with `logout`; `asked` counts them. */
-function mount(logout: () => Response) {
+function mount(logout: () => Response | Promise<Response>) {
   const sent = { asked: 0 };
   answerRequests(
     http.post("/auth/logout", () => {
@@ -78,6 +80,45 @@ describe("useSignOut", () => {
     expect(signOut()?.error).toBeUndefined();
     expect(client.getQueryData<string>(["inbox"])).toBe("kept");
   });
+
+  test("SHL-64 the refusal stays while its Retry runs, so the button keeps the focus", async () => {
+    const answer = Promise.withResolvers<Response>();
+    let asked = 0;
+    const { signOut } = mount(() => {
+      asked += 1;
+      return asked === 1 ? Response.json({}, { status: 403 }) : answer.promise;
+    });
+    settle(() => signOut()?.start());
+    await waitFor(() => expect(signOut()?.error).toContain("did not go through"));
+    settle(() => signOut()?.start());
+    await waitFor(() => expect(asked).toBe(2));
+    expect(signOut()?.pending).toBe(true);
+    expect(signOut()?.error).toContain("did not go through");
+    await settle(async () => answer.resolve(Response.json({ ok: true })));
+    await waitFor(() => expect(signOut()?.error).toBeUndefined());
+  });
+
+  test("SHL-52 a sign-out first takes this browser's push device off, and a stuck clean-up holds it 5 seconds", async () => {
+    const steps: string[] = [];
+    const cleanup = Promise.withResolvers<null>();
+    cleanups.push(withServiceWorker({}));
+    const clean = spyOn(push, "logoutWithPushCleanup").mockImplementation(async (_login, end) => {
+      steps.push("device forgotten");
+      await cleanup.promise;
+      return end();
+    });
+    cleanups.push(() => clean.mockRestore());
+    const { sent, signOut } = mount(() => {
+      steps.push("signed out");
+      return Response.json({ ok: true });
+    });
+    settle(() => signOut()?.start());
+    await waitFor(() => expect(steps).toEqual(["device forgotten"]));
+    expect(sent.asked).toBe(0);
+    await waitFor(() => expect(sent.asked).toBe(1), { timeout: 6_000 });
+    await settle(async () => cleanup.resolve(null));
+    expect(sent.asked).toBe(1);
+  }, 10_000);
 
   test("a sign-out that goes through drops every read but who is here", async () => {
     const { client, sent, signOut } = mount(() => Response.json({ ok: true }));

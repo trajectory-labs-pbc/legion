@@ -1,17 +1,18 @@
+import { Button } from "@legion/design/ui";
 import { type ReactNode, useId, useRef } from "react";
 
 import type { StatusChangeEntry } from "../../../api/types";
+import { armHeldClick } from "../../../components/held-press";
 import { textPrimaryOnSurface } from "../../../theme/classes";
 import {
   backdrop50,
   borderDefault,
   card,
   dangerText,
-  secondaryButton,
   textMutedOnSurface,
   textSecondaryOnSurface,
 } from "../../../theme/shell-classes";
-import { IN_WORK_STATUSES, statusText } from "../../project/board-model";
+import { statusText } from "../../project/board-model";
 import { useCloseOnNavigation, useDialog } from "../../shell/useDialog";
 import type {
   ParentStatusChoice,
@@ -19,35 +20,20 @@ import type {
   ParentStatusQuestion,
 } from "./useParentStatusMove";
 
-/** What each choice's button says. */
 const CHOICE_LABELS: Readonly<Record<ParentStatusOption, string>> = {
   include_children: "Move them with it",
-  include_parent: "Move the parents into work too",
   unlink_children: "Unlink them",
 };
 
-/** What each choice does, in a sentence under its button. Move them with it moves only the open
- *  issues whose status is in another group than `status` (not started, in work, done): an open
- *  issue is either not started or in work. */
 function choiceSentence(option: ParentStatusOption, key: string, status: string): string {
   switch (option) {
-    case "include_children": {
-      const which =
-        status === "done"
-          ? ""
-          : IN_WORK_STATUSES.has(status)
-            ? " that is not in work"
-            : " that is in work";
-      return `Dispatch moves each open issue under ${key}${which} to ${statusText(status)} too.`;
-    }
+    case "include_children":
+      return `Dispatch moves each open issue below ${key} to ${statusText(status)} too.`;
     case "unlink_children":
       return `Dispatch removes ${key} as the parent of each open child. Each child keeps its status.`;
-    case "include_parent":
-      return `Dispatch moves each parent of ${key} that is not in work to ${statusText("in_progress")}.`;
   }
 }
 
-/** One issue as a status change leaves it: its status, and its parent or none. */
 function entryText(entry: StatusChangeEntry): string {
   const parent = entry.parent === null ? "no parent" : `under ${entry.parent}`;
   return `${entry.key}: ${statusText(entry.status)}, ${parent}`;
@@ -56,36 +42,48 @@ function entryText(entry: StatusChangeEntry): string {
 function ChoiceRow({
   choice,
   question,
+  refusalId,
 }: {
   choice: ParentStatusChoice;
   question: ParentStatusQuestion;
+  refusalId: string;
 }): ReactNode {
   const sentenceId = useId();
+  const checkId = useId();
   const { check, option } = choice;
   const label = CHOICE_LABELS[option];
   const writing = question.writing === option;
+  const checking = check.state === "checking";
+  const refusal =
+    check.state === "refused"
+      ? { id: checkId, words: check.message }
+      : question.refusal === undefined
+        ? undefined
+        : { id: refusalId, words: question.refusal };
   return (
     <li className="space-y-1">
-      <button
-        aria-describedby={sentenceId}
-        className={secondaryButton}
-        disabled={
-          check.state !== "ready" ||
-          question.writing !== undefined ||
-          question.refusal !== undefined
-        }
-        onClick={() => question.choose(option)}
-        type="button"
+      <Button
+        aria-describedby={checking ? `${sentenceId} ${checkId}` : sentenceId}
+        onClick={(event) => {
+          armHeldClick(event);
+          question.choose(option);
+        }}
+        pending={checking || question.writing !== undefined}
+        refused={refusal}
       >
         {writing ? "Saving…" : label}
-      </button>
+      </Button>
       <p className={`text-sm ${textSecondaryOnSurface}`} id={sentenceId}>
         {choiceSentence(option, question.key, question.status)}
       </p>
-      {check.state === "checking" ? (
-        <p className={`text-xs ${textMutedOnSurface}`}>Checking what this changes…</p>
+      {checking ? (
+        <p className={`text-xs ${textMutedOnSurface}`} id={checkId}>
+          Checking what this changes…
+        </p>
       ) : check.state === "refused" ? (
-        <p className={`text-xs ${dangerText}`}>{check.message}</p>
+        <p className={`text-xs ${dangerText}`} id={checkId}>
+          {check.message}
+        </p>
       ) : (
         <ul aria-label={`What ${label} changes`} className={`text-xs ${textSecondaryOnSurface}`}>
           {check.changed.map((entry) => (
@@ -97,16 +95,9 @@ function ChoiceRow({
   );
 }
 
-/**
- * The question a status write asks when Dispatch's rule would refuse it (R24): a sibling of
- * `ConfirmDialog` on `useDialog`, so it traps focus, closes on Escape and gives focus back to the
- * control the person came from. A navigation closes it too, as Keep as it is does
- * (`useCloseOnNavigation`). It names the issues that hold the write, offers each choice those
- * issues allow with what its dry run says it changes, and "Keep as it is" and Cancel, which write
- * nothing. A choice is pressed only once its dry run has answered.
- */
 export function ParentStatusDialog({ question }: { question: ParentStatusQuestion }): ReactNode {
   const keepRef = useRef<HTMLButtonElement>(null);
+  const refusalId = useId();
   const dialog = useDialog<HTMLDivElement>({
     initialFocusRef: keepRef,
     onClose: question.close,
@@ -132,15 +123,15 @@ export function ParentStatusDialog({ question }: { question: ParentStatusQuestio
         >
           <h2 className={`text-base font-semibold ${textPrimaryOnSurface}`}>{title}</h2>
           <p className={`text-sm ${textSecondaryOnSurface}`}>
-            A parent is done only when each child is done. While a child is in work, its parent is
-            in work too. These issues stop this change:
+            A closed issue has no open issue below it. These issues stop this change:
           </p>
           <ul aria-label="Issues that stop this change" className="space-y-1 text-sm">
             {question.issues.map((issue) => (
               <li className={textPrimaryOnSurface} key={issue.key}>
                 <span className="font-semibold">{issue.key}</span> {issue.title}{" "}
                 <span className={textMutedOnSurface}>
-                  ({issue.relation}, {statusText(issue.status)})
+                  ({issue.relation === "descendant" ? `below ${question.key}` : issue.relation},{" "}
+                  {statusText(issue.status)})
                 </span>
               </li>
             ))}
@@ -159,32 +150,26 @@ export function ParentStatusDialog({ question }: { question: ParentStatusQuestio
           )}
           <ul aria-label="Choices" className="space-y-3">
             {question.choices.map((choice) => (
-              <ChoiceRow choice={choice} key={choice.option} question={question} />
+              <ChoiceRow
+                choice={choice}
+                key={choice.option}
+                question={question}
+                refusalId={refusalId}
+              />
             ))}
           </ul>
           {question.refusal === undefined ? null : (
-            <p className={`text-sm ${dangerText}`} role="alert">
+            <p className={`text-sm ${dangerText}`} id={refusalId} role="alert">
               {question.refusal}
             </p>
           )}
           <div className="flex items-center justify-end gap-2">
-            <button
-              className={secondaryButton}
-              disabled={closing}
-              onClick={question.close}
-              ref={keepRef}
-              type="button"
-            >
+            <Button onClick={question.close} pending={closing} ref={keepRef}>
               Keep as it is
-            </button>
-            <button
-              className={secondaryButton}
-              disabled={closing}
-              onClick={question.close}
-              type="button"
-            >
+            </Button>
+            <Button onClick={question.close} pending={closing}>
               Cancel
-            </button>
+            </Button>
           </div>
         </div>
       </div>

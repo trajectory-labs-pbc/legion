@@ -6,53 +6,104 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
+	"maps"
 	"math"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/nats-io/nats.go"
+	"github.com/nats-io/nats.go/jetstream"
+
+	"github.com/sjawhar/envoy/clock"
+	"github.com/sjawhar/envoy/eventline"
+	"github.com/sjawhar/envoy/internal/contracts"
 )
 
-// storedMessageAPI is the JetStream API subject of a stored-message read of the notification
-// stream. It is the one grant the read needs beyond STREAM.INFO: a read that cannot create, change
-// or delete anything (packages/envoy/infra/core/permissions.go, ListenerPermissions).
 const storedMessageAPI = "$JS.API.STREAM.MSG.GET." + Stream
 
-// storedMessageWait bounds a stored-message read whose caller set no deadline of its own.
 const storedMessageWait = 10 * time.Second
 
-// StoredMessage is one message the notification stream holds: its stream sequence, the concrete
-// subject it was published on, when the stream stored it, its body, and the Nats-Msg-Id it was
-// published under (empty for one published under none).
-type StoredMessage struct {
-	Sequence uint64
-	Subject  string
-	Time     time.Time
-	Data     []byte
-	MsgID    string
+const (
+	leaderReadTry = time.Second
+	searchReadTry = 5 * time.Second
+)
+
+// ErrStreamWentBack is a read whose answer shows a stream without a message that the reader knows of:
+// the stream lost its newest messages, or a server answered that no longer leads it.
+var ErrStreamWentBack = errors.New("bus: the stream went back behind a message the reader knows of, or a former leader answered")
+
+type streamReachKey struct{}
+
+// WithStreamReach carries a sequence that the stream is known to have reached. A server whose stream
+// ends before it leads the stream no more, or has lost its newest messages, so what it does not hold
+// proves nothing: under ctx its list of subjects, its end of a subject and its "no message found"
+// answer ErrStreamWentBack. The farthest sequence that ctx carries counts.
+func WithStreamReach(ctx context.Context, sequence uint64) context.Context {
+	return context.WithValue(ctx, streamReachKey{}, max(sequence, streamReach(ctx)))
 }
 
-// NextStoredMessage reads the first message the notification stream holds at or after sequence seq
-// on a subject that subject matches (wildcards allowed), with STREAM.MSG.GET and next_by_subj. A
-// sequence below the stream's first one reads from the first message it still holds.
+func streamReach(ctx context.Context) uint64 {
+	reach, _ := ctx.Value(streamReachKey{}).(uint64)
+	return reach
+}
+
+type StoredMessage struct {
+	Sequence      uint64
+	Subject       string
+	Time          time.Time
+	Data          []byte
+	MsgID         string
+	Keep          Keep
+	TTL           string
+	HeaderBlock   []byte
+	serverWritten bool
+}
+
+// StoredReadOwnerKind distinguishes owners that a shared stored-read filter cannot identify.
+type StoredReadOwnerKind uint8
+
+const (
+	KeptRoleReadOwner StoredReadOwnerKind = iota + 1
+	RoleWakeReadOwner
+	SessionWakeReadOwner
+	AgentReadOwner
+)
+
+type storedReadOwner struct {
+	kind StoredReadOwnerKind
+	id   string
+}
+
+type storedReadOwnerKey struct{}
+
+// WithStoredReadOwner carries caller-known identity through stored-read retries without changing
+// the query. Only writer "listener" uses it to choose a metric family; other writers keep theirs.
+func WithStoredReadOwner(ctx context.Context, kind StoredReadOwnerKind, id string) context.Context {
+	return context.WithValue(ctx, storedReadOwnerKey{}, storedReadOwner{kind: kind, id: id})
+}
+
+// NextStoredMessage reads the first message on subject at or after stream sequence seq. It answers
+// nats.ErrMsgNotFound only at the subject's end: where the stream's leader finds no message, the
+// read asks the leader for the subject's end and, where the leader lists a message at or after
+// seq, reads once more, answering ErrUnreadableSubject where that read finds none either and the
+// end, read again, still lists one. An end it cannot read answers that error. Each request the
+// read sends is asked again while ctx lasts, and the first answer to any of them taken, so a server
+// that has lost its leader holds the read for one try. The search's own try is five seconds long, so
+// a ctx that ends sooner gets no second one.
 //
-// Its errors are the stream's own API errors as *nats.APIError, so errors.Is matches
-// nats.ErrMsgNotFound (nothing at or after seq on subject) and nats.ErrStreamNotFound (no such
-// stream); nats.ErrNoResponders when no JetStream answers; ErrPublishDenied, wrapping the server's
-// permissions violation, when the connection's user may not make the read, reported as soon as the
-// server refuses it rather than once the wait runs out; ErrRequestLostWithConnection when the
-// connection the read went out on is lost before the answer comes (requestConfirmed), though a
-// close, and so the replacement that follows one, can answer nats.ErrConnectionClosed instead;
-// and ctx's error when ctx ends first, unless the read's publish could not be confirmed, which
-// then answers the error wrapping ErrPublishUnconfirmed. A read made while nats.go connects or
-// reconnects the connection waits for it within ctx, and fails as ErrReconnecting when ctx ends
-// first or when the read fails while the connection is still not connected (requestConfirmed).
+// The server holds the stream's publishes back while it searches, the longer the further the
+// message lies from seq. A read of the kept lanes whose message can lie far goes through
+// NextKeptMessage.
 func (c *Client) NextStoredMessage(ctx context.Context, subject string, seq uint64) (StoredMessage, error) {
-	return c.storedMessage(ctx, struct {
-		Seq     uint64 `json:"seq"`
-		NextFor string `json:"next_by_subj"`
-	}{Seq: seq, NextFor: subject})
+	return c.storedPastMiss(ctx, storedRead{subject: subject, read: "next", from: seq}, func() (StoredMessage, error) {
+		return c.storedMessage(ctx, struct {
+			Seq     uint64 `json:"seq"`
+			NextFor string `json:"next_by_subj"`
+		}{Seq: seq, NextFor: subject}, searchReadTry)
+	}, func(end storedEnd) bool { return end.seq != 0 && end.seq >= seq })
 }
 
 type lastStoredMessageRequest struct {
@@ -60,186 +111,631 @@ type lastStoredMessageRequest struct {
 	NoHeader bool   `json:"no_hdr,omitempty"`
 }
 
-// LastStoredMessage reads the newest message the notification stream holds on a subject that
-// subject matches (wildcards allowed), with STREAM.MSG.GET and last_by_subj. The listener's kept
-// lanes are read this way: a role's kept subject and its drain cursor each hold the one message
-// that counts, and that is the newest. It is the same request NextStoredMessage makes, over the
-// same stored-message API subject (storedMessageAPI), so it needs no grant beyond the one the
-// listener already holds for that read.
-//
-// Its errors are NextStoredMessage's: the stream's own API errors as *nats.APIError, so errors.Is
-// matches nats.ErrMsgNotFound (the stream holds nothing on subject) and nats.ErrStreamNotFound (no
-// such stream); nats.ErrNoResponders when no JetStream answers; ErrPublishDenied when the
-// connection's user may not make the read; ErrRequestLostWithConnection when its connection is
-// lost before the answer comes, though a close, and so the replacement that follows one, can
-// answer nats.ErrConnectionClosed instead; ctx's error when ctx ends first, unless the read's
-// publish could not be confirmed, which then answers the error wrapping ErrPublishUnconfirmed; and
-// ErrReconnecting while NATS is reconnecting (requestConfirmed).
+// LastStoredMessage reads the newest message on subject, by NextStoredMessage's rule: it answers
+// nats.ErrMsgNotFound only where the stream's leader lists no message on subject.
 func (c *Client) LastStoredMessage(ctx context.Context, subject string) (StoredMessage, error) {
-	return c.storedMessage(ctx, lastStoredMessageRequest{LastFor: subject})
+	return c.storedPastMiss(ctx, storedRead{subject: subject, read: "end"}, func() (StoredMessage, error) {
+		return c.lastStoredMessageOnce(ctx, subject)
+	}, func(end storedEnd) bool { return end.seq != 0 })
 }
 
-// LastStoredSequence returns the newest stored sequence on subject (wildcards allowed), or zero
-// when it holds no messages. Filtered stream info distinguishes an empty subject from a failed
-// read without sending a message request that JetStream would count as an error.
+func (c *Client) lastStoredMessageOnce(ctx context.Context, subject string) (StoredMessage, error) {
+	return c.storedMessage(ctx, lastStoredMessageRequest{LastFor: subject}, leaderReadTry)
+}
+
+// lastStoredMessageInTurn is LastStoredMessage with each read of the message in its turn among the reads by number
+// (StoredReadsAtOnce), sent once. The server loads one block for it, as for a read by number, and a publish waits for
+// that load in both cases. For this read the server also keeps the store's lock through the load, and it looks into
+// older blocks where the subject's newest message was deleted by itself.
+func (c *Client) lastStoredMessageInTurn(ctx context.Context, subject string) (StoredMessage, error) {
+	return c.storedPastMiss(ctx, storedRead{subject: subject, read: "end"}, func() (StoredMessage, error) {
+		message, err := readStoredAt[storedAnswer](ctx, c, lastStoredMessageRequest{LastFor: subject})
+		if err != nil {
+			return StoredMessage{}, err
+		}
+		return message.stored(), nil
+	}, func(end storedEnd) bool { return end.seq != 0 })
+}
+
+// LastStoredSequence is the stream sequence of the newest message on subject, or 0 where the
+// stream's leader lists no message. A listed message that stays unreadable answers ErrUnreadableSubject.
 func (c *Client) LastStoredSequence(ctx context.Context, subject string) (uint64, error) {
-	// The server reports the total number of matching subjects even past the last page.
-	// Skip the subject list, which can otherwise hold up to 100,000 entries in one reply.
-	request := struct {
-		Filter string `json:"subjects_filter"`
-		Offset int    `json:"offset"`
-	}{Filter: subject, Offset: math.MaxInt32}
-	data, err := json.Marshal(request)
+	end, err := c.storedEnd(ctx, storedRead{subject: subject, read: "end"})
+	return end.seq, err
+}
+
+type storedEnd struct {
+	seq    uint64
+	time   time.Time
+	leader StreamLeader
+}
+
+type storedRead struct {
+	subject string
+	read    string
+	from    uint64
+	since   time.Time
+}
+
+func (c *Client) storedPastMiss(ctx context.Context, asked storedRead, read func() (StoredMessage, error), listed func(storedEnd) bool) (StoredMessage, error) {
+	stored, err := read()
+	for reread := false; errors.Is(err, nats.ErrMsgNotFound); reread = true {
+		end, endErr := c.storedEnd(ctx, asked)
+		switch {
+		case endErr != nil:
+			return StoredMessage{}, endErr
+		case !listed(end):
+			return StoredMessage{}, err
+		case reread:
+			return StoredMessage{}, c.unreadableSubject(ctx, asked, end.seq)
+		}
+		stored, err = read()
+	}
+	return stored, err
+}
+
+func (c *Client) storedEnd(ctx context.Context, asked storedRead) (storedEnd, error) {
+	end, err := c.storedEndOnce(ctx, asked.subject)
+	if !errors.Is(err, nats.ErrMsgNotFound) {
+		return end, err
+	}
+	end, err = c.storedEndOnce(ctx, asked.subject)
+	if errors.Is(err, nats.ErrMsgNotFound) {
+		return storedEnd{}, c.unreadableSubject(ctx, asked, 0)
+	}
+	return end, err
+}
+
+func (c *Client) storedEndOnce(ctx context.Context, subject string) (storedEnd, error) {
+	info, err := c.filteredStreamInfo(ctx, subject, math.MaxInt32)
 	if err != nil {
-		return 0, err
-	}
-	reply, err := c.requestConfirmed(ctx, streamInfoSubject, data)
-	if err != nil {
-		return 0, err
-	}
-	var info struct {
-		Total *int           `json:"total"`
-		Error *nats.APIError `json:"error"`
-	}
-	if err := json.Unmarshal(reply.Data, &info); err != nil {
-		return 0, fmt.Errorf("bus: read filtered info of %s: %w", Stream, err)
-	}
-	if info.Error != nil {
-		return 0, fmt.Errorf("bus: read filtered info of %s: %w", Stream, info.Error)
-	}
-	if info.Total == nil || *info.Total < 0 {
-		return 0, fmt.Errorf("bus: filtered info of %s has no valid subject count", Stream)
+		return storedEnd{}, err
 	}
 	if *info.Total == 0 {
-		return 0, nil
+		return storedEnd{leader: info.leader()}, nil
 	}
+	type sequenceAndTime struct {
+		Sequence uint64    `json:"seq"`
+		Time     time.Time `json:"time"`
+	}
+	last, err := requestStoredMessage[sequenceAndTime](ctx, c, lastStoredMessageRequest{LastFor: subject, NoHeader: true}, leaderReadTry)
+	if err != nil {
+		return storedEnd{}, err
+	}
+	if last.Sequence == 0 {
+		return storedEnd{}, fmt.Errorf("bus: the stored-message answer from %s holds no valid sequence", Stream)
+	}
+	if last.Time.IsZero() {
+		return storedEnd{}, fmt.Errorf("bus: the stored-message answer from %s holds no valid timestamp", Stream)
+	}
+	return storedEnd{seq: last.Sequence, time: last.Time, leader: info.leader()}, nil
+}
+
+// StreamEnd is the sequence of the stream's newest message and the time at which the server stored it.
+type StreamEnd struct {
+	Sequence uint64
+	Stored   time.Time
+}
+
+// StoredSubjects is each subject under filter that the stream holds a message on, and the stream's
+// end, from one STREAM.INFO. The server reads that end before it lists the subjects,
+// so a subject the answer leaves out held no message at or below it. More subjects than one answer
+// lists, or an answer that is not the stream leader's, is an error, never a shorter list. A client
+// can publish on a literal * or >, so a listed subject can be a wildcard to a read: a caller that
+// reads by the names leaves out each one that ConcreteSubject refuses.
+func (c *Client) StoredSubjects(ctx context.Context, filter string) ([]string, StreamEnd, error) {
+	info, err := c.filteredStreamInfo(ctx, filter, 0)
+	if err != nil {
+		return nil, StreamEnd{}, err
+	}
+	if len(info.State.Subjects) != *info.Total {
+		return nil, StreamEnd{}, fmt.Errorf("bus: %s lists %d of the %d subjects it holds under %s", Stream, len(info.State.Subjects), *info.Total, filter)
+	}
+	return slices.Collect(maps.Keys(info.State.Subjects)), StreamEnd{Sequence: info.State.LastSeq, Stored: info.State.LastTime}, nil
+}
+
+type leaderStreamInfo struct {
+	Total *int `json:"total"`
+	State struct {
+		LastSeq  uint64            `json:"last_seq"`
+		LastTime time.Time         `json:"last_ts"`
+		Subjects map[string]uint64 `json:"subjects"`
+	} `json:"state"`
+	Cluster *jetstream.ClusterInfo `json:"cluster"`
+	Error   *nats.APIError         `json:"error"`
+}
+
+func (c *Client) filteredStreamInfo(ctx context.Context, filter string, offset int) (leaderStreamInfo, error) {
+	info, err := c.leaderStreamInfo(ctx, "filtered info", struct {
+		Filter string `json:"subjects_filter"`
+		Offset int    `json:"offset"`
+	}{Filter: filter, Offset: offset})
+	if err != nil {
+		return leaderStreamInfo{}, err
+	}
+	if info.Total == nil || *info.Total < 0 {
+		return leaderStreamInfo{}, fmt.Errorf("bus: filtered info of %s has no valid subject count", Stream)
+	}
+	if reach := streamReach(ctx); info.State.LastSeq < reach {
+		return leaderStreamInfo{}, fmt.Errorf("%w: %s ends at %d, before %d", ErrStreamWentBack, Stream, info.State.LastSeq, reach)
+	}
+	return info, nil
+}
+
+func (c *Client) leaderStreamInfo(ctx context.Context, what string, request any) (leaderStreamInfo, error) {
+	data, err := json.Marshal(request)
+	if err != nil {
+		return leaderStreamInfo{}, err
+	}
+	reply, err := c.requestRead(ctx, streamInfoSubject, data, leaderReadTry)
+	if err != nil {
+		return leaderStreamInfo{}, err
+	}
+	var info leaderStreamInfo
+	if err := json.Unmarshal(reply.Data, &info); err != nil {
+		return leaderStreamInfo{}, fmt.Errorf("bus: read %s of %s: %w", what, Stream, err)
+	}
+	if info.Error != nil {
+		eventline.APIErrorCode("Client.leaderStreamInfo", "STREAM.INFO", int(info.Error.ErrorCode))
+		return leaderStreamInfo{}, fmt.Errorf("bus: read %s of %s: %w", what, Stream, info.Error)
+	}
+	if err := answeredByLeader(info.Cluster); err != nil {
+		return leaderStreamInfo{}, fmt.Errorf("bus: read %s of %s: %w", what, Stream, err)
+	}
+	return info, nil
+}
+
+const unreadableSubjectLine = "envoy nats the stream's leader lists a message on the subject but cannot read it"
+
+func (c *Client) unreadableSubject(ctx context.Context, asked storedRead, newest uint64) error {
+	owner, _ := ctx.Value(storedReadOwnerKey{}).(storedReadOwner)
+	listenerWriter := listenerUnreadableWriter(asked.subject)
+	kind, identityKey := "", ""
+	if owner.id != "" {
+		switch owner.kind {
+		case KeptRoleReadOwner:
+			kind, identityKey, listenerWriter = "kept role lane", "role", listenerRoleUnreadableWriter
+		case RoleWakeReadOwner:
+			kind, identityKey, listenerWriter = "legion wake", "role", listenerRoleUnreadableWriter
+		case SessionWakeReadOwner:
+			kind, identityKey, listenerWriter = "legion wake", "session_id", listenerSessionUnreadableWriter
+		case AgentReadOwner:
+			kind, identityKey, listenerWriter = "agent", "session_id", listenerSessionUnreadableWriter
+		}
+	}
+	writer := c.unreadable.count(listenerWriter)
+	attrs := []slog.Attr{
+		slog.String("name", c.name),
+		slog.String("stream", Stream),
+		slog.String("subject", asked.subject),
+	}
+	if kind != "" {
+		attrs = append(attrs, slog.String("kind", kind), slog.String(identityKey, owner.id))
+	} else {
+		attrs = append(attrs, storedSubjectOwner(asked.subject)...)
+	}
+	attrs = append(attrs, slog.String("read", asked.read))
+	if asked.read == "next" {
+		attrs = append(attrs, slog.Uint64("from_sequence", asked.from))
+	}
+	if newest != 0 {
+		attrs = append(attrs, slog.Uint64("newest_sequence", newest))
+	}
+	if !asked.since.IsZero() {
+		attrs = append(attrs, slog.Time("since", asked.since.UTC()))
+	}
+	if writer != "" {
+		attrs = append(attrs, slog.String("writer", writer))
+	}
+	c.log().LogAttrs(context.Background(), slog.LevelError, unreadableSubjectLine, attrs...)
+	return &UnreadableSubjectError{Stream: Stream, Subject: asked.subject}
+}
+
+func listenerUnreadableWriter(subject string) string {
+	if strings.HasPrefix(subject, KeptTopicPrefix) || strings.HasPrefix(subject, TakeoverSubjectPrefix) || strings.HasPrefix(subject, contracts.RoleTopicPrefix) {
+		return listenerRoleUnreadableWriter
+	}
+	return listenerSessionUnreadableWriter
+}
+
+func storedSubjectOwner(subject string) []slog.Attr {
+	if strings.ContainsAny(subject, "*>") {
+		return []slog.Attr{slog.String("kind", "subject")}
+	}
+	if form, ok := contracts.PerSessionFormOf(subject); ok {
+		return []slog.Attr{slog.String("kind", "agent"), slog.String("session_id", form.Session)}
+	}
+	if rest, legion := strings.CutPrefix(subject, contracts.LegionNoticeTopicPrefix); legion {
+		project, session, handoff := strings.Cut(rest, ".agents.")
+		if handoff && project != "" && session != "" && !strings.Contains(project, ".") && !strings.Contains(session, ".") {
+			return []slog.Attr{slog.String("kind", "legion handoff"), slog.String("session_id", session)}
+		}
+	}
+	if role, _, ok := ParseKeptRoleSubject(subject); ok {
+		return []slog.Attr{slog.String("kind", "kept role lane"), slog.String("role", role)}
+	}
+	if role, ok := strings.CutPrefix(subject, KeptTopicPrefix+"cursor."); ok {
+		return []slog.Attr{slog.String("kind", "kept role cursor"), slog.String("role", role)}
+	}
+	if lane, ok := strings.CutPrefix(subject, KeptRoleForPrefix); ok {
+		if _, role, cursor := strings.Cut(lane, ".cursor."); cursor {
+			return []slog.Attr{slog.String("kind", "kept role cursor"), slog.String("role", role)}
+		}
+	}
+	if role, ok := strings.CutPrefix(subject, KeptExpiredSubjectPrefix); ok {
+		return []slog.Attr{slog.String("kind", "kept expiry notice"), slog.String("role", role)}
+	}
+	if role, previous, successor, ok := handoverOf(subject); ok {
+		return []slog.Attr{slog.String("kind", "handover record"), slog.String("role", role), slog.String("previous_session_id", previous), slog.String("session_id", successor)}
+	}
+	if record, ok := strings.CutPrefix(subject, TakeoverSubjectPrefix); ok {
+		owner := []slog.Attr{slog.String("kind", "takeover record")}
+		if rest, _, found := cutLast(record); found {
+			if role, previous, found := cutLast(rest); found {
+				owner = append(owner, slog.String("role", role), slog.String("previous_session_id", previous))
+			}
+		}
+		return owner
+	}
+	if session, ok := strings.CutPrefix(subject, SessionResumeSubjectPrefix); ok {
+		return []slog.Attr{slog.String("kind", "session resume record"), slog.String("session_id", session)}
+	}
+	if record, ok := strings.CutPrefix(subject, DirectSendReceiptPrefix); ok {
+		owner := []slog.Attr{slog.String("kind", "direct send record")}
+		if tokens := strings.Split(record, "."); len(tokens) > 1 {
+			owner = append(owner, slog.String("session_id", tokens[1]))
+		}
+		return owner
+	}
+	if legacy, ok := contracts.LegacyTwin(subject); ok {
+		subject = legacy
+	}
+	if session, ok := strings.CutPrefix(subject, contracts.AgentTopicPrefix); ok {
+		return []slog.Attr{slog.String("kind", "agent"), slog.String("session_id", session)}
+	}
+	if role, ok := strings.CutPrefix(subject, contracts.RoleTopicPrefix); ok {
+		return []slog.Attr{slog.String("kind", "role"), slog.String("role", role)}
+	}
+	return []slog.Attr{slog.String("kind", "subject")}
+}
+
+func cutLast(subject string) (before, after string, found bool) {
+	i := strings.LastIndexByte(subject, '.')
+	if i <= 0 || i == len(subject)-1 {
+		return "", "", false
+	}
+	return subject[:i], subject[i+1:], true
+}
+
+// StoredReadsAtOnce is how many reads by number a client has open on the server at once, all its callers together, with
+// SessionReadFloorInTurn's reads of resume records among them.
+// The stream's leader answers them with one worker for each of its processors, five in production. The same workers
+// answer every other JetStream request, and status requests only once no other request waits, so four leave one free.
+// One place is one request on the server: a read is sent once, since the server can still work on a request whose
+// answer nobody waits for any more, and a second one would take a second worker.
+// ReadSequencePresence takes no place. Dispatch calls it too and never calls ResumeStoredReads, so one read without an
+// answer would hold all its later ones. StoredCopyAt takes none either: a request waits for it, so a read of others
+// that got no answer must not hold it, and it asks again each second.
+const StoredReadsAtOnce = 4
+
+// storedReadStep is the time from the start of one read by number to the start of the next, so a client starts at most
+// 1,000 in a second, whether a number holds a message or not. The steps are even because a burst holds four of the
+// server's five workers for as long as it lasts, however few reads the second has in all.
+const storedReadStep = time.Millisecond
+
+var (
+	// ErrStoredReadUnanswered marks a read by number that was sent and got no answer. The server can still work on it.
+	ErrStoredReadUnanswered = errors.New("bus: the stream did not answer a read by number")
+	// ErrStoredReadsHeld marks a read by number that was not sent, because an earlier one got no answer.
+	ErrStoredReadsHeld = errors.New("bus: reads by number are held since one got no answer")
+)
+
+// StoredMessageAt reads the message at stream sequence seq from the stream's leader, by its number alone, so the
+// server searches nothing. nats.ErrMsgNotFound proves no more than StoredMessageExists's false does, and the other
+// errors are the same.
+func (c *Client) StoredMessageAt(ctx context.Context, seq uint64) (StoredMessage, error) {
+	message, err := readStoredAt[storedAnswer](ctx, c, struct {
+		Seq uint64 `json:"seq"`
+	}{Seq: seq})
+	if err != nil {
+		return StoredMessage{}, err
+	}
+	if message.Sequence != seq {
+		return StoredMessage{}, otherSequence(seq, message.Sequence)
+	}
+	return message.stored(), nil
+}
+
+// StoredCopyAt reads the message at stream sequence seq, on whatever subject it lies, for a caller
+// that was told of that message. The read names the sequence alone, so the server searches nothing for
+// it. A server that finds none can be one that no longer leads the stream, so a miss asks the leader
+// how far the stream reaches and reads once more: nats.ErrMsgNotFound then says that the server finds
+// no message there, since it left the stream or cannot be read, and ErrStreamWentBack that the stream
+// ends before seq.
+func (c *Client) StoredCopyAt(ctx context.Context, seq uint64) (StoredMessage, error) {
+	read := func() (StoredMessage, error) {
+		return c.storedMessage(ctx, struct {
+			Seq uint64 `json:"seq"`
+		}{Seq: seq}, leaderReadTry)
+	}
+	stored, err := read()
+	if errors.Is(err, nats.ErrMsgNotFound) {
+		info, infoErr := c.leaderStreamInfo(ctx, "info", struct{}{})
+		switch {
+		case infoErr != nil:
+			return StoredMessage{}, infoErr
+		case info.State.LastSeq < seq:
+			return StoredMessage{}, fmt.Errorf("%w: %s ends at %d, before %d", ErrStreamWentBack, Stream, info.State.LastSeq, seq)
+		}
+		stored, err = read()
+	}
+	if err != nil {
+		return StoredMessage{}, err
+	}
+	if stored.Sequence != seq {
+		return StoredMessage{}, otherSequence(seq, stored.Sequence)
+	}
+	return stored, nil
+}
+
+// StoredMessageExists reports whether the notification stream answers with the message at stream
+// sequence seq, with one STREAM.MSG.GET that names that sequence alone and asks for no headers:
+// true when the server answers that message, false when it answers nats.ErrMsgNotFound. Only the
+// answer's sequence and API error are decoded.
+//
+// A false answer never proves the message absent on its own: nats-server v2.15.4 gives the same
+// answer for a load error and from a leader that lost its quorum (stored_header_block.go). A
+// caller proves expiry or absence only by a bound read after the miss, such as the stream's first
+// sequence above seq.
+//
+// Every other answer is an error: the stream's other API errors as *nats.APIError, an answer that
+// names another sequence or none, ErrStoredReadsHeld, ErrStoredReadUnanswered around the transport's
+// error, NextStoredMessage's transport errors of a request that was not sent, and ctx's error.
+func (c *Client) StoredMessageExists(ctx context.Context, seq uint64) (bool, error) {
 	type sequenceOnly struct {
 		Sequence uint64 `json:"seq"`
 	}
-	last, err := requestStoredMessage[sequenceOnly](ctx, c, lastStoredMessageRequest{LastFor: subject, NoHeader: true})
+	stored, err := readStoredAt[sequenceOnly](ctx, c, struct {
+		Seq      uint64 `json:"seq"`
+		NoHeader bool   `json:"no_hdr"`
+	}{Seq: seq, NoHeader: true})
 	if errors.Is(err, nats.ErrMsgNotFound) {
-		// Retention can remove the last matching message after the info read.
-		return 0, nil
+		return false, nil
 	}
+	if err != nil {
+		return false, err
+	}
+	if stored.Sequence != seq {
+		return false, otherSequence(seq, stored.Sequence)
+	}
+	return true, nil
+}
+
+func otherSequence(asked, answered uint64) error {
+	return fmt.Errorf("bus: the stored-message answer from %s for sequence %d names sequence %d", Stream, asked, answered)
+}
+
+// ResumeStoredReads lets reads by number start again after one got no answer. Until this call every such read answers
+// ErrStoredReadsHeld.
+func (c *Client) ResumeStoredReads() {
+	if c != nil {
+		c.storedReads.resume()
+	}
+}
+
+// readStoredAt sends one read in its turn, and sends it once. The request goes on when ctx ends and keeps its place until the server answers it or confirmedWait is over, because the server does
+// not know that its caller has left.
+func readStoredAt[T any](ctx context.Context, c *Client, request any) (*T, error) {
+	body, err := json.Marshal(request)
+	if err != nil {
+		return nil, err
+	}
+	held, err := c.storedReads.take(ctx, c.ownClock())
+	if err != nil {
+		return nil, fmt.Errorf("bus: read %s by number: %w", Stream, err)
+	}
+	type answer struct {
+		reply *nats.Msg
+		err   error
+	}
+	answers := make(chan answer, 1)
+	go func() {
+		defer c.storedReads.leave()
+		sent, cancel := clock.WithShownTimeout(c.ownClock(), context.WithoutCancel(ctx), c.confirmedWait())
+		defer cancel()
+		reply, err := c.requestConfirmed(sent, storedMessageAPI, body)
+		if sentUnanswered(sent, err) {
+			c.storedReads.hold(held)
+			err = fmt.Errorf("%w: %w", ErrStoredReadUnanswered, err)
+		}
+		answers <- answer{reply: reply, err: err}
+	}()
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case answer := <-answers:
+		if answer.err != nil {
+			return nil, answer.err
+		}
+		message, err := readStoredMessage[T](Stream, answer.reply.Data)
+		eventline.APIError("readStoredAt", "STREAM.MSG.GET", err)
+		return message, err
+	}
+}
+
+func sentUnanswered(sent context.Context, err error) bool {
+	if err == nil || errors.Is(err, ErrReconnecting) {
+		return false
+	}
+	var lost *connectionLost
+	return sent.Err() != nil || (errors.As(err, &lost) && !lost.unsent)
+}
+
+type storedReadGate struct {
+	mu      sync.Mutex
+	places  chan struct{}
+	turn    chan struct{}
+	held    chan struct{}
+	holds   bool
+	started time.Time
+}
+
+func (g *storedReadGate) open() (places, turn, held chan struct{}) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.places == nil {
+		g.places, g.turn, g.held = make(chan struct{}, StoredReadsAtOnce), make(chan struct{}, 1), make(chan struct{})
+	}
+	return g.places, g.turn, g.held
+}
+
+// take waits for a place, first come first served, and then for the step after the read before it. The step is
+// measured from that read's own start, so a caller that wakes late does not bring the next one forward.
+func (g *storedReadGate) take(ctx context.Context, clk clock.Clock) (<-chan struct{}, error) {
+	places, turn, held := g.open()
+	if err := waitFor(ctx, places, held); err != nil {
+		return nil, err
+	}
+	if err := g.takeTurn(ctx, clk, turn, held); err != nil {
+		<-places
+		return nil, err
+	}
+	return held, nil
+}
+
+func waitFor(ctx context.Context, place chan<- struct{}, held <-chan struct{}) error {
+	if err := refused(ctx, held); err != nil {
+		return err
+	}
+	select {
+	case place <- struct{}{}:
+		return nil
+	case <-held:
+		return ErrStoredReadsHeld
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func refused(ctx context.Context, held <-chan struct{}) error {
+	select {
+	case <-held:
+		return ErrStoredReadsHeld
+	case <-ctx.Done():
+		return ctx.Err()
+	default:
+		return nil
+	}
+}
+
+func (g *storedReadGate) takeTurn(ctx context.Context, clk clock.Clock, turn chan struct{}, held <-chan struct{}) error {
+	if err := waitFor(ctx, turn, held); err != nil {
+		return err
+	}
+	defer func() { <-turn }()
+	if wait := g.started.Add(storedReadStep).Sub(clk.Now()); wait > 0 {
+		timer := clk.NewTimer(min(wait, storedReadStep))
+		defer timer.Stop()
+		select {
+		case <-timer.C():
+		case <-held:
+		case <-ctx.Done():
+		}
+	}
+	if err := refused(ctx, held); err != nil {
+		return err
+	}
+	g.started = clk.Now()
+	return nil
+}
+
+func (g *storedReadGate) leave() {
+	places, _, _ := g.open()
+	<-places
+}
+
+func (g *storedReadGate) hold(held <-chan struct{}) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.held == held && !g.holds {
+		g.holds = true
+		close(g.held)
+	}
+}
+
+func (g *storedReadGate) resume() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.holds {
+		g.holds, g.held = false, make(chan struct{})
+	}
+}
+
+// FirstSequenceSince is the sequence of the stream's first message, on any subject, stored at or after
+// since. It is one server's answer with no read behind it: nats.ErrMsgNotFound says that this server
+// finds none, and not that the stream holds none.
+func (c *Client) FirstSequenceSince(ctx context.Context, since time.Time) (uint64, error) {
+	type sequenceOnly struct {
+		Sequence uint64 `json:"seq"`
+	}
+	first, err := requestStoredMessage[sequenceOnly](ctx, c, struct {
+		StartTime time.Time `json:"start_time"`
+		NextFor   string    `json:"next_by_subj"`
+		NoHeader  bool      `json:"no_hdr"`
+	}{StartTime: since.UTC(), NextFor: ">", NoHeader: true}, searchReadTry)
 	if err != nil {
 		return 0, err
 	}
-	if last.Sequence == 0 {
-		return 0, fmt.Errorf("bus: the stored-message answer from %s holds no valid sequence", Stream)
-	}
-	return last.Sequence, nil
+	return first.Sequence, nil
 }
 
-// KeptRoleClaimWindow is how long one walk's claim of a kept copy holds that role's kept lane
-// against every other writer of the lane (KeptRoleCursor.Claiming, KeptRoleCursor.ClaimOutstanding):
-// the walks of the other listeners of the deployment, and the handover Dispatch's outbox makes
-// behind a keep of its own. A claim younger than it may still belong to a walk that is
-// forwarding that copy right now, which nothing else must forward a second time, and a claim
-// older than it belongs to a walk whose context has ended, so the copy it claimed is free for
-// the next walk to forward.
-//
-// It lives here, in the one package both writers of a kept lane import, because two durations
-// meant to be equal are how two writers of a lane drift apart. The listener bounds one walk of a
-// lane by it too (cmd/listener/role_keep.go): a walk must not outlive its own claim, or a second
-// walk would take a copy over while this one is still forwarding it, and a claim must not
-// outlive the walk that wrote it, or a lane would stay held longer than the work behind the
-// claim.
-//
-// The age is one process's clock against the time the stream stored the cursor, which is the
-// server's: this window assumes the two are within a minute of each other, which a deployment
-// whose hosts run NTP holds to by orders of magnitude. A listener an hour out of step drops every
-// copy as past its own keep window anyway, and a clock that runs ahead costs one live claim taken
-// over early - the duplicate the design already accepts - so no reader spends a round trip on the
-// stream's own time.
+// KeptRoleForLaneSubjects lists the keep-time copy subjects the stream holds for role. A role
+// has at most 180 valid keep-time subjects, so they fit in one filtered stream info response.
+// The STREAM.INFO waits under a watch of the connection it went out on (RequestOnConnection), as
+// TakeoverRecords' does: nats.go fails no request whose connection drops, so a read whose answer
+// was lost with its connection fails at nats.go's report of the drop with
+// ErrRequestLostWithConnection rather than holding its caller to ctx's end. Its one wait for the
+// connection is RequestOnConnection's (connForRequest), so a caller holding the role's guard,
+// which marks ctx so (WithLockHeld), hears the loss at once, unsent, while the connection is down,
+// and waits for it with the guard let go (Reconnected). The listener bounds this read by
+// roleKeepDrainWindow, one KeptRoleClaimWindow.
+func (c *Client) KeptRoleForLaneSubjects(ctx context.Context, role string) (map[string]uint64, error) {
+	info, err := RequestOnConnection(ctx, c, func(ctx context.Context) (*nats.StreamInfo, error) {
+		return c.JS().StreamInfo(Stream, &nats.StreamInfoRequest{SubjectsFilter: KeptRoleForSubjects(role)}, nats.Context(ctx))
+	})
+	eventline.APIError("Client.KeptRoleForLaneSubjects", "STREAM.INFO", err)
+	if err != nil {
+		return nil, fmt.Errorf("bus: list role %s's keep-time lanes: %w", role, err)
+	}
+	return info.State.Subjects, nil
+}
+
 const KeptRoleClaimWindow = 60 * time.Second
 
-// KeptRoleCursor is the body of a role's drain cursor (KeptRoleCursorSubject): the two numbers
-// that say how far that role's kept lane has been drained, and what the claim one of them names
-// is for. Kept is the stream sequence on the role's kept subject the lane is finished with -
-// every copy up to it was forwarded, dropped as expired or passed over - and a walk starts at the
-// copy after it. Claiming is a copy one walk has claimed and not yet confirmed delivered, 0 when
-// none is outstanding: a walk writes it before it forwards that copy and clears it with the same
-// write that moves Kept past the copy, so a walk that ends between the two leaves Kept short of
-// the copy and the next walk reads that copy again. A claim is also the lane's lock while it is
-// outstanding (ClaimOutstanding). ForwardUnconfirmed names, beside a Claiming of 0, the copy after
-// Kept as one whose forward a walk began and no walk confirmed (below).
-//
-// The listener's drain is its only writer, which writes it with Client.PublishCursorAt as this
-// small body rather than an envelope (cmd/listener/role_keep.go). It lives here because
-// Dispatch's outbox reads it as well, to tell whether the copy it has just kept is the one that
-// lane's drain would hand over next (internal/dispatch/outbox): a body each package spelled out
-// for itself would decode a drifted tag as zero, which reads as a lane drained to its start and
-// leads every handover astray. A writer of this body writes every field at once, since a reader
-// of any takes the whole body as one answer.
 type KeptRoleCursor struct {
-	Kept     uint64 `json:"kept"`
-	Claiming uint64 `json:"claiming"`
-	// DeadLetter names the terminal claim's reason: "delivery_mode", "expired" or "key_conflict".
-	// The optional "_unconfirmed" suffix means an earlier forward may have reached a holder.
-	// An older listener treats an unknown reason as expiry. See keptRoleDrop.claimReason and
-	// keptCopyClaimOf in cmd/listener/role_keep.go.
-	//
-	// An empty value is a forward's claim where Claiming names a copy, and no claim at all where
-	// it is 0, and it is left out of the body then, so those bodies are written exactly as before
-	// the field existed. Dispatch's outbox decodes this same struct, so it compiles the field, but
-	// it reads only Kept and Claiming; an earlier listener's struct has no such field, and
-	// encoding/json drops it when that listener decodes the body.
-	DeadLetter string `json:"dead_letter,omitempty"`
-	// ForwardUnconfirmed is the copy after Kept, by its stream sequence, whose forward a walk
-	// began and no walk confirmed, once the claim that showed it was given up: a walk whose
-	// forward failed releases its claim with Claiming 0 so the next walk reads the copy at once,
-	// and writes this where the stream may hold a forward of the copy - the walk took over a
-	// forward's claim, or its own forward may have stored the copy - so the next walk still
-	// judges the copy as one under a forward's claim, and the dead letter or the expiry notice
-	// the copy turns out to be owed says that it may have reached the session that held the role
-	// then (cmd/listener/role_keep.go: roleKeepLaneCursor.release, keptCopyClaimOf). Every write
-	// that moves Kept past the copy, or claims it, leaves it out. It is no claim: ClaimOutstanding
-	// reads Claiming alone, so the lane is not held by it.
-	//
-	// 0 names no copy, and it is left out of the body then, so every other body is written
-	// exactly as before the field existed. Dispatch's outbox reads only Kept and Claiming; an
-	// earlier listener's struct has no such field and drops it, and a walk of that listener judges
-	// the copy as one no walk claimed.
+	Kept               uint64 `json:"kept"`
+	Claiming           uint64 `json:"claiming"`
+	DeadLetter         string `json:"dead_letter,omitempty"`
 	ForwardUnconfirmed uint64 `json:"forward_unconfirmed,omitempty"`
+	EndID              string `json:"end_id,omitempty"`
 }
 
-// ClaimOutstanding reports whether the copy this cursor claims is still one walk's to forward: a
-// claim is outstanding while it names a copy and is younger than KeptRoleClaimWindow. written is
-// the time the stream stored the cursor, which is how old the claim it carries is.
-//
-// now is the reader's clock rather than a time already read, and it is called only while a claim
-// is named at all, so a lane nothing claims costs no read of the clock: a caller that judges
-// many copies against one cursor reads its clock once per copy it judges and once more for the
-// claim it found.
 func (c KeptRoleCursor) ClaimOutstanding(written time.Time, now func() time.Time) bool {
 	return c.Claiming != 0 && now().Sub(written) < KeptRoleClaimWindow
 }
 
-// StoredKeptRoleCursor is a role's drain cursor as the stream holds it (Client.ReadKeptRoleCursor).
 type StoredKeptRoleCursor struct {
-	// Cursor is the cursor's body, its zero value for a lane that has never been drained.
-	Cursor KeptRoleCursor
-	// Sequence is the stream sequence of the cursor message itself, which the next
-	// compare-and-swap write of the cursor must name (Client.PublishCursorAt); 0 for a lane
-	// whose cursor has never been written.
+	Cursor   KeptRoleCursor
 	Sequence uint64
-	// Written is the time the stream stored the cursor, which is how old the claim it carries is
-	// (KeptRoleCursor.ClaimOutstanding); the zero time when there is no cursor.
-	Written time.Time
+	Written  time.Time
 }
 
-// ReadKeptRoleCursor reads role's drain cursor: the one read of it both writers of that role's
-// kept lane make - the listener's own pass over the lane (cmd/listener/role_keep.go) and the
-// handover behind Dispatch's outbox's own keep (internal/dispatch/outbox) - so that the two
-// decode one body one way. A lane no walk has written a cursor for is no error but the zero
-// StoredKeptRoleCursor its fields describe: every copy on such a lane is past its cursor, so a
-// reader must take the zero cursor as a lane to be read from its first copy rather than as a
-// lane with nothing to read.
-//
-// Its errors are LastStoredMessage's, named with the role and wrapped, and a cursor body no read
-// can decode is one of them.
 func (c *Client) ReadKeptRoleCursor(ctx context.Context, role string) (StoredKeptRoleCursor, error) {
-	stored, err := c.LastStoredMessage(ctx, KeptRoleCursorSubject(role))
+	return c.ReadKeptRoleCursorAt(ctx, role, KeptRoleCursorSubject(role))
+}
+
+func (c *Client) ReadKeptRoleCursorAt(ctx context.Context, role, subject string) (StoredKeptRoleCursor, error) {
+	stored, err := c.LastStoredMessage(ctx, subject)
 	if errors.Is(err, nats.ErrMsgNotFound) {
 		return StoredKeptRoleCursor{}, nil
 	}
@@ -253,413 +749,305 @@ func (c *Client) ReadKeptRoleCursor(ctx context.Context, role string) (StoredKep
 	return read, nil
 }
 
-// storedMessage reads the full message for NextStoredMessage, LastStoredMessage,
-// and FirstStoredMessageSince.
-func (c *Client) storedMessage(ctx context.Context, request any) (StoredMessage, error) {
-	type fullMessage struct {
-		Subject  string    `json:"subject"`
-		Sequence uint64    `json:"seq"`
-		Header   []byte    `json:"hdrs"`
-		Data     []byte    `json:"data"`
-		Time     time.Time `json:"time"`
-	}
-	message, err := requestStoredMessage[fullMessage](ctx, c, request)
+type storedAnswer struct {
+	Subject  string    `json:"subject"`
+	Sequence uint64    `json:"seq"`
+	Header   []byte    `json:"hdrs"`
+	Data     []byte    `json:"data"`
+	Time     time.Time `json:"time"`
+}
+
+func (c *Client) storedMessage(ctx context.Context, request any, again time.Duration) (StoredMessage, error) {
+	message, err := requestStoredMessage[storedAnswer](ctx, c, request, again)
 	if err != nil {
 		return StoredMessage{}, err
 	}
-	stored := StoredMessage{
-		Sequence: message.Sequence,
-		Subject:  message.Subject,
-		Time:     message.Time,
-		Data:     message.Data,
-	}
-	// A header that does not decode leaves the message id empty, as a message published under
-	// none has it. The id of a takeover's copy names the key of the frame it was taken from, and
-	// the only reader is cmd/listener's walk, which names the message by that key in an exception
-	// about the copy (takenFrameOriginal); no reader judges a copy's owner, wake or dead letter by it.
-	if len(message.Header) > 0 {
-		if header, err := nats.DecodeHeadersMsg(message.Header); err == nil {
-			stored.MsgID = header.Get(nats.MsgIdHdr)
-		}
-	}
-	return stored, nil
+	return message.stored(), nil
 }
 
-// requestStoredMessage decodes the fields the caller needs from a stored-message reply.
-// It returns the stream's API error as-is and rejects a reply with neither a message nor an error.
-func requestStoredMessage[T any](ctx context.Context, c *Client, request any) (*T, error) {
+func (message *storedAnswer) stored() StoredMessage {
+	stored := StoredMessage{
+		Sequence:    message.Sequence,
+		Subject:     message.Subject,
+		Time:        message.Time,
+		Data:        message.Data,
+		HeaderBlock: message.Header,
+	}
+	var header nats.Header
+	if len(message.Header) > 0 {
+		if decoded, err := nats.DecodeHeadersMsg(message.Header); err == nil {
+			header = decoded
+			stored.MsgID = header.Get(nats.MsgIdHdr)
+			stored.TTL = header.Get(nats.MsgTTLHdr)
+			if strings.HasPrefix(message.Subject, DirectSendReceiptPrefix) {
+				stored.serverWritten = serverWroteHeaders(header)
+			}
+		}
+	}
+	stored.Keep = KeepOf(message.Subject, header)
+	return stored
+}
+
+func requestStoredMessage[T any](ctx context.Context, c *Client, request any, again time.Duration) (*T, error) {
 	body, err := json.Marshal(request)
 	if err != nil {
 		return nil, err
 	}
-	reply, err := c.requestConfirmed(ctx, storedMessageAPI, body)
+	reply, err := c.requestRead(ctx, storedMessageAPI, body, again)
 	if err != nil {
 		return nil, err
 	}
+	message, err := readStoredMessage[T](Stream, reply.Data)
+	eventline.APIError("requestStoredMessage", "STREAM.MSG.GET", err)
+	return message, err
+}
+
+func readStoredMessage[T any](stream string, answer []byte) (*T, error) {
 	var response struct {
 		Message *T             `json:"message"`
 		Error   *nats.APIError `json:"error"`
 	}
-	if err := json.Unmarshal(reply.Data, &response); err != nil {
-		return nil, fmt.Errorf("bus: read the stored-message answer from %s: %w", Stream, err)
+	if err := json.Unmarshal(answer, &response); err != nil {
+		return nil, fmt.Errorf("bus: read the stored-message answer from %s: %w", stream, err)
 	}
 	if response.Error != nil {
 		return nil, response.Error
 	}
 	if response.Message == nil {
-		return nil, fmt.Errorf("bus: the stored-message answer from %s holds no message", Stream)
+		return nil, fmt.Errorf("bus: the stored-message answer from %s holds no message", stream)
 	}
 	return response.Message, nil
 }
 
-// requestConfirmed sends data to subject as a request and returns its one reply. The publish is
-// confirmed as a forward's publish is (publishConfirmed), so a request the server refuses under the
-// connection's publish permissions returns ErrPublishDenied at once; a plain request would wait
-// out its whole deadline, since core NATS answers a denied publish to no one but the async error
-// callback. One publishConfirmed cannot confirm for another reason still waits for its reply, and
-// returns that reason if ctx ends first. A no-responders status reply is nats.ErrNoResponders.
-//
-// A request whose connection is lost before its reply comes - the connection replaced, closed,
-// or reconnected in place (connWatch.lostRequest) - returns ErrRequestLostWithConnection at that
-// event rather than waiting out ctx: the server dropped the request or its reply with the
-// connection, and nats.go wakes no sync subscription when its connection drops, so the reply
-// would never come. That covers the request whose publish and flush passed before the
-// connection dropped, which nothing else fails. A close, and so the replacement that follows one,
-// is the exception: nats.go's close wakes the sync subscription itself, and NextMsgWithContext
-// returns nats.ErrConnectionClosed before nats.go runs the close callback the watch hears, so
-// this returns that error when the watch has not seen the close yet.
-//
-// Every request SessionConsumers sends goes through it, and so does each stored-message read
-// (storedMessage), so it is the one place their errors are named when NATS is reconnecting. A
-// request made while nats.go connects or reconnects the connection waits for it within ctx
-// (ensureConnWithContext), and a ctx that ends first is
-// `bus: NATS is reconnecting: context deadline exceeded`, with nothing sent. So is a request made
-// while nats.go holds its connection lock through a reconnect's handshake: the wait reads the
-// connection's state within ctx (readWithin), and ends at ctx's end. Any error the request returns
-// once it is made, while the connection reports that state, or while a read of that state within
-// ctx has not answered, is `bus: NATS is reconnecting` (namedOn), with nats.go's error kept in the
-// chain; a request lost with its connection still wraps ErrRequestLostWithConnection there.
-func (c *Client) requestConfirmed(ctx context.Context, subject string, data []byte) (*nats.Msg, error) {
-	if _, ok := ctx.Deadline(); !ok {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, storedMessageWait)
-		defer cancel()
-	}
-	if err := c.ensureConnWithContext(ctx); err != nil {
-		return nil, err
-	}
-	watch, read := c.watchConnectionWithin(ctx)
-	if !read {
-		return nil, reconnectWaitEnded(ctx)
-	}
-	reply, err := c.requestConfirmedOn(ctx, watch, subject, data)
-	return reply, namedOn(ctx, watch.conn, err)
+func (c *Client) requestRead(ctx context.Context, subject string, data []byte, again time.Duration) (*nats.Msg, error) {
+	return c.request(ctx, &nats.Msg{Subject: subject, Data: data}, false, again)
 }
 
-// requestConfirmedOn is requestConfirmed's request on the connection watch follows, once that
-// connection can take it, with its wait for the reply ended by that connection's loss
-// (connWatch.bound). Its error is left for requestConfirmed to name. Its reply subscription ends
-// with the wait (endReplies). The request unsubscribes on the caller's goroutine only for a reply
-// it took while the connection was still in the life it subscribed in (connLife). Once nats.go
-// reports the connection lost, a reconnect's handshake can hold nats.go's connection lock, which
-// the unsubscribe waits for. So a reply taken then, also one that was waiting in the inbox, ends
-// the inbox off the caller's goroutine.
-func (c *Client) requestConfirmedOn(ctx context.Context, watch connWatch, subject string, data []byte) (*nats.Msg, error) {
-	conn := watch.conn
-	life := lifeOf(conn).current()
+func (c *Client) requestConfirmed(ctx context.Context, subject string, data []byte) (*nats.Msg, error) {
+	return c.requestConfirmedMsg(ctx, &nats.Msg{Subject: subject, Data: data})
+}
+
+func (c *Client) requestConfirmedMsg(ctx context.Context, msg *nats.Msg) (*nats.Msg, error) {
+	return c.request(ctx, msg, false, 0)
+}
+
+func (c *Client) requestGated(ctx context.Context, msg *nats.Msg) (*nats.Msg, error) {
+	return c.request(ctx, msg, true, 0)
+}
+
+func (c *Client) request(ctx context.Context, msg *nats.Msg, gated bool, again time.Duration) (*nats.Msg, error) {
+	if _, ok := ctx.Deadline(); !ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, c.confirmedWait())
+		defer cancel()
+	}
+	for {
+		watch, err := c.watchForSend(ctx)
+		if err != nil {
+			return nil, err
+		}
+		reply, err := c.requestConfirmedOn(ctx, watch, msg, gated, again)
+		if !sentNothingWhileDown(ctx, err) {
+			return reply, namedHeldOn(ctx, c.lockHeld(ctx), watch.conn, err)
+		}
+	}
+}
+
+func (c *Client) watchForSend(ctx context.Context) (connWatch, error) {
+	if err := c.connForRequest(ctx); err != nil {
+		return connWatch{}, closedIfStopped(err)
+	}
+	watch, err := c.watchConnectionWithin(ctx)
+	if err != nil {
+		return connWatch{}, err
+	}
+	if c.beforeRequestSend != nil {
+		c.beforeRequestSend()
+	}
+	return watch, nil
+}
+
+func RequestConfirmedOnConn(ctx context.Context, conn *nats.Conn, subject string, data []byte) (*nats.Msg, error) {
+	return RequestConfirmedMsgOnConn(ctx, conn, &nats.Msg{Subject: subject, Data: data})
+}
+
+func RequestConfirmedMsgOnConn(ctx context.Context, conn *nats.Conn, msg *nats.Msg) (*nats.Msg, error) {
+	var unowned *Client
+	if _, ok := ctx.Deadline(); !ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, unowned.confirmedWait())
+		defer cancel()
+	}
+	held := unowned.lockHeld(ctx)
+	for {
+		if err := awaitConnectedFor(ctx, conn); err != nil {
+			return nil, err
+		}
+		beforeHeldStateRead(conn)
+		watch, read := readHeldWithin(ctx, held, conn, func() connWatch { return watchUnowned(conn) })
+		if !read {
+			return nil, unowned.unreadBeforeSend(ctx, conn)
+		}
+		reply, err := unowned.requestConfirmedOn(ctx, watch, msg, false, 0)
+		if sentNothingWhileDown(ctx, err) {
+			continue
+		}
+		return reply, namedHeldOn(ctx, held, conn, err)
+	}
+}
+
+func watchUnowned(conn *nats.Conn) connWatch {
+	life := lifeOf(conn)
+	watch := connWatch{conn: conn, reconnects: conn.Stats().Reconnects}
+	watch.life = life.settled()
+	return watch
+}
+
+func (c *Client) requestConfirmedOn(ctx context.Context, watch connWatch, msg *nats.Msg, gated bool, again time.Duration) (*nats.Msg, error) {
+	conn, life := watch.conn, watch.life
+	if !lifeCurrent(life) {
+		return nil, c.unsentAtLoss(ctx, conn, msg.Subject)
+	}
+	if gated {
+		if err := c.markerUnreadWithin(ctx, conn); err != nil {
+			return nil, err
+		}
+	}
 	inbox := conn.NewInbox()
 	replies, err := conn.SubscribeSync(inbox)
 	if err != nil {
-		return nil, err
+		return nil, c.refusedAtSend(msg.Subject, err)
 	}
 	replied := false
 	defer func() { endReplies(replies, replied && lifeCurrent(life)) }()
-	err = c.publishConfirmed(ctx, conn, &nats.Msg{Subject: subject, Reply: inbox, Data: data}, conn.PublishMsg)
-	if err != nil && !errors.Is(err, ErrPublishUnconfirmed) {
-		return nil, err
-	}
-	waitCtx, stopWatching := watch.bound(ctx)
+	requestCtx, stopWatching := watch.bound(ctx)
 	defer stopWatching()
-	if begins := c.replyWaitBegins.Load(); begins != nil {
-		(*begins)()
-	}
-	reply, waitErr := replies.NextMsgWithContext(waitCtx)
-	if waitErr != nil {
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return nil, cmp.Or(err, ctxErr)
+	request := &nats.Msg{Subject: msg.Subject, Reply: inbox, Header: msg.Header, Data: msg.Data}
+	for wait := again; ; wait *= 2 {
+		err = c.publishConfirmedOn(ctx, requestCtx, watch, request)
+		if wait != again || errors.Is(err, ErrRequestLostWithConnection) {
+			if reply, refused := readyReply(replies); reply != nil || refused != nil {
+				return reply, refused
+			}
 		}
-		if lostWithConnection(waitCtx) {
-			return nil, fmt.Errorf("bus: request to %q: %w", subject, ErrRequestLostWithConnection)
+		if err != nil && !errors.Is(err, ErrPublishUnconfirmed) {
+			return nil, err
 		}
-		return nil, waitErr
+		if c != nil {
+			if begins := c.replyWaitBegins.Load(); begins != nil {
+				(*begins)()
+			}
+		}
+		reply, unanswered, waitErr := c.nextReply(requestCtx, replies, wait)
+		if unanswered {
+			if reply, waitErr = readyReply(replies); reply == nil && waitErr == nil {
+				continue
+			}
+		}
+		if waitErr != nil {
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return nil, cmp.Or(err, ctxErr)
+			}
+			lost, named := watch.lossOf(ctx, requestCtx, waitErr)
+			if !named {
+				return nil, waitErr
+			}
+			if reply, err = readyReply(replies); reply == nil {
+				return nil, cmp.Or(err, fmt.Errorf("bus: request to %q: %w", msg.Subject, lost))
+			}
+		}
+		replied = true
+		return reply, nil
 	}
-	replied = true
-	if len(reply.Data) == 0 && reply.Header.Get("Status") == "503" {
-		return nil, nats.ErrNoResponders
+}
+
+func (c *Client) nextReply(ctx context.Context, replies *nats.Subscription, wait time.Duration) (reply *nats.Msg, unanswered bool, err error) {
+	if wait == 0 {
+		reply, err = replies.NextMsgWithContext(ctx)
+		return reply, false, err
+	}
+	try, cancel := clock.WithShownTimeout(c.ownClock(), ctx, wait)
+	defer cancel()
+	reply, err = replies.NextMsgWithContext(try)
+	return reply, err != nil && errors.Is(err, try.Err()) && ctx.Err() == nil, err
+}
+
+func readyReply(replies *nats.Subscription) (*nats.Msg, error) {
+	reply, err := replies.NextMsg(0)
+	if errors.Is(err, nats.ErrNoResponders) {
+		return nil, err
 	}
 	return reply, nil
 }
 
-// RequestCore sends a core NATS request on subject carrying header and no body, and returns its
-// one reply, which it takes on the reply subject reply names. It is the request the listener's
-// connection probe makes (cmd/listener): one on a session's relay subject (DeliverSubject)
-// carrying the Envoy-Probe header, on a reply subject that names that session
-// (SessionReplySubject), whose answer says whether a plugin of that session still subscribes the
-// subject. A session's own grant (natsgrant.Session) publishes SessionReplies in place of every
-// _INBOX. subject, so among the sessions on such grants only that session may answer it; a
-// holder of the shared session user or of a host user reads every relay subject and may publish
-// to every _INBOX. subject, so it still can. Its publish is confirmed as
-// requestConfirmed's is (publishConfirmed), so a request the server refuses under the
-// connection's publish permissions returns ErrPublishDenied at once; one publishConfirmed cannot
-// confirm for another reason still waits for its reply, and returns that reason if ctx ends
-// first. A no-responders status reply is nats.ErrNoResponders, as requestConfirmed maps it, and a
-// ctx with no deadline waits storedMessageWait.
-//
-// The reply is taken over a channel subscription of this request's own, not conn.SubscribeSync
-// as requestConfirmed takes it: that call sizes its channel at nats.Options.SubChanLen, 65,536
-// slots by default, so each request would allocate and zero half a megabyte to hold the one reply
-// it waits for, and the send route probes once per send to a session with an entry. The channel
-// holds nats.RequestChanLen replies, as nats.go's own request does: a request has one reply, and
-// the slack is for a subject that draws a second (two processes of one session subscribed to its
-// relay subject), which a one-slot channel would drop as a slow consumer and record on the whole
-// connection, failing another goroutine's publish as unconfirmed.
-//
-// A request whose connection is lost before its reply comes - the connection replaced, closed, or
-// reconnected in place (connWatch.lostRequest) - returns ErrRequestLostWithConnection at that
-// event, as requestConfirmed's does, rather than waiting out ctx: nats.go leaves a channel
-// subscription's channel open when its connection closes, and wakes no subscription when its
-// connection drops, so the reply would never come.
-//
-// Its reply subscription ends as requestConfirmedOn's does (endReplies): on the caller's goroutine
-// only for a reply taken while the connection was still in the life it subscribed in, and off it
-// otherwise.
 func (c *Client) RequestCore(ctx context.Context, subject, reply string, header nats.Header) (*nats.Msg, error) {
 	if _, ok := ctx.Deadline(); !ok {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, storedMessageWait)
 		defer cancel()
 	}
-	if err := c.ensureConnWithContext(ctx); err != nil {
-		return nil, err
+	for {
+		watch, err := c.watchForSend(ctx)
+		if err != nil {
+			return nil, err
+		}
+		answer, err := c.requestCoreOn(ctx, watch, subject, reply, header)
+		if !sentNothingWhileDown(ctx, err) {
+			return answer, err
+		}
 	}
-	watch, read := c.watchConnectionWithin(ctx)
-	if !read {
-		return nil, reconnectWaitEnded(ctx)
+}
+
+func (c *Client) requestCoreOn(ctx context.Context, watch connWatch, subject, reply string, header nats.Header) (*nats.Msg, error) {
+	conn, life := watch.conn, watch.life
+	if !lifeCurrent(life) {
+		return nil, c.unsentAtLoss(ctx, conn, subject)
 	}
-	conn := watch.conn
-	life := lifeOf(conn).current()
 	replies := make(chan *nats.Msg, nats.RequestChanLen)
 	subscription, err := conn.ChanSubscribe(reply, replies)
 	if err != nil {
-		return nil, err
+		return nil, c.refusedAtSend(subject, err)
 	}
 	replied := false
 	defer func() { endReplies(subscription, replied && lifeCurrent(life)) }()
-	err = c.publishConfirmed(ctx, conn, &nats.Msg{Subject: subject, Reply: reply, Header: header}, conn.PublishMsg)
+	requestCtx, stopWatching := watch.bound(ctx)
+	defer stopWatching()
+	err = c.publishConfirmedOn(ctx, requestCtx, watch, &nats.Msg{Subject: subject, Reply: reply, Header: header})
 	if err != nil && !errors.Is(err, ErrPublishUnconfirmed) {
+		if errors.Is(err, ErrRequestLostWithConnection) {
+			select {
+			case answer := <-replies:
+				if len(answer.Data) == 0 && answer.Header.Get("Status") == "503" {
+					return nil, nats.ErrNoResponders
+				}
+				return answer, nil
+			default:
+			}
+		}
 		return nil, err
 	}
-	waitCtx, stopWatching := watch.bound(ctx)
-	defer stopWatching()
 	if begins := c.replyWaitBegins.Load(); begins != nil {
 		(*begins)()
 	}
+	var answer *nats.Msg
 	select {
-	case answer := <-replies:
-		replied = true
-		if len(answer.Data) == 0 && answer.Header.Get("Status") == "503" {
-			return nil, nats.ErrNoResponders
-		}
-		return answer, nil
-	case <-waitCtx.Done():
+	case answer = <-replies:
+	case <-requestCtx.Done():
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, cmp.Or(err, ctxErr)
 		}
-		if lostWithConnection(waitCtx) {
-			return nil, fmt.Errorf("bus: request to %q: %w", subject, ErrRequestLostWithConnection)
+		if !lostWithConnection(requestCtx) {
+			return nil, requestCtx.Err()
 		}
-		return nil, waitCtx.Err()
-	}
-}
-
-// CheckFilterSubject refuses a subject a stored-message read cannot filter on: one NATS does not
-// accept in a subject (checkSubject), or one with a `>` anywhere but as its last token.
-func CheckFilterSubject(subject string) error {
-	if err := checkSubject(subject); err != nil {
-		return err
-	}
-	tokens := strings.Split(subject, ".")
-	for _, token := range tokens[:len(tokens)-1] {
-		if token == ">" {
-			return fmt.Errorf("%w: %q has a `>` before its last token", ErrInvalidSubject, subject)
+		select {
+		case answer = <-replies:
+		default:
+			return nil, fmt.Errorf("bus: request to %q: %w", subject, c.lostOrClosed(nil, false))
 		}
 	}
-	return nil
-}
-
-// SubjectContains reports whether every subject that subject matches is also matched by pattern,
-// under NATS wildcard rules: `*` matches one token and `>`, as the last token, one or more. Either
-// may hold wildcards; a wildcard in subject is contained only by a wildcard in pattern at least as
-// wide (`a.>` contains `a.*.b` and `a.>`, `a.*` contains `a.*` but not `a.>`).
-func SubjectContains(pattern, subject string) bool {
-	return tokensContain(strings.Split(pattern, "."), strings.Split(subject, "."))
-}
-
-// tokensContain is SubjectContains on two subjects already split into their tokens, for a caller
-// that weighs each subject against many others and splits it once.
-func tokensContain(patternTokens, subjectTokens []string) bool {
-	for index, patternToken := range patternTokens {
-		if patternToken == ">" {
-			return index < len(subjectTokens)
-		}
-		if index >= len(subjectTokens) {
-			return false
-		}
-		subjectToken := subjectTokens[index]
-		if subjectToken == ">" {
-			return false
-		}
-		if patternToken != "*" && patternToken != subjectToken {
-			return false
-		}
+	replied = true
+	if len(answer.Data) == 0 && answer.Header.Get("Status") == "503" {
+		return nil, nats.ErrNoResponders
 	}
-	return len(patternTokens) == len(subjectTokens)
-}
-
-// ReduceFilterSubjects returns subjects as a set of consumer filters no two of which overlap, which
-// JetStream requires of one consumer's filters, matching every subject any of them matched: a
-// subject another contains (SubjectContains) is dropped, and two that overlap without either
-// containing the other are replaced by their longest common prefix of whole tokens followed by `>`
-// (`>` alone when the first tokens differ), until no two overlap. `X` and `X.>` do not overlap (one
-// matches X alone, the other only what lies under X), so both stay. The result is sorted and holds
-// each subject once, so the same set always reduces to the same list.
-//
-// A registration reduces its topics twice (sessionConsumerTarget), inside the request's own time
-// budget, and a session can register hundreds of them. So each subject is split into its tokens
-// once, and every pair is weighed on those tokens; a drop does not restart the scan of the pairs
-// (reduceFilterPairs). SessionConsumerReduction makes the same reduction, through the same body
-// (reduceFilters), and says which subjects fed each filter.
-func ReduceFilterSubjects(subjects []string) []string {
-	// An empty list reduces to itself, given back nil or empty as it came.
-	if len(subjects) == 0 {
-		return slices.Clone(subjects)
-	}
-	reduced := reduceFilters(subjects, nil)
-	filters := make([]string, len(reduced))
-	for index, filter := range reduced {
-		filters[index] = filter.subject
-	}
-	return filters
-}
-
-// reduceFilters is the reduction ReduceFilterSubjects makes of subjects, which are not empty, with
-// the provenance of each filter when fedBy is given: fedBy[i] is what subjects[i] stands for, and
-// a filter's fed holds the fedBy of each subject it stands for, its own where it is that subject
-// as it came, and every one each merge that made it took in, through each merge before it. A
-// subject another contains is dropped with its provenance, since nothing of it went into the
-// filter that contains it, and two equal subjects are kept once with the provenance of both
-// (compactFilters). With a nil fedBy every fed stays nil, and the reduction allocates nothing for
-// it.
-func reduceFilters(subjects []string, fedBy []int) []filterSubject {
-	reduced := make([]filterSubject, 0, len(subjects))
-	for index, subject := range subjects {
-		filter := filterSubject{subject: subject, tokens: strings.Split(subject, ".")}
-		if fedBy != nil {
-			filter.fed = []int{fedBy[index]}
-		}
-		reduced = append(reduced, filter)
-	}
-	for merged := true; merged; {
-		slices.SortFunc(reduced, func(a, b filterSubject) int { return strings.Compare(a.subject, b.subject) })
-		reduced = compactFilters(reduced)
-		reduced, merged, _ = reduceFilterPairs(reduced)
-	}
-	return reduced
-}
-
-// filterSubject is one subject ReduceFilterSubjects weighs, with its tokens and, where its caller
-// asks for it, its provenance (reduceFilters).
-type filterSubject struct {
-	subject string
-	tokens  []string
-	fed     []int
-}
-
-// compactFilters keeps each subject of subjects, which are sorted, once, with the provenance of
-// every copy of it on the one kept. It changes subjects in place.
-func compactFilters(subjects []filterSubject) []filterSubject {
-	kept := 0
-	for _, subject := range subjects {
-		if kept > 0 && subjects[kept-1].subject == subject.subject {
-			if subject.fed != nil {
-				subjects[kept-1].fed = slices.Concat(subjects[kept-1].fed, subject.fed)
-			}
-			continue
-		}
-		subjects[kept] = subject
-		kept++
-	}
-	clear(subjects[kept:])
-	return subjects[:kept]
-}
-
-// reduceFilterPairs weighs the pairs of subjects, which are sorted and each held once, in order:
-// it drops each subject another contains, and at the first pair that overlaps without either
-// containing the other it merges that pair, with the provenance of both, and reports true, or
-// reports false when it reaches the last pair with no merge. It changes subjects in place.
-//
-// It reports beside them how many pairs it weighed, which reduceFilters drops and
-// TestReducingTheLargestRegistrationInProductionWeighsEachPairOnce reads. That number is the
-// pass's work counted the same way on every machine: a clock reads the machine the test ran on as
-// much as the reduction, and a count of allocations misses a scan that weighs pairs again on tokens
-// already split, which allocates nothing.
-//
-// A pair that does not overlap is weighed by that test alone, which settles most pairs: a subject
-// that contains another overlaps it, so such a pair is neither a drop nor a merge.
-//
-// A drop does not restart the scan. Every pair before the one that dropped a subject was weighed
-// and holds no overlap, and a drop changes no other subject and keeps the rest in their order, so
-// a scan from the first pair would weigh those pairs again to the same end. The scan goes on at
-// the dropped subject's place instead: with the same first subject when the second went, and with
-// the subject that follows when the first went. A merge does restart it, from a sorted list: the
-// merged subject is new, so every subject must be weighed against it, and it takes its own place
-// in the order.
-func reduceFilterPairs(subjects []filterSubject) ([]filterSubject, bool, int) {
-	weighed := 0
-	for i := 0; i < len(subjects); i++ {
-		for j := i + 1; j < len(subjects); {
-			a, b := subjects[i], subjects[j]
-			weighed++
-			switch {
-			case !tokensOverlap(a.tokens, b.tokens):
-				j++
-			case tokensContain(a.tokens, b.tokens):
-				subjects = slices.Delete(subjects, j, j+1)
-			case tokensContain(b.tokens, a.tokens):
-				subjects = slices.Delete(subjects, i, i+1)
-				j = i + 1
-			default:
-				tokens := append(commonTokenPrefix(a.tokens, b.tokens), ">")
-				merged := filterSubject{subject: strings.Join(tokens, "."), tokens: tokens}
-				if a.fed != nil || b.fed != nil {
-					merged.fed = slices.Concat(a.fed, b.fed)
-				}
-				subjects = slices.Delete(subjects, j, j+1)
-				subjects = slices.Delete(subjects, i, i+1)
-				return append(subjects, merged), true, weighed
-			}
-		}
-	}
-	return subjects, false, weighed
-}
-
-// commonTokenPrefix is the tokens a and b begin with alike, up to the first that differs or is `>`,
-// none when their first tokens differ. It is a's own leading tokens with no room past them, so an
-// append to it copies them rather than writing over a.
-func commonTokenPrefix(a, b []string) []string {
-	index := 0
-	for index < len(a) && index < len(b) && a[index] == b[index] && a[index] != ">" {
-		index++
-	}
-	return a[:index:index]
+	return answer, nil
 }

@@ -11,13 +11,11 @@ import (
 
 	"github.com/sjawhar/envoy/internal/logging"
 	"github.com/sjawhar/envoy/internal/session"
+	"github.com/sjawhar/envoy/internal/store"
 	"github.com/sjawhar/envoy/internal/testwait"
 	"github.com/sjawhar/envoy/listenerwire"
 )
 
-// The two names of one issue give the same list, with one row per session and its full topics
-// and last heartbeat. A project-wide subscription has no old form, so the old subject must
-// also be looked up in its project form. The subject never bypasses the list's refusals.
 func TestTheInterestListAnswersTheRowsThatFollowASubject(t *testing.T) {
 	t.Parallel()
 	const (
@@ -35,10 +33,9 @@ func TestTheInterestListAnswersTheRowsThatFollowASubject(t *testing.T) {
 	assertListRefilling(t, rig.get(route))
 	assertListRefilling(t, rig.get(pathFor(legacy+".marker")))
 
-	// The edge refuses before it checks whether the copy can be served.
 	for _, path := range []string{route, pathFor(legacy + ".marker")} {
 		response := httptest.NewRecorder()
-		request := httptest.NewRequestWithContext(withEdgeHold(t.Context(), logging.New("test")), http.MethodGet, path, nil)
+		request := httptest.NewRequestWithContext(withEdgeHold(testwait.Context(t), logging.New("test")), http.MethodGet, path, nil)
 		rig.handler.ServeHTTP(response, request)
 		requireEdgeRefusal(t, response, http.StatusForbidden, "session_not_in_project", "GET "+path)
 	}
@@ -63,9 +60,9 @@ func TestTheInterestListAnswersTheRowsThatFollowASubject(t *testing.T) {
 			t.Fatalf("store %s: %v", row.SessionID, err)
 		}
 	}
-	testwait.Eventually(t, "the watcher to reach the last interest write", func() bool {
+	testwait.Until(t, "the watcher to reach the last interest write", func() (store.Interest, bool) {
 		row, ok := rig.registry.Cached(stoppedSession)
-		return ok && row.Stopped
+		return row, ok && row.Stopped
 	})
 
 	read := func(path string) []listenerwire.InterestRow {
@@ -85,14 +82,26 @@ func TestTheInterestListAnswersTheRowsThatFollowASubject(t *testing.T) {
 	if len(all) != 3 || all[0].SessionID != stoppedSession || all[1].SessionID != otherSession || all[2].SessionID != liveSession || all[2].LastSeen == 0 {
 		t.Fatalf("whole list = %+v, want the three fixture rows with the live session's last heartbeat", all)
 	}
-	want := []listenerwire.InterestRow{all[0], all[2]}
-	for _, subject := range []string{legacy + ".marker", project + ".marker"} {
-		if got := read(pathFor(subject)); !reflect.DeepEqual(got, want) {
-			t.Errorf("list for %s = %+v, want %+v", subject, got, want)
-		}
+	stopped := all[0]
+	stopped.Topics = []string{legacy + ".>"}
+	live := all[2]
+	live.Topics = []string{project + ".>"}
+	legacySubject := legacy + ".marker"
+	if got, want := read(pathFor(legacySubject)), []listenerwire.InterestRow{stopped, live}; !reflect.DeepEqual(got, want) {
+		t.Errorf("list for %s = %+v, want only the issue's matching topics %+v", legacySubject, got, want)
+	}
+	live.Topics = []string{project + ".>", "notifications.dispatch.issue.TEST.>"}
+	projectSubject := project + ".marker"
+	if got, want := read(pathFor(projectSubject)), []listenerwire.InterestRow{stopped, live}; !reflect.DeepEqual(got, want) {
+		t.Errorf("list for %s = %+v, want matching issue and project topics %+v", projectSubject, got, want)
 	}
 	otherIssue := "notifications.dispatch.issue.TEST-2.marker"
-	if got := read(pathFor(otherIssue)); !reflect.DeepEqual(got, all[2:]) {
-		t.Errorf("list for %s = %+v, want only the project-wide subscriber %+v", otherIssue, got, all[2:])
+	if got := read(pathFor(otherIssue)); !reflect.DeepEqual(got, []listenerwire.InterestRow{}) {
+		t.Errorf("list for %s = %+v, want no matching row", otherIssue, got)
+	}
+	otherProjectIssue := "notifications.dispatch.issue.TEST.TEST-2.marker"
+	live.Topics = []string{"notifications.dispatch.issue.TEST.>"}
+	if got, want := read(pathFor(otherProjectIssue)), []listenerwire.InterestRow{live}; !reflect.DeepEqual(got, want) {
+		t.Errorf("list for %s = %+v, want only the project-wide topic %+v", otherProjectIssue, got, want)
 	}
 }

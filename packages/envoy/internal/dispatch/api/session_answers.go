@@ -1,45 +1,35 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/url"
 	"time"
 
 	"github.com/sjawhar/envoy/internal/dispatch/api/apicode"
+	"github.com/sjawhar/envoy/internal/dispatch/api/core"
 	"github.com/sjawhar/envoy/internal/dispatch/asof"
-	"github.com/sjawhar/envoy/internal/dispatch/itemblocks"
+	"github.com/sjawhar/envoy/internal/dispatch/displaymodel"
 	"github.com/sjawhar/envoy/internal/dispatch/model"
+	"github.com/sjawhar/envoy/internal/dispatch/platform/apiform"
 	"github.com/sjawhar/envoy/internal/dispatch/sessionanswers"
+	"github.com/sjawhar/envoy/internal/dispatch/text"
+	"github.com/sjawhar/envoy/internal/dispatch/texttrees"
 )
 
 const (
-	// sessionAnswersWindow is the window an answers read reads when the request names no start:
-	// GET /api/v1/agents/{session_id}/answers with no since, and GET
-	// /api/v2/agents/{session_id}/answers with no from (listSessionAnswersV2). It is the 72 hours
-	// every agent host carries on each model request.
-	sessionAnswersWindow = 72 * time.Hour
-	// sessionAnswersOldest bounds how far back a read's start may reach, /api/v1's since and
-	// /api/v2's from alike (sessionAnswersStart), so one read never walks more than a week of the
-	// events index.
-	sessionAnswersOldest = 7 * 24 * time.Hour
-	// sessionAnswersMaxChars is the largest max_chars an answers read takes: /api/v1's, checked
-	// against it here, and /api/v2's, whose query tag writes the same bound
-	// (sessionAnswersV2Query.MaxChars).
+	sessionAnswersWindow   = sessionanswers.Window
+	sessionAnswersOldest   = 7 * 24 * time.Hour
 	sessionAnswersMaxChars = 100_000
 )
 
-// sessionAnswersRoute and sessionAnswersV2Route are the answers reads of the two versions, whose
-// reads routeHandler times for the keyword fill's pause (Deps.AnswersLatency): both read
-// sessionanswers.List, so a slow read of either is a slow read the fill pauses on.
-const (
-	sessionAnswersRoute   = http.MethodGet + " /api/v1/agents/{session_id}/answers"
-	sessionAnswersV2Route = http.MethodGet + " /api/v2/agents/{session_id}/answers"
-)
+const sessionAnswersReadAccess = "Items from a project are included only if the caller may read that project. " +
+	"Answers and declines on asks with no project, comments on conversation files, and messages with no issue do not use conversation access checks. " +
+	"The answers carry the session's direct messages, so a credential without the person scope that names a person, a personal token, is refused " +
+	"a session that a secrets-broker token proved last for another person (403 ACTOR_SESSION_MISMATCH); the deployment's shared token and a " +
+	"service-account token name no person and are not judged so."
 
-// timedAnswersReads serves handler, recording each request into latency from the moment the
-// handler starts to the moment it returns (sessionanswers.Latency.Begin), a panic included, as
-// the access-log line around it times the request.
 func timedAnswersReads(latency *sessionanswers.Latency, handler http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		read := latency.Begin()
@@ -48,120 +38,218 @@ func timedAnswersReads(latency *sessionanswers.Latency, handler http.HandlerFunc
 	}
 }
 
-// listSessionAnswers answers GET /api/v1/agents/{session_id}/answers: what people wrote that
-// Dispatch delivered to one session since the window's start (sessionanswers.List), newest
-// first, with total counting every item in the window. With max_chars the list stops after the
-// item whose words take the running sum past max_chars, in UTF-16 units as an agent host counts
-// its cap: a superset of what fits under the host's cap, and a body bounded at about that cap
-// plus one item.
-//
-// At a cut the window counts from the cut (decision 12 of INFRA-4620's plan): since defaults to
-// the cut less 72 hours, and a since older than the cut less 7 days is refused. A since later
-// than the cut answers no items, since nothing after the cut exists at it, so an agent host's own
-// poll under a token that carries a cut is answered and not refused. If publication evidence is
-// missing for an event that names this session, the answer leaves out items and total together.
-// Otherwise the answer leaves out the question of each item's ask whose wording at the cut no
-// record gives (sessionAnswersAtTheCut), after max_chars has cut the list.
+// refuseAnswersOfAnotherPerson holds a read of a session's answers to the person rule of a direct
+// conversation's read (RefuseNamedConversationSession): the answers carry the direct messages
+// written to the session, which a credential without the person scope reads only as a session of
+// its own person.
+func (s *server) refuseAnswersOfAnotherPerson(ctx context.Context, caller model.Actor, session string) error {
+	if caller.Credential.Holds(model.ScopePerson) {
+		return nil
+	}
+	var q core.Queryer
+	if s.Deps.Store != nil {
+		q = s.Deps.Store.Pool
+	}
+	return s.RefuseNamedConversationSession(ctx, q, caller, session)
+}
+
 func (s *server) listSessionAnswers(w http.ResponseWriter, r *http.Request) {
-	if !s.requireAuthenticated(w, r) {
+	caller, _, ok := s.AdmittedCaller(w, r)
+	if !ok {
 		return
 	}
-	session, err := requestSessionID(r)
+	session, err := core.RequestSessionID(r)
+	if err == nil {
+		err = s.refuseAnswersOfAnotherPerson(r.Context(), caller, session)
+	}
 	if err != nil {
-		s.writeHandlerError(w, r, err)
+		s.WriteHandlerError(w, r, err)
 		return
 	}
 	query := r.URL.Query()
-	now := s.clock().Now().UTC()
+	if _, after := query["after"]; after {
+		s.listSessionAnswerChanges(w, r, caller, session, query)
+		return
+	}
+	now := s.Clock().Now().UTC()
 	cut, atCut := asof.CutFrom(r.Context())
 	if atCut {
 		now = cut.Time()
 	}
 	since, err := parseSessionAnswersSince(query, now, atCut)
 	if err != nil {
-		s.writeHandlerError(w, r, err)
+		s.WriteHandlerError(w, r, err)
 		return
 	}
-	maxChars, limited, valid := parseQueryInt(query, "max_chars", 1, sessionAnswersMaxChars)
+	maxChars, limited, valid := apiform.QueryInt(query, "max_chars", 1, sessionAnswersMaxChars)
 	if limited && !valid {
-		s.writeHandlerError(w, r, errorf(apicode.InvalidQuery,
+		s.WriteHandlerError(w, r, core.Errorf(apicode.InvalidQuery,
 			"max_chars must be one integer from 1 to %d", sessionAnswersMaxChars))
 		return
 	}
+	commandOutcomes, declared, valid := apiform.QueryBool(query, "command_outcomes", false, false)
+	if declared && !valid {
+		core.WriteError(w, r, apicode.InvalidQuery, "command_outcomes must be true or false")
+		return
+	}
+	var cursor string
+	if !atCut && !limited {
+		horizon, err := s.SinceHorizon(r.Context(), core.ReferencesSinceWait)
+		if err != nil {
+			s.WriteHandlerError(w, r, err)
+			return
+		}
+		position, err := sessionanswers.PositionAt(r.Context(), s.Deps.Store.Pool, horizon)
+		if err != nil {
+			s.WriteHandlerError(w, r, err)
+			return
+		}
+		cursor = position.Cursor()
+	}
 	items := []model.SessionAnswer{}
 	if !since.After(now) {
-		if items, err = sessionanswers.List(r.Context(), s.deps.Store.Pool, session, since); err != nil {
+		viewer, err := s.ViewerAt(r.Context(), caller)
+		if err != nil {
+			s.WriteHandlerError(w, r, err)
+			return
+		}
+		if items, err = sessionanswers.List(r.Context(), s.Deps.Store.Pool, viewer, session, since, commandOutcomes); err != nil {
 			if errors.Is(err, sessionanswers.ErrPublicationAtCutUnknown) {
-				leaveOut(r.Context(), "/items", "/total")
-				WriteJSON(w, http.StatusOK, model.SessionAnswersResponse{SessionID: session, Since: since})
+				asof.LeaveOut(r.Context(), "/items", "/total")
+				core.WriteJSON(w, http.StatusOK, displaymodel.SessionAnswersResponse{SessionID: session, Since: since})
 				return
 			}
-			s.writeHandlerError(w, r, err)
+			s.WriteHandlerError(w, r, err)
 			return
 		}
 	}
-	response := model.SessionAnswersResponse{SessionID: session, Since: since, Total: len(items), Items: items}
+	within := items
 	if limited {
-		response.Items = sessionAnswersWithin(items, maxChars)
+		within = sessionAnswersWithin(items, maxChars)
 	}
-	if err := s.sessionAnswersAtTheCut(r.Context(), response.Items); err != nil {
-		s.writeHandlerError(w, r, err)
+	response := displaymodel.SessionAnswersResponse{
+		SessionID: session, Since: since, Total: len(items), Items: displaymodel.SessionAnswersWithTrees(within), Cursor: cursor,
+	}
+	trees := texttrees.Wanted(r)
+	if err := s.sessionAnswersAtTheCut(r.Context(), response.Items, trees); err != nil {
+		s.WriteHandlerError(w, r, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, response)
+	reader := s.ReadDisplayTrees(r.Context(), trees)
+	shapeSessionAnswers(reader, response.Items)
+	reader.Resolve()
+	core.WriteJSON(w, http.StatusOK, response)
 }
 
-// parseSessionAnswersSince reads the window's start: the request's one since, an RFC 3339 time no
-// older than sessionAnswersOldest before now and not after now, or sessionAnswersWindow before
-// now. At a cut now is the cut, and a since after it is the caller's to send (atCut).
+func shapeSessionAnswers(reader *texttrees.Reader, items []displaymodel.SessionAnswerWithTrees) {
+	if reader == nil {
+		return
+	}
+	for index := range items {
+		item := &items[index]
+		reader.TextIn(texttrees.ModeOfKind(item.Kind), &item.TextTree, item.Text)
+		if item.Ask != nil {
+			reader.Text(&item.Ask.QuestionTree, item.Ask.Question)
+		}
+		texttrees.RegisterSelectedLabels(reader, item.Selected, &item.SelectedTrees)
+	}
+}
+
+func (s *server) listSessionAnswerChanges(w http.ResponseWriter, r *http.Request, caller model.Actor, session string, query url.Values) {
+	values := query["after"]
+	if len(values) != 1 {
+		core.WriteError(w, r, apicode.InvalidQuery, "after must be one cursor an answers read answered")
+		return
+	}
+	for _, parameter := range []string{"since", "max_chars"} {
+		if _, present := query[parameter]; present {
+			core.WriteError(w, r, apicode.InvalidQuery,
+				"after reads everything that changed since the read that answered its cursor, so it takes no since and no max_chars")
+			return
+		}
+	}
+	after, err := sessionanswers.ParseCursor(values[0])
+	if err != nil {
+		core.WriteError(w, r, apicode.InvalidQuery, "after must be the cursor an answers read answered")
+		return
+	}
+	commandOutcomes, declared, valid := apiform.QueryBool(query, "command_outcomes", false, false)
+	if declared && !valid {
+		core.WriteError(w, r, apicode.InvalidQuery, "command_outcomes must be true or false")
+		return
+	}
+	answer := displaymodel.SessionAnswersChanges{
+		SessionID: session, Cursor: after.Cursor(), Changed: []displaymodel.SessionAnswerWithTrees{}, Removed: []model.SessionAnswerRef{},
+	}
+	if _, atCut := asof.CutFrom(r.Context()); atCut {
+		core.WriteJSON(w, http.StatusOK, answer)
+		return
+	}
+	horizon, err := s.SinceHorizon(r.Context(), core.ReferencesSinceWait)
+	if err != nil {
+		s.WriteHandlerError(w, r, err)
+		return
+	}
+	since := s.Clock().Now().UTC().Add(-sessionAnswersOldest)
+	viewer, err := s.ViewerAt(r.Context(), caller)
+	if err != nil {
+		s.WriteHandlerError(w, r, err)
+		return
+	}
+	change, err := sessionanswers.Changes(r.Context(), s.Deps.Store.Pool, viewer, session, after, horizon, since, commandOutcomes)
+	if errors.Is(err, sessionanswers.ErrCursorStale) {
+		core.WriteError(w, r, apicode.AnswersCursorStale,
+			"the cursor is stale or too far behind: read the whole list again, with no after, for a new cursor")
+		return
+	}
+	if err != nil {
+		s.WriteHandlerError(w, r, err)
+		return
+	}
+	answer.Cursor, answer.Changed, answer.Removed = change.Next.Cursor(), displaymodel.SessionAnswersWithTrees(change.Changed), change.Removed
+	reader := s.ReadDisplayTrees(r.Context(), texttrees.Wanted(r))
+	shapeSessionAnswers(reader, answer.Changed)
+	reader.Resolve()
+	core.WriteJSON(w, http.StatusOK, answer)
+}
+
 func parseSessionAnswersSince(query url.Values, now time.Time, atCut bool) (time.Time, error) {
 	values, present := query["since"]
 	if !present {
 		return now.Add(-sessionAnswersWindow), nil
 	}
 	if len(values) != 1 {
-		return time.Time{}, errorf(apicode.InvalidQuery, "since must be one RFC3339 timestamp")
+		return time.Time{}, core.Errorf(apicode.InvalidQuery, "since must be one RFC3339 timestamp")
 	}
 	since, err := time.Parse(time.RFC3339, values[0])
 	if err != nil {
-		return time.Time{}, errorf(apicode.InvalidQuery, "since must be an RFC3339 timestamp")
+		return time.Time{}, core.Errorf(apicode.InvalidQuery, "since must be an RFC3339 timestamp")
 	}
 	if atCut {
-		// At a cut the window counts back from the cut, and a since after the cut answers no items
-		// rather than being refused (listSessionAnswers).
 		since = since.UTC()
 		if since.Before(now.Add(-sessionAnswersOldest)) {
-			return time.Time{}, errorf(apicode.InvalidQuery, "since must be no more than 7 days before the cut")
+			return time.Time{}, core.Errorf(apicode.InvalidQuery, "since must be no more than 7 days before the cut")
 		}
 		return since, nil
 	}
 	return sessionAnswersStart("since", since, now)
 }
 
-// sessionAnswersStart holds a window's start to the bounds both versions of the route read at the
-// present: no older than sessionAnswersOldest and not after now. name is the parameter that named
-// it, since /api/v1 and /api/v2 call it since and from. /api/v2's route holds no history, so only
-// /api/v1's reads a start at a cut, which parseSessionAnswersSince bounds itself.
 func sessionAnswersStart(name string, start, now time.Time) (time.Time, error) {
 	start = start.UTC()
 	if start.Before(now.Add(-sessionAnswersOldest)) {
-		return time.Time{}, errorf(apicode.InvalidQuery, "%s must be no more than 7 days ago", name)
+		return time.Time{}, core.Errorf(apicode.InvalidQuery, "%s must be no more than 7 days ago", name)
 	}
 	if start.After(now) {
-		return time.Time{}, errorf(apicode.InvalidQuery, "%s must not be in the future", name)
+		return time.Time{}, core.Errorf(apicode.InvalidQuery, "%s must not be in the future", name)
 	}
 	return start, nil
 }
 
-// sessionAnswersWithin is items up to and including the one whose words take the running sum
-// past maxChars, or every item when the sum never passes it. An item's words are every word it
-// serves the agent: the person's own text and, on a decline, the sentences Dispatch wrote beside
-// it, which are about 200 units and the whole of a decline the person wrote no note with, so a
-// window of declines would otherwise answer far past what the caller asked for.
 func sessionAnswersWithin(items []model.SessionAnswer, maxChars int) []model.SessionAnswer {
 	sum := 0
 	for index, item := range items {
-		sum += itemblocks.Units16(item.Text) + itemblocks.Units16(item.DispatchWords)
+		sum += text.Units16(item.Text) + text.Units16(item.DispatchWords)
 		if sum > maxChars {
 			return items[:index+1]
 		}

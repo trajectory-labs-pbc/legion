@@ -101,4 +101,22 @@ describe("AppProviders", () => {
     expect(seen.address).toBe("/issues/AB-1?issue_page=new");
     expect(window.location.search).toBe("?issue_page=new");
   });
+
+  test("SHL-63 from an issue's address with ?threads=1, a link to another of its addresses carries it; a link to another issue does not", () => {
+    window.history.replaceState(null, "", "/issues/AB-1/threads?threads=1");
+    mounted.push(
+      render(
+        <AppProviders client={new QueryClient()}>
+          <PageLink page={routes.issue.issue} params={{ key: "AB-1" }}>
+            AB-1
+          </PageLink>
+          <PageLink page={routes.issue.issue} params={{ key: "CD-2" }}>
+            CD-2
+          </PageLink>
+        </AppProviders>
+      )
+    );
+    const hrefs = [...document.body.querySelectorAll("a")].map((link) => link.getAttribute("href"));
+    expect(hrefs).toEqual(["/issues/AB-1?threads=1", "/issues/CD-2"]);
+  });
 });

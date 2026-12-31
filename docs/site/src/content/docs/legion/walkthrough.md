@@ -1,6 +1,6 @@
 ---
 title: Walkthrough
-description: One issue going through Legion from handover to the merge that closes it and the production check your project's production_check setting opens after it, as you see it in Dispatch, and an example Legion daemon in the operator's terminal.
+description: One issue going through Legion from handover to its merge, the production check your project's production_check setting opens after it, and the close when its checks pass, as you see it in Dispatch, and an example Legion daemon in the operator's terminal.
 sidebar:
   order: 6
 ---
@@ -32,23 +32,22 @@ the architect claims it, so the issue shows it as claimed by Legion's session.
 
 ## 3. Decisions and the spec approval
 
-The architect grows the spec into a design and writes each open question as a decision block, which
+The architect grows the spec into a design and writes each open question as an ask block, which
 reaches the assignee's Inbox. Once every block is answered, it asks for approval with a summary.
 The Inbox opens the request in its reading column: the spec as the version to approve, with
 **Approve** and **Request changes** above it.
 
-![The spec's design with an open decision block: the architect's question, its recommendation, and two options to answer.](/legion/media/legion/decision-block.png)
+![The spec's design with an open ask block: the architect's question, its recommendation, and two options to answer.](/legion/media/legion/decision-block.png)
 
 ![The architect's request to approve the spec, selected in the Inbox's reading column: Approve and Request changes at the head of the column, and the version it asks about below them.](/legion/media/legion/spec-approval.png)
 
-## 4. The phases run
+## 4. The tasks run
 
-After approval the daemon starts the issue's steps. On the default steps it starts the planner,
-then the implementer, which opens the pull request, then the tester and the reviewer. The issue's
-status follows: `in_progress`, `testing`, `needs_review`, then `retro` once the reviewer has
-approved and the architect has accepted.
+After approval the daemon starts ready tasks in the selected plan.
+In the standard workflow, the planner runs first, then the implementer.
+The tester and reviewer can start together on the reported revision.
 
-![The issue after the phases ran: Retro in its header, and its activity newest first: the Legion daemon's status updates, the architect's acceptance, one update from the implementer, and alice's approval of the spec.](/legion/media/legion/status-events.png)
+![The issue still In progress after its acceptance, with the architect's acceptance, the implementer's update and the spec approval in its activity.](/legion/media/legion/status-events.png)
 
 ## 5. The pull request
 
@@ -61,11 +60,10 @@ links the pull request.
 
 ## 6. The acceptance
 
-On the default steps, when the reviewer approves, the architect reads the evidence (the tester's
-handoff, each check of the issue with its latest result, the approval of the head) and accepts the
-change: it posts a comment on the issue, then signs off with the `legion` tool's `sign_off`, which
-moves the issue to `retro`, since the acceptance is the last of the default steps. A change that
-falls short goes back to an earlier step of its task instead. Retro runs next.
+In the standard plan, the architect accepts the work once the current test and review results stand.
+It records its decision against the goal, requirements and evidence at the assigned revision.
+If a requirement is unmet, its report names the affected unmerged task.
+The merger and retro can run together when the required results hold.
 
 ## 7. The merge
 
@@ -73,23 +71,27 @@ The merger reads the pull request and merges it itself, at the head it read and 
 it writes — the pull request's title and number, with an empty body — so GitHub's own default,
 which joins every commit message of the branch, puts none of Legion's internal trailers on your
 default branch. The merge lands under the repository's own rules, the checks it requires among
-them. It closes the issue: the daemon reads the merged pull request and moves the issue to `done`.
+them. Dispatch records delivery and waits for the other planned deliveries and applicable checks before verified close.
 
-![The issue closed as Done at the merge, with the architect's acceptance on it.](/legion/media/legion/signed-off.png)
+## 8. The production check and the close
 
-## 8. The production check
-
-After the close the tester gets the production check in its live session, or in a fresh one where
-the task had no tester step — the role your project's `production_check` names, which is the
-tester unless the setting is `off`, where no check opens. It asks your deploy
-role to carry the merge and waits for no reply; when production does not carry the merge yet, or
+Where the project configures `production_check`, the tester receives a check for the actual merge, in its existing session when available or a fresh one.
+When production does not carry the merge yet, or
 carries it with a requirement only the deploy can show still unobserved, it reports `pending` with
-`wake_at`, the time it wants to look again, its pod goes, and the daemon brings it back at that
-time, until the check's last look, where such a requirement still unobserved is a `fail` whether
-or not production carries the merge. Nothing else wakes a check. The look that finds the merge in
-production drives the change and records the result of
-the issue's `after_merge` check, naming the merge commit and what woke the look, with that
-result's line on the pull request. A closed issue takes such a result, a comment and a message.
+`wake_at`, the time it wants to look again, and the daemon brings it back at that time. On the
+check's last look, such a requirement still unobserved is `pending`, which closes the check as not
+run and leaves the issue open. A requirement observed as not met is a `fail`, which Dispatch
+records as a defect for the architect to plan a new task of the issue. Nothing else starts a look of an open check. Between looks a
+message to the checking role still reaches its saved session, and it starts no look. The look that
+finds the merge in production drives the change and records a result of each check of the issue
+that runs after the merge (for a check with `subject` `production` or `graph`, at the commit
+`dispatch results` names as its program's deploy, which holds the merge), naming what woke the
+look. Dispatch keeps those results: the pull request's one `Checks:` line names
+`dispatch results --issue <KEY>`, which shows them, and the pull request's full head commit.
+
+When the required deliveries and checks stand, each child is closed and no defect or request remains open, Dispatch sets the issue to `done`.
+
+![The issue closed as Done, with the architect's acceptance on it.](/legion/media/legion/signed-off.png)
 
 ## The operator's view
 

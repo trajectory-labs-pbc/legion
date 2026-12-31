@@ -1,13 +1,12 @@
 package pgmigrate
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
 )
 
-// loadSet is the set Load gives of files, each name a file of the migrations directory and each
-// value its text.
 func loadSet(t *testing.T, files map[string]string) []Migration {
 	t.Helper()
 	set := fstest.MapFS{}
@@ -21,8 +20,6 @@ func loadSet(t *testing.T, files map[string]string) []Migration {
 	return migrations
 }
 
-// checkEdits runs CheckEdits on base and head and requires the refusal count, the unchanged and
-// the accepted count, and that the report says each of refused.
 func checkEdits(t *testing.T, base, head map[string]string, unchanged, declared int, refused ...string) {
 	t.Helper()
 	check := CheckEdits("dispatch", loadSet(t, base), loadSet(t, head))
@@ -44,10 +41,6 @@ func checkEdits(t *testing.T, base, head map[string]string, unchanged, declared 
 	}
 }
 
-// CheckEdits compares each file a base holds with the head's file of its version. The control is
-// a head whose files are the base's own, which compares every file and refuses none. A
-// comment-only edit, a rename and a deleted file are each refused alone, naming both identities
-// and the line to put first; the same edit or rename with that line is accepted.
 func TestCheckEditsRefusesAnEditOfAFileTheBaseHoldsThatDeclaresNothing(t *testing.T) {
 	t.Parallel()
 	const first, second = "create table first (id integer)", "create table second (id integer)"
@@ -84,14 +77,29 @@ func TestCheckEditsRefusesAnEditOfAFileTheBaseHoldsThatDeclaresNothing(t *testin
 	})
 }
 
-// A base whose file already declares a replaces line. A database the base migrated records the
-// first identity, and, where it applied the file, the base's own text. A second edit that keeps
-// the base's line first and adds one naming the base's text is accepted. One that drops the base's
-// line, or puts it after another, changes what a runner records, and one that keeps it first but
-// names no text of the base's refuses a database that applied the base's file: each is refused,
-// and the message says which line comes first. A revert to the original text is refused for the
-// same reason: a database that applied the base's edit holds that text. The control is the base's
-// own file.
+func TestCheckEditsAcceptsAnAddedBaselineThatKeepsItsFiles(t *testing.T) {
+	t.Parallel()
+	covers := coveredRecords(loadSet(t, craftedOrdinary()), 1, 2, 3)
+	checkEdits(t, craftedOrdinary(), withFile(craftedOrdinary(), "0004_baseline.up.sql", baselineText(covers, "select 1;\n")), 3, 0)
+}
+
+func TestCheckEditsRefusesTheRemovalOfACoveredFile(t *testing.T) {
+	t.Parallel()
+	covers := coveredRecords(loadSet(t, craftedOrdinary()), 1, 2, 3)
+	files := withFile(craftedOrdinary(), "0004_baseline.up.sql", baselineText(covers, "select 1;\n"))
+	base := loadSet(t, files)
+	head := slices.DeleteFunc(slices.Clone(base), func(m Migration) bool { return m.Version == 3 })
+	check := CheckEdits("dispatch", base, head)
+	var report strings.Builder
+	check.Write(&report)
+	if want := "the base holds 0003_c.up.sql sha256:" + sha256Hex(craftedC) + " and this head has no migration of version 3"; len(check.Refusals) != 1 || !strings.Contains(report.String(), want) {
+		t.Errorf("report = %q; want one refusal saying %q", report.String(), want)
+	}
+	if _, err := Load(mapFS(withFile(files, "0003_c.up.sql", "")), "migrations"); err == nil || !strings.Contains(err.Error(), "the set holds no file of version 3") {
+		t.Errorf("Load of the head = %v, want the refusal of the baseline's missing covered file", err)
+	}
+}
+
 func TestCheckEditsHoldsTheFirstReplacesLineOfAChain(t *testing.T) {
 	t.Parallel()
 	const original, firstEdit = "create table second (id integer)", "create table second (id integer, note text)"
@@ -126,19 +134,6 @@ func TestCheckEditsHoldsTheFirstReplacesLineOfAChain(t *testing.T) {
 	}
 }
 
-// A third edit of a file. The version shipped as original; the first edit declares it, and the
-// base, the second edit, declares both. A head must begin its replaces lines with the base's, in
-// their order, then the base file's own identity, name and checksum both. A database the first
-// edit's release created from empty records the version's first identity and the first edit's
-// text, and the base accepts it; a head that drops the first edit's line refuses it at its next
-// boot. A database whose row records the base file's own identity, as the base accepts, is refused
-// by a head that names the base's text only under another file name. CheckEdits refuses both heads,
-// naming the line, and accepts one that keeps every line, which Reconcile accepts on both rows: on
-// each row CheckEdits judges the head as Reconcile judges that database under it. A head that moves
-// a line, a revert to the first edit's text and a head that puts another line before the base's own
-// refuse no database, since Reconcile reads the lines as a set, but every edit keeps the lines
-// before it in their order (Migration.RecordedIdentity), so CheckEdits refuses them too, naming
-// the line. Each refusal gives the lines to begin with.
 func TestCheckEditsHoldsEveryReplacesLineOfTheBase(t *testing.T) {
 	t.Parallel()
 	const name = "0002_second.up.sql"

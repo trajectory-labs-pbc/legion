@@ -12,6 +12,7 @@ import (
 	"github.com/sjawhar/legion/tools/moves/internal/gitx"
 	"github.com/sjawhar/legion/tools/moves/internal/manifest"
 	"github.com/sjawhar/legion/tools/moves/internal/refuse"
+	"github.com/sjawhar/legion/tools/moves/internal/splittest"
 	"github.com/sjawhar/legion/tools/moves/internal/testrepo"
 )
 
@@ -46,11 +47,15 @@ type repo struct {
 	main string
 }
 
-// newRepo is a repository whose main is the base every move here starts from.
 func newRepo(t *testing.T) repo {
 	t.Helper()
-	dir := testrepo.Init(t, baseFiles())
-	r, err := gitx.Open(context.Background(), dir)
+	return newRepoOf(t, baseFiles())
+}
+
+func newRepoOf(t *testing.T, files map[string]string) repo {
+	t.Helper()
+	dir := testrepo.Init(t, files)
+	r, err := gitx.Open(testrepo.Context(context.Background()), dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,17 +71,15 @@ func loaded(t *testing.T, x repo, head string) manifest.Loaded {
 	return m
 }
 
-// commitOn commits tree on parents and returns the commit.
 func commitOn(t *testing.T, x repo, tree string, parents ...string) string {
 	t.Helper()
-	c, err := x.r.CommitTree(context.Background(), nil, tree, parents, "commit\n")
+	c, err := x.r.CommitTree(testrepo.Context(context.Background()), nil, tree, parents, "commit\n")
 	if err != nil {
 		t.Fatal(err)
 	}
 	return c
 }
 
-// edit is tree with each file of files set to its content.
 func edit(t *testing.T, x repo, tree string, files map[string]string) string {
 	t.Helper()
 	ctx := context.Background()
@@ -95,12 +98,9 @@ func edit(t *testing.T, x repo, tree string, files map[string]string) string {
 	return out
 }
 
-// A move's head equals its map applied to its base on its write set, and changes nothing else:
-// a move made by the map passes; one that hand-edits a file the map writes, edits a file outside
-// the map's writes, or whose map writes outside its own writes fails.
 func TestMoveRegeneratesItsWriteSet(t *testing.T) {
-	testrepo.Isolate(t)
-	ctx := context.Background()
+	t.Parallel()
+	ctx := testrepo.Context(context.Background())
 	x := newRepo(t)
 	good := testrepo.MoveCommit(t, x.r, x.main, asksMap())
 	if err := check.CheckRegenerates(ctx, x.r, good, x.main, loaded(t, x, good)); err != nil {
@@ -142,14 +142,58 @@ func TestMoveRegeneratesItsWriteSet(t *testing.T) {
 	}
 }
 
-// A move map mismatch is distinct from history that cannot identify one base: unrelated
-// histories, a shallow checkout hiding shared history and a criss-cross history preserve their
-// history-specific refusals and recovery advice.
+func TestMoveRegeneratesATypeScriptMove(t *testing.T) {
+	testrepo.RequireBun(t)
+	t.Parallel()
+	ctx := testrepo.Context(context.Background())
+	const (
+		importer = "web/src/main.ts"
+		outside  = "other/app.ts"
+	)
+	x := newRepoOf(t, map[string]string{
+		"web/src/features/shell/roving.ts": "export const roving = () => \"roving ok\";\n",
+		importer:                           "import { roving } from \"./features/shell/roving\";\nconsole.log(roving());\n",
+		outside:                            "import { roving } from \"../web/src/features/shell/roving\";\nconsole.log(roving());\n",
+	})
+	shellMap := func(reads ...string) manifest.Manifest {
+		return manifest.Manifest{
+			ID: moveID, Kind: manifest.FileRename,
+			Sources: []string{"web/src/features/shell"}, Destinations: []string{"web/src/lib/shell"},
+			Reads: reads, Writes: []string{"web/src"},
+		}
+	}
+
+	good := testrepo.MoveCommit(t, x.r, x.main, shellMap("web/src/**"))
+	if err := check.CheckRegenerates(ctx, x.r, good, x.main, loaded(t, x, good)); err != nil {
+		t.Fatalf("a TypeScript move made by its own map fails its map test: %v", err)
+	}
+	if got := testrepo.Show(t, x.dir, good, importer); !strings.Contains(got, `"./lib/shell/roving"`) {
+		t.Fatalf("the move left %s as %q, with no specifier rewritten to ./lib/shell/roving", importer, got)
+	}
+	if got := testrepo.Show(t, x.dir, good, outside); !strings.Contains(got, `"../web/src/features/shell/roving"`) {
+		t.Fatalf("the move rewrote %s, which its map does not read, to %q", outside, got)
+	}
+
+	wide := testrepo.MoveCommit(t, x.r, x.main, shellMap("web/src/**", "other/**"))
+	err := check.CheckRegenerates(ctx, x.r, wide, x.main, loaded(t, x, wide))
+	if err == nil {
+		t.Fatalf("a move whose map rewrites %s outside its writes passes its map test", outside)
+	}
+	var mismatch *check.RegenerationMismatch
+	if !errors.As(err, &mismatch) {
+		t.Fatalf("CheckRegenerates returned %T, want a regeneration mismatch: %v", err, err)
+	}
+	if !strings.Contains(err.Error(), outside) {
+		t.Fatalf("CheckRegenerates failed with %q, which names no %s", err, outside)
+	}
+}
+
 func TestCheckKeepsHistoryRefusalsDistinctFromRegenerationMismatch(t *testing.T) {
-	testrepo.Isolate(t)
-	ctx := context.Background()
+	t.Parallel()
+	ctx := testrepo.Context(context.Background())
 
 	t.Run("no merge base", func(t *testing.T) {
+		t.Parallel()
 		x := newRepo(t)
 		move := testrepo.MoveCommit(t, x.r, x.main, asksMap())
 		unrelated := commitOn(t, x, x.main+"^{tree}")
@@ -162,6 +206,7 @@ func TestCheckKeepsHistoryRefusalsDistinctFromRegenerationMismatch(t *testing.T)
 	})
 
 	t.Run("shallow checkout without a visible merge base", func(t *testing.T) {
+		t.Parallel()
 		source := newRepo(t)
 		testrepo.Git(t, source.dir, "checkout", "-q", "-b", "move", source.main)
 		data, err := json.Marshal(asksMap())
@@ -211,6 +256,7 @@ func TestCheckKeepsHistoryRefusalsDistinctFromRegenerationMismatch(t *testing.T)
 	})
 
 	t.Run("multiple merge bases", func(t *testing.T) {
+		t.Parallel()
 		x := newRepo(t)
 		base := x.main
 		first := commitOn(t, x, edit(t, x, base+"^{tree}", map[string]string{"README.md": "first\n"}), base)
@@ -239,13 +285,9 @@ func TestCheckKeepsHistoryRefusalsDistinctFromRegenerationMismatch(t *testing.T)
 	})
 }
 
-// After main moved on and added a file under the move's source directory and a caller of the old
-// path, a move that took main by applying its map again to main's tree (the merge of main into
-// the move, parents the move then main) passes against its merge base with main, which is main's
-// commit, not its first parent. One that took main by an ordinary merge fails.
 func TestMoveRegeneratesAfterForwardMerge(t *testing.T) {
-	testrepo.Isolate(t)
-	ctx := context.Background()
+	t.Parallel()
+	ctx := testrepo.Context(context.Background())
 	x := newRepo(t)
 	move := testrepo.MoveCommit(t, x.r, x.main, asksMap())
 	mainNext := commitOn(t, x, edit(t, x, x.main+"^{tree}", map[string]string{
@@ -272,11 +314,9 @@ func TestMoveRegeneratesAfterForwardMerge(t *testing.T) {
 	}
 }
 
-// A merged map is never edited: a branch that edits it or adds a file under its directory fails,
-// and one that deletes its whole directory, adds a map of its own or edits other files passes.
 func TestMergedMoveMapImmutability(t *testing.T) {
-	testrepo.Isolate(t)
-	ctx := context.Background()
+	t.Parallel()
+	ctx := testrepo.Context(context.Background())
 	x := newRepo(t)
 	merged := testrepo.MoveCommit(t, x.r, x.main, asksMap())
 	testrepo.Git(t, x.dir, "update-ref", "refs/heads/main", merged)
@@ -294,6 +334,7 @@ func TestMergedMoveMapImmutability(t *testing.T) {
 		{"an edit outside the registry", map[string]string{"README.md": "changed\n"}, false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			tree := edit(t, x, merged+"^{tree}", tc.files)
 			if tc.gone {
 				var err error
@@ -314,4 +355,28 @@ func TestMergedMoveMapImmutability(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestMoveMapTestRefusesAJoinerThatDoesNotGiveTheBaseBack(t *testing.T) {
+	t.Parallel()
+	ctx := testrepo.Context(context.Background())
+	x := newRepoOf(t, map[string]string{"docs/guide.md": "Read each entry.\n\nentry alpha\n  value 1\n\nentry beta\n  value 2\n", "README.md": "readme\n"})
+	good := splittest.JoinedMap(moveID, "docs/guide.md", "docs/guide", "^entry ")
+	moved := splittest.MoveTree(t, x.r, x.main+"^{tree}", good)
+	head := commitOn(t, x, moved, x.main)
+	if err := check.CheckRegenerates(ctx, x.r, head, x.main, loaded(t, x, head)); err != nil {
+		t.Fatalf("a split made by its own map, whose joiner gives its base back, fails its map test: %v", err)
+	}
+
+	shipped := good
+	shipped.Joiner = []string{"sh", "-c", `cat > /dev/null; printf '%s\0' 'not the guide' docs/guide/entry-alpha 1 docs/guide/entry-beta 1`}
+	tree, _ := splittest.WithRegistry(t, x.r, moved, shipped)
+	bad := commitOn(t, x, tree, x.main)
+	err := check.CheckRegenerates(ctx, x.r, bad, x.main, loaded(t, x, bad))
+	var refusal *refuse.Refusal
+	var mismatch *check.RegenerationMismatch
+	if !errors.As(err, &refusal) || refusal.Kind != "malformed-split" || errors.As(err, &mismatch) {
+		t.Fatalf("CheckRegenerates = %T %v, want a malformed-split refusal, not a regeneration mismatch", err, err)
+	}
+	testrepo.Contains(t, "the refusal", err.Error(), "the joiner of map "+moveID, "does not join the split of docs/guide.md", "differ from line 1 on")
 }

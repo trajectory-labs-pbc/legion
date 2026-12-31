@@ -17,23 +17,30 @@ import (
 	gws "github.com/gorilla/websocket"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/sjawhar/envoy/internal/contracts"
 	"github.com/sjawhar/envoy/internal/dispatch/api"
+	"github.com/sjawhar/envoy/internal/dispatch/api/core"
 	"github.com/sjawhar/envoy/internal/dispatch/docs"
 	"github.com/sjawhar/envoy/internal/dispatch/docs/docstest"
 	"github.com/sjawhar/envoy/internal/dispatch/events"
 	"github.com/sjawhar/envoy/internal/dispatch/horizontest"
 	"github.com/sjawhar/envoy/internal/dispatch/identity"
 	"github.com/sjawhar/envoy/internal/dispatch/model"
+	"github.com/sjawhar/envoy/internal/dispatch/roles"
 	"github.com/sjawhar/envoy/internal/dispatch/store"
+	"github.com/sjawhar/envoy/internal/dispatch/store/peoplestore"
 	"github.com/sjawhar/envoy/internal/dispatch/store/storetest"
 	"github.com/sjawhar/envoy/internal/testwait"
 )
 
-// TestMain runs the package's tests storetest.DefaultParallel at a time (SetDefaultParallel).
+// TestMain runs the package's tests storetest.DefaultParallel at a time (SetDefaultParallel), and
+// has a past-time answer that names what it may not leave out fail its test
+// (api.PanicOnMisnamedAbsentForTest).
 //
 // The tests that read GET /auth/whoami's event_head off a real event log open a database of their
 // own (storetest.Open); the rest of this package's tests hold none.
 func TestMain(m *testing.M) {
+	api.PanicOnMisnamedAbsentForTest()
 	storetest.SetDefaultParallel()
 	os.Exit(storetest.Main(m))
 }
@@ -48,18 +55,25 @@ func standInEventLog(ctx *AppContext, head int64) {
 // storeRouter is the router main serves over database, with header identity naming the person and
 // a Lifetime, so it mounts GET /ws/live as production does. Its people are the database's own
 // table, as main's are: a header names a person by recording them there, and a project create
-// names its default from that same table (allowedLogin), so an in-memory store here would leave
-// the person the header names unknown to the create.
+// holds its default to that same table (access.OwnerAllowed reads the person's row), so an
+// in-memory store here would leave the person the header names unknown to the create.
 func storeRouter(t *testing.T, database *store.Store) http.Handler {
+	t.Helper()
+	return storeRouterWith(t, database, func(people *peoplestore.PgPeopleStore) identity.Identity {
+		return identity.HeaderIdentity{People: people}
+	})
+}
+
+func storeRouterWith(t *testing.T, database *store.Store, signIn func(*peoplestore.PgPeopleStore) identity.Identity) http.Handler {
 	t.Helper()
 	broker := events.NewBroker()
 	documents := docs.New(docs.Deps{Store: database, Events: broker})
 	t.Cleanup(func() { _ = docstest.Shutdown(t, context.Background(), documents) })
-	people := store.NewPgPeopleStore(database.Pool, testSigningKey, nil)
+	people := peoplestore.NewPgPeopleStore(database.Pool, testSigningKey, nil)
 	ctx, err := BuildAppContext(AppContextOptions{
 		SigningKey: testSigningKey,
 		People:     people,
-		Identity:   identity.HeaderIdentity{People: people},
+		Identity:   signIn(people),
 		Store:      database,
 		Docs:       documents,
 		Events:     broker,
@@ -68,7 +82,7 @@ func storeRouter(t *testing.T, database *store.Store) http.Handler {
 	if err != nil {
 		t.Fatalf("build context: %v", err)
 	}
-	handler, background := New(ctx)
+	handler, background := New(ctx, api.Register, roles.All)
 	cleanupRouterBackground(t, background)
 	return handler
 }
@@ -174,15 +188,36 @@ func TestAnEventsSubscriptionFromTheWhoamiHeadReplaysWhatCommittedSince(t *testi
 	t.Parallel()
 	database := storetest.Open(t)
 	handler := storeRouter(t, database)
-	server := httptest.NewServer(handler)
-	t.Cleanup(func() { testwait.Returns(t, "the live socket's HTTP server to close", server.Close) })
 	createProject(t, handler, "BEFORE")
 	head := askWhoami(t, handler).EventHead
 
 	// Committed while the page loads, between whoami's answer and its subscription.
 	createProject(t, handler, "LOADING")
 
-	conn, response, err := gws.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http")+"/ws/live", http.Header{"X-Dispatch-User": {"alice@d.example"}})
+	conn := subscribeFromHead(t, handler, head)
+	// The replay follows the events_start out of what the subscription read before sending it,
+	// with no wait on the horizon between them (feedEvents).
+	replayed := readFrame(t, conn, "the change committed while the page loaded")
+	var frame core.LiveEventFrame
+	if err := json.Unmarshal(replayed.Data, &frame); err != nil || replayed.Type != "event" {
+		t.Fatalf("second frame = %s (%v), want an event", replayed.Data, err)
+	}
+	var event struct {
+		Type    string `json:"type"`
+		Payload struct {
+			Key string `json:"key"`
+		} `json:"payload"`
+	}
+	if err := json.Unmarshal(frame.Event, &event); err != nil || event.Type != "project.created" || event.Payload.Key != "LOADING" {
+		t.Fatalf("the catch-up's first event = %s (%v), want LOADING's project.created", frame.Event, err)
+	}
+}
+
+func subscribeFromHead(t *testing.T, handler http.Handler, head string) *gws.Conn {
+	t.Helper()
+	server := httptest.NewServer(handler)
+	t.Cleanup(func() { testwait.Returns(t, "the live socket's HTTP server to close", server.Close) })
+	conn, response, err := gws.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http")+"/ws/live?"+contracts.LiveSocketWebBuildParam+"=dev", http.Header{"X-Dispatch-User": {"alice@d.example"}})
 	if err != nil {
 		status := "no response"
 		if response != nil {
@@ -203,21 +238,31 @@ func TestAnEventsSubscriptionFromTheWhoamiHeadReplaysWhatCommittedSince(t *testi
 	if err := json.Unmarshal(data, &start); err != nil || start.Type != "events_start" || start.Sub != "events" || start.Since != head {
 		t.Fatalf("first frame = %s (%v), want events' events_start from whoami's head %s", data, err, head)
 	}
-	// The replay follows the events_start out of what the subscription read before sending it,
-	// with no wait on the horizon between them (feedEvents).
-	replayed := readFrame(t, conn, "the change committed while the page loaded")
-	var frame api.LiveEventFrame
-	if err := json.Unmarshal(replayed.Data, &frame); err != nil || replayed.Type != "event" {
-		t.Fatalf("second frame = %s (%v), want an event", replayed.Data, err)
-	}
-	var event struct {
-		Type    string `json:"type"`
-		Payload struct {
-			Key string `json:"key"`
-		} `json:"payload"`
-	}
-	if err := json.Unmarshal(frame.Event, &event); err != nil || event.Type != "project.created" || event.Payload.Key != "LOADING" {
-		t.Fatalf("the catch-up's first event = %s (%v), want LOADING's project.created", frame.Event, err)
+	return conn
+}
+
+// The first whoami takes a mark before the write opens: without one, no event_head is proven while
+// the write is open.
+func TestAnEventsSubscriptionFromAWhoamiHeadReadUnderAnOpenWriteIsSentItsEventOnceAndInOrder(t *testing.T) {
+	t.Parallel()
+	database := storetest.Open(t)
+	handler := storeRouter(t, database)
+	createProject(t, handler, "ONE")
+	createProject(t, handler, "TWO")
+	askWhoami(t, handler)
+
+	low, high, commitLow := appendOutOfOrder(t, database, "ONE", "TWO")
+	head := askWhoami(t, handler).EventHead
+	commitLow()
+	createProject(t, handler, "AFTER")
+
+	conn := subscribeFromHead(t, handler, head)
+	for _, want := range []int64{low, high, newestEventID(t, database)} {
+		data := readFrame(t, conn, fmt.Sprintf("event %d", want)).Data
+		var frame core.LiveEventFrame
+		if err := json.Unmarshal(data, &frame); err != nil || frame.Type != "event" || frame.ID != strconv.FormatInt(want, 10) {
+			t.Fatalf("a subscription from event_head %s, read while event %d was open below the committed %d, was sent %s (%v), want event %d next", head, low, high, data, err, want)
+		}
 	}
 }
 
@@ -257,7 +302,7 @@ func TestWhoamiRefusesWhenItCannotReadTheEventHead(t *testing.T) {
 			if err != nil {
 				t.Fatalf("build context: %v", err)
 			}
-			handler, background := New(ctx)
+			handler, background := New(ctx, api.Register, roles.All)
 			cleanupRouterBackground(t, background)
 			request := httptest.NewRequest(http.MethodGet, "http://dispatch.test/auth/whoami", nil)
 			request.Header.Set("X-Dispatch-User", "alice@d.example")
@@ -296,7 +341,7 @@ func TestAnAnonymousWhoamiIsUnauthorizedWhileTheEventHeadCannotBeRead(t *testing
 		reads.Add(1)
 		return 0, errors.New("the database stopped answering")
 	}
-	handler, background := New(ctx)
+	handler, background := New(ctx, api.Register, roles.All)
 	cleanupRouterBackground(t, background)
 	whoami := func(login string) (int, string) {
 		t.Helper()
@@ -355,7 +400,7 @@ func TestWhoamiAnswersEventHeadUnavailableOnlyWhileNoHeadIsProven(t *testing.T) 
 				t.Fatalf("build context: %v", err)
 			}
 			ctx.eventHead = func(context.Context) (int64, error) { return 0, tc.err }
-			handler, background := New(ctx)
+			handler, background := New(ctx, api.Register, roles.All)
 			cleanupRouterBackground(t, background)
 			request := httptest.NewRequest(http.MethodGet, "http://dispatch.test/auth/whoami", nil)
 			request.Header.Set("X-Dispatch-User", "alice@d.example")

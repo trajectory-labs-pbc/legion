@@ -13,11 +13,15 @@
 // nothing.
 //
 // - `/`, `/replies`, `/credentials/*`: an open ask; the same (`createAsk`), retracted at the end.
-//   `/replies` lands on the Inbox's reply rows, and `/credentials/*` on the Inbox's own address.
+//   `/replies` lands on the Inbox's threads, and `/credentials/*` on the
+//   Inbox's own address.
+// - `/unsent-edits`, `/unsent-edits/:artifactId`: none; none, and the page heading, and on a
+//   document's address its link back to the list, which this browser draws for any id.
 // - `/answers`: an answered ask; none, and the page heading (an answer is a lasting record in the
 //   person's name).
 // - `/projects/:key`, `/projects/:key/issues`: a project and an issue; the same (`createProject`,
-//   `createIssue`).
+//   `createIssue`). `/projects/:key/delivery` and `/projects/:key/pipeline` land on the issues.
+// - `/projects/:key/access`: that project; the same.
 // - `/projects/:key/documents`, `/projects/:key/documents/:slug`: a document; the same
 //   (`createProjectDocument`).
 // - `/projects/:key/architecture`: a source in the fake GitHub; none, and the not-found page,
@@ -26,6 +30,7 @@
 // - `/priorities`, `/priorities/:id`: a priority; the same (`createPriority`), ended at the end.
 // - `/agents`: a live session in the fake Envoy; none, and the page heading.
 // - `/agents/:sessionId/live`: that session; none, and the heading of a session with no title.
+// - `/agents/workspace`: none; the session the live row opened, which the tab keeps.
 // - `/agents/:sessionId/artifacts/:slug`: a file in that session; the same (an upload to
 //   `POST /api/v1/agents/{id}/artifacts`).
 // - `/agents/broadcasts`: a broadcast to that session; none, and the page heading.
@@ -36,7 +41,7 @@
 // - `/credentials/machine`: none; none. The code form where the broker serves the device grant,
 //   else the not-found page.
 // - `/people/:login`: the signed-in person; the storage state's person.
-// - `/delivery`, `/pipeline`, `/settings`: none; none, and the page heading.
+// - `/settings`: none; none, and the page heading.
 // - `/*`: none; none, and the not-found page.
 import type { Page } from "@playwright/test";
 
@@ -96,8 +101,13 @@ export function routeMarks(s: Seeded): Readonly<Record<string, RouteMark>> {
   const project = `/projects/${s.project}`;
   return {
     "/": { href: "/", mark: heading("Inbox") },
-    "/answers": { href: "/answers", mark: heading("Answered by you") },
-    // Redirects to the Inbox's reply rows.
+    // Redirects to the Inbox's Done.
+    "/answers": {
+      href: "/answers",
+      mark: heading("Inbox"),
+      lands: { pathname: "/", search: { show: "done" } },
+    },
+    // Redirects to the Inbox's threads.
     "/replies": {
       href: "/replies",
       mark: heading("Inbox"),
@@ -129,6 +139,11 @@ export function routeMarks(s: Seeded): Readonly<Record<string, RouteMark>> {
       href: `/agents/${s.session}/live`,
       mark: heading(new RegExp(`(^|\\s)(session:)?${s.session.slice(0, 8)}`)),
     },
+    // The tab keeps the panes it showed last, so the workspace opens the session the row above did.
+    "/agents/workspace": {
+      href: "/agents/workspace",
+      mark: heading(new RegExp(`(^|\\s)(session:)?${s.session.slice(0, 8)}`)),
+    },
     "/agents/:sessionId/artifacts/:slug": {
       href: `/agents/${s.session}/artifacts/${s.artifact}`,
       mark: region(`Versions for ${s.artifactName}`),
@@ -153,6 +168,21 @@ export function routeMarks(s: Seeded): Readonly<Record<string, RouteMark>> {
     },
     "/projects/:key/issues": { href: `${project}/issues`, mark: region("Project issues") },
     "/projects/:key/documents": { href: `${project}/documents`, mark: region("Project documents") },
+    "/projects/:key/access": {
+      href: `${project}/access`,
+      mark: { role: "tabpanel", name: "Access" },
+    },
+    // Neither is a tab: upstream's page sends both to the project's issues.
+    "/projects/:key/delivery": {
+      href: `${project}/delivery`,
+      mark: region("Project issues"),
+      lands: { pathname: `${project}/issues` },
+    },
+    "/projects/:key/pipeline": {
+      href: `${project}/pipeline`,
+      mark: region("Project issues"),
+      lands: { pathname: `${project}/issues` },
+    },
     "/projects/:key/documents/:slug": {
       href: `${project}/documents/${s.document}`,
       // The document's header draws its name at level 2.
@@ -161,8 +191,16 @@ export function routeMarks(s: Seeded): Readonly<Record<string, RouteMark>> {
     // Drawn once the person's nodes load.
     "/people/:login": { href: `/people/${s.person}`, mark: region("Person") },
     "/settings": { href: "/settings", mark: heading("Settings") },
-    "/delivery": { href: "/delivery", mark: heading("Delivery timeline") },
-    "/pipeline": { href: "/pipeline", mark: heading("Pipeline") },
+    "/unsent-edits": {
+      href: "/unsent-edits",
+      mark: heading("Unsent edits that could not be sent"),
+    },
+    "/unsent-edits/:artifactId": {
+      href: "/unsent-edits/no-such-document",
+      mark: { role: "link", name: "All unsent edits" },
+    },
+    // Redirects to the Inbox.
+    "/delivery": { href: "/delivery", mark: heading("Inbox"), lands: { pathname: "/" } },
     "/*": { href: s.missingPage, mark: NOT_FOUND },
   };
 }

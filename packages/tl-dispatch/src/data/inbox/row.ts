@@ -1,18 +1,18 @@
 import type { AskUrgency, DisplayTree, IssuePriority } from "@/upstream/contract";
 import {
   askIssueKey,
+  askTextSource,
   askUrgency,
   dimensionValue,
   dimensionValueLabel,
   type InboxListRow,
-  type InboxRowType,
+  type InboxThreadType,
   inheritedPriorityWords,
   rowId,
   rowLastActivityAt,
   rowPriority,
   rowType,
   type TextSource,
-  TYPE_LABELS,
   textSourceKind,
   textSourceOf,
   URGENCY_LABELS,
@@ -36,7 +36,7 @@ export type RowActor = { agent: true } | { agent: false; id: string };
 
 interface RowBase {
   id: string;
-  type: InboxRowType;
+  type: InboxThreadType;
   /** The kind's name, as the Type filter gives it. */
   kindLabel: string;
   /** When the row was last written in. */
@@ -53,7 +53,18 @@ export type InboxRowFacts = RowBase &
 const actorOf = (author: { kind: string; id: string }): RowActor =>
   author.kind === "user" ? { agent: false, id: author.id } : { agent: true };
 
-export function rowFacts(row: InboxListRow): InboxRowFacts {
+/** A row of the new Inbox's list, which holds no answered ask: Done is upstream's whole Inbox
+ *  (page.tsx). */
+export type ListedRow = Exclude<InboxListRow, { kind: "answered" }>;
+
+/** Upstream's bands and selection hand a row back as any `InboxListRow`, so the view narrows
+ *  it here where it takes the row: its drawn rows and the row its keys act on. */
+export function listedRow(row: InboxListRow): ListedRow {
+  if (row.kind === "answered") throw new Error("the new Inbox lists no answered ask");
+  return row;
+}
+
+export function rowFacts(row: ListedRow): InboxRowFacts {
   const type = rowType(row);
   const { from, level } = rowPriority(row);
   // The viewer names only a row's assignee, never its priority.
@@ -61,7 +72,7 @@ export function rowFacts(row: InboxListRow): InboxRowFacts {
   const base = {
     id: rowId(row),
     type,
-    kindLabel: TYPE_LABELS[type],
+    kindLabel: dimensionValueLabel("type", dimensionValue(row, "type", "")),
     at: new Date(rowLastActivityAt(row)),
     priority: {
       value: level,
@@ -115,9 +126,9 @@ const firstLine = (text: string) =>
  * An ask: its issue or document, and the question's first line. A thread: its owner, its subject,
  * and the last writer with the newest message's first line (INB-49).
  */
-export function rowText(row: InboxListRow): RowText {
+export function rowText(row: ListedRow): RowText {
   if (row.kind === "ask") {
-    const { id, issue, issue_key, document, question, question_tree } = row.ask;
+    const { issue, document, question, question_tree } = row.ask;
     const line = firstLine(question);
     const title = issue?.title ?? document?.name;
     return {
@@ -128,11 +139,12 @@ export function rowText(row: InboxListRow): RowText {
         line: title === undefined ? "title" : "preview",
         markdown: question,
         tree: question_tree,
-        source: textSourceOf("ask", id, issue_key),
+        source: askTextSource(row.ask),
       },
     };
   }
-  const { issue, document, session, subject, subject_tree, reply, kind, thread_id } = row.thread;
+  const { issue, document, question_document, session, subject, subject_tree, reply, kind } =
+    row.thread;
   const writer = reply.author.kind === "user" ? reply.author.id : (session?.name ?? "Agent");
   return {
     owner: issue?.key ?? document?.project ?? session?.name,
@@ -142,7 +154,12 @@ export function rowText(row: InboxListRow): RowText {
       line: "title",
       markdown: subject,
       tree: subject_tree,
-      source: textSourceOf(textSourceKind(kind), thread_id, issue?.key),
+      source: textSourceOf(
+        textSourceKind(kind),
+        row.thread.thread_id,
+        issue?.key,
+        question_document
+      ),
     },
   };
 }

@@ -37,13 +37,12 @@ describe("the page modules that load before first paint", () => {
     ]);
   });
 
-  test("name the seam view whose upstream module loads, once EAGER leaves the view out", () => {
+  test("name the seam view whose upstream module loads, unless EAGER names the view", () => {
     const view = "src/upstream/views/inbox/inbox.tsx";
-    expect(eagerPages(entry([UPSTREAM_INBOX]))).toEqual([]);
-    const { [view]: _, ...eager } = EAGER;
-    expect(eagerPages(entry([UPSTREAM_INBOX]), eager)).toEqual([
+    expect(eagerPages(entry([UPSTREAM_INBOX]))).toEqual([
       `${UPSTREAM_INBOX}, the upstream view of ${view}`,
     ]);
+    expect(eagerPages(entry([UPSTREAM_INBOX]), { ...EAGER, [view]: "why" })).toEqual([]);
   });
 
   test("miss each module the layering table names as eager and the entry does not hold", () => {
@@ -92,6 +91,6 @@ describe("the check", () => {
   });
 
   test("passes when only the modules EAGER names do", () => {
-    expect(run([`${src}/shell/app-shell.tsx`, UPSTREAM_INBOX, ...eager]).exitCode).toBe(0);
+    expect(run([`${src}/shell/app-shell.tsx`, ...eager]).exitCode).toBe(0);
   });
 });

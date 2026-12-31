@@ -2,6 +2,7 @@ package asks
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,11 +13,6 @@ import (
 	"github.com/sjawhar/envoy/internal/dispatch/store/storetest"
 )
 
-// A follower row an earlier build wrote names no node. Once the ask's node stands, a follow by the
-// same session marks the row with that node (queueFollow's `on conflict ... do update`) and states
-// the ask node's followed_by to the session once, dated by the row's own since; a second follow
-// finds the row marked and states nothing more. root-deletes.txt lists that mark as
-// follower-row-mark.
 func TestAFollowMarksTheFollowerRowAnEarlierBuildWroteWithNoNode(t *testing.T) {
 	ctx := context.Background()
 	database := storetest.Open(t)
@@ -29,16 +25,13 @@ func TestAFollowMarksTheFollowerRowAnEarlierBuildWroteWithNoNode(t *testing.T) {
 		t.Fatalf("write the follower row as an earlier build wrote it: %v", err)
 	}
 
-	for _, follow := range []string{"the follow that marks the row", "a second follow"} {
-		runFollow(t, database, follow, func(ctx context.Context, tx pgx.Tx) error {
-			followed, err := Follow(ctx, tx, ask, who.ID, who, followLockAt, graphstore.NoEvent)
-			if err != nil {
-				return err
+	for _, name := range []string{"the follow that marks the row", "a second follow"} {
+		runFollow(t, database, name, func(ctx context.Context, tx pgx.Tx) error {
+			following, err := follow(ctx, tx, ask, who, followLockAt, graphstore.NoEvent)
+			if following.Changed {
+				t.Errorf("%s answered a new follower row, want the row the earlier build wrote", name)
 			}
-			if followed.Added {
-				t.Errorf("%s answered a new follower row, want the row the earlier build wrote", follow)
-			}
-			return graphstore.Caused(ctx, tx, followed.Uncaused, graphstore.NoEvent)
+			return err
 		})
 	}
 
@@ -67,5 +60,27 @@ func TestAFollowMarksTheFollowerRowAnEarlierBuildWroteWithNoNode(t *testing.T) {
 	}
 	if len(stated) != 1 || !stated[0].Asserted || !stated[0].At.Equal(since) {
 		t.Fatalf("the ask's node states followed_by to %s as %+v, want one assertion at the row's since, %s", who.ID, stated, since)
+	}
+}
+
+func TestAFollowWhoseStatementDisagreesWithItsPlanIsRefusedWithoutTheSession(t *testing.T) {
+	ctx := context.Background()
+	database := storetest.Open(t)
+	ask := seedFollowLockAsk(t, database)
+	writeFollowLockNode(t, database, graphstore.AskNode(ask, "FLOCK", nil, alice, followLockAt))
+	who := model.Actor{Kind: "session", ID: "follow-plan-session"}
+
+	x := begin(t, database)
+	for range 2 {
+		if _, err := Follow(ctx, x.unsent, x.lock, ask, who.ID, who, followLockAt); err != nil {
+			t.Fatalf("plan the follow: %v", err)
+		}
+	}
+	err := x.writes.Commit(ctx)
+	if err == nil {
+		t.Fatal("the second follow ran over a row its plan did not read, want a refusal")
+	}
+	if !strings.Contains(err.Error(), ask) || strings.Contains(err.Error(), who.ID) {
+		t.Fatalf("the refusal %q, want one naming ask %s and not the session %s", err, ask, who.ID)
 	}
 }

@@ -12,12 +12,14 @@ function storedKey<Param>(name: (param: Param) => string) {
   return {
     name,
     get: (param: Param) => quietly(() => window.localStorage.getItem(name(param))) ?? undefined,
+    set: (param: Param, value: string) =>
+      quietly(() => window.localStorage.setItem(name(param), value)),
     remove: (param: Param) => quietly(() => window.localStorage.removeItem(name(param))),
   };
 }
 
 /**
- * Upstream's keys in upstream's names, read and removed as its code does, so state moves
+ * Upstream's keys in upstream's names, read and written as its code does, so state moves
  * between the apps.
  * The fork's own state is in `src/stores`.
  */

@@ -6,29 +6,17 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/sjawhar/envoy/internal/dispatch/graphstore"
 	"github.com/sjawhar/envoy/internal/dispatch/itemblocks"
+	"github.com/sjawhar/envoy/internal/dispatch/model"
+	"github.com/sjawhar/envoy/internal/dispatch/store"
 )
 
-// DocumentBlock is where a document's block stands, as document_blocks records it: the id of its
-// document and its own block id.
 type DocumentBlock struct {
 	ArtifactID, BlockID string
 }
 
-// BlockTexts is the whole current text of each block targets names, by target: a document's
-// block (kind block, addressed '<document ref_key>#<block id>') as its latest indexed version
-// holds it (CurrentBlockText), and a block of a comment, of a message or of an ask (the item's
-// block kind, ItemKind.BlockKind) as CurrentItemBlockText reads it. A target of any other kind
-// is passed over, and a block no current version or revision holds has no entry, which is the
-// block TargetNames answers nothing for either. Its second answer is, by target, where each
-// document's block it holds a text of stands (DocumentBlock), read by the statement that reads
-// the text; it holds no other kind of block.
-//
-// It is TargetNames' companion for a reader that draws a block whole rather than by its name,
-// which stops at the block's stored excerpt: each kind is read in one statement whatever the
-// number of targets, so a batch costs a statement per kind of block it names and none for a
-// kind it does not.
-func BlockTexts(ctx context.Context, q Queryer, targets []Target) (map[Target]string, map[Target]DocumentBlock, error) {
+func BlockTexts(ctx context.Context, q store.Queryer, who model.Actor, targets []Target) (map[Target]string, map[Target]DocumentBlock, error) {
 	ids := map[string][]string{}
 	for _, target := range targets {
 		ids[target.Kind] = append(ids[target.Kind], target.ID)
@@ -40,11 +28,11 @@ func BlockTexts(ctx context.Context, q Queryer, targets []Target) (map[Target]st
 			select d.node_id, d.artifact_id::text, d.block_id, held.text
 			from document_blocks d
 			join lateral (
-				select t.text from document_block_texts t
+				select t.present, t.text from document_block_history t
 				where t.artifact_id = d.artifact_id and t.block_id = d.block_id
 				order by t.version desc limit 1
 			) held on true
-			where d.node_id = any($1) and held.text is not null`, nodes)
+			where d.node_id = any($1) and held.present`, nodes)
 		if err != nil {
 			return nil, nil, fmt.Errorf("read the texts of document blocks: %w", err)
 		}
@@ -69,20 +57,48 @@ func BlockTexts(ctx context.Context, q Queryer, targets []Target) (map[Target]st
 			}
 			continue
 		}
+		owned := ""
+		if clause := item.andOwned("item"); clause != "" {
+			owned = ` and exists (select from ` + tables.items + ` item where item.id = b.` + tables.item + clause + `)`
+		}
+		shown, args := "held.text", []any{nodes}
+		if item == ItemComment {
+			viewer, err := readerArgument(binder(&args), who)
+			if err != nil {
+				return nil, nil, err
+			}
+			if viewer != nil {
+				author := `(select item.author from ` + tables.items + ` item where item.id = b.` + tables.item + `)`
+				shown = StatusCommentBodySQL("held.text", author, viewer())
+			}
+		}
 		rows, err := q.Query(ctx, `
-			select b.node_id, held.text
+			select b.node_id, `+shown+`
 			from `+tables.blocks+` b
 			join lateral (
 				select t.text from `+tables.texts+` t
 				where t.`+tables.item+` = b.`+tables.item+` and t.block_id = b.block_id
 				order by t.revision desc limit 1
 			) held on true
-			where b.node_id = any($1) and b.position is not null and held.text is not null`, nodes)
+			where b.node_id = any($1) and b.position is not null and held.text is not null`+owned, args...)
 		if err != nil {
 			return nil, nil, fmt.Errorf("read the texts of %s blocks: %w", string(item), err)
 		}
 		if err := scanBlockTexts(rows, kind, texts); err != nil {
 			return nil, nil, fmt.Errorf("read the texts of %s blocks: %w", string(item), err)
+		}
+	}
+	if nodes := ids[graphstore.KindLensBlock]; len(nodes) > 0 {
+		rows, err := q.Query(ctx, `
+			select held.id, `+standingText[graphstore.KindLensBlock]("held", "$4")+`
+			from graph_nodes held
+			where `+heldNodesWhere(graphstore.KindLensBlock),
+			StoredKindOf(graphstore.KindLensBlock), nodes, graphstore.StateGone, VisibilityArg(who))
+		if err != nil {
+			return nil, nil, fmt.Errorf("read the texts of findings: %w", err)
+		}
+		if err := scanBlockTexts(rows, graphstore.KindLensBlock, texts); err != nil {
+			return nil, nil, fmt.Errorf("read the texts of findings: %w", err)
 		}
 	}
 	return texts, documents, nil
@@ -114,12 +130,7 @@ func scanBlockTexts(rows pgx.Rows, kind string, texts map[Target]string) error {
 	return rows.Err()
 }
 
-// messageBlockTexts is BlockTexts for the blocks of messages. No table records a message's
-// block texts, so each is re-read from its message's body as it stands now - an edit replaces
-// the body and a delete clears it - as CurrentItemBlockText reads one (messageBlockText), the
-// body split once however many of its blocks are named. A direct message has no address and its blocks resolve to no node
-// (loadMessageBlockNodes), so none is read here.
-func messageBlockTexts(ctx context.Context, q Queryer, kind string, nodes []string, texts map[Target]string) error {
+func messageBlockTexts(ctx context.Context, q store.Queryer, kind string, nodes []string, texts map[Target]string) error {
 	rows, err := q.Query(ctx, `
 		select b.node_id, b.position, b.text_sha256, b.excerpt, m.id::text, m.body
 		from message_blocks b join messages m on m.id = b.message_id

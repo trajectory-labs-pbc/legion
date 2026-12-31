@@ -1,22 +1,21 @@
 import { beforeAll, expect, spyOn, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
+import { displayTree } from "../../__tests__/display-trees";
 import { api } from "../../api/client";
 import type { IssueReferenceSummary, PersonNode, PersonNodes } from "../../api/types";
+import { PERSON_PATH } from "../../app-route-paths";
 import { warmMarkdownRenderer } from "../refs/markdown-engine";
-import { PERSON_PATH } from "../refs/page-routes";
 import { ReferenceNamesProvider } from "../refs/reference-names";
 import { PersonPage } from "./PersonPage";
 
-// The line draws through the shared renderer, whose Markdown engine loads lazily, and the rows
-// run in random order, so the file loads the engine before its first row.
 beforeAll(async () => {
   await warmMarkdownRenderer();
 });
 
-/** The issue the node's line names, as its summary read answers it. */
 const named: IssueReferenceSummary = {
   documents: [],
   key: "CORE-9",
@@ -25,8 +24,6 @@ const named: IssueReferenceSummary = {
   title: "Warm the cache",
 };
 
-/** One comment alice wrote, as the person nodes read sends it: the first line of its text, which
- *  holds a mark and a reference, and no tree of that line. */
 const node: PersonNode = {
   created_at: "2026-11-20T09:00:00Z",
   href: "/issues/CORE-1/comments/comment-1",
@@ -36,10 +33,6 @@ const node: PersonNode = {
   title: "Ask **dispatch://CORE-9** first.",
 };
 
-// The reading list's `person-node-title`: the line is drawn by the renderer, never as the
-// characters its author typed. Its mark is drawn as a mark, so no `**` shows, and its reference
-// reads as its target, a link to that issue: the issue's status mark and its key on one line, its
-// title in the link's accessible name alone.
 test("a node's line is drawn through the renderer, its marks drawn and a reference read as its target", async () => {
   const listPersonNodes = spyOn(api, "listPersonNodes").mockResolvedValue({
     limit: 50,
@@ -86,8 +79,6 @@ test("a node's line is drawn through the renderer, its marks drawn and a referen
   }
 });
 
-// The line is read with its own issue as the text's source: a role reference reads as the role
-// the issue its comment is on records, read by that issue.
 test("a role the line's issue records reads as that role, read by the issue its comment is on", async () => {
   const listPersonNodes = spyOn(api, "listPersonNodes").mockResolvedValue({
     limit: 50,
@@ -143,7 +134,6 @@ test("a role the line's issue records reads as that role, read by the issue its 
   }
 });
 
-/** One comment of the person's, by its id, with `overrides` over a standing comment's fields. */
 function commentNode(id: string, overrides: Partial<PersonNode> = {}): PersonNode {
   return {
     created_at: "2026-11-20T00:00:00Z",
@@ -169,7 +159,6 @@ function renderPage(rows: PersonNode[]) {
       </QueryClientProvider>
     </MemoryRouter>
   );
-  /** The row of the node `id`, by the path its Open link goes to. */
   const row = (id: string) =>
     view.container
       .querySelector(`ul[aria-label="Person nodes"] a[href="/issues/CORE-1/comments/${id}"]`)
@@ -205,19 +194,31 @@ test("a row whose comment its author edited says so after its kind, and one nobo
   }
 });
 
+test("a node's line is drawn from the tree the person nodes read sends of it", async () => {
+  const page = renderPage([
+    commentNode("comment-treed", {
+      title: "Ship it on Thursday.",
+      title_tree: displayTree("Ship it on Friday."),
+    }),
+  ]);
+
+  try {
+    await waitFor(() => {
+      expect(page.row("comment-treed")?.textContent).toContain("Ship it on Friday.");
+    });
+    expect(page.row("comment-treed")?.textContent).not.toContain("Thursday");
+  } finally {
+    page.restore();
+  }
+});
+
 test("a row whose comment its author deleted keeps its place as the deleted line, with none of its old words", async () => {
-  // With the engine loaded a title paints in the same pass as the deleted line, so a title the
-  // row drew would be on the page when the check below first passes.
   await warmMarkdownRenderer();
   const page = renderPage([
     commentNode("comment-deleted", {
       deleted_at: "2026-11-20T01:00:00Z",
       deleted_by: { id: "alice", kind: "user" },
-      // An edit before the delete: the deleted line says what became of the text, and no edited
-      // mark stands beside it.
       edited_at: "2026-11-20T00:30:00Z",
-      // The title stays beside the marks, so only the row's own reading of the marks keeps it
-      // off the page.
       title: "Hold the deploy until Monday.",
     }),
   ]);
@@ -229,7 +230,6 @@ test("a row whose comment its author deleted keeps its place as the deleted line
       expect(row?.textContent).not.toContain("Hold the deploy until Monday.");
     });
     const row = page.row("comment-deleted");
-    // The words are the deleted line's own (`DeletedBody`), in the title's place.
     expect(row?.querySelector("[data-post-deleted]")?.textContent ?? "").toContain(
       "Deleted by alice"
     );
@@ -237,5 +237,94 @@ test("a row whose comment its author deleted keeps its place as the deleted line
     expect(row?.textContent).toContain("Open");
   } finally {
     page.restore();
+  }
+});
+
+for (const whole of [true, false]) {
+  test(`a ${whole ? "whole" : "piece"} node's line reads its references by the extent the person nodes read names`, async () => {
+    const getIssueSummary = spyOn(api, "getIssueSummary").mockResolvedValue({
+      documents: [],
+      key: "CORE-1",
+      project: "CORE",
+      status: "in_progress",
+      title: "Cut the release",
+    });
+    const title = "\ufeffCORE-1 ships Friday.";
+    const id = whole ? "comment-whole" : "comment-piece";
+    const page = renderPage([
+      commentNode(id, {
+        title,
+        ...(whole
+          ? { title_tree: displayTree("CORE-1 ships Friday.") }
+          : { title_piece: true, title_tree: displayTree(`\n${title}`) }),
+      }),
+    ]);
+    try {
+      if (whole) {
+        await waitFor(() => {
+          const drawn = page.row(id);
+          if (!(drawn instanceof HTMLElement)) throw new Error("the page drew no row for the node");
+          expect(
+            within(drawn).getByRole("link", { name: "CORE-1, In progress, Cut the release" })
+          ).toHaveAttribute("href", "/issues/CORE-1");
+        });
+        expect(getIssueSummary).toHaveBeenCalledWith("CORE-1");
+      } else {
+        await waitFor(() => expect(page.row(id)?.textContent).toContain("ships Friday."));
+        expect(getIssueSummary).not.toHaveBeenCalled();
+        expect(page.row(id)?.querySelector("[data-dispatch-ref]")).toBeNull();
+      }
+    } finally {
+      page.restore();
+      getIssueSummary.mockRestore();
+    }
+  });
+}
+
+test("Show more is busy and takes no second press while the next page is out, and leaves its focus on the page once the last one is in", async () => {
+  const user = userEvent.setup();
+  const next = Promise.withResolvers<PersonNodes>();
+  const first: PersonNodes = { limit: 1, offset: 0, person: "alice", rows: [node], total: 2 };
+  const listPersonNodes = spyOn(api, "listPersonNodes").mockImplementation(async (_login, page) =>
+    page?.offset === 0 ? first : next.promise
+  );
+  const getIssueSummary = spyOn(api, "getIssueSummary").mockResolvedValue(named);
+  const view = render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <MemoryRouter initialEntries={["/people/alice"]}>
+        <main>
+          <ReferenceNamesProvider>
+            <Routes>
+              <Route element={<PersonPage />} path="/people/:login" />
+            </Routes>
+          </ReferenceNamesProvider>
+        </main>
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+  try {
+    const more = await view.findByRole("button", { name: "Show more" });
+    expect(more).not.toHaveAttribute("aria-busy");
+    await user.click(more);
+    expect(more).toHaveTextContent("Loading…");
+    expect(more).toHaveAttribute("aria-busy", "true");
+    expect(more).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(listPersonNodes).toHaveBeenCalledTimes(2);
+
+    next.resolve({ ...first, offset: 1, rows: [{ ...node, id: "comment-2" }] });
+    await waitFor(() => expect(more).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(view.getByRole("list", { name: "Person nodes" })).toContainElement(
+        document.activeElement as HTMLElement
+      )
+    );
+  } finally {
+    next.resolve(first);
+    view.unmount();
+    listPersonNodes.mockRestore();
+    getIssueSummary.mockRestore();
   }
 });

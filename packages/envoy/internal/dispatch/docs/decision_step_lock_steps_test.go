@@ -10,30 +10,15 @@ import (
 
 	"github.com/sjawhar/envoy/internal/dispatch/graphstore"
 	"github.com/sjawhar/envoy/internal/dispatch/model"
+	"github.com/sjawhar/envoy/internal/dispatch/refs"
 	"github.com/sjawhar/envoy/internal/dispatch/store"
 	"github.com/sjawhar/envoy/internal/dispatch/store/storetest"
 )
 
-// TestTheDecisionsStepsWritersTakeTheStoreLockOrder drives the decisions step's sites of the node
-// and tuple store along the passes that reach them, with the machinery of
-// TestEveryDocsStoreWriterTakesTheStoreLockOrder: each path lists its steps in the order it takes
-// them, the list is checked against the order written on api/inbox_read.go's
-// markInboxReadThreads (requireTheDocsOrderAdmits), and each step is held in turn while the
-// path's backend is read at the statement it waits at and at the table locks it holds
-// (requireEachDocsStepIsWaitedAtInTurn). The paths are:
-//
-//   - the catch-up of a follow a process of the release before recorded (asks.CatchUpFollower,
-//     run by catchUpAsk): the issue's owner lock, the ask's row, the follower row marked, and the
-//     session's node and the ask node's followed_by under that build's ask.follower_added, an event
-//     the log held before the pass began, so no event of this path orders them.
-//
-// Each path takes its issue's owner lock first, the transaction advisory lock every writer of the
-// issue takes (lockArtifactOwner, store.LockOwner), which locks no table and no row; the issue's
-// row is the event append's, in its write phase.
 func TestTheDecisionsStepsWritersTakeTheStoreLockOrder(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	for _, path := range []func(t *testing.T) (*docsWriterRig, docsWriter){followCatchUpPath} {
+	for _, path := range []func(t *testing.T) (*docsWriterRig, docsWriter){conversionPath, followCatchUpPath} {
 		rig, writer := path(t)
 		t.Run(writer.name, func(t *testing.T) {
 			requireTheDocsOrderAdmits(t, writer)
@@ -42,8 +27,6 @@ func TestTheDecisionsStepsWritersTakeTheStoreLockOrder(t *testing.T) {
 	}
 }
 
-// issueOwnerStep is the owner lock of *issue, the run's issue, which the step's passes take first
-// (lockArtifactOwner): a transaction advisory lock, held as every writer of the issue takes it.
 func issueOwnerStep(issue *string) docsStep {
 	return docsStep{
 		name: "the owner lock", order: docsOwnerStep,
@@ -57,9 +40,6 @@ func issueOwnerStep(issue *string) docsStep {
 	}
 }
 
-// decisionStepRig is a database of its own and a document service over it that settles an hour
-// on, so no timer settles a document under a hold, and no write of another path is a write the
-// step reads.
 func decisionStepRig(t *testing.T) *docsWriterRig {
 	t.Helper()
 	database := storetest.Open(t)
@@ -68,18 +48,271 @@ func decisionStepRig(t *testing.T) *docsWriterRig {
 	return &docsWriterRig{database: database, service: service}
 }
 
-// followCatchUpPath is the catch-up of a follow the release before recorded on an ask this build
-// marked (catchUpAsk, asks.CatchUpFollower), run as one pass of the step runs it, over an issue of
-// its own for each run: that build's follow wrote the follower row unmarked and its
-// ask.follower_added, and stated nothing on the store. The pass takes the ask's owner row, then
-// the ask's row, marks the follower row, which names the ask's node, and then writes the session's
-// node and the ask node's followed_by under that event. The issue's and the ask's rows are held as
-// rows, and the follower row, the session's node and the followed_by, each the pass's first write
-// of its table, as their tables. The follow's event was in the log before the pass, so no event
-// step orders the followed_by.
+func conversionPath(t *testing.T) (*docsWriterRig, docsWriter) {
+	r := decisionStepRig(t)
+	var issue, project, spec, decisions, specRefKey, decisionsRefKey string
+	const decisionsFence, specFence, specEvent, retirement = "the decisions document's fence", "the spec's fence",
+		"the spec's version event", "the retirement's event"
+	fenceRow := func(document *string) func(t *testing.T, ctx context.Context, holder pgx.Tx, _ docsRun) {
+		return func(t *testing.T, ctx context.Context, holder pgx.Tx, _ docsRun) {
+			holdDocsRow(t, ctx, holder, `select 1 from document_block_versions where artifact_id = $1::uuid for no key update`, *document)
+		}
+	}
+	versionFence := func(name string, document *string) docsStep {
+		return docsStep{
+			name: name, order: docsFenceStep, hold: fenceRow(document), at: "with head as (select ",
+			takes: []docsTableLock{
+				{"document_block_versions", docsRowExclusiveMode},
+				{"document_search", docsRowExclusiveMode}, {"refs_grammar_owed", docsRowExclusiveMode},
+				{"artifact_version_pass_owed", docsRowExclusiveMode}, {"artifact_version_counts", docsRowExclusiveMode},
+				{"question_document_revisions", docsRowExclusiveMode}, {"question_version_revisions", docsRowExclusiveMode},
+			},
+		}
+	}
+	fenced := func(step docsStep, fence string) docsStep {
+		step.fenced, step.fence = true, fence
+		return step
+	}
+	caused := func(step docsStep, cause string) docsStep {
+		step.caused, step.cause = true, cause
+		return step
+	}
+	return r, docsWriter{
+		name: "restoreIssueDecisions converting and retiring",
+		steps: []docsStep{
+			issueOwnerStep(&issue),
+			versionFence(decisionsFence, &decisions),
+			fenced(docsStep{
+				name: "the decisions document's block nodes", order: docsNodeStep,
+				hold: holdDocsTableWrites(r, "graph_nodes"), at: docsNodeStatement,
+				takes: []docsTableLock{{"graph_nodes", docsRowExclusiveMode}},
+			}, decisionsFence),
+			fenced(docsStep{
+				name: "the decisions document's block rows", order: docsProjectionStep, names: "the decisions document's block nodes",
+				hold: holdDocsTableWrites(r, "document_blocks"), at: "delete from document_blocks",
+				takes: []docsTableLock{{"document_blocks", docsRowExclusiveMode}},
+			}, decisionsFence),
+			fenced(docsStep{
+				name: "the decisions document's tie rows", order: docsProjectionStep, names: "the decisions document's block nodes",
+				hold: holdDocsTableWrites(r, "block_refs"), at: "delete from block_refs",
+				takes: []docsTableLock{{"block_refs", docsRowExclusiveMode}},
+			}, decisionsFence),
+			fenced(docsStep{
+				name: "the decisions document's excerpt freshness", order: docsProjectionStep,
+				hold: gatedDocsWrites(r, "insert", "reference_excerpt_freshness", func() string {
+					return "new.artifact_id = " + docsLiteral(decisions) + "::uuid"
+				}),
+				at:    excerptRecordStatement,
+				takes: []docsTableLock{{"reference_excerpt_freshness", docsRowExclusiveMode}},
+			}, decisionsFence),
+			{
+				name: "the decisions document's version event", order: docsEventStep,
+				hold: holdDocsTableWrites(r, "events"), at: docsEventStatement,
+				takes: []docsTableLock{
+					{"events", docsRowExclusiveMode}, {"issues", docsRowExclusiveMode},
+					{"issue_list_times", docsRowExclusiveMode}, {"issues_never_appended", docsRowExclusiveMode},
+				},
+			},
+			fenced(caused(docsStep{
+				name: "the decisions document's block tuples", order: docsTupleStep,
+				hold: holdDocsTableWrites(r, "graph_tuples"), at: docsTupleStatement,
+				takes: []docsTableLock{{"graph_tuples", docsRowExclusiveMode}},
+			}, "the decisions document's version event"), decisionsFence),
+			versionFence(specFence, &spec),
+			fenced(docsStep{
+				name: "the spec's decision node", order: docsNodeStep,
+				hold: holdDocsBlockNode, at: docsNodeStatement,
+				takes: []docsTableLock{{"graph_nodes", docsRowExclusiveMode}},
+			}, specFence),
+			fenced(docsStep{
+				name: "the spec's block rows", order: docsProjectionStep, names: "the spec's decision node",
+				hold:  gatedDocsWrites(r, "insert", "document_blocks", func() string { return "new.artifact_id = " + docsLiteral(spec) + "::uuid" }),
+				at:    "insert into document_blocks (",
+				takes: []docsTableLock{{"document_blocks", docsRowExclusiveMode}},
+			}, specFence),
+			fenced(docsStep{
+				name: "the spec's tie rows", order: docsProjectionStep, names: "the spec's decision node",
+				hold:  gatedDocsWrites(r, "insert", "block_refs", func() string { return "new.artifact_id = " + docsLiteral(spec) + "::uuid" }),
+				at:    "insert into block_refs (",
+				takes: []docsTableLock{{"block_refs", docsRowExclusiveMode}},
+			}, specFence),
+			fenced(docsStep{
+				name: "the spec's excerpt freshness", order: docsProjectionStep,
+				hold: gatedDocsWrites(r, "insert", "reference_excerpt_freshness", func() string {
+					return "new.artifact_id = " + docsLiteral(spec) + "::uuid"
+				}),
+				at:    excerptRecordStatement,
+				takes: []docsTableLock{{"reference_excerpt_freshness", docsRowExclusiveMode}},
+			}, specFence),
+			{
+				name: specEvent, order: docsEventStep,
+				hold: gatedDocsWrites(r, "insert", "events", func() string {
+					return "new.type = 'artifact.version' and new.payload->>'artifact_id' = " + docsLiteral(spec)
+				}),
+				at:    docsEventStatement,
+				takes: []docsTableLock{{"events", docsRowExclusiveMode}},
+			},
+			fenced(caused(docsStep{
+				name: "the spec's block tuples", order: docsTupleStep,
+				hold: gatedDocsWrites(r, "insert", "graph_tuples", func() string {
+					return "new.from_kind = " + docsLiteral(refs.BlockNodeKind) + " and starts_with(new.from_id, " + docsLiteral(specRefKey+"#") + ")"
+				}),
+				at:    docsTupleStatement,
+				takes: []docsTableLock{{"graph_tuples", docsRowExclusiveMode}},
+			}, specEvent), specFence),
+			caused(docsStep{
+				name: "the keeper's node, the move and the Keep", order: docsNodeStep,
+				hold: holdDocsNewNode, at: "with graph_nodes_written as (",
+				takes: []docsTableLock{{"graph_nodes", docsRowExclusiveMode}, {"graph_tuples", docsRowExclusiveMode}},
+			}, specEvent),
+			{
+				name: "the Keep's row", order: docsProjectionStep, names: "the keeper's node, the move and the Keep",
+				hold: holdDocsTableWrites(r, "decision_keeps"), at: "insert into decision_keeps (",
+				takes: []docsTableLock{{"decision_keeps", docsRowExclusiveMode}},
+			},
+			{
+				name: "the retired document's node", order: docsNodeStep,
+				hold: gatedDocsWrites(r, "insert", "graph_nodes", func() string {
+					return "new.kind = " + docsLiteral(graphstore.KindArtifact) + " and new.id = " + docsLiteral(decisionsRefKey)
+				}),
+				at:    docsNodeStatement,
+				takes: []docsTableLock{{"graph_nodes", docsRowExclusiveMode}},
+			},
+			{
+				name: "the retired document's retirement row", order: docsProjectionStep, names: "the retired document's node",
+				hold:  holdDocsTableWrites(r, "artifact_retirements"),
+				at:    "insert into artifact_retirements",
+				takes: []docsTableLock{{"artifact_retirements", docsRowExclusiveMode}},
+			},
+			{
+				name: "the retired document's role cleared", order: docsProjectionStep, names: "the retired document's node",
+				hold: gatedDocsWrites(r, "update", "artifacts", func() string {
+					return "new.id = " + docsLiteral(decisions) + "::uuid and new.role is null"
+				}),
+				at:    "update artifacts set role = null",
+				takes: []docsTableLock{{"artifacts", docsRowExclusiveMode}},
+			},
+			docsGatedEventStep(r, retirement, model.DocumentRetiredEventType),
+			caused(docsStep{
+				name: "the retirement's facts", order: docsTupleStep,
+				hold: gatedDocsWrites(r, "insert", "graph_tuples", func() string {
+					return "new.from_kind = " + docsLiteral(graphstore.KindArtifact) + " and new.from_id = " + docsLiteral(decisionsRefKey)
+				}),
+				at:    docsTupleStatement,
+				takes: []docsTableLock{{"graph_tuples", docsRowExclusiveMode}},
+			}, retirement),
+		},
+		ready: func(t *testing.T, ctx context.Context) docsRun {
+			r.named++
+			project = fmt.Sprintf("CONV%d", r.named)
+			issue = project + "-1"
+			for _, statement := range []string{
+				`insert into projects (key, name, default_assignee) values ($1, $1, 'alice')`,
+				`insert into issues (key, project_key, number, title, created_by, rank)
+				 values ($1 || '-1', $1, 1, 'Converted', '{"kind":"user","id":"alice"}', 'U')`,
+			} {
+				if _, err := r.database.Pool.Exec(ctx, statement, project); err != nil {
+					t.Fatalf("create issue %s: %v", issue, err)
+				}
+			}
+			spec = r.issueDocument(t, ctx, issue, project, "spec", "spec.md", true, "", model.Actor{Kind: "user", ID: "alice"}, "# Spec\n\n:::requirement{#r1}\nThe store holds the corpus.\n:::\n")
+			decisions = r.issueDocument(t, ctx, issue, project, "decisions-md", "decisions.md", false, "decisions", agentOfTheReleaseBefore,
+				"# Decisions\n\n## Files stay out of the corpus\n\nWe write no file beside the database.\n")
+			for document, refKey := range map[string]*string{spec: &specRefKey, decisions: &decisionsRefKey} {
+				if err := r.database.Pool.QueryRow(ctx, `select ref_key from artifacts where id = $1`, document).Scan(refKey); err != nil {
+					t.Fatalf("read the ref_key of %s: %v", document, err)
+				}
+			}
+			sections := decisionSectionsOf(liveTree(t, r.service, decisions))
+			if len(sections) != 1 {
+				t.Fatalf("the decisions document of %s holds %d sections, want one", issue, len(sections))
+			}
+			heading := sections[0].headingID()
+			section, found, err := r.service.DecisionHeading(ctx, r.database.Pool, decisions, heading)
+			if err != nil || !found {
+				t.Fatalf("the heading %s reads no section (%t, %v)", heading, found, err)
+			}
+			keeper := r.fresh("lock-keeper")
+			if _, err := r.database.Pool.Exec(ctx, `
+				insert into decision_keeps (artifact_id, block_id, text_sha256, changed_version, kept_by)
+				values ($1::uuid, $2, $3, 1, $4)
+			`, decisions, heading, section.TextSHA256, keeper); err != nil {
+				t.Fatalf("write %s's Keep of %s: %v", keeper, heading, err)
+			}
+			at := time.Now().UTC()
+			converted, retired := issue, decisions
+			return docsRun{
+				document: spec,
+				made:     graphstore.PersonNode(keeper, DecisionStepActor, at, graphstore.NoEvent),
+				block: graphstore.Node{
+					Kind: refs.BlockNodeKind, ID: specRefKey + "#" + heading, Supertag: refs.DecisionSupertag,
+					Visibility: graphstore.VisibilityProject, State: graphstore.StateLive, Project: project,
+					MadeAt: at, MadeBy: DecisionStepActor, SourceEvent: graphstore.NoEvent,
+				},
+				write: func() error {
+					step := NewDecisionStep(r.database, "", nil)
+					step.UseDocuments(r.service)
+					pass, err := step.RestoreAndConvert(ctx, project, true, false)
+					done, failed := pass.Done, pass.Failed
+					if err != nil || len(failed) > 0 {
+						return fmt.Errorf("the third phase answered %v with failures %+v", err, failed)
+					}
+					if len(done) != 1 || done[0].Issue != converted || done[0].Decisions != 1 || !done[0].Retired {
+						return fmt.Errorf("the third phase did %+v, want %s's section a decision and its decisions document retired", done, converted)
+					}
+					var gone bool
+					if err := r.database.Pool.QueryRow(ctx, `select exists (select 1 from artifact_retirements where artifact_id = $1)`, retired).Scan(&gone); err != nil || !gone {
+						return fmt.Errorf("the decisions document of %s reads retired %v (%v), want it retired", converted, gone, err)
+					}
+					return nil
+				},
+			}
+		},
+	}
+}
+
+const excerptRecordStatement = "with e(kind, id, block_id, text) as ( select s.kind, s.id, case when not s.cleared then s.block_id end,"
+
+func (r *docsWriterRig) issueDocument(t *testing.T, ctx context.Context, issue, project, slug, name string, primary bool, role string, author model.Actor, markdown string) string {
+	t.Helper()
+	var id string
+	var rolePointer *string
+	if role != "" {
+		rolePointer = &role
+	}
+	if err := r.database.Pool.QueryRow(ctx, `
+		insert into artifacts (issue_key, project_key, slug, name, kind, is_primary, role, created_by)
+		values ($1, $2, $3, $4, 'doc', $5, $6, '{"kind":"user","id":"alice"}')
+		returning id::text
+	`, issue, project, slug, name, primary, rolePointer).Scan(&id); err != nil {
+		t.Fatalf("create document %s of %s: %v", slug, issue, err)
+	}
+	if err := joinedWrite(r.service, func(ctx context.Context) error {
+		written, err := r.service.SeedText(ctx, id, markdown, author)
+		if err != nil {
+			return err
+		}
+		tx, _ := txFromContext(ctx)
+		if _, err := tx.Exec(ctx, `
+			insert into artifact_versions (artifact_id, number, markdown, authors)
+			values ($1, 1, $2, jsonb_build_array(jsonb_build_object('kind', $3::text, 'id', $4::text)))
+		`, id, written.Markdown, author.Kind, author.ID); err != nil {
+			return err
+		}
+		_, write, err := r.service.IndexDocumentReferences(ctx, id, 1, written.Markdown)
+		if err != nil {
+			return err
+		}
+		return causeInWritePhase(ctx, tx, write, graphstore.NoEvent)
+	}); err != nil {
+		t.Fatalf("write document %s of %s: %v", slug, issue, err)
+	}
+	settleCurrentGeneration(t, r.service, id)
+	return id
+}
+
 func followCatchUpPath(t *testing.T) (*docsWriterRig, docsWriter) {
 	r := decisionStepRig(t)
-	// The run under way's issue and ask, which the holds name.
 	var issue, ask string
 	return r, docsWriter{
 		name: "CatchUpFollower",
@@ -95,17 +328,17 @@ func followCatchUpPath(t *testing.T) (*docsWriterRig, docsWriter) {
 			},
 			{
 				name: "the follower row", order: docsProjectionStep,
-				hold: holdDocsTableWrites("ask_followers"), at: "update ask_followers f set node_kind",
+				hold: holdDocsTableWrites(r, "ask_followers"), at: "update ask_followers f set node_kind",
 				takes: []docsTableLock{{"ask_followers", docsRowExclusiveMode}},
 			},
 			{
 				name: "the session's node", order: docsNodeStep,
-				hold: holdDocsTableWrites("graph_nodes"), at: docsNodeStatement,
+				hold: holdDocsTableWrites(r, "graph_nodes"), at: docsNodeStatement,
 				takes: []docsTableLock{{"graph_nodes", docsRowExclusiveMode}},
 			},
 			{
 				name: "the followed_by", order: docsTupleStep,
-				hold: holdDocsTableWrites("graph_tuples"), at: docsTupleStatement,
+				hold: holdDocsTableWrites(r, "graph_tuples"), at: docsTupleStatement,
 				takes: []docsTableLock{{"graph_tuples", docsRowExclusiveMode}},
 			},
 		},

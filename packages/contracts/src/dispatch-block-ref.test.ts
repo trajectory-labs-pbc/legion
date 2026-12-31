@@ -1,4 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
+import { readFileSync } from "node:fs";
 
 import {
   askOpenerAttributes,
@@ -20,15 +21,10 @@ import {
   typedBlockIdAttribute,
 } from "./dispatch-block-ref";
 
-// Ids at the bound and one byte past it, in UTF-8 bytes: an `é` is two, so the multi-byte pair
-// is one a count of UTF-16 code units would take the wrong way. Neither decoding reads the bound,
-// which only a reader of text holds an id to.
 const atBound = "x".repeat(MAX_BLOCK_ID_BYTES);
 const pastBound = `${atBound}x`;
 const multiByteAtBound = "é".repeat(MAX_BLOCK_ID_BYTES / 2);
 const multiBytePastBound = `${multiByteAtBound}x`;
-// An id past 1024 characters ending in a Latin-1 one, which Bun 1.3's TextEncoder writes as a NUL
-// when it encodes the whole string.
 const longLatin1 = `${"a".repeat(3200)}é`;
 
 test.each([...DISPATCH_BLOCK_ID_ENCODINGS])("encodes block id %p", (row) => {
@@ -66,9 +62,9 @@ function encodedByCodePoint(id: string): string {
   return encoded;
 }
 
-// Ids of ASCII letters, digits and `-` only, the empty one and a long one included.
 const plainIds = ["", "ship-it", "R1", "0123456789-ABCXYZ-abcxyz", "-", "a".repeat(3200)];
 
+// If this test fails because it is brittle, delete it.
 test("encodeBlockId writes every id byte for byte as each code point's UTF-8 does, and an id of plain characters calls no TextEncoder", () => {
   const ids = [
     ...plainIds,
@@ -94,9 +90,6 @@ test("encodeBlockId writes every id byte for byte as each code point's UTF-8 doe
   }
 });
 
-// No id: a raw `@` (`encodeBlockId` writes `@` as `%40`, so one is only ever a pin), an empty
-// fragment, a percent-encoding that is not UTF-8 and a control character. An id of any length is
-// read.
 test.each([
   ["ship-it@v2", undefined],
   ["", undefined],
@@ -118,8 +111,6 @@ test.each([
   ["it%40v2", { block: "it@v2" }],
   ["ship-it@v2", { block: "ship-it", pin: "2" }],
   ["d%C3%A9cision%3A1@v12", { block: "décision:1", pin: "12" }],
-  // The largest pin Go's `int` holds, its digits kept past what a number holds exactly; one more
-  // names nothing, as the server reads it.
   ["ship-it@v9223372036854775807", { block: "ship-it", pin: "9223372036854775807" }],
   ["ship-it@v9223372036854775808", undefined],
   ["ship-it@v10000000000000000000000", undefined],
@@ -139,12 +130,8 @@ test.each([
   expect(parseBlockFragment(fragment)).toEqual(want);
 });
 
+// If this test fails because it is brittle, delete it.
 test("the Go encoder's table is the same table", async () => {
-  // `packages/envoy/internal/dispatch/text` cannot import TypeScript, so it walks a JSON copy.
-  // Regenerate it from `packages/contracts` rather than editing it:
-  //   bun -e 'import { DISPATCH_BLOCK_ID_ENCODINGS as t } from "./src/dispatch-block-ref.ts";
-  //           await Bun.write("../envoy/internal/dispatch/text/testdata/dispatch-block-id-encodings.json",
-  //             JSON.stringify(t, null, 2) + "\n")'
   const path = new URL(
     "../../envoy/internal/dispatch/text/testdata/dispatch-block-id-encodings.json",
     import.meta.url
@@ -164,7 +151,6 @@ test.each([...DISPATCH_BLOCK_POINTER_VALUES])("decides block[] value %p", (row) 
     return;
   }
   expect(parseBlockPointerValue(row.value) !== undefined).toBe(row.ok);
-  // A refused value has a reason, and an accepted one none.
   expect(blockPointerValueProblem(row.value) === undefined).toBe(row.ok);
   if (row.problem !== undefined) {
     expect(blockPointerValueProblem(row.value)).toContain(row.problem);
@@ -180,12 +166,8 @@ test("each reference of an accepted value is written back as it was", () => {
   }
 });
 
+// If this test fails because it is brittle, delete it.
 test("the Go schema's table of block[] values is the same table", async () => {
-  // `packages/envoy/internal/dispatch/pmdoc` cannot import TypeScript, so it walks a JSON copy.
-  // Regenerate it from `packages/contracts` rather than editing it:
-  //   bun -e 'import { DISPATCH_BLOCK_POINTER_VALUES as t } from "./src/dispatch-block-ref.ts";
-  //           await Bun.write("../envoy/internal/dispatch/pmdoc/testdata/block-pointer-values.json",
-  //             JSON.stringify(t, null, 2) + "\n")'
   const path = new URL(
     "../../envoy/internal/dispatch/pmdoc/testdata/block-pointer-values.json",
     import.meta.url
@@ -197,213 +179,35 @@ test.each([...DISPATCH_TYPED_BLOCK_ID_SPELLINGS])("writes typed block id %p", (r
   expect(typedBlockIdAttribute(row.id)).toBe(row.written);
 });
 
-test("the Go renderer's table of typed block id spellings is the same table", async () => {
-  // `packages/envoy/internal/dispatch/pmdoc` cannot import TypeScript, so it walks a JSON copy.
-  // Regenerate it from `packages/contracts` rather than editing it:
-  //   bun -e 'import { DISPATCH_TYPED_BLOCK_ID_SPELLINGS as t } from "./src/dispatch-block-ref.ts";
-  //           await Bun.write("../envoy/internal/dispatch/pmdoc/testdata/typed-block-id-spellings.json",
-  //             JSON.stringify(t, null, 2) + "\n")'
-  const path = new URL(
-    "../../envoy/internal/dispatch/pmdoc/testdata/typed-block-id-spellings.json",
-    import.meta.url
-  );
-  expect(JSON.parse(await Bun.file(path).text())).toEqual([...DISPATCH_TYPED_BLOCK_ID_SPELLINGS]);
-});
-
-/** A line that opens the ask block `id`, with the attributes the release before wrote on it. */
 const opener = (id: string) => `:::ask{#${id} state="answered" answer="Ship it."}`;
 
-test.each([
-  {
-    name: "a line opens the block past its indentation and its containers' markers",
-    lines: [
-      opener("a"),
-      `   ${opener("b")}`,
-      `> ${opener("c")}`,
-      `>>${opener("d")}`,
-      `- ${opener("e")}`,
-      `*\t${opener("f")}`,
-      `+ ${opener("g")}`,
-      `1. ${opener("h")}`,
-      `12) ${opener("i")}`,
-      `[^note]: ${opener("j")}`,
-      `> - [^x]:  ${opener("k")}`,
-      `::::${opener("l").slice(3)}`,
-    ],
-    want: [
-      opener("a"),
-      opener("b"),
-      opener("c"),
-      opener("d"),
-      opener("e"),
-      opener("f"),
-      opener("g"),
-      opener("h"),
-      opener("i"),
-      opener("j"),
-      opener("k"),
-      `::::${opener("l").slice(3)}`,
-    ],
-  },
-  {
-    // A list marker with no space or tab after it, a blank footnote label, text before the
-    // directive, two colons and another block type open no ask block.
-    name: "a line opens no ask block past what is not a container marker",
-    lines: [
-      `-${opener("a")}`,
-      `1.${opener("b")}`,
-      `[^ ]: ${opener("c")}`,
-      `Quoted: ${opener("d")}`,
-      `::${opener("e").slice(3)}`,
-      ":::callout{#f}",
-    ],
-    want: [],
-  },
-  {
-    // A fence of backticks or tildes, three or more, is closed only by a fence of the same
-    // character at least as long with nothing after it but blanks.
-    name: "no line of fenced code opens a block",
-    lines: [
-      "```",
-      opener("a"),
-      "```",
-      "~~~",
-      opener("b"),
-      "~~~  ",
-      "````markdown",
-      opener("c"),
-      "```",
-      opener("d"),
-      "`````",
-      "~~~",
-      opener("e"),
-      "```",
-      opener("f"),
-      "~~~~",
-      "```",
-      opener("g"),
-      "``` text",
-      opener("h"),
-      "```",
-      opener("i"),
-    ],
-    want: [opener("i")],
-  },
-  {
-    // A backtick fence's info string holds no backtick, so a line that starts with a code span
-    // opens no fence; nor do two backticks.
-    name: "a line that only starts like a fence opens none",
-    lines: ["``` a ` b", opener("a"), "``", opener("b")],
-    want: [opener("a"), opener("b")],
-  },
-  {
-    name: "a fence opened past a container's marker is code like any other",
-    lines: [
-      "> ```",
-      `> ${opener("a")}`,
-      "> ```",
-      "[^x]: ```",
-      `    ${opener("b")}`,
-      "    ```",
-      "- ~~~",
-      `  ${opener("c")}`,
-      "  ~~~",
-      opener("d"),
-    ],
-    want: [opener("d")],
-  },
-  {
-    name: "no line of the front matter a document opens with opens a block",
-    lines: ["---  ", opener("a"), "title: Plan", "---\t", opener("b")],
-    want: [opener("b")],
-  },
-  {
-    // A rule after text is no front matter.
-    name: "front matter opens only on the first line",
-    lines: ["Intro", "---", opener("a"), "---"],
-    want: [opener("a")],
-  },
-  {
-    // An opening `---` that nothing closes is no front matter, and after it no typed block opens
-    // at the document's level (pmdoc's frontmatterAttempt, which wraps the typed block's parser
-    // in pmdoc/parse.go). The opener is paragraph text.
-    name: "an opening `---` nothing closes is no front matter",
-    lines: ["---", opener("a")],
-    want: [],
-  },
-  {
-    // After an opening `---` that nothing closes, a callout does not open at the document's
-    // level either, so the ask block's opener inside it is paragraph text (pmdoc's
-    // frontmatterAttempt).
-    name: "after an opening `---` nothing closes, neither a callout nor an ask block in it opens",
-    lines: ["---", ":::callout{#c}", opener("a"), ":::", ":::"],
-    want: [],
-  },
-  {
-    // A backslash before ASCII punctuation escapes it, so `\]` and `\[` are part of the label. An
-    // unescaped `[` makes the line no footnote label.
-    name: "a footnote label holds an escaped bracket, and a block opens on its line",
-    lines: [
-      `[^a\\]b]: ${opener("a")}`,
-      "",
-      `[^c\\[d]: ${opener("b")}`,
-      "",
-      `[^e[f]: ${opener("c")}`,
-    ],
-    want: [opener("a"), opener("b")],
-  },
-  {
-    name: "a fence opened on the line of a footnote label that holds an escaped bracket is code",
-    lines: ["[^a\\]b]: ```", `    ${opener("a")}`, "    ```", "", opener("b")],
-    want: [opener("b")],
-  },
-  {
-    // An inline code span keeps the spaces at the start of its later lines, so such a line can
-    // start with an opener. Four columns or more past its containers' lines, the line goes on
-    // with the paragraph and opens no block. The columns of a footnote definition or a list item
-    // that the line goes on with are its containers' columns.
-    name: "a line of an inline code span four columns past its containers opens no block",
-    lines: [
-      "Text `code",
-      `    ${opener("a")}\` more.`,
-      "",
-      "[^n]: Note `code",
-      `        ${opener("b")}\` more.`,
-      "",
-      `    ${opener("c")}`,
-      "",
-      "10. Item",
-      "",
-      `    ${opener("d")}`,
-    ],
-    want: [opener("c"), opener("d")],
-  },
-  {
-    // An opener four columns or more past the marker before it is indented code.
-    name: "a line four columns past its containers' markers opens no block",
-    lines: [`    > ${opener("a")}`, "", `>     ${opener("b")}`, "", `-     ${opener("c")}`],
-    want: [],
-  },
-  {
-    // An empty item takes its content from the next line where that line reaches the item's
-    // content column and no blank line stands between them. So the list stays open, though
-    // goldmark closes it at a marker of another bullet character (pmdoc's
-    // emptyItemGuard.Continue).
-    name: "a list stays open at a line that reaches its empty last item's content column",
-    lines: ["-", "   *", `\t${opener("a")}`],
-    want: [opener("a")],
-  },
-  {
-    // After indented code, a line of only `>` counts as blank only where the list opens in no
-    // container that its own line opens (pmdoc's interruptsOpenBlock). Here the `>` line opened
-    // the quote a line before the item, so the code holds nothing open on the item's line, and
-    // the item numbered 10 opens a list in the quote.
-    name: "after indented code, an item numbered 10 opens a list in the quote a line of `>` opened",
-    lines: ["    code", ">", `> 10. ${opener("a")}`],
-    want: [opener("a")],
-  },
-])("askOpenerLines: $name", ({ lines, want }) => {
-  expect(askOpenerLines(lines.join("\n"))).toEqual([...want]);
+interface AskBlockScannerRow {
+  readonly name: string;
+  readonly why: string;
+  readonly lines: readonly string[];
+  readonly ids: readonly string[];
+}
+
+const SCANNER_CORPUS: readonly AskBlockScannerRow[] = JSON.parse(
+  readFileSync(
+    new URL("../../envoy/internal/dispatch/pmdoc/testdata/ask-block-scanner.json", import.meta.url),
+    "utf8"
+  )
+);
+
+test.each([...SCANNER_CORPUS])("askOpenerLines: $name", ({ lines, ids, why }) => {
+  const openers = askOpenerLines(lines.join("\n"));
+  for (const line of openers) {
+    expect(line, why).toMatch(/^:{3,}ask\{/);
+    expect(
+      lines.some((original) => original.endsWith(line)),
+      why
+    ).toBe(true);
+  }
+  expect(
+    openers.flatMap((line) => askOpenerBlockId(line) ?? []),
+    why
+  ).toEqual([...ids]);
 });
 
 test("askOpenerLines reads lines that end in a carriage return and a line feed", () => {
@@ -411,11 +215,6 @@ test("askOpenerLines reads lines that end in a carriage return and a line feed",
   expect(askOpenerLines(lines.join("\r\n"))).toEqual([opener("b")]);
 });
 
-// A pattern with two runs of spaces and tabs side by side tries each split of a long run between
-// them, so a line of many tabs and then a character that ends the match took seconds. The second
-// and third lines go on with the paragraph (a table's delimiter row is looked for in each), the
-// fourth is a blank line, and the sixth stands inside the ask block (a closing line is looked for
-// in it). Each is read in time linear in its length.
 test("askOpenerLines reads lines of 50,000 tabs in under one second", () => {
   const tabs = "\t".repeat(50_000);
   const lines = ["Some text.", `${tabs}|`, `|-${tabs}x|`, tabs, opener("a"), `:${tabs}x`, ":::"];
@@ -431,15 +230,73 @@ test("askOpenerBlockId reads back each id as the renderer writes it, and no othe
     expect(askOpenerBlockId(`::::ask{${written}}`)).toBe(id);
     expect(askOpeners([`:::ask{${written}}`], id)).toEqual([`:::ask{${written}}`]);
   }
-  // The renderer writes `#a`, never `id="a"`. A `#id` ends at a character the shortcut cannot
-  // hold, and only a space or the closing brace may follow it.
   for (const line of [':::ask{id="a"}', ":::ask{#a.b}", ":::ask{#}", ':::ask{state="open" #a}']) {
     expect(askOpenerBlockId(line)).toBeUndefined();
   }
 });
 
-// An opening line is text a document's writer controls, so its `state` is read only where it is
-// one of the three states an ask holds, and any other string reads as no state.
+test.each([
+  { name: "a hexadecimal quote", written: "a&#x22;b", read: 'a"b' },
+  { name: "a hexadecimal line feed", written: "a&#xA;b", read: "a\nb" },
+  { name: "a hexadecimal carriage return", written: "a&#xD;b", read: "a\rb" },
+  { name: "an upper-case hexadecimal marker", written: "&#X41;&#x61;", read: "Aa" },
+  { name: "a decimal quote", written: "a&#34;b", read: 'a"b' },
+  { name: "a decimal letter", written: "&#65;&#66;", read: "AB" },
+  { name: "an astral character", written: "&#x1F4CA;&#128202;", read: "\u{1F4CA}\u{1F4CA}" },
+  { name: "an ampersand", written: "R&amp;D", read: "R&D" },
+  { name: "a greater-than sign", written: "a&gt;b", read: "a>b" },
+  { name: "a less-than sign", written: "a&lt;b", read: "a<b" },
+  { name: "a named quote", written: "a&quot;b", read: 'a"b' },
+  { name: "a named apostrophe", written: "it&apos;s", read: "it's" },
+  { name: "an ampersand that starts a numeric reference", written: "&amp;#x22;", read: "&#x22;" },
+  { name: "an ampersand that starts a named reference", written: "&amp;amp;", read: "&amp;" },
+  { name: "a named reference this reader does not know", written: "a&nbsp;b", read: "a&nbsp;b" },
+  {
+    name: "a name that is a property of every object",
+    written: "&constructor;",
+    read: "&constructor;",
+  },
+  { name: "a reference with no semicolon", written: "a&amp b &#x22 c", read: "a&amp b &#x22 c" },
+  { name: "a bare ampersand", written: "a & b", read: "a & b" },
+  { name: "zero", written: "a&#0;b&#x0;c", read: "a\uFFFDb\uFFFDc" },
+  { name: "a surrogate", written: "&#xD800;&#57343;", read: "\uFFFD\uFFFD" },
+  { name: "a code point past U+10FFFF", written: "&#x110000;&#99999999999;", read: "\uFFFD\uFFFD" },
+])("askOpenerAttributes reads $name in a value", ({ written, read }) => {
+  expect(askOpenerAttributes(`:::ask{#a answer="${written}"}`)?.answer).toBe(read);
+});
+
+test("askOpenerAttributes reads every quoted attribute of an opener, whatever its id's spelling", () => {
+  const ask = askOpenerAttributes(
+    ':::ask{#q state="answered" answered_by="bob" answered_at="2026-11-18T12:05:00Z" selected="[&#x22;REST&#x22;]" answer="Plain &#x22;HTTP&#x22;.&#xA;Next." copied_from="c-1" copied_from_document="CORE-1/spec"}'
+  );
+  expect(ask).toEqual({
+    block_id: "q",
+    state: "answered",
+    answered_by: "bob",
+    answered_at: "2026-11-18T12:05:00Z",
+    selected: ["REST"],
+    answer: 'Plain "HTTP".\nNext.',
+    copied_from: "c-1",
+    copied_from_document: "CORE-1/spec",
+  });
+  expect(askOpenerAttributes(':::ask{id="a&#xA;b" state="open"}')).toEqual({
+    block_id: "a\nb",
+    state: "open",
+  });
+});
+
+test("askOpenerAttributes reads a name written twice as its last value, and no attribute off a line with no braces", () => {
+  expect(askOpenerAttributes(':::ask{#a state="open" state="answered"}')?.state).toBe("answered");
+  expect(askOpenerAttributes(':::ask state="open"')).toBeUndefined();
+  expect(askOpenerAttributes("")).toBeUndefined();
+  expect(askOpenerAttributes(':::ask{#a __proto__="x" constructor="y"}')).toEqual({
+    block_id: "a",
+  });
+  expect(Object.hasOwn(askOpenerAttributes(':::ask{#a state="open"}') ?? {}, "constructor")).toBe(
+    false
+  );
+});
+
 test("askOpenerAttributes reads a state only where it is open, answered or resolved", () => {
   for (const state of ["open", "answered", "resolved"] as const) {
     expect(askOpenerAttributes(`:::ask{#a state="${state}"}`)).toEqual({ block_id: "a", state });

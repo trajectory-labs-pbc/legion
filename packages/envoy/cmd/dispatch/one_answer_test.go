@@ -1,11 +1,5 @@
 //go:build basebuild
 
-// The basebuild tag, and how a test of it is run: store_census_test.go. This file's tests read the
-// base release the Verification document's preamble builds once per head (baseRelease), and are
-// run as
-//
-//	go test -tags basebuild -timeout 30m ./cmd/dispatch -run '^TestAnAnswerIsHeldOnceOnTheAskNode$' -count=1 -v
-
 package main
 
 import (
@@ -13,12 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"go/ast"
-	"go/parser"
-	"go/token"
 	"net/http"
-	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -31,32 +20,21 @@ import (
 
 	"github.com/sjawhar/envoy/internal/cmdtest"
 	"github.com/sjawhar/envoy/internal/dispatch/asks"
+	askrows "github.com/sjawhar/envoy/internal/dispatch/asks/rows"
 	"github.com/sjawhar/envoy/internal/dispatch/docs/docstest"
 	"github.com/sjawhar/envoy/internal/dispatch/graphstore"
 	"github.com/sjawhar/envoy/internal/dispatch/model"
 	"github.com/sjawhar/envoy/internal/dispatch/pmdoc"
 	"github.com/sjawhar/envoy/internal/dispatch/store/storetest"
+	"github.com/sjawhar/envoy/internal/testwait"
 )
 
-// storedAskAttributes are the seven server-owned attributes of an ask block a version can store:
-// the eighth, invalid, never reaches stored bytes (pmdoc's typedAttributeValues).
-var storedAskAttributes = []string{"state", "answered_by", "answered_at", "selected", "answer", "copied_from", "copied_from_document"}
-
-// answerAttributes are the four of them that hold an answer: who and when, the selection and the
-// words.
 var answerAttributes = []string{"answered_by", "answered_at", "selected", "answer"}
 
-// answerWordAttributes are the two of those that hold the answer itself, the selection and the
-// words, which no version written on a fleet of one build holds (R5).
 var answerWordAttributes = []string{"selected", "answer"}
 
-// oneAnswerSettleDelay is how long the processes here wait after an edit before they settle it:
-// long enough that the pending settlement an answer arms on a copy's document is there to read
-// once the answer has answered, short enough that waiting it out costs the run nothing.
 const oneAnswerSettleDelay = 300 * time.Millisecond
 
-// announcedBaseCommit waits for the base release serving the database alone to announce its build
-// and answers the commit it announced, which is not this head's stamp.
 func announcedBaseCommit(t *testing.T, ctx context.Context, database *pgx.Conn) string {
 	t.Helper()
 	var commit string
@@ -76,14 +54,12 @@ func announcedBaseCommit(t *testing.T, ctx context.Context, database *pgx.Conn) 
 	return commit
 }
 
-// stopProcess stops p in order (SIGTERM) and waits for it to exit.
 func stopProcess(t *testing.T, p *dispatchProcess) {
 	t.Helper()
 	p.Terminate(t)
 	p.WaitExit(t, "SIGTERM")
 }
 
-// readJSON reads path from p as the test's person and decodes it into into.
 func readJSON(t *testing.T, p *dispatchProcess, path string, into any) {
 	t.Helper()
 	answer := p.call(t, http.MethodGet, path, "", http.StatusOK)
@@ -92,7 +68,6 @@ func readJSON(t *testing.T, p *dispatchProcess, path string, into any) {
 	}
 }
 
-// encodeJSON is value as a request body.
 func encodeJSON(t *testing.T, value any) string {
 	t.Helper()
 	body, err := json.Marshal(value)
@@ -102,8 +77,6 @@ func encodeJSON(t *testing.T, value any) string {
 	return string(body)
 }
 
-// blockAskOf waits for the ask settlement indexed from the ask block blockID of the issue's
-// documents, and answers its id.
 func blockAskOf(t *testing.T, p *dispatchProcess, issueKey, blockID string) string {
 	t.Helper()
 	deadline := time.Now().Add(30 * time.Second)
@@ -125,11 +98,9 @@ func blockAskOf(t *testing.T, p *dispatchProcess, issueKey, blockID string) stri
 	}
 }
 
-// openTab opens a browser's tab on the document, signed in as the test's person, and waits for the
-// room to send it a document holding holding.
 func openTab(t *testing.T, p *dispatchProcess, artifactID, holding string) *docstest.Peer {
 	t.Helper()
-	tab := docstest.Dial(t, p.documentURL(artifactID), http.Header{"X-Dispatch-User": []string{dispatchTestLogin}}, artifactID, crdt.New())
+	tab := dialTab(t, p, artifactID)
 	deadline := time.Now().Add(10 * time.Second)
 	for !strings.Contains(markdown(tab), holding) {
 		if time.Now().After(deadline) {
@@ -141,8 +112,15 @@ func openTab(t *testing.T, p *dispatchProcess, artifactID, holding string) *docs
 	return tab
 }
 
-// editAsBrowser opens a browser's tab on the document (openTab) and makes change on its tree in one
-// transaction, which the tab sends the room as a browser's own update: a write no route refuses.
+func dialTab(t *testing.T, p *dispatchProcess, artifactID string) *docstest.Peer {
+	t.Helper()
+	tab := docstest.Dial(t, p.documentURL(artifactID), http.Header{"X-Dispatch-User": []string{dispatchTestLogin}}, artifactID, crdt.New())
+	if _, err := tab.AwaitAuthentication(t, strconv.Itoa(pmdoc.SchemaVersion())); err != nil {
+		t.Fatalf("authenticate the browser tab: %v", err)
+	}
+	return tab
+}
+
 func editAsBrowser(t *testing.T, p *dispatchProcess, artifactID, holding string, change func(*pmdoc.Node) error) {
 	t.Helper()
 	editor := openTab(t, p, artifactID, holding)
@@ -163,39 +141,41 @@ func editAsBrowser(t *testing.T, p *dispatchProcess, artifactID, holding string,
 	}
 }
 
-// settledDocument closes every live document of the process, which settles what each owes, and
-// waits until the document owes no settlement. A document that still owes one after 30s fails the
-// test with each line of the process's output that names it.
 func settledDocument(t *testing.T, ctx context.Context, p *dispatchProcess, database *pgx.Conn, artifactID string) {
 	t.Helper()
-	deadline := time.Now().Add(30 * time.Second)
-	for {
-		time.Sleep(2 * oneAnswerSettleDelay)
-		p.call(t, http.MethodPost, "/api/v1/artifacts/_test/quiesce", "", http.StatusOK)
+	owed := func() bool {
 		var owed bool
 		if err := database.QueryRow(ctx, `select exists (select 1 from doc_settlements_pending where artifact_id = $1::uuid)`, artifactID).Scan(&owed); err != nil {
 			t.Fatalf("read whether %s owes a settlement: %v", artifactID, err)
 		}
-		if !owed {
-			return
-		}
-		if time.Now().After(deadline) {
-			var named []string
-			for line := range strings.SplitSeq(p.Output.String(), "\n") {
-				if strings.Contains(line, artifactID) {
-					named = append(named, line)
-				}
-			}
-			t.Fatalf("%s still owes a settlement after 30s; the process's output names it in:\n%s", artifactID, strings.Join(named, "\n"))
-		}
+		return owed
 	}
+	p.call(t, http.MethodPost, "/api/v1/artifacts/_test/quiesce", "", http.StatusOK)
+	if !owed() {
+		return
+	}
+	dialTab(t, p, artifactID).Close()
+	testwait.Until(t, "the settlement "+artifactID+" owes to commit", func() (withOutput[bool], bool) {
+		held := owed()
+		return readWith(held, linesNaming{output: p.Output, holding: artifactID}), !held
+	})
 }
 
-// settledOnTheNextLoad settles a document an issue's close or reopen left owing a settlement,
-// which neither arms: the room's next load, a timer or the resumption runs it
-// (docs.MarkReopenOwedAskDocuments, onLoadDocument). Every room is closed first, so the tab a
-// browser opens on the document, holding holding, is that next load, and the test waits for the
-// settlement it arms (settledDocument).
+type linesNaming struct {
+	output  fmt.Stringer
+	holding string
+}
+
+func (l linesNaming) String() string {
+	var named []string
+	for line := range strings.SplitSeq(l.output.String(), "\n") {
+		if strings.Contains(line, l.holding) {
+			named = append(named, line)
+		}
+	}
+	return strings.Join(named, "\n")
+}
+
 func settledOnTheNextLoad(t *testing.T, ctx context.Context, p *dispatchProcess, database *pgx.Conn, artifactID, holding string) {
 	t.Helper()
 	p.call(t, http.MethodPost, "/api/v1/artifacts/_test/quiesce", "", http.StatusOK)
@@ -203,8 +183,6 @@ func settledOnTheNextLoad(t *testing.T, ctx context.Context, p *dispatchProcess,
 	settledDocument(t, ctx, p, database, artifactID)
 }
 
-// latestMarkdown is the newest version of the document, its number and its stored text, as the
-// process's API reads them (GET /api/v1/artifacts/{id} and its version route).
 func latestMarkdown(t *testing.T, p *dispatchProcess, artifactID string) (int, string) {
 	t.Helper()
 	var artifact struct {
@@ -224,8 +202,6 @@ func latestMarkdown(t *testing.T, p *dispatchProcess, artifactID string) (int, s
 	return number, version.Markdown
 }
 
-// liveAskAttributesOf is what each ask block of the document holds in the process's live tree, by
-// block id (GET /api/v1/artifacts/{id}/_test/ask-attributes, docs' AskBlockAttributes).
 func liveAskAttributesOf(t *testing.T, p *dispatchProcess, artifactID string) map[string]map[string]any {
 	t.Helper()
 	var live struct {
@@ -235,7 +211,6 @@ func liveAskAttributesOf(t *testing.T, p *dispatchProcess, artifactID string) ma
 	return live.Blocks
 }
 
-// storedAskBlock is the ask block blockID of markdown, a stored version, as this build reads it.
 func storedAskBlock(t *testing.T, markdown, blockID string) *pmdoc.Node {
 	t.Helper()
 	tree, err := pmdoc.ParseRendering(markdown)
@@ -244,7 +219,7 @@ func storedAskBlock(t *testing.T, markdown, blockID string) *pmdoc.Node {
 	}
 	var found *pmdoc.Node
 	pmdoc.Walk(tree, func(node *pmdoc.Node) bool {
-		if id, _ := node.Attrs[pmdoc.BlockIDAttr].(string); node.Type == "ask" && id == blockID {
+		if node.Type == "ask" && node.ID() == blockID {
 			found = node
 		}
 		return found == nil
@@ -255,8 +230,6 @@ func storedAskBlock(t *testing.T, markdown, blockID string) *pmdoc.Node {
 	return found
 }
 
-// documentApproval is the approval GET /api/v1/artifacts/{id} answers, the read the daemon's design
-// gate makes (HTTPClient.Approval).
 type documentApproval struct {
 	State         string `json:"state"`
 	Version       *int   `json:"version"`
@@ -264,7 +237,6 @@ type documentApproval struct {
 	Reason        string `json:"reason"`
 }
 
-// approvedLatest reports whether the approval stands at the document's latest version.
 func (a documentApproval) approvedLatest() bool {
 	return a.State == "approved" && a.Version != nil && *a.Version == a.LatestVersion
 }
@@ -278,8 +250,6 @@ func approvalOf(t *testing.T, p *dispatchProcess, artifactID string) documentApp
 	return artifact.Approval
 }
 
-// approvalState is what an approval reads as, the state at the version it names against the
-// document's latest version, for two reads to be compared and a failure to print.
 func approvalState(a documentApproval) string {
 	version := "none"
 	if a.Version != nil {
@@ -288,14 +258,12 @@ func approvalState(a documentApproval) string {
 	return fmt.Sprintf("%s at version %s of %d", a.State, version, a.LatestVersion)
 }
 
-// answerAsk answers the ask as the test's person through the answer route and answers the body.
 func answerAsk(t *testing.T, p *dispatchProcess, askID, selected, text string) []byte {
 	t.Helper()
 	return p.call(t, http.MethodPost, "/api/v1/asks/"+askID+"/answer",
 		encodeJSON(t, map[string]any{"selected": []string{selected}, "text": text, "expected_edited_at": nil}), http.StatusOK)
 }
 
-// answeredEvent is the newest ask.answered of the ask.
 func answeredEvent(t *testing.T, ctx context.Context, database *pgx.Conn, askID string) int64 {
 	t.Helper()
 	var event int64
@@ -305,8 +273,6 @@ func answeredEvent(t *testing.T, ctx context.Context, database *pgx.Conn, askID 
 	return event
 }
 
-// askNodeHolds is what the node of the ask holds now of the answer: each kind asks.Settle states,
-// the newest tuple of each value and each far end of each relation that still asserts.
 func askNodeHolds(t *testing.T, ctx context.Context, database *pgx.Conn, askID string) map[string]graphstore.Tuple {
 	t.Helper()
 	rows, err := database.Query(ctx, `
@@ -316,7 +282,7 @@ func askNodeHolds(t *testing.T, ctx context.Context, database *pgx.Conn, askID s
 			from graph_tuples where from_kind = 'ask' and from_id = $1 and kind = any($2)
 			order by kind, case when to_kind = 'value' then '' else to_id end, seq desc) newest
 		where asserted
-	`, askID, append(asks.AnswerKinds(), "invalid"))
+	`, askID, append(askrows.AnswerKinds(), "invalid"))
 	if err != nil {
 		t.Fatalf("read the node of ask %s: %v", askID, err)
 	}
@@ -332,8 +298,6 @@ func askNodeHolds(t *testing.T, ctx context.Context, database *pgx.Conn, askID s
 	return held
 }
 
-// insertAskBlock has the test's agent append an ask block to the document, an edit the document
-// versions at once, and waits for the settlement that indexes it; it answers the ask's id.
 func insertAskBlock(t *testing.T, p *dispatchProcess, issueKey, artifactID, blockID, question string) string {
 	t.Helper()
 	block := ":::ask{#" + blockID + " urgency=\"med\" multiple=\"false\"}\n" + question + "\n\n- Ship: Now.\n- Hold: Later.\n:::\n"
@@ -342,18 +306,14 @@ func insertAskBlock(t *testing.T, p *dispatchProcess, issueKey, artifactID, bloc
 	return blockAskOf(t, p, issueKey, blockID)
 }
 
-// oneAnswerSpec is the fixture spec: prose, the ask a person answers, and the ask the second
-// document copies.
 const oneAnswerSpec = "# One answer\n\nThe service ships behind a flag.\n\n" +
 	":::ask{#own urgency=\"high\" multiple=\"false\"}\nShip the flag first?\n\n- Ship: Now.\n- Hold: Later.\n:::\n\n" +
 	":::ask{#source urgency=\"low\" multiple=\"false\"}\nWhich region goes first?\n\n- East: The quiet one.\n- West: The busy one.\n:::\n"
 
-// opensBlock reports whether line, the opening line of an ask block, opens the block blockID.
 func opensBlock(line, blockID string) bool {
 	return strings.Contains(line, "{#"+blockID+" ") || strings.Contains(line, "{#"+blockID+"}")
 }
 
-// blockOpener is the opening line of the ask block blockID in markdown, or "".
 func blockOpener(markdown, blockID string) string {
 	for _, opener := range askOpener.FindAllString(markdown, -1) {
 		if opensBlock(opener, blockID) {
@@ -363,10 +323,6 @@ func blockOpener(markdown, blockID string) string {
 	return ""
 }
 
-// withoutBlockAttributes is markdown with the attributes names taken off the opening line of the
-// ask block blockID, and every other byte as it is: what two versions hold in common once the one
-// change they may differ by, those attributes of that block, is taken out of each. A value holds
-// no raw quote, which the renderer writes as a reference.
 func withoutBlockAttributes(markdown, blockID string, names ...string) string {
 	attribute := regexp.MustCompile(` (` + strings.Join(names, "|") + `)="[^"]*"`)
 	return askOpener.ReplaceAllStringFunc(markdown, func(line string) string {
@@ -377,9 +333,6 @@ func withoutBlockAttributes(markdown, blockID string, names ...string) string {
 	})
 }
 
-// requireOnlyChange fails t unless after, the document's version number, is the one version after
-// before, the version beforeNumber, and differs from it only in the attributes names of the ask
-// block blockID.
 func requireOnlyChange(t *testing.T, what string, beforeNumber int, before string, number int, after, blockID string, names ...string) {
 	t.Helper()
 	if number != beforeNumber+1 {
@@ -391,20 +344,16 @@ func requireOnlyChange(t *testing.T, what string, beforeNumber int, before strin
 	}
 }
 
-// requireNoAnswerOnBlock fails t, printing each it finds, where the ask block blockID of markdown,
-// the stored version number, holds the answer's words or its selection.
 func requireNoAnswerOnBlock(t *testing.T, what string, number int, markdown, blockID string) {
 	t.Helper()
 	block := storedAskBlock(t, markdown, blockID)
 	for _, name := range answerWordAttributes {
-		if value, held := block.Attrs[name]; held {
+		if value, held := block.Attrs.Block[name]; held {
 			t.Errorf("%s: the version %d holds %s=%s on the block %s, want no answer and no selection", what, number, name, mustJSON(t, value), blockID)
 		}
 	}
 }
 
-// requireNoAnswerInTheLiveTree fails t, printing each it finds, where the ask block blockID of the
-// process's live tree of the document holds the answer's words or its selection.
 func requireNoAnswerInTheLiveTree(t *testing.T, what string, p *dispatchProcess, artifactID, blockID string) {
 	t.Helper()
 	live := liveAskAttributesOf(t, p, artifactID)[blockID]
@@ -415,8 +364,6 @@ func requireNoAnswerInTheLiveTree(t *testing.T, what string, p *dispatchProcess,
 	}
 }
 
-// requireCarried fails t unless the document reads approved at number, its latest version, by a
-// review Dispatch carried there from the approval the person gave of the version approved.
 func requireCarried(t *testing.T, what string, p *dispatchProcess, artifactID string, number, approved int) {
 	t.Helper()
 	approval, carried := approvalOf(t, p, artifactID), newestReviewOf(t, p, artifactID)
@@ -427,20 +374,6 @@ func requireCarried(t *testing.T, what string, p *dispatchProcess, artifactID st
 	}
 }
 
-// requireAnswerHeldOnce is the check's case over one open ask of a document on a fleet of one
-// build: a person approves the document at its latest version and answers the ask through the
-// answer route. The answer is on the ask's node, each fact under the ask.answered that caused it,
-// and on the asks row. The version the answer wrote is the one after the version before, and
-// differs from it only in the block's state, answered_by and answered_at, each as the node holds
-// it (requireKeptForm), which R5 keeps for one release. The block holds no answer and no
-// selection, in that version and in the live tree. The approval is carried to that version, and
-// the answer reports no superseded approval.
-//
-// releaseBeforeOpen names the other open ask blocks of a document the base release wrote, whose
-// opener holds the state="open" that release wrote and no write of this build has taken off yet.
-// The answer's version is then the document's first accepted write on this build, which takes
-// that state off each of them as R5 has it, so each must hold state="open" before and no state
-// after, and that is the one other difference the comparison allows.
 func requireAnswerHeldOnce(t *testing.T, ctx context.Context, p *dispatchProcess, database *pgx.Conn, artifactID, askID, blockID, what string, releaseBeforeOpen ...string) {
 	t.Helper()
 	settledDocument(t, ctx, p, database, artifactID)
@@ -498,7 +431,7 @@ func requireAnswerHeldOnce(t *testing.T, ctx context.Context, p *dispatchProcess
 		if opener := blockOpener(before, open); !strings.Contains(opener, ` state="open"`) {
 			t.Errorf("%s: before the answer the block %s opens %q, want the state=\"open\" the base release wrote", what, open, opener)
 		}
-		if state, held := storedAskBlock(t, after, open).Attrs["state"]; held {
+		if state, held := storedAskBlock(t, after, open).Attrs.Block["state"]; held {
 			t.Errorf("%s: the version %d the answer wrote holds state=%s on the open ask block %s, want none (R5's first write on this build)",
 				what, afterNumber, mustJSON(t, state), open)
 		}
@@ -515,36 +448,20 @@ func requireAnswerHeldOnce(t *testing.T, ctx context.Context, p *dispatchProcess
 	t.Logf("%s: the answer wrote version %d, whose block opens %q, and the document reads %s", what, afterNumber, blockOpener(after, blockID), approvalState(approvalOf(t, p, artifactID)))
 }
 
-// A person's answer is held once, on the ask's node (c-one-answer). The test registers no other
-// build, so processes.Live shows the whole fleet on this build: the answer route appends the
-// answer to the ask's node, the asks row is its projection, and the version the answer writes
-// changes only the block's state, answered_by and answered_at, which R5 keeps for one release,
-// and carries an approval. While a process of the base release is registered, the roll window
-// keeps the eight attributes of the block in step with the asks row; once it is gone the helper
-// writes nothing. A block the browser's room writes, which fails the strict read and claims an
-// answer, puts none on the node and none in the stored version. A resolve and a decline each write
-// one version changing only the block's state. An issue's close and reopen each write one version
-// of each document, changing only its open ask's state; the close withdraws an approval request
-// and leaves an approval stale, and the reopen restores the request with the person and carries
-// the approval back. A copy is one copied_from tuple and no attribute on any node; its stored block
-// keeps its provenance, which the text route takes off, and it settles again once its source is
-// answered. The whole case holds again over asks the base release wrote and this head's boot step
-// carried forward. Last, the source of docs and pmdoc declares neither deleted writer.
 func TestAnAnswerIsHeldOnceOnTheAskNode(t *testing.T) {
 	ctx := context.Background()
 	databaseURL := storetest.Empty(t)
 	base := baseRelease(t)
-	head := cmdtest.BuildStamped(t, "envoy-dispatch", headBuildStamp)
+	head := cmdtest.BuildStamped(t, "envoy-dispatch", headBuildStamp, serverTag)
 	database, err := pgx.Connect(ctx, databaseURL)
 	if err != nil {
 		t.Fatalf("connect to the run's database: %v", err)
 	}
 	defer database.Close(ctx)
 
-	// The base release writes two asks before the upgrade, and the test captures them.
 	previous := startDispatchProcessWith(t, databaseURL, dispatchOptions{Binary: base, SigningKey: previousBuildSigningKey, SettleDelay: oneAnswerSettleDelay})
 	previous.waitHealthy(t)
-	baseCommit := announcedBaseCommit(t, ctx, database)
+	announcedBaseCommit(t, ctx, database)
 	previous.call(t, http.MethodPost, "/api/v1/projects", `{"key":"ONE","name":"One answer"}`, http.StatusCreated)
 	carriedIssue, carriedSpec := createCensusIssue(t, previous, "ONE", "Asks the base release wrote",
 		"# Carried\n\n:::ask{#carried urgency=\"med\" multiple=\"false\"}\nCarry the ask forward?\n\n- Ship: Now.\n- Hold: Later.\n:::\n\n"+carriedSourceBlock)
@@ -563,7 +480,6 @@ func TestAnAnswerIsHeldOnceOnTheAskNode(t *testing.T) {
 	t.Logf("captured before the upgrade: asks %v, markdown:\n%s", captured, capturedMarkdown)
 	stopProcess(t, previous)
 
-	// This head alone: the test registers no other build.
 	current := startDispatchProcessWith(t, databaseURL, dispatchOptions{Binary: head, SigningKey: previousBuildSigningKey, SettleDelay: oneAnswerSettleDelay})
 	current.waitHealthy(t)
 	var commits []string
@@ -574,13 +490,12 @@ func TestAnAnswerIsHeldOnceOnTheAskNode(t *testing.T) {
 		t.Fatalf("the live processes serve %v, want this head's build alone", commits)
 	}
 	issue, spec := createCensusIssue(t, current, "ONE", "One answer", oneAnswerSpec)
-	requireOneAnswerCase(t, ctx, current, database, databaseURL, baseCommit, oneAnswerCase{
+	requireOneAnswerCase(t, ctx, current, database, oneAnswerCase{
 		what: "the head's asks", issue: issue, spec: spec,
 		own: blockAskOf(t, current, issue, "own"), ownBlock: "own",
 		source: blockAskOf(t, current, issue, "source"), sourceBlock: "source", sourceMarkdown: oneAnswerSourceBlock,
 	})
 
-	// The whole case again over the asks the base release wrote, compared with the capture.
 	for id, want := range captured {
 		var question string
 		var marked bool
@@ -594,27 +509,19 @@ func TestAnAnswerIsHeldOnceOnTheAskNode(t *testing.T) {
 	if _, markdown := latestMarkdown(t, current, carriedSpec); markdown != capturedMarkdown {
 		t.Errorf("the carried document reads otherwise than the capture before the upgrade:\n%s\nwant:\n%s", markdown, capturedMarkdown)
 	}
-	requireOneAnswerCase(t, ctx, current, database, databaseURL, baseCommit, oneAnswerCase{
+	requireOneAnswerCase(t, ctx, current, database, oneAnswerCase{
 		what: "the asks the base release wrote", issue: carriedIssue, spec: carriedSpec,
 		own: carriedAsk, ownBlock: "carried",
 		source: carriedSource, sourceBlock: "carried-source", sourceMarkdown: carriedSourceBlock,
 		baseWritten: true,
 	})
-
-	scanForTheDeletedWriters(t)
 }
 
-// oneAnswerSourceBlock and carriedSourceBlock are the asks the copy steps copy, the head's and the
-// base release's; each offers East, which the case answers.
 const (
 	oneAnswerSourceBlock = ":::ask{#source urgency=\"low\" multiple=\"false\"}\nWhich region goes first?\n\n- East: The quiet one.\n- West: The busy one.\n:::\n"
 	carriedSourceBlock   = ":::ask{#carried-source urgency=\"low\" multiple=\"false\"}\nWhich team carries it first?\n\n- East: The quiet one.\n- West: The busy one.\n:::\n"
 )
 
-// oneAnswerCase is the issue and the asks requireOneAnswerCase runs the check's case over: own, an
-// open ask of the issue's spec under the block ownBlock, and source, another, under the block
-// sourceBlock, whose markdown, sourceMarkdown, a copy carries. baseWritten is whether the base
-// release wrote the spec, which this head has not written since.
 type oneAnswerCase struct {
 	what, issue, spec   string
 	own, ownBlock       string
@@ -623,7 +530,6 @@ type oneAnswerCase struct {
 	baseWritten         bool
 }
 
-// v2Ask is an ask as the /api/v2 reads answer it: its id, its state and its answer.
 type v2Ask struct {
 	ID     string `json:"id"`
 	State  string `json:"state"`
@@ -633,23 +539,8 @@ type v2Ask struct {
 	} `json:"answer"`
 }
 
-// requireV2ReadsOfTheAnswerReadTheNode holds the reads of /api/v2 that show an ask's answer or
-// pick asks by it to the ask's node (R3), as the reads of /api/v1 they succeed are held: the asks
-// of c's issue, its project's and one of its project's own documents. The spec's own ask, which
-// requireAnswerHeldOnce answered Ship, and an ask of a project document answered Ship here each
-// have their asks row written open and with no answer alone, as a process of the release before
-// writes a reopen before the decisions step's catch-up states it on the node, and a person's reply
-// puts the project document's ask on its agent's turn while the spec's own waits on the person.
-// Then GET /api/v2/asks/{id} and the lists of answered asks (GET /api/v2/asks, GET
-// /api/v2/issues/{key}/asks and GET /api/v2/artifacts/{id}/asks with state=answered) read each
-// answered with the node's answer, GET /api/v2/asks with state=answered counts neither as open
-// (waiting_on_human and waiting_on_agent are 0), and the reads of open asks (those lists with
-// state=open, GET /api/v2/issues/{key}'s open_asks and GET /api/v2/issues/{key}/decisions'
-// open_questions) leave it out. Each row is written back as it stood.
 func requireV2ReadsOfTheAnswerReadTheNode(t *testing.T, ctx context.Context, p *dispatchProcess, database *pgx.Conn, c oneAnswerCase) {
 	t.Helper()
-	// The block's id is the case's own: a block of one id on two documents of one owner is one
-	// ask and a copy of it, and both cases write a document of the project.
 	block := "v2-reads-" + c.ownBlock
 	document := censusProjectDocument(t, p, "ONE", c.issue+"-v2-reads.md",
 		"# The project's own\n\n:::ask{#"+block+" urgency=\"med\" multiple=\"false\"}\nShip the project's own document?\n\n- Ship: Now.\n- Hold: Later.\n:::\n")
@@ -689,11 +580,6 @@ func requireV2ReadsOfTheAnswerReadTheNode(t *testing.T, ctx context.Context, p *
 			t.Fatalf("%s: write the row of ask %s open alone: %v", c.what, askID, err)
 		}
 	}
-	// A person's reply to the project document's ask puts it on its agent's turn: its row reads
-	// open, so the reply records a turn (the comments route's replyTurn), and a person's reply hands
-	// the turn to the agent (askReplyTurn). The spec's own ask has no reply, so it waits on the
-	// person (waitingOnExpression's last arm). So a count of open asks by the row's state would count
-	// one ask under waiting_on_agent and the other under waiting_on_human.
 	var reply struct {
 		AskWaitingOn string `json:"ask_waiting_on"`
 	}
@@ -750,8 +636,6 @@ func requireV2ReadsOfTheAnswerReadTheNode(t *testing.T, ctx context.Context, p *
 		ask, found := find(answeredPage.Items, askID)
 		answered("GET "+answeredAsks, askID, ask, found)
 	}
-	// The counts beside that list: an open ask is counted by the state the list shows, its node's
-	// (R3), so both asks are answered there and neither count counts one.
 	if answeredPage.WaitingOnHuman != 0 || answeredPage.WaitingOnAgent != 0 {
 		t.Errorf("%s: GET %s counts waiting_on_human %d and waiting_on_agent %d, want both 0: the asks %s, on the person's turn, and %s, on its agent's, are answered on their nodes and open on their rows alone, and an open ask is counted by its node's state, not its row's",
 			c.what, answeredAsks, answeredPage.WaitingOnHuman, answeredPage.WaitingOnAgent, c.own, documentAsk)
@@ -798,26 +682,8 @@ func requireV2ReadsOfTheAnswerReadTheNode(t *testing.T, ctx context.Context, p *
 	t.Logf("%s: with the rows of asks %s and %s written open alone, every /api/v2 read of them reads their nodes", c.what, c.own, documentAsk)
 }
 
-// requireOneAnswerCase is the whole of c-one-answer over c, in the order its words give: the
-// answer held once (requireAnswerHeldOnce); while a process of the base release is registered, the
-// roll window keeping all eight attributes of a block answered meanwhile in step with its asks row;
-// once it is gone, an answer whose version holds the block's state, answered_by and answered_at and
-// no answer and no selection; a block the browser's room writes, which fails the strict read and
-// claims an answer, putting none on the node and none in the stored version; a resolve and a
-// decline, each one version changing only the block's state; the close and the reopen
-// (requireCloseAndReopen); and a copy of source on a second document, which is one copied_from
-// tuple and no attribute on any node, whose stored block keeps copied_from and copied_from_document
-// and whose text serves it without them, which names the spec through the source's parent tuple,
-// and which, once the source is answered, owes a settlement and settles again against that answer.
-// Beside its words, the reads of /api/v2 that show or pick asks by their answers read the node
-// (requireV2ReadsOfTheAnswerReadTheNode).
-func requireOneAnswerCase(t *testing.T, ctx context.Context, current *dispatchProcess, database *pgx.Conn, databaseURL, baseCommit string, c oneAnswerCase) {
+func requireOneAnswerCase(t *testing.T, ctx context.Context, current *dispatchProcess, database *pgx.Conn, c oneAnswerCase) {
 	t.Helper()
-	// In the repeat over the asks the base release wrote, the answer is the first accepted write of
-	// the spec on this build: the decisions step writes no version (DecisionStep: its backfill and
-	// its catch-up state what the release before wrote on the asks' nodes alone). So the answer's
-	// version also takes the state="open" the base release wrote off the source ask's block, which
-	// is still open (R5).
 	var releaseBeforeOpen []string
 	if c.baseWritten {
 		releaseBeforeOpen = []string{c.sourceBlock}
@@ -825,69 +691,18 @@ func requireOneAnswerCase(t *testing.T, ctx context.Context, current *dispatchPr
 	requireAnswerHeldOnce(t, ctx, current, database, c.spec, c.own, c.ownBlock, c.what, releaseBeforeOpen...)
 	requireV2ReadsOfTheAnswerReadTheNode(t, ctx, current, database, c)
 
-	// While a process of the base release is registered, the roll window keeps the eight attributes
-	// of a block answered meanwhile in step with its asks row, as the release before does.
-	roll := registerOtherBuild(t, ctx, databaseURL, baseCommit, headBuildStamp)
-	rolled := insertAskBlock(t, current, c.issue, c.spec, "roll", "Roll it out?")
-	answerAsk(t, current, rolled, "Ship", "Roll it out now.")
-	var rolledRow []byte
-	if err := database.QueryRow(ctx, `select answer from asks where id = $1::uuid`, rolled).Scan(&rolledRow); err != nil {
-		t.Fatalf("%s: read the rolled ask's row: %v", c.what, err)
-	}
-	var rolledAnswer struct {
-		User     string    `json:"user"`
-		Selected []string  `json:"selected"`
-		Text     *string   `json:"text"`
-		At       time.Time `json:"at"`
-	}
-	if err := json.Unmarshal(rolledRow, &rolledAnswer); err != nil || rolledAnswer.Text == nil {
-		t.Fatalf("%s: decode the rolled ask's answer %s: %v", c.what, rolledRow, err)
-	}
-	// The eight as the row and the node hold them: the block's own ask, so no copy of another
-	// document's, and one whose block reads, whose node holds no invalid reason.
-	inStep := map[string]any{
-		"state": "answered", "answered_by": rolledAnswer.User, "answered_at": asks.AnsweredAtValue(rolledAnswer.At),
-		"selected": rolledAnswer.Selected, "answer": *rolledAnswer.Text,
-	}
-	if invalid := askNodeHolds(t, ctx, database, rolled)["invalid"].ToID; invalid != "" {
-		inStep["invalid"] = invalid
-	}
-	rolledBlock := liveAskAttributesOf(t, current, c.spec)["roll"]
-	for _, name := range append(slices.Clone(storedAskAttributes), "invalid") {
-		want, wanted := inStep[name]
-		got, held := rolledBlock[name]
-		if held != wanted || (wanted && mustJSON(t, got) != mustJSON(t, want)) {
-			t.Errorf("%s: while two builds serve the block holds %s=%s (held %t), want %s (held %t), in step with the asks row",
-				c.what, name, mustJSON(t, got), held, mustJSON(t, want), wanted)
-		}
-	}
-	settledDocument(t, ctx, current, database, c.spec)
-	_, rolledMarkdown := latestMarkdown(t, current, c.spec)
-	requireBlockInStepWithRow(t, ctx, database, rolledMarkdown, "roll", c.spec, "")
-	t.Logf("%s: while a process of %s is registered the block reads %v in the live tree and opens %q in the stored version",
-		c.what, baseCommit, rolledBlock, blockOpener(rolledMarkdown, "roll"))
-	roll.stop()
-
-	// The process is gone, so the fleet is one build again and the helper writes nothing: the
-	// version the next answer writes holds that block's state, answered_by and answered_at and no
-	// answer and no selection.
 	last := insertAskBlock(t, current, c.issue, c.spec, "last", "One more question?")
 	settledDocument(t, ctx, current, database, c.spec)
 	lastNumber, lastBefore := latestMarkdown(t, current, c.spec)
 	answerAsk(t, current, last, "Hold", "Not yet.")
 	settledDocument(t, ctx, current, database, c.spec)
-	lastWhat := c.what + ": the answer once the fleet is one build again"
+	lastWhat := c.what + ": another answer"
 	number, markdown := latestMarkdown(t, current, c.spec)
 	requireOnlyChange(t, lastWhat, lastNumber, lastBefore, number, markdown, "last", "state", "answered_by", "answered_at")
 	requireKeptForm(t, ctx, database, fmt.Sprintf("%s: the version %d", lastWhat, number), markdown, keptBlock{block: "last", ask: last})
 	requireNoAnswerOnBlock(t, lastWhat, number, markdown, "last")
 	requireNoAnswerInTheLiveTree(t, lastWhat, current, c.spec, "last")
 
-	// The browser's room, which takes a document socket peer's update as a browser's own, takes an
-	// ask block that fails the strict read and claims an answer and an answerer: an agent's upload
-	// cannot plant the claim, since the agent boundary strips every server-owned attribute
-	// (asUploaded). Neither reaches the node, and the stored version settlement writes over the
-	// block holds nothing the browser wrote.
 	probe := insertAskBlock(t, current, c.issue, c.spec, "probe", "Probe the forgery?")
 	settledDocument(t, ctx, current, database, c.spec)
 	probeBefore, _ := latestMarkdown(t, current, c.spec)
@@ -897,10 +712,10 @@ func requireOneAnswerCase(t *testing.T, ctx context.Context, current *dispatchPr
 	}
 	editAsBrowser(t, current, c.spec, "Probe the forgery?", func(tree *pmdoc.Node) error {
 		for _, node := range tree.Children {
-			if id, _ := node.Attrs[pmdoc.BlockIDAttr].(string); node.Type == "ask" && id == "probe" {
+			if node.Type == "ask" && node.ID() == "probe" {
 				node.Children[0].Children = nil
 				for name, value := range claims {
-					node.Attrs[name] = value
+					node.Attrs.Block[name] = value
 				}
 				return nil
 			}
@@ -914,8 +729,6 @@ func requireOneAnswerCase(t *testing.T, ctx context.Context, current *dispatchPr
 			t.Errorf("%s: the forged block put %s %q on the probe ask's node", c.what, kind, tuple.ToID)
 		}
 	}
-	// The ask settlement opened for the block states no answer_state of its own until something
-	// settles one; either way it is no answer.
 	if state := probeHeld[graphstore.TupleAnswerState].ToID; (state != "" && state != asks.StateOpen) || probeHeld["invalid"].ToID == "" {
 		t.Errorf("%s: the probe ask's node holds answer_state %q and invalid %q, want it open and the reason its block fails the strict read", c.what, state, probeHeld["invalid"].ToID)
 	}
@@ -940,7 +753,7 @@ func requireOneAnswerCase(t *testing.T, ctx context.Context, current *dispatchPr
 	}
 	stored := storedAskBlock(t, probeMarkdown, "probe")
 	for _, name := range answerAttributes {
-		value, held := stored.Attrs[name]
+		value, held := stored.Attrs.Block[name]
 		switch {
 		case !held:
 		case mustJSON(t, value) == mustJSON(t, claims[name]):
@@ -950,13 +763,11 @@ func requireOneAnswerCase(t *testing.T, ctx context.Context, current *dispatchPr
 			t.Errorf("%s: the stored version %d holds %s=%s on the block probe, whose node holds no answer", c.what, probeNumber, name, mustJSON(t, value))
 		}
 	}
-	if state, held := stored.Attrs["state"]; held && state != probeHeld[graphstore.TupleAnswerState].ToID {
+	if state, held := stored.Attrs.Block["state"]; held && state != probeHeld[graphstore.TupleAnswerState].ToID {
 		t.Errorf("%s: the stored version %d holds state=%s on the block probe, want its node's %q or none", c.what, probeNumber, mustJSON(t, state), probeHeld[graphstore.TupleAnswerState].ToID)
 	}
 	t.Logf("%s: settlement wrote version %d over the browser's block, which opens %q", c.what, probeNumber, blockOpener(probeMarkdown, "probe"))
 
-	// A resolve and a decline each write one version, whose only change from the version before is
-	// the state of the ask's block, equal to its node's.
 	closings := []struct{ what, block, ask, route, body string }{
 		{what: "the resolve", block: "resolve-it", route: "resolve", body: `{"kind":"resolved","reason":"Settled in the thread."}`},
 		{what: "the decline", block: "decline-it", route: "decline", body: `{"note":"Not this release."}`},
@@ -972,7 +783,7 @@ func requireOneAnswerCase(t *testing.T, ctx context.Context, current *dispatchPr
 		number, markdown := latestMarkdown(t, current, c.spec)
 		what := c.what + ": " + closing.what
 		requireOnlyChange(t, what, beforeNumber, before, number, markdown, closing.block, "state")
-		state := storedAskBlock(t, markdown, closing.block).Attrs["state"]
+		state := storedAskBlock(t, markdown, closing.block).Attrs.Block["state"]
 		if nodeState := askNodeHolds(t, ctx, database, closing.ask)[graphstore.TupleAnswerState].ToID; nodeState == "" || nodeState == asks.StateOpen || state != nodeState {
 			t.Errorf("%s: the version %d holds state=%s on the block %s, want the state its node holds, %q, which is not open", what, number, mustJSON(t, state), closing.block, nodeState)
 		}
@@ -981,9 +792,6 @@ func requireOneAnswerCase(t *testing.T, ctx context.Context, current *dispatchPr
 
 	requireCloseAndReopen(t, ctx, current, database, c)
 
-	// A copy of the source ask on a second document - the same block id and the same wording, as
-	// a copy carries them - is one copied_from tuple at the source ask and no copied_from_document
-	// attribute on any node.
 	copyDocument := uploadedID(t, uploadDocument(t, current, c.issue, "copy.md", "# Copy\n\n"+c.sourceMarkdown))
 	settledDocument(t, ctx, current, database, copyDocument)
 	var copies int
@@ -1012,10 +820,6 @@ func requireOneAnswerCase(t *testing.T, ctx context.Context, current *dispatchPr
 	if documentTuples != 0 || documentNodes != 0 {
 		t.Errorf("%s: %d tuples and %d nodes hold a copied_from_document attribute, want none on any node", c.what, documentTuples, documentNodes)
 	}
-	// The copy's block in the stored version keeps copied_from and copied_from_document, as R5
-	// keeps them until the kept-for-one-release item stored-ask-state removes them, and the text
-	// route, read with `Dispatch-Asks: 1` as this build's CLI reads it, serves the block without
-	// them.
 	sourceAddress := "dispatch://" + c.issue + "/spec"
 	copied := keptBlock{block: c.sourceBlock, ask: c.source, copied: sourceAddress}
 	copyNumber, copyMarkdown := latestMarkdown(t, current, copyDocument)
@@ -1042,11 +846,6 @@ func requireOneAnswerCase(t *testing.T, ctx context.Context, current *dispatchPr
 		t.Errorf("%s: the source ask's part_of reaches %q, want the spec %q", c.what, sourceDocument, specKey)
 	}
 
-	// The source is answered: the copy's document owes a settlement, and once it has settled again
-	// its stored block holds the source's answer in the form R5 keeps, and the copy's entry in the
-	// asks member of the text an agent reads holds that answer, naming the source and its
-	// document, while the copy's opening line in that text holds none of the server-owned
-	// attributes.
 	answerAsk(t, current, c.source, "East", "East first.")
 	var owed bool
 	if err := database.QueryRow(ctx, `select exists (select 1 from doc_settlements_pending where artifact_id = $1::uuid)`, copyDocument).Scan(&owed); err != nil || !owed {
@@ -1077,9 +876,6 @@ func requireOneAnswerCase(t *testing.T, ctx context.Context, current *dispatchPr
 	}
 }
 
-// closeApprovedDocument and closeRequestedDocument are the two new documents the close and the
-// reopen run over, each holding one open ask: a person approves the first, and an agent asks the
-// person to approve the second.
 const (
 	closeApprovedDocument = "# Approved\n\nThe person approves this document.\n\n" +
 		":::ask{#approved-open urgency=\"med\" multiple=\"false\"}\nShip the approved one?\n\n- Ship: Now.\n- Hold: Later.\n:::\n"
@@ -1087,9 +883,6 @@ const (
 		":::ask{#requested-open urgency=\"med\" multiple=\"false\"}\nShip the requested one?\n\n- Ship: Now.\n- Hold: Later.\n:::\n"
 )
 
-// closedRequest is an approval request as GET /api/v1/asks/{id} reads it once a close may have
-// withdrawn it: its state, the kind of its resolution, and the version of its document it names
-// and the version it was handed to the person at.
 type closedRequest struct {
 	State      string `json:"state"`
 	Resolution *struct {
@@ -1110,17 +903,6 @@ func closedRequestOf(t *testing.T, p *dispatchProcess, askID string) closedReque
 	return read.Ask
 }
 
-// requireCloseAndReopen is the close and the reopen of c's issue. An agent writes two new
-// documents of the issue, each with one open ask; a person approves the first at its latest
-// version, and an agent requests approval of the second, so the request waits on the person. The
-// issue closes while both asks are open: the close writes one version of each, whose only change
-// from the version before is state="resolved" on the open ask's block; it withdraws the request,
-// which its version does not move; and the first reads no approval of its latest version, stale,
-// as closed_settlement_reopen_approval_test.go holds. The issue reopens: the reopen writes one
-// version of each, whose only change from the close's is that state is gone from that block again;
-// the request is restored, naming that version of the second and requested at it, so it still
-// waits on the person; and the first reads approved at that version, its latest, carried from the
-// person's approval.
 func requireCloseAndReopen(t *testing.T, ctx context.Context, p *dispatchProcess, database *pgx.Conn, c oneAnswerCase) {
 	t.Helper()
 	approvedID := agentUpload(t, p, c.issue, "approved.md", closeApprovedDocument)
@@ -1155,7 +937,7 @@ func requireCloseAndReopen(t *testing.T, ctx context.Context, p *dispatchProcess
 		number, markdown := latestMarkdown(t, p, document.id)
 		what := c.what + ": the close's version of " + document.what
 		requireOnlyChange(t, what, document.number, document.markdown, number, markdown, document.block, "state")
-		if before, after := storedAskBlock(t, document.markdown, document.block).Attrs["state"], storedAskBlock(t, markdown, document.block).Attrs["state"]; before != nil || after != asks.StateResolved {
+		if before, after := storedAskBlock(t, document.markdown, document.block).Attrs.Block["state"], storedAskBlock(t, markdown, document.block).Attrs.Block["state"]; before != nil || after != asks.StateResolved {
 			t.Errorf("%s: the block %s holds state=%s in version %d and state=%s in version %d, want none and %q",
 				what, document.block, mustJSON(t, before), document.number, mustJSON(t, after), number, asks.StateResolved)
 		}
@@ -1178,7 +960,7 @@ func requireCloseAndReopen(t *testing.T, ctx context.Context, p *dispatchProcess
 		number, markdown := latestMarkdown(t, p, document.id)
 		what := c.what + ": the reopen's version of " + document.what
 		requireOnlyChange(t, what, document.number, document.markdown, number, markdown, document.block, "state")
-		if state, held := storedAskBlock(t, markdown, document.block).Attrs["state"]; held {
+		if state, held := storedAskBlock(t, markdown, document.block).Attrs.Block["state"]; held {
 			t.Errorf("%s: the block %s holds state=%s in version %d, want none, its ask open again", what, document.block, mustJSON(t, state), number)
 		}
 		document.number, document.markdown = number, markdown
@@ -1199,78 +981,4 @@ func mustJSON(t *testing.T, value any) string {
 		t.Fatal(err)
 	}
 	return string(encoded)
-}
-
-// scanForTheDeletedWriters parses the source of the docs and pmdoc packages and fails where either
-// declares setAskServerAttributes or IsAnswerAttribute. It allows rollWindowAskAttributes, the
-// roll-window helper, where its fleet guard returns nothing on a fleet of one build, and prints
-// that finding and the one of restoresApprovedText, which stays.
-func scanForTheDeletedWriters(t *testing.T) {
-	t.Helper()
-	declared := map[string]string{}
-	var guard string
-	files := token.NewFileSet()
-	for _, dir := range []string{"../../internal/dispatch/docs", "../../internal/dispatch/pmdoc"} {
-		packages, err := parser.ParseDir(files, dir, func(info os.FileInfo) bool { return !strings.HasSuffix(info.Name(), "_test.go") }, 0)
-		if err != nil {
-			t.Fatalf("parse %s: %v", dir, err)
-		}
-		for _, parsed := range packages {
-			for name, file := range parsed.Files {
-				for _, decl := range file.Decls {
-					function, ok := decl.(*ast.FuncDecl)
-					if !ok {
-						continue
-					}
-					declared[function.Name.Name] = filepath.Base(name) + ":" + strconv.Itoa(files.Position(function.Pos()).Line)
-					if function.Name.Name == "rollWindowAskAttributes" {
-						guard = fleetGuard(function)
-					}
-				}
-			}
-		}
-	}
-	for _, deleted := range []string{"setAskServerAttributes", "IsAnswerAttribute"} {
-		if at, found := declared[deleted]; found {
-			t.Errorf("the scan finds %s declared at %s, want it gone", deleted, at)
-		}
-	}
-	at, found := declared["rollWindowAskAttributes"]
-	if !found || guard == "" {
-		t.Errorf("the scan finds rollWindowAskAttributes at %q with fleet guard %q, want the roll-window helper returning nothing on a fleet of one build", at, guard)
-	}
-	t.Logf("scan: allowed rollWindowAskAttributes at %s, which keeps the copy in step with the asks row while two builds serve and %s", at, guard)
-	if at, found := declared["restoresApprovedText"]; found {
-		t.Logf("scan: restoresApprovedText stays, at %s", at)
-	} else {
-		t.Errorf("the scan finds no restoresApprovedText, which stays")
-	}
-}
-
-// fleetGuard describes the fleet guard function opens with - `if !twoBuilds { return nil }` - or is
-// "" where it opens with none.
-func fleetGuard(function *ast.FuncDecl) string {
-	if function.Body == nil || len(function.Body.List) == 0 {
-		return ""
-	}
-	guard, ok := function.Body.List[0].(*ast.IfStmt)
-	if !ok || len(guard.Body.List) != 1 {
-		return ""
-	}
-	not, ok := guard.Cond.(*ast.UnaryExpr)
-	if !ok || not.Op != token.NOT {
-		return ""
-	}
-	fleet, ok := not.X.(*ast.Ident)
-	if !ok {
-		return ""
-	}
-	returned, ok := guard.Body.List[0].(*ast.ReturnStmt)
-	if !ok || len(returned.Results) != 1 {
-		return ""
-	}
-	if nothing, ok := returned.Results[0].(*ast.Ident); !ok || nothing.Name != "nil" {
-		return ""
-	}
-	return "returns nil while !" + fleet.Name
 }

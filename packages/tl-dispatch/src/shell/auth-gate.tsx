@@ -1,6 +1,7 @@
 import { type ReactNode, Suspense } from "react";
 import {
   type AuthenticatedUser,
+  movedTo,
   sessionEnded,
   useAskSessionAgain,
   useSession,
@@ -16,9 +17,10 @@ import { SignedInParts } from "./signed-in-parts";
 
 // A signed-in reader never needs the sign-in page's code.
 const SignInPage = lazyNamed(() => import("./sign-in-page"), "SignInPage");
+const MovedPage = lazyNamed(() => import("./moved-page"), "MovedPage");
 
 function AuthenticatedApp({ user }: { user: AuthenticatedUser }): ReactNode {
-  useSignedInFeed(user.login);
+  useSignedInFeed(user);
   return (
     <SignedInParts>
       <AppShell user={user} />
@@ -35,6 +37,14 @@ export function AuthGate(): ReactNode {
   // A check again of one that failed with nothing to show, a refused one included.
   if (session.state === "loading" || (session.state === "error" && session.retrying)) {
     return <ShellSkeleton />;
+  }
+  const address = movedTo(session);
+  if (address !== undefined) {
+    return (
+      <Suspense fallback={<ShellSkeleton />}>
+        <MovedPage address={address} />
+      </Suspense>
+    );
   }
   if (sessionEnded(session)) {
     return (

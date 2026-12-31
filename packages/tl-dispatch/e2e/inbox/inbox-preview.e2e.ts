@@ -30,6 +30,14 @@ async function keep(page: Page, testInfo: TestInfo, name: string) {
 
 const newView = (page: Page) => page.getByRole("navigation", { name: "Inbox views" });
 
+/** The row whose words match `words`: the pane's Snooze is a button named after its ask too. */
+const rowNamed = (page: Page, words: RegExp) =>
+  main(page).locator('[data-slot="list-row-content"]').filter({ hasText: words });
+
+/** `words` as the pane shows them: its Snooze names the ask in a hidden label too. */
+const shown = (scope: Locator, words: RegExp) =>
+  scope.getByText(words).filter({ visible: true }).first();
+
 /** The palette's Actions, after typing `words` into its search. */
 async function paletteActions(page: Page, words: string) {
   await page.keyboard.press("Control+k");
@@ -94,10 +102,10 @@ test("the New Inbox flag turns the new Inbox on, which stays after a reload, and
   // From 1024 px the first row is selected at once, and a click shows another in the reading pane.
   const pane = page.getByRole("complementary", { name: "Reading pane" });
   await expect(main(page).locator('[aria-current="true"]')).toHaveCount(1);
-  const migration = main(page).getByRole("button", { name: /Migration notes/ });
+  const migration = rowNamed(page, /Migration notes/);
   await migration.click();
   await expect(migration).toHaveAttribute("aria-current", "true");
-  await expect(pane.getByText(/Who reviews the migration notes\?/).first()).toBeVisible();
+  await expect(shown(pane, /Who reviews the migration notes\?/)).toBeVisible();
   if (credential)
     await expect(
       main(page)
@@ -114,10 +122,8 @@ test("the New Inbox flag turns the new Inbox on, which stays after a reload, and
     await expect(sidebar.getByRole("link", { name: /^Agents/ })).toBeVisible();
     await sidebar.getByRole("link", { name: /^Agents/ }).click({ trial: true });
     await expect(pane).toBeVisible();
-    await main(page)
-      .getByRole("button", { name: /Which release path/ })
-      .click();
-    await expect(pane.getByText(/Which release path for the train\?/).first()).toBeVisible();
+    await rowNamed(page, /Which release path/).click();
+    await expect(shown(pane, /Which release path for the train\?/)).toBeVisible();
     await migration.click();
   }
   await page.setViewportSize({ height: 900, width: 1440 });
@@ -126,7 +132,7 @@ test("the New Inbox flag turns the new Inbox on, which stays after a reload, and
   await expect(newView(page)).toBeVisible();
 
   // From 1024 px the list scrolls in itself under the header, which stays; the page does not.
-  const fold = main(page).getByRole("button", { name: /^Later/ });
+  const fold = main(page).getByRole("button", { name: /^Snoozed/ });
   // The row's click area covers its words, so the pointer goes to the row.
   await main(page).locator('[data-slot="list-row"]').filter({ hasText: release.text }).hover();
   await page.mouse.wheel(0, 4000);
@@ -155,7 +161,7 @@ test("the New Inbox flag turns the new Inbox on, which stays after a reload, and
     });
   expect(uncovered).toEqual([]);
 
-  // Later starts folded; the pointer and the keyboard each open and close it.
+  // Snoozed starts folded; the pointer and the keyboard each open and close it.
   await expect(fold).toHaveAttribute("aria-expanded", "false");
   await fold.click();
   await expect(main(page).getByText(later.text).first()).toBeVisible();
@@ -177,7 +183,7 @@ test("the New Inbox flag turns the new Inbox on, which stays after a reload, and
     if (width < 1024) await expect(inPlace).toHaveCount(0);
     await keep(page, testInfo, `inbox-preview-${width}`);
   }
-  // Later open, under the pointer: the band's hover, the snoozed row, and above it the end of
+  // Snoozed open, under the pointer: the band's hover, the snoozed row, and above it the end of
   // "Needs you" with its Show more.
   await page.setViewportSize({ height: 900, width: 1440 });
   await fold.click();
@@ -226,10 +232,9 @@ test("the new Inbox's j, k and arrows move the pane's row from 1024 px, and the 
   await page.setViewportSize({ height: 900, width: 1440 });
   await inbox.open();
   await expect(newView(page)).toBeVisible();
-  const rowNamed = (words: RegExp) => main(page).getByRole("button", { name: words });
-  const week = rowNamed(/Which week freezes the branch/);
-  const runner = rowNamed(/Which runner builds the image/);
-  const region = rowNamed(/Which region takes the first wave/);
+  const week = rowNamed(page, /Which week freezes the branch/);
+  const runner = rowNamed(page, /Which runner builds the image/);
+  const region = rowNamed(page, /Which region takes the first wave/);
   await expect(week).toHaveAttribute("aria-current", "true");
 
   // Beside the pane, j and k move the pane's row and its address, and the focus stays put.
@@ -285,10 +290,8 @@ test("below 1024 px a row is read in the list's place, under a way back to it, a
   await inbox.ask("withOptions", "Which runner builds the image?");
   await turnOnNewInbox(page);
   const inPlace = page.getByRole("region", { name: "Reading pane" });
-  const rowOf = (text: RegExp) =>
-    main(page).locator('[data-slot="list-row-content"]').filter({ hasText: text });
-  const runner = () => rowOf(/Which runner builds the image/);
-  const region = () => rowOf(/Which region takes the first wave/);
+  const runner = () => rowNamed(page, /Which runner builds the image/);
+  const region = () => rowNamed(page, /Which region takes the first wave/);
   const back = inPlace.getByRole("button", { name: "Back to the Inbox list" });
 
   // A phone: the row takes the list's place, and the address names it.
@@ -375,7 +378,7 @@ test("INB-304 below 1024 px the browser's Back brings the list back with the row
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 });
 
-test("INB-135 from 1024 px the line between the list and the pane moves by keys and by a drag, the list keeps 300 px, and the browser keeps the share", async ({
+test("INB-135 from 1024 px the line between the list and the pane moves by keys and by a drag, the list keeps 320 px, and the browser keeps its width", async ({
   inbox,
   page,
 }, testInfo) => {
@@ -384,24 +387,24 @@ test("INB-135 from 1024 px the line between the list and the pane moves by keys 
   await turnOnNewInbox(page);
   await page.setViewportSize({ height: 900, width: 1440 });
   await inbox.open();
-  const line = page.getByRole("separator", { name: "Resize the reading pane" });
-  await expect(line).toHaveAttribute("aria-valuenow", "60");
+  const line = page.getByRole("separator", { name: "Resize the list" });
+  await expect(line).toHaveAttribute("aria-valuenow", "520");
   await expect(line).toHaveAttribute("aria-controls", "inbox-pane");
 
   await line.focus();
   await page.keyboard.press("ArrowLeft");
-  await expect(line).toHaveAttribute("aria-valuenow", "62");
+  await expect(line).toHaveAttribute("aria-valuenow", "496");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
-  await expect(line).toHaveAttribute("aria-valuenow", "58");
+  await expect(line).toHaveAttribute("aria-valuenow", "544");
   await page.keyboard.press("Enter");
-  await expect(line).toHaveAttribute("aria-valuenow", "60");
+  await expect(line).toHaveAttribute("aria-valuenow", "520");
   await keep(page, testInfo, "divider-focused-1440");
 
-  // Dragged to the window's left edge, the line stops where the list keeps its 300 px, and the
-  // share kept is the one drawn there.
+  // Dragged to the window's left edge, the line stops where the list keeps its 320 px, and the
+  // width kept is the one drawn there.
   const list = main(page).locator('[data-slot="split-view"] > :first-child');
-  const grid = main(page).locator('[data-slot="split-view"]');
+  const pane = main(page).locator('[data-slot="split-view"] > :last-child');
   const widthOf = (part: typeof list) =>
     part.evaluate((node) => node.getBoundingClientRect().width);
   const box = await line.boundingBox();
@@ -411,29 +414,26 @@ test("INB-135 from 1024 px the line between the list and the pane moves by keys 
   await page.mouse.down();
   await page.mouse.move(0, middle, { steps: 10 });
   await page.mouse.up();
-  const listWidth = await widthOf(list);
-  expect(Math.abs(listWidth - 300)).toBeLessThanOrEqual(1);
-  const drawn = String(Math.round((1 - listWidth / (await widthOf(grid))) * 100));
-  await expect(line).toHaveAttribute("aria-valuenow", drawn);
+  expect(Math.abs((await widthOf(list)) - 320)).toBeLessThanOrEqual(1);
+  await expect(line).toHaveAttribute("aria-valuenow", "320");
   await page.reload();
-  await expect(line).toHaveAttribute("aria-valuenow", drawn);
+  await expect(line).toHaveAttribute("aria-valuenow", "320");
   await line.dblclick();
-  await expect(line).toHaveAttribute("aria-valuenow", "60");
+  await expect(line).toHaveAttribute("aria-valuenow", "520");
 
-  // A share kept at 80 % from a wider window: the list still keeps its 300 px.
+  // A width kept from a wider window: the list gives way, and the pane keeps its 480 px.
   const reader = await inbox.reader();
   await page.evaluate(
-    (key) => window.localStorage.setItem(key, "0.8"),
-    `dispatch.inbox.pane-width:${reader}`
+    (key) => window.localStorage.setItem(key, "1400"),
+    `dispatch.inbox.list-width:${reader}`
   );
   await page.reload();
-  await expect(line).toHaveAttribute("aria-valuenow", "80");
-  expect(await widthOf(list)).toBeGreaterThanOrEqual(299.5);
+  expect(await widthOf(pane)).toBeGreaterThanOrEqual(479.5);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.mouse.move(1300, 450);
-  await keep(page, testInfo, "divider-80-1440");
+  await keep(page, testInfo, "divider-widest-1440");
   await line.dblclick();
-  await expect(line).toHaveAttribute("aria-valuenow", "60");
+  await expect(line).toHaveAttribute("aria-valuenow", "520");
 });
 
 test("INB-319 below 1024 px a row the agent withdraws while it is read in the list's place brings the list back with the line, until the next key", async ({
@@ -619,7 +619,7 @@ test("the row's write keys dismiss a thread with Undo, show a refusal with Retry
   await inbox.open();
   const listRow = (text: string) =>
     main(page).locator('[data-slot="list-row"]').filter({ hasText: text });
-  const fold = main(page).getByRole("button", { name: /^Later/ });
+  const fold = main(page).getByRole("button", { name: /^Snoozed/ });
   const toast = page.locator('[data-slot="toast"]');
   const dismissPath = "**/api/v1/me/inbox/dismiss";
 

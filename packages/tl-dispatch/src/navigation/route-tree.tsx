@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext, useMemo } from "react";
+import { createContext, memo, type ReactNode, useContext, useMemo } from "react";
 import { matchRoutes, type RouteObject, useLocation, useRoutes } from "react-router-dom";
 
 import { layoutAt, type PageRoute } from "./page-route";
@@ -69,8 +69,10 @@ export function useRouteTree<Page = unknown, Layout = unknown>(): RouteTree<Page
   return tree as RouteTree<Page, Layout>;
 }
 
-/** The page drawn at the address. */
-export const PageRoutes = (): ReactNode => useRoutes(useRouteTree().routes);
+/** The page drawn at the address. A redraw of the shell at the same address leaves the page alone. */
+export const PageRoutes = memo(function PageRoutes(): ReactNode {
+  return useRoutes(useRouteTree().routes);
+});
 
 /** The page the address is on, with the layout type its routes declare. */
 export function useCurrentRoute<Layout, Page = RoutedPage<Layout>>():

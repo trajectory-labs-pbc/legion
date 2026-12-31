@@ -10,6 +10,7 @@ import { renderApp } from "../../tests/app";
 import { fakeLive } from "../../tests/live";
 import { answerShellReads, holdReads, json } from "../../tests/network";
 import { settle } from "../../tests/react";
+import { withServiceWorker } from "../../tests/service-worker";
 import { shellChunksArrive } from "../../tests/shell-chunks";
 import { answerDraft, answerRequests, setAnswerDraft } from "../../tests/upstream";
 import { pressWrite, reader } from "../../tests/writes";
@@ -68,6 +69,46 @@ describe("AuthGate", () => {
     );
     const container = mount();
     await waitFor(() => expect(container.textContent).toContain("Sign in"));
+  });
+
+  test.each([
+    ["signed in", 200],
+    ["signed out", 401],
+  ])(
+    "SHL-49 at an address Dispatch left, a person %s is sent to its new one, and its notifications close",
+    async (_who, status) => {
+      let closed = 0;
+      cleanups.push(
+        withServiceWorker({
+          getRegistration: async () => ({
+            getNotifications: async () => [{ close: () => (closed += 1) }],
+          }),
+        })
+      );
+      const moved = { former: true, origins: ["https://dispatch.example.test"] };
+      const answer = status === 200 ? reader : { code: "AUTH_REQUIRED", error: "Sign in" };
+      answerRequests(http.get("/auth/whoami", () => json({ ...answer, ...moved }, status)));
+      const container = mount();
+      await waitFor(() =>
+        expect(container.querySelector("h1")?.textContent).toBe("Dispatch moved")
+      );
+      const links = [...container.querySelectorAll("a")];
+      expect(links.map((link) => link.getAttribute("href"))).toEqual([
+        "https://dispatch.example.test",
+      ]);
+      await waitFor(() => expect(closed).toBe(1));
+    }
+  );
+
+  test("SHL-49 an answer that names no web address draws the sign-in page", async () => {
+    answerRequests(
+      http.get("/auth/whoami", () =>
+        json({ code: "AUTH_REQUIRED", former: true, origins: ["javascript:alert(1)"] }, 401)
+      )
+    );
+    const container = mount();
+    await waitFor(() => expect(container.textContent).toContain("Sign in"));
+    expect(container.textContent).not.toContain("Dispatch moved");
   });
 
   test("SHL-22 a 401 drops every read made for the person who left, but who is here", async () => {

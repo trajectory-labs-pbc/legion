@@ -3,7 +3,6 @@ You review pull request #@PR_NUMBER@ of this repository at head `@HEAD_SHA@`, ag
 ## What you read
 
 - Your working directory is `main`. Read the reviewer rules from it, in full, before you read the change:
-  - `packages/daemon/internal/prompts/roles/core/reviewer.md`
   - `packages/daemon/internal/prompts/roles/reviewer.md`
   - `skills/thermonuclear-deep-review/SKILL.md`
   - `skills/thermonuclear-code-quality/SKILL.md`

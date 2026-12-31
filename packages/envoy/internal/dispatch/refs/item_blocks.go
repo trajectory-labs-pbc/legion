@@ -14,6 +14,7 @@ import (
 
 	"github.com/sjawhar/envoy/internal/dispatch/itemblocks"
 	"github.com/sjawhar/envoy/internal/dispatch/model"
+	"github.com/sjawhar/envoy/internal/dispatch/pmdoc"
 	"github.com/sjawhar/envoy/internal/dispatch/store"
 	"github.com/sjawhar/envoy/internal/dispatch/text"
 )
@@ -35,6 +36,7 @@ const (
 // whether a block of the kind records its own maker (made_by): an ask's answer part was made by
 // whoever answered, where every block of a comment or a message was made by its author.
 type itemTables struct {
+	kind                                    ItemKind
 	items, blocks, item, state, refs, texts string
 	makers                                  bool
 }
@@ -42,11 +44,11 @@ type itemTables struct {
 func (kind ItemKind) tables() (itemTables, error) {
 	switch kind {
 	case ItemComment:
-		return itemTables{items: "comments", blocks: "comment_blocks", item: "comment_id", state: "comment_block_state", refs: "comment_block_refs", texts: "comment_block_texts"}, nil
+		return itemTables{kind: ItemComment, items: "comments", blocks: "comment_blocks", item: "comment_id", state: "comment_block_state", refs: "comment_block_refs", texts: "comment_block_texts"}, nil
 	case ItemMessage:
-		return itemTables{items: "messages", blocks: "message_blocks", item: "message_id", state: "message_block_state", refs: "message_block_refs"}, nil
+		return itemTables{kind: ItemMessage, items: "messages", blocks: "message_blocks", item: "message_id", state: "message_block_state", refs: "message_block_refs"}, nil
 	case ItemAsk:
-		return itemTables{items: "asks", blocks: "ask_blocks", item: "ask_id", state: "ask_block_state", refs: "ask_block_refs", texts: "ask_block_texts", makers: true}, nil
+		return itemTables{kind: ItemAsk, items: "asks", blocks: "ask_blocks", item: "ask_id", state: "ask_block_state", refs: "ask_block_refs", texts: "ask_block_texts", makers: true}, nil
 	}
 	return itemTables{}, fmt.Errorf("index the blocks of a %q: not an item kind", string(kind))
 }
@@ -67,6 +69,13 @@ func (kind ItemKind) postMarkColumns(alias string) string {
 		return `null::timestamptz, null::timestamptz, null::jsonb`
 	}
 	return alias + `.edited_at, ` + alias + `.deleted_at, ` + alias + `.deleted_by`
+}
+
+func (kind ItemKind) andOwned(alias string) string {
+	if kind != ItemComment {
+		return ""
+	}
+	return ` and not ` + model.OwnerlessCommentSQL(alias)
 }
 
 // postMarks is the three columns postMarkColumns selects as a read carries them: the time of the
@@ -359,7 +368,7 @@ type itemBlockLink struct {
 // block mention - the index writes them in the transaction that marks the state indexed, and a
 // state row goes only with its item - and so does one whose row q does not hold yet, the item
 // whose insert the calling transaction has queued.
-func ReadItemIndex(ctx context.Context, q Queryer, kind ItemKind, itemID string) (ItemIndex, error) {
+func ReadItemIndex(ctx context.Context, q store.Queryer, kind ItemKind, itemID string) (ItemIndex, error) {
 	tables, err := kind.tables()
 	if err != nil {
 		return ItemIndex{}, err
@@ -368,10 +377,92 @@ func ReadItemIndex(ctx context.Context, q Queryer, kind ItemKind, itemID string)
 	if err != nil {
 		return ItemIndex{}, err
 	}
+	return readIndexOf(ctx, q, kind, tables, itemID, state)
+}
+
+// ItemIndexRead is ReadItemIndex with its first read, the item's state row, queued on a batch
+// (QueueItemIndex) that its caller sends with other reads in one round trip, and with the reads
+// after it queued there too where the caller asked for the whole index (QueueWholeItemIndex).
+type ItemIndexRead struct {
+	kind   ItemKind
+	tables itemTables
+	itemID string
+	state  itemState
+	// whole says the item's blocks and their mentions were queued beside its state row, and
+	// index holds what those two reads found.
+	whole bool
+	index ItemIndex
+}
+
+// QueueItemIndex queues in b the first read of ReadItemIndex for comment, message or ask itemID,
+// its state row. Once the caller has sent b, the read's Index answers the index.
+func QueueItemIndex(b *pgx.Batch, kind ItemKind, itemID string) (*ItemIndexRead, error) {
+	tables, err := kind.tables()
+	if err != nil {
+		return nil, err
+	}
+	read := &ItemIndexRead{kind: kind, tables: tables, itemID: itemID}
+	b.Queue(itemStateStatement(tables), itemID).QueryRow(func(row pgx.Row) error {
+		var err error
+		read.state, err = scanItemState(row, kind, tables, itemID)
+		return err
+	})
+	return read, nil
+}
+
+// QueueWholeItemIndex is QueueItemIndex with every read of ReadItemIndex queued in b, in its
+// order: the state row, the item's blocks, and their mentions (for an ask, with the targets of its
+// own references, HeldRefs). The two reads after the state go out before it is known, so they run
+// whatever it says, and Index answers what they found only where it says a block-aware build
+// indexed the item, as ReadItemIndex reads them only then: an item never indexed holds no block
+// and no mention, so for it they are two statements of the batch that find nothing. Once the
+// caller has sent b, Index reads nothing more.
+func QueueWholeItemIndex(b *pgx.Batch, kind ItemKind, itemID string) (*ItemIndexRead, error) {
+	read, err := QueueItemIndex(b, kind, itemID)
+	if err != nil {
+		return nil, err
+	}
+	read.whole = true
+	b.Queue(storedItemBlocksStatement(read.tables), itemID).Query(func(rows pgx.Rows) error {
+		var err error
+		if read.index.stored, read.index.excerpts, err = scanStoredItemBlocks(rows, kind, itemID); err != nil {
+			return fmt.Errorf("read the blocks of %s %s: %w", kind, itemID, err)
+		}
+		return nil
+	})
+	query, args, refsRead := heldItemBlockLinksQuery(kind, read.tables, itemID)
+	b.Queue(query, args...).Query(func(rows pgx.Rows) error {
+		var err error
+		if read.index.held, read.index.refs, err = scanHeldItemBlockLinks(rows, kind, itemID); err != nil {
+			return err
+		}
+		read.index.refsRead = refsRead
+		return nil
+	})
+	return read, nil
+}
+
+// Index is what ReadItemIndex answers, once the batch QueueItemIndex queued the state read on has
+// run. As ReadItemIndex does, it reads the item's blocks and their mentions in q only when that
+// state says a block-aware build indexed the item, so an item never indexed costs no more read;
+// a read QueueWholeItemIndex queued has read them already, and reads nothing in q.
+func (r *ItemIndexRead) Index(ctx context.Context, q store.Queryer) (ItemIndex, error) {
+	if !r.whole || !r.state.indexed {
+		return readIndexOf(ctx, q, r.kind, r.tables, r.itemID, r.state)
+	}
+	index := r.index
+	index.state = r.state
+	return index, nil
+}
+
+// readIndexOf is the item's index given its state row: the blocks it holds and their mentions,
+// read in q only for an item the state says is indexed, and none for one it says is not.
+func readIndexOf(ctx context.Context, q store.Queryer, kind ItemKind, tables itemTables, itemID string, state itemState) (ItemIndex, error) {
 	index := ItemIndex{state: state, stored: []itemblocks.Stored{}}
 	if !state.indexed {
 		return index, nil
 	}
+	var err error
 	if index.stored, index.excerpts, err = storedItemBlocks(ctx, q, kind, tables, itemID); err != nil {
 		return ItemIndex{}, err
 	}
@@ -422,7 +513,13 @@ type ItemIndexing struct {
 	removed       []string
 	pairs         []blockPair
 	firstIndexing bool
-	moved         []Target
+	// replyShown reports that a block the item's index held before this one changes what a reply
+	// naming it shows (ReplyBlocks): its text, its type or its excerpt changes, or it is removed or
+	// restored. A block this index makes for the first time is named by no reply yet, since a reply
+	// reads the block it names from the index (api's namedReplyBlock), so an index that only adds
+	// blocks, as an ask's answer does, raises no comment list (queueReplyListsRaise).
+	replyShown bool
+	moved      []Target
 	// current is the excerpt of each block the body holds, by block id: what a reply naming one
 	// of them reads of the index before it is written (Block).
 	current map[string]string
@@ -430,8 +527,9 @@ type ItemIndexing struct {
 	// carries forward into what it leaves.
 	index ItemIndex
 	// settleForms says the statement that records the item indexed settles what the forms queue
-	// holds for the item too (SettlingForms).
-	settleForms bool
+	// holds for the item too (SettlingForms), and settleGrammar what the whole grammar's queue
+	// holds for it (SettlingGrammar).
+	settleForms, settleGrammar bool
 }
 
 // PlanItemIndex plans the index of body, written at `at`, of comment or message itemID against
@@ -455,11 +553,12 @@ func PlanItemIndex(
 
 // NewItemPlan is the index of a body planned for an item that does not exist yet, so carries no
 // id and no time: the blocks the body splits into, their ids, their sums and excerpts, and the
-// links located's mentions write. For binds it to each new item it indexes. It is for a write that
-// makes many items of one body, a broadcast's copies, to plan that body once, before its
-// transaction takes a transaction id, rather than once an item after each insert: a write holds
-// its transaction id only for its database statements (INFRA-636). Its caller is the api piece's
-// broadcast, which today still calls IndexItem once a message (api/broadcasts.go).
+// links located's mentions write. For binds it to each new item it indexes. It lets a write plan
+// that body before its transaction takes a transaction id, rather than read and index the item
+// after its insert (IndexItem): a write holds its transaction id only for its database
+// statements. Its caller is the api piece's createStoredMessage (api/messages.go), which plans
+// the body of a direct message that has a fresh id and answers no message, and binds the plan to
+// the message's id and created_at in its write's batch.
 type NewItemPlan struct {
 	indexing ItemIndexing
 }
@@ -549,15 +648,20 @@ func planItemBlocks(
 			if previous.Position != position || previous.Type != block.Type {
 				indexing.changed = true
 			}
+			if excerpt, read := index.excerpts[row.id]; previous.Type != block.Type || read && excerpt != row.excerpt {
+				indexing.replyShown = true
+			}
 			continue
 		}
 		indexing.written = append(indexing.written, row)
 		indexing.changed = true
+		indexing.replyShown = indexing.replyShown || held
 	}
 	for _, block := range stored {
 		if _, untaken := byID[block.ID]; untaken && block.Position >= 0 {
 			indexing.removed = append(indexing.removed, block.ID)
 			indexing.changed = true
+			indexing.replyShown = true
 		}
 	}
 
@@ -694,30 +798,117 @@ func (i ItemIndexing) BlockText(blockID string) (text string, found bool) {
 	return "", false
 }
 
-// SettlingForms is the index settling what the forms queue holds for the item (RefsFormsOwed)
-// in the statement that records it indexed (queueRecordIndexed), so the settle costs the write no
-// statement of its own. A writer asks for it where this index is the last of the writes that index
-// the item's whole text, queued after the reconciliation of the item's own references: an ask's
-// parts after its question's (Replacement.SettlingForms is the other order). That statement is
-// the index's last, so the settle follows every delete of its block edges and the references'
-// delete before it, each of which owes that queue the item (migrations
+// SettlingForms is the index settling what the forms queues hold for the item (RefsFormsOwed, and
+// RefsOneSourceOwed, RefsResultFormsOwed, RefsStoreFormsOwed and RefsDecisionsFormsOwed, which a
+// delete from it relays into) in the statement that records it indexed (queueRecordIndexed) and
+// the one after it, so the settle costs the write one statement beyond its own. A writer asks for
+// it where this index is the last of the writes that index the item's whole text, queued after the
+// reconciliation of the
+// item's own references: an ask's parts after its question's (Replacement.SettlingForms is the other order).
+// That statement is the index's last, so the settle follows every delete of its block edges and
+// the references' delete before it, each of which owes the first queue the item (migrations
 // 20261117025906-20261117025910).
 func (i ItemIndexing) SettlingForms() ItemIndexing {
 	i.settleForms = true
 	return i
 }
 
+// SettlingGrammar is the index settling what the whole grammar's queue holds for the item
+// (RefsGrammarOwed) in the statement that records it indexed (queueRecordIndexed), as the
+// reconciliation of the item's own references settles it there (queueSettleSourceOwed). A writer
+// asks for it, with SettlingForms, where it queues no such reconciliation because it would change
+// none of the references the write's read of the item found: an answer to an ask whose question
+// still cites what it cited (asks' queueAnswer). The index's settle is then the write's,
+// and a row an older build left in that queue is settled as that reconciliation would settle it.
+func (i ItemIndexing) SettlingGrammar() ItemIndexing {
+	i.settleGrammar = true
+	return i
+}
+
 // Queue queues the index's writes on a write phase's batch: the item's state row taken first,
-// the blocks the body changed and removed, the block texts of a kind that records them, the
-// links its blocks hold, and last the statement that records the item indexed
-// (queueRecordIndexed).
+// the blocks the body changed and removed, the block texts of a kind that records them, the links
+// its blocks hold, and last the statement that records the item indexed (queueRecordIndexed). An
+// index that changed what a reply shows of a block of a comment or an ask (replyShown) also names
+// the item for the mark of the replies naming those blocks, which the batch sends after every
+// other statement (queueReplyListsRaise).
 func (i ItemIndexing) Queue(b *store.WriteBatch) {
 	i.queueStateLock(b)
 	if i.changed {
 		i.queueBlocks(b)
+		if i.replyShown {
+			queueReplyListsRaise(b, i.kind, i.itemID)
+		}
 	}
 	i.queueBlockRefs(b)
 	i.queueRecordIndexed(b)
+}
+
+// replyListsRaise is the key under which every index of a batch names its item for the batch's
+// one mark of the replies naming the items' blocks (store.WriteBatch.QueueLast).
+const replyListsRaise = "mark the replies naming the blocks a batch indexed"
+
+// raisedItem is a comment or an ask whose blocks an index of the batch changed.
+type raisedItem struct {
+	kind ItemKind
+	id   string
+}
+
+// queueReplyListsRaise names the comment or ask itemID for the mark of each reply that names one
+// of its blocks (comment_list_mark, migration 20261213074229), which raises the watermark of the
+// reply's comment list and marks the reply with it. A reply carries the text of the block it
+// answers, and whether it is removed, read from these rows (ReplyBlocks): a block of the comment
+// it answers, or a part of the ask it was asked under. The list's validator stands on that
+// watermark (api's readCommentListBasis), and the triggers that mark a comment watch comments,
+// comment_mentions and comment_deliveries, none of which an index of an item's blocks writes. The
+// block-index reconciliation (IndexOwedItemBlocks) and a re-index under this build's grammar
+// (ReindexOwed, ReindexScopeSource) write an item's blocks with no event and no row of those tables, so without
+// this mark a reader of the list kept the old text, or was answered 304 for it, until the list's
+// next write (INFRA-4345 R22). The mark names the reply, as a write of the reply's own row would,
+// so a list kept at the old watermark is read again from the marked rows (api's
+// commentList.continuedBy refuses a raise that marks no comment). A message's blocks are named by
+// message replies alone, and no message list answers under this watermark, so a message marks
+// nothing.
+//
+// The mark holds each list's watermark row until the transaction commits, and a writer of a
+// comment marks under the same row at its own commit, while it may hold a row this batch takes
+// later: the state row of the next item the batch indexes, an item of another owner where no one
+// owner lock covers the batch, as at the boot's restoration, which holds the copy locks alone. So
+// the batch marks every reply once, in one statement sent after every other statement of the
+// batch (store.WriteBatch.QueueLast), in the order of the replies' lists.
+func queueReplyListsRaise(b *store.WriteBatch, kind ItemKind, itemID string) {
+	if kind != ItemComment && kind != ItemAsk {
+		return
+	}
+	b.QueueLast(replyListsRaise, raisedItem{kind: kind, id: itemID}, replyListsRaiseStatement)
+}
+
+// replyListsRaiseStatement is the one statement of the batch's mark over the items its indexes
+// named (queueReplyListsRaise): the replies are read by their indexed replies_to_block, so items
+// whose blocks no reply names mark nothing, and each reply is marked once, in the order of its
+// list and then of its id. The mark is volatile, so Postgres runs it after the sort
+// (make_sort_input_target), reply by reply in that order.
+func replyListsRaiseStatement(values []any) (string, string, []any) {
+	comments, asks := []string{}, []string{}
+	for _, value := range values {
+		if item := value.(raisedItem); item.kind == ItemAsk {
+			asks = append(asks, item.id)
+		} else {
+			comments = append(comments, item.id)
+		}
+	}
+	return fmt.Sprintf("mark the replies naming the blocks of %d comments and %d asks", len(comments), len(asks)), `
+		select comment_list_mark(replies.issue_key, replies.artifact_id, replies.id)
+		from (
+			select reply.issue_key, reply.artifact_id, reply.id
+			from comment_blocks b join comments reply on reply.replies_to_block = b.node_id
+			where b.comment_id = any($1::uuid[])
+			union
+			select reply.issue_key, reply.artifact_id, reply.id
+			from ask_blocks b join comments reply on reply.replies_to_block = b.node_id
+			where b.ask_id = any($2::uuid[])
+		) replies
+		order by replies.issue_key, replies.artifact_id, replies.id
+	`, []any{comments, asks}
 }
 
 // queueRecordIndexed queues the statement that records the item indexed from the text whose sum
@@ -725,7 +916,11 @@ func (i ItemIndexing) Queue(b *store.WriteBatch) {
 // revisions, clears the block index's marker and leaves the window arm's standing. With
 // settleForms it also deletes the item's row of refs_forms_owed, in the same statement
 // (SettlingForms): the statement is the index's last, so the delete follows every delete of its
-// block edges.
+// block edges. With settleGrammar it deletes the item's row of refs_grammar_owed there too
+// (SettlingGrammar), which relays nothing. The item's rows of refs_one_source_owed,
+// refs_result_forms_owed, refs_store_forms_owed and refs_decisions_forms_owed, which the forms
+// delete relays at the end of its statement, and its rows of the two bootstrap queues are deleted
+// by a statement after it (settleRelayedFormsStatement), never by the one that relays them.
 //
 // The windows of these blocks are not written by this index. The block-index tick's window arm
 // writes them in a transaction of its own (docs.windowItem, WriteItemWindows), so a write holds
@@ -774,21 +969,39 @@ func (i ItemIndexing) queueRecordIndexed(b *store.WriteBatch) {
 		`
 		args = []any{i.itemID, i.revision, i.nextBlock, i.bodySHA256}
 	}
-	if i.settleForms {
+	if i.settleForms || i.settleGrammar {
 		args = append(args, string(i.kind))
-		statement = fmt.Sprintf(`with settled as (delete from refs_forms_owed where kind = $%d and id = $1::uuid) `, len(args)) + statement
+		var settles []string
+		if i.settleGrammar {
+			settles = append(settles, fmt.Sprintf(`grammar as (delete from refs_grammar_owed where kind = $%d and id = $1::uuid)`, len(args)))
+		}
+		if i.settleForms {
+			settles = append(settles, fmt.Sprintf(`settled as (delete from refs_forms_owed where kind = $%d and id = $1::uuid)`, len(args)))
+		}
+		statement = `with ` + strings.Join(settles, ", ") + ` ` + statement
 	}
 	b.Queue(what, statement, args...)
+	// kept for one release: decisions-ref-repair
+	// kept for one release: store-forms-ref-repair
+	// kept for one release: result-forms-ref-repair
+	// kept for one release: one-source-ref-repair
+	if i.settleForms {
+		b.Queue(fmt.Sprintf("settle the relayed forms index owed by %s %s", i.kind, i.itemID),
+			settleRelayedFormsStatement, string(i.kind), i.itemID)
+	}
 }
 
-// itemWindowBlocks is the item's blocks as the windows that embed them hold them: each block's
-// text and node type under the id this index gives it.
-func itemWindowBlocks(blocks []itemblocks.Block, ids []string) []itemblocks.WindowBlock {
+// ItemWindows builds an item's windows. Pass one stored id per block, or nil to use
+// empty ids when only the window text or count is needed.
+func ItemWindows(context string, blocks []itemblocks.Block, ids []string) []itemblocks.Window {
 	windowed := make([]itemblocks.WindowBlock, len(blocks))
 	for i, block := range blocks {
-		windowed[i] = itemblocks.WindowBlock{ID: ids[i], Type: block.Type, Text: block.Text}
+		windowed[i] = itemblocks.WindowBlock{Type: block.Type, Text: block.Text}
+		if ids != nil {
+			windowed[i].ID = ids[i]
+		}
 	}
-	return windowed
+	return itemblocks.Windows(context, windowed)
 }
 
 // itemBlockState is the state of an item's blocks that its windows are stamped with
@@ -835,24 +1048,39 @@ type itemState struct {
 // reconciliation included, excludes every other writer of the item until then (IndexItem). An
 // item with no state row, one no block-aware build indexed, and one whose insert the calling
 // transaction has queued, read as never indexed.
-func readItemState(ctx context.Context, q Queryer, kind ItemKind, tables itemTables, itemID string) (itemState, error) {
+func readItemState(ctx context.Context, q store.Queryer, kind ItemKind, tables itemTables, itemID string) (itemState, error) {
+	return scanItemState(q.QueryRow(ctx, itemStateStatement(tables), itemID), kind, tables, itemID)
+}
+
+// itemStateStatement is readItemState's read over tables, $1 the item's id: a kind that counts
+// revisions reads its revision, next block, sum and whether the item was edited; a message reads
+// its sum alone.
+func itemStateStatement(tables itemTables) string {
+	if tables.revisions() {
+		return `
+			select coalesce(s.revision, 0), coalesce(s.next_block, 1), s.body_sha256,
+			       i.edited_at is not null
+			from ` + tables.items + ` i left join ` + tables.state + ` s on s.` + tables.item + ` = i.id
+			where i.id = $1::uuid
+		`
+	}
+	return `
+			select s.body_sha256
+			from ` + tables.items + ` i left join ` + tables.state + ` s on s.` + tables.item + ` = i.id
+			where i.id = $1::uuid
+		`
+}
+
+// scanItemState is the state readItemState answers for the row itemStateStatement returns.
+func scanItemState(row pgx.Row, kind ItemKind, tables itemTables, itemID string) (itemState, error) {
 	state := itemState{nextBlock: 1}
 	var sum *string
 	var err error
 	if tables.revisions() {
-		err = q.QueryRow(ctx, `
-			select coalesce(s.revision, 0), coalesce(s.next_block, 1), s.body_sha256,
-			       i.edited_at is not null
-			from `+tables.items+` i left join `+tables.state+` s on s.`+tables.item+` = i.id
-			where i.id = $1::uuid
-		`, itemID).Scan(&state.revision, &state.nextBlock, &sum, &state.edited)
+		err = row.Scan(&state.revision, &state.nextBlock, &sum, &state.edited)
 		state.indexed = state.revision > 0
 	} else {
-		err = q.QueryRow(ctx, `
-			select s.body_sha256
-			from `+tables.items+` i left join `+tables.state+` s on s.`+tables.item+` = i.id
-			where i.id = $1::uuid
-		`, itemID).Scan(&sum)
+		err = row.Scan(&sum)
 		state.indexed = sum != nil
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -873,29 +1101,43 @@ func readItemState(ctx context.Context, q Queryer, kind ItemKind, tables itemTab
 // HeldTargets reads them by (refs, read true): a write of an ask's parts alone reconciles its
 // question's references after them (PlanAskParts), and plans that against these rows rather than
 // a read of its own (ItemIndex.HeldRefs).
-func heldItemBlockLinks(ctx context.Context, q Queryer, kind ItemKind, tables itemTables, itemID string) (held []itemBlockLink, refs []Target, read bool, err error) {
-	query, args := `
-		select block_id, kind, to_kind, to_id from `+tables.refs+` where `+tables.item+` = $1::uuid
-	`, []any{itemID}
-	if kind == ItemAsk {
-		query = `
-			select block_id, kind, to_kind, to_id from ask_block_refs where ask_id = $1::uuid
-			union all
-			select null, null, to_kind, to_id from refs where from_kind = 'ask' and from_id = $2 and to_kind = any($3)
-		`
-		args, read = []any{itemID, itemID, nodeKinds}, true
-	}
+func heldItemBlockLinks(ctx context.Context, q store.Queryer, kind ItemKind, tables itemTables, itemID string) (held []itemBlockLink, refs []Target, read bool, err error) {
+	query, args, read := heldItemBlockLinksQuery(kind, tables, itemID)
 	rows, err := q.Query(ctx, query, args...)
 	if err != nil {
 		return nil, nil, false, fmt.Errorf("read the block mentions of %s %s: %w", kind, itemID, err)
 	}
+	if held, refs, err = scanHeldItemBlockLinks(rows, kind, itemID); err != nil {
+		return nil, nil, false, err
+	}
+	return held, refs, read, nil
+}
+
+// heldItemBlockLinksQuery is heldItemBlockLinks' statement and its arguments, and whether it
+// reads the targets of the item's own references too, which it does for an ask alone.
+func heldItemBlockLinksQuery(kind ItemKind, tables itemTables, itemID string) (query string, args []any, refsRead bool) {
+	if kind == ItemAsk {
+		return `
+			select block_id, kind, to_kind, to_id from ask_block_refs where ask_id = $1::uuid
+			union all
+			select null, null, to_kind, to_id from refs where from_kind = 'ask' and from_id = $2 and to_kind = any($3)
+		`, []any{itemID, itemID, nodeKinds}, true
+	}
+	return `
+		select block_id, kind, to_kind, to_id from ` + tables.refs + ` where ` + tables.item + ` = $1::uuid
+	`, []any{itemID}, false
+}
+
+// scanHeldItemBlockLinks reads the rows heldItemBlockLinksQuery's statement returns: the block
+// mentions, and apart from them each row that names no block, a target of the item's own refs.
+func scanHeldItemBlockLinks(rows pgx.Rows, kind ItemKind, itemID string) ([]itemBlockLink, []Target, error) {
 	defer rows.Close()
-	held, refs = []itemBlockLink{}, []Target{}
+	held, refs := []itemBlockLink{}, []Target{}
 	for rows.Next() {
 		var blockID, linkKind *string
 		var target Target
 		if err := rows.Scan(&blockID, &linkKind, &target.Kind, &target.ID); err != nil {
-			return nil, nil, false, fmt.Errorf("scan a block mention of %s %s: %w", kind, itemID, err)
+			return nil, nil, fmt.Errorf("scan a block mention of %s %s: %w", kind, itemID, err)
 		}
 		if blockID == nil || linkKind == nil {
 			refs = append(refs, target)
@@ -904,20 +1146,23 @@ func heldItemBlockLinks(ctx context.Context, q Queryer, kind ItemKind, tables it
 		held = append(held, itemBlockLink{blockID: *blockID, kind: *linkKind, target: target})
 	}
 	if err := rows.Err(); err != nil {
-		return nil, nil, false, fmt.Errorf("read the block mentions of %s %s: %w", kind, itemID, err)
+		return nil, nil, fmt.Errorf("read the block mentions of %s %s: %w", kind, itemID, err)
 	}
-	return held, refs, read, nil
+	return held, refs, nil
 }
 
 // queueStateLock queues the item's state row, the first statements of the index's write phase:
 // its insert when it has none, then the row `for no key update`, which the reconciliation takes
 // as well (IndexOwedItemBlocks), so the index of one item is written by one transaction at a
-// time. Its row is not read back: the index was planned from the state the read phase found.
+// time. Its row is not read back: the index was planned from the state the read phase found. The
+// lock's wait lifts the session's default statement_timeout and keeps any bound the transaction
+// set of its own (store.WriteBatch.QueueLockWait): another index of the item ahead holds the row
+// through its whole transaction.
 func (i ItemIndexing) queueStateLock(b *store.WriteBatch) {
 	b.Queue(fmt.Sprintf("create the block state of %s %s", i.kind, i.itemID), `
 		insert into `+i.tables.state+` (`+i.tables.item+`) values ($1::uuid) on conflict do nothing
 	`, i.itemID)
-	b.Queue(fmt.Sprintf("lock the block state of %s %s", i.kind, i.itemID), `
+	b.QueueLockWait(fmt.Sprintf("lock the block state of %s %s", i.kind, i.itemID), `
 		select 1 from `+i.tables.state+` where `+i.tables.item+` = $1::uuid for no key update
 	`, i.itemID)
 }
@@ -925,15 +1170,26 @@ func (i ItemIndexing) queueStateLock(b *store.WriteBatch) {
 // storedItemBlocks is every block the item ever held, current ones first in body order, then
 // removed ones, the most recently removed first, so Align's first untaken match prefers the block
 // in place and, among removed blocks of equal text, the last removed.
-func storedItemBlocks(ctx context.Context, q Queryer, kind ItemKind, tables itemTables, itemID string) ([]itemblocks.Stored, map[string]string, error) {
-	rows, err := q.Query(ctx, `
-		select block_id, type, text_sha256, coalesce(position, -1), excerpt from `+tables.blocks+`
-		where `+tables.item+` = $1::uuid
-		order by position nulls last, removed_at desc, length(block_id), block_id
-	`, itemID)
+func storedItemBlocks(ctx context.Context, q store.Queryer, kind ItemKind, tables itemTables, itemID string) ([]itemblocks.Stored, map[string]string, error) {
+	rows, err := q.Query(ctx, storedItemBlocksStatement(tables), itemID)
 	if err != nil {
 		return nil, nil, fmt.Errorf("read the blocks of %s %s: %w", kind, itemID, err)
 	}
+	return scanStoredItemBlocks(rows, kind, itemID)
+}
+
+// storedItemBlocksStatement is storedItemBlocks' read over tables, $1 the item's id.
+func storedItemBlocksStatement(tables itemTables) string {
+	return `
+		select block_id, type, text_sha256, coalesce(position, -1), excerpt from ` + tables.blocks + `
+		where ` + tables.item + ` = $1::uuid
+		order by position nulls last, removed_at desc, length(block_id), block_id
+	`
+}
+
+// scanStoredItemBlocks reads the rows storedItemBlocksStatement returns: every block, and the
+// excerpt of each current one by its id.
+func scanStoredItemBlocks(rows pgx.Rows, kind ItemKind, itemID string) ([]itemblocks.Stored, map[string]string, error) {
 	defer rows.Close()
 	stored := []itemblocks.Stored{}
 	excerpts := map[string]string{}
@@ -981,7 +1237,7 @@ type itemBlockRow struct {
 // kind whose blocks record a maker writes each written block's; a kept block keeps the maker it
 // was written with, as it keeps its text.
 func (i ItemIndexing) queueBlocks(b *store.WriteBatch) {
-	kind, tables, itemID, revision := i.kind, i.tables, i.itemID, i.revision
+	kind, tables, itemID, revision := i.tables.kind, i.tables, i.itemID, i.revision
 	if len(i.removed) > 0 {
 		b.Queue(fmt.Sprintf("remove the blocks %s %s no longer holds", kind, itemID), `
 			update `+tables.blocks+` set position = null, removed_at = $2
@@ -1079,11 +1335,11 @@ func itemBlockColumns(rows []itemBlockRow) (ids []string, positions []int32, typ
 // an external URL, write none. next's blocks are top-level, apart and in body order, and located
 // is in offset order, so blockPairs' innermost holder is the one block holding each start.
 func itemBlockPairs(next []itemblocks.Block, ids []string, located []text.Located) []blockPair {
-	nodes := make([]model.ArtifactBlock, len(next))
+	nodes := make([]pmdoc.BlockOffset, len(next))
 	for index, block := range next {
-		nodes[index] = model.ArtifactBlock{ID: ids[index], From: block.From, To: block.To}
+		nodes[index] = pmdoc.BlockOffset{ID: ids[index], From: block.From, To: block.To}
 	}
-	return blockPairs(nodes, located, nil)
+	return blockPairs(everyBlock(nodes), located, nil)
 }
 
 // queueBlockRefs queues the reconciliation of the item's block mentions with the links its blocks
@@ -1134,7 +1390,7 @@ type OwedItemBlock struct {
 
 // OwedItemBlocks lists at most limit comments, messages and asks owed a block index, oldest
 // owed_at first, and locks nothing. Each table's read goes through its partial index on owed_at.
-func OwedItemBlocks(ctx context.Context, q Queryer, limit int) ([]OwedItemBlock, error) {
+func OwedItemBlocks(ctx context.Context, q store.Queryer, limit int) ([]OwedItemBlock, error) {
 	rows, err := q.Query(ctx, `
 		select kind, id from (
 			(select 'comment' as kind, comment_id::text as id, owed_at from comment_block_state
@@ -1175,8 +1431,7 @@ func OwedItemBlocks(ctx context.Context, q Queryer, limit int) ([]OwedItemBlock,
 // lock the serving writers of these rows that open their own transaction
 // (TestEveryWriterOnTheLockTableWaitsForTheOwnerLockOfTheRowItWrites), those that write inside a
 // transaction their caller opened rest on the lock that caller took, which that table does not
-// drive, and the writers that take none are named with why they take none (LockItemOwner). Which
-// writer is which is kept true by TestTheLockTablePlacesEveryWriterTheCensusNames.
+// drive, and the writers that take none are named with why they take none (LockItemOwner).
 // Reading and planning come first and its writes follow back to back (IndexItemIfOwed). A new
 // block and a new mention take the time the item's text was written, read the same way for all
 // three kinds: the row's coalesce(edited_at, created_at), a message's edited_at among them since
@@ -1240,47 +1495,25 @@ func IndexOwedItemBlocks(ctx context.Context, pool Pool, item OwedItemBlock, ori
 // that row, whether or not that writer held the owner's lock, where an advisory lock excludes
 // exactly the writers that take it. So this lock rests on an invariant of the whole server -
 // every writer of a comment, a message, an ask or one of their block-state rows takes that
-// item's owner lock first - and api holds that invariant in two halves, names and locks.
+// item's owner lock first. TestEveryWriterOnTheLockTableWaitsForTheOwnerLockOfTheRowItWrites (api's
+// item_row_owner_lock_test.go) holds the serving writers its table lists to it: it takes an item's
+// owner lock in a transaction of its own and requires each to queue behind it with nothing
+// written yet. Nothing finds a writer the table leaves out. The writers that write inside a
+// transaction their caller opened - docs' helpers that a version write, a settlement or a route
+// calls, this package's block-index statements, the drain's settle and the stamp - take no lock of
+// their own: they rest on the lock that caller took, which that table does not drive.
 //
-// The half that holds a writer behind this lock is the lock table
-// (TestEveryWriterOnTheLockTableWaitsForTheOwnerLockOfTheRowItWrites,
-// item_row_owner_lock_test.go): it takes an item's owner lock in a transaction of its own and
-// requires each serving writer of these rows that opens its own transaction to queue behind it
-// with nothing written yet, so one of them that stops taking its lock reds there. The writers
-// that write inside a transaction their caller opened - docs' helpers that a version write, a
-// settlement or a route calls, this package's block-index statements, the drain's settle and the
-// stamp - take no lock of their own: they rest on the lock that caller took, which that table
-// does not drive, and its gap map (itemRowLockNoRow, item_writer_census_test.go) names each with
-// why it has no row. TestTheLockTablePlacesEveryWriterTheCensusNames holds every census name to
-// one of the two.
-//
-// The other half is a census of names (TestEveryWriterOfAnItemRowIsOnTheOwnerLockCensus): it
-// finds every write of those rows in the module and reds unless the function making it is on a
-// list, so a `delete from comments` added tomorrow (dispatch://INFRA-1523) reds there before it
-// ships. It reads names and no lock - the lock named beside an entry is prose, and nothing
-// compares it with the code - so a writer that stopped taking its lock is still named and the
-// census stays green for it, which is what the table above is for.
-// TestTheLockTablePlacesEveryWriterTheCensusNames keeps the two lists one: every name on the
-// census is a row of that table, or is in that table's gap map with why it has none.
-//
-// Nine of the census's names take no owner lock, in five exceptions, and cost this one nothing;
-// the lock table's gap map names the same nine. cmd/dispatch-seed's three item loaders fill a
-// database before any server is started on it; api's writeBroadcast writes direct messages,
-// whose conversation is no owner (store.OwnerOf); docs' restoreWordings runs once at boot under
-// the copy locks alone (RestoreDecidedWordings) and refuses its restoration when the rows moved
-// under it; RebuildAll raises the owed markers of every comment, message and ask so the index
-// re-derives them, and writes no item row and no other column of a state row; and store's
-// collisions, nameWrite and urlWrite build the statements of the boot rename pass
-// (RewriteRenamedRepositories), whose tables hold stored repository fields and no item row.
-// Every other writer holds the owner this takes: those the lock table drives, the backfill among
-// them, by taking it themselves, and those its gap map names as running inside a caller's
-// transaction, through the lock that caller took.
+// Five writers take no owner lock, in three exceptions, and cost this one nothing:
+// cmd/dispatch-seed's three item loaders fill a database before any server is started on it;
+// api's writeBroadcast writes direct messages, whose conversation is no owner (store.OwnerOf);
+// and RebuildAll raises the owed markers of every comment, message and ask so the index
+// re-derives them, and writes no item row and no other column of a state row. Every other writer
+// holds the owner this takes, by taking it itself or through the lock its caller took.
 //
 // A new writer of one of those rows takes this lock before it reads what it writes:
 // store.LockOwner on store.OwnerOf(the row's issue key, its artifact id), as this function,
 // api's lockedComment and lockCommentOwner and docs' lockArtifactOwner each take it, and then
-// reads in the statement after it. Then it goes on the census with the lock it took, and on the
-// lock table that holds it behind that lock - or in that table's gap map, with why it has no row.
+// reads in the statement after it. Where it opens its own transaction, it goes on the lock table.
 func LockItemOwner(ctx context.Context, tx pgx.Tx, kind ItemKind, itemID string) (bool, error) {
 	owner, found, err := sourceOwner(ctx, tx, string(kind), itemID)
 	if err != nil || !found {
@@ -1338,7 +1571,7 @@ func WriteItemWindows(ctx context.Context, tx pgx.Tx, kind ItemKind, itemID stri
 		return false, markItemBlocksOwed(ctx, tx, kind, tables, itemID)
 	}
 	return true, writeWindows(ctx, tx, kind.WindowKind(), kind.WindowOwnerKey(itemID),
-		itemblocks.Windows(windowContext, itemWindowBlocks(blocks, ids)), clearItemWindowsOwed(tables, itemID))
+		ItemWindows(windowContext, blocks, ids), clearItemWindowsOwed(tables, itemID))
 }
 
 // itemWindowText is the blocks the item's stored text splits into, in order, and the context
@@ -1363,16 +1596,15 @@ func WriteItemWindows(ctx context.Context, tx pgx.Tx, kind ItemKind, itemID stri
 // every writer of that row, one holding no owner lock included. This read holds it against the
 // writers that take the owner's lock, and what holds a serving writer of that row to taking it
 // is api's lock table, which queues each of them behind a held owner lock (LockItemOwner,
-// TestEveryWriterOnTheLockTableWaitsForTheOwnerLockOfTheRowItWrites); the census beside it
-// names every writer of the row and reads no lock. A new writer of the row takes that lock, or
-// the text read here can move under the windows written from it.
+// TestEveryWriterOnTheLockTableWaitsForTheOwnerLockOfTheRowItWrites). A new writer of the row takes
+// that lock, or the text read here can move under the windows written from it.
 func itemWindowText(ctx context.Context, tx pgx.Tx, kind ItemKind, tables itemTables, itemID string) ([]itemblocks.Block, string, bool, error) {
 	if kind == ItemAsk {
-		ask, _, found, err := askForParts(ctx, tx, itemID)
+		read, found, err := askForParts(ctx, tx, itemID)
 		if err != nil || !found {
 			return nil, "", false, err
 		}
-		return AskParts(ask), ask.Question, true, nil
+		return AskParts(read.ask), read.ask.Question, true, nil
 	}
 	var body, title string
 	switch err := tx.QueryRow(ctx, `
@@ -1389,7 +1621,7 @@ func itemWindowText(ctx context.Context, tx pgx.Tx, kind ItemKind, tables itemTa
 }
 
 // currentItemBlockIDs is the id the index holds for each of blocks, the item's stored text as it
-// splits now, paired as api's readItemBlockRows pairs them: the item's current block rows in
+// splits now, paired as api's indexedBlocks pairs them: the item's current block rows in
 // body order, one for each block, each standing at that block's identity hash. aligned is false
 // where they do not pair - another count of blocks, or a block whose hash moved - which says the
 // rows were written from another reading of the text than this one.
@@ -1472,7 +1704,7 @@ func markItemBlocksOwed(ctx context.Context, tx pgx.Tx, kind ItemKind, tables it
 // no block-aware build and holding no block yet - is not this arm's: windows under no block
 // are not its to write, the block arm indexes it whole, windows included, and that index marks
 // it here again.
-func ItemsOwedWindows(ctx context.Context, q Queryer, kind ItemKind, after string, limit int) ([]string, error) {
+func ItemsOwedWindows(ctx context.Context, q store.Queryer, kind ItemKind, after string, limit int) ([]string, error) {
 	tables, err := kind.tables()
 	if err != nil {
 		return nil, err

@@ -217,8 +217,7 @@ scan() {
   fi
   # The pr-title check reads every review on the pull request with these rules, and a posted
   # review cannot be deleted, so the text passes them first. A hit prints its line, never its text.
-  if ! PRIVATE_NAME_BARE_HOSTS=yes "$script_dir/check-private-names.sh" "$work/text" > /dev/null 2>&1 \
-    || ! PRIVATE_NAME_RULES=keys "$script_dir/check-private-names.sh" "$work/text" > /dev/null 2>&1; then
+  if ! PRIVATE_NAME_BARE_HOSTS=yes "$script_dir/check-private-names.sh" "$work/text" > /dev/null 2>&1; then
     fail "the review's text names a private name, so it is not posted"
   fi
   output review "$(< "$work/review.json")"

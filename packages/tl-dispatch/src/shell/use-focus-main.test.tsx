@@ -8,9 +8,17 @@ import { pageIdentityOf, useFocusMainOnPageChange } from "./use-focus-main";
 
 const identity = (pathname: string) => pageIdentityOf(pageAt(pathname)?.layout ?? {}, pathname);
 
-function Shell({ pathname }: { pathname: string }) {
+function Shell({
+  pathname,
+  entry,
+  continuesExpired = false,
+}: {
+  pathname: string;
+  entry: string;
+  continuesExpired?: boolean;
+}) {
   const main = useRef<HTMLElement | null>(null);
-  useFocusMainOnPageChange(main, identity(pathname));
+  useFocusMainOnPageChange(main, identity(pathname), { key: entry, continuesExpired }, false);
   return (
     <>
       <button type="button">elsewhere</button>
@@ -25,12 +33,20 @@ afterEach(() => {
 });
 
 function mount(pathname: string) {
-  const view = render(<Shell pathname={pathname} />);
+  let entries = 0;
+  const view = render(<Shell entry="0" pathname={pathname} />);
   mounted.push(view);
   const focusElsewhere = () => view.container.querySelector("button")?.focus();
   focusElsewhere();
   return {
-    go: (next: string) => view.rerender(<Shell pathname={next} />),
+    go: (next: string, continuesExpired = false) => {
+      entries += 1;
+      view.rerender(
+        <Shell continuesExpired={continuesExpired} entry={String(entries)} pathname={next} />
+      );
+    },
+    /** The page changes at the same history entry, as another tab's stored preference does. */
+    stay: (next: string) => view.rerender(<Shell entry={String(entries)} pathname={next} />),
     focused: () => document.activeElement?.tagName.toLowerCase(),
     focusElsewhere,
   };
@@ -49,6 +65,16 @@ describe("useFocusMainOnPageChange", () => {
     shell.go("/issues/AB-1/plan");
     expect(shell.focused()).toBe("button");
     shell.go("/issues/AB-2");
+    expect(shell.focused()).toBe("main");
+  });
+
+  test("SHL-32 control: a page change at the same entry, or a page's replacement that goes on with an ended following, leaves focus alone", () => {
+    const shell = mount("/");
+    shell.stay("/agents");
+    expect(shell.focused()).toBe("button");
+    shell.go("/machines", true);
+    expect(shell.focused()).toBe("button");
+    shell.go("/settings");
     expect(shell.focused()).toBe("main");
   });
 

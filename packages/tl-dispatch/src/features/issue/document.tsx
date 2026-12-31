@@ -1,7 +1,8 @@
 import { RecordSection } from "@legion/ui/blocks/record-section";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import type { Artifact, IssueDetails } from "@/data/issue/issue";
+import type { ArtifactDocument } from "@/upstream/widgets/artifact-document";
 import { ApprovalChip } from "@/upstream/widgets/issue-fields";
 import { DocumentMenu } from "./document-menu";
 import { HeldDocument, useIssueDocument } from "./held-document";
@@ -15,6 +16,7 @@ export function IssueDocument({
   issue,
   shown,
   version,
+  requirementCoverage,
   children,
 }: {
   id: string;
@@ -24,7 +26,9 @@ export function IssueDocument({
   /** Whether the view that draws it shows. */
   shown: boolean;
   version?: number;
-  /** After the document, such as what its requirements lack. */
+  /** For the spec: what each requirement lacks, which the document marks beside its words. */
+  requirementCoverage?: ComponentProps<typeof ArtifactDocument>["requirementCoverage"];
+  /** After the document, such as a read of its requirements that failed. */
   children?: ReactNode;
 }): ReactNode {
   const { closed, document, onVersionChange, setShowDiff, showDiff, toolbar } = useIssueDocument(
@@ -51,7 +55,12 @@ export function IssueDocument({
       meta={<ApprovalChip artifact={artifact} layout="contents" variant="header" />}
       title={title}
     >
-      <HeldDocument artifact={artifact} shown={shown} {...document} />
+      <HeldDocument
+        artifact={artifact}
+        requirementCoverage={requirementCoverage}
+        shown={shown}
+        {...document}
+      />
       {children}
     </RecordSection>
   );

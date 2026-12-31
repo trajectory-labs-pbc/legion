@@ -7,7 +7,13 @@ import { useFlags } from "@/stores/flags";
 import type { InboxRow, MyReplyRow } from "@/upstream/contract";
 import { appKeymap } from "@/upstream/keys";
 import { appTree } from "../../../tests/app";
-import { INBOX_ASKS, INBOX_READS, inboxReads, UNREAD_THREAD } from "../../../tests/inbox";
+import {
+  answerThread,
+  INBOX_ASKS,
+  INBOX_READS,
+  inboxReads,
+  UNREAD_THREAD,
+} from "../../../tests/inbox";
 import { press } from "../../../tests/keymap";
 import { mount } from "../../../tests/mount";
 import { answerReads, json, waitFor } from "../../../tests/network";
@@ -104,9 +110,10 @@ describe("the row copy keys, with no pane beside the list", () => {
     act(() => row(OTHER_ASK.question).focus());
     expect(await pressKey("Y", { shiftKey: true })).toBe(true);
     expect(await pressKey(".", { ctrlKey: true, code: "Period" })).toBe(true);
-    // Windows and Linux report the character with Shift; a Mac, with Cmd held, without it.
+    // Windows and Linux report the character with Shift; a Mac, with Cmd held, without it. The
+    // test runs away from a Mac, where $mod is Ctrl, so the Mac's report holds Ctrl here.
     expect(await pressKey("<", { ctrlKey: true, shiftKey: true, code: "Comma" })).toBe(true);
-    expect(await pressKey(",", { metaKey: true, shiftKey: true, code: "Comma" })).toBe(true);
+    expect(await pressKey(",", { ctrlKey: true, shiftKey: true, code: "Comma" })).toBe(true);
     // Cmd and comma alone is the browser's.
     expect(await pressKey(",", { metaKey: true, code: "Comma" })).toBe(false);
     expect(copied).toEqual([
@@ -157,5 +164,62 @@ describe("the row copy keys beside the pane", () => {
     expect(await pressKey("y")).toBe(true);
     expect(copied).toEqual([keyOf(read), referenceOf(read)]);
     expect(shown(read)).toBe(true);
+  });
+});
+
+describe("the pane's keys from the list", () => {
+  /** The pane's scroller, 800 px of 4000 px. */
+  async function scrollerOf() {
+    const scroller = await screen.findByTestId("inbox-pane-scroller");
+    Object.defineProperty(scroller, "clientHeight", { value: 800 });
+    Object.defineProperty(scroller, "scrollHeight", { value: 4000 });
+    return scroller;
+  }
+
+  test("INB-394 Space, Shift+Space, g g and Shift+G scroll the pane while the focus is on nothing", async () => {
+    await draw(1440);
+    const scroller = await scrollerOf();
+    settle(() => (document.activeElement as HTMLElement | null)?.blur());
+    expect(await pressKey(" ")).toBe(true);
+    expect(scroller.scrollTop).toBe(700);
+    expect(await pressKey(" ", { shiftKey: true })).toBe(true);
+    expect(scroller.scrollTop).toBe(0);
+    expect(await pressKey("G", { shiftKey: true })).toBe(true);
+    expect(scroller.scrollTop).toBe(4000);
+    await pressKey("g");
+    expect(await pressKey("g")).toBe(true);
+    expect(scroller.scrollTop).toBe(0);
+  });
+
+  test("INB-394 on a row Space stays the row's own press, and Shift+G still scrolls", async () => {
+    await draw(1440);
+    const scroller = await scrollerOf();
+    settle(() => row(ASK.question).focus());
+    expect(await pressKey(" ")).toBe(false);
+    expect(scroller.scrollTop).toBe(0);
+    expect(await pressKey("G", { shiftKey: true })).toBe(true);
+    expect(scroller.scrollTop).toBe(4000);
+  });
+
+  const replyBox = () => document.querySelector("[data-inbox-thread-body] textarea");
+
+  test("INB-395 r moves the focus to the shown thread's reply box, and does nothing on an ask", async () => {
+    answerThread();
+    await draw(1440);
+    settle(() => row(ASK.question).click());
+    expect(await pressKey("r")).toBe(false);
+    settle(() => row(UNREAD_THREAD.subject).click());
+    await waitFor(() => replyBox() !== null);
+    expect(await pressKey("r")).toBe(true);
+    expect(document.activeElement).toBe(replyBox());
+  });
+
+  test("INB-395 under 1024 px r on a focused thread opens it at its reply box", async () => {
+    answerThread();
+    await draw(900);
+    settle(() => row(UNREAD_THREAD.subject).focus());
+    expect(await pressKey("r")).toBe(true);
+    await waitFor(() => replyBox() !== null && document.activeElement === replyBox());
+    expect(document.activeElement).toBe(replyBox());
   });
 });

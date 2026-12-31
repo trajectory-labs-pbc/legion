@@ -22,6 +22,8 @@ export interface Import {
   pkg: string | undefined;
   /** Whether it resolves to a file or an installed package. */
   resolved: boolean;
+  /** An `import()` marked `@vite-ignore`, whose path the page works out: the build follows none. */
+  viteIgnored?: true;
   /** `import.meta.glob`, which names files by pattern. */
   glob?: true;
   /** The values a static import or re-export takes by name; unset when it takes the whole module. */
@@ -147,6 +149,16 @@ function importedNames(clause: ts.ImportClause | undefined): string[] | undefine
 function scriptImports(path: string, text: string): Written[] {
   const source = parseScript(path, text);
   const found: Written[] = [];
+  const written = (
+    node: ts.Node,
+    specifier: string | undefined,
+    importKind: ImportKind
+  ): Written => ({
+    from: path,
+    specifier,
+    kind: importKind,
+    line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1,
+  });
   const add = (
     node: ts.Node,
     specifier: string | undefined,
@@ -155,10 +167,7 @@ function scriptImports(path: string, text: string): Written[] {
     names?: readonly string[]
   ) =>
     found.push({
-      from: path,
-      specifier,
-      kind: importKind,
-      line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1,
+      ...written(node, specifier, importKind),
       ...(glob ? { glob: true as const } : {}),
       ...(names === undefined ? {} : { names }),
     });
@@ -195,7 +204,10 @@ function scriptImports(path: string, text: string): Written[] {
     } else if (ts.isCallExpression(node)) {
       const callee = node.expression;
       if (callee.kind === ts.SyntaxKind.ImportKeyword)
-        add(node, literal(node.arguments[0]), "dynamic");
+        found.push({
+          ...written(node, literal(node.arguments[0]), "dynamic"),
+          ...(node.getText(source).includes("@vite-ignore") ? { viteIgnored: true as const } : {}),
+        });
       else if (ts.isIdentifier(callee) && callee.text === "require") {
         add(node, literal(node.arguments[0]), "require");
       } else if (

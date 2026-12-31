@@ -52,6 +52,9 @@ This list holds only the items that the page's tests already named by ID, so it 
 | MLP-25 | Code form | Deny on a box-approve request posts the code and refreshes no list | | |
 | MLP-26 | Code form | An approved box-approve request says it holds approve, names no credential and refreshes the sign-ins | | |
 | MLP-27 | Code form | A record from a broker that sends no thumbprint draws, with its decision buttons | | |
+| MLP-28 | Code form | The code of a lookup, an approval or a denial still out is in no storage of the tab, and leaving the page still asks first | | |
+| MLP-29 | Code form | Look up with no code takes the focus, says to enter the code and sends nothing | changed | Upstream also shows the reason in a tooltip; here it is the button's description alone (rule KB12) |
+| MLP-30 | Code form | A Dispatch sign-in asking for issue-create offers and approves Create issues alone | | |
 | MLD-01 | Code form | After Approve succeeds, the page shows the decision and no decision buttons | | |
 | MLD-02 | Code form | After Deny succeeds, the page shows the decision and no decision buttons | | |
 | MLD-03 | Code form | A looked-up login already approved shows its decision and no decision buttons | | |
@@ -66,7 +69,7 @@ This list holds only the items that the page's tests already named by ID, so it 
 | MLS-04 | Machine logins | A service's login that someone else approved names its service and its approver | | |
 | MLS-05 | Machine logins | A service's login from a broker that sends no subject shows as one a person approved | | |
 | MLS-06 | Machine logins | A service's token login names its service account | | |
-| MLS-07 | Machine logins | A person's pod login reads as the reader's own pod | | |
+| MLS-07 | Machine logins | A person's pod login, by its account or by a role's namespace, reads as the reader's own pod and its token login | | |
 | MLS-08 | Machine logins | Two logins of one service on one host are told apart by their credential IDs | | |
 | MLS-09 | Machine logins | A login approved on the page joins the list | | |
 | MLS-10 | Machine logins | A cut name or approver is a button that shows it in full in its tooltip | | |
@@ -90,3 +93,5 @@ This list holds only the items that the page's tests already named by ID, so it 
 | RVL-12 | Revoke | The last row, once revoked, hands the focus to the row before it | | |
 | RVL-13 | Revoke | While a revoke is out, every other Revoke is held, not disabled: it takes the focus, and a press asks nothing | | |
 | RVL-14 | Revoke | A loaded list whose refresh is refused keeps its rows and says so, with no Retry | changed | Upstream's list offers Retry for every failed refresh; a 403, a 404 or a 400 cannot change on a second ask |
+| RVL-15 | Revoke | A revoke that is made holds every Revoke until the list is read again | | |
+| RVL-16 | Revoke | A list read that gets no answer after a revoke frees Revoke at the request deadline | | |

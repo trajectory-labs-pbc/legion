@@ -7,21 +7,6 @@ import (
 	"github.com/sjawhar/envoy/internal/dispatch/delivery"
 )
 
-// TestAPruneBetweenTwoPagesOfACatchUpReadsTheCursorAsLost: a consumer that stood still while
-// changes arrived catches them up a full page at a time, and between two pages of that pass a
-// prune takes the change the cursor rests on and the unread change after it, a pull request's
-// merge on an issue with Legion phase work. The change log's retention has passed since the last
-// page that read the log to its end: the full page before the prune carried that page's ReadAt
-// forward, and the page after the prune judges it at its own reading of the clock. So that page
-// reads the cursor as lost, the pass computes the project whole, and the issue's row holds the
-// merge no page read. Stamped with the pass's moment, the full page would have made the cursor
-// read a moment ago, the page after the prune would read on past the gap, and the row would keep
-// its stale merge until its next input.
-//
-// It runs twice: with the retention already passed when the pass starts (a consumer down for 25
-// hours), and with the pass starting 23 hours after the last read of the whole log and running two
-// hours before the page after the prune, which a check at the pass's start would judge 23 hours
-// old.
 func TestAPruneBetweenTwoPagesOfACatchUpReadsTheCursorAsLost(t *testing.T) {
 	for _, catchUp := range []struct {
 		name          string
@@ -53,8 +38,6 @@ func TestAPruneBetweenTwoPagesOfACatchUpReadsTheCursorAsLost(t *testing.T) {
 			}
 			readToEnd := run.cursors(t)[changesCursor]
 
-			// The backlog the consumer missed, recorded a day ago by the database's clock: a change
-			// the first page reads, then the merge, then a change recorded now that the prune keeps.
 			var first, merge int64
 			if err := run.database.Pool.QueryRow(t.Context(), `
 				insert into delivery_changes (kind, repo, ref) values ('session_group', null, 'backlog') returning seq
@@ -111,8 +94,8 @@ func TestAPruneBetweenTwoPagesOfACatchUpReadsTheCursorAsLost(t *testing.T) {
 			if !sameTime(after.MergedAt, &merged) {
 				t.Errorf("after the catch-up %s's row holds the merge %v, want %s, the merge the prune took before a page read it", issue, utc(after.MergedAt), merged.UTC())
 			}
-			if whole := computedWholeAt(t, run)[run.fixture.Project]; !whole.Equal(passAt) {
-				t.Errorf("%s was last computed whole as of %s, want the catch-up's moment %s: the pass read past the prune", run.fixture.Project, whole.UTC(), passAt.UTC())
+			if whole := computedWholeAt(t, run)[run.fixture.Project]; !whole.Equal(run.at) {
+				t.Errorf("%s was last computed whole as of %s, want the moment of the page after the prune that read it whole, %s: the pass read past the prune", run.fixture.Project, whole.UTC(), run.at.UTC())
 			}
 			if at := run.cursors(t)[changesCursor]; !at.updatedAt.Equal(run.at) {
 				t.Errorf("after the move to the log's head the change cursor is stamped %s, want that page's reading of the clock, %s", at.updatedAt.UTC(), run.at.UTC())

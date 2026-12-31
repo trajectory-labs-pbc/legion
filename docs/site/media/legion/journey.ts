@@ -1,19 +1,14 @@
-// Example issues going through Legion, as Dispatch records them. Each move below is one the Legion
-// daemon, its agents or the human makes, written through the API they write through, so the Legion
-// section's screenshots (`shots.config.ts` beside this file) and its narrated walkthrough
-// (`../walkthroughs/legion-issue-journey.ts`) show what a real journey leaves in Dispatch. Every
-// name, key, commit and URL is example data.
+import type { Page } from "@playwright/test";
+
 import { dispatchApi, expect, fakeEnvoy } from "../harness";
 
 export const PROJECT = "SHOP";
 
-/** The Legion daemon's own writes: the status it sets on the issue. */
 export const DAEMON = {
   actor: { id: "legion-daemon:SHOP", kind: "session" },
   as: "agent",
 } as const;
 
-/** The project's controller session, which posts the daily report. */
 export const CONTROLLER = {
   actor: { id: "shop-controller", kind: "session", origin: { session_title: "SHOP controller" } },
   as: "agent",
@@ -21,7 +16,6 @@ export const CONTROLLER = {
 
 export type AgentRole = "architect" | "implementer";
 
-/** One of an issue's Legion sessions, named as Legion names its panes: `<KEY> <role>`. */
 export function agent(key: string, role: AgentRole) {
   const session = `${key.toLowerCase()}-${role}`;
   return {
@@ -30,20 +24,16 @@ export function agent(key: string, role: AgentRole) {
   } as const;
 }
 
-/** What one example issue says at each step of its journey. */
 export interface Example {
   readonly title: string;
   readonly spec: string;
-  /** The design the architect adds to the spec, with one ask block. */
+  readonly requirements: string;
   readonly design: string;
-  /** The ask block's id and the option the human picks. */
   readonly decision: { readonly id: string; readonly pick: string };
   readonly approvalSummary: string;
   readonly pullRequest: { readonly number: number; readonly url: string };
-  /** The head the merger merges. */
   readonly head: string;
   readonly merge: string;
-  /** The architect's acceptance of the reviewed head, posted before retro and the merge. */
   readonly acceptance: string;
 }
 
@@ -58,6 +48,20 @@ A signed-in shopper can save the cart they are building and pick it up again lat
 - A shopper with items in their cart can save it from the cart page.
 - A saved cart opens from their account on another device, with the same items and quantities.
 - A saved cart untouched for 30 days is removed, and the shopper is emailed a week before.
+`,
+  requirements: `## Requirements
+
+:::requirement{#r1}
+A signed-in shopper saves the cart they are building, and the saved cart holds every line of it and its quantity.
+:::
+
+:::requirement{#r2}
+A saved cart belongs to the shopper's account rather than to the device that saved it, so any device they sign in on opens it.
+:::
+
+:::requirement{#r3}
+A saved cart nobody has touched for 30 days is removed, and the shopper is told a week before it goes.
+:::
 `,
   design: `## Design
 
@@ -94,6 +98,16 @@ A shopper sees when their order will arrive before they pay.
 - Each shipping option at checkout shows the date the order would arrive.
 - Choosing another shipping option shows that option's date.
 `,
+  requirements: `## Requirements
+
+:::requirement{#r1}
+Checkout shows a delivery date beside every shipping option, before the shopper pays.
+:::
+
+:::requirement{#r2}
+Each date is the one that shipping option would deliver on, so a shopper who picks another option sees that option's date.
+:::
+`,
   design: `## Design
 
 The checkout page asks for a date for every shipping option when it loads, and shows each beside its
@@ -118,14 +132,11 @@ I recommend Carrier: its estimate already counts the warehouse's cut-off time an
     "Signed off. Both acceptance criteria are met: the tester's handoff and both E2E lines prove them at 2f8e6c1, which the reviewer approved with no open threads. Retro and the merge follow; the tester's production check follows the merge, on the pull request.",
 };
 
-/** An example issue in Dispatch: its key and its spec document. */
 export interface Tracked {
   readonly key: string;
   readonly spec: string;
 }
 
-/** Creates the project and marks every Legion session the examples name live in the fake Envoy,
- *  so Dispatch shows each as a running agent. */
 export async function seedProject(keys: readonly string[]): Promise<void> {
   const api = await dispatchApi();
   const { setLiveSessions } = await fakeEnvoy();
@@ -144,7 +155,6 @@ export async function seedProject(keys: readonly string[]): Promise<void> {
   await api.createProject({ key: PROJECT, name: "Storefront" });
 }
 
-/** A human files the issue with its spec. */
 export async function file(example: Example): Promise<Tracked> {
   const api = await dispatchApi();
   const issue = await api.createIssue({
@@ -155,21 +165,29 @@ export async function file(example: Example): Promise<Tracked> {
   return { key: issue.key, spec: issue.primary_artifact_id };
 }
 
-/** The handover: a human labels the issue `legion` and sets it to todo. */
+export async function markRequirements(issue: Tracked, example: Example): Promise<void> {
+  const api = await dispatchApi();
+  await api.editArtifact(issue.spec, {
+    ops: [{ before: "heading:Acceptance criteria", markdown: example.requirements, op: "insert" }],
+    summary: "Mark the requirements",
+  });
+  const marked = example.requirements.match(/^:::requirement\{/gm)?.length ?? 0;
+  await expect
+    .poll(async () => (await api.getIssueCoverage(issue.key)).requirements?.length ?? 0)
+    .toBe(marked);
+}
+
 export async function handOver(issue: Tracked): Promise<void> {
   const api = await dispatchApi();
   await api.patchIssue(issue.key, { labels: ["legion"], priority: 1, status: "todo" });
 }
 
-/** The daemon admits the issue, and its architect claims it. */
 export async function admit(issue: Tracked): Promise<void> {
   const api = await dispatchApi();
   await api.patchIssue(issue.key, { status: "in_progress" }, DAEMON);
   await api.claimIssue(issue.key, agent(issue.key, "architect"));
 }
 
-/** The architect writes its design, with one ask block, into the spec; the block becomes an
- *  ask once the document service settles the edit. */
 export async function writeDesign(issue: Tracked, example: Example): Promise<void> {
   const api = await dispatchApi();
   await api.editArtifact(
@@ -180,11 +198,6 @@ export async function writeDesign(issue: Tracked, example: Example): Promise<voi
   await expect.poll(async () => (await api.getIssue(issue.key)).open_asks?.length ?? 0).toBe(1);
 }
 
-/** Waits until the ask of the example's block reads answered with the example's pick, which is
- *  what the block's card reads to show the answer. A person's answer is held on the ask. When the
- *  answer is the whole change of the one version it writes (Dispatch's changesAskAttributesAlone),
- *  that version changes only the block's `state`, answerer and time, so an approval asked for next
- *  is asked of the text the architect wrote. */
 export async function decisionAnswered(issue: Tracked, example: Example): Promise<void> {
   const api = await dispatchApi();
   await expect
@@ -197,7 +210,6 @@ export async function decisionAnswered(issue: Tracked, example: Example): Promis
     .toEqual({ selected: [example.decision.pick], state: "answered" });
 }
 
-/** The human answers the ask block. */
 export async function answerDecision(issue: Tracked, example: Example): Promise<void> {
   const api = await dispatchApi();
   const [decision] = (await api.getIssue(issue.key)).open_asks ?? [];
@@ -208,7 +220,6 @@ export async function answerDecision(issue: Tracked, example: Example): Promise<
   await decisionAnswered(issue, example);
 }
 
-/** The architect asks the human to approve the spec, with its summary; answers the ask's id. */
 export async function requestSpecApproval(issue: Tracked, example: Example): Promise<string> {
   const api = await dispatchApi();
   const requested = await api.requestApproval(
@@ -222,10 +233,6 @@ export async function requestSpecApproval(issue: Tracked, example: Example): Pro
   return requested.ask.id;
 }
 
-/** The human approves the spec, confirming the request as it now reads: the version the person's
- *  answer settled into moves the request in place, quietly, which rewords its question and sets
- *  its `edited_at`, and the answer route refuses an answer to a version the person was not shown
- *  (`ASK_EDITED`). */
 export async function approve(approval: string): Promise<void> {
   const api = await dispatchApi();
   const read = await api.getAsk(approval);
@@ -235,7 +242,6 @@ export async function approve(approval: string): Promise<void> {
   });
 }
 
-/** The implementer links the pull request it opened. */
 export async function linkPullRequest(issue: Tracked, example: Example): Promise<void> {
   const api = await dispatchApi();
   await api.patchIssue(
@@ -245,36 +251,18 @@ export async function linkPullRequest(issue: Tracked, example: Example): Promise
   );
 }
 
-/** The statuses the daemon sets as the phases after implementation run, up to the reviewer's
- *  approval; the architect's acceptance (`accept`) sets the next. */
-export const PHASE_STATUSES = ["testing", "needs_review"] as const;
+export const statusOf = (page: Page) => page.locator("[data-issue-status]");
 
-/** The daemon sets one status. */
-export async function setStatus(issue: Tracked, status: string): Promise<void> {
-  const api = await dispatchApi();
-  await api.patchIssue(issue.key, { status }, DAEMON);
-}
-
-/** The reviewer approved, so on the default steps the issue is in accepting: the architect posts
- *  its acceptance of the reviewed head and signs off, and, the acceptance being the task's last
- *  step, the daemon moves the issue to retro. */
 export async function accept(issue: Tracked, example: Example): Promise<void> {
   const api = await dispatchApi();
   await api.createComment(issue.key, { body: example.acceptance }, agent(issue.key, "architect"));
-  await api.patchIssue(issue.key, { status: "retro" }, DAEMON);
 }
 
-/** The merge closes the issue: the daemon writes done. The production check the project's
- *  `production_check` opens — the tester's, unless the setting is `off` — follows on the pull
- *  request, which the example's GitHub does not show, and the example records no result of it on
- *  the issue. Each look that finds the deploy missing names its own next look with `wake_at`, and
- *  nothing else wakes the check. */
-export async function closeAtMerge(issue: Tracked): Promise<void> {
+export async function closeOnChecks(issue: Tracked): Promise<void> {
   const api = await dispatchApi();
   await api.patchIssue(issue.key, { status: "done" }, DAEMON);
 }
 
-/** The whole journey, handover to the merge that closes the issue, with no stop between the moves. */
 export async function finish(issue: Tracked, example: Example): Promise<void> {
   await handOver(issue);
   await admit(issue);
@@ -282,17 +270,13 @@ export async function finish(issue: Tracked, example: Example): Promise<void> {
   await answerDecision(issue, example);
   await approve(await requestSpecApproval(issue, example));
   await linkPullRequest(issue, example);
-  for (const status of PHASE_STATUSES) await setStatus(issue, status);
   await accept(issue, example);
-  await closeAtMerge(issue);
+  await closeOnChecks(issue);
 }
 
 const REPORT_SPEC =
   "## Summary\n\nLegion's controller posts one message here each day: what Legion finished, what it closed without a change and why, and what is running. This issue is not work, so it carries no `legion` label and stays in icebox.\n";
 
-/** The controller creates the project's `Legion daily report` issue, parks it in icebox through
- *  the daemon, and posts the day's report, naming each issue that closed today with its pull
- *  request. Answers the report issue. */
 export async function postDailyReport(
   finished: readonly { readonly issue: Tracked; readonly example: Example }[]
 ): Promise<Tracked> {

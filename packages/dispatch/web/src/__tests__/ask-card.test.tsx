@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, expect, jest, spyOn, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-// biome-ignore lint/style/noRestrictedImports: a paste and a drop of files, a form's own submit, the same-task pair of presses, a press on a control the send holds disabled, and a key that must not press the button it reaches
+import type { RenderResult } from "@testing-library/react";
+// biome-ignore lint/style/noRestrictedImports: a paste and a drop of files, a form's own submit, the same-task pair of presses, and a key that must not press the button it reaches
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 
@@ -18,23 +19,33 @@ import type {
   CreateCommentInput,
   InboxRow,
 } from "../api/types";
+import * as askBody from "../features/ask-body/AskBody";
 import { ApprovalChip } from "../features/doc/ApprovalChip";
 import { setFormRefusal } from "../features/doc/form-refusals";
 import { AskCard } from "../features/inbox/AskCard";
 import { AskReplyComposer } from "../features/inbox/AskThread";
 import type { OwnedAsk } from "../features/inbox/ask-name";
 import { Inbox } from "../features/inbox/Inbox";
+import { emulateChromiumFocusFixup } from "../features/issue-page/chromium-focus-fixup";
+import { NoTooltips } from "../features/issue-page/NoTooltips";
 import { warmMarkdownRenderer } from "../features/refs/markdown-engine";
+import { KeymapProvider } from "../features/shell/KeymapProvider";
 import { commentDeliveryFields } from "./comment-fixture";
 import { realClock, tick } from "./fake-clock";
+import { afterFrameAndTasks } from "./frames";
 import { graphNode } from "./graph-fixture";
+import { heldNotDisabled, pressHeld } from "./held-press";
 import { keyedAttempt } from "./keyed-attempt";
 import { architectureTree, issueCollaborators } from "./search-fixture";
+import {
+  answerArtifactComments,
+  answerArtifactReviews,
+  answerAskAnswers,
+  answerIssueComments,
+} from "./send-answers";
 import { specFormRefusal, specFormRefusalBody } from "./spec-form-fixture";
 import { userOnFakeClock } from "./user";
 
-// The rows draw through the shared renderer, whose Markdown engine loads lazily, and they run in
-// random order, so the file loads the engine before its first row, whichever row that is.
 beforeAll(async () => {
   await warmMarkdownRenderer();
 });
@@ -74,8 +85,6 @@ function ask(overrides: Partial<OwnedAsk> = {}): OwnedAsk {
   };
 }
 
-/** `input` answered. `selected` is the answer as the route table carries it, so a submission
- *  this card made is passed straight in: a submission that picked nothing reads as no options. */
 function answered(
   input: OwnedAsk,
   selected: string[] | null | undefined,
@@ -111,9 +120,6 @@ function reply(
   };
 }
 
-// Every test provides an explicit (usually empty) thread so mounting AskCard
-// never falls through to the default getAskThread, which would issue a real
-// fetch in this test environment.
 function emptyThread(input: Ask): () => Promise<AskRead> {
   return async () => ({
     ask: input,
@@ -133,7 +139,6 @@ function renderCard(node: ReactNode) {
   const queryClient = new QueryClient({
     defaultOptions: { mutations: { retry: false }, queries: { retry: false } },
   });
-  // The asker is an `AgentName`, whose live link needs a router.
   const view = render(
     <MemoryRouter>
       <QueryClientProvider client={queryClient}>{node}</QueryClientProvider>
@@ -142,9 +147,6 @@ function renderCard(node: ReactNode) {
   return { queryClient, view };
 }
 
-/** One document of CORE-1 as a header reads it, with the approval the row gives it: its slug and
- *  its reference key come from its name, and `spec.md` is the issue's primary document. The rows
- *  below differ in the approval alone, so the rest of a document stands here once. */
 function reviewedDocument(document: {
   id: string;
   name: string;
@@ -168,8 +170,11 @@ function reviewedDocument(document: {
   };
 }
 
-/** The element a forward Tab reaches from `from`: the next enabled, unhidden focusable element in
- *  document order (nothing these cards render sets a positive tabindex). */
+async function chooseAskBack(user: UserEvent, view: RenderResult): Promise<void> {
+  await user.click(view.getByRole("button", { name: "More actions" }));
+  await user.click(await view.findByRole("menuitem", { name: "Ask back" }));
+}
+
 function nextTabStop(from: Element): HTMLElement | undefined {
   const stops = Array.from(
     document.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea, [tabindex]")
@@ -180,13 +185,11 @@ function nextTabStop(from: Element): HTMLElement | undefined {
   return stops[stops.indexOf(from as HTMLElement) + 1];
 }
 
-/** The element a control names in `aria-controls`. */
 function controlledBy(control: HTMLElement): HTMLElement | null {
   const id = control.getAttribute("aria-controls");
   return id === null ? null : document.getElementById(id);
 }
 
-/** The reply bodies a thread shows, in the order it shows them. */
 function shownReplyBodies(container: HTMLElement): (string | null | undefined)[] {
   return Array.from(
     container.querySelectorAll("li"),
@@ -200,6 +203,10 @@ test("AskCard links a non-primary block ask to its owning artifact", async () =>
     block_id: "decision-1",
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const documentRead = spyOn(api, "getArtifactTextWithBlocks").mockResolvedValue({
+    blocks: [],
+    markdown: "",
+  } as never);
   const view = render(
     <MemoryRouter>
       <QueryClientProvider client={queryClient}>
@@ -212,6 +219,7 @@ test("AskCard links a non-primary block ask to its owning artifact", async () =>
     expect(link).toHaveAttribute("href", "/issues/CORE-1/artifacts/design-notes#b-decision-1");
   } finally {
     view.unmount();
+    documentRead.mockRestore();
   }
 });
 
@@ -267,7 +275,6 @@ test("AskCard keeps a deleted anchor document's quote", () => {
 
   try {
     expect(view.getByText("The surviving passage.", { exact: true })).toBeTruthy();
-    // The deleted document's quote links nowhere; the only link left is the asker's live link.
     expect(view.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
       "/agents/session-1/live",
     ]);
@@ -396,20 +403,18 @@ test("AskCard exposes medium urgency to screen readers without an inline label",
   }
 });
 
-test("AskCard renders a blocking urgency notch", () => {
+test("AskCard keeps a blocking urgency in its edge and its name, with no urgency label", () => {
   const input = ask({ urgency: "blocking" });
   const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
     const card = view.getByRole("article", { name: "Urgency: Blocking" });
-    expect(within(card).getByText("BLOCKING", { exact: true })).toBeTruthy();
+    expect(within(card).queryByText(/^blocking$/i)).not.toBeInTheDocument();
   } finally {
     view.unmount();
   }
 });
 
-// An untitled session is named by its short form, which sessions started in the same minute
-// share; the asker's tooltip, the innermost title a browser shows, carries its full id.
 test("an untitled session asker's tooltip carries its full id", () => {
   const input = ask({ author: { id: "0123456789abcdef-untitled", kind: "session" } });
   const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
@@ -432,7 +437,6 @@ test("AskCard copies its tmux target and confirms success", async () => {
   const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
-    // The session's own handles fold behind the author chip; open it first.
     await user.click(view.getByRole("button", { expanded: false, name: /session/ }));
     await user.click(view.getByRole("button", { name: "Copy tmux target dev:4.7" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("dev:4.7"));
@@ -457,7 +461,6 @@ test("AskCard confirms tmux target copy through the legacy clipboard fallback", 
   const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
-    // The session's own handles fold behind the author chip; open it first.
     await user.click(view.getByRole("button", { expanded: false, name: /session/ }));
     await user.click(view.getByRole("button", { name: "Copy tmux target dev:4.7" }));
     expect(await view.findByText("Copied", { exact: true })).toBeTruthy();
@@ -485,7 +488,6 @@ test("AskCard shows an inline failure when neither clipboard path can copy", asy
   const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
-    // The session's own handles fold behind the author chip; open it first.
     await user.click(view.getByRole("button", { expanded: false, name: /session/ }));
     await user.click(view.getByRole("button", { name: "Copy tmux target dev:4.7" }));
     expect(await view.findByText("Copy failed - select the text", { exact: true })).toBeTruthy();
@@ -538,9 +540,6 @@ test("AskCard copies its dispatch:// reference under its issue, else under the o
   }
 });
 
-// The same open anchored ask renders in more than one place at once (the issue board and
-// the margin both show it) - each mounted AskCard's own answer field must stay independently
-// labeled, not collide on an ask.id-derived id shared by every instance.
 test("AskCard shows every previous version of an edited question, oldest first", async () => {
   const user = userEvent.setup();
   const editedAt = new Date().toISOString();
@@ -623,8 +622,6 @@ test("two AskCard instances for the same ask keep independently labeled answer f
     const fields = view.getAllByLabelText("Your answer");
     expect(fields).toHaveLength(2);
     expect(fields[0]).not.toBe(fields[1]);
-    // Each box is named by the label it stands inside (`MentionField`), not by an id another
-    // card could hold too, so no label on this page reaches the other card's box.
     expect(fields[0]?.closest("label")).not.toBe(fields[1]?.closest("label"));
     expect(fields.every((field) => field.closest("label") !== null)).toBe(true);
   } finally {
@@ -652,16 +649,9 @@ test("AskCard renders Markdown in the question, including bold text and a list",
 test("AskCard keeps the backlink control its count earned after an answer", async () => {
   const user = userEvent.setup();
   const input = ask({ referenced_by_count: 2 });
-  // The answer response is the one ask shape carrying no backlink count: it comes straight
-  // back from the write, which never reads the graph. Answering moves no count either way.
   const { referenced_by_count: _dropped, ...withoutCount } = input;
-  const { view } = renderCard(
-    <AskCard
-      ask={input}
-      answerAsk={async () => answered(withoutCount, [], "Ship it.")}
-      getAskThread={emptyThread(input)}
-    />
-  );
+  answerAskAnswers().mockResolvedValue(answered(withoutCount, [], "Ship it."));
+  const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
     expect(view.getByRole("button", { name: "Referenced by (2)" })).toBeTruthy();
@@ -671,8 +661,6 @@ test("AskCard keeps the backlink control its count earned after an answer", asyn
     await waitFor(() => expect(view.getByText("Ship it.")).toBeTruthy());
     expect(view.getByRole("button", { name: "Referenced by (2)" })).toBeTruthy();
 
-    // Opened, the panel carries no heading of its own: the control above it already reads
-    // "Referenced by (2)", and a card that says it twice is a stutter.
     await user.click(view.getByRole("button", { name: "Referenced by (2)" }));
     const panel = await view.findByRole("region", { name: "Referenced by" });
     expect(within(panel).queryByRole("heading")).not.toBeInTheDocument();
@@ -681,35 +669,56 @@ test("AskCard keeps the backlink control its count earned after an answer", asyn
   }
 });
 
+test("an ask card its parent draws again with the same props does not draw its body again", async () => {
+  const input = ask({ options: [{ label: "Ship" }, { label: "Hold" }] });
+  const thread = emptyThread(input);
+  const body = spyOn(askBody, "AskBody");
+  const { queryClient, view } = renderCard(<AskCard ask={input} getAskThread={thread} />);
+  const draw = (shown: typeof input) =>
+    view.rerender(
+      <MemoryRouter>
+        <QueryClientProvider client={queryClient}>
+          <AskCard ask={shown} getAskThread={thread} />
+        </QueryClientProvider>
+      </MemoryRouter>
+    );
+
+  try {
+    await view.findByRole("radio", { name: "Ship" });
+    await afterFrameAndTasks();
+    const drawn = body.mock.calls.length;
+    draw(input);
+    await afterFrameAndTasks();
+    expect(body, "the card's body is not drawn again").toHaveBeenCalledTimes(drawn);
+    draw({ ...input, question: "Ship or hold now?" });
+    await view.findByText("Ship or hold now?");
+    expect(body.mock.calls.length).toBeGreaterThan(drawn);
+  } finally {
+    view.unmount();
+    body.mockRestore();
+  }
+});
+
 test("AskCard submits the selected single option with the revision the human reviewed", async () => {
   const user = userEvent.setup();
   const submitted: Array<{ id: string; input: AnswerAskInput }> = [];
   const input = ask({ options: [{ label: "Ship" }, { label: "Hold" }] });
-  const { view } = renderCard(
-    <AskCard
-      ask={input}
-      answerAsk={async (id, submission) => {
-        submitted.push({ id, input: submission });
-        return answered(input, submission.selected);
-      }}
-      getAskThread={emptyThread(input)}
-    />
-  );
+  answerAskAnswers().mockImplementation(async (id, submission) => {
+    submitted.push({ id, input: submission });
+    return answered(input, submission.selected);
+  });
+  const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
-    const answer = view.getByLabelText("Your answer");
-    expect(answer).toHaveAttribute(
-      "placeholder",
-      "Answer in your own words, or ask a question back"
-    );
-    const submit = view.getByRole("button", { name: "Answer" });
-    // A refused Answer stays in the tab order and says why (`RefusableButton`), so it is
-    // `aria-disabled` rather than `disabled`.
-    expect(submit.getAttribute("aria-disabled")).toBe("true");
-    expect(submit.getAttribute("title")).toBe("Pick an option or write an answer.");
+    const answer = view.getByLabelText("Ask a question back");
+    expect(answer).toHaveAttribute("placeholder", "Ask a question back");
+    const askBack = view.getByRole("button", { name: "Ask back" });
+    expect(askBack.getAttribute("aria-disabled")).toBe("true");
+    expect(askBack.getAttribute("title")).toBe("Write something first.");
 
     await user.click(await view.findByRole("radio", { name: "Ship" }));
     expect(answer).toHaveAttribute("placeholder", "Add a note (optional)");
+    const submit = view.getByRole("button", { name: "Answer" });
     expect(submit).not.toHaveAttribute("aria-disabled");
     await user.click(submit);
 
@@ -723,13 +732,10 @@ test("AskCard submits the selected single option with the revision the human rev
   }
 });
 
-/** A PNG as a clipboard or a drop hands it over. */
 function png(name: string): File {
   return new File([new Uint8Array([137, 80, 78, 71])], name, { type: "image/png" });
 }
 
-// A picture pasted into an answer is part of the answer: the field takes the picture syntax once
-// the upload lands, and Answer waits for it, since an answer sent before would go without it.
 test("AskCard writes a picture pasted into its answer as an inline picture, and waits for it", async () => {
   jest.useFakeTimers();
   const user = userOnFakeClock();
@@ -741,21 +747,16 @@ test("AskCard writes a picture pasted into its answer as an inline picture, and 
     return { artifact: { name: "shot.png", slug: "shot-png" }, version: { number: 1 } } as never;
   });
   const input = ask();
+  answerAskAnswers().mockImplementation(async (_id, submission) => {
+    submitted.push(submission);
+    await answerHeld.promise;
+    return answered(input, submission.selected, submission.text ?? null);
+  });
   const { queryClient, view } = renderCard(
-    <AskCard
-      ask={input}
-      answerAsk={async (_id, submission) => {
-        submitted.push(submission);
-        await answerHeld.promise;
-        return answered(input, submission.selected, submission.text ?? null);
-      }}
-      getAskThread={emptyThread(input)}
-    />
+    <AskCard ask={input} getAskThread={emptyThread(input)} />
   );
 
   try {
-    // The who-am-I read (a 401, as `network.ts` answers it) settles here, before the first press,
-    // rather than during a press, where its answer would update the card outside `act`.
     await waitFor(() => expect(queryClient.getQueryState(["whoami"])?.status).toBe("error"));
     const answer = view.getByLabelText("Your answer") as HTMLTextAreaElement;
     await user.click(answer);
@@ -763,15 +764,12 @@ test("AskCard writes a picture pasted into its answer as an inline picture, and 
     // user-event's paste carries text, never the file this row uploads.
     fireEvent.paste(answer, { clipboardData: { files: [png("shot.png")] } });
     await view.findByText("Uploading file…");
-    // Answer is held by the upload (`RefusableButton`'s `busy`): `aria-disabled`, the focus kept,
-    // and a press of it sends nothing.
     const held = view.getByRole("button", { name: "Answer" });
     expect(held.getAttribute("aria-disabled")).toBe("true");
     expect(held.hasAttribute("disabled")).toBe(false);
     act(() => held.focus());
     await user.click(held);
     expect(held).toHaveFocus();
-    // Ctrl+Enter is Answer's other way in, and the form's submit does not itself wait for uploads.
     await user.click(answer);
     await user.keyboard("{Control>}{Enter}{/Control}");
     await tick(20);
@@ -802,7 +800,6 @@ test("AskCard writes a picture pasted into its answer as an inline picture, and 
   }
 });
 
-// A document's ask belongs to no issue: a picture in its reply is the document's project's.
 test("AskCard uploads a picture dropped into a document ask's reply to the document's project", async () => {
   const uploadArtifact = spyOn(api, "uploadArtifact").mockResolvedValue({
     artifact: { name: "shot.png", slug: "shot-png" },
@@ -835,16 +832,11 @@ test("AskCard submits every checked multiple option", async () => {
   const user = userEvent.setup();
   const submitted: AnswerAskInput[] = [];
   const input = ask({ multiple: true, options: [{ label: "Docs" }, { label: "Tests" }] });
-  const { view } = renderCard(
-    <AskCard
-      ask={input}
-      answerAsk={async (_id, submission) => {
-        submitted.push(submission);
-        return answered(input, submission.selected);
-      }}
-      getAskThread={emptyThread(input)}
-    />
-  );
+  answerAskAnswers().mockImplementation(async (_id, submission) => {
+    submitted.push(submission);
+    return answered(input, submission.selected);
+  });
+  const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
     await user.click(await view.findByRole("checkbox", { name: "Docs" }));
@@ -863,16 +855,11 @@ test("AskCard submits free-text without inventing a selected option", async () =
   const user = userEvent.setup();
   const submitted: AnswerAskInput[] = [];
   const input = ask();
-  const { view } = renderCard(
-    <AskCard
-      ask={input}
-      answerAsk={async (_id, submission) => {
-        submitted.push(submission);
-        return answered(input, submission.selected, submission.text ?? null);
-      }}
-      getAskThread={emptyThread(input)}
-    />
-  );
+  answerAskAnswers().mockImplementation(async (_id, submission) => {
+    submitted.push(submission);
+    return answered(input, submission.selected, submission.text ?? null);
+  });
+  const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
     await user.click(view.getByLabelText("Your answer"));
@@ -893,16 +880,11 @@ test("AskCard submits on Ctrl+Enter but not on plain Enter", async () => {
   const user = userEvent.setup();
   const submitted: AnswerAskInput[] = [];
   const input = ask();
-  const { view } = renderCard(
-    <AskCard
-      ask={input}
-      answerAsk={async (_id, submission) => {
-        submitted.push(submission);
-        return answered(input, submission.selected, submission.text ?? null);
-      }}
-      getAskThread={emptyThread(input)}
-    />
-  );
+  answerAskAnswers().mockImplementation(async (_id, submission) => {
+    submitted.push(submission);
+    return answered(input, submission.selected, submission.text ?? null);
+  });
+  const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
     const field = view.getByLabelText("Your answer");
@@ -914,7 +896,7 @@ test("AskCard submits on Ctrl+Enter but not on plain Enter", async () => {
 
     await waitFor(() =>
       expect(submitted).toEqual([
-        { selected: [], text: "Take the third path", expected_edited_at: null },
+        { selected: [], text: "Take the third path\n", expected_edited_at: null },
       ])
     );
   } finally {
@@ -926,21 +908,16 @@ test("AskCard submits a selected Other option with free text", async () => {
   const user = userEvent.setup();
   const submitted: AnswerAskInput[] = [];
   const input = ask({ options: [{ label: "Ship" }, { label: "Hold" }] });
-  const { view } = renderCard(
-    <AskCard
-      ask={input}
-      answerAsk={async (_id, submission) => {
-        submitted.push(submission);
-        return answered(input, submission.selected, submission.text ?? null);
-      }}
-      getAskThread={emptyThread(input)}
-    />
-  );
+  answerAskAnswers().mockImplementation(async (_id, submission) => {
+    submitted.push(submission);
+    return answered(input, submission.selected, submission.text ?? null);
+  });
+  const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
-    const submit = view.getByRole("button", { name: "Answer" });
     const other = await view.findByRole("radio", { name: "Other" });
     await user.click(other);
+    const submit = view.getByRole("button", { name: "Answer" });
     expect(submit).toHaveAttribute("aria-disabled", "true");
     await user.click(view.getByLabelText("Your answer"));
     await user.paste("Try a hybrid");
@@ -955,38 +932,27 @@ test("AskCard submits a selected Other option with free text", async () => {
   }
 });
 
-test("AskCard offers to ask back for a question-shaped answer without closing the ask", async () => {
+test("AskCard asks back in one press on an ask with options, without closing the ask", async () => {
   const user = userEvent.setup();
   const answerCalls: AnswerAskInput[] = [];
   const replyCalls: Array<{ issueKey: string; input: CreateCommentInput }> = [];
   const input = ask({ options: [{ label: "Ship" }, { label: "Hold" }] });
-  const { view } = renderCard(
-    <AskCard
-      ask={input}
-      answerAsk={async (_id, submission) => {
-        answerCalls.push(submission);
-        return answered(input, submission.selected, submission.text ?? null);
-      }}
-      createReply={async (issueKey, replyInput) => {
-        replyCalls.push({ issueKey, input: replyInput });
-        return reply({ ask_id: replyInput.ask_id, body: replyInput.body });
-      }}
-      getAskThread={emptyThread(input)}
-    />
-  );
+  answerAskAnswers().mockImplementation(async (_id, submission) => {
+    answerCalls.push(submission);
+    return answered(input, submission.selected, submission.text ?? null);
+  });
+  answerIssueComments().mockImplementation(async (issueKey, replyInput) => {
+    replyCalls.push({ issueKey, input: replyInput });
+    return reply({ ask_id: replyInput.ask_id, body: replyInput.body });
+  });
+  const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
-    await user.click(view.getByLabelText("Your answer"));
+    await view.findByRole("radio", { name: "Ship" });
+    await user.click(view.getByLabelText("Ask a question back"));
     await user.paste("How does this fit our release plan?");
-    await user.click(view.getByRole("button", { name: "Answer" }));
-
-    const choice = await view.findByRole("group", { name: "Your answer reads as a question" });
-    const clarification = within(choice).getByRole("button", { name: "Ask back instead" });
-    expect(answerCalls).toEqual([]);
-    expect(clarification).toHaveFocus();
-    // Enter on the focused button is the press: user-event's keyboard activates it, so the
-    // separate click this row used to make would ask back a second time.
-    await user.keyboard("{Enter}");
+    expect(view.queryByRole("button", { name: "Answer" })).not.toBeInTheDocument();
+    await user.click(view.getByRole("button", { name: "Ask back" }));
 
     await waitFor(() =>
       expect(replyCalls).toEqual([
@@ -997,7 +963,112 @@ test("AskCard offers to ask back for a question-shaped answer without closing th
       ])
     );
     expect(answerCalls).toEqual([]);
+    expect(
+      view.queryByRole("group", { name: "Your answer reads as a question" })
+    ).not.toBeInTheDocument();
     expect(view.getByTestId("ask-ask-1")).toBeTruthy();
+    expect(view.getByRole("radio", { name: "Ship" })).toBeTruthy();
+  } finally {
+    view.unmount();
+  }
+});
+
+test("AskCard's modified Enter sends a question back with no option picked, and the answer once one is", async () => {
+  const user = userEvent.setup();
+  const answerCalls: AnswerAskInput[] = [];
+  const replyCalls: CreateCommentInput[] = [];
+  const input = ask({ options: [{ label: "Ship" }, { label: "Hold" }] });
+  answerAskAnswers().mockImplementation(async (_id, submission) => {
+    answerCalls.push(submission);
+    return answered(input, submission.selected, submission.text ?? null);
+  });
+  answerIssueComments().mockImplementation(async (_issueKey, replyInput) => {
+    replyCalls.push(replyInput);
+    return reply({ ask_id: replyInput.ask_id, body: replyInput.body });
+  });
+  const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
+
+  try {
+    await view.findByRole("radio", { name: "Ship" });
+    const field = view.getByLabelText("Ask a question back");
+    await user.click(field);
+    await user.paste("Why wait?");
+    await user.keyboard("{Control>}{Enter}{/Control}");
+    await waitFor(() => expect(replyCalls).toEqual([{ ask_id: "ask-1", body: "Why wait?" }]));
+    await waitFor(() => expect(field).toHaveProperty("value", ""));
+    expect(answerCalls).toEqual([]);
+
+    await user.click(view.getByRole("radio", { name: "Ship" }));
+    expect(view.getByRole("button", { name: "Answer" })).toBeTruthy();
+    await user.click(field);
+    await user.paste("After the freeze.");
+    await user.keyboard("{Control>}{Enter}{/Control}");
+    await waitFor(() =>
+      expect(answerCalls).toEqual([
+        { selected: ["Ship"], text: "After the freeze.", expected_edited_at: null },
+      ])
+    );
+    expect(replyCalls).toHaveLength(1);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("AskCard asks back on an approval request until Approve or Request changes is picked", async () => {
+  const user = userEvent.setup();
+  const replyCalls: CreateCommentInput[] = [];
+  const input = ask({
+    kind: "approval",
+    options: [{ label: "Approve" }, { label: "Request changes" }],
+    question: "Approve this document?",
+  });
+  answerIssueComments().mockImplementation(async (_issueKey, replyInput) => {
+    replyCalls.push(replyInput);
+    return reply({ ask_id: replyInput.ask_id, body: replyInput.body });
+  });
+  const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
+
+  try {
+    await view.findByRole("radio", { name: "Approve" });
+    await user.click(view.getByLabelText("Ask a question back"));
+    await user.paste("Which version should I read?");
+    await user.click(view.getByRole("button", { name: "Ask back" }));
+    await waitFor(() =>
+      expect(replyCalls).toEqual([{ ask_id: "ask-1", body: "Which version should I read?" }])
+    );
+
+    await user.click(view.getByRole("radio", { name: "Approve" }));
+    expect(view.getByRole("button", { name: "Answer" })).toBeTruthy();
+    expect(view.queryByRole("button", { name: "Ask back" })).not.toBeInTheDocument();
+  } finally {
+    view.unmount();
+  }
+});
+
+test("AskCard gives Ask back instead the focus once, and a later render leaves the focus where the reader moved it", async () => {
+  const user = userEvent.setup();
+  const input = ask();
+  const getAskThread = emptyThread(input);
+  const card = () => <AskCard ask={input} getAskThread={getAskThread} />;
+  const { queryClient, view } = renderCard(card());
+
+  try {
+    await user.click(view.getByLabelText("Your answer"));
+    await user.paste("Why wait?");
+    await user.click(view.getByRole("button", { name: "Answer" }));
+    const instead = await view.findByRole("button", { name: "Ask back instead" });
+    expect(instead).toHaveFocus();
+    await user.tab();
+    const anyway = view.getByRole("button", { name: "Answer with it anyway" });
+    expect(anyway).toHaveFocus();
+
+    view.rerender(
+      <MemoryRouter>
+        <QueryClientProvider client={queryClient}>{card()}</QueryClientProvider>
+      </MemoryRouter>
+    );
+    expect(view.getByRole("button", { name: "Ask back instead" })).toBe(instead);
+    expect(anyway).toHaveFocus();
   } finally {
     view.unmount();
   }
@@ -1006,17 +1077,12 @@ test("AskCard offers to ask back for a question-shaped answer without closing th
 test("AskCard lets a human explicitly answer with a question-shaped response", async () => {
   const user = userEvent.setup();
   const submitted: AnswerAskInput[] = [];
-  const input = ask({ options: [{ label: "Ship" }, { label: "Hold" }] });
-  const { view } = renderCard(
-    <AskCard
-      ask={input}
-      answerAsk={async (_id, submission) => {
-        submitted.push(submission);
-        return answered(input, submission.selected, submission.text ?? null);
-      }}
-      getAskThread={emptyThread(input)}
-    />
-  );
+  const input = ask();
+  answerAskAnswers().mockImplementation(async (_id, submission) => {
+    submitted.push(submission);
+    return answered(input, submission.selected, submission.text ?? null);
+  });
+  const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
     await user.click(view.getByLabelText("Your answer"));
@@ -1034,7 +1100,7 @@ test("AskCard lets a human explicitly answer with a question-shaped response", a
 
 test("AskCard dismisses the question-shaped guard when the response becomes an answer", async () => {
   const user = userEvent.setup();
-  const input = ask({ options: [{ label: "Ship" }, { label: "Hold" }] });
+  const input = ask();
   const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
@@ -1054,10 +1120,6 @@ test("AskCard dismisses the question-shaped guard when the response becomes an a
   }
 });
 
-// The pair a question-shaped answer offers - Ask back instead, Answer with it anyway - is two
-// more sends of this card, and a picture pasted while that pair stands is not in the draft yet:
-// both wait for it, as Answer and Ask back do. The upload landing is an edit of the draft, so
-// the card is back to its own buttons by then, and the answer it sends carries the picture.
 test("the question-shaped pair waits for a picture still uploading", async () => {
   const user = userEvent.setup();
   const submitted: AnswerAskInput[] = [];
@@ -1068,20 +1130,15 @@ test("the question-shaped pair waits for a picture still uploading", async () =>
     return { artifact: { name: "shot.png", slug: "shot-png" }, version: { number: 1 } } as never;
   });
   const input = ask();
-  const { view } = renderCard(
-    <AskCard
-      answerAsk={async (_id, submission) => {
-        submitted.push(submission);
-        return answered(input, submission.selected, submission.text ?? null);
-      }}
-      ask={input}
-      createReply={async (_issueKey, replyInput) => {
-        replyCalls.push(replyInput);
-        return reply({ ask_id: replyInput.ask_id, body: replyInput.body });
-      }}
-      getAskThread={emptyThread(input)}
-    />
-  );
+  answerAskAnswers().mockImplementation(async (_id, submission) => {
+    submitted.push(submission);
+    return answered(input, submission.selected, submission.text ?? null);
+  });
+  answerIssueComments().mockImplementation(async (_issueKey, replyInput) => {
+    replyCalls.push(replyInput);
+    return reply({ ask_id: replyInput.ask_id, body: replyInput.body });
+  });
+  const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
     const field = view.getByLabelText("Your answer") as HTMLTextAreaElement;
@@ -1096,9 +1153,6 @@ test("the question-shaped pair waits for a picture still uploading", async () =>
     await view.findByText("Uploading file…");
     const anyway = within(choice).getByRole("button", { name: "Answer with it anyway" });
     const askBack = within(choice).getByRole("button", { name: "Ask back instead" });
-    // Answer with it anyway is held by its `busy` (`RefusableButton`): `aria-disabled`, the focus
-    // kept, and a press of it sends nothing. Ask back instead is the body's own button, which the
-    // upload disables.
     expect(anyway.getAttribute("aria-disabled")).toBe("true");
     expect(anyway.hasAttribute("disabled")).toBe(false);
     expect(askBack.hasAttribute("disabled")).toBe(true);
@@ -1114,9 +1168,6 @@ test("the question-shaped pair waits for a picture still uploading", async () =>
     const text =
       "How does this fit the release? ![shot.png](dispatch://CORE-1/artifact/shot-png@v1)";
     await waitFor(() => expect(field.value).toBe(text));
-    // The landed text is an edit of the draft, so the card is answering again rather than
-    // offering the pair; the words are still a question, so Answer offers it once more - this
-    // time with nothing holding it, and the answer it sends is the one the picture is in.
     expect(view.queryByRole("button", { name: "Answer with it anyway" })).not.toBeInTheDocument();
     await user.click(view.getByRole("button", { name: "Answer" }));
     const choiceAgain = await view.findByRole("group", { name: "Your answer reads as a question" });
@@ -1135,7 +1186,7 @@ test("the question-shaped pair waits for a picture still uploading", async () =>
   }
 });
 
-test("an approval-kind ask labels itself Approval requested and has one reason field", async () => {
+test("an approval-kind ask carries no label saying it is one, and has one reason field", async () => {
   const input = ask({
     kind: "approval",
     options: [{ label: "Approve" }, { label: "Request changes" }],
@@ -1145,14 +1196,15 @@ test("an approval-kind ask labels itself Approval requested and has one reason f
 
   try {
     const card = view.getByTestId("ask-ask-1");
-    expect(within(card).getByText("Approval requested")).toBeTruthy();
+    expect(within(card).queryByText("Approval requested")).not.toBeInTheDocument();
     await view.findByRole("radio", { name: "Approve" });
     expect(within(card).getByRole("radio", { name: "Request changes" })).toBeTruthy();
     expect(within(card).queryByRole("radio", { name: "Other" })).not.toBeInTheDocument();
-    expect(view.getByLabelText("Reason")).toHaveAttribute(
+    expect(view.getByLabelText("Ask a question back")).toHaveAttribute(
       "placeholder",
-      "Answer in your own words, or ask a question back"
+      "Ask a question back"
     );
+    expect(view.queryByLabelText(/^Reason/)).not.toBeInTheDocument();
   } finally {
     view.unmount();
   }
@@ -1165,22 +1217,19 @@ test("an approval-kind ask submits Approve with an optional note", async () => {
     kind: "approval",
     options: [{ label: "Approve" }, { label: "Request changes" }],
   });
-  const { view } = renderCard(
-    <AskCard
-      ask={input}
-      answerAsk={async (_id, submission) => {
-        submitted.push(submission);
-        return answered(input, submission.selected, submission.text ?? null);
-      }}
-      getAskThread={emptyThread(input)}
-    />
-  );
+  answerAskAnswers().mockImplementation(async (_id, submission) => {
+    submitted.push(submission);
+    return answered(input, submission.selected, submission.text ?? null);
+  });
+  const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
     await user.click(await view.findByRole("radio", { name: "Approve" }));
-    const reason = view.getByLabelText("Reason");
-    expect(reason).toHaveAttribute("placeholder", "Note (optional)");
-    await user.click(reason);
+    const note = view.getByLabelText("Note (optional)");
+    expect(note).toHaveAttribute("placeholder", "Note (optional)");
+    expect(view.queryByLabelText(/^Reason/)).not.toBeInTheDocument();
+    expect(view.queryByLabelText("Your answer")).not.toBeInTheDocument();
+    await user.click(note);
     await user.paste("Ready to ship.");
     await user.click(view.getByRole("button", { name: "Answer" }));
 
@@ -1194,10 +1243,24 @@ test("an approval-kind ask submits Approve with an optional note", async () => {
   }
 });
 
-// A refusal of what the answer says, or of the ask it answers, is refused again however often it
-// is sent, so the card says why and offers no Retry; anything else may pass on a retry. A
-// CAP_EXCEEDED answer means even its server state would leave the document past what the server
-// can decode, and the card shows the server's reason.
+test("a question that offers options names its box for the question back until an option is picked, and for the answer after", async () => {
+  const user = userEvent.setup();
+  const input = ask({ options: [{ label: "Ship" }, { label: "Hold" }] });
+  const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
+
+  try {
+    const ship = await view.findByRole("radio", { name: "Ship" });
+    const box = view.getByLabelText("Ask a question back");
+    expect(box).toHaveAttribute("placeholder", "Ask a question back");
+    expect(view.queryByLabelText("Your answer")).not.toBeInTheDocument();
+    await user.click(ship);
+    expect(view.getByLabelText("Your answer")).toBe(box);
+    expect(view.queryByLabelText("Ask a question back")).not.toBeInTheDocument();
+  } finally {
+    view.unmount();
+  }
+});
+
 for (const refusal of [
   {
     code: "ASK_CLOSED",
@@ -1224,16 +1287,11 @@ for (const refusal of [
     const user = userEvent.setup();
     let calls = 0;
     const input = ask({ options: [{ label: "Ship" }] });
-    const { view } = renderCard(
-      <AskCard
-        ask={input}
-        answerAsk={async () => {
-          calls++;
-          throw new ApiError(refusal.status, { code: refusal.code, error: refusal.error });
-        }}
-        getAskThread={emptyThread(input)}
-      />
-    );
+    answerAskAnswers().mockImplementation(async () => {
+      calls++;
+      throw new ApiError(refusal.status, { code: refusal.code, error: refusal.error });
+    });
+    const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
     try {
       await user.click(await view.findByRole("radio", { name: "Ship" }));
@@ -1253,19 +1311,14 @@ test("an answer that failed for another reason offers a Retry that sends it agai
   const user = userEvent.setup();
   const submitted: AnswerAskInput[] = [];
   const input = ask({ options: [{ label: "Ship" }] });
-  const { view } = renderCard(
-    <AskCard
-      ask={input}
-      answerAsk={async (_id, submission) => {
-        submitted.push(submission);
-        if (submitted.length === 1) {
-          throw new Error("offline");
-        }
-        return answered(input, submission.selected);
-      }}
-      getAskThread={emptyThread(input)}
-    />
-  );
+  answerAskAnswers().mockImplementation(async (_id, submission) => {
+    submitted.push(submission);
+    if (submitted.length === 1) {
+      throw new Error("offline");
+    }
+    return answered(input, submission.selected);
+  });
+  const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
     await user.click(await view.findByRole("radio", { name: "Ship" }));
@@ -1288,16 +1341,11 @@ test("an approval-kind ask names the reason Request changes needs, focuses its f
     kind: "approval",
     options: [{ label: "Approve" }, { label: "Request changes" }],
   });
-  const { view } = renderCard(
-    <AskCard
-      ask={input}
-      answerAsk={async (_id, submission) => {
-        submitted.push(submission);
-        return answered(input, submission.selected, submission.text ?? null);
-      }}
-      getAskThread={emptyThread(input)}
-    />
-  );
+  answerAskAnswers().mockImplementation(async (_id, submission) => {
+    submitted.push(submission);
+    return answered(input, submission.selected, submission.text ?? null);
+  });
+  const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
     expect(view.queryByText("Add a reason to send Request changes")).not.toBeInTheDocument();
@@ -1326,11 +1374,6 @@ test("an approval-kind ask names the reason Request changes needs, focuses its f
   }
 });
 
-// Dispatch refuses the approval of a document that breaks the form of The Spec, and the refusal
-// names the person's next step: the card says it, offers no Retry, picks Request changes and fills
-// its reason with what Dispatch wrote for the author, so one more press sends the findings. The
-// card has picked Request changes itself, so its last line names the press that is left, Answer,
-// where the header's names Request changes.
 const cardRefusal = specFormRefusalBody.error.replace(
   "To send these findings to the author, choose Request changes.",
   "To send these findings to the author, choose Answer."
@@ -1343,17 +1386,13 @@ for (const variant of ["full", "compact"] as const) {
       kind: "approval",
       options: [{ label: "Approve" }, { label: "Request changes" }],
     });
+    answerAskAnswers().mockImplementation(async (_id, submission) => {
+      submitted.push(submission);
+      if (submitted.length === 1) throw specFormRefusal();
+      return answered(input, submission.selected, submission.text ?? null);
+    });
     const { view } = renderCard(
-      <AskCard
-        answerAsk={async (_id, submission) => {
-          submitted.push(submission);
-          if (submitted.length === 1) throw specFormRefusal();
-          return answered(input, submission.selected, submission.text ?? null);
-        }}
-        ask={input}
-        getAskThread={emptyThread(input)}
-        variant={variant}
-      />
+      <AskCard ask={input} getAskThread={emptyThread(input)} variant={variant} />
     );
 
     try {
@@ -1385,9 +1424,6 @@ for (const variant of ["full", "compact"] as const) {
   });
 }
 
-// The card reads Dispatch's refusal and the next step from the members that hold them apart, never
-// from a place in the whole message: when Dispatch's message holds one more line after its next
-// step, the card still shows the refusal and its own next step, and none of Dispatch's last lines.
 for (const row of [
   {
     name: "shows Dispatch's refusal with its own next step, whatever line ends Dispatch's message",
@@ -1404,15 +1440,8 @@ for (const row of [
       kind: "approval",
       options: [{ label: "Approve" }, { label: "Request changes" }],
     });
-    const { view } = renderCard(
-      <AskCard
-        answerAsk={async () => {
-          throw new ApiError(409, row.body);
-        }}
-        ask={input}
-        getAskThread={emptyThread(input)}
-      />
-    );
+    answerAskAnswers().mockRejectedValue(new ApiError(409, row.body));
+    const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
     try {
       const card = view.getByTestId("ask-ask-1");
@@ -1425,10 +1454,6 @@ for (const row of [
   });
 }
 
-// The press that Dispatch refused for the form is answered, not lost: Answer disables while the
-// answer is out, which hands the focus to the row, and the refusal gives it back to Answer, the
-// press the refusal's last line names. The control: an answer that lands leaves the focus on the
-// row, as every answered card does.
 for (const variant of ["full", "compact"] as const) {
   test(`a ${variant} approval card refused for the form gives the focus back to Answer, and an answered one leaves it on the row`, async () => {
     const user = userEvent.setup();
@@ -1437,18 +1462,14 @@ for (const variant of ["full", "compact"] as const) {
       kind: "approval",
       options: [{ label: "Approve" }, { label: "Request changes" }],
     });
+    answerAskAnswers().mockImplementation(async (_id, submission) => {
+      submitted.push(submission);
+      if (submitted.length === 1) throw specFormRefusal();
+      return answered(input, submission.selected, submission.text ?? null);
+    });
     const { view } = renderCard(
       <div data-testid="row" tabIndex={-1}>
-        <AskCard
-          answerAsk={async (_id, submission) => {
-            submitted.push(submission);
-            if (submitted.length === 1) throw specFormRefusal();
-            return answered(input, submission.selected, submission.text ?? null);
-          }}
-          ask={input}
-          getAskThread={emptyThread(input)}
-          variant={variant}
-        />
+        <AskCard ask={input} getAskThread={emptyThread(input)} variant={variant} />
       </div>
     );
 
@@ -1471,11 +1492,89 @@ for (const variant of ["full", "compact"] as const) {
   });
 }
 
-// One page can show one approval request in two cards, as the issue page's Conversation tab and
-// its Needs you card do. Dispatch's refusal of Approve belongs to the request, so both cards show
-// it and pick Request changes with the reason. The focus stays in the card that the person
-// pressed, on Answer: the other card takes no focus. One row presses the first card of the page,
-// and the other row presses the second.
+for (const surface of ["inside", "outside"] as const) {
+  test(`a form refusal of a card ${surface} NoTooltips that comes after a live update took away the control the reader moved to leaves the focus on the body`, async () => {
+    const user = userEvent.setup();
+    const refused = Promise.withResolvers<Ask>();
+    const input = ask({
+      kind: "approval",
+      options: [{ label: "Approve" }, { label: "Request changes" }],
+    });
+    answerAskAnswers().mockReturnValue(refused.promise);
+    const card = (
+      <div data-testid="row" tabIndex={-1}>
+        <AskCard ask={input} getAskThread={emptyThread(input)} variant="compact" />
+      </div>
+    );
+    const page = (elsewhere: boolean) => (
+      <>
+        {surface === "inside" ? <NoTooltips>{card}</NoTooltips> : card}
+        {elsewhere ? <button type="button">Elsewhere</button> : null}
+      </>
+    );
+    const { queryClient, view } = renderCard(page(true));
+
+    try {
+      const shown = view.getByTestId("ask-ask-1");
+      await user.click(await within(shown).findByRole("radio", { name: /^Approve/ }));
+      const answer = within(shown).getByRole("button", { name: "Answer" });
+      await user.click(answer);
+      await waitFor(() => expect(answer.getAttribute("aria-disabled")).toBeTruthy());
+      expect(document.activeElement).toBe(answer);
+
+      await user.click(view.getByRole("button", { name: "Elsewhere" }));
+      view.rerender(
+        <MemoryRouter>
+          <QueryClientProvider client={queryClient}>{page(false)}</QueryClientProvider>
+        </MemoryRouter>
+      );
+      expect(document.activeElement).toBe(document.body);
+
+      await act(async () => refused.reject(specFormRefusal()));
+      expect((await within(shown).findByRole("alert")).textContent).toBe(cardRefusal);
+      await waitFor(() => expect(answer.getAttribute("aria-disabled")).toBeNull());
+      await act(async () => {});
+      expect(document.activeElement).toBe(document.body);
+    } finally {
+      view.unmount();
+    }
+  });
+}
+
+test("a form refusal keeps focus on the answer box when the reader moves there while Answer is pending", async () => {
+  const user = userEvent.setup();
+  const input = ask({
+    kind: "approval",
+    options: [{ label: "Approve" }, { label: "Request changes" }],
+  });
+  const refusal = Promise.withResolvers<Ask>();
+  const answerAsk = answerAskAnswers().mockImplementation(() => refusal.promise);
+  const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
+
+  try {
+    const card = within(view.getByTestId("ask-ask-1"));
+    await user.click(await card.findByRole("radio", { name: "Approve" }));
+    const submit = card.getByRole("button", { name: "Answer" });
+    const reason = card.getByRole("textbox", { name: "Note (optional)" });
+    await user.click(submit);
+    await waitFor(() => expect(answerAsk).toHaveBeenCalledTimes(1));
+    expect(submit).toHaveAttribute("aria-disabled", "true");
+    expect(submit).toHaveFocus();
+    await user.click(reason);
+    expect(reason).toHaveFocus();
+
+    await act(async () => {
+      refusal.reject(specFormRefusal());
+    });
+
+    expect((await card.findByRole("alert")).textContent).toBe(cardRefusal);
+    await card.findByRole("button", { name: "Answer" });
+    expect(reason).toHaveFocus();
+  } finally {
+    view.unmount();
+  }
+});
+
 for (const pressed of ["first", "second"] as const) {
   test(`a form refusal of Approve shows in both cards of one request, and the focus stays on Answer in the ${pressed} card, which the person pressed`, async () => {
     const user = userEvent.setup();
@@ -1483,18 +1582,11 @@ for (const pressed of ["first", "second"] as const) {
       kind: "approval",
       options: [{ label: "Approve" }, { label: "Request changes" }],
     });
-    const answerAsk = async (): Promise<Ask> => {
-      throw specFormRefusal();
-    };
+    answerAskAnswers().mockRejectedValue(specFormRefusal());
     const { view } = renderCard(
       (["first", "second"] as const).map((place) => (
         <div data-testid={place} key={place} tabIndex={-1}>
-          <AskCard
-            answerAsk={answerAsk}
-            ask={input}
-            getAskThread={emptyThread(input)}
-            variant="compact"
-          />
+          <AskCard ask={input} getAskThread={emptyThread(input)} variant="compact" />
         </div>
       ))
     );
@@ -1522,10 +1614,6 @@ for (const pressed of ["first", "second"] as const) {
   });
 }
 
-// The same rule with no race in it: a card of the request that the person did not press, and that
-// was on the page before the press, shows the refusal and picks Request changes with the reason,
-// and the focus stays where the person has it. The press is of a surface that is not on the page
-// and comes after every draw, so no card here stands in for it.
 test("a card of the request that the person did not press shows Dispatch's form refusal and leaves the focus where it is", async () => {
   const input = ask({
     kind: "approval",
@@ -1545,13 +1633,11 @@ test("a card of the request that the person did not press shows Dispatch's form 
     act(() =>
       setFormRefusal("ask:ask-1", {
         error: specFormRefusal(),
-        press: { at: Number.MAX_SAFE_INTEGER, surface: 0, versions: undefined },
+        press: { at: Number.MAX_SAFE_INTEGER, byReader: true, surface: 0, versions: undefined },
       })
     );
 
     expect((await within(card).findByRole("alert")).textContent).toBe(cardRefusal);
-    // The options are drawn through the Markdown engine, a module loaded on first use, so the
-    // refusal can show before them in a run that reaches this row first.
     expect(
       ((await within(card).findByRole("radio", { name: "Request changes" })) as HTMLInputElement)
         .checked
@@ -1562,16 +1648,10 @@ test("a card of the request that the person did not press shows Dispatch's form 
   }
 });
 
-// One request has one refusal. The document's header (`ApprovalChip`) and a card of the request
-// share it, so a refused Approve in one shows in the other, which picks Request changes with the
-// reason. The focus stays where the person pressed. One row presses the header, and the other
-// presses the card.
 for (const pressed of ["header", "card"] as const) {
   test(`a form refusal of Approve in the ${pressed} shows in the other place of the same request, and the focus stays in the ${pressed}`, async () => {
     const user = userEvent.setup();
-    const createArtifactReview = spyOn(api, "createArtifactReview").mockRejectedValue(
-      specFormRefusal()
-    );
+    const createArtifactReview = answerArtifactReviews().mockRejectedValue(specFormRefusal());
     const input = ask({
       approval: {
         artifact_id: "artifact-1",
@@ -1584,23 +1664,22 @@ for (const pressed of ["header", "card"] as const) {
       options: [{ label: "Approve" }, { label: "Request changes" }],
     });
     const document = reviewedDocument({
-      approval: { ask_id: "ask-1", latest_version: 12, state: "awaiting" } as ArtifactApproval,
+      approval: {
+        ask_id: "ask-1",
+        carries_version: null,
+        latest_version: 12,
+        state: "awaiting",
+      } as ArtifactApproval,
       id: "artifact-1",
       name: "spec.md",
     });
+    answerAskAnswers().mockRejectedValue(specFormRefusal());
     const { view } = renderCard(
       <>
         <div data-testid="header">
           <ApprovalChip artifact={document} variant="header" />
         </div>
-        <AskCard
-          answerAsk={async () => {
-            throw specFormRefusal();
-          }}
-          ask={input}
-          getAskThread={emptyThread(input)}
-          variant="compact"
-        />
+        <AskCard ask={input} getAskThread={emptyThread(input)} variant="compact" />
       </>
     );
 
@@ -1637,9 +1716,6 @@ for (const pressed of ["header", "card"] as const) {
   });
 }
 
-/** A request of two documents, the spec at version 12 and the Verification document at
- *  `verification`, as Legion's architect requests them (`--include-verification`), and the
- *  Verification document's page that reads that request. */
 function twoDocumentRequest(verification: number): { input: OwnedAsk; document: Artifact } {
   const documents = [
     { artifact_id: "artifact-1", name: "spec.md", requested_version: 12, version: 12 },
@@ -1665,6 +1741,7 @@ function twoDocumentRequest(verification: number): { input: OwnedAsk; document: 
     document: reviewedDocument({
       approval: {
         ask_id: "ask-1",
+        carries_version: null,
         documents,
         latest_version: verification,
         state: "awaiting",
@@ -1675,25 +1752,16 @@ function twoDocumentRequest(verification: number): { input: OwnedAsk; document: 
   };
 }
 
-// The gate judges every document a request names, so a refusal belongs to the request: a refused
-// Approve on the card of a request of the spec and the Verification document shows in the
-// Verification document's header too.
 test("a form refusal of a request of two documents shows in the header of its second document", async () => {
   const user = userEvent.setup();
   const { input, document } = twoDocumentRequest(4);
+  answerAskAnswers().mockRejectedValue(specFormRefusal());
   const { view } = renderCard(
     <>
       <div data-testid="header">
         <ApprovalChip artifact={document} variant="header" />
       </div>
-      <AskCard
-        answerAsk={async () => {
-          throw specFormRefusal();
-        }}
-        ask={input}
-        getAskThread={emptyThread(input)}
-        variant="compact"
-      />
+      <AskCard ask={input} getAskThread={emptyThread(input)} variant="compact" />
     </>
   );
 
@@ -1711,20 +1779,12 @@ test("a form refusal of a request of two documents shows in the header of its se
   }
 });
 
-// The findings are of the texts the request's versions hold, so a new version of any document of
-// the request hides its refusal, the second document's as much as the first's.
 test("a new version of the second document of a request hides the request's form refusal", async () => {
   const user = userEvent.setup();
   const before = twoDocumentRequest(4);
+  answerAskAnswers().mockRejectedValue(specFormRefusal());
   const { queryClient, view } = renderCard(
-    <AskCard
-      answerAsk={async () => {
-        throw specFormRefusal();
-      }}
-      ask={before.input}
-      getAskThread={emptyThread(before.input)}
-      variant="compact"
-    />
+    <AskCard ask={before.input} getAskThread={emptyThread(before.input)} variant="compact" />
   );
 
   try {
@@ -1747,9 +1807,6 @@ test("a new version of the second document of a request hides the request's form
   }
 });
 
-// Another request of the same document at the same version, such as one that the author opens
-// again after a request for changes with no new version, is not the request that Dispatch refused,
-// so its card shows no refusal.
 test("a card of another request of the same document and version shows no form refusal", async () => {
   const user = userEvent.setup();
   const approval = {
@@ -1770,16 +1827,10 @@ test("a card of another request of the same document and version shows no form r
     kind: "approval",
     options: [{ label: "Approve" }, { label: "Request changes" }],
   });
+  answerAskAnswers().mockRejectedValue(specFormRefusal());
   const { view } = renderCard(
     <>
-      <AskCard
-        answerAsk={async () => {
-          throw specFormRefusal();
-        }}
-        ask={open}
-        getAskThread={emptyThread(open)}
-        variant="compact"
-      />
+      <AskCard ask={open} getAskThread={emptyThread(open)} variant="compact" />
       <AskCard ask={other} getAskThread={emptyThread(other)} variant="compact" />
     </>
   );
@@ -1795,15 +1846,9 @@ test("a card of another request of the same document and version shows no form r
   }
 });
 
-// With no request open, the document's approval names the ask of its latest review, here a request
-// that the person answered with Request changes. A refusal of the header's Approve then is the
-// document's own and not that answered request's, so the request's completed card, at the same
-// version, shows no refusal and keeps no reason in its draft.
 test("a form refusal of the header's Approve with no request open does not reach the card of a request answered before", async () => {
   const user = userEvent.setup();
-  const createArtifactReview = spyOn(api, "createArtifactReview").mockRejectedValue(
-    specFormRefusal()
-  );
+  const createArtifactReview = answerArtifactReviews().mockRejectedValue(specFormRefusal());
   const input = answered(
     ask({
       approval: {
@@ -1822,6 +1867,7 @@ test("a form refusal of the header's Approve with no request open does not reach
   const document = reviewedDocument({
     approval: {
       ask_id: "ask-1",
+      carries_version: null,
       latest_version: 12,
       state: "changes_requested",
       version: 12,
@@ -1834,8 +1880,7 @@ test("a form refusal of the header's Approve with no request open does not reach
       <div data-testid="header">
         <ApprovalChip artifact={document} variant="header" />
       </div>
-      {/* The completed card draws its refusal and its unsent draft beside its record, not inside
-          it, so the row reads the whole card through a box of its own. */}
+      {}
       <div data-testid="card">
         <AskCard ask={input} getAskThread={emptyThread(input)} variant="compact" />
       </div>
@@ -1849,8 +1894,6 @@ test("a form refusal of the header's Approve with no request open does not reach
     await user.click(approve);
 
     expect((await within(header).findByRole("alert")).textContent).toBe(specFormRefusalBody.error);
-    // The press's focus comes back to Approve in an effect of the same draw as the card's effect
-    // that would put the reason in the request's draft, so both have run once it is there.
     await waitFor(() => expect(approve).toHaveFocus());
     expect(within(card).queryByRole("alert")).toBeNull();
     expect(within(card).queryByTestId("ask-unsent-answer")).toBeNull();
@@ -1860,10 +1903,6 @@ test("a form refusal of the header's Approve with no request open does not reach
   }
 });
 
-// Nothing that the person typed is lost (plan decision 14): after a refused Approve the field holds
-// Dispatch's reason, then one empty line, then the person's note as it was. The draft belongs to
-// the request, so each card of the request shows the same text: the note is typed in the first
-// card and the second card is pressed.
 test("a form refusal of Approve puts Dispatch's reason before the note that the person typed, in each card of the request", async () => {
   const user = userEvent.setup();
   const input = ask({
@@ -1871,17 +1910,11 @@ test("a form refusal of Approve puts Dispatch's reason before the note that the 
     options: [{ label: "Approve" }, { label: "Request changes" }],
   });
   const note = "I read each statement, and I approve them.";
+  answerAskAnswers().mockRejectedValue(specFormRefusal());
   const { view } = renderCard(
     (["first", "second"] as const).map((place) => (
       <div data-testid={place} key={place}>
-        <AskCard
-          answerAsk={async () => {
-            throw specFormRefusal();
-          }}
-          ask={input}
-          getAskThread={emptyThread(input)}
-          variant="full"
-        />
+        <AskCard ask={input} getAskThread={emptyThread(input)} variant="full" />
       </div>
     ))
   );
@@ -1890,7 +1923,7 @@ test("a form refusal of Approve puts Dispatch's reason before the note that the 
     const first = within(view.getByTestId("first")).getByTestId("ask-ask-1");
     const second = within(view.getByTestId("second")).getByTestId("ask-ask-1");
     await user.click(await within(first).findByRole("radio", { name: "Approve" }));
-    await user.click(within(first).getByLabelText("Reason"));
+    await user.click(within(first).getByLabelText("Note (optional)"));
     await user.paste(note);
     await user.click(within(second).getByRole("radio", { name: "Approve" }));
     await user.click(within(second).getByRole("button", { name: "Answer" }));
@@ -1908,11 +1941,6 @@ test("a form refusal of Approve puts Dispatch's reason before the note that the 
   }
 });
 
-// A refusal of Approve is the request's that the person pressed on, whichever ask the card shows by
-// the time it lands: each press carries its ask, and a host may draw the card for the next request
-// while the answer is out. The refusal is kept for the first request, and its reason goes into the
-// first ask's draft, so the card drawn for the next request keeps its own field and shows no
-// refusal, and the card drawn for the first request again shows the refusal and the reason.
 test("a form refusal of Approve that lands after the card moves to another request stays with the request it was pressed on", async () => {
   const user = userEvent.setup();
   const first = ask({
@@ -1941,17 +1969,17 @@ test("a form refusal of Approve that lands after the card moves to another reque
   };
   const answered: string[] = [];
   const refusal = Promise.withResolvers<Ask>();
-  const answerAsk = (id: string): Promise<Ask> => {
+  answerAskAnswers().mockImplementation((id) => {
     answered.push(id);
     return refusal.promise;
-  };
+  });
   const queryClient = new QueryClient({
     defaultOptions: { mutations: { retry: false }, queries: { retry: false } },
   });
   const draw = (input: OwnedAsk) => (
     <MemoryRouter>
       <QueryClientProvider client={queryClient}>
-        <AskCard answerAsk={answerAsk} ask={input} getAskThread={emptyThread(input)} />
+        <AskCard ask={input} getAskThread={emptyThread(input)} />
       </QueryClientProvider>
     </MemoryRouter>
   );
@@ -1999,16 +2027,11 @@ test("a Done / Can't question is an ordinary question: Other stays, Can't needs 
     options: [{ label: "Done" }, { label: "Can't" }],
     question: "Confirm the deployment.",
   });
-  const { view } = renderCard(
-    <AskCard
-      ask={input}
-      answerAsk={async (_id, submission) => {
-        submitted.push(submission);
-        return answered(input, submission.selected, submission.text ?? null);
-      }}
-      getAskThread={emptyThread(input)}
-    />
-  );
+  answerAskAnswers().mockImplementation(async (_id, submission) => {
+    submitted.push(submission);
+    return answered(input, submission.selected, submission.text ?? null);
+  });
+  const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
     const card = view.getByTestId("ask-ask-1");
@@ -2041,8 +2064,7 @@ test("the compact card focuses the reason field when Request changes is picked, 
   try {
     const card = view.getByTestId("ask-ask-1");
     await user.click(await within(card).findByRole("radio", { name: "Approve" }));
-    // The answer box stands in place, and picking Approve leaves the reader on the option.
-    expect(within(card).getByLabelText("Reason")).not.toHaveFocus();
+    expect(within(card).getByLabelText("Note (optional)")).not.toHaveFocus();
     const sendable = within(card).getByRole("button", { name: "Answer" });
     expect(sendable).not.toHaveAttribute("aria-disabled");
     expect(sendable).not.toHaveAttribute("disabled");
@@ -2057,8 +2079,6 @@ test("the compact card focuses the reason field when Request changes is picked, 
     await user.paste("Needs another pass.");
     expect(answer).not.toHaveAttribute("aria-disabled");
 
-    // The field stands in place under the options: picking Approve makes it a note again, and
-    // picking Request changes again makes it the reason, which must take the focus again.
     await user.click(within(card).getByRole("radio", { name: "Approve" }));
     expect(within(card).queryByLabelText("Reason (required)")).not.toBeInTheDocument();
     await user.click(within(card).getByRole("radio", { name: "Request changes" }));
@@ -2073,16 +2093,11 @@ test("AskCard submits selected options alongside a typed note", async () => {
   const user = userEvent.setup();
   const submitted: AnswerAskInput[] = [];
   const input = ask({ multiple: true, options: [{ label: "Docs" }, { label: "Tests" }] });
-  const { view } = renderCard(
-    <AskCard
-      ask={input}
-      answerAsk={async (_id, submission) => {
-        submitted.push(submission);
-        return answered(input, submission.selected, submission.text ?? null);
-      }}
-      getAskThread={emptyThread(input)}
-    />
-  );
+  answerAskAnswers().mockImplementation(async (_id, submission) => {
+    submitted.push(submission);
+    return answered(input, submission.selected, submission.text ?? null);
+  });
+  const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
     await user.click(await view.findByRole("checkbox", { name: "Docs" }));
@@ -2104,16 +2119,11 @@ test("AskCard requires text when Other is selected with real multiple options", 
   const user = userEvent.setup();
   const submitted: AnswerAskInput[] = [];
   const input = ask({ multiple: true, options: [{ label: "Docs" }, { label: "Tests" }] });
-  const { view } = renderCard(
-    <AskCard
-      ask={input}
-      answerAsk={async (_id, submission) => {
-        submitted.push(submission);
-        return answered(input, submission.selected, submission.text ?? null);
-      }}
-      getAskThread={emptyThread(input)}
-    />
-  );
+  answerAskAnswers().mockImplementation(async (_id, submission) => {
+    submitted.push(submission);
+    return answered(input, submission.selected, submission.text ?? null);
+  });
+  const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
     await user.click(await view.findByRole("checkbox", { name: "Docs" }));
@@ -2143,16 +2153,11 @@ test("AskCard submits a selected single option with added context", async () => 
   const user = userEvent.setup();
   const submitted: AnswerAskInput[] = [];
   const input = ask({ options: [{ label: "Ship" }, { label: "Hold" }] });
-  const { view } = renderCard(
-    <AskCard
-      ask={input}
-      answerAsk={async (_id, submission) => {
-        submitted.push(submission);
-        return answered(input, submission.selected, submission.text ?? null);
-      }}
-      getAskThread={emptyThread(input)}
-    />
-  );
+  answerAskAnswers().mockImplementation(async (_id, submission) => {
+    submitted.push(submission);
+    return answered(input, submission.selected, submission.text ?? null);
+  });
+  const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
     await user.click(await view.findByRole("radio", { name: "Ship" }));
@@ -2177,8 +2182,9 @@ test("AskCard restores its inbox entry if an optimistic answer fails", async () 
     rejectAnswer = reject;
   });
   const input = ask({ options: [{ label: "Ship" }] });
+  answerAskAnswers().mockImplementation(() => pendingAnswer);
   const { queryClient, view } = renderCard(
-    <AskCard ask={input} answerAsk={() => pendingAnswer} getAskThread={emptyThread(input)} />
+    <AskCard ask={input} getAskThread={emptyThread(input)} />
   );
   const inboxInput: InboxRow = {
     ...input,
@@ -2224,16 +2230,16 @@ test("AskCard reloads a changed question, requires the human to reconfirm, and a
     options: [{ label: "Hold" }],
     question: "Should we hold this release?",
   });
+  answerAskAnswers().mockImplementation(async (_id, submission) => {
+    submitted.push(submission);
+    if (submitted.length === 1) {
+      throw new ApiError(409, { code: "ASK_EDITED", error: "question changed" });
+    }
+    return answered(current, submission.selected);
+  });
   const { view } = renderCard(
     <AskCard
       ask={input}
-      answerAsk={async (_id, submission) => {
-        submitted.push(submission);
-        if (submitted.length === 1) {
-          throw new ApiError(409, { code: "ASK_EDITED", error: "question changed" });
-        }
-        return answered(current, submission.selected);
-      }}
       getAskThread={async () => ({
         ask: current,
         answers: [],
@@ -2256,7 +2262,7 @@ test("AskCard reloads a changed question, requires the human to reconfirm, and a
     await view.findByText(/This question changed while you were answering/);
     expect(view.getByText("Should we hold this release?")).toBeTruthy();
     expect(view.getByRole("radio", { name: "Hold" })).not.toHaveAttribute("checked");
-    expect(view.getByRole("button", { name: "Answer" })).toHaveAttribute("aria-disabled", "true");
+    expect(view.getByRole("button", { name: "Ask back" })).toHaveAttribute("aria-disabled", "true");
     expect(
       within(view.getByRole("alert")).queryByRole("button", { name: "Retry" })
     ).not.toBeInTheDocument();
@@ -2305,13 +2311,8 @@ test("AskCard shows submitted free text in its answered card", async () => {
       { description: "Wait for review", label: "Hold" },
     ],
   });
-  const { view } = renderCard(
-    <AskCard
-      ask={input}
-      answerAsk={async () => answered(input, ["Ship"], "Proceed.")}
-      getAskThread={emptyThread(input)}
-    />
-  );
+  answerAskAnswers().mockResolvedValue(answered(input, ["Ship"], "Proceed."));
+  const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
     await user.click(await view.findByRole("radio", { name: /^Ship/ }));
@@ -2343,7 +2344,6 @@ test("an answered ask records a chosen Other answer under an Other label, not as
   try {
     const card = view.getByTestId("ask-ask-1");
     expect(await within(card).findByText("Other")).toBeTruthy();
-    // The answer is Markdown (`MarkdownBody`), empty until the lazy Markdown engine loads.
     expect(await within(card).findByText("Neither, let's wait a week")).toBeTruthy();
   } finally {
     view.unmount();
@@ -2354,19 +2354,14 @@ test("AskCard retries a failed answer without losing its form", async () => {
   const user = userEvent.setup();
   let attempts = 0;
   const input = ask({ options: [{ label: "Ship" }] });
-  const { view } = renderCard(
-    <AskCard
-      ask={input}
-      answerAsk={async () => {
-        attempts += 1;
-        if (attempts === 1) {
-          throw new Error("offline");
-        }
-        return answered(input, ["Ship"]);
-      }}
-      getAskThread={emptyThread(input)}
-    />
-  );
+  answerAskAnswers().mockImplementation(async () => {
+    attempts += 1;
+    if (attempts === 1) {
+      throw new Error("offline");
+    }
+    return answered(input, ["Ship"]);
+  });
+  const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
     await user.click(await view.findByRole("radio", { name: "Ship" }));
@@ -2385,21 +2380,15 @@ test("AskCard ignores a same-task duplicate answer submit", async () => {
   const user = userEvent.setup();
   let attempts = 0;
   const input = ask({ options: [{ label: "Ship" }] });
-  const { view } = renderCard(
-    <AskCard
-      ask={input}
-      answerAsk={async () => {
-        attempts += 1;
-        return answered(input, ["Ship"]);
-      }}
-      getAskThread={emptyThread(input)}
-    />
-  );
+  answerAskAnswers().mockImplementation(async () => {
+    attempts += 1;
+    return answered(input, ["Ship"]);
+  });
+  const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
     await user.click(await view.findByRole("radio", { name: "Ship" }));
     const submit = view.getByRole("button", { name: "Answer" });
-    // Both presses land in one task, before the render that disables Answer under them: that is
     // the duplicate this row ignores, and user-event renders between its own interactions.
     fireEvent.click(submit);
     fireEvent.click(submit);
@@ -2447,21 +2436,14 @@ test("AskCard renders replies under the question without an open-ask thread comp
 test("AskCard keeps the thread and reply composer visible after the ask is answered", async () => {
   const user = userEvent.setup();
   const input = ask({ options: [{ label: "Ship" }] });
-  const { view } = renderCard(
-    <AskCard
-      ask={input}
-      answerAsk={async () => answered(input, ["Ship"])}
-      getAskThread={emptyThread(input)}
-    />
-  );
+  answerAskAnswers().mockResolvedValue(answered(input, ["Ship"]));
+  const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
     await user.click(await view.findByRole("radio", { name: "Ship" }));
     await user.click(view.getByRole("button", { name: "Answer" }));
 
     await waitFor(() => expect(view.getByText(/Answered by/)).toBeTruthy());
-    // Answering is a distinct event, not the end of the conversation: the
-    // thread section (and its composer) stays mounted below the answer.
     expect(view.getByRole("button", { name: "Reply" })).toBeTruthy();
     expect(view.getByLabelText("Reply")).toBeTruthy();
   } finally {
@@ -2506,7 +2488,6 @@ test("the thread composer appears only once an ask is no longer open", async () 
       answeredScope.queryByText("Replying does not answer the question.")
     ).not.toBeInTheDocument();
 
-    // A resolved ask is not open either, however it was resolved.
     expect(await resolvedScope.findByLabelText("Reply")).toBeTruthy();
     expect(resolvedScope.getByRole("button", { name: "Reply" })).toBeTruthy();
   } finally {
@@ -2524,15 +2505,14 @@ test("AskCard asks back from its answer field and clears the text without cleari
     body: string | undefined;
     askId: string | null | undefined;
   }> = [];
+  answerIssueComments().mockImplementation(async (issueKey, body) => {
+    posted.push({ issueKey, body: body.body, askId: body.ask_id });
+    return reply({ body: body.body });
+  });
   const { view } = renderCard(
-    <AskCard
-      ask={input}
-      createReply={async (issueKey, body) => {
-        posted.push({ issueKey, body: body.body, askId: body.ask_id });
-        return reply({ body: body.body });
-      }}
-      getAskThread={emptyThread(input)}
-    />
+    <KeymapProvider>
+      <AskCard ask={input} getAskThread={emptyThread(input)} />
+    </KeymapProvider>
   );
 
   try {
@@ -2541,7 +2521,9 @@ test("AskCard asks back from its answer field and clears the text without cleari
     const field = view.getByLabelText("Your answer");
     await user.click(field);
     await user.paste("Any update on this?");
-    await user.click(view.getByRole("button", { name: "Ask back" }));
+    expect(view.getByRole("button", { name: "Answer" })).toBeTruthy();
+    act(() => ship.focus());
+    await user.keyboard("b");
 
     await waitFor(() =>
       expect(posted).toEqual([{ issueKey: "CORE-1", body: "Any update on this?", askId: "ask-1" }])
@@ -2557,24 +2539,19 @@ test("AskCard surfaces a retryable error when asking back fails", async () => {
   const user = userEvent.setup();
   let attempts = 0;
   const input = ask();
-  const { view } = renderCard(
-    <AskCard
-      ask={input}
-      createReply={async (_issueKey, body) => {
-        attempts += 1;
-        if (attempts === 1) {
-          throw new Error("offline");
-        }
-        return reply({ body: body.body });
-      }}
-      getAskThread={emptyThread(input)}
-    />
-  );
+  answerIssueComments().mockImplementation(async (_issueKey, body) => {
+    attempts += 1;
+    if (attempts === 1) {
+      throw new Error("offline");
+    }
+    return reply({ body: body.body });
+  });
+  const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
     await user.click(view.getByLabelText("Your answer"));
     await user.paste("Retry me");
-    await user.click(view.getByRole("button", { name: "Ask back" }));
+    await chooseAskBack(user, view);
     const alert = await view.findByRole("alert");
     expect(alert).toHaveTextContent("Could not send your clarification.");
     await user.click(view.getByRole("button", { name: "Retry" }));
@@ -2598,8 +2575,6 @@ test("a resolved ask keeps its question and options, carries a resolution badge,
     },
     state: "resolved",
   } as unknown as Ask;
-  // The resolution names its actor with a link to that agent's live conversation; `renderCard`
-  // renders inside a router, as the app always does.
   const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
@@ -2611,7 +2586,6 @@ test("a resolved ask keeps its question and options, carries a resolution badge,
       throw new Error("resolved Ask fixture is missing its resolution");
     }
     await waitFor(() => expect(view.getAllByText(resolution.reason)).toHaveLength(1));
-    // The conversation under a settled question goes on: the thread keeps its reply composer.
     expect(view.getByRole("textbox", { name: "Reply" })).toBeInTheDocument();
   } finally {
     view.unmount();
@@ -2640,22 +2614,16 @@ test("AskCard shows the newest two replies, expands the earlier ones, and puts a
     route_holder: null,
     route_status_reason: null,
   });
-  const { view } = renderCard(
-    <AskCard
-      ask={input}
-      createReply={async () => {
-        const fresh = reply({
-          body: "Fresh reply",
-          created_at: "2026-09-09T00:06:00Z",
-          id: "comment-6",
-        });
-        replies = [...replies, fresh];
-        return fresh;
-      }}
-      getAskThread={thread}
-      thread="collapsed"
-    />
-  );
+  answerIssueComments().mockImplementation(async () => {
+    const fresh = reply({
+      body: "Fresh reply",
+      created_at: "2026-09-09T00:06:00Z",
+      id: "comment-6",
+    });
+    replies = [...replies, fresh];
+    return fresh;
+  });
+  const { view } = renderCard(<AskCard ask={input} getAskThread={thread} thread="collapsed" />);
 
   try {
     const threadElement = await view.findByTestId("thread-ask-1");
@@ -2726,7 +2694,6 @@ test("a compact answered ask's Write a reply reveals its composer as the next ke
   try {
     await view.findByText("Earlier reply");
     const replyToggle = view.getByRole("button", { name: "Write a reply" });
-    // Enter or Space on a native button activates it as a click; focus stays on the button.
     replyToggle.focus();
     await user.click(replyToggle);
     expect(replyToggle).toHaveAttribute("aria-expanded", "true");
@@ -2738,7 +2705,6 @@ test("a compact answered ask's Write a reply reveals its composer as the next ke
     });
     expect(field).toHaveFocus();
     expect(controlledBy(replyToggle)?.contains(field)).toBe(true);
-    // The toggle and the form's submit button have distinct names.
     expect(view.getAllByRole("button", { name: "Reply" })).toHaveLength(1);
   } finally {
     view.unmount();
@@ -2783,7 +2749,6 @@ test("a reply arriving while the earlier replies are shown lands last and keeps 
       ])
     );
 
-    // A comment event invalidates the ask's thread, as the live stream does.
     replies = [
       ...replies,
       reply({ body: "Arriving reply", created_at: "2026-09-09T00:04:00Z", id: "comment-4" }),
@@ -2837,7 +2802,6 @@ test("a link to a folded reply opens the fold and still lets the reader collapse
 
   try {
     const threadElement = await view.findByTestId("thread-ask-1");
-    // The link names a reply behind the fold, so the card lands with the fold open.
     await waitFor(() =>
       expect(shownReplyBodies(threadElement)).toEqual([
         "Oldest reply",
@@ -2846,7 +2810,6 @@ test("a link to a folded reply opens the fold and still lets the reader collapse
       ])
     );
 
-    // The reader stays on that URL, so the link must not pin the fold open.
     await user.click(view.getByRole("button", { name: "Show fewer replies" }));
     await waitFor(() =>
       expect(shownReplyBodies(threadElement)).toEqual(["Middle reply", "Newest reply"])
@@ -2921,10 +2884,8 @@ test("AskCard with no replies offers Write a reply only once the ask is not open
     const resolvedCard = within(resolved.container);
     const failedCard = within(failed.container);
     await answeredCard.findByRole("button", { name: "Write a reply" });
-    // A resolved ask is not open either, however it was resolved.
     await resolvedCard.findByRole("button", { name: "Write a reply" });
-    // The open ask's only composer is the card's own Answer / Ask back row.
-    await openCard.findByRole("button", { name: "Ask back" });
+    await openCard.findByRole("button", { name: "More actions" });
     expect(openCard.queryByRole("button", { name: "Write a reply" })).not.toBeInTheDocument();
     const retry = await failedCard.findByRole("button", { name: "Replies unavailable — retry" });
     expect(retry).toHaveAttribute("title", "boom");
@@ -2944,21 +2905,21 @@ test("AskCard with no replies offers Write a reply only once the ask is not open
   }
 });
 
-test("a reply composer remounted while its send is out shows the draft disabled and posts once", async () => {
+test("a reply composer remounted while its send is out shows the draft held and posts once", async () => {
   const user = userEvent.setup();
   const input = answered(ask(), []);
   const sent = Promise.withResolvers<Comment>();
   const bodies: (string | undefined)[] = [];
-  const createReply = async (_issueKey: string, body: CreateCommentInput) => {
+  answerIssueComments().mockImplementation(async (_issueKey, body) => {
     bodies.push(body.body);
     return sent.promise;
-  };
+  });
   const queryClient = new QueryClient({
     defaultOptions: { mutations: { retry: false }, queries: { retry: false } },
   });
   const composer = () => (
     <QueryClientProvider client={queryClient}>
-      <AskReplyComposer ask={input} createReply={createReply} />
+      <AskReplyComposer ask={input} />
     </QueryClientProvider>
   );
   const first = render(composer());
@@ -2968,23 +2929,25 @@ test("a reply composer remounted while its send is out shows the draft disabled 
   await waitFor(() => expect(bodies).toEqual(["hello"]));
   first.unmount();
 
-  // Write a reply closed and reopened, or a margin tab switch, mid-send.
   const second = render(composer());
   try {
     const field = second.getByRole("textbox", { name: "Reply" }) as HTMLTextAreaElement;
     expect(field.value).toBe("hello");
-    expect(field.disabled).toBe(true);
-    const send = second.getByRole("button", { name: /^Repl/ }) as HTMLButtonElement;
-    // The send holds Reply by its `busy` (`RefusableButton`): `aria-disabled`, the focus kept,
-    // and a press of it posts nothing a second time.
-    expect(send.getAttribute("aria-disabled")).toBe("true");
-    expect(send.disabled).toBe(false);
+    expect(heldNotDisabled(field, "Reply field")).toBe(true);
+    expect(field.readOnly).toBe(true);
+    const send = second.getByRole("button", { name: "Replying…" }) as HTMLButtonElement;
+    expect(heldNotDisabled(send, "Reply button")).toBe(true);
     act(() => send.focus());
-    fireEvent.click(send);
+    await user.click(send);
     expect(send).toHaveFocus();
+    await user.click(send);
 
     await act(async () => sent.resolve(reply({ body: "hello" })));
-    await waitFor(() => expect(field.value).toBe(""));
+    await waitFor(() => {
+      expect(field.value).toBe("");
+      expect(heldNotDisabled(field, "Reply field")).toBe(false);
+    });
+    await waitFor(() => expect(field.readOnly).toBe(false));
     expect(field.disabled).toBe(false);
     expect(bodies).toEqual(["hello"]);
   } finally {
@@ -2997,15 +2960,14 @@ test("two reply composers for one ask share its draft and its send", async () =>
   const input = answered(ask(), []);
   const sent = Promise.withResolvers<Comment>();
   const bodies: (string | undefined)[] = [];
-  const createReply = async (_issueKey: string, body: CreateCommentInput) => {
+  answerIssueComments().mockImplementation(async (_issueKey, body) => {
     bodies.push(body.body);
     return sent.promise;
-  };
-  // The margin's inline composer and a Conversation or decision-block composer, on one page.
+  });
   const { view } = renderCard(
     <>
-      <AskReplyComposer ask={input} createReply={createReply} />
-      <AskReplyComposer ask={input} createReply={createReply} />
+      <AskReplyComposer ask={input} />
+      <AskReplyComposer ask={input} />
     </>
   );
   try {
@@ -3018,8 +2980,10 @@ test("two reply composers for one ask share its draft and its send", async () =>
 
     await user.click(view.getAllByRole("button", { name: "Reply" })[1] as HTMLElement);
     await waitFor(() => expect(bodies).toEqual(["One draft"]));
-    expect(margin.disabled).toBe(true);
-    expect(block.disabled).toBe(true);
+    expect(heldNotDisabled(margin, "margin Reply field")).toBe(true);
+    expect(heldNotDisabled(block, "block Reply field")).toBe(true);
+    expect(margin.readOnly).toBe(true);
+    expect(block.readOnly).toBe(true);
 
     await act(async () => sent.resolve(reply({ body: "One draft" })));
     await waitFor(() => expect(margin.value).toBe(""));
@@ -3030,8 +2994,75 @@ test("two reply composers for one ask share its draft and its send", async () =>
   }
 });
 
-// The reply under an ask takes a picture as the answer does: it uploads to the ask's issue, Reply
-// waits for it, and its text joins the ask's shared draft as it stands when the upload lands.
+test("Ctrl+Enter in the reply box keeps the focus in the box through the reply's hold", async () => {
+  const user = userEvent.setup();
+  const unemulate = emulateChromiumFocusFixup();
+  const input = answered(ask(), []);
+  const sent = Promise.withResolvers<Comment>();
+  const bodies: (string | undefined)[] = [];
+  answerIssueComments().mockImplementation(async (_issueKey, body) => {
+    bodies.push(body.body);
+    return sent.promise;
+  });
+  const { view } = renderCard(<AskReplyComposer ask={input} />);
+  try {
+    const field = view.getByRole("textbox", { name: "Reply" }) as HTMLTextAreaElement;
+    await user.click(field);
+    await user.paste("Shipping it");
+    await user.keyboard("{Control>}{Enter}{/Control}");
+    await waitFor(() => expect(bodies).toEqual(["Shipping it"]));
+    await waitFor(() => expect(field).toHaveAttribute("aria-disabled", "true"));
+    expect(field.readOnly).toBe(true);
+    expect(field).toHaveFocus();
+    await user.keyboard("x");
+    expect(field.value).toBe("Shipping it");
+
+    await act(async () => sent.resolve(reply({ body: "Shipping it" })));
+    await waitFor(() => expect(field.value).toBe(""));
+    await waitFor(() => expect(field).not.toHaveAttribute("aria-disabled"));
+    expect(field.readOnly).toBe(false);
+    expect(field).toHaveFocus();
+    expect(bodies).toEqual(["Shipping it"]);
+  } finally {
+    view.unmount();
+    unemulate();
+  }
+});
+
+test("Reply pressed keeps the focus when the reply lands and clears the draft, and a press then sends nothing", async () => {
+  const user = userEvent.setup();
+  const unemulate = emulateChromiumFocusFixup();
+  const input = answered(ask(), []);
+  const sent = Promise.withResolvers<Comment>();
+  const bodies: (string | undefined)[] = [];
+  answerIssueComments().mockImplementation(async (_issueKey, body) => {
+    bodies.push(body.body);
+    return sent.promise;
+  });
+  const { view } = renderCard(<AskReplyComposer ask={input} />);
+  try {
+    const field = view.getByRole("textbox", { name: "Reply" }) as HTMLTextAreaElement;
+    await user.click(field);
+    await user.paste("Shipping it");
+    const send = view.getByRole("button", { name: "Reply" });
+    await user.click(send);
+    await waitFor(() => expect(bodies).toEqual(["Shipping it"]));
+    expect(send).toHaveFocus();
+
+    await act(async () => sent.resolve(reply({ body: "Shipping it" })));
+    await waitFor(() => expect(field.value).toBe(""));
+    await waitFor(() => expect(send.textContent).toBe("Reply"));
+    expect(send).toHaveFocus();
+    expect(send).toHaveAttribute("aria-disabled", "true");
+    expect(send).not.toBeDisabled();
+    await user.click(send);
+    expect(bodies).toEqual(["Shipping it"]);
+  } finally {
+    view.unmount();
+    unemulate();
+  }
+});
+
 test("a picture pasted into a reply composer joins its draft and holds the send until it lands", async () => {
   const user = userEvent.setup();
   const { promise: landed, resolve: land } = Promise.withResolvers<void>();
@@ -3041,13 +3072,11 @@ test("a picture pasted into a reply composer joins its draft and holds the send 
   });
   const input = answered(ask(), []);
   const bodies: (string | undefined)[] = [];
-  const createReply = async (_issueKey: string, body: CreateCommentInput) => {
+  answerIssueComments().mockImplementation(async (_issueKey, body) => {
     bodies.push(body.body);
     return reply({ body: body.body });
-  };
-  const { view } = renderCard(
-    <AskReplyComposer ask={input} createReply={createReply} uploadOwner={{ issue: "CORE-1" }} />
-  );
+  });
+  const { view } = renderCard(<AskReplyComposer ask={input} uploadOwner={{ issue: "CORE-1" }} />);
   try {
     const field = view.getByRole("textbox", { name: "Reply" }) as HTMLTextAreaElement;
     await user.click(field);
@@ -3055,8 +3084,6 @@ test("a picture pasted into a reply composer joins its draft and holds the send 
     // user-event's paste carries text, never the file this row uploads.
     fireEvent.paste(field, { clipboardData: { files: [png("shot.png")] } });
     await view.findByText("Uploading file…");
-    // Reply is held by the upload (`RefusableButton`'s `busy`): `aria-disabled`, the focus kept,
-    // and a press of it sends nothing.
     const held = view.getByRole("button", { name: "Reply" }) as HTMLButtonElement;
     expect(held.getAttribute("aria-disabled")).toBe("true");
     expect(held.disabled).toBe(false);
@@ -3065,8 +3092,6 @@ test("a picture pasted into a reply composer joins its draft and holds the send 
     expect(held).toHaveFocus();
     expect(bodies).toEqual([]);
     expect(uploadArtifact.mock.calls[0]?.[0]).toEqual({ issue: "CORE-1" });
-    // Typed while the upload is out: the picture lands after it, not over it. The draft is
-    // replaced in one edit, since a clear would be an edit of its own for the upload to land on.
     await user.click(field);
     await user.keyboard("{Control>}a{/Control}");
     await user.paste("Looks right to me");
@@ -3121,11 +3146,8 @@ test("a document ask links its project and document page", async () => {
     kind: "user",
     login: "alice",
   });
-  // The card the Inbox opens reads its document's subscribers, which this document has none of.
   const getArtifactSubscribers = spyOn(api, "getArtifactSubscribers").mockResolvedValue([]);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  // A document has no assignee, so the Inbox lists its question under the Unassigned filter
-  // rather than in the reader's own default list.
   const view = render(
     <MemoryRouter initialEntries={["/?assignee=unassigned"]}>
       <QueryClientProvider client={queryClient}>
@@ -3135,8 +3157,9 @@ test("a document ask links its project and document page", async () => {
   );
 
   try {
-    await screen.findByText("CORE · Design notes");
-    expect(screen.getByRole("link", { name: "CORE · Design notes" })).toHaveAttribute(
+    const list = within(await screen.findByTestId("inbox-list"));
+    await list.findByText("CORE · Design notes");
+    expect(list.getByRole("link", { name: "CORE · Design notes" })).toHaveAttribute(
       "href",
       "/projects/CORE/documents/design-notes?ask=ask-1"
     );
@@ -3148,9 +3171,6 @@ test("a document ask links its project and document page", async () => {
   }
 });
 
-// The same copy-link target everywhere. In the Inbox and the reading pane, where the host passes
-// no owner, the answered card names its reference from the row's own document, as the open card
-// does: the ask read the answer leaves behind carries no document of its own.
 test("an answered project-document ask keeps its copy-link control", async () => {
   const user = userEvent.setup();
   const input = ask({
@@ -3159,13 +3179,10 @@ test("an answered project-document ask keeps its copy-link control", async () =>
     issue_key: null,
     options: [{ label: "Ship" }],
   });
-  const { view } = renderCard(
-    <AskCard
-      ask={input}
-      answerAsk={async (_id, submission) => answered(input, submission.selected)}
-      getAskThread={emptyThread(input)}
-    />
+  answerAskAnswers().mockImplementation(async (_id, submission) =>
+    answered(input, submission.selected)
   );
+  const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
     const reference = "dispatch://CORE/artifact/design-notes/ask/ask-1";
@@ -3181,12 +3198,7 @@ test("an answered project-document ask keeps its copy-link control", async () =>
   }
 });
 
-// The answer box makes two writes that treat a role nobody runs apart: Answer keeps its copy for a
-// session that claims the role within three hours (`maxRoleKeeps` in the Go outbox), and Ask
-// back, a comment, does not tell it (`resolveDeliveryTarget`). So the picker's `not told`, true of
-// a comment's mention, is false here: the role's row says what each write does
-// (`REF_PICKER_ASK_ANSWER_WORDS`).
-test("the ask's @ picker says an answer waits for a Not running role and Ask back does not tell it", async () => {
+test("the ask's @ picker says an answer and Ask back wait for a Not running role", async () => {
   const user = userEvent.setup();
   const listAgents = spyOn(api, "listAgents").mockResolvedValue([]);
   const listUsers = spyOn(api, "listUsers").mockResolvedValue([]);
@@ -3224,7 +3236,8 @@ test("the ask's @ picker says an answer waits for a Not running role and Ask bac
     });
     expect(collaborators).toHaveBeenCalledWith("CORE-1");
     expect(within(reviewer).getByLabelText("Not running")).toBeDefined();
-    expect(reviewer.textContent).toMatch(/answer waits.*Ask back does not tell/);
+    expect(reviewer.textContent).toMatch(/answer and Ask back wait for it/);
+    expect(reviewer.textContent).not.toContain("not told");
   } finally {
     view.unmount();
     architecture.mockRestore();
@@ -3242,12 +3255,11 @@ test("answering a document ask invalidates the document and projects, not an iss
     issue_key: null,
     options: [{ label: "Ship" }],
   });
+  answerAskAnswers().mockImplementation(async (_id, submission) =>
+    answered(input, submission.selected)
+  );
   const { queryClient, view } = renderCard(
-    <AskCard
-      ask={input}
-      answerAsk={async (_id, submission) => answered(input, submission.selected)}
-      getAskThread={emptyThread(input)}
-    />
+    <AskCard ask={input} getAskThread={emptyThread(input)} />
   );
   const invalidate = spyOn(queryClient, "invalidateQueries");
 
@@ -3274,10 +3286,12 @@ test("asking back from a document ask posts an artifact comment and keeps the se
     issue_key: null,
     options: [{ label: "Ship" }, { label: "Hold" }],
   });
-  const createArtifactComment = spyOn(api, "createArtifactComment").mockResolvedValue(
-    reply() as never
+  const createArtifactComment = answerArtifactComments().mockResolvedValue(reply());
+  const { view } = renderCard(
+    <KeymapProvider>
+      <AskCard ask={input} getAskThread={emptyThread(input)} />
+    </KeymapProvider>
   );
-  const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
     const ship = await view.findByRole("radio", { name: "Ship" });
@@ -3285,7 +3299,8 @@ test("asking back from a document ask posts an artifact comment and keeps the se
     const field = view.getByLabelText("Your answer");
     await user.click(field);
     await user.paste("Does this include the rollback?");
-    await user.click(view.getByRole("button", { name: "Ask back" }));
+    act(() => ship.focus());
+    await user.keyboard("b");
 
     await waitFor(() =>
       expect(createArtifactComment).toHaveBeenCalledWith(
@@ -3335,13 +3350,9 @@ test("the compact card's answer box stands in place, and picking an option leave
 
   try {
     const card = view.getByTestId("ask-ask-1");
-    // The box stands in place with nothing pressed, and takes no focus of its own.
-    const answer = await within(card).findByLabelText("Your answer");
+    const answer = await within(card).findByLabelText("Ask a question back");
     expect(answer).not.toHaveFocus();
 
-    // Picking an option that needs no words takes the reader off neither the option they just
-    // picked nor the box.
-    // "Ship" is a Markdown label (`MarkdownBody`), unnamed until the lazy Markdown engine loads.
     const ship = await within(card).findByRole("radio", { name: "Ship" });
     await user.click(ship);
     expect(within(card).getByLabelText("Your answer")).toBeInTheDocument();
@@ -3374,18 +3385,15 @@ test("AskCard compact variant renders long options as the same wrapping choice r
     const options = within(card).getByRole("group", { name: "Answer options" });
     const first = await within(options).findByRole("radio", { name: `${label} ${description}` });
     expect(within(options).getByRole("radio", { name: "Other" })).toBeTruthy();
-    // Markdown in a label renders to its text, and the text is the radio's accessible name.
     expect(await within(options).findByRole("radio", { name: /^no UI/ })).toBeTruthy();
     expect(within(options).queryAllByRole("button")).toHaveLength(0);
     expect(
       options.querySelectorAll('[class*="whitespace-nowrap"], [class*="rounded-full"]')
     ).toHaveLength(0);
-    // The answer box and Answer stand in place, and Answer refuses with its reason until a pick:
-    // it stays focusable and says why.
-    const refused = within(card).getByRole("button", { name: "Answer" });
+    const refused = within(card).getByRole("button", { name: "Ask back" });
     expect(refused).toHaveAttribute("aria-disabled", "true");
     expect(refused).not.toHaveAttribute("disabled");
-    expect(refused).toHaveAccessibleDescription("Pick an option or write an answer.");
+    expect(refused).toHaveAccessibleDescription("Write something first.");
 
     await user.click(first);
     expect((first as HTMLInputElement).checked).toBe(true);
@@ -3409,16 +3417,12 @@ test("AskCard compact variant keeps an open note visible when a real option is p
   const user = userEvent.setup();
   const input = ask({ options: [{ label: "Ship" }, { label: "Hold" }] });
   const sent: AnswerAskInput[] = [];
+  answerAskAnswers().mockImplementation(async (_id, answerInput) => {
+    sent.push(answerInput);
+    return answered(input, answerInput.selected ?? [], answerInput.text ?? null);
+  });
   const { view } = renderCard(
-    <AskCard
-      answerAsk={async (_id, answerInput) => {
-        sent.push(answerInput);
-        return answered(input, answerInput.selected ?? [], answerInput.text ?? null);
-      }}
-      ask={input}
-      getAskThread={emptyThread(input)}
-      variant="compact"
-    />
+    <AskCard ask={input} getAskThread={emptyThread(input)} variant="compact" />
   );
 
   try {
@@ -3429,7 +3433,6 @@ test("AskCard compact variant keeps an open note visible when a real option is p
     await user.paste("Ship, but only after the freeze.");
 
     await user.click(within(card).getByRole("radio", { name: "Ship" }));
-    // The note is still on screen - nothing typed is sent without being visible.
     const note = within(card).getByLabelText("Your answer");
     expect((note as HTMLTextAreaElement).value).toBe("Ship, but only after the freeze.");
     await user.click(within(card).getByRole("button", { name: "Answer" }));
@@ -3443,25 +3446,20 @@ test("AskCard compact variant keeps an open note visible when a real option is p
   }
 });
 
-// The hold on Answer while its answer is out is `RefusableButton`'s `busy` rule (`held-press.ts`).
-test("AskCard compact variant keeps the focus on Answer while its answer is out", async () => {
+test("AskCard compact variant keeps the focus on Answer while its answer is out, and hands it to the row when the answer lands", async () => {
   const user = userEvent.setup();
   const input = ask({ options: [{ label: "Ship" }, { label: "Hold" }] });
   let release: (value: Ask) => void = () => {};
   let calls = 0;
+  answerAskAnswers().mockImplementation(() => {
+    calls += 1;
+    const held = Promise.withResolvers<Ask>();
+    release = held.resolve;
+    return held.promise;
+  });
   const { view } = renderCard(
     <div data-testid="row" tabIndex={-1}>
-      <AskCard
-        answerAsk={() => {
-          calls += 1;
-          const held = Promise.withResolvers<Ask>();
-          release = held.resolve;
-          return held.promise;
-        }}
-        ask={input}
-        getAskThread={emptyThread(input)}
-        variant="compact"
-      />
+      <AskCard ask={input} getAskThread={emptyThread(input)} variant="compact" />
     </div>
   );
 
@@ -3469,52 +3467,45 @@ test("AskCard compact variant keeps the focus on Answer while its answer is out"
     const card = view.getByTestId("ask-ask-1");
     await user.click(await within(card).findByRole("radio", { name: "Ship" }));
     const answer = within(card).getByRole("button", { name: "Answer" });
+    await pressHeld(user, answer, { name: "Answer", sent: () => calls });
     answer.focus();
     expect(answer).toHaveFocus();
     await user.click(answer);
-    await waitFor(() => expect(answer.getAttribute("aria-disabled")).toBe("true"));
-    expect(answer.hasAttribute("disabled")).toBe(false);
+    await waitFor(() => expect(heldNotDisabled(answer as HTMLButtonElement, "Answer")).toBe(true));
     expect(answer).toHaveFocus();
     await user.click(answer);
     expect(answer).toHaveFocus();
     expect(calls).toBe(1);
     release(answered(input, ["Ship"]));
     await view.findByRole("img", { name: "Selected" });
+    expect(view.getByTestId("row")).toHaveFocus();
   } finally {
     view.unmount();
   }
 });
 
-// Outside `NoTooltips` a write of the form holds every send of it, not only the one pressed:
-// while Ask back's question is out Answer is held, and while the answer is out Ask back is, each
-// `aria-disabled` with its label kept, never `disabled`, and a press of it sends nothing.
 test("while one of the card's writes is out, its other sends are held and send nothing", async () => {
   const user = userEvent.setup();
-  const input = ask({ options: [{ label: "Ship" }, { label: "Hold" }] });
+  const input = ask();
   const answers: AnswerAskInput[] = [];
   const questions: string[] = [];
   const answerOut = Promise.withResolvers<Ask>();
   const questionOut = Promise.withResolvers<Comment>();
-  const { view } = renderCard(
-    <AskCard
-      answerAsk={(_id, submission) => {
-        answers.push(submission);
-        return answerOut.promise;
-      }}
-      ask={input}
-      createReply={(_issueKey, body) => {
-        questions.push(body.body ?? "");
-        return questionOut.promise;
-      }}
-      getAskThread={emptyThread(input)}
-    />
-  );
+  answerAskAnswers().mockImplementation((_id, submission) => {
+    answers.push(submission);
+    return answerOut.promise;
+  });
+  answerIssueComments().mockImplementation((_issueKey, body) => {
+    questions.push(body.body ?? "");
+    return questionOut.promise;
+  });
+  const { view } = renderCard(<AskCard ask={input} getAskThread={emptyThread(input)} />);
 
   try {
     const field = view.getByLabelText("Your answer");
     await user.click(field);
     await user.paste("Which release?");
-    await user.click(view.getByRole("button", { name: "Ask back" }));
+    await chooseAskBack(user, view);
     await waitFor(() => expect(questions).toEqual(["Which release?"]));
     const answer = view.getByRole("button", { name: "Answer" });
     expect(answer.getAttribute("aria-disabled")).toBe("true");
@@ -3524,27 +3515,23 @@ test("while one of the card's writes is out, its other sends are held and send n
     questionOut.resolve(reply({ body: "Which release?" }));
     await waitFor(() => expect(field).toHaveProperty("value", ""));
 
-    await user.click(await view.findByRole("radio", { name: "Ship" }));
     await user.click(field);
     await user.paste("Ship it on Friday.");
     await user.click(view.getByRole("button", { name: "Answer" }));
     await waitFor(() => expect(answers).toHaveLength(1));
-    const askBack = view.getByRole("button", { name: "Ask back" });
+    await user.click(view.getByRole("button", { name: "More actions" }));
+    const askBack = await view.findByRole("menuitem", { name: "Ask back" });
     expect(askBack.getAttribute("aria-disabled")).toBe("true");
-    expect(askBack.hasAttribute("disabled")).toBe(false);
     await user.click(askBack);
+    await user.keyboard("{Escape}");
     expect(questions).toEqual(["Which release?"]);
-    answerOut.resolve(answered(input, ["Ship"], "Ship it on Friday."));
-    await view.findByRole("img", { name: "Selected" });
+    answerOut.resolve(answered(input, [], "Ship it on Friday."));
+    await view.findByText(/Answered by/);
   } finally {
     view.unmount();
   }
 });
 
-// The Answer a compact card draws under its box, which stands in place,
-// is held by the picture that box is still taking: the upload is the ask's form's own, so a pick
-// made while the picture is out cannot leave that send ungated, and the card draws exactly one
-// Answer. The picture's link, once it lands, is words Answer sends, and Answer carries it.
 test("the compact card's Answer waits for a picture its box is still taking, with exactly one Answer", async () => {
   const user = userEvent.setup();
   const submitted: AnswerAskInput[] = [];
@@ -3554,33 +3541,26 @@ test("the compact card's Answer waits for a picture its box is still taking, wit
     return { artifact: { name: "shot.png", slug: "shot-png" }, version: { number: 1 } } as never;
   });
   const input = ask({ options: [{ label: "Ship" }, { label: "Hold" }] });
+  answerAskAnswers().mockImplementation(async (_id, submission) => {
+    submitted.push(submission);
+    return answered(input, submission.selected, submission.text ?? null);
+  });
   const { view } = renderCard(
-    <AskCard
-      answerAsk={async (_id, submission) => {
-        submitted.push(submission);
-        return answered(input, submission.selected, submission.text ?? null);
-      }}
-      ask={input}
-      getAskThread={emptyThread(input)}
-      variant="compact"
-    />
+    <AskCard ask={input} getAskThread={emptyThread(input)} variant="compact" />
   );
 
   try {
     const card = view.getByTestId("ask-ask-1");
-    const note = await within(card).findByLabelText("Your answer");
+    const note = await within(card).findByLabelText("Ask a question back");
     // user-event's paste carries text, never the file this row uploads.
     fireEvent.paste(note, { clipboardData: { files: [png("shot.png")] } });
     await within(card).findByText("Uploading file…");
 
-    // The box stands in place through the pick.
     await user.click(within(card).getByRole("radio", { name: "Ship" }));
     expect(within(card).getByLabelText("Your answer")).toBe(note);
     expect(within(card).getAllByRole("button", { name: "Answer" })).toHaveLength(1);
     const answer = within(card).getByRole("button", { name: "Answer" });
-    // Held by `RefusableButton`'s `busy`: `aria-disabled`, and a press of it does nothing.
     expect(answer.getAttribute("aria-disabled")).toBe("true");
-    // What holds it is on screen, under the box it was pasted into.
     expect(within(card).getByText("Uploading file…")).toBeTruthy();
     await user.click(answer);
     await Bun.sleep(20);

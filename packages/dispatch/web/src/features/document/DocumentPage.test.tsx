@@ -1,27 +1,30 @@
 import { afterAll, beforeAll, expect, jest, spyOn, test } from "bun:test";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
-
+import { holdNotifications } from "../../__tests__/commits";
 import { fakeDocumentRuntime } from "../../__tests__/document-runtime";
 import { realClock } from "../../__tests__/fake-clock";
+import { afterFrameAndTasks } from "../../__tests__/frames";
 import { graphNode } from "../../__tests__/graph-fixture";
 import { keyedAttempt } from "../../__tests__/keyed-attempt";
 import { pickNamed } from "../../__tests__/list-picks";
+import { pauseRead, resumeReads } from "../../__tests__/paused-read";
+import { statesOf } from "../../__tests__/registry-states";
 import { stopTheLateWrite } from "../../__tests__/stop-late-write";
 import { userOnFakeClock } from "../../__tests__/user";
 import { ApiError, api, NetworkError } from "../../api/client";
-import type { Artifact, GraphEdge, Subscriber } from "../../api/types";
+import { DispatchQueryClient } from "../../api/query-client";
+import type { Artifact, GraphEdge, Subscriber, Version } from "../../api/types";
 import { DocumentRuntime } from "../doc/runtime";
+import { emulateChromiumFocusFixup } from "../issue-page/chromium-focus-fixup";
 import { MarginProvider } from "../margin/margin-context";
 import { warmMarkdownRenderer } from "../refs/markdown-engine";
-import { SendStoppedError, stoppedWriteNote } from "../writes/keyed-write";
+import { SendStoppedError } from "../writes/keyed-write";
 import { DocumentPage } from "./DocumentPage";
 
-// The rows draw through the shared renderer, whose Markdown engine loads lazily, and they run in
-// random order, so the file loads the engine before its first row, whichever row that is.
 beforeAll(async () => {
   await warmMarkdownRenderer();
 });
@@ -30,8 +33,6 @@ const getReferences = spyOn(api, "getReferences").mockResolvedValue({
   edges: [],
   node: graphNode({ id: "artifact-1", kind: "artifact" }),
 });
-// The document's own blocks and the asks anchored in it: every rendered page reads both, and
-// none of these rows carries either.
 const getArtifactBlocks = spyOn(api, "getArtifactBlocks").mockResolvedValue([]);
 const listArtifactAsks = spyOn(api, "listArtifactAsks").mockResolvedValue([]);
 
@@ -64,11 +65,9 @@ const artifact: Artifact = {
   ],
 };
 
-/** The document page at `design-notes`, with `beside` drawn next to its routes: a way to another
- *  address, for a case that moves the page while it stays mounted. */
 function renderDocumentPage(beside: ReactNode = null) {
   const runtime = fakeDocumentRuntime({ text: "# Design notes" });
-  const queryClient = new QueryClient({
+  const queryClient = new DispatchQueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
   queryClient.setQueryData(["whoami"], { kind: "user", login: "alice" });
@@ -78,9 +77,12 @@ function renderDocumentPage(beside: ReactNode = null) {
         <DocumentRuntime.Provider value={runtime.runtime}>
           <MarginProvider>
             {beside}
-            <Routes>
-              <Route element={<DocumentPage />} path="/projects/:key/documents/:slug" />
-            </Routes>
+            {}
+            <main>
+              <Routes>
+                <Route element={<DocumentPage />} path="/projects/:key/documents/:slug" />
+              </Routes>
+            </main>
           </MarginProvider>
         </DocumentRuntime.Provider>
       </QueryClientProvider>
@@ -123,8 +125,6 @@ test("renders the header, the document, versions, and Referenced by for an unlin
       ref: "dispatch://CORE/artifact/design-notes",
     }),
   });
-  // The citing comment's excerpt is the head of its body, which the renderer draws, so the
-  // reference in it reads the document's summary for its name.
   const getProjectDocumentSummary = spyOn(api, "getProjectDocumentSummary").mockResolvedValue({
     id: "artifact-1",
     kind: "doc",
@@ -148,7 +148,6 @@ test("renders the header, the document, versions, and Referenced by for an unlin
     expect(screen.queryByRole("combobox", { name: "Artifact version" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: pickNamed("Version") })).not.toBeNull();
     const referencedBy = screen.getByRole("region", { name: "Referenced by" });
-    // Nothing discloses this panel, so it is its own heading and carries the count.
     expect(within(referencedBy).getByRole("heading", { name: "Referenced by (1)" })).toBeTruthy();
     expect(referencedBy).toHaveTextContent("Comment · CORE-1");
     expect(within(referencedBy).getByRole("link", { name: "Comment · CORE-1" })).toHaveAttribute(
@@ -165,8 +164,6 @@ test("renders the header, the document, versions, and Referenced by for an unlin
   }
 });
 
-// During a release a newer Dispatch can answer with an edge kind, or a node kind at its other end,
-// that this page does not render. The page leaves such an edge out of the list and its count.
 test("Referenced by leaves out an edge whose kind or node kind the page does not render", async () => {
   const getProjectArtifact = spyOn(api, "getProjectArtifact").mockResolvedValue(artifact);
   const getArtifact = spyOn(api, "getArtifact").mockResolvedValue(artifact);
@@ -245,7 +242,95 @@ test("shows Document not found with a way back for an unknown slug", async () =>
   }
 });
 
-test("shows Subscribed agents and unsubscribes after confirming the dialog", async () => {
+test("a project's document offers no Delete, and a marked one draws the deleted page with no Restore", async () => {
+  const deleted: Artifact = {
+    ...artifact,
+    deleted_at: "2026-11-30T10:00:00Z",
+    deleted_by: { id: "alice", kind: "user" },
+  };
+  const gone = new ApiError(410, {
+    code: "ARTIFACT_DELETED",
+    error:
+      "artifact design-notes (Design notes) was deleted by user alice at 2026-11-30T10:00:00Z, and this Dispatch does not restore documents yet",
+  });
+  const getProjectArtifact = spyOn(api, "getProjectArtifact").mockResolvedValue(artifact);
+  const getArtifact = spyOn(api, "getArtifact").mockResolvedValue(artifact);
+  const getArtifactSubscribers = spyOn(api, "getArtifactSubscribers").mockResolvedValue([]);
+  const getArtifactText = spyOn(api, "getArtifactText").mockResolvedValue({
+    markdown: "# Design notes",
+    version: 1,
+    unsettled: false,
+    token: "sha256:design-notes",
+  });
+  const listAgents = spyOn(api, "listAgents").mockResolvedValue([]);
+  const listProjectArtifacts = spyOn(api, "listProjectArtifacts").mockImplementation(
+    async (_project, query) => {
+      const offset = query.offset ?? 0;
+      const { versions, ...row } = deleted;
+      const filler = Array.from({ length: 200 }, (_, index) => ({
+        ...row,
+        id: `other-${index}`,
+        slug: `other-${index}`,
+        name: `Other ${index}`,
+        latest_version: null,
+        latest_version_at: null,
+        latest_version_size: null,
+        version_count: 0,
+        unsettled: null,
+      }));
+      return {
+        items:
+          offset === 0
+            ? filler
+            : [
+                {
+                  ...row,
+                  latest_version: 1,
+                  latest_version_at: deleted.created_at,
+                  latest_version_size: null,
+                  version_count: versions?.length ?? 0,
+                  unsettled: null,
+                },
+              ],
+        limit: 200,
+        offset,
+        total: 201,
+      };
+    }
+  );
+  const live = renderDocumentPage();
+
+  try {
+    await screen.findByTestId("artifact-header");
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+  } finally {
+    live.view.unmount();
+  }
+
+  getProjectArtifact.mockRejectedValue(gone);
+  const marked = renderDocumentPage();
+  try {
+    const page = await screen.findByTestId("deleted-document");
+    expect(listProjectArtifacts.mock.calls).toEqual([
+      ["CORE", { issue: "none", include_deleted: true, limit: 200, offset: 0 }],
+      ["CORE", { issue: "none", include_deleted: true, limit: 200, offset: 200 }],
+    ]);
+    expect(page.textContent).toContain("Deleted by alice at ");
+    expect(page.textContent).toContain("This Dispatch does not restore documents yet.");
+    expect(within(page).queryByRole("button", { name: "Restore" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Document editor" })).toBeNull();
+  } finally {
+    marked.view.unmount();
+    listProjectArtifacts.mockRestore();
+    listAgents.mockRestore();
+    getArtifactText.mockRestore();
+    getArtifactSubscribers.mockRestore();
+    getArtifact.mockRestore();
+    getProjectArtifact.mockRestore();
+  }
+});
+
+test("shows Subscribed agents and requests an unsubscribe after confirming the dialog", async () => {
   const user = userEvent.setup();
   const getProjectArtifact = spyOn(api, "getProjectArtifact").mockResolvedValue(artifact);
   const getArtifact = spyOn(api, "getArtifact").mockResolvedValue(artifact);
@@ -270,25 +355,29 @@ test("shows Subscribed agents and unsubscribes after confirming the dialog", asy
   );
   const unsubscribeArtifactSession = spyOn(api, "unsubscribeArtifactSession").mockImplementation(
     async () => {
-      currentSubscribers = [];
+      currentSubscribers = currentSubscribers.map((row) => ({
+        ...row,
+        unsubscribe_requested: true,
+      }));
     }
   );
-  // The subscriber's running state is the agent registry's, which lists it.
-  const listAgents = spyOn(api, "listAgents").mockResolvedValue([
-    {
-      capabilities: [],
-      dir: "/workspaces/legion",
-      host: "example-host-devbox",
-      last_activity: null,
-      last_seen: 1,
-      machine_id: "example-host-devbox",
-      open_asks: 0,
-      roles: [],
-      session_id: "0123456789abcdef",
-      state: "live",
-      title: "Planner (live)",
-    },
-  ]);
+  const listAgentStates = spyOn(api, "listAgentStates").mockImplementation(
+    statesOf([
+      {
+        capabilities: [],
+        dir: "/workspaces/legion",
+        host: "example-host-devbox",
+        last_activity: null,
+        last_seen: 1,
+        machine_id: "example-host-devbox",
+        open_asks: 0,
+        roles: [],
+        session_id: "0123456789abcdef",
+        state: "live",
+        title: "Planner (live)",
+      },
+    ])
+  );
   const { runtime, view } = renderDocumentPage();
 
   try {
@@ -310,7 +399,7 @@ test("shows Subscribed agents and unsubscribes after confirming the dialog", asy
     await user.click(within(subscribed).getByRole("button", { name: "Unsubscribe" }));
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent(
-      "Unsubscribe Planner (live) from CORE/design-notes? They will be told."
+      "Unsubscribe Planner (live) from CORE/design-notes? The agent's program ends the subscription when it gets your request, and tells the agent."
     );
     await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
 
@@ -321,13 +410,12 @@ test("shows Subscribed agents and unsubscribes after confirming the dialog", asy
         keyedAttempt
       )
     );
-    await waitFor(() =>
-      expect(screen.queryByRole("region", { name: "Subscribed agents" })).not.toBeInTheDocument()
-    );
+    expect(await within(subscribed).findByText("Unsubscribe requested")).toBeVisible();
+    expect(within(subscribed).queryByRole("button", { name: "Unsubscribe" })).toBeNull();
   } finally {
     view.unmount();
     unsubscribeArtifactSession.mockRestore();
-    listAgents.mockRestore();
+    listAgentStates.mockRestore();
     getArtifactSubscribers.mockRestore();
     getArtifactText.mockRestore();
     getArtifact.mockRestore();
@@ -335,9 +423,6 @@ test("shows Subscribed agents and unsubscribes after confirming the dialog", asy
   }
 });
 
-/** The page with one removable subscriber, its unsubscribe answered by `unsubscribe`, which is
- *  handed the subscribers the list reads so it can empty them. Presses Unsubscribe and answers
- *  the dialog's Confirm button, for the case to press. */
 async function unsubscribing(unsubscribe: (subscribers: Subscriber[]) => Promise<void>) {
   const subscribers: Subscriber[] = [
     {
@@ -349,6 +434,9 @@ async function unsubscribing(unsubscribe: (subscribers: Subscriber[]) => Promise
       topics: [],
     },
   ];
+  const getSubscribers = spyOn(api, "getArtifactSubscribers").mockImplementation(async () => [
+    ...subscribers,
+  ]);
   const mocks = [
     spyOn(api, "getProjectArtifact").mockResolvedValue(artifact),
     spyOn(api, "getArtifact").mockResolvedValue(artifact),
@@ -358,7 +446,7 @@ async function unsubscribing(unsubscribe: (subscribers: Subscriber[]) => Promise
       unsettled: false,
       token: "sha256:design-notes",
     }),
-    spyOn(api, "getArtifactSubscribers").mockImplementation(async () => [...subscribers]),
+    getSubscribers,
     spyOn(api, "unsubscribeArtifactSession").mockImplementation(() => unsubscribe(subscribers)),
     spyOn(api, "listAgents").mockResolvedValue([]),
   ];
@@ -367,15 +455,19 @@ async function unsubscribing(unsubscribe: (subscribers: Subscriber[]) => Promise
   await waitFor(() => expect(runtime.connections).toHaveLength(1));
   runtime.sync();
   const subscribed = await screen.findByRole("region", { name: "Subscribed agents" });
-  await userEvent
-    .setup()
-    .click(await within(subscribed).findByRole("button", { name: "Unsubscribe" }));
+  const user = userEvent.setup();
+  const opener = within(subscribed).getByRole("button", { name: "Unsubscribe" });
+  act(() => opener.focus());
+  await user.keyboard("{Enter}");
   const confirm = within(await screen.findByRole("dialog")).getByRole("button", {
     name: "Confirm",
   });
   return {
     confirm,
+    getSubscribers,
+    opener,
     queryClient,
+    user,
     restore: () => {
       view.unmount();
       queryClient.clear();
@@ -384,8 +476,6 @@ async function unsubscribing(unsubscribe: (subscribers: Subscriber[]) => Promise
   };
 }
 
-// An unsubscribe the reader stopped may have been made: the page says so, and that its Retry
-// sends the same `DELETE` again, which is the same however often it is made.
 test("an unsubscribe the reader stopped says Retry sends it again, not that it failed", async () => {
   const page = await unsubscribing(() =>
     Promise.reject(new NetworkError("/api/v1/artifacts/artifact-1", new TypeError("Failed")))
@@ -394,12 +484,8 @@ test("an unsubscribe the reader stopped says Retry sends it again, not that it f
     jest.useFakeTimers();
     await userOnFakeClock().click(page.confirm);
     await stopTheLateWrite(page.queryClient);
-    // The alert's paragraph, without its Retry button's name.
     expect(screen.getByRole("alert").querySelector("p")?.textContent).toBe(
-      stoppedWriteNote("this agent's unsubscribe from “Design notes”", "made", {
-        method: "DELETE",
-        stopped: new SendStoppedError(),
-      })
+      "Your unsubscribe request may have been saved. Retry sends it again. If you retry within 24 hours of the first try, Dispatch keeps it only once. After 24 hours, a Retry is a new write, and it can be saved twice."
     );
   } finally {
     realClock();
@@ -407,26 +493,119 @@ test("an unsubscribe the reader stopped says Retry sends it again, not that it f
   }
 });
 
-// A `DELETE` sends no key, so one made again after an unsubscribe that landed finds the session
-// unsubscribed already and is answered `404 SUBSCRIBER_NOT_FOUND`: the unsubscribe done, which
-// the page takes as it takes a `204`, not as a refusal.
-test("an unsubscribe answered SUBSCRIBER_NOT_FOUND is the unsubscribe done, not a refusal", async () => {
-  const page = await unsubscribing(async (subscribers) => {
-    subscribers.splice(0);
-    throw new ApiError(404, { code: "SUBSCRIBER_NOT_FOUND", error: "session is not subscribed" });
-  });
+test("Unsubscribe hands the focus on once its write lands", async () => {
+  const saved = Promise.withResolvers<void>();
+  const read = Promise.withResolvers<Subscriber[]>();
+  const stopFixup = emulateChromiumFocusFixup();
+  const page = await unsubscribing(() => saved.promise);
+  const readsBefore = page.getSubscribers.mock.calls.length;
+  page.getSubscribers.mockReturnValue(read.promise);
   try {
-    await userEvent.setup().click(page.confirm);
-    await waitFor(() =>
-      expect(screen.queryByRole("region", { name: "Subscribed agents" })).not.toBeInTheDocument()
-    );
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    act(() => page.confirm.focus());
+    await page.user.keyboard("{Enter}");
+    await afterFrameAndTasks();
+    expect(document.activeElement).toBe(page.opener);
+    await act(async () => saved.resolve());
+    await waitFor(() => expect(page.getSubscribers).toHaveBeenCalledTimes(readsBefore + 1));
+    await afterFrameAndTasks();
+    const drawing = holdNotifications();
+    try {
+      await act(async () => read.resolve([]));
+    } finally {
+      drawing.tell();
+    }
+    await afterFrameAndTasks();
+    expect(page.opener).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Name version" }));
   } finally {
+    await act(async () => {
+      saved.resolve();
+      read.resolve([]);
+    });
+    stopFixup();
     page.restore();
   }
 });
 
-/** A second document of the project, which the reader moves to from the first by a link. */
+test.each([
+  ["that may have been made", new SendStoppedError()],
+  [
+    "of an agent that is not subscribed",
+    new ApiError(404, { code: "SUBSCRIBER_NOT_FOUND", error: "session is not subscribed" }),
+  ],
+])(
+  "an Unsubscribe %s reads the subscribers again and hands the focus on once that read lands",
+  async (_which, refusal) => {
+    const stopFixup = emulateChromiumFocusFixup();
+    const page = await unsubscribing(async (subscribers) => {
+      subscribers.splice(0);
+      throw refusal;
+    });
+    try {
+      act(() => page.confirm.focus());
+      await page.user.keyboard("{Enter}");
+      await afterFrameAndTasks();
+      await afterFrameAndTasks();
+      expect(document.activeElement).toBe(screen.queryByRole("button", { name: "Name version" }));
+      expect(page.opener).not.toBeInTheDocument();
+    } finally {
+      stopFixup();
+      page.restore();
+    }
+  }
+);
+
+test("Unsubscribe hands the focus on when an earlier read of the subscribers was paused at its landing", async () => {
+  const stopFixup = emulateChromiumFocusFixup();
+  const page = await unsubscribing(async (subscribers) => {
+    subscribers.splice(0);
+  });
+  const key = ["subscribers", artifact.id];
+  try {
+    await pauseRead(page.queryClient, key);
+    act(() => page.confirm.focus());
+    await page.user.keyboard("{Enter}");
+    await afterFrameAndTasks();
+    await afterFrameAndTasks();
+    expect(page.opener).toHaveFocus();
+
+    resumeReads();
+    await waitFor(() => expect(page.opener).not.toBeInTheDocument());
+    await afterFrameAndTasks();
+    expect(document.activeElement).toBe(screen.queryByRole("button", { name: "Name version" }));
+  } finally {
+    resumeReads();
+    stopFixup();
+    page.restore();
+  }
+});
+
+test("the Retry of a refused Unsubscribe hands the focus on once the read its landing starts takes the agent away", async () => {
+  const stopFixup = emulateChromiumFocusFixup();
+  let refuse = true;
+  const page = await unsubscribing(async (subscribers) => {
+    if (refuse) {
+      throw new ApiError(403, { code: "FORBIDDEN", error: "not allowed to unsubscribe" });
+    }
+    subscribers.splice(0);
+  });
+  try {
+    act(() => page.confirm.focus());
+    await page.user.keyboard("{Enter}");
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    refuse = false;
+    act(() => retry.focus());
+    await page.user.keyboard("{Enter}");
+    await afterFrameAndTasks();
+    await afterFrameAndTasks();
+    expect(document.activeElement).toBe(screen.queryByRole("button", { name: "Name version" }));
+    expect(page.opener).not.toBeInTheDocument();
+  } finally {
+    stopFixup();
+    page.restore();
+  }
+});
+
 const releaseNotes: Artifact = {
   ...artifact,
   id: "artifact-2",
@@ -435,7 +614,6 @@ const releaseNotes: Artifact = {
   slug: "release-notes",
 };
 
-/** Presses Unsubscribe on the page's one subscribed agent and confirms it in the dialog. */
 async function confirmUnsubscribe(user: UserEvent): Promise<void> {
   const subscribed = await screen.findByRole("region", { name: "Subscribed agents" });
   await user.click(await within(subscribed).findByRole("button", { name: "Unsubscribe" }));
@@ -444,11 +622,6 @@ async function confirmUnsubscribe(user: UserEvent): Promise<void> {
   );
 }
 
-// The page stays mounted as the reader follows a link to another document, and an unsubscribe
-// belongs to the document it was made on: its refusal, and the Retry beside it. The reader who
-// moves on is shown none of it, and the Retry of a refusal on the next document's page
-// unsubscribes from that document alone: a Retry of the first document's unsubscribe there would
-// take the agent off a document the reader is no longer reading.
 test("after a refused unsubscribe, the next document's page shows no refusal and its Retry stays with that document", async () => {
   const unsubscribeArtifactSession = spyOn(api, "unsubscribeArtifactSession").mockRejectedValue(
     new ApiError(403, { code: "FORBIDDEN", error: "not allowed to unsubscribe this session" })
@@ -489,7 +662,9 @@ test("after a refused unsubscribe, the next document's page shows no refusal and
     await waitFor(() => expect(runtime.connections).toHaveLength(1));
     runtime.sync();
     await confirmUnsubscribe(user);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Could not unsubscribe this agent.");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not request the unsubscribe."
+    );
 
     await user.click(screen.getByRole("link", { name: "Release notes" }));
     await waitFor(() =>
@@ -511,6 +686,57 @@ test("after a refused unsubscribe, the next document's page shows no refusal and
   } finally {
     view.unmount();
     queryClient.clear();
+    for (const mock of mocks) mock.mockRestore();
+  }
+});
+
+test("the header's Name version takes the focus back from its dialog cancelled while the save is out", async () => {
+  const user = userEvent.setup();
+  const mocks = [
+    spyOn(api, "getProjectArtifact").mockResolvedValue(artifact),
+    spyOn(api, "getArtifact").mockResolvedValue(artifact),
+    spyOn(api, "getArtifactSubscribers").mockResolvedValue([]),
+    spyOn(api, "getArtifactText").mockResolvedValue({
+      markdown: "# Design notes",
+      version: 1,
+      unsettled: false,
+      token: "sha256:design-notes",
+    }),
+  ];
+  const answer = Promise.withResolvers<Version>();
+  const createArtifactVersion = spyOn(api, "createArtifactVersion").mockReturnValue(answer.promise);
+  const { queryClient, runtime, view } = renderDocumentPage();
+  const opener = () =>
+    within(screen.getByTestId("artifact-header")).getByRole<HTMLButtonElement>("button", {
+      name: /^(?:Name version|Naming…)$/,
+    });
+  try {
+    await screen.findByTestId("artifact-header");
+    await waitFor(() => expect(runtime.connections).toHaveLength(1));
+    runtime.sync();
+    await user.click(await waitFor(opener));
+    const dialog = await screen.findByRole("dialog", { name: "Name this version" });
+    const summary = within(dialog).getByLabelText("What changed?");
+    await waitFor(() => expect(document.activeElement === summary).toBe(true));
+    await user.paste("Settled the rollout");
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(createArtifactVersion).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(opener().getAttribute("aria-disabled")).toBe("true"));
+    expect(opener().disabled).toBe(false);
+
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Name this version" })).not.toBeInTheDocument()
+    );
+    await afterFrameAndTasks();
+    const active = document.activeElement;
+    expect(active === document.body ? "the body" : active?.textContent).toMatch(
+      /^(?:Name version|Naming…)$/
+    );
+  } finally {
+    view.unmount();
+    queryClient.clear();
+    createArtifactVersion.mockRestore();
     for (const mock of mocks) mock.mockRestore();
   }
 });

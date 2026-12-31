@@ -1,8 +1,18 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import type { ReactNode } from "react";
 import type { MarginDrawer } from "@/upstream/shell";
 
-import { render, settle } from "../../tests/react";
+import { MemoryNavigationProvider } from "../../tests/navigation";
+import { render as renderAt, settle } from "../../tests/react";
 import { useDetailsDrawer } from "./use-details-drawer";
+
+// The drawer is held for the reader's place in the history, which a router gives.
+const render = (element: ReactNode) =>
+  renderAt(element, {
+    wrapper: ({ children }) => (
+      <MemoryNavigationProvider path="/issues/AB-1">{children}</MemoryNavigationProvider>
+    ),
+  });
 
 let drawer: MarginDrawer | undefined;
 function Probe({ frame, issue }: { frame: boolean; issue: string | undefined }) {
@@ -20,7 +30,7 @@ describe("useDetailsDrawer", () => {
     const view = render(<Probe frame issue="AB-1" />);
     mounted.push(view);
     expect(drawer?.open).toBe(false);
-    settle(() => drawer?.setOpen(true));
+    settle(() => drawer?.setOpen(true, "reader"));
     expect(drawer?.open).toBe(true);
     view.rerender(<Probe frame issue="AB-2" />);
     expect(drawer?.open).toBe(false);

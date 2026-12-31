@@ -1,32 +1,31 @@
 package leakguard
 
 import (
+	"bytes"
+	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/sjawhar/envoy/testexec"
 	"github.com/sjawhar/legion/daemon/internal/fixtureenv"
 	"github.com/sjawhar/legion/daemon/internal/fixturegit"
 	"github.com/sjawhar/legion/daemon/internal/leakguard/leakguardtest"
 	"github.com/sjawhar/legion/daemon/internal/redact"
 )
 
-// A push's records are read from the commits it would add, out of a real repository: the
-// message, the author identity, each added line of each file, and the ref name are each read,
-// and a commit the destination already holds is not read at all. Every case here pushes one commit
-// that names something private in one of those places, and the last one names nothing anywhere
-// and is passed.
 func TestAPushsRecordsAreReadFromItsCommits(t *testing.T) {
+	t.Parallel()
 	home, root := t.TempDir(), t.TempDir()
 	remote, repo := filepath.Join(root, "remote.git"), filepath.Join(root, "repo")
-	// The fixture's own git runs under an environment that reaches no repository, remote,
-	// credential or configuration but the test's (docs/testing.md).
 	fixture := fixturegit.Isolated(t, home)
 	fixture.Run(root, fixturegit.InitBare(remote, "main")...)
 	fixture.Run(root, fixturegit.InitWorkTree(repo, "main")...)
+	noAutoMaintenance(fixture, "git", remote, repo)
 	write := func(t *testing.T, name, content string) {
 		t.Helper()
 		if err := os.WriteFile(filepath.Join(repo, name), []byte(content), 0o600); err != nil {
@@ -41,7 +40,6 @@ func TestAPushsRecordsAreReadFromItsCommits(t *testing.T) {
 	}
 	write(t, "README.md", "one\n")
 	base := commit(t, "the commit the destination holds")
-	// The destination advertises the base on main.
 	fixture.Run(repo, "git", "push", "--quiet", remote, "main")
 	branch := func(t *testing.T, name string) {
 		t.Helper()
@@ -49,17 +47,11 @@ func TestAPushsRecordsAreReadFromItsCommits(t *testing.T) {
 	}
 
 	for _, tc := range []struct {
-		name string
-		// build makes the case's commit on a branch of its own and answers its sha.
-		build func(t *testing.T) string
-		// ref is the ref the destination would hold, "refs/heads/main" where the case leaves it
-		// empty.
-		ref string
-		// newRef means the update names no remote SHA. The destination still advertises main.
+		name   string
+		build  func(t *testing.T) string
+		ref    string
 		newRef bool
-		// want is the report, "<record>: <class>" a line, as a function of the commit's sha, and
-		// nil where the push passes.
-		want func(head string) []string
+		want   func(head string) []string
 	}{
 		{
 			name: "the message names a host",
@@ -147,14 +139,8 @@ func TestAPushsRecordsAreReadFromItsCommits(t *testing.T) {
 	}
 }
 
-// A push the rules refuse shows, for each finding, the record, the class, the match and the line
-// it stands on, and the line is the line of the message or of the file: a commit message's third
-// line; two lines a commit of one parent adds past a file's first line, read from its blob, counted
-// in it; a line of a merge's own resolution counted from its combined hunk, past the lines of
-// the parents that the resolution does not hold; and the ref name, a line of its own. Each line is
-// the one git and the engine wrote for a real push, and the message's third line holds the engine
-// to counting a record's lines from 0.
 func TestPushRefusalShowsMatch(t *testing.T) {
+	t.Parallel()
 	const (
 		host  = leakguardtest.RulesHost
 		class = leakguardtest.RulesHostClass
@@ -164,6 +150,7 @@ func TestPushRefusalShowsMatch(t *testing.T) {
 	fixture := fixturegit.Isolated(t, home)
 	fixture.Run(root, fixturegit.InitBare(remote, "main")...)
 	fixture.Run(root, fixturegit.InitWorkTree(repo, "main")...)
+	noAutoMaintenance(fixture, "git", remote, repo)
 	write := func(t *testing.T, name, content string) {
 		t.Helper()
 		if err := os.WriteFile(filepath.Join(repo, name), []byte(content), 0o600); err != nil {
@@ -187,13 +174,10 @@ func TestPushRefusalShowsMatch(t *testing.T) {
 	}
 
 	for _, tc := range []struct {
-		name string
-		// build makes the case's commits on a branch of their own and answers the head's sha.
+		name  string
 		build func(t *testing.T) string
-		// ref is a new ref the push creates, and empty for a push to main.
-		ref string
-		// want is the whole report, as a function of the head's sha.
-		want func(head string) []string
+		ref   string
+		want  func(head string) []string
 	}{
 		{
 			name: "the commit message",
@@ -230,8 +214,6 @@ func TestPushRefusalShowsMatch(t *testing.T) {
 				write(t, "notes.md", "the merged first\nsecond\nthird\nfourth\nfifth\n")
 				commit(t, "the merged branch's commit")
 				fixture.Run(repo, "git", "merge", "--quiet", "--no-ff", "--no-commit", "side")
-				// The resolution replaces the second line, which both parents hold: its combined
-				// hunk holds three lines of the parents' before the resolution's own.
 				write(t, "notes.md", "the merged first\nthe resolution answers at "+host+"\nthird\nthe side's fourth\nfifth\n")
 				head := commit(t, "the merge")
 				if parents := fixture.Run(repo, "git", "rev-list", "--parents", "-n", "1", head); len(strings.Fields(parents)) != 3 {
@@ -276,11 +258,8 @@ func TestPushRefusalShowsMatch(t *testing.T) {
 	}
 }
 
-// A push's paths are read as paths, through the push's own records. A path the path rule matches
-// is reported once as the path, though the rule matches every record of the file's, beside the
-// word rule's match in the path's own text. The fixture's path-scoped allowlist still clears its
-// one vendored file, and not the same line in the file beside it.
 func TestAPushReadsItsPathsAsPaths(t *testing.T) {
+	t.Parallel()
 	const notes = "docs/" + leakguardtest.Word + "-notes.md"
 	const line = "var " + leakguardtest.Word + " = require('./lantern')"
 	home, root := t.TempDir(), t.TempDir()
@@ -288,6 +267,7 @@ func TestAPushReadsItsPathsAsPaths(t *testing.T) {
 	fixture := fixturegit.Isolated(t, home)
 	fixture.Run(root, fixturegit.InitBare(remote, "main")...)
 	fixture.Run(root, fixturegit.InitWorkTree(repo, "main")...)
+	noAutoMaintenance(fixture, "git", remote, repo)
 	write := func(t *testing.T, name, content string) {
 		t.Helper()
 		path := filepath.Join(repo, name)
@@ -312,8 +292,7 @@ func TestAPushReadsItsPathsAsPaths(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		files map[string]string
-		// want is the whole report.
-		want []string
+		want  []string
 	}{
 		{
 			name:  "a path the path rule matches",
@@ -349,12 +328,8 @@ func TestAPushReadsItsPathsAsPaths(t *testing.T) {
 	}
 }
 
-// A commit of one parent's path comes from diff-tree's listing, which -z writes as it is, and its
-// line from the file's blob, counted in the file. So an added line of a file whose path holds a
-// space is named by that path in the report, quoted in a patch or not; and a rule file's
-// path-scoped allowlist anchored on such a path clears that file's added lines, as it clears the
-// added lines of a file whose path holds none.
 func TestAPushNamesAFileWhosePathHoldsASpaceByItsPath(t *testing.T) {
+	t.Parallel()
 	const (
 		host  = leakguardtest.RulesHost
 		class = leakguardtest.RulesHostClass
@@ -375,6 +350,7 @@ func TestAPushNamesAFileWhosePathHoldsASpaceByItsPath(t *testing.T) {
 	fixture := fixturegit.Isolated(t, home)
 	fixture.Run(root, fixturegit.InitBare(remote, "main")...)
 	fixture.Run(root, fixturegit.InitWorkTree(repo, "main")...)
+	noAutoMaintenance(fixture, "git", remote, repo)
 	write := func(t *testing.T, name, content string) {
 		t.Helper()
 		path := filepath.Join(repo, name)
@@ -420,25 +396,24 @@ func TestAPushNamesAFileWhosePathHoldsASpaceByItsPath(t *testing.T) {
 	}
 }
 
-// A push the destination already holds everything of adds no commit and so has no record but its
-// ref name, which is what a push of an existing commit to a new name is.
 func TestAPushThatAddsNoCommitReadsNoCommit(t *testing.T) {
+	t.Parallel()
 	home, root := t.TempDir(), t.TempDir()
 	repo := filepath.Join(root, "repo")
 	fixture := fixturegit.Isolated(t, home)
 	fixture.Run(root, fixturegit.InitWorkTree(repo, "main")...)
+	noAutoMaintenance(fixture, "git", repo)
 	if err := os.WriteFile(filepath.Join(repo, "README.md"), []byte("the file names "+leakguardtest.RulesHost+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	fixture.Run(repo, "git", "add", "-A")
 	fixture.Run(repo, "git", "commit", "--quiet", "-m", "a commit naming "+leakguardtest.RulesHost)
 	head := fixture.Run(repo, "git", "rev-parse", "HEAD")
-	// Use the destination path as the remote name, as Git does for a push by URL.
 	remote := filepath.Join(root, "remote with a space.git")
 	fixture.Run(root, fixturegit.InitBare(remote, "main")...)
+	noAutoMaintenance(fixture, "git", remote)
 	fixture.Run(repo, "git", "push", "--quiet", remote, "main")
 	guard := guardWith(t, leakguardtest.Write(t, t.TempDir(), passes), Public)
-	// The destination holds the commit on main. Only the new ref name needs to be read.
 	err := guard.Push(bound(t), PushRequest{
 		Dir:     repo,
 		Remote:  remote,
@@ -450,18 +425,14 @@ func TestAPushThatAddsNoCommitReadsNoCommit(t *testing.T) {
 	}
 }
 
-// A push that fast-forwards a branch far behind the destination's main reads only the commits
-// of its own. The destination holds the branch at an old main, and the push is that branch based
-// on today's main, so every main commit between the two tips stands between the branch's old tip
-// and its new one. The destination already advertises main, so the push publishes none of its
-// commits. One of those main commits has an author a rule refuses. The control is a commit of
-// the push's own with that author: the report names it and nothing of main's.
 func TestAPushOverTheDestinationsMainReadsOnlyItsOwnCommits(t *testing.T) {
+	t.Parallel()
 	home, root := t.TempDir(), t.TempDir()
 	remote, repo := filepath.Join(root, "remote.git"), filepath.Join(root, "repo")
 	fixture := fixturegit.Isolated(t, home)
 	fixture.Run(root, fixturegit.InitBare(remote, "main")...)
 	fixture.Run(root, fixturegit.InitWorkTree(repo, "main")...)
+	noAutoMaintenance(fixture, "git", remote, repo)
 	write := func(t *testing.T, name, content string) {
 		t.Helper()
 		if err := os.WriteFile(filepath.Join(repo, name), []byte(content), 0o600); err != nil {
@@ -477,17 +448,13 @@ func TestAPushOverTheDestinationsMainReadsOnlyItsOwnCommits(t *testing.T) {
 	const branch = "refs/heads/legion/LEGION-1"
 	write(t, "README.md", "one\n")
 	old := commit(t, "the main the branch was cut from")
-	// The destination holds main and the branch, both at that old main.
 	fixture.Run(repo, "git", "remote", "add", "origin", remote)
 	fixture.Run(repo, "git", "push", "--quiet", "origin", "main", "main:"+branch)
-	// Main moves on at the destination, and this repository's origin/main moves with it, as a
-	// fetch would leave it. The first of those commits has an author a rule refuses.
 	write(t, "README.md", "one\ntwo\n")
 	commit(t, "a main commit", "GIT_AUTHOR_EMAIL=builder@"+leakguardtest.RulesHost)
 	write(t, "README.md", "one\ntwo\nthree\n")
 	commit(t, "a later main commit")
 	fixture.Run(repo, "git", "push", "--quiet", "origin", "main")
-	// The branch is based on today's main, and the destination still holds it at the old one.
 	fixture.Run(repo, "git", "checkout", "--quiet", "-b", "legion/LEGION-1", "origin/main")
 	push := func(t *testing.T, head string) error {
 		t.Helper()
@@ -506,24 +473,18 @@ func TestAPushOverTheDestinationsMainReadsOnlyItsOwnCommits(t *testing.T) {
 	}
 	write(t, "work.md", "a line of the branch's own\nand another\n")
 	named := commit(t, "a second commit of the branch's own", "GIT_AUTHOR_EMAIL=builder@"+leakguardtest.RulesHost)
-	// One line, the push's own commit, and none of main's.
 	reports(t, refusal(t, push(t, named)).Lines, "commit "+short(named)+" author: "+leakguardtest.RulesHostClass)
 }
 
-// A root commit's own added lines are read. A root commit has no parent to diff against, so a
-// diff-tree asked for one answers nothing at all, and the first push of a repository — the one
-// push that is all root commit — would carry every line of every file past the rules. The
-// repository here is the whole of what the push publishes, as a `legion workspace-init` clone
-// pushed to a new remote is.
-//
-// They are read whatever encoding the push sets for git show's output (outputEncodings).
 func TestARootCommitsAddedLinesAreRead(t *testing.T) {
+	t.Parallel()
 	for _, setting := range outputEncodings {
 		t.Run(setting.name, func(t *testing.T) {
 			home, root := t.TempDir(), t.TempDir()
 			repo := filepath.Join(root, "repo")
 			fixture := fixturegit.Isolated(t, home)
 			fixture.Run(root, fixturegit.InitWorkTree(repo, "main")...)
+			noAutoMaintenance(fixture, "git", repo)
 			if err := os.WriteFile(filepath.Join(repo, "README.md"), []byte("the runner answers at "+leakguardtest.RulesHost+"\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
@@ -534,7 +495,6 @@ func TestARootCommitsAddedLinesAreRead(t *testing.T) {
 				fixture.Run(repo, append([]string{"git", "config"}, setting.config...)...)
 			}
 			guard := guardWith(t, leakguardtest.Write(t, t.TempDir(), passes), Public, setting.env...)
-			// The destination is empty and the push creates its first ref.
 			err := guard.Push(bound(t), PushRequest{
 				Dir:     repo,
 				Remote:  "origin",
@@ -546,20 +506,15 @@ func TestARootCommitsAddedLinesAreRead(t *testing.T) {
 	}
 }
 
-// What a merge's own resolution writes is read. A merge's diff-tree against its first parent is
-// empty unless the shape is asked for, so a line that stands in neither parent — the text a
-// person wrote while resolving, which is text no other commit of the push carries — would reach
-// the destination unread. The merge here is clean and its resolution adds a file of its own,
-// which is the "evil merge" every rebase-free branch can hold.
-//
-// It is read whatever encoding the push sets for git show's output (outputEncodings).
 func TestAMergesOwnResolutionIsRead(t *testing.T) {
+	t.Parallel()
 	for _, setting := range outputEncodings {
 		t.Run(setting.name, func(t *testing.T) {
 			home, root := t.TempDir(), t.TempDir()
 			repo := filepath.Join(root, "repo")
 			fixture := fixturegit.Isolated(t, home)
 			fixture.Run(root, fixturegit.InitWorkTree(repo, "main")...)
+			noAutoMaintenance(fixture, "git", repo)
 			write := func(name, content string) {
 				t.Helper()
 				if err := os.WriteFile(filepath.Join(repo, name), []byte(content), 0o600); err != nil {
@@ -580,8 +535,6 @@ func TestAMergesOwnResolutionIsRead(t *testing.T) {
 			fixture.Run(repo, "git", "checkout", "--quiet", "main")
 			write("main.md", "a line of the main branch\n")
 			commit("the main commit")
-			// The merge itself is clean; what the resolution adds is this file, which stands in
-			// neither parent and is the whole of what the merge commit publishes of its own.
 			fixture.Run(repo, "git", "merge", "--quiet", "--no-ff", "--no-commit", "side")
 			write("resolution.md", "the runner answers at "+leakguardtest.RulesHost+"\n")
 			head := commit("the merge")
@@ -603,8 +556,6 @@ func TestAMergesOwnResolutionIsRead(t *testing.T) {
 	}
 }
 
-// outputEncodings are the encoding settings a push is read under. A `git -c` on the push reaches
-// the pre-push hook as GIT_CONFIG_PARAMETERS (env; measured with git 2.47.3).
 var outputEncodings = []struct {
 	name   string
 	config []string
@@ -616,16 +567,14 @@ var outputEncodings = []struct {
 	{name: "the repository's configuration sets i18n.commitEncoding to UTF-16 after the commit", config: []string{"i18n.commitEncoding", "UTF-16"}},
 }
 
-// A forward merge, the default branch merged onto an older tip of a branch the destination
-// holds, reads no commit the destination already holds. The default branch's commit adds a
-// line the rules refuse, but the destination advertises main. A commit that adds the same line
-// on top of the merge is not held there, so it is read and refused.
 func TestAForwardMergeReadsNoCommitTheDestinationHolds(t *testing.T) {
+	t.Parallel()
 	home, root := t.TempDir(), t.TempDir()
 	remote, repo := filepath.Join(root, "remote.git"), filepath.Join(root, "repo")
 	fixture := fixturegit.Isolated(t, home)
 	fixture.Run(root, fixturegit.InitBare(remote, "main")...)
 	fixture.Run(root, fixturegit.InitWorkTree(repo, "main")...)
+	noAutoMaintenance(fixture, "git", remote, repo)
 	write := func(name, content string) {
 		t.Helper()
 		if err := os.WriteFile(filepath.Join(repo, name), []byte(content), 0o600); err != nil {
@@ -646,7 +595,6 @@ func TestAForwardMergeReadsNoCommitTheDestinationHolds(t *testing.T) {
 	fixture.Run(repo, "git", "checkout", "--quiet", "main")
 	write("main.md", "the runner answers at "+leakguardtest.RulesHost+"\n")
 	commit("a commit of the default branch")
-	// The destination advertises the old tip of work and the default branch.
 	fixture.Run(repo, "git", "push", "--quiet", remote, "main", "work")
 	fixture.Run(repo, "git", "checkout", "--quiet", "work")
 	fixture.Run(repo, "git", "merge", "--quiet", "--no-ff", "-m", "merge main into work", "main")
@@ -660,7 +608,6 @@ func TestAForwardMergeReadsNoCommitTheDestinationHolds(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		head string
-		// want is the report, "<record>: <class>" a line, and nil where the push passes.
 		want []string
 	}{
 		{name: "the merge alone", head: merge},
@@ -689,17 +636,117 @@ func TestAForwardMergeReadsNoCommitTheDestinationHolds(t *testing.T) {
 	}
 }
 
-// readCommits are the commits a push reads, each as a report names it (short), in the order it
-// reads them: one per commit's author record, which every commit read has exactly one of.
+func TestAForwardMergeSkipsTheMainHistoryBehindAnUnfetchedTip(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	remote, repo, writer := filepath.Join(root, "remote=history.git"), filepath.Join(root, "repo"), filepath.Join(root, "writer")
+	git := fixturegit.Isolated(t, t.TempDir())
+	git.Run(root, fixturegit.InitBare(remote, "main")...)
+	git.Run(remote, "git", "config", "uploadpack.allowFilter", "true")
+	git.Run(root, fixturegit.InitWorkTree(repo, "main")...)
+	commit := func(dir, message string) string {
+		git.Run(dir, "git", "commit", "--quiet", "--allow-empty", "-m", message)
+		return git.Run(dir, "git", "rev-parse", "HEAD")
+	}
+	base := commit(repo, "base")
+	git.Run(repo, "git", "checkout", "--quiet", "-b", "work")
+	oldWork := commit(repo, "the published work tip")
+	git.Run(repo, "git", "checkout", "--quiet", "-b", "previous", base)
+	oldForce := commit(repo, "the published tip of a different line of work")
+	git.Run(repo, "git", "checkout", "--quiet", "main")
+	commit(repo, "the runner answers at "+leakguardtest.RulesHost)
+	for range 4 {
+		commit(repo, "another change to main")
+	}
+	main := git.Run(repo, "git", "rev-parse", "HEAD")
+	git.Run(repo, "git", "remote", "add", "origin", remote)
+	git.Run(repo, "git", "push", "--quiet", "origin", "main", "work", "previous")
+	git.Run(repo, "git", "fetch", "--quiet", "origin")
+	git.Run(repo, "git", "checkout", "--quiet", "work")
+	own := commit(repo, "the new work commit")
+	git.Run(repo, "git", "merge", "--quiet", "--no-ff", "-m", "merge main into work", "origin/main")
+	merge := git.Run(repo, "git", "rev-parse", "HEAD")
+	git.Run(root, "git", "clone", "--quiet", "--no-local", remote, writer)
+	advanced := commit(writer, "main advances once more")
+	git.Run(writer, "git", "push", "--quiet", "origin", "main")
+	git.Run(writer, "git", "checkout", "--quiet", "-b", "unrelated")
+	unrelated := commit(writer, "a new commit on an unrelated branch")
+	git.Run(writer, "git", "push", "--quiet", "origin", "unrelated")
+	if tracking := git.Run(repo, "git", "rev-parse", "origin/main"); tracking != main {
+		t.Fatalf("origin/main = %s, want %s", tracking, main)
+	}
+	for _, id := range []string{advanced, unrelated} {
+		if _, err := git.Try(repo, "git", "cat-file", "-e", id); err == nil {
+			t.Fatalf("the client unexpectedly has advertised tip %s", id)
+		}
+	}
+
+	for _, tc := range []struct {
+		name, ref, old string
+		want           []string
+	}{
+		{"forward update", "work", oldWork, []string{short(own), short(merge)}},
+		{"force update", "previous", oldForce, []string{short(own), short(merge)}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			bin := t.TempDir()
+			calls := filepath.Join(t.TempDir(), "calls")
+			recordingGit(t, bin, realGit(t), calls, onePackObjectDir(t))
+			guard := guardWith(t, leakguardtest.Write(t, t.TempDir(), passes), Public, pathWith(bin))
+			guard.tipInventoryPacks = 1
+			guard.directTipReadBound = -1 // Exercise the inventory fallback without waiting.
+			req := PushRequest{
+				Dir: repo, Remote: "origin", URL: remote,
+				Updates: []Update{{LocalRef: "refs/heads/work", LocalSHA: merge, RemoteRef: "refs/heads/" + tc.ref, RemoteSHA: tc.old}},
+			}
+			got := readCommits(t, guard, req)
+			slices.Sort(got)
+			slices.Sort(tc.want)
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("scanned commits = %v, want %v", got, tc.want)
+			}
+			if err := guard.Push(bound(t), req); err != nil {
+				t.Errorf("the guard refused a commit message already on main: %v", err)
+			}
+			var fetched []string
+			var packReads, inventories int
+			for _, call := range gitCalls(t, calls) {
+				if slices.Contains(call.args, "fetch") {
+					fetched = append(fetched, strings.TrimSpace(call.stdin))
+				}
+				if slices.Contains(call.args, "objects") {
+					packReads++
+				}
+				if slices.Contains(call.args, "--batch-all-objects") {
+					inventories++
+				}
+				if slices.Contains(call.args, "--batch-check=%(objectname) %(objecttype) %(rest)") &&
+					slices.Contains(strings.Fields(call.stdin), unrelated) {
+					t.Errorf("the guard individually looked up missing advertised tip %s", unrelated)
+				}
+			}
+			if packReads != 2 || inventories != 2 {
+				t.Errorf("two reads of a many-pack clone ran %d pack path probes and %d inventories, want two of each", packReads, inventories)
+			}
+			if !slices.Equal(fetched, []string{advanced, advanced}) {
+				t.Errorf("both reads should fetch only the missing default tip %s; got %q", advanced, fetched)
+			}
+			if _, err := git.Try(repo, "git", "cat-file", "-e", advanced); err == nil {
+				t.Errorf("the guard wrote the advertised tip %s into the pushing clone", advanced)
+			}
+		})
+	}
+}
+
 func readCommits(t *testing.T, guard *Guard, req PushRequest) []string {
 	t.Helper()
 	var commits []string
 	ctx := bound(t)
-	not, err := guard.advertised(ctx, req.Dir, req.URL)
+	read, err := guard.readPush(ctx, req, PushName(req.Remote), "")
 	if err != nil {
-		t.Fatalf("the destination's refs: %v", err)
+		t.Fatalf("what the push adds: %v", err)
 	}
-	err = guard.pushRecords(ctx, req, not, parentHistory{}, func(record Record) error {
+	err = guard.pushRecords(ctx, req, read, func(record Record) error {
 		if commit, ok := strings.CutSuffix(record.Label, " author"); ok {
 			commits = append(commits, strings.TrimPrefix(commit, "commit "))
 		}
@@ -711,24 +758,312 @@ func readCommits(t *testing.T, guard *Guard, req PushRequest) []string {
 	return commits
 }
 
-// A push from a shallow repository whose commits run down to a commit with no parent there is
-// refused at once, naming that commit and the fetch that ends the boundary, rather than read. A
-// shallow commit's parents are not in the clone, so the walk from the advertised tip stops at
-// it. The repository here is a clone of the destination's main two commits deep. It merges a
-// base branch fetched three deep from the seed, which reaches main's commits beneath origin/main's
-// boundary through the base's fork point. The destination advertises main, not base. That fork
-// point has an author a rule refuses. A branch based on origin/main alone reads only its own
-// commit and passes. After `git fetch --unshallow origin`, the merge's push reads only the base
-// commits, the merge and its own commit, and passes.
-//
-// The refusal names the configured remote or, for a push by URL, the destination URL with its
-// userinfo redacted. The test checks the underlying error before report redaction.
+func TestPushListsNoRefOfTheClone(t *testing.T) {
+	t.Parallel()
+	git := realGit(t)
+	home, root := t.TempDir(), t.TempDir()
+	repo, destination := filepath.Join(root, "repo"), filepath.Join(root, "destination.git")
+	fixture := fixturegit.Isolated(t, home)
+	fixture.Run(root, fixturegit.InitWorkTree(repo, "main")...)
+	fixture.Run(root, fixturegit.InitBare(destination, "main")...)
+	write := func(t *testing.T, name, content string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(repo, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	commit := func(t *testing.T, message string) string {
+		t.Helper()
+		fixture.Run(repo, "git", "add", "-A")
+		fixture.Run(repo, "git", "commit", "--quiet", "-m", message)
+		return fixture.Run(repo, "git", "rev-parse", "HEAD")
+	}
+	const another = "https://github.com/invented-org/another-repo.git"
+	write(t, "README.md", "one\n")
+	first := commit(t, "the first main commit")
+	write(t, "README.md", "one\ntwo\n")
+	mainTip := commit(t, "a later main commit")
+	fixture.Run(repo, "git", "checkout", "--quiet", "-b", "work")
+	write(t, "work.md", "a line the destination holds\n")
+	dest := commit(t, "the commit the destination holds at work")
+	fixture.Run(repo, "git", "push", "--quiet", destination, "main", "work")
+	fixture.Run(repo, "git", "remote", "add", "origin", destination)
+	fixture.Run(repo, "git", "remote", "add", "other", another)
+	fixture.Run(repo, "git", "update-ref", "refs/remotes/origin/main", mainTip)
+	fixture.Run(repo, "git", "update-ref", "refs/remotes/origin/old", first)
+	fixture.Run(repo, "git", "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+	write(t, "side.md", "a line of another repository\n")
+	side := commit(t, "a commit of another repository")
+	fixture.Run(repo, "git", "update-ref", "refs/remotes/other/side", side)
+	write(t, "own.md", "a line of the push's own\n")
+	own := commit(t, "the push's own commit")
+	tips := []string{mainTip, dest}
+	destinationRefs := []string{"HEAD", "refs/heads/main", "refs/heads/work"}
+	var keep strings.Builder
+	commits := []string{first, mainTip, dest, side, own}
+	for i := range 500 {
+		keep.WriteString("create refs/jj/keep/" + strconv.Itoa(i) + " " + commits[i%len(commits)] + "\n")
+	}
+	update := exec.Command("git", "update-ref", "--stdin")
+	update.Dir, update.Env, update.Stdin = repo, fixture.Env, strings.NewReader(keep.String())
+	if out, err := update.CombinedOutput(); err != nil {
+		t.Fatalf("git update-ref --stdin of the keep refs: %v\n%s", err, out)
+	}
+	if loose, err := os.ReadDir(filepath.Join(repo, ".git", "refs", "jj", "keep")); err != nil || len(loose) != 500 {
+		t.Fatalf("refs/jj/keep holds %d loose refs (%v), want 500", len(loose), err)
+	}
+
+	subcommands := map[string]bool{}
+	for _, tc := range []struct {
+		name      string
+		remote    string
+		remoteSHA string
+	}{
+		{name: "origin by name, at a ref the destination has", remote: "origin", remoteSHA: dest},
+		{name: "origin by name, a ref the push creates", remote: "origin", remoteSHA: noSHA},
+		{name: "the destination's URL, as git hands it for a push to a URL", remote: destination, remoteSHA: noSHA},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			bin, logs := t.TempDir(), t.TempDir()
+			calls, trace := filepath.Join(logs, "calls"), filepath.Join(logs, "refs.trace")
+			recordingGit(t, bin, git, calls)
+			guard := New(Options{Env: append(fixtureenv.Isolated(t.TempDir()), pathWith(bin), "GIT_TRACE_REFS="+trace)})
+			read := readCommits(t, guard, PushRequest{
+				Dir:     repo,
+				Remote:  tc.remote,
+				URL:     destination,
+				Updates: []Update{{LocalRef: "refs/heads/work", LocalSHA: own, RemoteRef: "refs/heads/work", RemoteSHA: tc.remoteSHA}},
+			})
+
+			walk := []string{"git", "rev-list", "--reverse", "--parents", own, "--not"}
+			held := map[string]bool{}
+			if tc.remoteSHA != noSHA {
+				walk = append(walk, tc.remoteSHA)
+				held[tc.remoteSHA] = true
+			}
+			tracked := append(slices.Clip(walk), "--remotes")
+			walk = append(walk, tips...)
+			for _, tip := range tips {
+				held[tip] = true
+			}
+			want := walked(t, fixture.Out(repo, walk...))
+			if !slices.Equal(read, want) {
+				t.Errorf("the push reads %q, want %q, which `%s` answers", read, want, strings.Join(walk, " "))
+			}
+			if every := walked(t, fixture.Out(repo, tracked...)); slices.Equal(every, want) {
+				t.Fatalf("a read of the clone's remote-tracking refs answers %q too: the fixture does not tell the destination's tips from the clone's refs", every)
+			}
+
+			listings, packReads, inventories, walks := 0, 0, 0, 0
+			for _, call := range gitCalls(t, calls) {
+				if len(call.args) <= len(gitPins) || !slices.Equal(call.args[:len(gitPins)], gitPins) {
+					t.Errorf("git %q ran without the guard's pins in front of its subcommand", call.args)
+					continue
+				}
+				sub, args := subcommandOf(call.args[len(gitPins):])
+				subcommands[sub] = true
+				if arg := listsRefs(args); arg != "" {
+					t.Errorf("git %s holds %q, which lists refs of the repository it runs in: %q", sub, arg, args)
+				}
+				switch sub {
+				case "ls-remote":
+					listings++
+					if !slices.Contains(args, destination) {
+						t.Errorf("git ls-remote %q does not name the destination %s", args, destination)
+					}
+				case "rev-parse":
+					if slices.Contains(args, "objects") {
+						packReads++
+					}
+				case "cat-file":
+					if slices.Contains(args, "--batch-all-objects") {
+						inventories++
+						if !slices.Equal(args, []string{"--batch-all-objects", "--unordered", "--batch-check=%(objectname)"}) {
+							t.Errorf("git cat-file %q, want only the object IDs for the availability census", args)
+						}
+					}
+				case "rev-list":
+					walks++
+					if !slices.Contains(args, "--stdin") {
+						t.Errorf("git rev-list %q holds no --stdin: the commits the destination holds are not read on its standard input", args)
+					}
+					given, pushed := map[string]bool{}, 0
+					for line := range strings.Lines(call.stdin) {
+						id, excluded := strings.CutPrefix(strings.TrimSuffix(line, "\n"), "^")
+						if len(id) != len(own) || strings.Trim(id, "0123456789abcdef") != "" {
+							t.Errorf("git rev-list read the line %q on its standard input, want a full commit id, after ^ for a commit the destination holds", line)
+							continue
+						}
+						if !excluded {
+							if id != own {
+								t.Errorf("git rev-list read %s on its standard input as a commit to walk, want only the pushed tip %s", id, own)
+							}
+							pushed++
+							continue
+						}
+						given[id] = true
+					}
+					if pushed != 1 {
+						t.Errorf("git rev-list read the pushed tip %d times on its standard input, want once", pushed)
+					}
+					if got, want := slices.Sorted(maps.Keys(given)), slices.Sorted(maps.Keys(held)); !slices.Equal(got, want) {
+						t.Errorf("git rev-list read %q after ^ on its standard input, want the destination's tips and its commit at the ref where the clone holds it, %q", got, want)
+					}
+				}
+			}
+			if listings != 1 {
+				t.Errorf("the guard ran %d ls-remote, want one read of the destination for the push", listings)
+			}
+			if packReads != 1 || inventories != 0 {
+				t.Errorf("a small clone ran %d pack path probes and %d inventories, want one pack path probe and direct verification", packReads, inventories)
+			}
+			if walks != 1 {
+				t.Errorf("the guard ran %d rev-list, want one for the push's one update", walks)
+			}
+
+			reached := refsReached(t, trace)
+			for _, ref := range reached {
+				if !slices.Contains(destinationRefs, ref) {
+					t.Errorf("a git's ref iteration reached %s, which the destination does not hold", ref)
+				}
+			}
+			if !slices.Contains(reached, "refs/heads/work") {
+				t.Error("the ref trace did not reach the destination's refs/heads/work")
+			}
+		})
+	}
+	want := []string{"cat-file", "diff-tree", "ls-remote", "rev-list", "rev-parse", "show"}
+	if got := slices.Sorted(maps.Keys(subcommands)); !slices.Equal(got, want) {
+		t.Errorf("the guard ran git %q, want %q: read what a new git reads of the repository's refs before it joins the list", got, want)
+	}
+}
+
+func subcommandOf(args []string) (string, []string) {
+	for len(args) >= 2 && args[0] == "-c" {
+		args = args[2:]
+	}
+	if len(args) == 0 {
+		return "", nil
+	}
+	return args[0], args[1:]
+}
+
+func walked(t *testing.T, out string) []string {
+	t.Helper()
+	commits := []string{}
+	for line := range strings.Lines(out) {
+		fields := strings.Fields(line)
+		if len(fields) == 0 {
+			t.Fatalf("git rev-list printed an empty line in %q", out)
+		}
+		commits = append(commits, short(fields[0]))
+	}
+	return commits
+}
+
+func listsRefs(args []string) string {
+	for _, arg := range args {
+		name, _, _ := strings.Cut(arg, "=")
+		if strings.Contains(arg, "refs/jj") || slices.Contains([]string{"--remotes", "--all", "--branches", "--glob"}, name) {
+			return arg
+		}
+	}
+	return ""
+}
+
+type gitCall struct {
+	args  []string
+	stdin string
+}
+
+func onePackObjectDir(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	pack := filepath.Join(dir, "pack")
+	if err := os.Mkdir(pack, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(pack, "pack-test.idx"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func recordingGit(t *testing.T, dir, real, log string, objectDir ...string) {
+	t.Helper()
+	run := shQuote(real) + ` "$@"`
+	if len(objectDir) == 1 {
+		run = `{ case " $* " in *" --git-path objects "*) printf '%s\n' ` + shQuote(objectDir[0]) + ` ;; *) ` + run + ` ;; esac; }`
+	}
+	writeProgram(t, dir, "git", "in="+shQuote(log+".")+`$$
+tee -- "$in" | `+run+`
+status=$?
+{ printf '%s\0' "$#" "$@" && printf '%s\0' "$(wc -c <"$in")" && cat "$in"; } >"$in.record" || exit 125
+cat "$in.record" >>`+shQuote(log)+` && rm -f -- "$in" "$in.record" || exit 125
+exit "$status"
+`)
+}
+
+func gitCalls(t *testing.T, log string) []gitCall {
+	t.Helper()
+	data, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatalf("the recording git's log: %v", err)
+	}
+	field := func() string {
+		t.Helper()
+		end := bytes.IndexByte(data, 0)
+		if end < 0 {
+			t.Fatalf("the recording git's log ends inside a record: %q", data)
+		}
+		value := string(data[:end])
+		data = data[end+1:]
+		return value
+	}
+	var calls []gitCall
+	for len(data) > 0 {
+		count, err := strconv.Atoi(field())
+		if err != nil {
+			t.Fatalf("the recording git's log holds no argument count: %v", err)
+		}
+		call := gitCall{args: make([]string, count)}
+		for i := range call.args {
+			call.args[i] = field()
+		}
+		size, err := strconv.Atoi(strings.TrimSpace(field()))
+		if err != nil || size > len(data) {
+			t.Fatalf("the recording git's log holds no input length for %q, or a longer one than is left (%d bytes): %v", call.args, len(data), err)
+		}
+		call.stdin, data = string(data[:size]), data[size:]
+		calls = append(calls, call)
+	}
+	return calls
+}
+
+func refsReached(t *testing.T, path string) []string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("the GIT_TRACE_REFS log: %v", err)
+	}
+	var reached []string
+	for line := range strings.Lines(string(data)) {
+		if _, rest, ok := strings.Cut(line, "iterator_advance: "); ok && !strings.HasPrefix(rest, "(") {
+			ref, _, _ := strings.Cut(rest, " (")
+			reached = append(reached, ref)
+		}
+	}
+	return reached
+}
+
 func TestAPushPastAShallowBoundaryIsRefusedNamingTheFetch(t *testing.T) {
+	t.Parallel()
 	home, root := t.TempDir(), t.TempDir()
 	remote, seed, clone := filepath.Join(root, "remote.git"), filepath.Join(root, "seed"), filepath.Join(root, "clone")
 	fixture := fixturegit.Isolated(t, home)
 	fixture.Run(root, fixturegit.InitBare(remote, "main")...)
 	fixture.Run(root, fixturegit.InitWorkTree(seed, "main")...)
+	noAutoMaintenance(fixture, "git", remote, seed)
 	write := func(t *testing.T, repo, name, content string) {
 		t.Helper()
 		if err := os.WriteFile(filepath.Join(repo, name), []byte(content), 0o600); err != nil {
@@ -741,7 +1076,6 @@ func TestAPushPastAShallowBoundaryIsRefusedNamingTheFetch(t *testing.T) {
 		fixture.With(env...).Run(repo, "git", "commit", "--quiet", "-m", message)
 		return fixture.Run(repo, "git", "rev-parse", "HEAD")
 	}
-	// The seed's main is m1 to m7. Its base forks from m3 and merges m7 back in.
 	write(t, seed, "main.md", "1\n")
 	commit(t, seed, "m1")
 	write(t, seed, "main.md", "1\n2\n")
@@ -761,10 +1095,8 @@ func TestAPushPastAShallowBoundaryIsRefusedNamingTheFetch(t *testing.T) {
 	b2 := fixture.Run(seed, "git", "rev-parse", "HEAD")
 	fixture.Run(seed, "git", "push", "--quiet", remote, "main")
 
-	// The clone holds main two deep, and the base three deep at FETCH_HEAD, on no tracking ref, as
-	// a fetch of one branch of a clone of another leaves it. Three deep from b2 is m3 on the
-	// base's side and m6 on main's: both are shallow commits, and m4 and m5 are not here.
 	fixture.Run(root, "git", "clone", "--quiet", "--depth=2", "--branch=main", "file://"+remote, clone)
+	noAutoMaintenance(fixture, "git", clone)
 	fixture.Run(clone, "git", "fetch", "--quiet", "--depth=3", "file://"+seed, "base")
 	if shallow := fixture.Run(clone, "git", "rev-parse", "--is-shallow-repository"); shallow != "true" {
 		t.Fatalf("the clone's --is-shallow-repository is %q, want true", shallow)
@@ -794,7 +1126,6 @@ func TestAPushPastAShallowBoundaryIsRefusedNamingTheFetch(t *testing.T) {
 		t.Errorf("the plain branch's push from a shallow clone: %v", err)
 	}
 
-	// Redirect only the stand-in's advertisement to the local destination.
 	git := shQuote(fixturegit.CompiledGit(t))
 	tokenGuard := gitFirst(t, `case " $* " in
 *" ls-remote "*) exec `+git+` ls-remote --heads --tags -- `+shQuote(remote)+` ;;
@@ -837,8 +1168,14 @@ exec `+git+` "$@"
 	}
 }
 
-// commitFiles writes files into repo's working tree, each path to its content, a directory a path
-// names made where it is not there, commits the working tree with message, and answers the commit.
+func noAutoMaintenance(fixture fixturegit.Runner, git string, repos ...string) {
+	fixture.TB.Helper()
+	for _, repo := range repos {
+		fixture.Run(repo, git, "config", "gc.auto", "0")
+		fixture.Run(repo, git, "config", "maintenance.auto", "false")
+	}
+}
+
 func commitFiles(t *testing.T, fixture fixturegit.Runner, repo string, files map[string]string, message string) string {
 	t.Helper()
 	for name, content := range files {
@@ -855,10 +1192,8 @@ func commitFiles(t *testing.T, fixture fixturegit.Runner, repo string, files map
 	return fixture.Run(repo, "git", "rev-parse", "HEAD")
 }
 
-// ParseUpdates reads git's own pre-push lines, which is how a `legion leak-check` standing in for
-// a pre-push hook reads what the push would move, and refuses a line of another shape rather than
-// guessing at it.
 func TestParseUpdates(t *testing.T) {
+	t.Parallel()
 	lines := "refs/heads/main abc refs/heads/main def\n\nrefs/heads/work 123 refs/heads/work " + noSHA + "\n"
 	updates, err := ParseUpdates(strings.NewReader(lines))
 	if err != nil {
@@ -879,16 +1214,12 @@ func TestParseUpdates(t *testing.T) {
 	}
 }
 
-// A git read of a push's records that fails quotes what git wrote on its standard error, never its
-// standard output, which is the push's own content: a stand-in git that writes a megabyte of a
-// diff's added lines to its standard output and its reason to its standard error is refused with
-// the reason alone. A standard error past gitErrorBytes is cut to its end, which holds git's
-// `fatal:` line, after the count of the bytes left out. Each stand-in is the one git first on PATH.
 func TestAFailedGitReadQuotesItsCappedStandardErrorAlone(t *testing.T) {
+	t.Parallel()
 	failingGit := func(t *testing.T, script string) *Guard {
 		t.Helper()
 		dir := t.TempDir()
-		if err := os.WriteFile(filepath.Join(dir, "git"), []byte("#!/bin/sh\n"+script+"\nexit 1\n"), 0o700); err != nil {
+		if err := testexec.WriteFile(filepath.Join(dir, "git"), []byte("#!/bin/sh\n"+script+"\nexit 1\n"), 0o700); err != nil {
 			t.Fatal(err)
 		}
 		return New(Options{Env: append(fixtureenv.Isolated(t.TempDir()), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"))})
@@ -915,7 +1246,6 @@ func TestAFailedGitReadQuotesItsCappedStandardErrorAlone(t *testing.T) {
 				len(said), said[:min(len(said), 40)], said[max(0, len(said)-40):], gitErrorBytes)
 		}
 	})
-	// Two-byte characters then one byte put the cut on the second byte of a character.
 	t.Run("a cut inside a character moves to the next one", func(t *testing.T) {
 		said := gitSaid(strings.Repeat("é", gitErrorBytes) + "x")
 		if want := "(4098 bytes left out) …" + strings.Repeat("é", gitErrorBytes/2-1) + "x"; said != want {
@@ -923,7 +1253,6 @@ func TestAFailedGitReadQuotesItsCappedStandardErrorAlone(t *testing.T) {
 				len(said), said[max(0, len(said)-25):], len(want), want[len(want)-25:])
 		}
 	})
-	// Bytes that start no character still leave gitErrorBytes of them quoted, never none.
 	t.Run("a run that starts no character keeps the whole cap", func(t *testing.T) {
 		said := gitSaid(strings.Repeat("\x80", gitErrorBytes+10))
 		if want := "(10 bytes left out) …" + strings.Repeat("\x80", gitErrorBytes); said != want {

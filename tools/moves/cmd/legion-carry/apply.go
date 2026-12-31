@@ -12,18 +12,30 @@ import (
 	"github.com/sjawhar/legion/tools/moves/internal/manifest"
 	"github.com/sjawhar/legion/tools/moves/internal/refuse"
 	"github.com/sjawhar/legion/tools/moves/internal/transform"
+	"github.com/sjawhar/legion/tools/moves/internal/tsbridge"
 	"github.com/sjawhar/legion/tools/moves/internal/vcs"
 )
 
-// apply applies the map id, read from the checkout's head H, to the tree of onto (H where onto is
-// empty). Onto H, the result is written as uncommitted changes. Onto another commit (main), the
-// map's registry directory is kept from H and the result is left as the merge of onto into H,
-// parents [H, onto], for the author to commit: a move taking main forward.
-func apply(ctx context.Context, dir, id, onto string, stdout io.Writer) error {
+func apply(ctx context.Context, dir, id, onto string, kindOnly bool, stdout io.Writer) (err error) {
+	ctx, stopBridge := tsbridge.With(ctx)
+	defer func() {
+		if stopErr := stopBridge(); stopErr != nil {
+			err = errors.Join(err, stopErr)
+		}
+	}()
 	co, err := vcs.Detect(ctx, dir)
 	if err != nil {
 		return err
 	}
+	retry := "legion-carry -C " + vcs.ShellQuoted(co.Root()) + " apply"
+	if kindOnly {
+		retry += " --kind-only"
+	}
+	retry += " " + vcs.ShellQuoted(id)
+	if onto != "" {
+		retry += " " + vcs.ShellQuoted(onto)
+	}
+	ctx = refuse.WithRetry(ctx, retry)
 	if err := co.Refuse(ctx); err != nil {
 		return err
 	}
@@ -35,6 +47,9 @@ func apply(ctx context.Context, dir, id, onto string, stdout io.Writer) error {
 	loaded, err := manifest.Read(ctx, r, head, id)
 	if err != nil {
 		return err
+	}
+	if kindOnly {
+		loaded.Patches, loaded.BazelFormat, loaded.BiomeFormat = nil, false, false
 	}
 	target := head
 	if onto != "" {
@@ -56,8 +71,14 @@ func apply(ctx context.Context, dir, id, onto string, stdout io.Writer) error {
 			}
 		}
 	}
-	tree, err := transform.Apply(ctx, r, target+"^{tree}", loaded.Manifest)
+	tree, err := transform.Rejoin(ctx, r, target+"^{tree}", loaded.Manifest)
 	if err != nil {
+		return err
+	}
+	if tree, err = transform.Apply(ctx, r, tree, loaded.Manifest); err != nil {
+		return err
+	}
+	if err := stopBridge(); err != nil {
 		return err
 	}
 	if target == head {
@@ -79,7 +100,6 @@ func apply(ctx context.Context, dir, id, onto string, stdout io.Writer) error {
 	return nil
 }
 
-// withRegistryDir is tree with dir exactly as head holds it.
 func withRegistryDir(ctx context.Context, r *gitx.Repo, tree, head, dir string) (string, error) {
 	dir += "/"
 	headEntries, err := r.LsTree(ctx, head+"^{tree}")

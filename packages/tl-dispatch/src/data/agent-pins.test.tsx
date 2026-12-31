@@ -1,11 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { legacyPinnedAgentsKey, liveViewsOf } from "@/upstream/data-hooks";
-import { userAgentStateQuery } from "@/upstream/queries";
+import { legacyPinnedAgentsKey } from "@/upstream/data-hooks";
 
-import { holdReads } from "../../tests/network";
-import { render, settle } from "../../tests/react";
-import { type PinWrite, useLiveViewPins, usePinsMigration } from "./agent-pins";
+import { render } from "../../tests/react";
+import { type PinWrite, usePinsMigration } from "./agent-pins";
 
 function Probe({ login, write }: { login: string; write: PinWrite }) {
   usePinsMigration(login, write);
@@ -21,13 +18,13 @@ afterEach(() => {
 const settleWrites = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("usePinsMigration", () => {
-  test("writes each kept pin, in order, then forgets the browser's list", async () => {
+  test("SHL-13 writes each kept pin, in order, then forgets the browser's list", async () => {
     const key = legacyPinnedAgentsKey("reader");
     window.localStorage.setItem(key, JSON.stringify(["s1", "s2"]));
     const written: string[] = [];
     const write: PinWrite = async (sessionId) => {
       written.push(sessionId);
-      return true;
+      return "written";
     };
     mounted.push(render(<Probe login="reader" write={write} />));
     await settleWrites();
@@ -41,12 +38,24 @@ describe("usePinsMigration", () => {
     const written: string[] = [];
     const write: PinWrite = async (sessionId) => {
       written.push(sessionId);
-      return false;
+      return "failed";
     };
     mounted.push(render(<Probe login="reader" write={write} />));
     await settleWrites();
     expect(written).toEqual(["s1"]);
-    expect(window.localStorage.getItem(key)).not.toBeNull();
+    expect(window.localStorage.getItem(key)).toBe(JSON.stringify(["s1", "s2"]));
+  });
+
+  test("SHL-55 a failed write keeps only the pins not moved, and an agent the reader cannot see is passed over", async () => {
+    const key = legacyPinnedAgentsKey("reader");
+    window.localStorage.setItem(key, JSON.stringify(["gone", "s1", "s2"]));
+    const write: PinWrite = async (sessionId) => {
+      if (sessionId === "gone") return "agent unseen";
+      return sessionId === "s1" ? "written" : "failed";
+    };
+    mounted.push(render(<Probe login="reader" write={write} />));
+    await settleWrites();
+    expect(window.localStorage.getItem(key)).toBe(JSON.stringify(["s2"]));
   });
 
   test("a new write function during the move starts no second move", async () => {
@@ -56,44 +65,12 @@ describe("usePinsMigration", () => {
       (tag: string): PinWrite =>
       (sessionId) => {
         written.push(`${tag} ${sessionId}`);
-        return new Promise<boolean>(() => {});
+        return new Promise<never>(() => {});
       };
     const view = render(<Probe login="reader" write={writer("a")} />);
     mounted.push(view);
     view.rerender(<Probe login="reader" write={writer("b")} />);
     await settleWrites();
     expect(written).toEqual(["a s1"]);
-  });
-});
-
-describe("useLiveViewPins", () => {
-  function Pins() {
-    useLiveViewPins();
-    return null;
-  }
-
-  test("SHL-13 a pinned agent's view is kept with nothing left in it, and an unpinned one's goes", () => {
-    holdReads("/api/v1/me/agents/state");
-    const client = new QueryClient();
-    client.setQueryData(userAgentStateQuery().queryKey, {
-      pinned: { pinned_at: "2026-11-01T00:00:00Z", unread_replies: 0 },
-      unpinned: { unread_replies: 0 },
-    });
-    mounted.push(
-      render(
-        <QueryClientProvider client={client}>
-          <Pins />
-        </QueryClientProvider>
-      )
-    );
-    const views = liveViewsOf(client);
-    // A draft written and then emptied leaves a view that only a pin keeps.
-    settle(() => {
-      for (const sessionId of ["pinned", "unpinned"]) {
-        views.setDraft(sessionId, "Hi");
-        views.setDraft(sessionId, "");
-      }
-    });
-    expect(Object.keys(window.__dispatchLiveViews?.views ?? {})).toEqual(["pinned"]);
   });
 });

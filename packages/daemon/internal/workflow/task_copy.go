@@ -2,6 +2,8 @@ package workflow
 
 import (
 	"context"
+	"fmt"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -9,23 +11,120 @@ import (
 	"github.com/sjawhar/legion/daemon/internal/record"
 )
 
-// startTaskCopy gives task, a task of issue's plan at its generation as the caller read it, its
-// branch at its start, in the transaction that starts it (record.Store.AssignTaskBranch: once, the
-// issue's own branch for the first task of the generation to start, else the first give of the
-// task's slug the generation gave no task). A task whose branch is not the issue's own, or that
-// needs other tasks, gets one task_branch row (record.TaskBranch), which makes its branch on GitHub
-// at the work of its needs; no start waits for that row. The task that holds the issue's own branch
-// and needs none queues nothing: the issue_branch row its first step queues makes that branch
-// (gateOpened). So the one task of a plan of one, which each plan this release takes is, takes
-// legion/<KEY> and queues no row, as every task did before tasks had branches of their own. A task
-// the plan does not hold is refused, naming it (AssignTaskBranch).
-func (e *Engine) startTaskCopy(ctx context.Context, tx pgx.Tx, issue record.Issue, task record.PlanTask) error {
-	branch, err := e.store.AssignTaskBranch(ctx, tx, issue.Key, issue.Generation, task.Task)
+func (e *Engine) startTaskCopy(ctx context.Context, tx pgx.Tx, s *TaskScope) error {
+	issue, task := s.issue, s.walk.Task
+	if _, err := e.store.AssignTaskBranch(ctx, tx, s.taskID); err != nil {
+		return err
+	}
+	stored, err := e.store.Plan(ctx, tx, issue.Key, issue.Generation)
 	if err != nil {
 		return err
 	}
-	if branch == claim.IssueBranch(issue.Key) && len(task.Needs) == 0 {
+	row, ok := stored.TaskOf(task)
+	if !ok {
+		return fmt.Errorf("start the copy of task %s of %s: its plan holds no such task", task, issue.Key)
+	}
+	s.plan, s.walk.Branch = stored, row.BranchOf(issue.Key)
+	return nil
+}
+
+func (e *Engine) snapshotTaskInputs(ctx context.Context, tx pgx.Tx, s *TaskScope) error {
+	issue, stored, task := s.issue, s.plan, s.walk.Task
+	inputs, ready := stored.JoinInputs(task)
+	if !ready && stored.TaskAttestations {
+		return fmt.Errorf("start task %s of %s: input revisions are not ready", task, issue.Key)
+	}
+	if err := e.store.SetJoinedHeads(ctx, tx, issue.Key, issue.Generation, task, "", inputs); err != nil {
+		return err
+	}
+	for i := range stored.Tasks {
+		if row := &stored.Tasks[i]; row.Task == task {
+			row.JoinedHead, row.JoinedInputs = "", inputs
+			break
+		}
+	}
+	return nil
+}
+
+// StartCarriedTask starts a step on the input revisions the core saved. A restart uses its
+// new instructions; a carried step starts with the exact instructions its row kept.
+func (e *Engine) StartCarriedTask(ctx context.Context, tx pgx.Tx, issue record.Issue, id string, restart *record.WaitedStart) error {
+	s, err := e.scopeOf(ctx, tx, issue, id)
+	if err != nil {
+		return err
+	}
+	task, _ := s.plan.TaskOf(id)
+	if restart == nil {
+		restart = &task.WaitedStart
+	}
+	begun, role, marks := *restart, s.walk.endingRole(s.walk.placePhase()), startMarks{freshSession: restart.StartFresh}
+	return e.startWaited(ctx, tx, s, role, begun, marks)
+}
+
+func nameStartBranch(ctx context.Context, tx pgx.Tx, store record.Store, key string, start *record.SuperviseRequest, stored *record.StoredPlan) error {
+	if stored == nil {
+		var err error
+		stored, err = store.Plan(ctx, tx, key, start.Generation)
+		if err != nil || stored == nil {
+			return err
+		}
+	}
+	own := claim.IssueBranch(key)
+	if !slices.ContainsFunc(stored.Tasks, func(task record.PlanTask) bool { return task.BranchOf(key) != own }) {
 		return nil
 	}
-	return e.enqueue(ctx, tx, issue.Key, record.TaskBranch{Generation: issue.Generation, Task: task.Task})
+	id := start.PlanTask
+	token := start.Claim
+	if id == "" {
+		issue, err := store.Issue(ctx, tx, key)
+		if err != nil {
+			return err
+		}
+		if issue != nil {
+			run, ran, err := startRun(ctx, tx, store, *issue, *start)
+			if err != nil {
+				return err
+			}
+			if ran {
+				id, token = run.Ref.Task().String(), run.Claim
+			}
+		}
+	}
+	task, ok := stored.TaskOf(id)
+	if !ok {
+		if token == "" {
+			if project, err := claim.ProjectToken(claim.ProjectOfKey(key)); err == nil {
+				token, _ = start.ClaimOf(project, key)
+			}
+		}
+		return fmt.Errorf("the start of the %s of %s in %s: claim %s runs no step of the plan (task %q); its branch is unknown",
+			start.Role, key, start.Phase, token, id)
+	}
+	if branch := task.BranchOf(key); branch != own {
+		start.Branch = branch
+	}
+	return nil
+}
+
+func startRun(ctx context.Context, tx pgx.Tx, store record.Store, issue record.Issue, start record.SuperviseRequest) (record.Run, bool, error) {
+	token := start.Claim
+	if token == "" {
+		project, err := claim.ProjectToken(issue.Project)
+		if err != nil {
+			return record.Run{}, false, err
+		}
+		if token, err = start.ClaimOf(project, issue.Key); err != nil {
+			return record.Run{}, false, err
+		}
+	}
+	run, ran, err := claimRun(ctx, store, tx, issue, token)
+	if err != nil || !ran || run.Role != start.Role {
+		return record.Run{}, false, err
+	}
+	for _, step := range issue.Running {
+		if step.Place.StepPlace(step.Task) == run.Ref.Place() && step.Phase == start.Phase {
+			return run, true, nil
+		}
+	}
+	return record.Run{}, false, nil
 }

@@ -4,25 +4,30 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"regexp"
+	"net/netip"
 	"testing"
 
+	"github.com/sjawhar/envoy/dispatchlog"
 	"github.com/sjawhar/envoy/internal/dispatch/store/storetest"
 )
 
-// pprofListening is the line Dispatch writes once the profiler listens (startPprof), with the
-// address it bound.
-var pprofListening = regexp.MustCompile(`msg="dispatch: pprof listening" addr=(127\.0\.0\.1:[0-9]+)`)
+func pprofListeningAddress(output string) (string, bool) {
+	loopback := netip.AddrFrom4([4]byte{127, 0, 0, 1})
+	for _, line := range dispatchlog.ServerLines(output) {
+		if line.Message != "dispatch: pprof listening" {
+			continue
+		}
+		addr, ok := line.Field("addr")
+		if !ok {
+			continue
+		}
+		if parsed, err := netip.ParseAddrPort(addr); err == nil && parsed.Addr() == loopback {
+			return addr, true
+		}
+	}
+	return "", false
+}
 
-// What the document rooms hold - how many rooms are resident, how many browsers are connected,
-// what their appends cost - is invisible from outside the process unless it is exported. The
-// loopback profiler's /debug/vars serves it as the expvar variable dispatch_rooms, which an
-// operator reads through `kubectl port-forward` while people edit: after two editors join two
-// documents, it names two resident rooms and two connections.
-//
-// The profiler takes port 0, a port the kernel chooses at its bind, and the test reads the port
-// from the line naming it: a port the test picked and let go of is any process's to take before
-// Dispatch binds it, which refuses the boot.
 func TestDispatchRoomsReportsTheRoomsHeld(t *testing.T) {
 	t.Parallel()
 	database := storetest.Open(t)
@@ -30,9 +35,8 @@ func TestDispatchRoomsReportsTheRoomsHeld(t *testing.T) {
 		Env: map[string]string{"DISPATCH_PPROF_PORT": "0"},
 	})
 	process.waitHealthy(t)
-	// The profiler binds before the server serves, so the line is in the output by now.
-	listening := pprofListening.FindStringSubmatch(process.Output.String())
-	if listening == nil {
+	address, listening := pprofListeningAddress(process.Output.String())
+	if !listening {
 		t.Fatalf("Dispatch logged no line naming the profiler's address:\n%s", process.Output.String())
 	}
 	process.call(t, http.MethodPost, "/api/v1/projects", `{"key":"ROOM","name":"Rooms"}`, http.StatusCreated)
@@ -47,7 +51,7 @@ func TestDispatchRoomsReportsTheRoomsHeld(t *testing.T) {
 		process.openEditor(t, issue.PrimaryArtifactID, spec+"\n")
 	}
 
-	response, err := http.Get("http://" + listening[1] + "/debug/vars")
+	response, err := http.Get("http://" + address + "/debug/vars")
 	if err != nil {
 		t.Fatalf("GET /debug/vars on the profiler: %v", err)
 	}
@@ -70,5 +74,42 @@ func TestDispatchRoomsReportsTheRoomsHeld(t *testing.T) {
 	}
 	if rooms.ResidentRooms == nil || *rooms.ResidentRooms != 2 || rooms.Connections == nil || *rooms.Connections != 2 {
 		t.Fatalf("dispatch_rooms = %s, want resident_rooms 2 and connections 2 with two editors in two documents", exported)
+	}
+}
+
+func TestPprofListeningAddressRequiresLoopback(t *testing.T) {
+	t.Parallel()
+	for _, valid := range []struct {
+		name, line, want string
+	}{
+		{"text", `time=2026-12-18T17:50:20.860Z level=INFO msg="dispatch: pprof listening" addr=127.0.0.1:6060` + "\n", "127.0.0.1:6060"},
+		{"slog_json", `{"time":"2026-12-18T17:50:20.860Z","level":"INFO","msg":"dispatch: pprof listening","addr":"127.0.0.1:6061"}` + "\n", "127.0.0.1:6061"},
+		{"cloud_json", `{"time":"2026-12-18T17:50:20.860Z","severity":"INFO","message":"dispatch: pprof listening","addr":"127.0.0.1:6062"}` + "\n", "127.0.0.1:6062"},
+		{"skips_non_loopback_then_reads_loopback",
+			`time=2026-12-18T17:50:20.860Z level=INFO msg="dispatch: pprof listening" addr=0.0.0.0:6060` + "\n" +
+				`time=2026-12-18T17:50:20.861Z level=INFO msg="dispatch: pprof listening" addr=127.0.0.1:6063` + "\n",
+			"127.0.0.1:6063"},
+	} {
+		t.Run("accepts_"+valid.name, func(t *testing.T) {
+			t.Parallel()
+			got, ok := pprofListeningAddress(valid.line)
+			if !ok || got != valid.want {
+				t.Fatalf("pprofListeningAddress(%q) = %q, %t; want %q, true", valid.line, got, ok, valid.want)
+			}
+		})
+	}
+	for _, addr := range []string{"0.0.0.0:6060", "10.0.0.1:6060", "127.0.0.2:6060", "[::1]:6060", "example.com:6060", "127.0.0.1:http", "127.0.0.1:6060x", "127.0.0.1:", "127.0.0.1:70000"} {
+		for _, form := range []struct{ name, line string }{
+			{"text", `time=2026-12-18T17:50:20.860Z level=INFO msg="dispatch: pprof listening" addr=` + addr + "\n"},
+			{"slog_json", `{"time":"2026-12-18T17:50:20.860Z","level":"INFO","msg":"dispatch: pprof listening","addr":"` + addr + `"}` + "\n"},
+			{"cloud_json", `{"time":"2026-12-18T17:50:20.860Z","severity":"INFO","message":"dispatch: pprof listening","addr":"` + addr + `"}` + "\n"},
+		} {
+			t.Run("rejects_"+form.name+"_"+addr, func(t *testing.T) {
+				t.Parallel()
+				if got, ok := pprofListeningAddress(form.line); ok {
+					t.Fatalf("pprofListeningAddress(%q) = %q, true; want rejected", form.line, got)
+				}
+			})
+		}
 	}
 }

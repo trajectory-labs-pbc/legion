@@ -100,7 +100,7 @@ export const APP_CONTEXTS = [
       },
       {
         name: "go-answered",
-        label: "Open Answered by you",
+        label: "Open Done",
         effect: "moves the reader",
         icon: AnsweredIcon,
         group: COMMAND_GROUPS.navigation,
@@ -396,6 +396,29 @@ export const APP_CONTEXTS = [
         icon: SnoozeIcon,
         group: COMMAND_GROUPS.list,
       },
+      {
+        name: "reply",
+        label: "Reply to thread",
+        effect: "moves the reader",
+        keys: ["r"],
+        group: COMMAND_GROUPS.list,
+      },
+      // The pane's scroller, scrolled from the list. In the pane the browser's own keys scroll it.
+      ...(
+        [
+          ["scroll-pane-down", "Scroll pane down", "Space"],
+          ["scroll-pane-up", "Scroll pane up", "Shift+Space"],
+          ["scroll-pane-to-start", "Scroll to pane start", "g g"],
+          ["scroll-pane-to-end", "Scroll to pane end", "Shift+G"],
+        ] as const
+      ).map(([name, label, key]) => ({
+        name,
+        label,
+        effect: "moves the reader" as const,
+        keys: [key],
+        hideFrom: ["palette"] as const,
+        group: COMMAND_GROUPS.list,
+      })),
     ],
   },
   {

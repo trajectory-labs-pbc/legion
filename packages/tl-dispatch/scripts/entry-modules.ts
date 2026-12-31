@@ -4,7 +4,10 @@ import { dirname, relative, resolve, sep } from "node:path";
 import type { Plugin, Rollup } from "vite";
 
 /** The part of a build's output this reads: each chunk, its modules and its static imports. */
-export type Chunk = Pick<Rollup.OutputChunk, "type" | "isEntry" | "imports" | "moduleIds">;
+export type Chunk = Pick<
+  Rollup.OutputChunk,
+  "type" | "isEntry" | "facadeModuleId" | "imports" | "moduleIds"
+>;
 
 /**
  * The modules of the entry chunk and of every chunk it imports statically: relative to `root`,
@@ -18,7 +21,11 @@ export function entryModules(
     const found = bundle[name];
     return found?.type === "chunk" ? found : undefined;
   };
-  const entries = Object.keys(bundle).filter((name) => chunk(name)?.isEntry === true);
+  // A chunk a plugin emits is an entry too (upstream's RUM SDK); the page's is index.html's.
+  const entries = Object.keys(bundle).filter((name) => {
+    const found = chunk(name);
+    return found?.isEntry === true && found.facadeModuleId?.endsWith(".html") === true;
+  });
   const [entry, ...others] = entries;
   if (entry === undefined || others.length > 0) {
     throw new Error(`the build has ${entries.length} entry chunks, not one`);

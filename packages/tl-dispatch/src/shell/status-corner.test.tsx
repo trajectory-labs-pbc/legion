@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, jest, spyOn, test } from "bun:test";
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { waitFor } from "@testing-library/react";
 import { liveSocketFor } from "@/upstream/live";
+import { UNSAVED_HOLD_WORDS } from "@/upstream/shell";
 import { mount } from "../../tests/mount";
 import { settle } from "../../tests/react";
 import {
   createDraftStore,
   DRAFT_KEPT_UNITS,
+  heldSession,
   installFakeLiveSockets,
   onFakeClock,
 } from "../../tests/upstream";
@@ -33,6 +36,44 @@ function corner({
       <StatusCorner signOut={signOut} />
     </QueryClientProvider>
   );
+}
+
+/** The corner once every reconnect of the live feed has failed for two minutes; a reload is only counted. */
+async function stuckFeed() {
+  const sockets = installFakeLiveSockets();
+  cleanups.push(() => sockets.restore());
+  const reload = spyOn(window.location, "reload").mockImplementation(() => undefined);
+  cleanups.push(() => reload.mockRestore());
+  const client = signedInClient();
+  const view = corner({ client });
+  // The page's event feed opens the socket; both go once the corner is gone.
+  const live = liveSocketFor(client);
+  const stopFeed = live.subscribeEvents({
+    since: () => null,
+    onStart: () => {},
+    onEvent: () => {},
+  });
+  cleanups.push(() => {
+    view.unmount();
+    stopFeed();
+    live.close();
+  });
+  const pill = () => view.container.querySelector('[data-testid="connection-pill"]');
+  await onFakeClock(async () => {
+    settle(() => sockets.latest().open());
+    expect(pill()).toBeNull();
+    settle(() => sockets.latest().drop());
+    expect(pill()?.textContent).toBe("Reconnecting…");
+    // Every reconnect fails, as it starts, for two minutes.
+    settle(() => {
+      for (let waited = 0; waited < 120_000; waited += 500) {
+        jest.advanceTimersByTime(500);
+        const socket = sockets.latest();
+        if (socket.readyState === 0) socket.drop();
+      }
+    });
+  });
+  return { pill, reload };
 }
 
 describe("StatusCorner", () => {
@@ -129,42 +170,26 @@ describe("StatusCorner", () => {
     view.unmount();
   });
 
+  test("SHL-60 while edits stay unsaved the stuck feed's Reload says so and waits for a second press", async () => {
+    const { pill, reload } = await stuckFeed();
+    const session = heldSession("artifact-1");
+    cleanups.push(() => session.close());
+    const press = () => settle(() => pill()?.querySelector("button")?.click());
+    press();
+    expect(session.asked()).toBe(1);
+    await settle(async () => session.answer({ unsaved: [{ from: 1, text: "typed", to: 1 }] }));
+    expect(pill()?.textContent).toContain(UNSAVED_HOLD_WORDS);
+    expect(reload).not.toHaveBeenCalled();
+    press();
+    await settle(async () => session.answer({ unsaved: [{ from: 1, text: "typed", to: 1 }] }));
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   test("SHL-33 the connection pill says the live feed is reconnecting, and offers a reload once it is stuck", async () => {
-    const sockets = installFakeLiveSockets();
-    cleanups.push(() => sockets.restore());
-    const reload = spyOn(window.location, "reload").mockImplementation(() => undefined);
-    cleanups.push(() => reload.mockRestore());
-    const client = signedInClient();
-    const view = corner({ client });
-    // The page's event feed opens the socket; both go once the corner is gone.
-    const live = liveSocketFor(client);
-    const stopFeed = live.subscribeEvents({
-      since: () => null,
-      onStart: () => {},
-      onEvent: () => {},
-    });
-    cleanups.push(() => {
-      view.unmount();
-      stopFeed();
-      live.close();
-    });
-    const pill = () => view.container.querySelector('[data-testid="connection-pill"]');
-    await onFakeClock(async () => {
-      settle(() => sockets.latest().open());
-      expect(pill()).toBeNull();
-      settle(() => sockets.latest().drop());
-      expect(pill()?.textContent).toBe("Reconnecting…");
-      // Every reconnect fails, as it starts, for two minutes.
-      settle(() => {
-        for (let waited = 0; waited < 120_000; waited += 500) {
-          jest.advanceTimersByTime(500);
-          const socket = sockets.latest();
-          if (socket.readyState === 0) socket.drop();
-        }
-      });
-      expect(pill()?.textContent).toContain("Live updates are not reaching this page");
-      settle(() => pill()?.querySelector("button")?.click());
-      expect(reload).toHaveBeenCalledTimes(1);
-    });
+    const { pill, reload } = await stuckFeed();
+    expect(pill()?.textContent).toContain("Live updates are not reaching this page");
+    settle(() => pill()?.querySelector("button")?.click());
+    // With no document open there is nothing to save first.
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
   });
 });

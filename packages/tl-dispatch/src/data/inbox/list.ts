@@ -76,7 +76,7 @@ const asksOnly = ({ agent, section }: InboxListAddress) =>
 /**
  * "Needs you" first: the rows of upstream's first band (`human`), so each thread and each ask
  * whose turn is a person's and that is not snoozed. Then each other ask by its urgency, and the
- * snoozed asks last, in Later (INB-56, INB-57, INB-59).
+ * snoozed asks last, in Snoozed (INB-56, INB-57, INB-59).
  */
 function needsYouGroups(rows: readonly InboxListRow[], context: GroupingContext): InboxGroup[] {
   const needsYou = (row: InboxListRow) => sectionOf(row, context.now) === "human";
@@ -85,7 +85,7 @@ function needsYouGroups(rows: readonly InboxListRow[], context: GroupingContext)
     ...(first.length === 0
       ? []
       : [{ key: NEEDS_YOU_GROUP_KEY, label: context.titles.human, rows: first }]),
-    // Upstream's urgency grouping puts the snoozed asks in Later, last.
+    // Upstream's urgency grouping puts the snoozed asks in Snoozed, last.
     ...group(
       rows.filter((row) => !needsYou(row)),
       "urgency",
@@ -162,14 +162,17 @@ export function inboxList({
 
 /**
  * The Inbox's list for its address: the asks, and the reader's threads where the list holds
- * them. The Dismissed view, which is paged, comes with the list's paging.
+ * them. Done is upstream's whole Inbox (page.tsx).
  */
 export function useInboxList(address: InboxListAddress): Read<InboxList> {
   const session = useSession();
   const asks = useInboxAsks();
-  const agentText = useAgentText();
-  const threadsShown = isPerson(session) && address.show !== "dismissed" && !asksOnly(address);
+  const threadsShown = isPerson(session) && !asksOnly(address);
   const threads = useInboxThreads({ enabled: threadsShown });
+  const agentText = useAgentText(
+    asks.state === "ready" ? asks.data : undefined,
+    threads.state === "ready" ? threads.data : undefined
+  );
   const reads = threadsShown ? [session, asks, threads] : [session, asks];
   const failed = failedTogether(reads);
   if (failed !== undefined) return failed;

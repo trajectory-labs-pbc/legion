@@ -53,3 +53,4 @@ No region is marked rebuilt: each still draws upstream parts (the document edito
 | ISS-34 | Addresses | The address of a comment on a document opens it beside its words | |  |
 | ISS-35 | Comments | In the column the comments keep the line under the questions, and lose the drawer's resize handle | changed | The page sets the column's width |
 | ISS-36 | Overview | The first sub-issue done on a page left open stays folded while others are open | |  |
+| ISS-37 | Overview | A document's version menu lists the versions that the issue's read leaves out, a page at a time, and offers a retry when their read fails | |  |

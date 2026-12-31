@@ -1,14 +1,6 @@
 import { type RoutePath, routes } from "@/navigation/routes";
 import { COMMAND_GROUPS } from "./groups";
-import {
-  AgentIcon,
-  DeliveryIcon,
-  InboxIcon,
-  MachinesIcon,
-  PipelineIcon,
-  PrioritiesIcon,
-  SettingsIcon,
-} from "./icons";
+import { AgentIcon, InboxIcon, MachinesIcon, PrioritiesIcon, SettingsIcon } from "./icons";
 import type { CommandDefinition, CommandIcon } from "./schema";
 
 /**
@@ -36,13 +28,6 @@ export const NAV_DESTINATIONS = {
     icon: PrioritiesIcon,
     key: "o",
   },
-  delivery: {
-    route: routes.delivery.delivery,
-    label: "Delivery",
-    icon: DeliveryIcon,
-    key: "e",
-  },
-  pipeline: { route: routes.delivery.pipeline, label: "Pipeline", icon: PipelineIcon, key: "l" },
   machines: {
     route: routes.machines.list,
     // A machine's login is approved and revoked on this page.

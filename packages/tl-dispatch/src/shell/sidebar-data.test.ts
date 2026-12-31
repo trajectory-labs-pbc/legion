@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { liveViewSessionOf, parseIssuePath, parseProjectPath } from "@/upstream/routes";
+import { parseIssuePath, parseProjectPath } from "@/upstream/routes";
 import { pageAt } from "../../tests/app";
 import { openOf, priorityFaults } from "./sidebar-data";
 
@@ -16,7 +16,6 @@ describe("openOf", () => {
     "/machines",
   ])("at %s, lights the rows upstream's parsers name", (pathname) => {
     expect(openOf(pageAt(pathname)?.layout ?? {})).toEqual({
-      liveView: liveViewSessionOf(pathname),
       issue: parseIssuePath(pathname)?.key,
       project: parseProjectPath(pathname)?.project,
     });

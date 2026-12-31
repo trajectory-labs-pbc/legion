@@ -1,5 +1,6 @@
 // Upstream's server reads, as query options.
 export {
+  asksWaitingCountQuery,
   inboxQuery,
   inboxThreadsQuery,
   issueCoverageQuery,
@@ -10,7 +11,7 @@ export {
   myRepliesKey,
   prioritiesQuery,
   prioritySummaryQuery,
-  projectIssuesQuery,
+  projectLabelsQuery,
   projectsQuery,
   userAgentStateQuery,
   userStateQuery,

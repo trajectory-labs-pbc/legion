@@ -210,8 +210,8 @@ function themeItem(tokens: Root, css: Root): RegistryItem {
       withoutVariables(light),
       withoutVariables(dark),
       atRule(tokens, "media", "(prefers-color-scheme: dark)"),
-      // The split view's columns: a class for each whole percent of its pane.
-      atRule(tokens, "source", 'inline("split-pane-{30..80}")'),
+      // The split view's columns: a class for each 8 px of its list.
+      atRule(tokens, "source", 'inline("split-list-{320..1440..8}")'),
       base.clone({ nodes: baseRules }),
       // The theme's own utilities: the type recipes and the tooltip name them.
       ...tokens.nodes.filter((node) => node instanceof AtRule && node.name === "utility"),

@@ -52,6 +52,13 @@ export interface SignOut {
 /** Signs `login` out, asking first while this tab or another holds unsent changes. */
 export function useSignOut(login: string): SignOut {
   const write = useSignOutWrite(login);
+  // The refusal a Retry answers stays while it runs, so its button keeps the focus.
+  const [retried, setRetried] = useState<Error | null>(null);
+  const refusal = write.error ?? (write.pending ? retried : null);
+  const send = () => {
+    setRetried(write.error);
+    write.send();
+  };
   const [askingTabs, setAskingTabs] = useState(false);
   const [question, setQuestion] = useState<{ text: string; open: boolean }>();
   const dismiss = () => setQuestion((asked) => asked && { ...asked, open: false });
@@ -65,17 +72,17 @@ export function useSignOut(login: string): SignOut {
         const unsent = unsentLabels(here, elsewhere.unsent);
         if (unsent.length > 0 || elsewhere.unanswered) {
           setQuestion({ text: signOutQuestion(unsent, elsewhere.unanswered), open: true });
-        } else write.send();
+        } else send();
       });
     },
     pending: write.pending || askingTabs,
-    error: write.error === null ? undefined : signOutFailure(write.error),
+    error: refusal === null ? undefined : signOutFailure(refusal),
     clearError: write.clearError,
     question: question?.text,
     asking: question?.open === true,
     confirm: () => {
       dismiss();
-      write.send();
+      send();
     },
     dismiss,
   };

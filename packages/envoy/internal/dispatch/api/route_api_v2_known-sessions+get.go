@@ -5,14 +5,16 @@ import (
 	"net/http"
 
 	"github.com/sjawhar/envoy/internal/contracts"
+	"github.com/sjawhar/envoy/internal/dispatch/api/core"
 )
 
-var _ = declareRow(func(s *server) routeRow {
-	return routeRow{
-		Method: http.MethodGet, Pattern: "/known-sessions", Auth: authAny, Versions: onlyV2,
-		Read: declaredRead("GET /api/v1/agents/known"),
+var _ = core.DeclareRow(func(s *core.Server) core.RouteRow {
+	return core.RouteRow{
+		Method: http.MethodGet, Pattern: "/known-sessions", Caller: core.CallerRule{Kind: core.CallerSignedInForAPI}, Versions: core.OnlyV2ForAPI,
+		Sight: core.SightUntilPrivateForAPI,
+		Read:  s.DeclaredRead("GET /api/v1/agents/known"),
 		Description: fmt.Sprintf("Which of the sessions the repeated id parameter names (1 to %d session ids) "+
-			"Dispatch holds any record of, which needs the person scope, so a page links a dispatch://agent/<session "+
+			"Dispatch holds any record of, so a page links a dispatch://agent/<session "+
 			"id> reference only where that conversation exists, an ended session's included, "+
 			"in the order asked, each once, and no row for an id with no record. A record is the registry "+
 			"copy GET /api/v2/agents lists (whatever its age), an event the session wrote, a message targeted at it, "+
@@ -21,15 +23,14 @@ var _ = declareRow(func(s *server) routeRow {
 			"statement answers the whole batch. limit 1 to %d (default %d, so one page holds the whole batch) and "+
 			"offset; {items, total, limit, offset}, total the sessions found. No id, more than %d, a value that is "+
 			"no session id, or one longer than %d bytes, the longest session id a reference in text names, is 400 "+
-			"INVALID_QUERY naming the parameter. It admits the callers GET "+
-			"/api/v2/agents/{session_id}/messages admits.", contracts.KnownSessionsMax, contracts.KnownSessionsMax,
-			contracts.KnownSessionsMax, contracts.KnownSessionsMax, knownSessionIDMax),
-		Handler:  s.listKnownSessionsV2,
-		Resource: "known-sessions", Kind: kindCollection,
-		Query:       knownSessionsV2Query{},
-		List:        listBounds{Default: contracts.KnownSessionsMax, Max: contracts.KnownSessionsMax},
-		Shape:       routeShape{Status: http.StatusOK, Response: page[knownSession]{}},
-		OAuthScopes: v2PersonScope,
-		Refusals:    listRefusals(),
+			"INVALID_QUERY naming the parameter. Every authenticated caller reads it: a session's record belongs "+
+			"to no project.", contracts.KnownSessionsMax, contracts.KnownSessionsMax,
+			contracts.KnownSessionsMax, contracts.KnownSessionsMax, core.KnownSessionIDMax),
+		Handler:  (&server{Server: s}).listKnownSessionsV2,
+		Resource: "known-sessions", Kind: core.KindCollectionForAPI,
+		Query:    knownSessionsV2Query{},
+		List:     core.ListBoundsForAPI{Default: contracts.KnownSessionsMax, Max: contracts.KnownSessionsMax},
+		Shape:    core.RouteShape{Status: http.StatusOK, Response: core.Page[core.KnownSession]{}},
+		Refusals: core.ListRefusals(),
 	}
 })

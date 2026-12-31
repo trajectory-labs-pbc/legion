@@ -2,26 +2,90 @@ package cireconcile
 
 import (
 	"context"
+	"sync"
 	"time"
+
+	"github.com/sjawhar/envoy/clock"
+	"github.com/sjawhar/envoy/internal/dispatch/githubapp"
 )
 
-// RequestPace is the pause a pass leaves between the requests it sends GitHub: two a second, the
-// pace the webhook redelivery sweep's own requests keep. A caller sets it on Pace; a test sets Pace
-// to zero and waits for nothing. A pass reads from GitHub only the heads it takes up whose record
-// does not carry them (Pass): beside a listener that marks records a handful in a pass once a
-// deployment has run this release, and up to some 200 in the first passes after it and in every
-// pass beside a listener of the release before, which take up every open head in turn where the
-// process knows which listener ran in the last hour, and end on their bound. The pace is a fixed
-// pause rather than one spread over the pass's bound, so those passes leave the heads they did not
-// reach to the passes after them rather than reading faster.
 const RequestPace = 500 * time.Millisecond
 
-// pace leaves the pause between REST requests GitHub asks a poller for (Reconciler.Pace) before
-// each request but the first of c, so a read of one request takes no longer than that request. A
-// count with no pace, the verify loop's, leaves none.
+const VerifyRequestPace = 200 * time.Millisecond
+
 func (r *Reconciler) pace(ctx context.Context, c *counts) {
-	if r.Pace <= 0 || c.restRequests == 0 || !c.paced {
+	if c.paced && r.Pace > 0 && c.restRequests+c.queries > 0 {
+		_ = r.deadlineClock().Sleep(ctx, r.Pace)
+	}
+}
+
+func (r *Reconciler) verifyTurn(ctx context.Context) {
+	if r.VerifyPace <= 0 {
 		return
 	}
-	_ = r.deadlineClock().Sleep(ctx, r.Pace)
+	clock := r.deadlineClock()
+	r.verifyPaceMu.Lock()
+	at := clock.Now()
+	if at.Before(r.verifySlotAt) {
+		at = r.verifySlotAt
+	}
+	r.verifySlotAt = at.Add(r.VerifyPace)
+	r.verifyPaceMu.Unlock()
+	for waitUntil(ctx, clock, at) {
+		r.verifyPaceMu.Lock()
+		now := clock.Now()
+		at = r.verifyStartedAt.Add(r.VerifyPace)
+		if !now.Before(at) {
+			r.verifyStartedAt = now
+			r.verifyPaceMu.Unlock()
+			return
+		}
+		r.verifyPaceMu.Unlock()
+	}
+}
+
+func waitUntil(ctx context.Context, clock clock.Clock, at time.Time) bool {
+	if at.After(clock.Now()) {
+		wait, cancel := clock.WithDeadline(ctx, at)
+		<-wait.Done()
+		cancel()
+	}
+	return ctx.Err() == nil
+}
+
+type takenUpKey struct{}
+
+func (r *Reconciler) requestBudget(ctx context.Context, startBy time.Time) (context.Context, func()) {
+	clock := r.deadlineClock()
+	ctx, cancel := context.WithCancelCause(context.WithValue(ctx, takenUpKey{}, clock.Now()))
+	budget := clock.AfterFunc(verifyRequestTimeout, func() { cancel(errVerifyRequestTimeout) })
+	var started sync.Once
+	permitted := githubapp.WithRESTRequestPermit(ctx, func(attempt context.Context) error {
+		r.verifyTurn(attempt)
+		started.Do(func() {
+			if !startBy.IsZero() && clock.Now().After(startBy) {
+				cancel(errVerifyStartLate)
+				return
+			}
+			if budget.Stop() {
+				budget.Reset(verifyRequestTimeout)
+			}
+		})
+		if err := context.Cause(ctx); err != nil {
+			return err
+		}
+		return attempt.Err()
+	})
+	return permitted, func() {
+		budget.Stop()
+		cancel(nil)
+	}
+}
+
+func (r *Reconciler) placeHeld(ctx context.Context) time.Duration {
+	taken, ok := ctx.Value(takenUpKey{}).(time.Time)
+	if !ok {
+		return 0
+	}
+	return r.deadlineClock().Now().Sub(taken)
 }

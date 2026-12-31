@@ -14,7 +14,7 @@ describe("what an empty Inbox list says", () => {
       title: "Nothing matches this text",
       sentence: "No row holds the text in the search box.",
     };
-    expect(say({ show: "dismissed" }, true, ["deploy"])).toEqual({
+    expect(say({}, true, ["deploy"])).toEqual({
       ...text,
       clearsFilters: false,
     });
@@ -27,16 +27,8 @@ describe("what an empty Inbox list says", () => {
     expect(say({ assignees: [VIEWER] }, false, ["deploy"])?.clearsFilters).toBe(false);
   });
 
-  test("INB-31 the Dismissed view says so, with no action", () => {
-    expect(say({ show: "dismissed", agent: "s1" }, true)).toEqual({
-      title: "Nothing dismissed",
-      sentence: "Threads that you dismiss show here.",
-      clearsFilters: false,
-    });
-  });
-
   test("INB-32 an agent's list names the agent in plain text and offers Clear filters", () => {
-    expect(say({ agent: "s1", filters: { project: ["web"] } }, true)).toEqual({
+    expect(say({ agent: "s1" }, true)).toEqual({
       title: "No open asks from Builder",
       sentence: "New asks from this agent show here.",
       clearsFilters: true,
@@ -45,7 +37,7 @@ describe("what an empty Inbox list says", () => {
 
   test("INB-33 a filter of a field or a selection of other people matches nothing", () => {
     const filter = {
-      title: "Nothing matches this filter",
+      title: "Nothing matches these filters",
       sentence: "No row matches the filters that you chose.",
       clearsFilters: true,
     };
@@ -54,6 +46,8 @@ describe("what an empty Inbox list says", () => {
     expect(say({ assignees: ["other@example.com"] })).toEqual(filter);
     expect(say({ assignees: ["unassigned"] })).toEqual(filter);
     expect(say({ assignees: [VIEWER, "other@example.com"] })).toEqual(filter);
+    // It wins over the agent, and over the requests that hold the reader's own list.
+    expect(say({ agent: "s1", filters: { project: ["web"] } }, true)).toEqual(filter);
   });
 
   test("INB-33 the reader's own list and everyone's say who has nothing", () => {
@@ -76,9 +70,8 @@ describe("what an empty Inbox list says", () => {
     expect(signedOut?.title).toBe("Nothing needs anyone");
   });
 
-  test("INB-34 the credential requests hold the filtered, own and everyone lists", () => {
+  test("INB-34 the credential requests hold the own and everyone lists", () => {
     expect(say({}, true)).toBeUndefined();
     expect(say({ assignees: [] }, true)).toBeUndefined();
-    expect(say({ filters: { project: ["web"] } }, true)).toBeUndefined();
   });
 });

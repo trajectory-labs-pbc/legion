@@ -152,8 +152,6 @@ A move to another router (TanStack Router, say) changes these files of this pack
   Each route's `element` becomes the new router's component there.
 - `src/navigation/page-link.tsx`: `PageLink`, `Redirect` and the prefetch on intent.
 - `src/navigation/hooks.ts`: `usePageNavigate`, `usePageParams`, `usePageSearch` and `useAddress`.
-- `src/navigation/keep-inbox-group.tsx`: `KeepInboxGroup`, which wraps react-router's navigator
-  (`UNSAFE_NavigationContext`).
 - `package.json` and the lockfile: the dependency.
 - `vite.config.ts`: its `dedupe` list names `react-router-dom`.
 - The tests under `src/navigation` that call the router (`hooks.test.tsx` reads
@@ -266,7 +264,8 @@ refuses to start it on a folder with no build.
   a Postgres and its fakes, and each test starts from an emptied database and a context signed
   in at dev sign-in. It builds the contracts and this app first, and needs Go,
   `bunx playwright install chromium`, and a Postgres: `DISPATCH_E2E_PG_IMAGE` (an image with
-  `vector`, run by Docker) or `DISPATCH_E2E_PG_BIN`. It refuses to start while `DATABASE_URL` is
+  `vector` and a preloaded `pg_textsearch`, such as the pgvector-textsearch row of
+  `bazel/images/images.MODULE.bazel`, run by Docker) or `DISPATCH_E2E_PG_BIN`. It refuses to start while `DATABASE_URL` is
   set, because upstream's harness would empty that database, unless `DISPATCH_E2E_REUSE_SERVERS=1`
   reuses a stack upstream's `harness-up.ts` started, or `E2E_LOCAL_DATABASE=throwaway` says the
   database may be emptied (a Postgres you started with its CPU and memory capped, for example).

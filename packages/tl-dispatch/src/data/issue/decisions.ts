@@ -11,8 +11,13 @@ export interface DecisionsHeld {
 /** What the issue decided and has yet to, from the read of upstream's list of them. */
 export const useDecisionsHeld = (issueKey: string): Read<DecisionsHeld> =>
   useRead(issueDecisionsQuery(issueKey, true), {
-    select: ({ decisions, open_questions }) => ({
-      decided: decisions?.length ?? 0,
-      open: (open_questions ?? []).map((ask) => ask.id),
+    select: ({ entries }) => ({
+      // An agent's decision, or a question a person answered: one still open or declined is none.
+      decided: (entries ?? []).filter(
+        ({ answered_at, node }) => node.kind !== "ask" || answered_at !== null
+      ).length,
+      open: (entries ?? [])
+        .filter(({ answer_state }) => answer_state === "open")
+        .map(({ node }) => node.id),
     }),
   });

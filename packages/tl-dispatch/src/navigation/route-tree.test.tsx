@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
+import { useState } from "react";
+import { MemoryRouter, useParams } from "react-router-dom";
+import { render, settle } from "../../tests/react";
 import { pageRoute } from "./page-route";
-import { createRouteTree } from "./route-tree";
+import { createRouteTree, PageRoutes, RouteProvider } from "./route-tree";
 
 const machines = {
   routes: {
@@ -37,4 +40,28 @@ describe("pageAt", () => {
   test("names nothing for an address no route opens", () => {
     expect(tree.pageAt("/nowhere")).toBeUndefined();
   });
+});
+
+test("SHL-66 a redraw of the shell at the same address leaves the page alone", () => {
+  const drawn: (string | undefined)[] = [];
+  function Page() {
+    drawn.push(useParams().machine);
+    return null;
+  }
+  const pages = [{ routes: { one: pageRoute({ path: "/machines/:machine", element: <Page /> }) } }];
+  const shell: { redraw?: () => void } = {};
+  function Shell() {
+    const [, setTurn] = useState(0);
+    shell.redraw = () => setTurn((turn) => turn + 1);
+    return <PageRoutes />;
+  }
+  render(
+    <MemoryRouter initialEntries={["/machines/m"]}>
+      <RouteProvider pages={pages}>
+        <Shell />
+      </RouteProvider>
+    </MemoryRouter>
+  );
+  settle(() => shell.redraw?.());
+  expect(drawn).toEqual(["m"]);
 });

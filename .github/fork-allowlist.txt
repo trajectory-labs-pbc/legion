@@ -4,14 +4,8 @@
 # that first edits it. When the daily sync pull request fails on a line the fork no longer changes,
 # because upstream took the change, remove the line with a commit on the sync branch.
 
-# The fork's own web app, beside upstream's, outside the root workspaces, and the envoy image
-# that adds it to upstream's.
+# The fork's own web app, beside upstream's, outside the root workspaces.
 packages/tl-dispatch/
-.github/workflows/fork-envoy-image.yaml
-.github/scripts/fork-envoy-base.sh
-.github/scripts/fork-envoy-base.test.sh
-.github/scripts/check-image-trigger-paths.test.sh
-.github/scripts/image_build_entries.py
 
 # The fork's UI package, outside the root workspaces, and the shadcn registry that serves it.
 packages/ui/
@@ -25,6 +19,16 @@ registry.json
 .agents/skills/rebuilding-a-page/
 .agents/skills/ui-design-system/
 
+# Upstream's whole-tree test inventory leaves out the fork's own packages and scripts, which the
+# fork's workflows test.
+bazel/test-inventory.sh
+
+# Upstream's rule against real-clock waits in tests leaves out the fork's own packages, as it does
+# upstream's Dispatch web app.
+docs/testing/a-bun-test-waits-for-its-fact-and-its-command-sets-its-one-guard.md
+packages/test-fixtures/sleep-rule/list.ts
+packages/test-fixtures/sleep-rule/sleep_rule.bzl
+
 # The fork's checks.
 .github/fork-allowlist.txt
 .github/scripts/check-fork-allowlist.sh
@@ -36,63 +40,24 @@ registry.json
 .github/scripts/fork-sync.test.sh
 .github/workflows/fork-sync.yaml
 .github/workflows/fork-sync-test.yaml
-.github/scripts/check-image-trigger-paths.sh
 
-# The fork's own image line: no upstream release numbers.
+# The code scanning that the ruleset of main requires, which upstream no longer runs.
+.github/workflows/fork-codeql.yaml
+
+# The images the fork's deployments run, built without upstream's numbered releases, and the
+# script that has them read no source from a person's account.
+.github/workflows/fork-envoy-image.yaml
 .github/workflows/fork-worker-image.yaml
-.github/workflows/release-envoy-listener.yaml
+.github/scripts/fork-sources.sh
+.github/scripts/fork-sources.test.sh
+.github/workflows/fork-sources.yaml
 
-# With no release tags of its own, the two-build checks pair a tree with main's commit before it.
-# Upstream's workflow comments and CI notes still name the release-tag rule; they stay as upstream
-# writes them, and the script's header is the fork's record.
-packages/envoy/scripts/build-dispatch-build.sh
-packages/envoy/scripts/README.md
-
-# The leak scan masks links to the pull request's own repository, which on a fork is not upstream's.
+# The leak scan masks links to the pull request's own repository, which on a fork is not upstream's,
+# and refuses a `key:` line in its term list, which no rule reads.
 .github/scripts/check-pr-text.sh
+.github/scripts/check-private-names.sh
 .github/scripts/check-private-names-test-lib.sh
-.github/scripts/check-private-names.test.sh
-
-# A fix not yet upstream.
-packages/daemon/internal/ghbranch/ghbranch.go
-packages/daemon/internal/ghbranch/ghbranch_test.go
-
-# A secret request's Inbox row opens the broker's page in a new tab, and the broker walkthrough
-# films it there; proposed upstream too. Remove these lines when upstream merges it.
-docs/site/media/broker/README.md
-docs/site/media/broker/rig.sh
-docs/site/media/broker/screenshots.spec.ts
-docs/site/media/broker/walkthrough.record.ts
-docs/site/media/broker/walkthrough.sh
-docs/site/media/broker/walkthrough/README.md
-docs/site/media/broker/walkthrough/raw/b1-machine.webm
-docs/site/media/broker/walkthrough/raw/b2-approve.webm
-docs/site/media/broker/walkthrough/raw/b3-grants.webm
-docs/site/media/broker/walkthrough/raw/sections.json
-docs/site/media/broker/walkthrough/raw/t1-login.cast
-docs/site/media/broker/walkthrough/raw/t2-session.cast
-docs/site/media/broker/walkthrough/raw/t3-request.cast
-docs/site/media/broker/walkthrough/raw/t4-ran.cast
-docs/site/public/media/broker/walkthrough.jpg
-docs/site/public/media/broker/walkthrough.mp4
-docs/site/public/media/broker/walkthrough.vtt
-docs/site/src/content/docs/broker/guides/approve-a-request.md
-docs/site/src/content/docs/broker/walkthrough.md
-packages/dispatch/e2e/broker-approval.e2e.ts
-packages/dispatch/web/src/features/credentials/CredentialRequestsSection.test.tsx
-packages/dispatch/web/src/features/credentials/CredentialRequestsSection.tsx
-packages/dispatch/web/src/features/credentials/pending.test.tsx
-packages/dispatch/web/src/features/credentials/pending.ts
-
-# The new Inbox's row writes read each press's result from upstream's hooks: the dismiss and
-# snooze hooks report each press and hand back a stopped press to make again under its key, and
-# the snooze hook takes the ask per press. Each edit adds a result and changes no behaviour.
-packages/dispatch/web/src/features/inbox/useAskSnooze.ts
-packages/dispatch/web/src/features/inbox/useInboxDismiss.ts
-
-# The docs build names the repository the fork was forked from.
-.github/scripts/ci_filter_coverage.py
-.github/workflows/docs-site.yaml
+.github/scripts/fork-private-names.test.sh
 
 # The review of each pull request with upstream's reviewer rules.
 .github/fork-review/
@@ -100,18 +65,3 @@ packages/dispatch/web/src/features/inbox/useInboxDismiss.ts
 .github/scripts/fork-review.test.sh
 .github/workflows/fork-review.yaml
 .github/workflows/fork-review-test.yaml
-
-# The stored-secret check admits the sync App's key on upstream-sync, and fork-review.yaml's model
-# job, the fork's one pull-request job that reads the term list, in the form a person reviewed.
-.github/scripts/check-workflow-secrets.py
-.github/scripts/check-workflow-secrets.test.sh
-
-# The image builds read no source from a person's account: the script rewrites their build files in
-# the checkout, the builds run it first, the gate admits a buildx driver on its origin, and a check
-# names a source no rule maps.
-.github/scripts/fork-sources.sh
-.github/scripts/fork-sources.test.sh
-.github/workflows/fork-sources.yaml
-.github/workflows/worker-image.yaml
-.github/scripts/check-ci-images.sh
-.github/scripts/check-ci-images.test.sh
